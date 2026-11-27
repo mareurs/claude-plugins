@@ -9,18 +9,18 @@ log:
 status_since: 2026-11-27
 ---
 
-**Summary:** what is broken, and who is affected.
+**Summary:** Plugin release preflight fails when `test-recon-bootstrap.sh` runs against a Codescout server that requires the derived-index opt-in for `doc` writes.
 
-**Symptom:** the exact observed behavior, verbatim.
+**Symptom:** The server returns ``this checkout has not opted in to the derived index, and `doc` writes go to its files and its derived index; commit the line `/.codescout/derived.db*` in `.gitignore`, then repeat the call``.
 
-**Reproduction:** copy-pasteable steps, with the output of `git rev-parse HEAD`.
+**Reproduction:** At plugin commit `d9ae1128f047d8082bd2dd348e81591c52b67e29`, put a derived-index Codescout build on `PATH` and run `./tests/test-recon-bootstrap.sh`. The first full release preflight reported `Failed suites: test-recon-bootstrap.sh`.
 
-**Root cause:** the mechanism, with `path:line`. Add one line for what measured it.
+**Root cause:** `tests/recon_bootstrap_test.py:121` initializes a temporary Git repo and starts the MCP server without committing a `.gitignore` that opts in to the derived index. The comparable fixture in `tests/lib/skill_call_legality.py:72` writes and commits the rule.
 
-**Evidence:** quoted output, with its source.
+**Evidence:** The release preflight ran 12 recon tests. Five failed on the same server refusal. The previously pinned acceptance build passed all 12 with the same fixture and passed the full local plugin release preflight.
 
-**Fix:** where the change lives. A workaround stays `mitigated`.
+**Fix:** Commit the derived-index ignore rule during scratch repo setup. The local release used the pinned acceptance build for preflight.
 
-**Tests added:** the regression test and its `path:line`, or why there is none.
+**Tests added:** None in this entry. The existing recon suite exercises the blocked writes.
 
-**Resume:** the next concrete action.
+**Resume:** Update the fixture and run `./tests/test-recon-bootstrap.sh` with the current derived-index server on `PATH`.
