@@ -46,6 +46,8 @@ from calc import total
 def test_total():
     assert total([1, 2, 3]) == 6
 PY
+# the checkout must have opted in to the derived index, or every box write is refused
+printf '/.codescout/derived.db*\n' > .gitignore
 git add -A && git commit -q -m init
 "$bin" box new issues bugs --title "Bugs" >/dev/null
 git add -A && git commit -q -m "bugs box" || true
