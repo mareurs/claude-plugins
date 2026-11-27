@@ -8,6 +8,10 @@ import { codescoutJson } from './lib.mjs';
 
 export const MAX_COLLECTIONS = 8;
 export const TIMEOUT_MS = 3000;
+// The most bytes of view text one block may carry. Claude Code cuts a hook payload of about
+// 10 KB or more to a 2 KB preview, and the head (bootstrap, rules) takes about 2 KB, so the
+// views stay at 6 KB and the payload stays inline.
+export const MAX_BYTES = 6000;
 
 const HEADER = 'HOT VIEW (codescout hot-view; this hook shows collections whose readme declares hot_cap):';
 const NOT_SHOWN_PREFIX = 'NOT SHOWN — ';
@@ -54,7 +58,9 @@ function ask(binary, key, root, timeoutMs) {
   return { kind: 'not_shown', reason: UNAVAILABLE };
 }
 
-export function hotViewBlock({ root, binary, timeoutMs = TIMEOUT_MS, maxCollections = MAX_COLLECTIONS }) {
+// A view that would pass `maxBytes` is left out whole and named in one pointer line; the next
+// view may still fit. Views come in sorted order, so the budget does not rank them.
+export function hotViewBlock({ root, binary, timeoutMs = TIMEOUT_MS, maxCollections = MAX_COLLECTIONS, maxBytes = MAX_BYTES }) {
   try {
     const keys = findHotCollections(root, binary, timeoutMs);
     if (keys.length === 0) return '';
@@ -63,13 +69,23 @@ export function hotViewBlock({ root, binary, timeoutMs = TIMEOUT_MS, maxCollecti
     const views = [];
     const quiet = [];
     const notShown = [];
+    const over = [];
+    let used = 0;
     for (const key of checked) {
       const a = ask(binary, key, root, timeoutMs);
-      if (a.kind === 'shown') views.push(a.text);
-      else if (a.kind === 'quiet') quiet.push(key);
+      if (a.kind === 'shown') {
+        const size = Buffer.byteLength(a.text);
+        if (used + size > maxBytes) {
+          over.push(key);
+        } else {
+          used += size;
+          views.push(a.text);
+        }
+      } else if (a.kind === 'quiet') quiet.push(key);
       else notShown.push(`${key} (${a.reason})`);
     }
     const lines = [HEADER, ...views];
+    if (over.length) lines.push(`over the ${maxBytes}-byte limit (read one with \`codescout box <name>\`): ${over.join(', ')}`);
     if (quiet.length) lines.push(`quiet (0 hot): ${quiet.join(', ')}`);
     if (notShown.length) lines.push(`not shown: ${notShown.join('; ')}`);
     if (rest.length) lines.push(`not checked: ${rest.join(', ')} (limit ${maxCollections} per session start)`);

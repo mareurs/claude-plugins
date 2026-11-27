@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync, chmodSync, existsSync, readFileSync, rmSync
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
-import { findHotCollections, hotViewBlock } from './hot-view.mjs';
+import { findHotCollections, hotViewBlock, MAX_BYTES } from './hot-view.mjs';
 
 const HEADER = 'HOT VIEW (codescout hot-view; this hook shows collections whose readme declares hot_cap):';
 
@@ -41,6 +41,7 @@ case "$2" in
   quality/bugs) printf 'hot view: bugs (docs/boxes/quality/bugs): 1 of 1 hot, 1 live. Scope: x.\\n- [[b1]] t: open since 2026-11-01\\n'; exit 0 ;;
   calm) printf 'hot view: calm (docs/trackers/streams/calm): 0 of 0 hot, 0 live. Scope: x.\\n'; exit 0 ;;
   calmplus) printf 'hot view: calmplus (docs/trackers/ledgers/calmplus): 0 of 0 hot, 0 live. Scope: x.\\n(2 problems found while reading this folder; an entry file with a problem is not listed. Run the doctor for detail.)\\n'; exit 0 ;;
+  big*) printf 'hot view: %s (d/%s): 12 of 12 hot, 12 live. Scope: x.\\n' "$2" "$2"; for i in 1 2 3 4 5 6 7 8; do printf -- '- [[e%s]] a line that fills the view with bytes: open since 2026-11-01\\n' "$i"; done; exit 0 ;;
   refused) printf 'NOT SHOWN — broken readme\\n'; exit 2 ;;
   old) echo "error: unrecognized subcommand 'hot-view'" >&2; exit 2 ;;
   panic) exit 101 ;;
@@ -176,6 +177,44 @@ const tests = {
     const block = hotViewBlock({ root, binary: fakeBinary(root), maxCollections: 8 });
     assert.equal(hotViewCalls(root).length, 8);
     assert.ok(block.endsWith('not checked: c8, c9 (limit 8 per session start)\n\n'), block);
+  },
+  a_view_over_the_byte_budget_becomes_a_pointer() {
+    // Sorted: bigA, bigB, busy. The budget holds busy and one big view, not both big views.
+    const root = mkRoot();
+    boxAnswers(root, [col('bigA'), col('bigB'), col('busy')]);
+    const bin = fakeBinary(root);
+    const bigBytes = Buffer.byteLength(spawnSync(bin, ['hot-view', 'bigA', '--project', root], { encoding: 'utf8' }).stdout.trimEnd());
+    const busyBytes = Buffer.byteLength(spawnSync(bin, ['hot-view', 'busy', '--project', root], { encoding: 'utf8' }).stdout.trimEnd());
+    const block = hotViewBlock({ root, binary: bin, maxBytes: bigBytes + busyBytes });
+    assert.match(block, /hot view: bigA /);
+    assert.doesNotMatch(block, /hot view: bigB /);
+    assert.match(block, /hot view: busy /, 'a later, smaller view still fits after one was left out');
+    assert.ok(
+      block.endsWith(`over the ${bigBytes + busyBytes}-byte limit (read one with \`codescout box <name>\`): bigB\n\n`),
+      block,
+    );
+    assert.ok(Buffer.byteLength(block) <= bigBytes + busyBytes + 1000, 'the block stays near the budget');
+  },
+  a_view_at_exactly_the_budget_is_shown() {
+    const root = mkRoot();
+    boxAnswers(root, [col('bigA')]);
+    const bin = fakeBinary(root);
+    const bigBytes = Buffer.byteLength(spawnSync(bin, ['hot-view', 'bigA', '--project', root], { encoding: 'utf8' }).stdout.trimEnd());
+    assert.match(hotViewBlock({ root, binary: bin, maxBytes: bigBytes }), /hot view: bigA /);
+    assert.doesNotMatch(hotViewBlock({ root, binary: bin, maxBytes: bigBytes - 1 }), /hot view: bigA /);
+  },
+  every_view_over_the_budget_keeps_the_header_and_the_pointer() {
+    const root = mkRoot();
+    boxAnswers(root, [col('bigA'), col('bigB')]);
+    const block = hotViewBlock({ root, binary: fakeBinary(root), maxBytes: 10 });
+    assert.ok(block.startsWith(HEADER + '\n'), block);
+    assert.match(block, /over the 10-byte limit \(read one with `codescout box <name>`\): bigA, bigB\n\n$/);
+  },
+  the_default_budget_leaves_room_for_the_head_under_the_inline_limit() {
+    // Claude Code cuts a hook payload of about 10 KB to a 2 KB preview. The head (bootstrap, rules)
+    // measured 2 KB on 2026-11-27, so the view may not take more than 6 KB.
+    assert.ok(MAX_BYTES <= 6000, String(MAX_BYTES));
+    assert.ok(MAX_BYTES >= 3000, 'a budget below the size of one typical view shows nothing');
   },
   missing_binary_gives_an_empty_block() {
     // Without the binary nothing says which collections are hot, so the block is empty.

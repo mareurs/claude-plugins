@@ -418,9 +418,10 @@ ${driftFiles.map((f) => `  ${f}`).join('\n')}
 // (review I-1). Spec:
 // docs/superpowers/specs/2026-11-15-session-start-hot-view-design.md
 //
-// Built here, appended LAST. The view is the one unbounded block (12 KB of a 14 KB payload,
-// measured 2026-11-26), and Claude Code cuts a payload over ~10 KB to a 2 KB preview: whatever
-// follows the view is lost. The short, fixed blocks (connectivity, worktree, rules) go before it.
+// Built here, appended LAST, and capped at MAX_BYTES (hot-view.mjs). Claude Code cuts a payload
+// of ~10 KB or more to a 2 KB preview, so the view may not push the payload over that line, and
+// whatever follows it would be lost. The short, fixed blocks (connectivity, worktree, rules) go
+// before it.
 let hotViewText = '';
 if (hotView && source !== 'resume') {
   const hvRoot = git(cwd, ['rev-parse', '--show-toplevel']);

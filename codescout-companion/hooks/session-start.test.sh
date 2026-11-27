@@ -675,6 +675,36 @@ HV_POS_RULES=$(echo "$HV_START" | grep -n "CODESCOUT RULES" | head -1 | cut -d: 
     && [ "$HV_POS_VIEW" -gt "$HV_POS_CONN" ] && [ "$HV_POS_VIEW" -gt "$HV_POS_RULES" ]; } \
   && pass "hot view: the block comes last, after the connectivity note and the rules" \
   || fail "hot view: block is not last (view $HV_POS_VIEW, connectivity $HV_POS_CONN, rules $HV_POS_RULES)"
+# The agent reads whole only what lies inside the 2 KB preview, so the head (everything before
+# the view) must stay small. The fixture has no memories or skills; the limit leaves the rest of
+# the 2 KB for the lines a project adds (memory names, skills: 1995 bytes in all, measured in
+# codescout on 2026-11-27).
+HV_HEAD_LIMIT=1500  # fixture head is 1428 bytes (2026-11-27)
+HV_HEAD_BYTES=$(printf '%s\n' "$HV_START" | awk '/^HOT VIEW \(codescout hot-view;/ {exit} {print}' | wc -c)
+[ "$HV_HEAD_BYTES" -le "$HV_HEAD_LIMIT" ] \
+  && pass "hot view: the head before the view is $HV_HEAD_BYTES bytes, within $HV_HEAD_LIMIT" \
+  || fail "hot view: the head before the view is $HV_HEAD_BYTES bytes, over $HV_HEAD_LIMIT: the rules may fall outside the 2 KB preview"
+# Many large views: the payload stays under the ~10 KB at which Claude Code cuts it to a preview.
+HV_BIG="$TMP/hv-big-codescout"
+cat > "$HV_BIG" <<'EOF'
+#!/usr/bin/env bash
+if [ "$1" = "box" ]; then
+  printf '{"collections":['
+  for k in a b c d e f g h; do printf '{"key":"%s","hot_cap":12,"problem":null},' "$k"; done
+  printf '{"key":"z","hot_cap":12,"problem":null}]}'
+  exit 0
+fi
+printf 'hot view: %s (d/%s): 12 of 12 hot, 12 live. Scope: x.\n' "$2" "$2"
+for i in $(seq 1 30); do printf -- '- [[e%s]] a long entry title that takes room in the view: open since 2026-11-01\n' "$i"; done
+EOF
+chmod +x "$HV_BIG"
+hv_profile "$HV_BIG"
+HV_BIG_OUT=$(hv_ctx startup)
+hv_profile "$HV_FAKE"
+HV_BIG_BYTES=$(printf '%s' "$HV_BIG_OUT" | wc -c)
+{ [ "$HV_BIG_BYTES" -lt 9000 ] && echo "$HV_BIG_OUT" | grep -q "over the .*-byte limit" && echo "$HV_BIG_OUT" | grep -q -F -- "- [[e1]] a long entry"; } \
+  && pass "hot view: nine large views make a $HV_BIG_BYTES-byte payload, under the inline limit, with a pointer for the rest" \
+  || fail "hot view: nine large views make a $HV_BIG_BYTES-byte payload (limit 9000), or the pointer or the first view is missing"
 # The entry line, not the string `HOT VIEW`: the header carries that string even when the
 # collection is "not shown", so a header-only grep passes while the fake is never called.
 for s in compact clear; do
