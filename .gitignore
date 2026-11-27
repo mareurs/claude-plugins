@@ -49,3 +49,6 @@ node_modules/
 /AGENTS.override.md
 /CLAUDE.local.md
 .hidden/
+
+# The derived index is rebuilt from the files; the committed line opts this checkout in to it
+/.codescout/derived.db*
