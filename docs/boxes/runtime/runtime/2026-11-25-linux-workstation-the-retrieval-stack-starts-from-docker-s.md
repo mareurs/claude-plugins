@@ -6,7 +6,10 @@ created: 2026-11-25
 entry_kind: measurement
 log:
 - '2026-11-25 open created codescout:f28fefc6-99c0-4659-8dd2-25250cd05f33'
+- '2026-11-27 edited:topics codescout:8be1f019-5144-4ade-800f-60c84abd9d46'
 status_since: 2026-11-25
+topics:
+- machine-linux
 ---
 
 - **The retrieval stack is three Docker containers** of the compose project `codescout-retrieval`: `codescout-qdrant` (ports 6333 and 6334), `codescout-dense-amd` (48081, dimension 768) and `codescout-sparse-amd` (48084). Every codescout server of every repository on this host shares them.
