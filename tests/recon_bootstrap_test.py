@@ -100,15 +100,14 @@ class Examples(unittest.TestCase):
         self.assertNotIn('no frontmatter at all', text)
         self.assertNotIn('artifact(action=', text)
     def test_scan_rejects_each_incomplete_result_and_accepts_complete_control(self):
-        complete = {'scan_truncated': False, 'unreadable': 0,
+        complete = {'unreadable': 0,
                     'truncated': {name: False for name in (
-                        'rests_on_unresolvable', 'ambiguous', 'dangling', 'cross_repo',
-                        'malformed_qualifier', 'cross_repo_file_qualified')}}
+                        'dangling', 'ambiguous', 'cross_repo', 'malformed', 'legacy_forms')}}
         probe = object.__new__(MCP)
         result = {'counts': complete}
         probe.call = lambda *args, **kwargs: result
         self.assertIs(probe.scan(), result)
-        invalid = [dict(complete, scan_truncated=True), dict(complete, unreadable=1)]
+        invalid = [dict(complete, unreadable=1)]
         invalid.extend(dict(complete, truncated=dict(complete['truncated'], **{name: True}))
                        for name in complete['truncated'])
         for counts in invalid:
@@ -126,6 +125,13 @@ class MCP:
         self.project = self.root / 'project'
         self.project.mkdir()
         subprocess.run(['git', 'init', '-q', str(self.project)], check=True, capture_output=True)
+        # A `doc` write needs the checkout to have opted in: the root .gitignore committed at HEAD
+        # holds this line. HOME is private, so the commit carries its own identity.
+        (self.project / '.gitignore').write_text('/.codescout/derived.db*\n')
+        for git_args in (['add', '.gitignore'],
+                         ['-c', 'user.name=recon-test', '-c', 'user.email=recon-test@example.invalid',
+                          'commit', '-q', '-m', 'opt in to the derived index']):
+            subprocess.run(['git', '-C', str(self.project), *git_args], check=True, capture_output=True)
         env = os.environ.copy()
         for key in ('HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_DATA_HOME', 'XDG_STATE_HOME', 'CLAUDE_CONFIG_DIR', 'CODEX_HOME', 'TMPDIR'):
             directory = self.root / key.lower()
@@ -189,11 +195,11 @@ class MCP:
 
     def create(self, stem, body, **extra):
         return self.doc(action='create', kind='tracker', status='active', title=stem,
-                        rel_path=extra.pop('rel_path', 'docs/trackers/' + stem + '.md'), body=body, **extra)['id']
+                        rel_path=extra.pop('rel_path', 'docs/trackers/' + stem + '.md'), body=body, **extra)['key']
 
     def scan(self):
-        value = self.call('librarian', action='link_scan', write=True, findings_limit=100)
-        if value['counts']['scan_truncated'] or value['counts']['unreadable'] or any(value['counts']['truncated'].values()):
+        value = self.call('librarian', action='link_scan', findings_limit=100)
+        if value['counts']['unreadable'] or any(value['counts']['truncated'].values()):
             raise AssertionError('incomplete fixture scan: ' + json.dumps(value['counts']))
         return value
 
@@ -229,65 +235,9 @@ class Contracts(unittest.TestCase):
         self.assertIn('## RP-1 — Observed result', current)
         self.assertRegex(current, r'(?m)^\| RP-1 \|')
 
-    def test_copied_template_is_classified_after_reindex(self):
-        path = self.client.project / 'docs/trackers/reconnaissance-patterns.md'
-        path.parent.mkdir(parents=True)
-        shutil.copyfile(TEMPLATE, path)
-        self.assertFalse(path.read_text().startswith('---\n'))
-        self.assertEqual(self.client.doc(action='find', kind='tracker')['count'], 0)
-        self.client.call('librarian', action='reindex')
-        rows = self.client.doc(action='find', kind='tracker')['items']
-        self.assertEqual([(row['kind'], row['status']) for row in rows], [('tracker', 'active')])
-
-    def test_whitespace_filename_does_not_qualify_bare_token(self):
-        alpha = self.client.create('alpha-session-log', '# Alpha\n\n## F-1 — Friction\n\nEvidence.\n')
-        beta = self.client.create('beta-session-log', '# Beta\n\nNo entries yet.\n')
-        citer = self.client.create('bare-citer', '# Citer\n\nbeta-session-log.md F-1\n')
-        unique = self.client.scan()
-        self.assertEqual(unique['counts']['ambiguous'], 0)
-        self.assertIn({'src': citer, 'dst': alpha, 'rel': 'cites'},
-                      self.client.doc(action='graph', id=citer, depth=1)['edges'])
-        self.client.doc(action='update', id=beta,
-                        patch={'body': '# Beta\n\n## F-1 — Another friction\n\nEvidence.\n'})
-        ambiguous = self.client.scan()
-        self.assertEqual(ambiguous['counts']['ambiguous'], 1)
-        self.assertEqual(ambiguous['counts']['edges_pruned'], 1)
-        self.assertEqual(self.client.doc(action='graph', id=citer, depth=1)['edges'], [])
-
-    def test_prefix_capture_and_rename_change_actual_edges(self):
-        owner = self.client.create('old-row-ledger', '# Old\n\n| R-1 | Old first item |\n| R-9 | Old ninth item |\n', rel_path='notes/old-row-ledger.md')
-        self.client.create('hidden-row-ledger', '# Hidden\n\n| R-2 | Hidden item |\n', rel_path='.codescout/memories/hidden-row-ledger.md')
-        searches = []
-        def grep(**args):
-            searches.append(args)
-            return self.client.call('grep', **args)
-        exec(example(PATTERNS.read_text(), 'grep('), {'grep': grep, 'prefix': 'R'})
-        self.assertEqual(searches[0]['path'], '.')
-        self.assertTrue(searches[0]['include_hidden'])
-        result = self.client.call('grep', **searches[0])
-        rendered = json.dumps(result)
-        self.assertIn('notes/old-row-ledger.md', rendered)
-        self.assertIn('hidden-row-ledger.md', rendered)
-        self.assertEqual(self.client.scan()['counts']['dangling'], 0)
-        ledger = self.client.create('new-ledger', '# New\n\n## R-1 — Unrelated new item\n\nNew.\n')
-        activated = self.client.scan()
-        self.assertEqual({x['raw'] for x in activated['dangling']}, {'R-2', 'R-9'})
-        self.assertIn({'src': owner, 'dst': ledger, 'rel': 'cites'}, self.client.doc(action='graph', id=owner, depth=1)['edges'])
-        self.client.doc(action='update', id=ledger, patch={'body': '# New\n\n## RP-1 — Unrelated new item\n\nNew.\n'})
-        renamed = self.client.scan()
-        self.assertEqual(renamed['counts']['edges_pruned'], 1)
-        self.assertEqual(renamed['counts']['dangling'], 0)
-        self.assertEqual(self.client.doc(action='graph', id=owner, depth=1)['edges'], [])
-
-    def test_declared_prefix_and_legitimate_repair(self):
-        owner = self.client.create('intended-owner', '# Empty ledger\n', extra={'entry_prefix': 'QC'})
-        reader = self.client.create('reader', '# Reader\n\nExpected evidence is in intended-owner: QC-1.\n')
-        before = self.client.scan()
-        self.assertEqual([x['raw'] for x in before['dangling']], ['QC-1'])
-        self.client.doc(action='update', id=owner, patch={'body': '# Ledger\n\n## QC-1 — Intended evidence\n\nEvidence.\n'})
-        after = self.client.scan()
-        self.assertEqual(after['counts']['dangling'], 0)
-        self.assertIn({'src': reader, 'dst': owner, 'rel': 'cites'}, self.client.doc(action='graph', id=reader, depth=1)['edges'])
+    # Not tested here: how the server resolves a citation (bare tokens, ledger prefix capture and
+    # rename, a declared prefix, reindex classification). The derived index reads the files and makes
+    # edges from [[key]] and [[key:TOKEN]] only. That resolver belongs to the codescout repository.
 
     def test_duplicate_bootstrap_refuses_without_leaving_a_file(self):
         self.client.create('existing-owner', '# Existing\n', extra={'entry_prefix': 'R'})
