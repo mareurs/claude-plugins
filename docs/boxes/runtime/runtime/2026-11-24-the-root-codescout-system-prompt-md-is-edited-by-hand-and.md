@@ -3,12 +3,13 @@ kind: entry
 status: open
 title: The root .codescout/system-prompt.md is edited by hand and refresh_prompt is never run on it
 anchors:
-- '.codescout/system-prompt.md sha256:068a22604cbca1949fcfd221767c71aa3255907922f45514b8b26835fdcde7bf'
+- '.codescout/system-prompt.md sha256:affbd6333905ec6da8b3b150e612ab6b3eac14789c1753c5b8ec5daf41932565'
 created: 2026-11-24
 entry_kind: decision
 log:
 - '2026-11-24 open created codescout:9b880af2-23db-4b95-9e16-ebb0c6f8d466'
-status_since: 2026-11-24
+- '2026-11-27 open confirmed codescout:8be1f019-5144-4ade-800f-60c84abd9d46'
+status_since: 2026-11-27
 topics:
 - system-prompt
 ---
@@ -18,3 +19,7 @@ topics:
 **Why it matters:** the subagent bootstrap tells every subagent to read this file by path.
 
 **Next step:** settle `RM-26` by running a refresh against a copy and diffing.
+
+## Reaffirmed
+
+2026-11-27: 2026-11-27: checked against 981ff9d. The commit edited the file by hand (two lines: the marketplace key and the release profile rule); the decision holds. RM-26 stays unsettled: no refresh has been run against a copy.
