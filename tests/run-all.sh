@@ -133,6 +133,9 @@ fi
 # the names written here are excluded. An allow-list would silently un-cover every
 # new suite, which is the failure the nullglob guard above exists to prevent one
 # layer down.
+# Keep the skip list local to this runner. Some suites start another runner
+# with a different fixture suite list.
+export -n CS_TEST_SKIP
 SKIPPED=()
 UNMATCHED=()
 for name in ${CS_TEST_SKIP:-}; do

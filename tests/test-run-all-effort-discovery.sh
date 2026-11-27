@@ -74,5 +74,14 @@ OUT4="$(bash "$T4/tests/run-all.sh" 2>&1)"; RC4=$?
   && ok "zero discovered suites is an error, not a pass" \
   || fail "zero discovered suites is an error, not a pass (rc=$RC4)"
 
+# 5. A skip applies to its runner, even when a suite launches a nested runner.
+T5="$TMP/nested"; make_tree "$T5"
+printf 'exit 99\n' > "$T5/tests/test-outer-only.sh"
+printf 'bash %q && echo RAN_NESTED\n' "$T1/tests/run-all.sh" > "$T5/tests/test-nested.sh"
+OUT5="$(CS_TEST_SKIP=test-outer-only.sh bash "$T5/tests/run-all.sh" 2>&1)"; RC5=$?
+[ "$RC5" -eq 0 ] && [[ "$OUT5" == *"RAN_NESTED"* && "$OUT5" == *"test-outer-only.sh — SKIPPED via CS_TEST_SKIP"* ]] \
+  && ok "outer skip applies without leaking into the nested runner" \
+  || fail "outer skip applies without leaking into the nested runner (rc=$RC5): $OUT5"
+
 echo "  ── run-all effort discovery: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
