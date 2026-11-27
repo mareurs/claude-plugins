@@ -161,4 +161,6 @@ cat <<EOF
 ✅ $PLUGIN $VERSION released ($([ "${NO_PUSH:-0}" = "1" ] && echo local || echo pushed)).
 
 Run /reload-plugins or cold-restart the Claude Code instances using $PLUGIN.
+If Codex sync refreshed the plugin cache, open a new Codex thread or restart
+Codex and resume the current thread.
 EOF

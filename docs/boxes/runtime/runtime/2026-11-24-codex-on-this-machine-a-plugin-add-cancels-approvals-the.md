@@ -15,3 +15,11 @@ topics:
 - Nothing writes into `~/.codex/plugins/cache/` from this repo's scripts: do not edit files there by hand.
 
 **Valid:** dated 2026-11-09
+
+**Measured on 2026-11-27 with Codex CLI 0.172.0.** A `UserPromptSubmit` hook
+ran in an isolated test profile. The test reinstalled the plugin at the same
+version with a changed script and renewed its approval through a separate app
+server. That server reported `trusted`. On the next prompt, the already-open
+thread reported `plugin contents changed; hook approval required`. A new thread
+in the original app server ran the updated script. Resuming the original thread
+in a new app server also ran it.
