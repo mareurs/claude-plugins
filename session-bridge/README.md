@@ -349,7 +349,7 @@ relative), nothing is stored anywhere: the hooks print nothing and write nothing
 | Path | Holds |
 |---|---|
 | `notices.db` | SQLite store of all notices. |
-| `endpoints/` | One state file per endpoint, `<full profile>__<pid>.json` (for example `.claude-stef__4242.json`, so the name starts with `.` and a plain `ls` hides it): queue, verdicts, delivered notices, worker pid, start time. Beside each: `<name>.lock` (the update lock, kept) and, during a write, `<name>.tmp` (renamed over the file). |
+| `endpoints/` | One state file per endpoint, `<full profile>__<pid>.json` (for example `.claude-example__4242.json`, so the name starts with `.` and a plain `ls` hides it): queue, verdicts, delivered notices, worker pid, start time. Beside each: `<name>.lock` (the update lock, kept) and, during a write, `<name>.tmp` (renamed over the file). |
 | `cursors/` | The notice cursor of each session: `<full profile>__<session id>.json`, or `<full profile>__<session id>__<pid>.json` for a second live process on the same session id (names start with `.` too). A write goes through `<name>.<writer pid>.tmp`. |
 | `asks.jsonl` | Log and meter of every ask. |
 | `verdicts.jsonl` | Log of every filter verdict, with `relevant`, quote and reason. The quotes are words copied from session transcripts (at most 200 characters each, `why` too): transcript text that stays in the state directory after the session ends. Nothing trims this file. |

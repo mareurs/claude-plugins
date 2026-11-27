@@ -5,7 +5,7 @@
 #   1. force-push protection (pre-existing, regression-guarded here for the
 #      first time)
 #   2. version-bump parity (added 2026-08-28) — the gap that let 1.19.5 be
-#      bumped inline in a feature commit and leave ~/.claude-kat stranded at
+#      bumped inline in a feature commit and leave ~/.claude-beta stranded at
 #      1.19.4 for nine hours with every automated gate green.
 #
 # The hook reads "<local ref> <local sha> <remote ref> <remote sha>" on stdin,
@@ -17,6 +17,8 @@
 # where a suite reading live ambient config went red for everyone who used a
 # documented opt-out.
 source "$(dirname "${BASH_SOURCE[0]}")/lib/fixtures.sh"
+export CLAUDE_PROFILES='["~/.claude","~/.claude-alpha","~/.claude-beta","~/.claude-gamma"]'
+export CODEX_PROFILES='["~/codex-fixture"]'
 
 echo "── pre-push-guard ──"
 
@@ -83,7 +85,7 @@ fi
 # each plugin's canonical version (`canonical`) or lag it (`stale`).
 make_profiles() {  # <home> <stale|canonical>
   local home="$1" mode="$2" plugin ver entries
-  for p in .claude .claude-sdd .claude-kat .claude-stef; do
+  for p in .claude .claude-alpha .claude-beta .claude-gamma; do
     mkdir -p "$home/$p/plugins"
     entries=""
     # A record for EVERY plugin the guard will check for this range — see

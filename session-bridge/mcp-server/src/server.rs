@@ -149,7 +149,7 @@ pub fn post_notice_from(
 /// How the result of an addressed post names its receiver: `<name> (<profile>:<id8>)`, the same two
 /// labels that the receiver's nudge gives a session as an author (`render_nudge`), so the sender who
 /// replies to a notice by name reads one session, not two. `claude_profile` is the full profile
-/// (`.claude-kat`) of a Claude Code endpoint. Without it or without a session id the label is the
+/// (`.claude-example`) of a Claude Code endpoint. Without it or without a session id the label is the
 /// endpoint `key`, which is all a Codex thread or a session that never ran a hook has.
 pub fn receiver_label(
     name: Option<&str>,

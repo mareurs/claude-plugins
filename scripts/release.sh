@@ -42,7 +42,7 @@
 #                    only ever look at element [0])
 #   7. push        — unless NO_PUSH=1 (protected by the pre-push-guard hook if
 #                     installed — see ./scripts/install-hooks.sh)
-#   8. prints the two steps a bash script CANNOT do: codescout tracker refresh + cold restart
+#   8. reminds the operator to reload affected Claude Code plugins
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -52,6 +52,7 @@ PLUGIN="${1:?usage: release.sh <plugin> [<version>|patch|minor|major]}"
 BUMP="${2:-patch}"
 MARKETPLACE="${MARKETPLACE:-sdd-misc-plugins}"
 source "$REPO_ROOT/scripts/lib-profiles.sh"   # PROFILES
+python3 -B "$REPO_ROOT/scripts/profile_paths.py" CODEX_PROFILES >/dev/null
 PLUGIN_JSON="$PLUGIN/.claude-plugin/plugin.json"
 PACKAGE_JSON="$PLUGIN/package.json"
 
@@ -138,7 +139,7 @@ git commit -m "chore: bump $PLUGIN to $VERSION" \
 
 # 4.6. sync to Codex: re-add the plugin and renew the hook approvals the add cancels ----
 #      (soft-skips if this machine has no Codex or the plugin is not installed there).
-python3 ./scripts/sync-codex.py "$PLUGIN" "$VERSION" || {
+python3 ./scripts/sync-codex.py "$PLUGIN" "$VERSION" --all-profiles || {
   echo "✗ Codex sync failed — NOT pushing. Fix the Codex side (see the lines above), then re-run."; exit 1; }
 
 # 5 + 6. repoint version + installPath in the install record of every profile that has
@@ -147,24 +148,17 @@ python3 ./scripts/sync-codex.py "$PLUGIN" "$VERSION" || {
 MARKETPLACE="$MARKETPLACE" ./scripts/repoint-install-records.sh "$PLUGIN" "$VERSION"
 
 # 6.5. profile parity — EVERY array element, not just [0] ----------------------
-# Step 5 repoints [0] and step 6 validates what step 5 wrote, so both are blind to a
-# sibling element pinned to a superseded version. Measured 2026-08-26: ~/.claude-kat
-# carried [0]=1.16.17 (user) alongside [1]=1.16.16 (project, projectPath=$HOME) and this
-# script reported fully green. See scripts/check-profile-parity.sh for the four classes.
+# Check every scope in the install records and verify marketplace registrations.
 ./scripts/check-profile-parity.sh "$PLUGIN" || {
   echo "✗ profile parity failed — NOT pushing. Fix the records above, then re-run."; exit 1; }
 
 # 7. push ----------------------------------------------------------------------
 if [ "${NO_PUSH:-0}" = "1" ]; then echo "▶ NO_PUSH=1 — committed locally, not pushed"; else git push; fi
 
-# 8. the two steps a script cannot do ------------------------------------------
+# 8. reload the installed plugins ----------------------------------------------
 cat <<EOF
 
 ✅ $PLUGIN $VERSION released ($([ "${NO_PUSH:-0}" = "1" ] && echo local || echo pushed)).
 
-Two steps remain — a bash script can't do them:
-  1. codescout tracker — refresh version-bump-checklist (needs the MCP tool), then verify all ✅:
-       doc(action="update", id="cc8cb9e23ab5cc67", commit_refresh=true)   # update params/body for $PLUGIN $VERSION
-  2. COLD-RESTART every Claude Code instance — a resume is NOT enough (hooks
-     resolve installPath at launch). Fully quit + relaunch, or run /reload-plugins.
+Run /reload-plugins or cold-restart the Claude Code instances using $PLUGIN.
 EOF

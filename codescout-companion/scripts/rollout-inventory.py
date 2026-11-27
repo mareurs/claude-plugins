@@ -114,14 +114,13 @@ def read_config(path):
 
 
 def config_inventory(home, projects):
-    profiles = [".codex", ".Codex", ".Codex-sdd", ".Codex-kat",
-                ".claude", ".claude-sdd", ".claude-kat"]
+    codex_profiles = [home / ".codex", home / ".Codex", *sorted(home.glob(".[cC]odex-*"))]
+    claude_profiles = [home / ".claude", *sorted(home.glob(".claude-*"))]
     paths = [home / ".mcp.json", home / ".claude.json", home / ".pi/agent/mcp.json",
              home / ".pi/agent/settings.json"]
-    paths += [home / x / "config.toml" for x in profiles if "codex" in x.lower()]
-    paths += [home / x / ".mcp.json" for x in profiles if "claude" in x]
-    paths += [home / x / ".claude.json" for x in profiles if "claude" in x]
-    paths += [home / x / "settings.json" for x in profiles if "claude" in x]
+    paths += [profile / "config.toml" for profile in codex_profiles]
+    paths += [profile / filename for profile in claude_profiles
+              for filename in (".mcp.json", ".claude.json", "settings.json")]
     paths += [p / ".mcp.json" for p in projects]
     for key in ("CODEX_HOME", "CLAUDE_CONFIG_DIR"):
         info = local_path(os.environ.get(key), home)

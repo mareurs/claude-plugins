@@ -5,7 +5,7 @@
 # the user's request (deny was high-friction), and kept in-repo deliberately for
 # possible re-promotion; the warn hook that replaced it was later deleted
 # outright (a989d73), leaving the `mcp__.*__run_command` matcher carrying nothing.
-# See claude-plugins:docs/trackers/version-bump-checklist.md and codescout's
+# See claude-plugins:docs/trackers/archive/version-bump-checklist.md and codescout's
 # docs/architecture/companion-plugin.md. Parked is not abandoned -- bb85c55 and
 # 5f6b336 both synced this file to server-side changes while it was already
 # unwired, and this header exists so that practice stays visible rather than

@@ -4,23 +4,17 @@
 // stores prompt or assistant text; a turn keeps a SHA-256 of its prompt and the
 // extracted features.
 //
-// Usage: node --experimental-strip-types effort-steering/spikes/s3-replay.mjs [projectDir ...]
-// Default input: the top-level *.jsonl of the codescout project directory in each of
-// the three profiles (.claude-sdd, .claude, .claude-kat). One message.id seen-set
-// spans the whole run.
+// Usage: node --experimental-strip-types effort-steering/spikes/s3-replay.mjs <projectDir> [projectDir ...]
+// Reads the top-level *.jsonl files from the given project directories and deduplicates message IDs across them.
 // Output: ${SPIKE_OUT:-${TMPDIR:-/tmp}/effort-steering-spikes}/s3-report.json
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { extractFeatures } from '../core/features.mjs';
 import { recordFromObject } from './s2-usage-report.mjs';
-
-const PROJECT_FOLDER = 'projects/-home-marius-work-claude-codescout';
-const DEFAULT_DIRS = ['.claude-sdd', '.claude', '.claude-kat'].map((p) => path.join(os.homedir(), p, PROJECT_FOLDER));
 
 // Text that appears in `type: "user"` records which a person did not type: command
 // echoes, local command output, task notifications, system reminders, and the
@@ -306,7 +300,7 @@ export function signalReport(turns) {
   });
 }
 
-// Profile folder name of a project directory (".claude", ".claude-sdd", ...), never
+// Profile folder name of a project directory (".claude", ".claude-example", ...), never
 // a full path. Falls back to the directory's own name for a path outside a profile.
 export function profileName(dir) {
   const m = /(?:^|[\\/])(\.claude[^\\/]*)[\\/]projects(?:[\\/]|$)/.exec(dir);
@@ -356,7 +350,12 @@ export async function replay(dirs, dedupeKey) {
 }
 
 async function main() {
-  const dirs = process.argv.length > 2 ? process.argv.slice(2) : DEFAULT_DIRS;
+  const dirs = process.argv.slice(2);
+  if (!dirs.length) {
+    console.error('Usage: s3-replay.mjs <projectDir> [projectDir ...]');
+    process.exitCode = 2;
+    return;
+  }
   const { profiles, turns: all, dropped } = await replay(dirs, 'message.id');
   const measured = measuredTurns(all);
   const groups = byEffort(measured);

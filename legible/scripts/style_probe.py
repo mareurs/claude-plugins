@@ -2,7 +2,7 @@
 """style_probe.py — does the legible output style shorten sentences, does it fade
 in long sessions, and does it drop hedge words?
 
-Reads Claude Code transcripts in ~/.claude, ~/.claude-sdd and ~/.claude-kat. Each
+Reads transcripts from Claude Code profile directories under the user's home. Each
 assistant message is assigned to the output style that was ACTIVE for it: the most
 recent `attachment.type == "output_style"` record before it in the same file. A
 message before any such record counts as `none-seen`.
@@ -24,7 +24,6 @@ Usage:
 """
 import argparse, collections, datetime, glob, json, os, random, re, statistics, sys
 
-PROFILES = [".claude", ".claude-sdd", ".claude-kat"]
 ARMS = ["Explanatory", "legible:Explanatory STE"]
 BUCKETS = [(1, 5), (6, 20), (21, 60), (61, 150), (151, 10**9)]
 FENCE = re.compile(r"```.*?```", re.S)
@@ -49,8 +48,10 @@ def sentences(text):
 def collect(home, since, model):
     """(style, file) -> [(block index in session, sentence lengths, hedges, words)]"""
     per, seen = collections.defaultdict(list), set()
-    for prof in PROFILES:
-        for f in glob.glob(f"{home}/{prof}/projects/*/*.jsonl"):
+    home = glob.escape(home)
+    profiles = [f"{home}/.claude", *map(glob.escape, sorted(glob.glob(f"{home}/.claude-*")))]
+    for profile in profiles:
+        for f in glob.glob(f"{profile}/projects/*/*.jsonl"):
             style, idx = "none-seen", 0
             for line in open(f, errors="replace"):
                 try:

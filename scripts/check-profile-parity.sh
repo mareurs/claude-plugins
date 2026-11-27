@@ -3,9 +3,7 @@
 # Exit 0 = parity holds, Exit 1 = drift found.
 #
 # Scope: the plugins this repo publishes (marketplace `sdd-misc-plugins` by default).
-# Third-party plugins and per-profile settings are deliberately NOT checked — those
-# diverge by design (e.g. ~/.claude-sdd carries hookify + andrej-karpathy-skills, and
-# permissions/model/theme differ per profile on purpose).
+# Third-party plugins and per-profile settings can vary independently.
 #
 # Seven drift classes, all measured 2026-08-26. Classes 1-4 live in
 # installed_plugins.json; classes 5-7 live in known_marketplaces.json and the
@@ -14,38 +12,23 @@
 #
 #
 #   1. STALE SIBLING — `.plugins["<plugin>@<marketplace>"]` is an ARRAY, one element per
-#      install scope (`user`, plus one per `project` install). release.sh steps 5 and 6
-#      both address `[0]`, and the version-bump-checklist tracker's gather prompt used to
-#      as well, so an element pinned to a superseded version was invisible to every check.
-#      Found in ~/.claude-kat: codescout-companion [0]=1.16.17 (user) alongside
-#      [1]=1.16.16 (project, projectPath=/home/marius), while the release reported green.
-#      The 1.16.16 cache dir still existed, so the stale record resolved to real bytes and
-#      would serve pre-fix code rather than erroring.
-#      Origin: one `/plugin install` run with cwd=~ on 2026-08-24T14:06:57.809Z, which
-#      created project-scope entries for three unrelated plugins in the same second.
+#      install scope. Check every element because a project-scope pin can still serve
+#      an older cached release after the user-scope entry has been updated.
 #   2. CROSS-PROFILE — an installPath under a different profile's root (2026-05-16 class).
 #   ORPHAN (a note, not a count) — an element whose projectPath directory is gone, left by a
-#      deleted worktree. Found 2026-11-26: sdd in kat and stef pinned 3.0.1 for the removed
-#      worktree `session-channel` (Claude Code does not prune it). scripts/prune-orphan-pins.sh.
+#      deleted worktree. See scripts/prune-orphan-pins.sh.
 #   3. MISSING CACHE — a recorded version with no cache dir on disk. The #1 cause of
 #      "plugin appears installed but hook never fires".
 #   4. VERSION SKEW — profiles recording different versions of the same plugin.
 #   5. MARKETPLACE CROSS-PROFILE — known_marketplaces.json records an installLocation
 #      per marketplace, and it is a SECOND place a profile can point at another one.
-#      Found in ~/.claude-kat: five of six marketplaces pointed at
-#      ~/.claude/plugins/marketplaces/… while kat held its own copies of all six.
 #      A `directory` source is exempt — it legitimately lives outside every profile
 #      (sdd-misc-plugins resolves to this repo, which is why buddy's hooks run from
 #      the working tree and not from a versioned cache dir).
 #   6. MARKETPLACE SYMLINK — a marketplaces/<name> entry that is a symlink couples two
 #      profiles exactly as effectively, and is invisible to the JSON check above.
-#      Found in ~/.claude-sdd: caveman -> ~/.claude/plugins/marketplaces/caveman.
 #   7. MARKETPLACE SKEW — same marketplace at different git HEADs across profiles.
-#      This is the one a cross-profile pointer actively HIDES: because kat read
-#      ~/.claude's copies, nobody noticed kat's own superpowers clone had rotted to
-#      91cb319 (2026-05-06) while the other two ran 1ab7b8e (2026-08-12). Repointing
-#      without refreshing would have silently downgraded an enabled plugin by three
-#      months — so class 7 must be checked, not just class 5.
+#      Check each local clone's HEAD so repointing an installLocation cannot hide skew.
 #
 # This script DETECTS and FAILS; it never rewrites a record. A project-scope entry pinning
 # an older version may be deliberate somewhere, so the repair stays a human call.
@@ -126,7 +109,7 @@ for PLUGIN in "${PLUGINS[@]}"; do
   if [ "${#present_profiles[@]}" -eq 0 ]; then
     # Not installed anywhere is not a failure — sdd is stable and uninstalled by design.
     echo "OK: $PLUGIN $canonical — not installed in any profile (nothing to keep in parity)"
-    python3 "$REPO_ROOT/scripts/sync-codex.py" "$PLUGIN" "$canonical" --check || errors=$((errors + 1))
+    python3 "$REPO_ROOT/scripts/sync-codex.py" "$PLUGIN" "$canonical" --check --all-profiles || errors=$((errors + 1))
     unset seen_versions
     continue
   fi
@@ -146,7 +129,7 @@ for PLUGIN in "${PLUGINS[@]}"; do
 
   # Codex keeps its own cache and hook approvals; a stale cache or a modified hook fails here
   # like a stale profile does. Skips itself when Codex or the plugin is absent.
-  python3 "$REPO_ROOT/scripts/sync-codex.py" "$PLUGIN" "$canonical" --check || plugin_errors=$((plugin_errors + 1))
+  python3 "$REPO_ROOT/scripts/sync-codex.py" "$PLUGIN" "$canonical" --check --all-profiles || plugin_errors=$((plugin_errors + 1))
 
   if [ "$plugin_errors" -eq 0 ]; then
     echo "OK: $PLUGIN $canonical — parity across ${#present_profiles[@]} profile(s), one canonical version, caches present"

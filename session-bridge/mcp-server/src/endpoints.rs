@@ -44,7 +44,7 @@ impl Roots {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Endpoint {
-    /// Full profile, e.g. `.claude-stef`.
+    /// Full profile, e.g. `.claude-example`.
     pub profile: String,
     pub config_dir: PathBuf,
     pub pid: u32,

@@ -6,7 +6,7 @@
 > `sdd-misc-plugins` is registered as a `directory` source whose `installLocation` is the
 > repo itself, and **for hooks** `CLAUDE_PLUGIN_ROOT` resolves to `<repo>/<plugin>` at
 > runtime — verified in `.buddy/.session-start-trace.log`, where every entry reads
-> `plugin_root=/home/marius/work/claude/claude-plugins/buddy`, including ones written after
+> `plugin_root=<checkout>/buddy`, including ones written after
 > `installPath` had been repointed at a cache dir. That measurement stands, and it is
 > **about hooks**.
 >
@@ -14,7 +14,7 @@
 > served from the working tree" was wrong for them.** Measured 2026-09-01: after splitting
 > `reconnaissance/SKILL.md` from 44,375 B to 13,680 B, an invocation in the editing session
 > was served **44,673 B** — byte-identical to
-> `~/.claude-kat/plugins/cache/sdd-misc-plugins/codescout-companion/1.19.11/skills/reconnaissance/SKILL.md`,
+> `<profile>/plugins/cache/sdd-misc-plugins/codescout-companion/1.19.11/skills/reconnaissance/SKILL.md`,
 > which is exactly where that profile's `installPath` points. The injected text contained
 > strings the working tree no longer held, so it cannot have come from the working tree.
 >

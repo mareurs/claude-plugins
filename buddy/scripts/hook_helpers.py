@@ -53,7 +53,6 @@ PLAN_TOOL_PATH_KEYS = {
 DEFAULT_PLAN_GLOBS = "docs/superpowers/plans/*.md:docs/superpowers/specs/*.md"
 
 
-_LEGACY_PROFILES = migrate_global.PROFILES
 # Artifacts migrate_global knows how to merge; detection + deletion key on these.
 _MIGRATE_ARTIFACTS = ("skills", "memory", "summons.log", "identity.json")
 
@@ -64,8 +63,7 @@ def _pending_migration_sources(home: Path) -> list[Path]:
     artifacts — not merely the buddy dir's existence — means detection goes
     false once they are deleted, even if unrelated files linger."""
     out: list[Path] = []
-    for name in _LEGACY_PROFILES:
-        buddy = home / name / "buddy"
+    for buddy in migrate_global.legacy_buddy_dirs(home):
         if any((buddy / a).exists() for a in _MIGRATE_ARTIFACTS):
             out.append(buddy)
     return out

@@ -23,7 +23,9 @@ T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
 R="$T/repo"; H="$T/home"
 mkdir -p "$R/scripts" "$H"
-cp "$ROOT/scripts/check-skill-skew.sh" "$ROOT/scripts/lib-profiles.sh" "$R/scripts/" 2>/dev/null
+cp "$ROOT/scripts/"{check-skill-skew.sh,lib-profiles.sh,profile_paths.py} "$R/scripts/"
+unset CLAUDE_PROFILES CLAUDE_CONFIG_DIR
+printf '%s\n' 'CLAUDE_PROFILES=["~/.claude","~/.claude-alpha","~/.claude-beta","~/.claude-gamma"]' > "$R/.env"
 
 # A plugin in the temp repo, and the same bytes in the cache of profile .claude.
 mkdir -p "$R/$PLUGIN/.claude-plugin" "$R/$PLUGIN/skills/greet/references" "$R/$PLUGIN/commands" "$R/$PLUGIN/hooks"
@@ -35,7 +37,7 @@ echo "hook v1" > "$R/$PLUGIN/hooks/h.mjs"
 
 CACHE="$H/.claude/plugins/cache/$MKT/$PLUGIN/$VER"
 fresh_cache() { rm -rf "$CACHE"; mkdir -p "$(dirname "$CACHE")"; cp -a "$R/$PLUGIN" "$CACHE"; }
-mkdir -p "$H/.claude/plugins" "$H/.claude-sdd/plugins" "$H/.claude-kat/plugins" "$H/.claude-stef/plugins"
+mkdir -p "$H/.claude/plugins" "$H/.claude-alpha/plugins" "$H/.claude-beta/plugins" "$H/.claude-gamma/plugins"
 cat > "$H/.claude/plugins/installed_plugins.json" <<EOF
 {"version":2,"plugins":{"$PLUGIN@$MKT":[{"scope":"user","version":"$VER","installPath":"$CACHE"}]}}
 EOF
@@ -86,7 +88,7 @@ fresh_cache
 echo "say hello, quietly" > "$R/$PLUGIN/skills/greet/SKILL.md"
 out="$(run "$PLUGIN")"; rc=$?
 [ "$rc" = 1 ] && pass "plugin argument: exit 1 on skew" || fail "plugin argument: exit 1 on skew" "rc=$rc: $out"
-n="$(printf '%s\n' "$out" | grep -c "\.claude-sdd\|\.claude-kat\|\.claude-stef")"
+n="$(printf '%s\n' "$out" | grep -c "\.claude-alpha\|\.claude-beta\|\.claude-gamma")"
 [ "$n" = 0 ] && pass "profiles without the plugin are not reported" || fail "profiles without the plugin are not reported" "$out"
 
 # --- 8. a plugin installed nowhere ---

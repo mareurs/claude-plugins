@@ -269,19 +269,17 @@ right=""
 dur=$(format_duration "$DURATION_MS")
 right+="${DIM}${dur}${RST}"
 
-# Profile badge — derive from CLAUDE_CONFIG_DIR so multi-instance setups
-# (~/.claude / ~/.claude-sdd / ~/.claude-kat) show which instance rendered.
-# Silent when CLAUDE_CONFIG_DIR is unset or matches no known pattern.
+# Use the profile directory's basename for the badge.
 _cfg="${CLAUDE_CONFIG_DIR:-}"
-if [[ "$_cfg" == *.claude-sdd* ]]; then
-  right+="${SEP}${AGENT_BG} sdd ${RST}"
-elif [[ "$_cfg" == *.claude-kat* ]]; then
-  right+="${SEP}${AGENT_BG} kat ${RST}"
-elif [[ "$_cfg" == *.claude-stef* ]]; then
-  right+="${SEP}${AGENT_BG} claude-stef ${RST}"
-elif [[ "$_cfg" == *.claude* ]]; then
-  right+="${SEP}${MODEL_BG} claude ${RST}"
-fi
+while [[ "$_cfg" == */ ]]; do _cfg="${_cfg%/}"; done
+_profile="${_cfg##*/}"
+case "$_profile" in
+  .claude) right+="${SEP}${MODEL_BG} claude ${RST}" ;;
+  .claude-?*)
+    _label="${_profile#.claude-}"
+    right+="${SEP}${AGENT_BG} ${_label//[^[:alnum:]_.-]/_} ${RST}"
+    ;;
+esac
 
 # Final output
 echo -e "${out}    ${right}"

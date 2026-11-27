@@ -3,16 +3,14 @@
 // recorded anywhere? Reports aggregates, key names and counts only. It never
 // prints or stores prompt or assistant text.
 //
-// Usage: node --experimental-strip-types effort-steering/spikes/s2-usage-report.mjs [projectDir]
+// Usage: node --experimental-strip-types effort-steering/spikes/s2-usage-report.mjs <projectDir>
 // Output: ${SPIKE_OUT:-${TMPDIR:-/tmp}/effort-steering-spikes}/s2-report.json
 
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { pathToFileURL } from 'node:url';
 
-const DEFAULT_DIR = path.join(os.homedir(), '.claude-sdd/projects/-home-marius-work-claude-codescout');
 const MAX_ID_DEPTH = 4;
 
 function isIdKey(name) {
@@ -123,7 +121,12 @@ export function effortKeyPaths(lines) {
 // ---- CLI: scan every top-level *.jsonl of a project directory, line by line.
 
 async function main() {
-  const dir = process.argv[2] || DEFAULT_DIR;
+  const dir = process.argv[2];
+  if (!dir) {
+    console.error('Usage: s2-usage-report.mjs <projectDir>');
+    process.exitCode = 2;
+    return;
+  }
   const files = fs.readdirSync(dir).filter((f) => f.endsWith('.jsonl')).sort();
   const records = [];
   const effortPaths = {};

@@ -22,11 +22,16 @@ import shutil
 import sys
 from pathlib import Path
 
-PROFILES = (".claude", ".claude-sdd", ".claude-kat", ".claude-stef")
 # Per-file config trees migrated with newest-wins semantics.
 CONFIG_TREES = ("skills", "memory")
 # Single config files at the buddy/ root migrated with newest-wins semantics.
 CONFIG_FILES = ("identity.json",)
+
+
+def legacy_buddy_dirs(home: Path) -> list[Path]:
+    """Find legacy Buddy directories in standard Claude Code profile locations."""
+    profiles = [home / ".claude", *sorted(home.glob(".claude-*"))]
+    return [profile / "buddy" for profile in profiles if (profile / "buddy").is_dir()]
 
 
 def _iter_files(root: Path):
@@ -38,13 +43,13 @@ def _iter_files(root: Path):
 def run(*, home: Path, dest: Path, apply: bool) -> dict:
     home = Path(home)
     dest = Path(dest)
-    sources = [home / name / "buddy" for name in PROFILES if (home / name / "buddy").is_dir()]
+    sources = legacy_buddy_dirs(home)
     stats = {"copied": 0, "skipped": 0, "conflicts": 0, "backups": 0, "sources": [str(s) for s in sources]}
     summons_lines: set[str] = set()
     dest_origin: dict[Path, str] = {}  # rel → profile that last wrote to dest
 
     for src in sources:
-        profile = src.parent.name  # e.g. ".claude-sdd"
+        profile = src.parent.name
 
         # 1. summons.log → collect for union.
         slog = src / "summons.log"

@@ -43,8 +43,7 @@ Read a memory topic with `memory(action="read", topic=…)`.
 
 | Need | Read |
 |---|---|
-| Release, profile or Codex work on this machine | `codescout box runtime find "Linux workstation"` and `find "Codex on this machine"` |
-| A claim about a Windows work box (another host, not this machine) | `codescout box runtime find "Windows work box"` |
+| Local release profiles and workstation notes | `.env` and `CLAUDE.local.md` |
 | Why a hook edit is live and a skill edit is not; the measurement behind the table | `plugin-load-channels` |
 | The SessionStart or SubagentStart payload: what it holds and why it is capped | `agent-dispatch-hooks` |
 | Write, resume or archive a passover | `session-passover` |
@@ -58,7 +57,7 @@ Read a memory topic with `memory(action="read", topic=…)`.
 CC sets `CLAUDE_CONFIG_DIR` per profile. Plugin code must resolve config paths via `${CLAUDE_CONFIG_DIR:-$HOME/.claude}` — never bare `$HOME/.claude`.
 
 - Unset → single-profile user, falls back to `~/.claude` (correct).
-- Set → multi-profile install (e.g. `~/.claude-sdd`), uses the right profile.
+- Set → use the configured profile directory.
 
 Same shape works for both. Hardcoding `$HOME/.claude` writes to the wrong profile for multi-profile users; the fallback pattern costs nothing.
 
@@ -94,7 +93,7 @@ Update this plugin whenever codescout adds features that affect exploration work
 
 **Himalayan-aesthetic companion plugin.**
 
-Lives at `buddy/` in this repo. Provides mood-reactive statusline, 12 specialist personas (bodhisattvas), async LLM judges for plan drift and codescout tool violations, and a structured memory system mirrored across CC instances.
+Lives at `buddy/` in this repo. Provides mood-reactive statusline, 12 specialist personas (bodhisattvas), async LLM judges for plan drift and codescout tool violations, and a structured memory system shared across Claude Code instances.
 
 **What it does:**
 - SessionStart: mood reset, PPID index, memory consolidation nudges; on **compact** releases summoned specialists with a re-summon notice (reconnaissance kept). Specialists are **not** auto-reloaded on resume — they're already in the restored transcript.
@@ -118,10 +117,23 @@ Lives at `cs-hint-codex/`. The `[cs-hint]` advisories of buddy as one PostToolUs
 - **The root stays five files**: `.claude-plugin/plugin.json`, `hooks/hooks.json`, `hooks/cs_hint.py`, `scripts/cs_heuristics.py`, `scripts/cs_tool_log.py`. No README, tests or skills inside; any file added or edited there cancels every user's approval. `tests/test-cs-hint-codex.sh` pins the layout. Tests, docs and the sync script live outside the root.
 - **The two `scripts/` files are byte copies of `buddy/scripts/`** (a symlink in the root is an error for Codex). After a change to either buddy file run `scripts/sync-cs-hint-codex.sh`, bump the plugin version, and expect every Codex user to approve again. The test fails while a copy drifts.
 - **Stdlib only.** Unlike `buddy` (PyYAML is a hard dependency of its SessionStart), the hook needs only `python3`.
-- **Do not leave `buddy`'s PostToolUse hook active beside it in Codex**: both emit the same advisories. For new users: install `cs-hint-codex` and not `buddy` (README). On this machine `buddy` is installed too, with that one hook switched off (runtime ledger: `codescout box runtime find "Codex on this machine"`). Claude Code keeps `buddy`; do not install `cs-hint-codex` there.
+- **Do not leave `buddy`'s PostToolUse hook active beside it in Codex**: both emit the same advisories. For new users: install `cs-hint-codex` and not `buddy` (README). Claude Code keeps `buddy`; do not install `cs-hint-codex` there.
 - Fails silent (no output, exit 0). `CS_HINT_ENABLED=false` disables it. State: `$PLUGIN_DATA/<session>/cs_tool_log.jsonl`.
 
 ## Version Management
+
+The release scripts read profile rosters from the Git-ignored `.env` at the checkout root.
+Set `CLAUDE_PROFILES` and `CODEX_PROFILES` as JSON arrays of absolute or `~`-relative directory
+paths. For example:
+
+```dotenv
+CLAUDE_PROFILES=["~/.claude","~/profiles/alternate"]
+CODEX_PROFILES=["~/.codex"]
+```
+
+An environment variable with the same name overrides the file. With no roster for a harness,
+the scripts use its active config directory (`CLAUDE_CONFIG_DIR` or `CODEX_HOME`), then its
+standard home directory.
 
 **Single source of truth**: each plugin's `.claude-plugin/plugin.json` is the canonical version. **marketplace.json must NOT contain version fields**: Claude Code reads the version from plugin.json at install time, and a copy drifts.
 
@@ -137,26 +149,11 @@ Lives at `cs-hint-codex/`. The `[cs-hint]` advisories of buddy as one PostToolUs
 
 Each step is gated and aborts on the first failure. **The `release.sh` header is the authoritative step-by-step**, with the toggles (`NO_PUSH=1` dry-runs a release, `SKIP_TESTS=1`) and the sanity loop: read and edit it there, not here.
 
-**Two steps the script CANNOT do — you must do them after it finishes:**
+**Reload the plugin or cold-restart the Claude Code instances using it.** Claude Code
+resolves hook commands and `installPath` at launch. Use `/reload-plugins` or fully quit and
+relaunch. The SessionStart payload reports `source=startup` for a cold start.
 
-1. **Refresh the codescout `version-bump-checklist` tracker** (needs the MCP tool, not bash),
-   then verify every row is ✅ — any ❌ is real drift:
-   ```
-   doc(action="update", id="cc8cb9e23ab5cc67", commit_refresh=true)   # update params + body for the new version
-   doc(action="get",    id="cc8cb9e23ab5cc67", full=true)
-   ```
-   It is the richer cross-check of the sanity loop's two failure classes: a missing cache dir and cross-profile `installPath` drift.
-   Design: `docs/superpowers/specs/2026-05-18-version-bump-checklist-tracker-design.md`.
-
-2. **Cold-restart all four Claude Code instances — a `resume` is NOT enough.** CC resolves
-   hook commands + `installPath` at process launch and caches them; re-attaching with
-   `source=resume` reuses the *old* in-memory hook even after the records point at the new
-   version, so the bumped code never runs. Fully quit + relaunch, or run `/reload-plugins`.
-   Confirm via the SessionStart payload: a true cold start reports `source=startup`, a
-   re-attach reports `source=resume`. (This is the trap behind "I bumped + restarted but the
-   fix still isn't live.")
-
-**Never bump a version inline in a feature commit — use `release.sh`.** `check-versions.sh` never reads an install record, and `check-profile-parity.sh` runs only *inside* `release.sh`, so a hand bump can strand a profile with every gate green. `scripts/pre-push-guard.sh` blocks a pushed version change while parity fails; install it once per clone with `./scripts/install-hooks.sh`. The incident and the guard detail are in memory `development-commands`.
+**Never bump a version inline in a feature commit — use `release.sh`.** `check-versions.sh` never reads an install record, and `release.sh` runs `check-profile-parity.sh` before pushing, so a hand bump can strand a profile with every gate green. `scripts/pre-push-guard.sh` blocks a pushed version change while parity fails; install it once per clone with `./scripts/install-hooks.sh`. The incident and the guard detail are in memory `development-commands`.
 
 ## Development
 
@@ -202,7 +199,7 @@ File at once what you notice and will not fix in this session. A note in your re
 
 - **A bug** goes in the bugs box. Search first: `codescout box bugs find "<words>"`. Then `codescout box bugs add --title "…"`. The box readme holds the entry rules.
 - **A friction** (a hook, deny message, skill or mod that costs an agent calls, work or trust) goes in the frictions box: `codescout box frictions add`.
-- **A migration lesson** (moving a tracker or a query to a box cost you a step, a citation or a surprise, or a move worked and is worth repeating) goes in the one migration box, `context-migration`, which lives in the codescout checkout (`~/work/claude/codescout` on this machine), not in this repository. Run `cd ~/work/claude/codescout && codescout box context-migration add --kind friction|win|residual|lesson|script|decision --title "…"`, and list first with `codescout box context-migration list`. Commit only your own paths there. Filing it is part of the move, not a later chore.
+- **A migration lesson** (moving a tracker or a query to a box cost you a step, a citation or a surprise, or a move worked and is worth repeating) goes in the one migration box, `context-migration`, which lives in the codescout checkout, not in this repository. From the Codescout checkout, run `codescout box context-migration add --kind friction|win|residual|lesson|script|decision --title "…"`, and list first with `codescout box context-migration list`. Commit only your own paths there. Filing it is part of the move, not a later chore.
 - Not here: a typo (the commit message is enough), a feature idea, a dislike.
 
 ## Git Workflow
@@ -228,7 +225,7 @@ Hand a live work thread to a fresh session. Manual and selective: write one only
 
 ## Plugin Install Path (directory-source gotcha)
 
-Hooks and skills reach a session by different channels (measured 2026-09-01; the record is memory `plugin-load-channels`):
+For a marketplace registered with a directory source, hooks and skills reach a session through different paths (see memory `plugin-load-channels`):
 
 | what | resolves via | freshness |
 |---|---|---|

@@ -32,7 +32,7 @@ semantic_search("mood derivation session signals", project_id="buddy")
 semantic_search("judge worker subprocess spawn verdict", project_id="buddy")
 grep(pattern="matcher", glob="**/hooks.json", mode="files")
 ```
-Avoid: "task" (dispatch tool is `Agent`, not `Task`), "sdd-misc-plugins" as a repo name (now `claude-plugins`; it is still the marketplace key on this machine).
+Avoid: "task" (dispatch tool is `Agent`, not `Task`), "sdd-misc-plugins" as a repo name (now `claude-plugins` and the marketplace key is `sdd-misc-plugins`).
 
 ## Navigation Strategy
 
@@ -47,6 +47,6 @@ Avoid: "task" (dispatch tool is `Agent`, not `Task`), "sdd-misc-plugins" as a re
 ## Project Rules
 
 - Version fields, `release.sh`, how hooks and skills load, and the tests to run before a bump: `CLAUDE.md` § Version Management, § Plugin Install Path and § Testing
-- All four profiles' `installed_plugins.json` (`~/.claude`, `~/.claude-sdd`, `~/.claude-kat`, `~/.claude-stef`) update on every bump; `installPath` must start with the owning profile root
+- The checkout's `.env` supplies the release profile rosters. Each `installPath` must start in its owning profile directory.
 - PreToolUse matchers for subagent dispatch use `"matcher": "Agent"`, NOT `"Task"`; `PostToolUse:Agent` fires at launch, use `SubagentStop` for completion
 - codescout-companion hooks always exit 0; buddy allows exit 2 only for a hard judge block

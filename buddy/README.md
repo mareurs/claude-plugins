@@ -265,7 +265,7 @@ Each summoned specialist has its own POV memory. Memories accumulate hard-won ju
 
 **Project memories are committed.** Buddies stage with `git add`; you commit. If you have `.buddy/` in `.gitignore`, project memory is silently disabled (a warning is printed on summon).
 
-**Two CC instances:** if you run both `~/.claude` and `~/.claude-sdd`, edit `buddy/data/instances.json` to list both paths. Global writes mirror across them.
+**Multiple Claude Code profiles:** Buddy uses a shared home (`BUDDY_HOME`, default `~/.buddy`) for global state.
 
 ### Consolidation auto-trigger (opt-in)
 

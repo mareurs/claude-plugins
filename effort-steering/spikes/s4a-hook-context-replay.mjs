@@ -13,12 +13,9 @@
 //
 // `orders` has an entry only for contexts with 2+ hooks, keyed "A>B" in record order.
 //
-// Usage: node --experimental-strip-types effort-steering/spikes/s4a-hook-context-replay.mjs [projectDir ...]
-// Default input: the top-level *.jsonl of every project directory in each of the
-// three profiles, resolved the way S3 does (home dir + .claude-sdd/.claude/.claude-kat).
+// Usage: node --experimental-strip-types effort-steering/spikes/s4a-hook-context-replay.mjs <projectDir> [projectDir ...]
 
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { realPromptText, turnTrigger } from './s3-replay.mjs';
@@ -84,23 +81,14 @@ function mergeInto(total, r) {
   for (const k of Object.keys(total.nonHumanWithAttachment)) total.nonHumanWithAttachment[k] += r.nonHumanWithAttachment[k];
 }
 
-function defaultDirs() {
-  const dirs = [];
-  for (const p of ['.claude-sdd', '.claude', '.claude-kat']) {
-    const root = path.join(os.homedir(), p, 'projects');
-    let entries = [];
-    try {
-      entries = fs.readdirSync(root, { withFileTypes: true });
-    } catch {
-      continue;
-    }
-    for (const e of entries) if (e.isDirectory()) dirs.push(path.join(root, e.name));
-  }
-  return dirs;
-}
 
 function main() {
-  const dirs = process.argv.length > 2 ? process.argv.slice(2) : defaultDirs();
+  const dirs = process.argv.slice(2);
+  if (!dirs.length) {
+    console.error('Usage: s4a-hook-context-replay.mjs <projectDir> [projectDir ...]');
+    process.exitCode = 2;
+    return;
+  }
   const total = {
     files: 0,
     turns: 0,

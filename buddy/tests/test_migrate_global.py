@@ -22,11 +22,10 @@ def test_copies_absent_files(tmp_path):
 
 
 def test_every_managed_profile_is_a_migration_source(tmp_path):
-    # PROFILES is a copy of scripts/lib-profiles.sh's list. It lacked .claude-stef, so a
-    # buddy/ dir there was never merged and never reported as pending.
+    # An unfamiliar profile name is picked up from its legacy Buddy directory.
     home = tmp_path
     dest = tmp_path / ".buddy"
-    p = _profile(home, ".claude-stef")
+    p = _profile(home, ".claude-new-profile")
     (p / "skills" / "x").mkdir(parents=True)
     (p / "skills" / "x" / "SKILL.md").write_text("stef\n")
     migrate.run(home=home, dest=dest, apply=True)

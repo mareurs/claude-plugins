@@ -181,7 +181,7 @@ resolve_primary() {
   # Sibling statusline in the same checkout (buddy/scripts/ → ../..).
   # Tried before the plugin cache: statusline has no install record in
   # any profile, so CC's orphan sweep deletes its cache dir — which silently
-  # dropped row 1 from ~/.claude-sdd. Absent for cache installs
+  # dropped row 1 from an affected profile. Absent for cache installs
   # (cache/…/buddy/<ver>/), where the lookups below still apply.
   local checkout
   checkout="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." 2>/dev/null && pwd)"

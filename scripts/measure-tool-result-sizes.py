@@ -7,10 +7,13 @@ It prints the percentiles of the call and of the reply, and the share of results
 (IN_MID, IN_HIGH, OUT_MID and OUT_HIGH in codescout-display/hooks/cards.ts). Calibration record:
 docs/superpowers/specs/2026-11-24-codescout-display-mod-design.md, section "Token colors".
 """
-import glob, json, math, os, sys, time, datetime, collections
+import glob, json, math, os, subprocess, sys, time, datetime, collections
+from pathlib import Path
 
-HOME = os.path.expanduser("~")
-PROFILES = {".claude": "main", ".claude-sdd": "sdd", ".claude-kat": "kat", ".claude-stef": "stef"}
+PROFILES = subprocess.check_output(
+    [sys.executable, "-I", str(Path(__file__).with_name("profile_paths.py")), "CLAUDE_PROFILES"],
+    text=True,
+).splitlines()
 OUT = sys.argv[1] if len(sys.argv) > 1 else "tool-result-sizes.jsonl"
 now = datetime.datetime.now(datetime.timezone.utc)
 cutoff = now - datetime.timedelta(hours=48)
@@ -31,7 +34,7 @@ stats = collections.Counter()
 min_ts = max_ts = None
 files = []
 for prof in PROFILES:
-    for p in glob.glob(os.path.join(HOME, prof, "projects", "**", "*.jsonl"), recursive=True):
+    for p in glob.glob(os.path.join(glob.escape(prof), "projects", "**", "*.jsonl"), recursive=True):
         try:
             if os.path.getmtime(p) >= cutoff_ts:
                 files.append((prof, p))
@@ -117,7 +120,9 @@ with open(OUT, "w") as out:
         name, intok = calls.get(tid, ("?", 0))
         if name == "?":
             missing += 1
-        out.write(json.dumps({"tool": name, "profile": PROFILES[prof], "sidechain": side,
+        profile_name = Path(prof).name
+        label = "main" if profile_name == ".claude" else profile_name.removeprefix(".claude-")
+        out.write(json.dumps({"tool": name, "profile": label, "sidechain": side,
                               "is_error": err, "persisted": pers, "in_tokens": intok,
                               "out_tokens": outt, "images": imgs}) + "\n")
 stats["results_kept"] = len(results)

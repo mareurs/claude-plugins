@@ -1,9 +1,8 @@
 ---
-id: cc8cb9e23ab5cc67
+id: '50a499c4381bc48c'
 kind: tracker
-status: active
+status: archived
 title: Version-bump checklist
-expects_augmentation: docs/augmentations/docs-trackers-version-bump-checklist.yaml
 ---
 
 

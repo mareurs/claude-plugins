@@ -101,7 +101,7 @@ class InventoryTests(unittest.TestCase):
 
 
     def test_claude_profile_dot_config_and_explicit_root_are_scanned(self):
-        profiles = [".claude", ".claude-sdd", ".claude-kat", "custom-claude"]
+        profiles = [".claude", ".claude-alpha", ".claude-beta", "custom-claude"]
         for profile in profiles:
             self.write(self.home / profile / ".claude.json", json.dumps({"mcpServers":{
                 "codescout": {"command":"codescout","env":{"LIBRARIAN_DB":"/profile/catalog.sqlite"}}}}))
@@ -186,7 +186,7 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(report["controllers"]["runtime"]["status"], "not_requested")
 
     def test_all_case_sensitive_codex_profiles_and_storage_binding_are_reported(self):
-        for profile in [".codex", ".Codex", ".Codex-sdd", ".Codex-kat"]:
+        for profile in [".codex", ".Codex", ".Codex-alpha", ".codex-beta"]:
             self.write(self.home / profile / "config.toml",
                        '[mcp_servers.codescout]\ncommand = "codescout"\n[mcp_servers.codescout.env]\nLIBRARIAN_DB = "/catalog/db.sqlite"\nOPENAI_API_KEY = "DO_NOT_EMIT_TOKEN"\n')
         report = self.collect()

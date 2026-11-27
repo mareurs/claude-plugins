@@ -43,6 +43,21 @@ out="$(TARGETS="$H/want.json" sync "$VER" --check 2>&1)"; rc=$?
   || fail "listed and absent: --check reports MISSING, exit 1" "rc=$rc $out"
 [ ! -e "$H/home/plugins" ] && pass "listed and absent: --check installs nothing" || fail "listed and absent: --check installs nothing"
 
+# A failure in one configured profile must still check the ones that follow it.
+mkdir -p "$H/profiles/first" "$H/profiles/second"
+cp "$H/home/config.toml" "$H/profiles/first/config.toml"
+cp "$H/home/config.toml" "$H/profiles/second/config.toml"
+mkdir -p "$H/checkout/scripts"
+cp "$SYNC" "$ROOT/scripts/profile_paths.py" "$H/checkout/scripts/"
+printf '%s\n' 'CODEX_PROFILES=["~/profiles/first","~/profiles/second"]' > "$H/checkout/.env"
+out="$(env -u CODEX_PROFILES CODEX_HOME="$H/ignored" HOME="$H" HARNESS_TARGETS="$H/want.json" CODEX_BIN=true \
+  python3 "$H/checkout/scripts/sync-codex.py" "$PLUGIN" "$VER" --check --all-profiles 2>&1)"; rc=$?
+if [ "$rc" = 1 ] && [ "$(printf '%s\n' "$out" | grep -c "^MISSING: $PLUGIN")" = 2 ]; then
+  pass "check reports a missing plugin in both configured profiles"
+else
+  fail "check reports a missing plugin in both configured profiles" "rc=$rc $out"
+fi
+
 if ! command -v codex >/dev/null 2>&1; then
   echo "  SKIP: codex not on PATH; the app-server cases need it"
   print_summary "sync-codex"; exit 0
@@ -82,9 +97,11 @@ printf '%s' "$out" | grep -q "1 hook(s) trusted" \
 
 # approve both halves, the way /hooks does
 run python3 - "$SYNC" "$PLUGIN" <<'PY'
-import importlib.util, sys
+import importlib.util, os, sys
+from pathlib import Path
+sys.path.insert(0, str(Path(sys.argv[1]).parent))
 spec = importlib.util.spec_from_file_location("sc", sys.argv[1]); sc = importlib.util.module_from_spec(spec); spec.loader.exec_module(sc)
-srv = sc.AppServer(); edits = []
+srv = sc.AppServer(Path(os.environ["CODEX_HOME"])); edits = []
 for h in sc.plugin_hooks(srv, sys.argv[2]):
     d, _, c = h["currentHash"].partition("/")
     edits += [{"keyPath": f'hooks.state."{h["key"]}".{f}', "mergeStrategy": "replace", "value": v} for f, v in (("trusted_hash", d), ("trusted_content_hash", c))]

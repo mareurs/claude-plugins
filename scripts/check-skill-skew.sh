@@ -22,7 +22,7 @@
 set -uo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 MARKETPLACE="${MARKETPLACE:-sdd-misc-plugins}"
-source "$REPO_ROOT/scripts/lib-profiles.sh"   # PROFILES
+source "$REPO_ROOT/scripts/lib-profiles.sh" || exit 1
 
 if [ "$#" -gt 0 ]; then
   PLUGINS=("$@")

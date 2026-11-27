@@ -1,13 +1,7 @@
 #!/bin/bash
 # tests/test-profile-list-single-source.sh — scripts/lib-profiles.sh
 #
-# release.sh, bump-cache.sh and check-profile-parity.sh each hardcoded the same
-# three profiles. ~/.claude-stef was left out of all three, so the 1.20.22 release
-# seeded no cache there and the record stayed on 1.20.21, with the wake hook missing.
-# The parity gate said "3 profile(s)" and passed. Found 2026-10-29.
-#
-# The list now lives in scripts/lib-profiles.sh. This test pins that it holds all
-# four profiles and that no script keeps a private copy that could drift again.
+# Release scripts share the checkout's profile roster and single-profile fallback.
 source "$(dirname "${BASH_SOURCE[0]}")/lib/fixtures.sh"
 
 echo "── profile-list-single-source ──"
@@ -18,10 +12,29 @@ if [ ! -f "$LIB" ]; then
   fail "scripts/lib-profiles.sh exists" "missing"
 else
   pass "scripts/lib-profiles.sh exists"
-  got="$(HOME=/h bash -c "source '$LIB'; printf '%s\n' \"\${PROFILES[@]}\"")"
-  want="$(printf '%s\n' /h/.claude /h/.claude-sdd /h/.claude-kat /h/.claude-stef)"
-  if [ "$got" = "$want" ]; then pass "PROFILES lists the four profiles, rooted at \$HOME"
-  else fail "PROFILES lists the four profiles, rooted at \$HOME" "got: $got"; fi
+  fixture="$(mktemp -d)"
+  trap 'rm -rf "$fixture"' EXIT
+  mkdir "$fixture/scripts"
+  cp "$LIB" "$fixture/scripts/"
+  if [ -f "$SCRIPTS/profile_paths.py" ]; then cp "$SCRIPTS/profile_paths.py" "$fixture/scripts/"; fi
+  unset CLAUDE_PROFILES CLAUDE_CONFIG_DIR
+  read_profiles() {
+    HOME=/h bash -c 'source "$1" && printf "%s\n" "${PROFILES[@]}"' _ "$fixture/scripts/lib-profiles.sh"
+  }
+  got="$(read_profiles)"
+  if [ "$got" = /h/.claude ]; then pass "missing .env uses one default profile"
+  else fail "missing .env uses one default profile" "got: $got"; fi
+  printf '%s\n' 'CLAUDE_PROFILES=["~/.claude","~/second profile","/somewhere/profile"]' > "$fixture/.env"
+  got="$(read_profiles)"
+  want="$(printf '%s\n' /h/.claude '/h/second profile' /somewhere/profile)"
+  if [ "$got" = "$want" ]; then pass "local .env supplies the full roster"
+  else fail "local .env supplies the full roster" "got: $got"; fi
+  got="$(CLAUDE_PROFILES='["/test/override"]' read_profiles)"
+  if [ "$got" = /test/override ]; then pass "explicit roster overrides .env"
+  else fail "explicit roster overrides .env" "got: $got"; fi
+  printf '%s\n' 'CLAUDE_PROFILES=invalid' > "$fixture/.env"
+  if read_profiles >/dev/null 2>&1; then fail "invalid roster fails instead of silently falling back"
+  else pass "invalid roster fails instead of silently falling back"; fi
 fi
 
 # Each script must read the list from the library, and must not assign its own.

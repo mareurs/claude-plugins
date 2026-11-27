@@ -73,7 +73,7 @@ fi
 rm -rf "$SOLO"
 
 # Test 10: profile badge — derived from CLAUDE_CONFIG_DIR
-for pair in ".claude-sdd|sdd" ".claude-kat|kat" ".claude-stef|claude-stef" ".claude|claude"; do
+for pair in ".claude-project-alpha|project-alpha" ".claude-project-beta/|project-beta" ".claude|claude"; do
   IFS='|' read -r cfg label <<< "$pair"
   OUT=$(CLAUDE_CONFIG_DIR="/home/x/$cfg" echo '{"model":{"display_name":"m"}}' | CLAUDE_CONFIG_DIR="/home/x/$cfg" bash "$STATUSLINE" 2>/dev/null)
   if echo "$OUT" | grep -q " $label "; then

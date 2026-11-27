@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""scripts/sync-codex.py <plugin> <version> [--check]
+"""scripts/sync-codex.py <plugin> <version> [--check] [--all-profiles]
 
 The Codex half of a release, beside sync-copilot.sh and the Claude Code steps.
 
@@ -27,7 +27,10 @@ is absent from the Codex config and not listed in harness-targets.json, or expli
 would enable it. `--check` changes nothing and exits 1 on a stale cache or a `modified`
 hook of an enabled plugin, so check-profile-parity.sh can gate on it.
 
-Env: HARNESS_TARGETS (default scripts/harness-targets.json), CODEX_HOME (default ~/.codex), MARKETPLACE (default sdd-misc-plugins), CODEX_BIN (default
+Profiles are read from CODEX_PROFILES in the environment or the checkout's .env.
+For a direct run, CODEX_HOME selects a single profile unless --all-profiles is set.
+Without a roster, CODEX_HOME or ~/.codex is the fallback.
+Env: HARNESS_TARGETS (default scripts/harness-targets.json), MARKETPLACE (default sdd-misc-plugins), CODEX_BIN (default
 `codex`). Exit 1 on a failure; "needs review" items are a warning, not a failure.
 """
 from __future__ import annotations
@@ -45,19 +48,20 @@ from contextlib import contextmanager
 from importlib.util import source_from_cache
 from pathlib import Path
 
+from profile_paths import profile_paths
+
 REPO = Path(__file__).resolve().parent.parent
 MARKETPLACE = os.environ.get("MARKETPLACE", "sdd-misc-plugins")
 CODEX = os.environ.get("CODEX_BIN", "codex")
-HOME = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
 TIMEOUT = 120
 
 
 class AppServer:
     """One `codex app-server` over stdio. Reads and writes the user config, like `/hooks`."""
 
-    def __init__(self) -> None:
+    def __init__(self, codex_home: Path) -> None:
         self.p = subprocess.Popen([CODEX, "app-server"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                  stderr=subprocess.DEVNULL, text=True, env={**os.environ, "CODEX_HOME": str(HOME)})
+                                  stderr=subprocess.DEVNULL, text=True, env={**os.environ, "CODEX_HOME": str(codex_home)})
         self.n = 0
         self.call("initialize", {"clientInfo": {"name": "claude-plugins-release", "version": "1"}})
         self._send({"jsonrpc": "2.0", "method": "initialized"})
@@ -95,12 +99,12 @@ def plugin_hooks(srv: AppServer, plugin: str) -> list[dict]:
     return [h for e in data for h in e["hooks"] if h["key"].startswith(prefix)]
 
 
-def recorded(key: str) -> dict:
-    with open(HOME / "config.toml", "rb") as f:
+def recorded(key: str, codex_home: Path) -> dict:
+    with open(codex_home / "config.toml", "rb") as f:
         return tomllib.load(f).get("hooks", {}).get("state", {}).get(key, {})
 
 
-def classify(hooks: list[dict]) -> tuple[list[tuple[dict, str]], list[str], int]:
+def classify(hooks: list[dict], codex_home: Path) -> tuple[list[tuple[dict, str]], list[str], int]:
     """(hooks to renew with their new content hash, needs-review lines, count already trusted)."""
     renew, review, trusted = [], [], 0
     for h in hooks:
@@ -108,7 +112,7 @@ def classify(hooks: list[dict]) -> tuple[list[tuple[dict, str]], list[str], int]
         status = h["trustStatus"]
         if status == "trusted":
             trusted += 1
-        elif status == "modified" and recorded(h["key"]).get("trusted_hash") == decl:
+        elif status == "modified" and recorded(h["key"], codex_home).get("trusted_hash") == decl:
             renew.append((h, content))
         else:
             why = "never approved" if status == "untrusted" else "its declaration changed"
@@ -220,15 +224,38 @@ def main(argv: list[str]) -> int:
     check = "--check" in argv
     args = [a for a in argv if not a.startswith("--")]
     if len(args) != 2:
-        print("usage: sync-codex.py <plugin> <version> [--check]", file=sys.stderr)
+        print("usage: sync-codex.py <plugin> <version> [--check] [--all-profiles]", file=sys.stderr)
         return 2
     plugin, version = args
+
+    try:
+        explicit_home = os.environ.get("CODEX_HOME")
+        if explicit_home and "--all-profiles" not in argv and "CODEX_PROFILES" not in os.environ:
+            profiles = [Path(explicit_home).expanduser().absolute()]
+        else:
+            profiles = profile_paths("CODEX_PROFILES")
+    except (OSError, RuntimeError, ValueError) as exc:
+        print(f"CODEX_PROFILES: {exc}", file=sys.stderr)
+        return 2
+
+    result = 0
+    for codex_home in profiles:
+        print(f"▶ Codex profile {codex_home}")
+        try:
+            result = max(result, sync_profile(codex_home, plugin, version, check))
+        except (OSError, RuntimeError, ValueError) as exc:
+            print(f"✗ Codex profile {codex_home}: {exc}", file=sys.stderr)
+            result = 1
+    return result
+
+
+def sync_profile(codex_home: Path, plugin: str, version: str, check: bool) -> int:
     sel = f"{plugin}@{MARKETPLACE}"
 
-    if shutil.which(CODEX) is None or not (HOME / "config.toml").is_file():
-        print(f"= no Codex install on this machine ({HOME}/config.toml or `{CODEX}` missing): skipping")
+    if shutil.which(CODEX) is None or not (codex_home / "config.toml").is_file():
+        print(f"= no Codex install on this machine ({codex_home}/config.toml or `{CODEX}` missing): skipping")
         return 0
-    with open(HOME / "config.toml", "rb") as f:
+    with open(codex_home / "config.toml", "rb") as f:
         config = tomllib.load(f)
     settings = config.get("plugins", {}).get(sel)
     if settings is None:
@@ -244,7 +271,7 @@ def main(argv: list[str]) -> int:
         print(f"= {plugin} is disabled in Codex: skipping")
         return 0
 
-    cache = plugin_cache(HOME, plugin, version)
+    cache = plugin_cache(codex_home, plugin, version)
     try:
         with packaged_marketplace(config, plugin) as (source, install_options):
             expected = local_payload(source, sel, plugin, version) if not check or cache.is_dir() else None
@@ -254,7 +281,7 @@ def main(argv: list[str]) -> int:
                 return 1
             if settings is None or difference:
                 action = "refreshed" if cache.is_dir() else "seeded"
-                run_codex(HOME, "plugin", "add", *install_options, sel)
+                run_codex(codex_home, "plugin", "add", *install_options, sel)
                 difference = cache_difference(cache, expected)
                 if difference:
                     raise RuntimeError(f"codex plugin add did not refresh {sel} {version}: {difference}")
@@ -263,9 +290,9 @@ def main(argv: list[str]) -> int:
         print(f"✗ codex cache: {exc}")
         return 1
 
-    srv = AppServer()
+    srv = AppServer(codex_home)
     try:
-        renew, review, trusted = classify(plugin_hooks(srv, plugin))
+        renew, review, trusted = classify(plugin_hooks(srv, plugin), codex_home)
         if check:
             for h, _ in renew:
                 print(f"MODIFIED: {h['key']} (content changed; run scripts/sync-codex.py {plugin} {version})")

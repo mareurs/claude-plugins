@@ -13,10 +13,8 @@
 #
 # GUARD 2 — version-bump parity (added 2026-08-28).
 # When the pushed range touches a <plugin>/.claude-plugin/plugin.json, requires
-# scripts/check-profile-parity.sh to pass for that plugin. Closes the gap that
-# let 1.19.5 be bumped inline in a feature commit: nothing outside release.sh
-# checks profile state, so ~/.claude-kat sat stranded at 1.19.4 with no cache dir
-# for nine hours with every automated gate green. Override: SKIP_PARITY_CHECK=1.
+# scripts/check-profile-parity.sh to pass for that plugin. An inline version bump
+# can leave the installed version stale. Override: SKIP_PARITY_CHECK=1.
 # Fires only on a version change, so ordinary pushes are never gated on local
 # profile state, and it is a no-op during a real release (release.sh has already
 # repaired and verified parity at its step 6.5, before it pushes at step 7).
@@ -107,12 +105,8 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   [ "$is_protected" = 1 ] || continue
 
   # --- Version-bump parity ------------------------------------------------
-  # A version bumped inline in a feature commit gets the NUMBER without any of
-  # the machinery the number promises: check-versions.sh compares plugin.json to
-  # the README and never reads an install record, and check-profile-parity.sh
-  # runs only INSIDE release.sh. Nothing else looks. That is how 1.19.5 left
-  # ~/.claude-kat stranded at 1.19.4 with no cache dir for nine hours while every
-  # automated gate stayed green (version-bump-checklist, 2026-08-28 entry).
+  # check-versions.sh compares the manifest and README. Parity additionally verifies
+  # that local install records and caches carry the released version.
   #
   # Deliberately scoped two ways. It fires ONLY when the pushed range touches a
   # plugin.json, so ordinary work is never gated on local profile state; and it
