@@ -45,6 +45,69 @@ def test_skill_tool_use_recorded(tmp_path):
     ledger = load_ledger(ledger_file)
     assert ledger["skills"]["codescout-companion:reconnaissance"]["count"] == 1
 
+def _codex_skill_row(skill: str, *, source="skills"):
+    return {
+        "timestamp": "1970-01-01T00:00:42Z",
+        "type": "response_item",
+        "payload": {
+            "type": "message",
+            "role": "user",
+            "content": [{
+                "type": "input_text",
+                "text": f"<skill>\n<name>{skill}</name>\n<path>skills/demo/SKILL.md</path>\nContent café\n</skill>",
+            }],
+            "internal_chat_message_metadata_passthrough": {
+                "content_item_kinds": ["skills.selected_skill_instructions"],
+                "content_item_metadata": [{"provenance": {"type": source}}],
+            },
+        },
+    }
+
+
+def test_codex_scan_matches_skill_metadata_to_its_content_block(tmp_path):
+    transcript = tmp_path / "rollout.jsonl"
+    ledger_file = tmp_path / "ledger.json"
+    native = _codex_skill_row("codescout-companion:reconnaissance")
+    native["payload"]["content"].insert(
+        0, _codex_skill_row("copied")["payload"]["content"][0]
+    )
+    metadata = native["payload"]["internal_chat_message_metadata_passthrough"]
+    metadata["content_item_kinds"].insert(0, "host_skills.instructions")
+    metadata["content_item_metadata"].insert(0, {"provenance": {"type": "skills"}})
+    _write_transcript(transcript, [json.dumps(native, ensure_ascii=False)])
+
+    assert scan_transcript(transcript, ledger_file, ts=100) == []
+    assert load_ledger(ledger_file)["skills"] == {
+        "codescout-companion:reconnaissance": {"first_ts": 42, "count": 1}
+    }
+
+
+def test_codex_scan_counts_new_activations_across_resume_only(tmp_path):
+    transcript = tmp_path / "rollout.jsonl"
+    ledger_file = tmp_path / "ledger.json"
+    skill = "codescout-companion:reconnaissance"
+    native = _codex_skill_row(skill)
+    _write_transcript(transcript, [json.dumps(native)])
+    assert scan_transcript(transcript, ledger_file) == []
+    assert scan_transcript(transcript, ledger_file) == []
+
+    compacted = {
+        "type": "compacted",
+        "payload": {"replacement_history": [native["payload"]]},
+    }
+    with transcript.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(compacted) + "\n")
+        f.write(json.dumps(_codex_skill_row(skill, source="user")) + "\n")
+        f.write(json.dumps(_codex_skill_row("buddy:source-command-status")) + "\n")
+    assert scan_transcript(transcript, ledger_file) == []
+    assert load_ledger(ledger_file)["skills"] == {skill: {"first_ts": 42, "count": 1}}
+
+    with transcript.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(native) + "\n")
+    advisories = scan_transcript(transcript, ledger_file)
+    assert len(advisories) == 1 and skill in advisories[0]
+    assert load_ledger(ledger_file)["skills"][skill]["count"] == 2
+
 
 def test_repeat_load_emits_advisory(tmp_path):
     # Cross-chunk repeat → advisory (deduped within the chunk). Same-chunk

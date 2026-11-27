@@ -83,22 +83,67 @@ def save_ledger(path: Path, ledger: dict) -> None:
         pass
 
 
+_CODEX_SKILL_KIND = "skills.selected_skill_instructions"
+_CODEX_SKILL_HEADER = re.compile(r"<skill>\n<name>([^<>\r\n]+)</name>\n<path>[^\r\n]+</path>\n")
+
+
+def _codex_skill_ids(message: object) -> list[str]:
+    if not isinstance(message, dict) or message.get("type") != "message" or message.get("role") != "user":
+        return []
+    metadata = message.get("internal_chat_message_metadata_passthrough")
+    if not isinstance(metadata, dict):
+        return []
+    content = message.get("content")
+    kinds = metadata.get("content_item_kinds")
+    item_metadata = metadata.get("content_item_metadata")
+    if not all(isinstance(items, list) for items in (content, kinds, item_metadata)):
+        return []
+    if not len(content) == len(kinds) == len(item_metadata):
+        return []
+
+    skills = []
+    for item, kind, info in zip(content, kinds, item_metadata):
+        if kind != _CODEX_SKILL_KIND or not isinstance(info, dict):
+            continue
+        provenance = info.get("provenance")
+        if not isinstance(provenance, dict) or provenance.get("type") != "skills":
+            continue
+        if not isinstance(item, dict) or item.get("type") != "input_text":
+            continue
+        text = item.get("text")
+        if not isinstance(text, str) or not text.endswith("\n</skill>"):
+            continue
+        header = _CODEX_SKILL_HEADER.match(text)
+        if header:
+            skill = header.group(1).strip()
+            if skill and not skill.startswith("buddy:"):
+                skills.append(skill)
+    return skills
+
 def _skill_ids_in_line(line: str) -> list[str]:
     """Extract skill identifiers from one transcript JSONL line.
 
     Only genuine conversation lines count: compact summaries and meta lines
     replay earlier content verbatim and would double-count loads (observed
     live 2026-06-12: one recon invocation → two transcript occurrences).
-    buddy:* is excluded on BOTH paths — buddy commands are not skills, and
+    buddy:* is excluded on every path — buddy commands are not skills, and
     persona loads are tracked in state.json by the summon bootstrap.
     """
     out: list[str] = []
-    if '"Skill"' not in line and "<command-name>" not in line:
+    if (
+        '"Skill"' not in line
+        and "<command-name>" not in line
+        and _CODEX_SKILL_KIND not in line
+    ):
         return out
     try:
         obj = json.loads(line)
     except (json.JSONDecodeError, ValueError):
         return out
+    if not isinstance(obj, dict):
+        return out
+    if obj.get("type") == "response_item":
+        return _codex_skill_ids(obj.get("payload"))
     if obj.get("type") not in ("user", "assistant"):
         return out
     if obj.get("isCompactSummary") or obj.get("isMeta"):
