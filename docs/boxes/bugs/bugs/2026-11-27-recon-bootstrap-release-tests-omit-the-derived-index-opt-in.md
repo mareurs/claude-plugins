@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: Recon bootstrap release tests omit the derived-index opt-in
+closed: 2026-11-27
 created: 2026-11-27
 entry_kind: bug
 log:
 - '2026-11-27 open created codescout:anonymous'
+- '2026-11-27 open -> fixed codescout:8be1f019-5144-4ade-800f-60c84abd9d46'
 status_since: 2026-11-27
 ---
 
@@ -24,3 +26,7 @@ status_since: 2026-11-27
 **Tests added:** None in this entry. The existing recon suite exercises the blocked writes.
 
 **Resume:** Update the fixture and run `./tests/test-recon-bootstrap.sh` with the current derived-index server on `PATH`.
+
+## Closed
+
+Fixed in claude-plugins 7095b80 (main), patch-id 067c1ba21537eba96292a04c13fd60e539f1a4a5. The fixture commits a .gitignore with /.codescout/derived.db*; doc create is read by key; link_scan runs without write=true; four tests of the removed bare-token citation resolution went. 8 tests, all pass.
