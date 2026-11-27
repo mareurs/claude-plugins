@@ -21,7 +21,20 @@ function drawCard(els: any, card: Card, isOpen: boolean, toggle?: () => unknown,
   const { Box, Text, Code, Markdown, Button } = els
   const children: any[] = [<Text bold color={card.isMutating ? 'warning' : ACCENT}>{card.title}</Text>]
   if (card.params !== '') children.push(<Text dimColor wrap="truncate-end">{card.params}</Text>)
-  const { body, command } = card
+  const { body, command, recordMetadata } = card
+
+  if (recordMetadata) {
+    const today = Date.parse(new Date().toISOString().slice(0, 10))
+    for (const { label, value, date, warning } of recordMetadata.rows) {
+      const days = date && label !== 'Revisit by' ? (today - Date.parse(date)) / 86400000 : undefined
+      const age = days === 0 ? ' (today)' : days === 1 ? ' (1 day ago)' : days !== undefined && days > 1 ? ` (${days} days ago)` : ''
+      children.push(
+        <Text dimColor={!warning} color={warning ? 'warning' : undefined} wrap="truncate-end">
+          {`${label}${value ? `  ${value}` : ''}${age}`}
+        </Text>,
+      )
+    }
+  }
 
   if (command) {
     children.push(<Code source={isOpen ? command.full : command.source} language="bash" />)

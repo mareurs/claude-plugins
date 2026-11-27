@@ -521,3 +521,15 @@ for (const { name, input, output, headline, row } of [
     await ui.unmount()
   })
 }
+
+test('a memory read shows verification and changed anchors above markdown', async $ => {
+  const ui = await mount($, {
+    tool_use_id: 'memory-metadata',
+    tool: 'mcp__codescout__memory',
+    input: { action: 'read', topic: 'architecture' },
+    output: text('Record metadata: verified=2026-11-21 · anchors_changed=2\n\n# Architecture'),
+  })
+  expect((await ui.find({ type: 'Text', text: /^Last verified  2026-11-21/ }))?.text).toContain('2026-11-21')
+  expect((await ui.find({ type: 'Text', text: 'Anchors changed  2' }))?.props.color).toBe('warning')
+  expect((await ui.find({ type: 'Markdown' }))?.props.text).toBe('# Architecture')
+})

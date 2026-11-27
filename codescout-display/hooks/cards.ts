@@ -326,6 +326,7 @@ export type Card = {
   isMutating: boolean
   // One line for the reply of a write whose body is the text that was written.
   result?: string
+  recordMetadata?: { rows: RecordMetadataRow[] }
   body:
     | { kind: 'text'; head: string[] }
     | { kind: 'fields'; line: string }
@@ -683,6 +684,66 @@ function labelWithDetails(title: string, details: unknown[]): string {
   return fields.length ? title + '  ·  ' + fields.join(' · ') : title
 }
 
+type RecordMetadataRow = { label: string; value: string; date?: string; warning?: boolean }
+
+const METADATA_PREFIX = 'Record metadata: '
+const RECORD_DATES = {
+  created: 'Created',
+  updated: 'Updated',
+  verified: 'Last verified',
+  status_since: 'Status since',
+  status_confirmed: 'Status confirmed',
+  revisit_by: 'Revisit by',
+}
+
+function recordMetadata(data: Record<string, unknown>): Card['recordMetadata'] {
+  const rows: RecordMetadataRow[] = []
+  for (const [key, label] of Object.entries(RECORD_DATES)) {
+    const value = data[key]
+    if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      const day = Date.parse(value)
+      if (Number.isFinite(day) && new Date(day).toISOString().slice(0, 10) === value) {
+        rows.push({ label, value, date: value })
+      }
+    }
+  }
+  if (typeof data.anchors_changed === 'number' && Number.isSafeInteger(data.anchors_changed) && data.anchors_changed > 0) {
+    rows.push({ label: 'Anchors changed', value: String(data.anchors_changed), warning: true })
+  }
+  if (data.edited_since_verification === true) rows.push({ label: 'Edited since verification', value: '', warning: true })
+  if (data.review_overdue === true) rows.push({ label: 'Review overdue', value: '', warning: true })
+  return rows.length ? { rows } : undefined
+}
+
+function metadataLine(line: string | undefined): Card['recordMetadata'] {
+  if (!line?.startsWith(METADATA_PREFIX)) return undefined
+  const data: Record<string, unknown> = Object.create(null)
+  for (const field of line.slice(METADATA_PREFIX.length).split(' · ')) {
+    const [key, value, extra] = field.split('=')
+    if (!key || extra !== undefined) continue
+    if (Object.hasOwn(RECORD_DATES, key)) data[key] = value
+    else if (key === 'anchors_changed' && /^\d+$/.test(value ?? '')) data[key] = Number(value)
+    else if ((key === 'edited_since_verification' || key === 'review_overdue') && value === undefined) data[key] = true
+  }
+  return recordMetadata(data)
+}
+
+function memoryMetadata(reply: string): { metadata: NonNullable<Card['recordMetadata']>; body: string; markdown: boolean } | undefined {
+  const data = replyRecord(reply)
+  const structured = recordMetadata(recordOf(data.metadata))
+  if (structured) {
+    const { metadata: _, ...payload } = data
+    return { metadata: structured, body: JSON.stringify(payload, null, 2), markdown: false }
+  }
+
+  const segments = reply.split('\n\n')
+  const index = segments.findIndex(segment => !segment.startsWith('⚠ '))
+  const metadata = metadataLine(segments[index])
+  if (!metadata) return undefined
+  segments.splice(index, 1)
+  return { metadata, body: segments.join('\n\n'), markdown: true }
+}
+
 function boxPreview(action: string, output: string, boxKey?: string): { lines: string[]; result?: string } {
   const data = replyRecord(output)
   const rows = action === 'list' ? data.entries : action === 'find' ? data.hits : undefined
@@ -773,13 +834,22 @@ function boxDraft(call: NonNullable<ReturnType<typeof boxCall>>, input: unknown,
     : reply.text
   const status = exit === 0 && typeof metadata.producer_exit_code === 'number' ? metadata.producer_exit_code : exit
   const failed = typeof status === 'number' && status !== 0
-  const preview = boxPreview(failed || call.mixed ? '' : call.action, output, call.box)
+  const action = failed || call.mixed ? '' : call.action
+  const entryLines = action === 'show' ? linesOf(output) : []
+  const entryIndex = entryLines[2]?.startsWith('path: ') ? 3 : -1
+  const textMetadata = entryIndex >= 0 ? metadataLine(entryLines[entryIndex]) : undefined
+  const metadataHeader = action === 'show'
+    ? textMetadata ?? recordMetadata(recordOf(replyRecord(output).metadata))
+    : undefined
+  if (textMetadata) entryLines.splice(entryIndex, 1)
+  const preview = boxPreview(action, textMetadata ? entryLines.join('\n') : output, call.box)
   const lines = preview.lines.map(stripControl)
   const folded = foldLines(lines)
   const hasMetadata = typeof exit === 'number' && Object.keys(metadata).length > 0
   const full = hasMetadata ? reply.text : output
   return {
     ...boxHeader(call),
+    ...(metadataHeader ? { recordMetadata: metadataHeader } : {}),
     body: { kind: 'text', head: folded.head.map(cut) },
     result: failed ? 'Exit ' + status : preview.result ?? (output ? undefined : 'No output'),
     hidden: folded.hidden,
@@ -893,6 +963,21 @@ function draft(tool: string, input: unknown, output: unknown): Omit<Card, 'opena
       const f = foldRows(rows)
 
       return { ...base, notes: [...notes, ...reply.notes], body: { kind: 'symbols', head: f.head, all: rows }, hidden: f.hidden, full: cap(text) }
+    }
+  }
+
+  if (name === 'memory' && fields.action === 'read' && typeof (fields.topic ?? fields.name) === 'string' && !fields.box && !fields.query) {
+    const view = memoryMetadata(reply.text)
+    if (view) {
+      const preview = fold(view.body)
+      return {
+        ...base,
+        recordMetadata: view.metadata,
+        body: { kind: 'code', source: preview.head.map(cut).join('\n'), isMarkdown: view.markdown },
+        hidden: preview.hidden,
+        full: cap(view.body),
+        isCut: preview.head.some(line => line.length > LINE_CUT),
+      }
     }
   }
 

@@ -890,3 +890,37 @@ test('an exploring call graph keeps the tool-reported file summary', () => {
   expect(card?.result).toBe('callers: 106 across 3 files')
   expect(card?.full).toBe(raw)
 })
+
+test('parsed memory metadata precedes the body and a changed anchor is highlighted', () => {
+  const reply = text('Record metadata: created=2026-11-03 · updated=2026-11-18 · verified=2026-11-21 · anchors_changed=1\n\n# Topic\nBody')
+  const card = buildCard(`${P}memory`, { action: 'read', topic: 't' }, reply)
+  expect(card?.recordMetadata?.rows.map(row => row.label)).toEqual(['Created', 'Updated', 'Last verified', 'Anchors changed'])
+  expect(card?.recordMetadata?.rows.at(-1)?.warning).toBe(true)
+  expect(card?.body).toEqual({ kind: 'code', source: '# Topic\nBody', isMarkdown: true })
+})
+
+test('box show keeps recorded dates and a due review in the header', () => {
+  const stdout = JSON.stringify({
+    title: 'An entry', status: 'blocked', kind: 'bug', text: 'Entry body',
+    metadata: { created: '2026-11-03', status_since: '2026-11-18', revisit_by: '2026-11-20', review_overdue: true },
+  })
+  const card = buildCard(`${P}run_command`, { command: 'codescout box bugs show example --json' }, text(JSON.stringify({ exit_code: 0, stdout })))
+  expect(card?.recordMetadata?.rows.map(row => row.label)).toEqual(['Created', 'Status since', 'Revisit by', 'Review overdue'])
+  expect(card?.body).toEqual({ kind: 'text', head: ['An entry  ·  blocked · bug', 'Entry body'] })
+})
+
+test('box show in text mode moves metadata above the body', () => {
+  const stdout = 'a  [blocked since 2026-11-18]  bug\nAn entry\npath: docs/a.md\nRecord metadata: created=2026-11-01 · review_overdue\n\nEntry body\n'
+  const card = buildCard(`${P}run_command`, { command: 'codescout box bugs show a' }, text(JSON.stringify({ exit_code: 0, stdout })))
+  expect(card?.recordMetadata?.rows.map(row => row.label)).toEqual(['Created', 'Review overdue'])
+  expect(card?.body?.kind).toBe('text')
+  expect(card?.body?.kind === 'text' && card.body.head.join('\n')).toContain('Entry body')
+  expect(card?.body?.kind === 'text' && card.body.head.join('\n')).not.toContain('Record metadata')
+})
+
+test('buffered memory metadata keeps the original file handle visible', () => {
+  const reply = text(JSON.stringify({ file_id: '@file_example', total_lines: 430, metadata: {updated: '2026-11-18'} }))
+  const card = buildCard(`${P}memory`, { action: 'read', topic: 't' }, reply)
+  expect(card?.recordMetadata?.rows.map(row => row.label)).toEqual(['Updated'])
+  expect(card?.full).toContain('@file_example')
+})

@@ -15,6 +15,7 @@ Design, measurements and open points: `docs/superpowers/specs/2026-11-24-codesco
 | `read_file` | The first 12 lines in a code view with a line gutter and syntax colors. A `.md` path draws as markdown. |
 | `edit_file` | A colored diff built from the call's `old_string` and `new_string`, only when codescout says the edit applied. |
 | `create_file` | The first 12 lines of the new content. |
+| `memory` read | Available creation, edit and verification dates, with age and warnings for changed anchors or edits since verification. The memory body renders as Markdown when the server sends metadata. |
 | `memory` write, add, now, close | The written text as markdown (first 12 lines, folded), and one dim line for the result (`status: ok`). |
 | `memory` edit | A colored diff of `old_string` and `new_string`. |
 | `doc` create, append_entry, update | The body (for update, `patch.body`) as markdown. |
@@ -24,7 +25,7 @@ Design, measurements and open points: `docs/superpowers/specs/2026-11-24-codesco
 | `call_graph` | Direct callers and callees first, or the file summary when the tool returns counts. Open the card for the full reply. |
 | `references` | References grouped by file, with line numbers and the reported page range. |
 | `semantic_search` | The query, ranked paths and line ranges, and up to two excerpt lines per hit. A score appears when the tool supplies one. The card shows the hit count and marks replies capped by the tool. |
-| `codescout box` through `run_command` | The box and verb in the title, including invocations in pipelines and shell command lists. A batch names the box operations and shows their shared output. `list` shows titles, statuses and ranks, `find` shows matches and their excerpts, and `show` leads with the entry title and current section. Opening the root box shows its directory. Other box verbs show their CLI output. Open the card for the original reply when the preview leaves details out. |
+| `codescout box` through `run_command` | The box and verb in the title, including invocations in pipelines and shell command lists. A batch names the box operations and shows their shared output. `list` shows titles, statuses and ranks, `find` shows matches and their excerpts, and `show` leads with the entry title and current section, with dates and overdue review warnings when Codescout supplies them. Opening the root box shows its directory. Other box verbs show their CLI output. Open the card for the original reply when the preview leaves details out. |
 | `run_command` | A full-width card. The command shows in up to 5 lines with shell colors, the rest counted and the whole command on open. The result is drawn as for any other tool. |
 | Any other codescout tool | A JSON reply as one line of its scalar fields (`status: ok · replaced: 1`); a plain reply as its first 12 lines. |
 
