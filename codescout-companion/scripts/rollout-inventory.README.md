@@ -19,7 +19,7 @@ Fișierul rezultat conține căi locale și identități de proces. Păstrează-
 
 ## Ce măsoară
 
-- Configurațiile MCP din .mcp.json, .claude.json, Pi și profilurile .codex/.Codex/.Codex-sdd/.Codex-kat; profilurile Claude uzuale și rădăcinile indicate de CODEX_HOME/CLAUDE_CONFIG_DIR.
+- Configurațiile MCP din .mcp.json, .claude.json, Pi și profilurile `.codex`, `.Codex`, `.codex-*`, `.Codex-*`; profilurile Claude uzuale și rădăcinile indicate de CODEX_HOME/CLAUDE_CONFIG_DIR.
 - Comenzile configurate, căile --project declarate, identitatea proiectelor din .claude.json și overrideurile LIBRARIAN_DB, LIBRARIAN_WORKSPACE, LIBRARIAN_CWD și CODESCOUT_SQLITE_DIR. Moștenirile și valorile implicite nu sunt presupuse.
 - Lansatoarele explicite, symlinkurile CodeScout uzuale și extensiile Pi cu CodeScout în nume; SHA256 pentru fișierele accesibile, cu limită de dimensiune.
 - Procesele candidate vizibile cu UIDul real curent, potrivite după nume de executabil/argument sau calea unui lansator cunoscut. Pot exista false pozitive; lista nu certifică writerii. Pentru fiecare candidat: PID/PPID, start_time_ticks, executabilul și hashul inode-ului vizibil prin /proc/PID/exe, cwd, unități cgroup și bindinguri de stocare observate în mediu. Executabilele șterse încă mapate sunt marcate. PPID0/1 indică doar un candidat detașat.
