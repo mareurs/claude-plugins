@@ -9,18 +9,18 @@ log:
 status_since: 2026-11-27
 ---
 
-**Summary:** what is broken, and who is affected.
+**Summary:** The box-specific semantic read returned no entries for hits that project semantic search can find in the same collection.
 
-**Symptom:** the exact observed behavior, verbatim.
+**Symptom:** `memory(action="read", box="bugs", query="CS_TEST_SKIP leaks into the release runner synthetic fixtures")` returned `count: 0`. The CLI box semantic query also printed `0 entries of bugs ranked`.
 
-**Reproduction:** copy-pasteable steps, with the output of `git rev-parse HEAD`.
+**Reproduction:** Observed in `claude-plugins` at `1c86aa09c38f211f7ef0a1bde896e8691c41a922` with the installed Codescout 0.15.0 build from `52511c08f`. Run `codescout box bugs find --meaning 'CS_TEST_SKIP leaks into the release runner synthetic fixtures' --limit 2`. In the same workspace, run `semantic_search(mode="full", query="CS_TEST_SKIP leaks into the release runner synthetic fixtures", limit=4)`.
 
-**Root cause:** the mechanism, with `path:line`. Add one line for what measured it.
+**Root cause:** Unconfirmed. The box-specific and project-wide semantic reads produced different results on the same title and workspace. A box listing, a text find and a direct document read could also find the entry.
 
-**Evidence:** quoted output, with its source.
+**Evidence:** Project semantic search included `docs/boxes/bugs/bugs/2026-11-27-cs-test-skip-leaks-into-the-release-runner-s-synthetic.md`. `codescout box bugs find 'CS_TEST_SKIP leaks into the release runner' --all` found that title on disk. The MCP box query and the CLI semantic box query both returned no matches.
 
-**Fix:** where the change lives. A workaround stays `mitigated`.
+**Fix:** Pending.
 
-**Tests added:** the regression test and its `path:line`, or why there is none.
+**Tests added:** None. The reproduction checks all three read paths.
 
-**Resume:** the next concrete action.
+**Resume:** Trace the collection filter and document identifiers through `box_query`, then compare its retrieval request with project-wide semantic search for the same entry.
