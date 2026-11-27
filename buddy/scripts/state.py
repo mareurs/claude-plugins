@@ -211,13 +211,15 @@ def pid_started_at(pid: int) -> str | None:
 SESSION_ID_ENV = "OPENCODE_SESSION_ID"
 
 
-def session_id_from_env(project_root: Path) -> str | None:
-    """$OPENCODE_SESSION_ID when it names an existing .buddy/<sid>/ dir, else None.
+def session_id_from_env(
+    project_root: Path, env_name: str = SESSION_ID_ENV
+) -> str | None:
+    """A host session ID when it names an existing .buddy/<sid>/ dir, else None.
 
     The dir check lets a subagent's shell fall through: it carries the child's id, and
     buddy keeps state per main session only.
     """
-    sid = os.environ.get(SESSION_ID_ENV, "").strip()
+    sid = os.environ.get(env_name, "").strip()
     if not sid or sid in (".", "..") or "/" in sid or "\\" in sid:
         return None
     try:
@@ -290,9 +292,10 @@ def resolve_session_id_for_command(project_root: Path, ppid: int) -> str | None:
          start-time support, trust the PPID mapping alone). The host writes that entry
          at every SessionStart, so it names the session that runs the command even when
          several sessions share the project and when the shell is two levels below the host.
-      2. .current_session_id pointer (last-writer)
-      3. Sole session dir under .buddy/ (excluding by-ppid)
-      4. None
+      2. Codex thread ID, or root session ID when only the root has Buddy state
+      3. .current_session_id pointer (last-writer)
+      4. Sole session dir under .buddy/ (excluding by-ppid)
+      5. None
     """
     buddy_dir = project_root / ".buddy"
     if not buddy_dir.is_dir():
@@ -315,7 +318,13 @@ def resolve_session_id_for_command(project_root: Path, ppid: int) -> str | None:
             return sid
         pid = _parent_pid(pid)
 
-    # 2. Last-writer pointer
+    # Native Codex tool shells can run outside the registered PID ancestry.
+    for env_name in ("CODEX_THREAD_ID", "CODEX_SESSION_ID"):
+        sid = session_id_from_env(project_root, env_name)
+        if sid:
+            return sid
+
+    # 3. Last-writer pointer
     pointer = buddy_dir / ".current_session_id"
     if pointer.is_file():
         try:
@@ -325,7 +334,7 @@ def resolve_session_id_for_command(project_root: Path, ppid: int) -> str | None:
         except OSError:
             pass
 
-    # 3. Lone session dir (skip by-ppid and dotfiles)
+    # 4. Lone session dir (skip by-ppid and dotfiles)
     try:
         candidates = [
             p for p in buddy_dir.iterdir()

@@ -111,6 +111,47 @@ def _setup_buddy_dir(tmp_path):
     d.mkdir()
     return d
 
+def test_resolve_uses_codex_thread_before_shared_pointer(tmp_path, monkeypatch):
+    from scripts import state as state_mod
+
+    bdir = _setup_buddy_dir(tmp_path)
+    for session in ("current-thread", "root-session", "peer"):
+        (bdir / session).mkdir()
+    (bdir / ".current_session_id").write_text("peer")
+    monkeypatch.delenv("OPENCODE_SESSION_ID", raising=False)
+    monkeypatch.setenv("CODEX_THREAD_ID", "current-thread")
+    monkeypatch.setenv("CODEX_SESSION_ID", "root-session")
+
+    assert state_mod.resolve_session_id_for_command(tmp_path, 1) == "current-thread"
+
+
+def test_resolve_uses_codex_root_when_child_state_is_absent(tmp_path, monkeypatch):
+    from scripts import state as state_mod
+
+    bdir = _setup_buddy_dir(tmp_path)
+    (bdir / "root-session").mkdir()
+    (bdir / "peer").mkdir()
+    (bdir / ".current_session_id").write_text("peer")
+    monkeypatch.delenv("OPENCODE_SESSION_ID", raising=False)
+    monkeypatch.setenv("CODEX_THREAD_ID", "child-with-no-state")
+    monkeypatch.setenv("CODEX_SESSION_ID", "root-session")
+
+    assert state_mod.resolve_session_id_for_command(tmp_path, 1) == "root-session"
+
+
+def test_resolve_falls_back_when_neither_codex_id_names_local_state(tmp_path, monkeypatch):
+    from scripts import state as state_mod
+
+    bdir = _setup_buddy_dir(tmp_path)
+    (tmp_path / "outside-buddy").mkdir()
+    (bdir / "peer").mkdir()
+    (bdir / ".current_session_id").write_text("peer")
+    monkeypatch.delenv("OPENCODE_SESSION_ID", raising=False)
+    monkeypatch.setenv("CODEX_THREAD_ID", "../outside-buddy")
+    monkeypatch.setenv("CODEX_SESSION_ID", "absent")
+
+    assert state_mod.resolve_session_id_for_command(tmp_path, 1) == "peer"
+
 
 def test_resolve_uses_by_ppid_when_started_at_matches(tmp_path, monkeypatch):
     from scripts import state as state_mod
