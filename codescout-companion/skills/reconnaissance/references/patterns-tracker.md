@@ -41,10 +41,11 @@ append calls and the Index. The entries of the `recon` box are cited by key,
 `[[<entry key>]]`, so they need no prefix.
 
 A literal copy of the template has no leading YAML frontmatter, but current
-codescout can still classify it as an active tracker after `reindex` through its
-built-in `docs/trackers/**/*.md` rule. Explicit creation avoids waiting for reindex,
-sets the intended title/tags/topic, and declares namespace ownership. Copying the
-fenced YAML block does none of those explicitly.
+codescout classifies it as an active tracker through its built-in
+`docs/trackers/**/*.md` rule: at once on a derived-index checkout, after `reindex`
+on one that has not opted in. Explicit creation sets the intended title/tags/topic,
+and declares namespace ownership. Copying the fenced YAML block does none of those
+explicitly.
 
 ### Bootstrap wakes a whole namespace — scout the prefix first
 

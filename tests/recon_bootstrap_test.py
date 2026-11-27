@@ -236,14 +236,41 @@ class Contracts(unittest.TestCase):
         self.assertRegex(current, r'(?m)^\| RP-1 \|')
 
     # Not tested here: how the server resolves a citation (bare tokens, ledger prefix capture and
-    # rename, a declared prefix, reindex classification). The derived index reads the files and makes
-    # edges from [[key]] and [[key:TOKEN]] only. That resolver belongs to the codescout repository.
+    # rename, a declared prefix). The derived index reads the files and makes edges from [[key]] and
+    # [[key:TOKEN]] only. That resolver belongs to the codescout repository: the step "an entry
+    # section is appended to a cited ledger" of index_changes_reach_unchanged_documents
+    # (src/librarian/derived/refresh.rs) covers undefined_token turning into entry.
 
     def test_duplicate_bootstrap_refuses_without_leaving_a_file(self):
         self.client.create('existing-owner', '# Existing\n', extra={'entry_prefix': 'R'})
         with self.assertRaisesRegex(AssertionError, 'entry prefix already taken'):
             bootstrap(self.client.doc, 'R')
         self.assertFalse((self.client.project / 'docs/trackers/reconnaissance-patterns.md').exists())
+
+    def test_a_literal_copy_of_the_template_is_an_active_tracker_with_no_reindex(self):
+        path = self.client.project / 'docs/trackers/reconnaissance-patterns.md'
+        path.parent.mkdir(parents=True)
+        shutil.copyfile(TEMPLATE, path)
+        self.assertFalse(path.read_text().startswith('---\n'))
+        rows = self.client.doc(action='find', kind='tracker')['items']
+        self.assertEqual([(row['kind'], row['status'], row['rel_path']) for row in rows],
+                         [('tracker', 'active', 'docs/trackers/reconnaissance-patterns.md')])
+
+    def test_the_documented_prefix_search_reaches_markdown_outside_docs_and_hidden_memories(self):
+        self.client.create('old-row-ledger', '# Old\n\n| R-1 | Old item |\n', rel_path='notes/old-row-ledger.md')
+        self.client.create('hidden-row-ledger', '# Hidden\n\n| R-2 | Hidden item |\n',
+                           rel_path='.codescout/memories/hidden-row-ledger.md')
+        searches = []
+
+        def grep(**args):
+            searches.append((args, self.client.call('grep', **args)))
+        exec(example(PATTERNS.read_text(), 'grep('), {'grep': grep, 'prefix': 'R'})
+        self.assertEqual(len(searches), 1)
+        args, result = searches[0]
+        self.assertEqual((args['path'], args['include_hidden']), ('.', True))
+        rendered = json.dumps(result)
+        self.assertIn('notes/old-row-ledger.md', rendered)
+        self.assertIn('.codescout/memories/hidden-row-ledger.md', rendered)
 
 
 if __name__ == '__main__':
