@@ -64,18 +64,15 @@ else fail "every command entry of hooks.json appears in codex-hooks.json" "$MISS
 
 # ---- every tool hook of the Codex file is covered by the mod ---------------------------------
 UNCOVERED=$(node "$COVERAGE" "$CODEX_HOOKS" "$REGISTER" 2>&1)
-if [[ -z "$UNCOVERED" ]]; then pass "every PreToolUse/PostToolUse tool of codex-hooks.json is covered by a tool.call registration in register.ts"
-else fail "every PreToolUse/PostToolUse tool of codex-hooks.json is covered by a tool.call registration in register.ts" "$UNCOVERED"; fi
+if [[ -z "$UNCOVERED" ]]; then pass "every PreToolUse/PostToolUse tool of codex-hooks.json is matched by the group of register.ts that runs it"
+else fail "every PreToolUse/PostToolUse tool of codex-hooks.json is matched by the group of register.ts that runs it" "$UNCOVERED"; fi
 
-# The coverage script itself must be able to fail: a hooks file naming a tool no group covers.
-PROBE="$(mktemp -d)"
-printf '%s' '{"hooks":{"PreToolUse":[{"matcher":"NoSuchTool","hooks":[{"type":"command","command":"node x/y.mjs"}]}]}}' > "$PROBE/h.json"
-if [[ -n "$(node "$COVERAGE" "$PROBE/h.json" "$REGISTER" 2>&1)" ]]; then pass "the coverage check reports a hook whose tool no registration covers"
-else fail "the coverage check reports a hook whose tool no registration covers" "it printed nothing"; fi
-printf '%s' '{"hooks":{"PostToolUse":[{"matcher":"Agent","hooks":[{"type":"command","command":"node x/y.mjs"}]}]}}' > "$PROBE/p.json"
-if [[ -n "$(node "$COVERAGE" "$PROBE/p.json" "$REGISTER" 2>&1)" ]]; then pass "a PostToolUse hook is covered by the post group only (Agent has a pre registration, no post one)"
-else fail "a PostToolUse hook is covered by the post group only" "it printed nothing"; fi
-rm -rf "$PROBE"
+# The coverage check must be able to fail: it runs mutations of register.ts (a tool dropped from a guard
+# group, a whole group deleted, the post group broken), a tool no group names, a script missing from
+# its table, a group bound to another script and a redirect group, each of which must be reported.
+SELF=$(node "$COVERAGE" --self-test "$CODEX_HOOKS" "$REGISTER" 2>&1); SRC_RC=$?
+if [[ $SRC_RC -eq 0 ]]; then pass "the coverage check reports every mutation and probe, and passes the real register.ts"
+else fail "the coverage check reports every mutation and probe, and passes the real register.ts" "$SELF"; fi
 
 # ---- the Codex manifest -----------------------------------------------------------------------
 CV=$(jq -r '.version' "$CLAUDE_MANIFEST" 2>/dev/null); XV=$(jq -r '.version' "$CODEX_MANIFEST" 2>/dev/null)
