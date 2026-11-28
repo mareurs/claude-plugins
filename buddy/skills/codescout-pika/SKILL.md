@@ -67,7 +67,7 @@ write and no box entry. Whistles are ephemeral.
 Triggered by phrases like "scan", "audit", "review my usage", "report".
 
 1. **Ensure schema.** Run
-   `sqlite3 .codescout/usage.db < ${CLAUDE_PLUGIN_ROOT}/skills/codescout-pika/sql/v1-bootstrap.sql`.
+   `sqlite3 .codescout/usage.db < <skill dir>/sql/v1-bootstrap.sql`.
    Idempotent — safe on every scan.
 2. **Resolve scan bound** from the user's phrasing:
    - "scan this session" → `cc_session_id = <current>`
@@ -76,7 +76,7 @@ Triggered by phrases like "scan", "audit", "review my usage", "report".
    - "scan everything new" →
      `id > (SELECT COALESCE(MAX(tool_call_id), 0) FROM pika_observations)`
    - "scan all" → no bound; warn if `> 10k` rows
-3. **Run the predicate matrix** in `${CLAUDE_PLUGIN_ROOT}/skills/codescout-pika/sql/queries.sql` against
+3. **Run the predicate matrix** in `<skill dir>/sql/queries.sql` against
    `tool_calls` in scope. Open a sqlite3 connection with
    `PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;` set.
    The matrix now also carries a **silent param-drop** detector
@@ -126,7 +126,9 @@ The Pika keeps what it finds in the box `pika` of the project. Two entry kinds:
 
 **First call: serve the box.** Run `codescout box`. If it does not list `pika`, create it from the template that this skill carries, once per project:
 
-`codescout box new ${CLAUDE_PLUGIN_ROOT}/skills/codescout-pika/pika-box pika --title "Codescout usage"`
+`codescout box new <skill dir>/pika-box pika --title "Codescout usage"`
+
+`<skill dir>` is the "Base directory for this skill" that printed when the skill loaded.
 
 Then run the `git add … && git commit …` line that it prints. The template holds the readme, the verb `hookify` and the verb `check`, with their tests. The readme of the box (`codescout box pika`) is the reference for statuses and the entry shape.
 
