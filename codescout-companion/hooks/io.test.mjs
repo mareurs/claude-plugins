@@ -20,7 +20,14 @@ function fakeDollar(root, envMap = {}, platform = 'linux') {
     session: { info: async () => ({ platform }) },
     plugin: { root },
     fs: {
-      read: async (p) => readFileSync(p, 'utf8'),
+      // As the declaration says: a whole read, or a range, over 4 MiB rejects.
+      read: async (p, o = {}) => {
+        const buf = readFileSync(p);
+        const ranged = o.offset !== undefined || o.length !== undefined;
+        const slice = ranged ? buf.subarray(o.offset ?? 0, o.length === undefined ? undefined : (o.offset ?? 0) + o.length) : buf;
+        if (slice.length > 4194304) throw new Error('read answer over 4 MiB');
+        return o.as === 'bytes' ? { base64: slice.toString('base64') } : slice.toString('utf8');
+      },
       write: async (p, t) => { mkdirSync(pjoin(p, '..'), { recursive: true }); writeFileSync(p, t); },
       exists: async (p) => existsSync(p),
       stat: async (p, o) => {
@@ -122,6 +129,24 @@ for (const [label, make] of [
     assert.ok(['linux', 'darwin', 'win32'].includes(io.platform));
   });
 }
+
+test('modIo: a file over 4 MiB reads back byte-identical, and ancestor content too', async () => {
+  const root = mkRoot();
+  const io = await modIo(fakeDollar(root));
+  // A 3-byte character straddles the 4 MiB boundary: bytes 4194303 to 4194305.
+  const head = 'a'.repeat(4194303);
+  const text = head + '€' + 'b'.repeat(6 * 1024 * 1024);
+  writeFileSync(pjoin(root, 'big.txt'), text);
+  assert.ok(Buffer.byteLength(text) > 10 * 1024 * 1024);
+  assert.equal(await nodeIo().read(pjoin(root, 'big.txt')), text);
+  assert.equal(await io.read(pjoin(root, 'big.txt')), text);
+  assert.equal(await io.read(pjoin(root, 'missing.txt')), null);
+  mkdirSync(pjoin(root, 'r', 'sub'), { recursive: true });
+  writeFileSync(pjoin(root, 'r', 'MARK'), text);
+  const hit = await io.ancestor('MARK', pjoin(root, 'r', 'sub'));
+  assert.equal(hit.dir, pjoin(root, 'r'));
+  assert.equal(hit.content, text);
+});
 
 test('nodeIo: env and home come from the process', async () => {
   const io = nodeIo();

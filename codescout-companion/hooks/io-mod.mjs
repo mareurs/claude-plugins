@@ -34,8 +34,26 @@ export async function modIo($) {
   const exists = async (p) => {
     try { return await $.fs.exists(p); } catch { return false; }
   };
+  // `$.fs.read` rejects an answer over 4 MiB. A larger file is read in byte ranges and
+  // decoded once, so a range that cuts a multi-byte character does not corrupt it.
+  const MAX_READ = 4194304;
   const read = async (p) => {
-    try { return await $.fs.read(p); } catch { return null; }
+    try { return await $.fs.read(p); } catch { /* missing, unreadable or too large */ }
+    const s = await stat(p);
+    if (!s || s.kind !== 'file' || s.size <= MAX_READ) return null;
+    try {
+      const out = new Uint8Array(s.size);
+      let at = 0;
+      while (at < s.size) {
+        const length = Math.min(MAX_READ, s.size - at);
+        const { base64 } = await $.fs.read(p, { as: 'bytes', offset: at, length });
+        const bin = atob(base64);
+        for (let i = 0; i < bin.length; i++) out[at + i] = bin.charCodeAt(i);
+        at += bin.length;
+        if (bin.length === 0) break;
+      }
+      return new TextDecoder('utf-8', { ignoreBOM: true }).decode(out.subarray(0, at));
+    } catch { return null; }
   };
   const run = async (argv, opts) => {
     try {
