@@ -86,29 +86,33 @@ fi
 # `args` field, and `timeout` must be 5 (the hook runs after every codescout
 # call; a hang must not cost a session the CLI's default timeout). The script
 # must also exist and parse under node.
-CSV_ENTRY=$(jq -c '[.hooks.PostToolUse[]
-  | select(.matcher == "mcp__codescout__.*")
-  | .hooks[]
-  | select(.command | test("cs-verified-relocate"))]' "$HOOKS_JSON")
-CSV_PRE=$(jq -r '[.hooks.PreToolUse[]?.hooks[]? | select(.command | test("cs-verified-relocate"))] | length' "$HOOKS_JSON")
+# cs-verified-relocate and cs-liveness run INSIDE cs-post-tool.mjs (one process after a codescout
+# call, not two), so the entry is the dispatcher's. The matcher is applied as Claude Code does,
+# anchored, to the tool name: it must cover every codescout tool (relocate), and the tool names of
+# cs-liveness on any server, and nothing else. The hook object is compared whole (see above).
+CSV_ENTRY=$(jq -c '[.hooks.PostToolUse[] | select(.hooks[].command | test("cs-post-tool"))]' "$HOOKS_JSON")
 CSV_COUNT=$(echo "$CSV_ENTRY" | jq 'length')
-CSV_CMD=$(echo "$CSV_ENTRY" | jq -r '.[0].command // ""')
-CSV_ARGS=$(echo "$CSV_ENTRY" | jq -r '.[0] | has("args")')
-CSV_TIMEOUT=$(echo "$CSV_ENTRY" | jq -r '.[0].timeout // "none"')
-# The WHOLE hook object, so a stringly `"timeout": "5"`, a different `type`, an
-# added `asyncRewake` (an async hook's updatedToolOutput would probably not apply)
-# or a stray byte in the command cannot slip past the field checks.
-CSV_EXACT=$(echo "$CSV_ENTRY" | jq -r '.[0] == {"type":"command","command":"node ${CLAUDE_PLUGIN_ROOT}/hooks/cs-verified-relocate.mjs","timeout":5}')
-CSV_SCRIPT="$HOOK_DIR/cs-verified-relocate.mjs"
-CSV_ALL=$(jq -r '[.hooks | to_entries[] | .key as $ev | .value[] | select(.hooks[].command | test("cs-verified-relocate")) | $ev] | join(",")' "$HOOKS_JSON")
-if [[ "$CSV_COUNT" == "1" && "$CSV_PRE" == "0" && "$CSV_ALL" == "PostToolUse" ]] \
-   && [[ "$CSV_CMD" =~ ^node\ \$\{CLAUDE_PLUGIN_ROOT\}/hooks/cs-verified-relocate\.mjs$ ]] \
-   && [[ "$CSV_ARGS" == "false" && "$CSV_TIMEOUT" == "5" && "$CSV_EXACT" == "true" ]] \
+CSV_ARGS=$(echo "$CSV_ENTRY" | jq -r '.[0].hooks[0] | has("args")')
+CSV_EXACT=$(echo "$CSV_ENTRY" | jq -r '.[0].hooks == [{"type":"command","command":"node ${CLAUDE_PLUGIN_ROOT}/hooks/cs-post-tool.mjs","timeout":5}]')
+CSV_MATCHER=$(echo "$CSV_ENTRY" | jq -r '.[0].matcher // ""')
+matches() { jq -n -r --arg m "$CSV_MATCHER" --arg t "$1" '$t | test("^(" + $m + ")$")'; }
+CSV_COVER=true
+for t in mcp__codescout__symbols mcp__codescout__zzz_any_tool mcp__other__symbols mcp__other__librarian; do
+  [[ "$(matches "$t")" == "true" ]] || CSV_COVER=false
+done
+for t in mcp__other__zzz_other_tool Bash Read; do
+  [[ "$(matches "$t")" == "false" ]] || CSV_COVER=false
+done
+CSV_SEPARATE=$(jq -r '[.hooks | to_entries[] | .value[] | .hooks[] | .command | select(test("cs-verified-relocate|cs-liveness"))] | length' "$HOOKS_JSON")
+CSV_PRE=$(jq -r '[.hooks.PreToolUse[]?.hooks[]? | select(.command | test("cs-post-tool"))] | length' "$HOOKS_JSON")
+CSV_SCRIPT="$HOOK_DIR/cs-post-tool.mjs"
+if [[ "$CSV_COUNT" == "1" && "$CSV_PRE" == "0" && "$CSV_SEPARATE" == "0" ]] \
+   && [[ "$CSV_ARGS" == "false" && "$CSV_EXACT" == "true" && "$CSV_COVER" == "true" ]] \
    && [[ -f "$CSV_SCRIPT" ]] && node --check "$CSV_SCRIPT" 2>/dev/null; then
-  pass "PostToolUse/mcp__codescout__.* -> cs-verified-relocate.mjs (portable, timeout 5, script parses)"
+  pass "PostToolUse -> cs-post-tool.mjs once (portable, timeout 5, covers codescout tools and the liveness tool names, script parses); relocate and liveness have no entry of their own"
 else
-  fail "PostToolUse/mcp__codescout__.* -> cs-verified-relocate.mjs (portable, timeout 5, script parses)" \
-    "events=$CSV_ALL count=$CSV_COUNT pre=$CSV_PRE cmd=$CSV_CMD has_args=$CSV_ARGS timeout=$CSV_TIMEOUT exact=$CSV_EXACT"
+  fail "PostToolUse -> cs-post-tool.mjs once (portable, timeout 5, covers codescout tools and the liveness tool names, script parses); relocate and liveness have no entry of their own" \
+    "count=$CSV_COUNT pre=$CSV_PRE separate=$CSV_SEPARATE has_args=$CSV_ARGS exact=$CSV_EXACT cover=$CSV_COVER matcher=$CSV_MATCHER"
 fi
 
 # Test 3e: the two Bash-only guards run INSIDE pre-tool-guard.mjs (one process per Bash call, not
