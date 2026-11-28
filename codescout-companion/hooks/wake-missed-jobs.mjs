@@ -9,10 +9,13 @@
 // `.delivered` and has no live watcher. The report claims `.delivered`, so each
 // end is reported once.
 //
-// FAIL-OPEN: exits 0 on any error. Prints nothing unless a job was missed.
+// It also carries the mod-not-loaded warning (modWarning below): another way something the
+// session relies on is silently missing, said once at a prompt.
+//
+// FAIL-OPEN: exits 0 on any error. Prints nothing unless a job was missed or the mod is not loaded.
 //
 // Issue: docs/issues/2026-11-11-background-job-past-30-minutes-loses-its-end-wake-unless-the-handle-is-read-after-the-heartbeat.md
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -92,24 +95,57 @@ export function missedLines(maps, wake) {
   return lines;
 }
 
+export const MOD_WARNING =
+  "codescout-companion: the tool guards are off in this session: its Claude Code mod did not load (an old Claude Code, mods not turned on, or a policy that skips plugin mods).";
+
+// The warning, once per session, when the companion's Claude Code mod did not load. The mod writes
+// <CLAUDE_PLUGIN_DATA>/mod-alive/<session id> at session.start and at every prompt.submit (register.ts),
+// and runs before the UserPromptSubmit command hooks. null outside Claude Code: Codex has no mod, and
+// CLAUDE_CODE_SESSION_ID equal to the input's session_id is the proof this hook runs under Claude Code
+// (the gate of core/verified-relocate.mjs). Never throws.
+export function modWarning(input, env) {
+  try {
+    if (input.hook_event_name !== 'UserPromptSubmit') return null;
+    const sid = input.session_id;
+    if (typeof sid !== 'string' || !SAFE_SESSION.test(sid) || env.CLAUDE_CODE_SESSION_ID !== sid) return null;
+    const data = env.CLAUDE_PLUGIN_DATA;
+    if (typeof data !== 'string' || !data) return null;
+    const dir = join(data, 'mod-alive');
+    try {
+      readFileSync(join(dir, sid));
+      return null; // the mod is alive
+    } catch (err) {
+      if (!err || err.code !== 'ENOENT') return null;
+    }
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, `${sid}.warned`), String(process.pid), { flag: 'wx' }); // EEXIST: said already
+    return MOD_WARNING;
+  } catch {
+    return null;
+  }
+}
+
 async function main() {
   const input = readInput();
   if (!input || input.agent_id) return;
+  const warning = modWarning(input, process.env);
   const wakeDir = join(stateHome(homedir()), 'codescout-companion', 'wake');
   const maps = sessionMaps(input.session_id, wakeDir);
-  if (maps.length === 0) return;
-  const wake = await import('./wake-on-job-end.mjs');
-  const lines = missedLines(maps, wake);
-  if (lines.length === 0) return;
+  let lines = [];
+  if (maps.length > 0) lines = missedLines(maps, await import('./wake-on-job-end.mjs'));
+  if (lines.length === 0 && !warning) return;
   const event = input.hook_event_name === 'SessionStart' ? 'SessionStart' : 'UserPromptSubmit';
-  emit({
-    hookSpecificOutput: {
-      hookEventName: event,
-      additionalContext:
-        'No end wake reached this session for these background jobs (the watcher ended at the 30-minute heartbeat, or the session was closed). ' +
+  const context = [];
+  if (lines.length > 0) {
+    context.push(
+      'No end wake reached this session for these background jobs (the watcher ended at the 30-minute heartbeat, or the session was closed). ' +
         lines.join(' '),
-    },
-  });
+    );
+  }
+  if (warning) context.push(warning);
+  const out = { hookSpecificOutput: { hookEventName: event, additionalContext: context.join('\n\n') } };
+  if (warning) out.systemMessage = warning;
+  emit(out);
 }
 
 // Run only as the entry point, not when imported by tests.

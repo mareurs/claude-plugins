@@ -434,6 +434,8 @@ type World = {
   run?: (argv: readonly string[]) => { exitCode: number; stdout: string } | null
   // the engine beneath every plugin; 'throw' = the tool itself throws
   beneath?: ((e: any) => any) | 'throw'
+  // true = every file write fails
+  writeFails?: boolean
 }
 
 function world(on: any, w: World = {}) {
@@ -463,6 +465,7 @@ function world(on: any, w: World = {}) {
     return { value: files[k] }
   })
   on('fs.write', (_: unknown, e: { path: string; text: string }) => {
+    if (w.writeFails) throw new Error('read-only')
     files[keyOf(e.path)] = e.text
     return { value: undefined }
   })
@@ -822,3 +825,48 @@ for (const c of THROWING_TOOLS) {
     expect(w.calls.length).toBe(1)
   })
 }
+
+// ---- the mod says it is alive: the marker the UserPromptSubmit command hook looks for --------------
+// <data folder>/mod-alive/<session id>, written at session.start and at every prompt.submit (a /clear
+// gives a new session id and no new session.start).
+
+const ALIVE = `${DATA}/mod-alive`
+
+test('session.start writes the alive marker of the current session', async ($, on) => {
+  const w = world(on, { sid: 'sA' })
+  on('session.start', () => ({ cwd: '/proj' }))
+  await $.session.start({ cwd: '/proj', surface: null, isInteractive: false })
+  expect(Object.keys(w.files).filter(k => k.startsWith(ALIVE))).toEqual([`${ALIVE}/sA`])
+})
+
+test('prompt.submit writes the marker, and a /clear-style new session id gets its own', async ($, on) => {
+  let sid = 'sA'
+  const w = world(on, { sid: () => sid })
+  on('prompt.submit', (_: unknown, e: any) => ({ text: e.text }))
+  await $.prompt.submit({ text: 'hello' })
+  sid = 'sB'
+  await $.prompt.submit({ text: 'again' })
+  expect(Object.keys(w.files).filter(k => k.startsWith(ALIVE)).sort()).toEqual([`${ALIVE}/sA`, `${ALIVE}/sB`])
+})
+
+test('the marker is written before the hooks beneath run (the settings hooks run beneath prompt.submit)', async ($, on) => {
+  const w = world(on, { sid: 'sA' })
+  let seen: boolean | null = null
+  on('prompt.submit', () => {
+    seen = `${ALIVE}/sA` in w.files
+    return { text: 'hello' }
+  })
+  await $.prompt.submit({ text: 'hello' })
+  expect(seen).toBe(true)
+})
+
+test('a marker that cannot be written does not stop the prompt', async ($, on) => {
+  world(on, { sid: 'sA', writeFails: true })
+  let reached = false
+  on('prompt.submit', () => {
+    reached = true
+    return { text: 'hello' }
+  })
+  await $.prompt.submit({ text: 'hello' })
+  expect(reached).toBe(true)
+})

@@ -282,8 +282,35 @@ async function afterTool(input: HookInput, io: any, facts: () => Promise<Facts>,
   }
 }
 
+// ---- Alive marker ---------------------------------------------------------------------------------
+// The UserPromptSubmit command hook (wake-missed-jobs.mjs) warns when this file is missing: the mod did
+// not load, so the tool guards are off. <CLAUDE_PLUGIN_DATA>/mod-alive/<session id>; the command hook
+// gets the same CLAUDE_PLUGIN_DATA (measured, Claude Code 2.1.332). Written at session.start and at every
+// prompt.submit, since a /clear starts a new session id with no session.start. A prompt.submit hook runs
+// before the UserPromptSubmit command hooks (they run beneath it), so the marker is there in time.
+const SAFE_SESSION = /^[A-Za-z0-9_-]+$/
+async function markAlive($: any): Promise<void> {
+  try {
+    const data = (await $.process.hookEnv()).CLAUDE_PLUGIN_DATA
+    const sid = String(await $.session.id())
+    if (typeof data !== 'string' || !data || !SAFE_SESSION.test(sid)) return
+    await $.fs.write(`${data}/mod-alive/${sid}`, '1')
+  } catch {
+    /* no marker: the command hook says the mod did not load */
+  }
+}
+
 export const register: Register = on => {
   env = undefined
+
+  on('session.start', async ($, e, next) => {
+    await markAlive($)
+    return next(e)
+  }).catch(($, e, next) => next(e))
+  on('prompt.submit', async ($, e, next) => {
+    await markAlive($)
+    return next(e)
+  }).catch(($, e, next) => next(e))
 
   // ---- Read -> codescout read_file ------------------------------------
   on('tool.call', { tool: 'Read' }, async ($, e, next) => {
