@@ -19,9 +19,9 @@ The operator wants one process for the hooks of all our plugins, with each plugi
 - SessionStart, UserPromptSubmit, Stop, SubagentStart, PreCompact and SubagentStop. Their `classic.*` events do not reach a user-tier mod under a team organization's policy (below), so they stay command hooks. Cutting their cost is a separate design.
 - `wake-on-job-end` (asyncRewake is command-only). It stays a command hook in both harnesses.
 - GitHub Copilot for `codescout-companion` (operator, 2026-11-28). Copilot copies the whole plugin tree, and the repository disagrees on whether it reads `hooks/hooks.json`; if it does and rejects `modules`, it loses the companion's other hooks too, which this decision accepts. Copilot for `buddy` is decided in Phase 2.
-- The `[cs-hint]` advisories in Codex: dropped (operator, 2026-11-28). `cs-hint-codex` is retired.
+- The `[cs-hint]` advisories stay in Codex (operator, 2026-11-28). They go to the model as `additionalContext`, not to the user, and correct codescout misuse. They come from the same TS core as the Claude Code mod, run by `node` in Codex.
 - `session-bridge`. Its per-call work is in the Rust binary (`trigger_output`, `on_trigger`): a SQLite `notices.db` and a state update keyed by the Claude Code PID, neither of which a mod can reach without starting a process. It stays a command hook; a later design may move it.
-- buddy's per-call hooks in Codex: removed (operator, 2026-11-28). Signal tracking, the narrative and the code judge run in Claude Code only; the main Codex profile already had buddy's PostToolUse switched off.
+- buddy's per-call signal tracking, narrative and code judge in Codex: removed (operator, 2026-11-28); the main Codex profile already had buddy's PostToolUse switched off. The `[cs-hint]` advisories stay (Goals).
 - Merging the loopback HTTP daemons of `experiments-albert`. Their measurements are reused here; their `hooks.json` with `type: "http"` would not parse in Codex (Constraints, 3).
 
 ## Anti-goals
@@ -93,10 +93,10 @@ These checks start `git` today: worktree-write-guard, pre-edit-dirty-check, git-
 
 ### buddy
 
-- The per-call path moves to buddy's mod in TS: signal tracking into `state.json`, `narrative.jsonl`, and the `[cs-hint]` heuristics of `cs_heuristics.py` and `cs_tool_log.py`. The heuristics then exist in TS only.
+- The per-call path moves to buddy's mod in TS: signal tracking into `state.json`, `narrative.jsonl`, and the `[cs-hint]` heuristics of `cs_heuristics.py` and `cs_tool_log.py`. The heuristics become a TS core with no `node:` import, the one implementation for both harnesses.
 - `state.json` is a contract between the TS writer and the Python readers (statusline, mood, consolidation). A schema test pins it on both sides.
 - The judges stay Python. The mod starts one with `$.process.spawn` only when `BUDDY_JUDGE_ENABLED` or `BUDDY_CS_JUDGE_ENABLED` is `"true"` (off by default); pre-tool-use reads verdict files with `$.fs` under the same condition.
-- Codex has no buddy per-call hooks (Non-goals). `cs-hint-codex` is retired.
+- Codex has no buddy per-call hooks (Non-goals). `cs-hint-codex` stays the Codex vehicle for `[cs-hint]`, with one approval: its two `scripts/` files become byte copies of the TS heuristics core (`.mjs` in place of `.py`), its hook runs `node` in place of `python3`, and its root stays five files with the drift test and `scripts/sync-cs-hint-codex.sh`. Codex pays one `node` start per call in place of one Python start. Claude Code never runs this hook: it reads only `.claude-plugin/plugin.json` and `hooks/hooks.json`, and `cs-hint-codex` is not installed there.
 
 ### `codescout-redirect` moves into the companion's mod
 
@@ -116,13 +116,13 @@ So the redirect's hooks become the first registrations of the companion's `regis
    - `tool.call` fires for a subagent's calls (`e.agentId`), and `next({ ...e, input })` rewrites an `Agent` prompt;
    - how the engine orders two plugins' `tool.call` hooks (for `hint-echo` outermost).
 1. **codescout-companion**: cores and `io`, the mod with the redirect first, the manifest split, the mod-not-loaded warning, parity and registration tests, retiring `codescout-redirect`, a release; then `scripts/mod-probe` on the VDI again.
-2. **buddy**: the TS per-call path, the `state.json` contract, removing buddy's per-call hooks from Codex, retiring `cs-hint-codex`, deciding Copilot for buddy.
+2. **buddy**: the TS per-call path and heuristics core, the `state.json` contract, removing buddy's per-call hooks from Codex, `cs-hint-codex` on the TS core with `node`, deciding Copilot for buddy.
 3. **sdd** (`spec-guard`, `review-guard`) and **hint-echo** on `tool.call`.
 
 ## Decided by the operator
 
 - Mods on `tool.call` over the other approaches.
-- No `[cs-hint]` in Codex; `cs-hint-codex` retired.
+- `[cs-hint]` stays in Codex through the TS core run by `node` in `cs-hint-codex`.
 - No Copilot support for `codescout-companion`.
 - When the mod is not loaded: a visible one-line warning, no command fallback.
 - `codescout-redirect` moves into the companion's mod.
