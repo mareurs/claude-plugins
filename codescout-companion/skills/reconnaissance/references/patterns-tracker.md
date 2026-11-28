@@ -42,8 +42,7 @@ append calls and the Index. The entries of the `recon` box are cited by key,
 
 A literal copy of the template has no leading YAML frontmatter, but current
 codescout classifies it as an active tracker through its built-in
-`docs/trackers/**/*.md` rule: at once on a derived-index checkout, after `reindex`
-on one that has not opted in. Explicit creation sets the intended title/tags/topic,
+`docs/trackers/**/*.md` rule, at once and with no `reindex`. Explicit creation sets the intended title/tags/topic,
 and declares namespace ownership. Copying the fenced YAML block does none of those
 explicitly.
 
@@ -65,48 +64,34 @@ Choose a different prefix when those uses describe a different namespace; record
 the choice at the top of the new ledger. Prefer yielding to an incumbent over
 renumbering a shipping document.
 
-**Take a baseline before creating the ledger.** Ensure the relevant Markdown is
-indexed (`librarian(action="reindex")` when needed; on a checkout whose rows are not kept
-it makes none, and doctor's `summary.not_run` names the checks that did not run), then save a read-only
-`librarian(action="link_scan", write=False)` result. Use the same scope and artifact
-limit for the post-bootstrap scan; a nested workspace may require `scope="repo"` (a
-derived-index checkout, whose root `.gitignore` commits `/.codescout/derived.db*`, takes
-`scope="project"` only and has no artifact limit).
-Check `counts.scan_truncated` (absent on a derived-index checkout), `counts.unreadable`
-and `counts.truncated`, and page findings before treating a comparison as complete.
+**Take a baseline before creating the ledger.** Save a read-only
+`librarian(action="link_scan")` result; the index reads the files, so no `reindex` comes
+first. Use the same scope for the post-bootstrap scan: a derived-index checkout takes
+`scope="project"` only. Check `counts.unreadable` and `counts.truncated`, and page
+findings before treating a comparison as complete. The report has no `scan_truncated`.
 
-On a repository that has not opted in to a derived index, a prefix becomes known to
-`link_scan` through a defining heading **or an `entry_prefix` declaration**, including an
-empty ledger. Rows alone do not define entries. A wholly unknown prefix is suppressed as
-prose noise; once known, its unresolved tokens become dangling, and matching tokens may
-bind to a definer. On a derived-index checkout no prefix gate applies: a bare token cites
+On a derived-index checkout no prefix gate applies: a bare token cites
 only an entry of its own document, so it never dangles and never binds to another
 definer; `[[<key>:TOKEN]]` resolves to the one document that defines the token, `<key>`
 itself or one `<key>` owns as a folder index, and is `undefined_token` (dangling) when none
 does or `ambiguous_token` when several do.
-Declaring ownership prevents a second declaration, but cannot establish that
+Declaring `entry_prefix` prevents a second declaration, but cannot establish that
 existing prose belongs to that owner. Undeclared headings and row-only ledgers
 still need inspection.
 
-**After bootstrap, inspect changed bindings before writing edges.** Compare the
-source/destination pairs in `edges_missing` and `edges_stale` with the baseline,
-as well as ambiguous and dangling findings. A drop in dangling can be a legitimate
-repair or a citation captured by an unrelated new definer; the count alone cannot
-tell which. Read the citing text and intended destination. Only after confirming
-those bindings, materialize/prune them with `librarian(action="link_scan", write=True)`.
-On a derived-index checkout the report has no `edges_missing` or `edges_stale` and
-`write=True` is refused: the index derives every edge from the files, so a capture is live
-once the files say so. There a new ledger can change only a `[[<key>]]` or
-`[[<key>:TOKEN]]` whose `<key>` is the ledger's own or that of a folder index owning it:
-compare the `dangling` and `ambiguous` findings (each
-names its citing document, line and citation) with the baseline, and correct a wrong
-capture in the files.
+**After bootstrap, inspect changed bindings.** The report has no `edges_missing` or
+`edges_stale`, and `write=True` is refused: the index derives every edge from the files, so
+a capture is live once the files say so. A new ledger can change only a `[[<key>]]` or
+`[[<key>:TOKEN]]` whose `<key>` is the ledger's own or that of a folder index owning it.
+Compare the `dangling` and `ambiguous` findings (each names its citing document, line and
+citation) with the baseline. A drop in dangling can be a legitimate repair or a citation
+captured by an unrelated new definer; the count alone cannot tell which. Read the citing
+text and the intended destination, and correct a wrong capture in the files.
 If a conflict appears, correct the prefix and every related append call and rerun
 the scans; the `doc` tool's `rekey_prefix` action supports a dry run for an existing ledger.
 
-The isolated integration tests in `tests/recon_bootstrap_test.py` reproduce both
-wrong-edge capture and legitimate repair, plus the ownership refusal. These are
-separate outcomes, not interchangeable changes in a summary counter.
+The isolated integration test in `tests/recon_bootstrap_test.py` reproduces the ownership
+refusal. How the server resolves a citation is tested in the codescout repository.
 
 **When to append an R-N entry.** After a recon scout completes:
 

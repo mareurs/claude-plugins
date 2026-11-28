@@ -55,14 +55,11 @@ those are the half that travels.
 ```
 librarian(action="doctor")     → summary.by_check.augmentation_declared_but_absent
 index(action="verify")         → git_sync.behind_commits, memories.missing_count
-librarian(action="link_scan")  → counts.edges_missing   (report mode; absent on a derived-index checkout)
 ```
 
-Any of `augmentation_declared_but_absent > 0`, `memories.missing_count > 0`, or an
-`edges_missing` in the hundreds means the catalog is unrepaired. On a derived-index
-checkout (its root `.gitignore` commits `/.codescout/derived.db*`) `link_scan` derives
-its edges from the files and has no `edges_missing`, so read the first two only; read
-doctor's `summary.not_run` as well: a check listed there did not run on the checkout it
+Either `augmentation_declared_but_absent > 0` or `memories.missing_count > 0` means the
+catalog is unrepaired. `link_scan` derives its edges from the files and has no
+`edges_missing`. Read doctor's `summary.not_run` as well: a check listed there did not run on the checkout it
 names, so its `by_check` count covers the other checkouts only (`summary.served` gives
 the store each checkout was read from). Repair first, then start Phase 1.
 
@@ -84,8 +81,7 @@ nothing, while 19 genuinely-empty augmentations generate no finding at all.
 never-augmented-here signal, not a staleness one.
 
 **2. The box is in git; the catalog is not.** Phase 2 records `link_scan`'s
-`counts.edges_missing` / `counts.dangling` (on a derived-index checkout,
-`counts.dangling` alone) into the sweep entry, and treats a jump
+`counts.dangling` into the sweep entry, and treats a jump
 versus the previous sweep as worth a `meta` entry. On the unrepaired laptop those read
 **697 missing and 597 dangling** — numbers that describe a machine with no catalog,
 not a corpus that decayed. Writing them into the sweep entry commits a
@@ -101,21 +97,16 @@ indistinguishable from one whose row drifted.
 Ordered, because later steps read what earlier ones write:
 
 1. `librarian(action="reindex")` — rows first; every `doc(find)` before this
-   returns a confidently wrong empty set. On a checkout whose rows are not kept it makes
-   no rows (its answer lists the checkout under `old_phase_skipped`); `summary.not_run`
-   says which checks did not run.
+   returns a confidently wrong empty set. `reindex` refuses when no target has opted in to
+   the derived index.
 2. `index(action="verify")`, then repair memories server-side (for codescout:
    `codescout migrate-memories --in-place`). Check `skipped` in the result.
 3. `index(action="build")` — background; poll `index(action="status")`.
-4. `librarian(action="link_scan", write=true)`, then **run it once more**. A second
-   scan reaching `edges_missing[0]` / `edges_stale[0]` is the proof it landed — the
-   write reporting success is not. On a derived-index checkout skip this step:
-   `write=true` is refused there, because the index derives every edge from the files.
-5. Restore augmentations. No automated path exists: augmentation is the one artifact
+4. Restore augmentations. No automated path exists: augmentation is the one artifact
    state with no on-disk form, so `expects_augmentation: true` records *that* one
    should exist and nothing records *what*.
 
-**On step 5, two rules that decide whether the result is trustworthy:**
+**On step 4, two rules that decide whether the result is trustworthy:**
 
 - **Mine the archive for quoted live calls before deriving anything from body prose.**
   Bug files quote the original calls verbatim, so they are the repo's accidental
@@ -179,7 +170,7 @@ Build both states. All shell via `run_command`; never pipe unbounded output.
 - **Observed placement:** which files sit in the live dir vs the archive dir.
 - **Observed catalog:** `doc(action="find", kind="tracker", include_archived=true)` — note rows whose `status` or `rel_path` disagree with disk. This query is project-wide: it returns trackers **anywhere** in the project, including outside `docs/trackers/` (e.g. a subproject's `*/docs/*_TRACKER.md`). The file inventory above only sees `docs/trackers/` — so the two halves disagree on scope. Treat `docs/trackers/` as the sweep's authoritative scope; a catalog tracker living elsewhere is a *separate observation*, not a D1 index-drift finding. (If you reach for `librarian(action="doctor")` to find orphans, note it scans the **whole catalog across all projects** — filter its `missing_file` violations to this project's path.) `kind=tracker` can also return mis-classified `docs/issues/` bug files (a bug file carrying `kind: tracker`) — exclude `docs/issues/` from the cross-check; bug-file lifecycle is D8/v2.
 - **Observed augmentation freshness:** `doc(action="list_stale", threshold_hours=168)`.
-- **Observed citation-graph drift:** `librarian(action="link_scan")` (report mode) — record `counts.edges_missing` and `counts.dangling` in the sweep entry; a jump vs the previous sweep is an observation worth a `meta` entry (materializing with `write=true` is a Phase-5 fix, gated like any other). On a derived-index checkout record `counts.dangling` alone: `counts.edges_missing` is absent and `write=true` is refused. Its population differs from the catalog scanner's: both count a 16-hex id that a non-empty old catalog does not hold (`counts.dangling_dead_ids` gives the derived share; on codescout 2026-11-21, 439 of 457), but the catalog scanner also counts a bare token whose prefix is known and that no document defines, and, with an empty catalog, every 16-hex id, while the derived report counts neither. So **do not compare the count across a sweep taken before the repository opted in and one taken after**; note in each sweep entry which side of the opt-in it was taken on.
+- **Observed citation-graph drift:** `librarian(action="link_scan")` (report mode) — record `counts.dangling` in the sweep entry; a jump vs the previous sweep is an observation worth a `meta` entry (materializing with `write=true` is a Phase-5 fix, gated like any other). On a derived-index checkout record `counts.dangling` alone: `counts.edges_missing` is absent and `write=true` is refused. Its population differs from the catalog scanner's: both count a 16-hex id that a non-empty old catalog does not hold (`counts.dangling_dead_ids` gives the derived share; on codescout 2026-11-21, 439 of 457), but the catalog scanner also counts a bare token whose prefix is known and that no document defines, and, with an empty catalog, every 16-hex id, while the derived report counts neither. So **do not compare the count across a sweep taken before the repository opted in and one taken after**; note in each sweep entry which side of the opt-in it was taken on.
 - **Declared:** parse the index file's rows (file links + claimed status); read each tracker's frontmatter `status:` via `read_file`.
 
 ### Phase 3 — Diff (the detectors)
@@ -275,8 +266,7 @@ skill" path printed when the skill loaded).
    top: the Index / Wins Index tables (statuses updated), one paragraph per
    promoted/rehomed entry naming its destination, and unfired Promote-when
    criteria. Verify with `link_scan`: no new dangling citation for the stem's
-   tokens. That covers bare tokens on a repository that has not opted in only. On a
-   derived-index checkout the dangling check covers `[[<key>:TOKEN]]` and `[[<key>]]`
+   tokens. The dangling check covers `[[<key>:TOKEN]]` and `[[<key>]]`
    only: a bare token there cites only an entry of its own document and is never
    dangling, and a prose `<stem>:TOKEN` is a `legacy_forms` item that never resolves, so
    grep for both.
@@ -430,13 +420,8 @@ Nothing is edited before its verdict.
   never a `status:"superseded"` patch: the edge flips status and emits the event
   (see the supersedes note in Phase 3, including the direction warning — **src
   supersedes dst**, so the DST is the one marked `superseded`).
-- After applying **any** `doc(move)`, run `librarian(action="link_scan",
-  write=true)` once — a move churns the `id` and the reindex cascade-drops the
-  artifact's `cites` edges; `link_scan` heals them (idempotent, scanner-owned,
-  never touches manual/`supersedes` rels). Log `edges_added`/`edges_pruned` in
-  the sweep entry. Skip if `link_scan` is unavailable (see Degradation). On a
-  derived-index checkout skip it too: `write=true` is refused there, and the index
-  reads every edge from the files, so a move leaves no edge to heal.
+- After applying `doc(move)`, run no `link_scan` write: `write=true` is refused, and the
+  index reads every edge from the files, so a move leaves no edge to heal.
 - File the sweep entry and set the due date in one call. The body is the sweep
   entry of `references/tracker-hygiene-log-template.md`, ending with the
   detector trust table after this sweep (zero-reject streaks, demotions). The
