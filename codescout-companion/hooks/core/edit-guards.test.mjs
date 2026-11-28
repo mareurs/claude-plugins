@@ -225,6 +225,9 @@ test('constitutionDenyReason finds the constitution through a symlinked subdirec
   const root = tmp();
   build(root, [{ git: 'mono' }, { constitution: 'mono' }, { file: 'mono/packages/app/x.rs', content: 'x' }]);
   symlinkSync(join(root, 'mono/packages/app'), join(root, 'app'));
+  // The project-root walk of the symlinked cwd finds no `.git` below the temp root: an empty one here
+  // stops it, so the seen-rules file lands inside the root and not beside a `.git` above the temp dir.
+  mkdirSync(join(root, '.git'));
   const input = { tool_name: 'Edit', cwd: join(root, 'app'), session_id: `s-link-${process.pid}-${Date.now()}`, tool_input: { file_path: 'x.rs' } };
   const reason = await withRule(() => constitutionDenyReason(input, ioWithStub()));
   assert.equal(reason, '[C-1] T\nR');
