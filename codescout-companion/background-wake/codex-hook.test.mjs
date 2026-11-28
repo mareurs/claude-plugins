@@ -15,7 +15,7 @@ async function fixture(t, parent = tmpdir()) {
   const profile = join(root, 'profile one');
   const bin = join(root, 'bin');
   await mkdir(profile); await mkdir(bin);
-  await writeFile(join(bin, 'codex'), `#!/usr/bin/env node\nconst fs=require('node:fs');\nif(JSON.stringify(process.argv.slice(2))!==JSON.stringify(['plugin','list','--json']))process.exit(22);\nprocess.stdout.write(fs.readFileSync(process.env.CODEX_HOME+'/registry.json'));\n`);
+  await writeFile(join(bin, 'codex'), `#!/usr/bin/env node\nconst fs=require('node:fs');\nif(JSON.stringify(process.argv.slice(2))!==JSON.stringify(['plugin','list','--json','--disable','remote_plugin']))process.exit(22);\nprocess.stdout.write(fs.readFileSync(process.env.CODEX_HOME+'/registry.json'));\n`);
   await chmod(join(bin, 'codex'), 0o700);
   const env = {...process.env, PATH: bin + delimiter + process.env.PATH, CODEX_HOME: profile};
   if (process.platform === 'win32') {
@@ -23,7 +23,7 @@ async function fixture(t, parent = tmpdir()) {
     // codex.exe and answer the plugin query before Node loads its script argv.
     await symlink(process.execPath, join(bin, 'codex.exe'), 'file');
     const preload = join(root, 'fake-codex.cjs');
-    await writeFile(preload, `const fs=require('node:fs');const path=require('node:path');\nif(path.basename(process.argv[1]||'')==='plugin'&&JSON.stringify(process.argv.slice(2))===JSON.stringify(['list','--json'])){process.stdout.write(fs.readFileSync(process.env.CODEX_HOME+'/registry.json'));process.exit(0);}\n`);
+    await writeFile(preload, `const fs=require('node:fs');const path=require('node:path');\nif(path.basename(process.argv[1]||'')==='plugin'&&JSON.stringify(process.argv.slice(2))===JSON.stringify(['list','--json','--disable','remote_plugin'])){process.stdout.write(fs.readFileSync(process.env.CODEX_HOME+'/registry.json'));process.exit(0);}\n`);
     env.NODE_OPTIONS = `${process.env.NODE_OPTIONS || ''} --require ${JSON.stringify(preload)}`;
   }
   await writeFile(join(profile, 'codescout-wake.json'), JSON.stringify({profileRoot: profile, environmentId: 'fixture-environment', adapters: {codex: {enabled: true}}}));
