@@ -37,6 +37,22 @@ if [ -d "$EFFORT_TESTS_DIR" ]; then
   )
 fi
 
+# effort-steering/**/spikes/** are experiment tooling (S1-S5: preregistered runners, a fake-docker
+# harness), not shipped code; measured 2026-11-28, they take 296 of 711 s of a serial run (42%).
+# They are left out unless CS_TEST_SPIKES=1, and the skip is printed below, never silent.
+# `effort-steering/core` and `adapter` stay in: they test the code a hook would run.
+SPIKE_SKIPPED=0
+if [ "${CS_TEST_SPIKES:-}" != "1" ] && [ "${#EFFORT_SUITES[@]}" -ne 0 ]; then
+  KEPT_EFFORT=()
+  for f in "${EFFORT_SUITES[@]}"; do
+    case "$f" in
+      */effort-steering/spikes/*) SPIKE_SKIPPED=$((SPIKE_SKIPPED + 1)) ;;
+      *) KEPT_EFFORT+=("$f") ;;
+    esac
+  done
+  EFFORT_SUITES=(${KEPT_EFFORT[@]+"${KEPT_EFFORT[@]}"})
+fi
+
 SDD_HOOK_TESTS_DIR="$SCRIPT_DIR/../sdd/hooks"
 WAKE_TESTS_DIR="$SCRIPT_DIR/../codescout-companion/background-wake"
 WAKE_SUITES=()
@@ -192,6 +208,10 @@ if [ "${#SKIPPED[@]}" -ne 0 ]; then
 fi
 if [ "$WAKE_RUNTIME_SKIPPED" -ne 0 ]; then
   echo "▷ $WAKE_RUNTIME_SKIPPED background-wake suite(s) SKIPPED, not passed: runtime too old (see the notice at the top)"
+  echo ""
+fi
+if [ "$SPIKE_SKIPPED" -ne 0 ]; then
+  echo "▷ $SPIKE_SKIPPED effort-steering spike suite(s) SKIPPED, not passed (about 5 min). Run them with: CS_TEST_SPIKES=1 tests/run-all.sh"
   echo ""
 fi
 
