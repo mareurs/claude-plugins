@@ -1,0 +1,1050 @@
+[
+  {
+    "name": "a read-only codescout call by an agent is stamped and not refused",
+    "input": {
+      "tool_name": "mcp__codescout__symbols",
+      "cwd": "{ROOT}/solo",
+      "session_id": "s-stamp",
+      "tool_input": {
+        "path": "src/x.rs"
+      },
+      "hook_event_name": "PreToolUse",
+      "agent_id": "agent-7"
+    },
+    "setup": [
+      {
+        "git": "solo"
+      },
+      {
+        "file": "solo/dirty.txt",
+        "content": "uncommitted"
+      }
+    ],
+    "expected": {
+      "updatedInput": {
+        "path": "src/x.rs",
+        "dev.codescout.mcp/agentId": "s-stamp/agent-7"
+      }
+    }
+  },
+  {
+    "name": "no agent id: no output",
+    "input": {
+      "tool_name": "mcp__codescout__symbols",
+      "cwd": "{ROOT}/solo",
+      "session_id": "s-noagent",
+      "tool_input": {
+        "path": "src/x.rs"
+      },
+      "hook_event_name": "PreToolUse"
+    },
+    "setup": [
+      {
+        "git": "solo"
+      },
+      {
+        "file": "solo/dirty.txt",
+        "content": "uncommitted"
+      }
+    ],
+    "expected": {}
+  },
+  {
+    "name": "a native Read draws nothing",
+    "input": {
+      "tool_name": "Read",
+      "cwd": "{ROOT}/solo",
+      "session_id": "s-read",
+      "tool_input": {
+        "path": "dirty.txt"
+      },
+      "hook_event_name": "PreToolUse",
+      "agent_id": "agent-7"
+    },
+    "setup": [
+      {
+        "git": "solo"
+      },
+      {
+        "file": "solo/dirty.txt",
+        "content": "uncommitted"
+      }
+    ],
+    "expected": {}
+  },
+  {
+    "name": "a native Edit on a dirty file draws the dirty-file advice once per file and session",
+    "input": {
+      "tool_name": "Edit",
+      "cwd": "{ROOT}/solo",
+      "session_id": "s-dirty",
+      "tool_input": {
+        "path": "dirty.txt"
+      },
+      "hook_event_name": "PreToolUse"
+    },
+    "setup": [
+      {
+        "git": "solo"
+      },
+      {
+        "file": "solo/dirty.txt",
+        "content": "uncommitted"
+      }
+    ],
+    "expected": {
+      "context": "[cs-hint] `dirty.txt` has uncommitted changes that no edit through this hook accounts for.\n\nThat is a statement about THIS HOOK'S RECORDS, not about who wrote the file. It sees\nEdit, Write, edit_code, edit_file and create_file, and nothing else. Your own writes via\na librarian `doc(...)` call, an edit_code rename touching files it did not name, or a\nnative `sed`/`tee`, all leave exactly this trace.\n\nWhy it is worth a line anyway: on a shared checkout `git commit -- <path>` commits the\nWORKING TREE there, so if the change IS a peer's, it lands under your message. Such\ncaptures are recorded in codescout's\ndocs/issues/2026-08-31-peer-commit-captures-another-sessions-working-tree.md.\n\nTo find out whose — worth doing only if you do not already recognise the change as yours:\n\n    ./scripts/file-provenance.py dirty.txt    # codescout repo; ~20s, scans transcripts\n\nThen ask the holder if it is theirs and live. Editing is fine once you know — this is\na check, not a refusal. Scope: this working tree's uncommitted state only; a peer in a\nlinked worktree, or one who already committed, cannot appear here."
+    },
+    "then": [
+      {
+        "input": {
+          "tool_name": "Edit",
+          "cwd": "{ROOT}/solo",
+          "session_id": "s-dirty",
+          "tool_input": {
+            "path": "dirty.txt"
+          },
+          "hook_event_name": "PreToolUse"
+        },
+        "expected": {}
+      }
+    ]
+  },
+  {
+    "name": "a constitution rule denies the first edit with the rule text, once per session",
+    "input": {
+      "tool_name": "Edit",
+      "cwd": "{ROOT}/solo",
+      "session_id": "s-const",
+      "tool_input": {
+        "path": "clean.txt"
+      },
+      "hook_event_name": "PreToolUse"
+    },
+    "setup": [
+      {
+        "git": "solo"
+      },
+      {
+        "file": "solo/dirty.txt",
+        "content": "uncommitted"
+      },
+      {
+        "constitution": "solo"
+      },
+      {
+        "env": {
+          "CS_STUB_RESPONSE": "[{\"id\":\"C-1\",\"tracker_id\":\"t1\",\"title\":\"Rule title\",\"rule\":\"RULE_TEXT_MARKER\"}]"
+        }
+      }
+    ],
+    "expected": {
+      "deny": "[C-1] Rule title\nRULE_TEXT_MARKER"
+    },
+    "then": [
+      {
+        "input": {
+          "tool_name": "Edit",
+          "cwd": "{ROOT}/solo",
+          "session_id": "s-const",
+          "tool_input": {
+            "path": "clean.txt"
+          },
+          "hook_event_name": "PreToolUse"
+        },
+        "expected": {}
+      }
+    ]
+  },
+  {
+    "name": "a rule from the binary is not asked for when the project has no constitution",
+    "input": {
+      "tool_name": "Edit",
+      "cwd": "{ROOT}/solo",
+      "session_id": "s-noconst",
+      "tool_input": {
+        "path": "clean.txt"
+      },
+      "hook_event_name": "PreToolUse"
+    },
+    "setup": [
+      {
+        "git": "solo"
+      },
+      {
+        "file": "solo/dirty.txt",
+        "content": "uncommitted"
+      },
+      {
+        "env": {
+          "CS_STUB_RESPONSE": "[{\"id\":\"C-1\",\"tracker_id\":\"t1\",\"title\":\"Rule title\",\"rule\":\"RULE_TEXT_MARKER\"}]"
+        }
+      }
+    ],
+    "expected": {}
+  },
+  {
+    "name": "a codescout write in an unactivated worktree is refused",
+    "input": {
+      "tool_name": "mcp__codescout__edit_file",
+      "cwd": "{ROOT}/main/.worktrees/feature",
+      "session_id": "s-wt",
+      "tool_input": {
+        "path": "clean.txt"
+      },
+      "hook_event_name": "PreToolUse"
+    },
+    "setup": [
+      {
+        "git": "main"
+      },
+      {
+        "worktree": "main/.worktrees/feature",
+        "of": "main"
+      },
+      {
+        "file": "main/.worktrees/feature/dirty.txt",
+        "content": "uncommitted"
+      },
+      {
+        "file": "main/.worktrees/feature/.cs-worktree-pending",
+        "content": ""
+      },
+      {
+        "env": {
+          "CS_STUB_RESPONSE": "[]"
+        }
+      }
+    ],
+    "expected": {
+      "deny": "⛔ WORKTREE WRITE BLOCKED: workspace must be called first.\n\nYou are in a worktree at: {ROOT}/main/.worktrees/feature\nCE is still pointing at the main repo — a write now would silently modify the wrong file.\n\nFix: call workspace(action=\"activate\", path=\"{ROOT}/main/.worktrees/feature\") then retry this tool.\nIf CE is no longer configured, delete {ROOT}/main/.worktrees/feature/.cs-worktree-pending manually to unblock.\n\nTo clean up a finished worktree: use git worktree prune (not git worktree remove —\nthat requires the directory to still exist). Run prune from the main repo, then\nstart a new session from the main repo directory."
+    }
+  },
+  {
+    "name": "all four answers join into one result",
+    "input": {
+      "tool_name": "mcp__codescout__edit_file",
+      "cwd": "{ROOT}/main/.worktrees/feature",
+      "session_id": "s-all",
+      "tool_input": {
+        "path": "dirty.txt"
+      },
+      "hook_event_name": "PreToolUse",
+      "agent_id": "agent-9"
+    },
+    "setup": [
+      {
+        "git": "main"
+      },
+      {
+        "worktree": "main/.worktrees/feature",
+        "of": "main"
+      },
+      {
+        "file": "main/.worktrees/feature/dirty.txt",
+        "content": "uncommitted"
+      },
+      {
+        "file": "main/.worktrees/feature/.cs-worktree-pending",
+        "content": ""
+      },
+      {
+        "constitution": "main/.worktrees/feature"
+      },
+      {
+        "env": {
+          "CS_STUB_RESPONSE": "[{\"id\":\"C-1\",\"tracker_id\":\"t1\",\"title\":\"Rule title\",\"rule\":\"RULE_TEXT_MARKER\"}]"
+        }
+      }
+    ],
+    "expected": {
+      "deny": "⛔ WORKTREE WRITE BLOCKED: workspace must be called first.\n\nYou are in a worktree at: {ROOT}/main/.worktrees/feature\nCE is still pointing at the main repo — a write now would silently modify the wrong file.\n\nFix: call workspace(action=\"activate\", path=\"{ROOT}/main/.worktrees/feature\") then retry this tool.\nIf CE is no longer configured, delete {ROOT}/main/.worktrees/feature/.cs-worktree-pending manually to unblock.\n\nTo clean up a finished worktree: use git worktree prune (not git worktree remove —\nthat requires the directory to still exist). Run prune from the main repo, then\nstart a new session from the main repo directory.\n\n[C-1] Rule title\nRULE_TEXT_MARKER",
+      "context": "[cs-hint] `dirty.txt` has uncommitted changes that no edit through this hook accounts for.\n\nThat is a statement about THIS HOOK'S RECORDS, not about who wrote the file. It sees\nEdit, Write, edit_code, edit_file and create_file, and nothing else. Your own writes via\na librarian `doc(...)` call, an edit_code rename touching files it did not name, or a\nnative `sed`/`tee`, all leave exactly this trace.\n\nWhy it is worth a line anyway: on a shared checkout `git commit -- <path>` commits the\nWORKING TREE there, so if the change IS a peer's, it lands under your message. Such\ncaptures are recorded in codescout's\ndocs/issues/2026-08-31-peer-commit-captures-another-sessions-working-tree.md.\n\nTo find out whose — worth doing only if you do not already recognise the change as yours:\n\n    ./scripts/file-provenance.py dirty.txt    # codescout repo; ~20s, scans transcripts\n\nThen ask the holder if it is theirs and live. Editing is fine once you know — this is\na check, not a refusal. Scope: this working tree's uncommitted state only; a peer in a\nlinked worktree, or one who already committed, cannot appear here.",
+      "updatedInput": {
+        "path": "dirty.txt",
+        "dev.codescout.mcp/agentId": "s-all/agent-9"
+      }
+    }
+  },
+  {
+    "name": "edit_code draws the recon hint once per session",
+    "input": {
+      "tool_name": "mcp__codescout__edit_code",
+      "cwd": "{ROOT}/solo",
+      "session_id": "s-hint",
+      "tool_input": {
+        "path": "clean.txt"
+      },
+      "hook_event_name": "PreToolUse"
+    },
+    "setup": [
+      {
+        "git": "solo"
+      },
+      {
+        "file": "solo/dirty.txt",
+        "content": "uncommitted"
+      },
+      {
+        "env": {
+          "CS_STUB_RESPONSE": "[]"
+        }
+      }
+    ],
+    "expected": {
+      "context": "Before this shape-changing edit (edit_code): if the change touches struct fields, function signatures, or API contracts not yet scouted this session, call Skill('codescout-companion:reconnaissance') first to capture friction and wins."
+    },
+    "then": [
+      {
+        "input": {
+          "tool_name": "mcp__codescout__edit_code",
+          "cwd": "{ROOT}/solo",
+          "session_id": "s-hint",
+          "tool_input": {
+            "path": "clean.txt"
+          },
+          "hook_event_name": "PreToolUse"
+        },
+        "expected": {}
+      }
+    ]
+  },
+  {
+    "name": "edit_file draws no recon hint",
+    "input": {
+      "tool_name": "mcp__codescout__edit_file",
+      "cwd": "{ROOT}/solo",
+      "session_id": "s-hint2",
+      "tool_input": {
+        "path": "clean.txt"
+      },
+      "hook_event_name": "PreToolUse"
+    },
+    "setup": [
+      {
+        "git": "solo"
+      },
+      {
+        "file": "solo/dirty.txt",
+        "content": "uncommitted"
+      },
+      {
+        "env": {
+          "CS_STUB_RESPONSE": "[]"
+        }
+      }
+    ],
+    "expected": {}
+  },
+  {
+    "name": "the recon hint and the dirty-file advice join in one result",
+    "input": {
+      "tool_name": "mcp__codescout__edit_code",
+      "cwd": "{ROOT}/solo",
+      "session_id": "s-hint3",
+      "tool_input": {
+        "path": "dirty.txt"
+      },
+      "hook_event_name": "PreToolUse",
+      "agent_id": "agent-4"
+    },
+    "setup": [
+      {
+        "git": "solo"
+      },
+      {
+        "file": "solo/dirty.txt",
+        "content": "uncommitted"
+      },
+      {
+        "env": {
+          "CS_STUB_RESPONSE": "[]"
+        }
+      }
+    ],
+    "expected": {
+      "context": "[cs-hint] `dirty.txt` has uncommitted changes that no edit through this hook accounts for.\n\nThat is a statement about THIS HOOK'S RECORDS, not about who wrote the file. It sees\nEdit, Write, edit_code, edit_file and create_file, and nothing else. Your own writes via\na librarian `doc(...)` call, an edit_code rename touching files it did not name, or a\nnative `sed`/`tee`, all leave exactly this trace.\n\nWhy it is worth a line anyway: on a shared checkout `git commit -- <path>` commits the\nWORKING TREE there, so if the change IS a peer's, it lands under your message. Such\ncaptures are recorded in codescout's\ndocs/issues/2026-08-31-peer-commit-captures-another-sessions-working-tree.md.\n\nTo find out whose — worth doing only if you do not already recognise the change as yours:\n\n    ./scripts/file-provenance.py dirty.txt    # codescout repo; ~20s, scans transcripts\n\nThen ask the holder if it is theirs and live. Editing is fine once you know — this is\na check, not a refusal. Scope: this working tree's uncommitted state only; a peer in a\nlinked worktree, or one who already committed, cannot appear here.\n\nBefore this shape-changing edit (edit_code): if the change touches struct fields, function signatures, or API contracts not yet scouted this session, call Skill('codescout-companion:reconnaissance') first to capture friction and wins.",
+      "updatedInput": {
+        "path": "dirty.txt",
+        "dev.codescout.mcp/agentId": "s-hint3/agent-4"
+      }
+    }
+  },
+  {
+    "name": "no codescout: edit_code draws no recon hint",
+    "input": {
+      "tool_name": "mcp__codescout__edit_code",
+      "cwd": "{ROOT}/solo",
+      "session_id": "s-nocs",
+      "tool_input": {
+        "path": "clean.txt"
+      },
+      "hook_event_name": "PreToolUse"
+    },
+    "setup": [
+      {
+        "git": "solo"
+      },
+      {
+        "file": "solo/dirty.txt",
+        "content": "uncommitted"
+      },
+      {
+        "env": {
+          "CS_STUB_RESPONSE": "[]"
+        }
+      }
+    ],
+    "facts": {
+      "HAS_CODESCOUT": "false",
+      "BLOCK_READS": "false"
+    },
+    "expected": {}
+  },
+  {
+    "name": "edit_code in a pending worktree is refused",
+    "input": {
+      "tool_name": "mcp__codescout__edit_code",
+      "cwd": "{ROOT}/main/.worktrees/feature",
+      "session_id": "s-p-edit_code",
+      "tool_input": {
+        "path": "a.rs"
+      },
+      "hook_event_name": "PreToolUse"
+    },
+    "setup": [
+      {
+        "git": "main"
+      },
+      {
+        "worktree": "main/.worktrees/feature",
+        "of": "main"
+      },
+      {
+        "file": "main/.worktrees/feature/dirty.txt",
+        "content": "uncommitted"
+      },
+      {
+        "file": "main/.worktrees/feature/.cs-worktree-pending",
+        "content": ""
+      },
+      {
+        "env": {
+          "CS_STUB_RESPONSE": "[]"
+        }
+      }
+    ],
+    "expected": {
+      "deny": "⛔ WORKTREE WRITE BLOCKED: workspace must be called first.\n\nYou are in a worktree at: {ROOT}/main/.worktrees/feature\nCE is still pointing at the main repo — a write now would silently modify the wrong file.\n\nFix: call workspace(action=\"activate\", path=\"{ROOT}/main/.worktrees/feature\") then retry this tool.\nIf CE is no longer configured, delete {ROOT}/main/.worktrees/feature/.cs-worktree-pending manually to unblock.\n\nTo clean up a finished worktree: use git worktree prune (not git worktree remove —\nthat requires the directory to still exist). Run prune from the main repo, then\nstart a new session from the main repo directory.",
+      "context": "Before this shape-changing edit (edit_code): if the change touches struct fields, function signatures, or API contracts not yet scouted this session, call Skill('codescout-companion:reconnaissance') first to capture friction and wins."
+    }
+  },
+  {
+    "name": "edit_file in a pending worktree is refused",
+    "input": {
+      "tool_name": "mcp__codescout__edit_file",
+      "cwd": "{ROOT}/main/.worktrees/feature",
+      "session_id": "s-p-edit_file",
+      "tool_input": {
+        "path": "a.rs"
+      },
+      "hook_event_name": "PreToolUse"
+    },
+    "setup": [
+      {
+        "git": "main"
+      },
+      {
+        "worktree": "main/.worktrees/feature",
+        "of": "main"
+      },
+      {
+        "file": "main/.worktrees/feature/dirty.txt",
+        "content": "uncommitted"
+      },
+      {
+        "file": "main/.worktrees/feature/.cs-worktree-pending",
+        "content": ""
+      },
+      {
+        "env": {
+          "CS_STUB_RESPONSE": "[]"
+        }
+      }
+    ],
+    "expected": {
+      "deny": "⛔ WORKTREE WRITE BLOCKED: workspace must be called first.\n\nYou are in a worktree at: {ROOT}/main/.worktrees/feature\nCE is still pointing at the main repo — a write now would silently modify the wrong file.\n\nFix: call workspace(action=\"activate\", path=\"{ROOT}/main/.worktrees/feature\") then retry this tool.\nIf CE is no longer configured, delete {ROOT}/main/.worktrees/feature/.cs-worktree-pending manually to unblock.\n\nTo clean up a finished worktree: use git worktree prune (not git worktree remove —\nthat requires the directory to still exist). Run prune from the main repo, then\nstart a new session from the main repo directory."
+    }
+  },
+  {
+    "name": "create_file in a pending worktree is refused",
+    "input": {
+      "tool_name": "mcp__codescout__create_file",
+      "cwd": "{ROOT}/main/.worktrees/feature",
+      "session_id": "s-p-create_file",
+      "tool_input": {
+        "path": "a.rs"
+      },
+      "hook_event_name": "PreToolUse"
+    },
+    "setup": [
+      {
+        "git": "main"
+      },
+      {
+        "worktree": "main/.worktrees/feature",
+        "of": "main"
+      },
+      {
+        "file": "main/.worktrees/feature/dirty.txt",
+        "content": "uncommitted"
+      },
+      {
+        "file": "main/.worktrees/feature/.cs-worktree-pending",
+        "content": ""
+      },
+      {
+        "env": {
+          "CS_STUB_RESPONSE": "[]"
+        }
+      }
+    ],
+    "expected": {
+      "deny": "⛔ WORKTREE WRITE BLOCKED: workspace must be called first.\n\nYou are in a worktree at: {ROOT}/main/.worktrees/feature\nCE is still pointing at the main repo — a write now would silently modify the wrong file.\n\nFix: call workspace(action=\"activate\", path=\"{ROOT}/main/.worktrees/feature\") then retry this tool.\nIf CE is no longer configured, delete {ROOT}/main/.worktrees/feature/.cs-worktree-pending manually to unblock.\n\nTo clean up a finished worktree: use git worktree prune (not git worktree remove —\nthat requires the directory to still exist). Run prune from the main repo, then\nstart a new session from the main repo directory."
+    }
+  },
+  {
+    "name": "symbols in a pending worktree is allowed",
+    "input": {
+      "tool_name": "mcp__codescout__symbols",
+      "cwd": "{ROOT}/main/.worktrees/feature",
+      "session_id": "s-r-symbols",
+      "tool_input": {
+        "path": "a.rs"
+      },
+      "hook_event_name": "PreToolUse"
+    },
+    "setup": [
+      {
+        "git": "main"
+      },
+      {
+        "worktree": "main/.worktrees/feature",
+        "of": "main"
+      },
+      {
+        "file": "main/.worktrees/feature/dirty.txt",
+        "content": "uncommitted"
+      },
+      {
+        "file": "main/.worktrees/feature/.cs-worktree-pending",
+        "content": ""
+      },
+      {
+        "env": {
+          "CS_STUB_RESPONSE": "[]"
+        }
+      }
+    ],
+    "expected": {}
+  },
+  {
+    "name": "read_file in a pending worktree is allowed",
+    "input": {
+      "tool_name": "mcp__codescout__read_file",
+      "cwd": "{ROOT}/main/.worktrees/feature",
+      "session_id": "s-r-read_file",
+      "tool_input": {
+        "path": "a.rs"
+      },
+      "hook_event_name": "PreToolUse"
+    },
+    "setup": [
+      {
+        "git": "main"
+      },
+      {
+        "worktree": "main/.worktrees/feature",
+        "of": "main"
+      },
+      {
+        "file": "main/.worktrees/feature/dirty.txt",
+        "content": "uncommitted"
+      },
+      {
+        "file": "main/.worktrees/feature/.cs-worktree-pending",
+        "content": ""
+      },
+      {
+        "env": {
+          "CS_STUB_RESPONSE": "[]"
+        }
+      }
+    ],
+    "expected": {}
+  },
+  {
+    "name": "semantic_search in a pending worktree is allowed",
+    "input": {
+      "tool_name": "mcp__codescout__semantic_search",
+      "cwd": "{ROOT}/main/.worktrees/feature",
+      "session_id": "s-r-semantic_search",
+      "tool_input": {
+        "path": "a.rs"
+      },
+      "hook_event_name": "PreToolUse"
+    },
+    "setup": [
+      {
+        "git": "main"
+      },
+      {
+        "worktree": "main/.worktrees/feature",
+        "of": "main"
+      },
+      {
+        "file": "main/.worktrees/feature/dirty.txt",
+        "content": "uncommitted"
+      },
+      {
+        "file": "main/.worktrees/feature/.cs-worktree-pending",
+        "content": ""
+      },
+      {
+        "env": {
+          "CS_STUB_RESPONSE": "[]"
+        }
+      }
+    ],
+    "expected": {}
+  },
+  {
+    "name": "grep in a pending worktree is allowed",
+    "input": {
+      "tool_name": "mcp__codescout__grep",
+      "cwd": "{ROOT}/main/.worktrees/feature",
+      "session_id": "s-r-grep",
+      "tool_input": {
+        "path": "a.rs"
+      },
+      "hook_event_name": "PreToolUse"
+    },
+    "setup": [
+      {
+        "git": "main"
+      },
+      {
+        "worktree": "main/.worktrees/feature",
+        "of": "main"
+      },
+      {
+        "file": "main/.worktrees/feature/dirty.txt",
+        "content": "uncommitted"
+      },
+      {
+        "file": "main/.worktrees/feature/.cs-worktree-pending",
+        "content": ""
+      },
+      {
+        "env": {
+          "CS_STUB_RESPONSE": "[]"
+        }
+      }
+    ],
+    "expected": {}
+  },
+  {
+    "name": "edit_code in a worktree without the marker is allowed",
+    "input": {
+      "tool_name": "mcp__codescout__edit_code",
+      "cwd": "{ROOT}/main/.worktrees/feature",
+      "session_id": "s-clean",
+      "tool_input": {
+        "path": "a.rs"
+      },
+      "hook_event_name": "PreToolUse"
+    },
+    "setup": [
+      {
+        "git": "main"
+      },
+      {
+        "worktree": "main/.worktrees/feature",
+        "of": "main"
+      },
+      {
+        "file": "main/.worktrees/feature/dirty.txt",
+        "content": "uncommitted"
+      },
+      {
+        "env": {
+          "CS_STUB_RESPONSE": "[]"
+        }
+      }
+    ],
+    "expected": {
+      "context": "Before this shape-changing edit (edit_code): if the change touches struct fields, function signatures, or API contracts not yet scouted this session, call Skill('codescout-companion:reconnaissance') first to capture friction and wins."
+    }
+  },
+  {
+    "name": "edit_code in a main repo with the marker file is allowed",
+    "input": {
+      "tool_name": "mcp__codescout__edit_code",
+      "cwd": "{ROOT}/main",
+      "session_id": "s-main",
+      "tool_input": {
+        "path": "a.rs"
+      },
+      "hook_event_name": "PreToolUse"
+    },
+    "setup": [
+      {
+        "git": "main"
+      },
+      {
+        "file": "main/.cs-worktree-pending",
+        "content": ""
+      },
+      {
+        "env": {
+          "CS_STUB_RESPONSE": "[]"
+        }
+      }
+    ],
+    "expected": {
+      "context": "Before this shape-changing edit (edit_code): if the change touches struct fields, function signatures, or API contracts not yet scouted this session, call Skill('codescout-companion:reconnaissance') first to capture friction and wins."
+    }
+  },
+  {
+    "name": "edit_code outside any repository is allowed",
+    "input": {
+      "tool_name": "mcp__codescout__edit_code",
+      "cwd": "{ROOT}/plain",
+      "session_id": "s-nogit",
+      "tool_input": {
+        "path": "a.rs"
+      },
+      "hook_event_name": "PreToolUse"
+    },
+    "setup": [
+      {
+        "file": "plain/a.rs",
+        "content": "x"
+      },
+      {
+        "env": {
+          "CS_STUB_RESPONSE": "[]"
+        }
+      },
+      {
+        "file": "plain/.codescout/project.toml",
+        "content": ""
+      }
+    ],
+    "expected": {
+      "context": "Before this shape-changing edit (edit_code): if the change touches struct fields, function signatures, or API contracts not yet scouted this session, call Skill('codescout-companion:reconnaissance') first to capture friction and wins."
+    }
+  },
+  {
+    "name": "a stale tool name in a pending worktree is allowed",
+    "input": {
+      "tool_name": "mcp__codescout__replace_symbol",
+      "cwd": "{ROOT}/main/.worktrees/feature",
+      "session_id": "s-stale",
+      "tool_input": {
+        "path": "a.rs"
+      },
+      "hook_event_name": "PreToolUse"
+    },
+    "setup": [
+      {
+        "git": "main"
+      },
+      {
+        "worktree": "main/.worktrees/feature",
+        "of": "main"
+      },
+      {
+        "file": "main/.worktrees/feature/dirty.txt",
+        "content": "uncommitted"
+      },
+      {
+        "file": "main/.worktrees/feature/.cs-worktree-pending",
+        "content": ""
+      },
+      {
+        "env": {
+          "CS_STUB_RESPONSE": "[]"
+        }
+      }
+    ],
+    "expected": {}
+  },
+  {
+    "name": "a pin naming this worktree is allowed",
+    "input": {
+      "tool_name": "mcp__codescout__edit_file",
+      "cwd": "{ROOT}/main/.worktrees/feature",
+      "session_id": "s-pin1",
+      "tool_input": {
+        "path": "a.rs",
+        "workspace": "{ROOT}/main/.worktrees/feature"
+      },
+      "hook_event_name": "PreToolUse"
+    },
+    "setup": [
+      {
+        "git": "main"
+      },
+      {
+        "worktree": "main/.worktrees/feature",
+        "of": "main"
+      },
+      {
+        "file": "main/.worktrees/feature/dirty.txt",
+        "content": "uncommitted"
+      },
+      {
+        "file": "main/.worktrees/feature/.cs-worktree-pending",
+        "content": ""
+      },
+      {
+        "env": {
+          "CS_STUB_RESPONSE": "[]"
+        }
+      }
+    ],
+    "expected": {}
+  },
+  {
+    "name": "a pin naming this worktree with a trailing slash is allowed",
+    "input": {
+      "tool_name": "mcp__codescout__edit_file",
+      "cwd": "{ROOT}/main/.worktrees/feature",
+      "session_id": "s-pin2",
+      "tool_input": {
+        "path": "a.rs",
+        "workspace": "{ROOT}/main/.worktrees/feature/"
+      },
+      "hook_event_name": "PreToolUse"
+    },
+    "setup": [
+      {
+        "git": "main"
+      },
+      {
+        "worktree": "main/.worktrees/feature",
+        "of": "main"
+      },
+      {
+        "file": "main/.worktrees/feature/dirty.txt",
+        "content": "uncommitted"
+      },
+      {
+        "file": "main/.worktrees/feature/.cs-worktree-pending",
+        "content": ""
+      },
+      {
+        "env": {
+          "CS_STUB_RESPONSE": "[]"
+        }
+      }
+    ],
+    "expected": {}
+  },
+  {
+    "name": "a pin naming the main repo is refused",
+    "input": {
+      "tool_name": "mcp__codescout__edit_file",
+      "cwd": "{ROOT}/main/.worktrees/feature",
+      "session_id": "s-pin3",
+      "tool_input": {
+        "path": "a.rs",
+        "workspace": "{ROOT}/main"
+      },
+      "hook_event_name": "PreToolUse"
+    },
+    "setup": [
+      {
+        "git": "main"
+      },
+      {
+        "worktree": "main/.worktrees/feature",
+        "of": "main"
+      },
+      {
+        "file": "main/.worktrees/feature/dirty.txt",
+        "content": "uncommitted"
+      },
+      {
+        "file": "main/.worktrees/feature/.cs-worktree-pending",
+        "content": ""
+      },
+      {
+        "env": {
+          "CS_STUB_RESPONSE": "[]"
+        }
+      }
+    ],
+    "expected": {
+      "deny": "⛔ WORKTREE WRITE BLOCKED: workspace must be called first.\n\nYou are in a worktree at: {ROOT}/main/.worktrees/feature\nCE is still pointing at the main repo — a write now would silently modify the wrong file.\n\nFix: call workspace(action=\"activate\", path=\"{ROOT}/main/.worktrees/feature\") then retry this tool.\nIf CE is no longer configured, delete {ROOT}/main/.worktrees/feature/.cs-worktree-pending manually to unblock.\n\nTo clean up a finished worktree: use git worktree prune (not git worktree remove —\nthat requires the directory to still exist). Run prune from the main repo, then\nstart a new session from the main repo directory."
+    }
+  },
+  {
+    "name": "a relative pin is refused",
+    "input": {
+      "tool_name": "mcp__codescout__edit_file",
+      "cwd": "{ROOT}/main/.worktrees/feature",
+      "session_id": "s-pin4",
+      "tool_input": {
+        "path": "a.rs",
+        "workspace": "."
+      },
+      "hook_event_name": "PreToolUse"
+    },
+    "setup": [
+      {
+        "git": "main"
+      },
+      {
+        "worktree": "main/.worktrees/feature",
+        "of": "main"
+      },
+      {
+        "file": "main/.worktrees/feature/dirty.txt",
+        "content": "uncommitted"
+      },
+      {
+        "file": "main/.worktrees/feature/.cs-worktree-pending",
+        "content": ""
+      },
+      {
+        "env": {
+          "CS_STUB_RESPONSE": "[]"
+        }
+      }
+    ],
+    "expected": {
+      "deny": "⛔ WORKTREE WRITE BLOCKED: workspace must be called first.\n\nYou are in a worktree at: {ROOT}/main/.worktrees/feature\nCE is still pointing at the main repo — a write now would silently modify the wrong file.\n\nFix: call workspace(action=\"activate\", path=\"{ROOT}/main/.worktrees/feature\") then retry this tool.\nIf CE is no longer configured, delete {ROOT}/main/.worktrees/feature/.cs-worktree-pending manually to unblock.\n\nTo clean up a finished worktree: use git worktree prune (not git worktree remove —\nthat requires the directory to still exist). Run prune from the main repo, then\nstart a new session from the main repo directory."
+    }
+  },
+  {
+    "name": "a run from a subdirectory names the path against the project root",
+    "input": {
+      "tool_name": "Edit",
+      "cwd": "{ROOT}/solo/sub",
+      "session_id": "s-sub",
+      "tool_input": {
+        "path": "sub/example.rs"
+      },
+      "hook_event_name": "PreToolUse"
+    },
+    "setup": [
+      {
+        "git": "solo"
+      },
+      {
+        "file": "solo/sub/example.rs",
+        "content": "a"
+      },
+      {
+        "env": {
+          "CS_STUB_RESPONSE": "[]"
+        }
+      }
+    ],
+    "expected": {
+      "context": "[cs-hint] `sub/example.rs` has uncommitted changes that no edit through this hook accounts for.\n\nThat is a statement about THIS HOOK'S RECORDS, not about who wrote the file. It sees\nEdit, Write, edit_code, edit_file and create_file, and nothing else. Your own writes via\na librarian `doc(...)` call, an edit_code rename touching files it did not name, or a\nnative `sed`/`tee`, all leave exactly this trace.\n\nWhy it is worth a line anyway: on a shared checkout `git commit -- <path>` commits the\nWORKING TREE there, so if the change IS a peer's, it lands under your message. Such\ncaptures are recorded in codescout's\ndocs/issues/2026-08-31-peer-commit-captures-another-sessions-working-tree.md.\n\nTo find out whose — worth doing only if you do not already recognise the change as yours:\n\n    ./scripts/file-provenance.py sub/example.rs    # codescout repo; ~20s, scans transcripts\n\nThen ask the holder if it is theirs and live. Editing is fine once you know — this is\na check, not a refusal. Scope: this working tree's uncommitted state only; a peer in a\nlinked worktree, or one who already committed, cannot appear here."
+    }
+  },
+  {
+    "name": "the relative and the absolute spelling of one file warn once",
+    "input": {
+      "tool_name": "Edit",
+      "cwd": "{ROOT}/solo",
+      "session_id": "s-spell",
+      "tool_input": {
+        "path": "dirty.txt"
+      },
+      "hook_event_name": "PreToolUse"
+    },
+    "setup": [
+      {
+        "git": "solo"
+      },
+      {
+        "file": "solo/dirty.txt",
+        "content": "uncommitted"
+      },
+      {
+        "env": {
+          "CS_STUB_RESPONSE": "[]"
+        }
+      }
+    ],
+    "expected": {
+      "context": "[cs-hint] `dirty.txt` has uncommitted changes that no edit through this hook accounts for.\n\nThat is a statement about THIS HOOK'S RECORDS, not about who wrote the file. It sees\nEdit, Write, edit_code, edit_file and create_file, and nothing else. Your own writes via\na librarian `doc(...)` call, an edit_code rename touching files it did not name, or a\nnative `sed`/`tee`, all leave exactly this trace.\n\nWhy it is worth a line anyway: on a shared checkout `git commit -- <path>` commits the\nWORKING TREE there, so if the change IS a peer's, it lands under your message. Such\ncaptures are recorded in codescout's\ndocs/issues/2026-08-31-peer-commit-captures-another-sessions-working-tree.md.\n\nTo find out whose — worth doing only if you do not already recognise the change as yours:\n\n    ./scripts/file-provenance.py dirty.txt    # codescout repo; ~20s, scans transcripts\n\nThen ask the holder if it is theirs and live. Editing is fine once you know — this is\na check, not a refusal. Scope: this working tree's uncommitted state only; a peer in a\nlinked worktree, or one who already committed, cannot appear here."
+    },
+    "then": [
+      {
+        "input": {
+          "tool_name": "Edit",
+          "cwd": "{ROOT}/solo",
+          "session_id": "s-spell",
+          "tool_input": {
+            "path": "{ROOT}/solo/dirty.txt"
+          },
+          "hook_event_name": "PreToolUse"
+        },
+        "expected": {}
+      }
+    ]
+  },
+  {
+    "name": "auto mode stamps nothing",
+    "input": {
+      "tool_name": "mcp__codescout__symbols",
+      "cwd": "{ROOT}/solo",
+      "session_id": "s-auto",
+      "tool_input": {
+        "path": "src/x.rs"
+      },
+      "hook_event_name": "PreToolUse",
+      "agent_id": "agent-1",
+      "permission_mode": "auto"
+    },
+    "setup": [
+      {
+        "git": "solo"
+      },
+      {
+        "file": "solo/dirty.txt",
+        "content": "uncommitted"
+      }
+    ],
+    "expected": {}
+  },
+  {
+    "name": "a foreign mcp server is not stamped",
+    "input": {
+      "tool_name": "mcp__other__symbols",
+      "cwd": "{ROOT}/solo",
+      "session_id": "s-foreign",
+      "tool_input": {
+        "path": "src/x.rs"
+      },
+      "hook_event_name": "PreToolUse",
+      "agent_id": "agent-1"
+    },
+    "setup": [
+      {
+        "git": "solo"
+      },
+      {
+        "file": "solo/dirty.txt",
+        "content": "uncommitted"
+      }
+    ],
+    "expected": {}
+  }
+]
