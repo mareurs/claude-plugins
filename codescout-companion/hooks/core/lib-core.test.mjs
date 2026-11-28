@@ -1,0 +1,256 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, writeFileSync, realpathSync, existsSync, readFileSync, chmodSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { nodeIo } from '../io-node.mjs';
+import * as legacy from '../lib.mjs';
+import {
+  resolveProjectRoot, gitLayout, isCodescoutTool, isWriteOperation, inputPath, normalizedToolName,
+  skillHintText, breakerFile, refreshLivenessStamp, resolveCodescoutBinary, detectFacts,
+} from './lib-core.mjs';
+
+const io = nodeIo();
+const tmp = () => realpathSync(mkdtempSync(join(tmpdir(), 'lib-core-')));
+const git = (cwd, ...a) => execFileSync('git', ['-C', cwd, ...a], { encoding: 'utf8' }).trim();
+const initRepo = (dir) => {
+  mkdirSync(dir, { recursive: true });
+  execFileSync('git', ['init', '-q', dir]);
+  git(dir, 'config', 'user.email', 't@t');
+  git(dir, 'config', 'user.name', 't');
+  writeFileSync(join(dir, 'f'), 'x');
+  git(dir, 'add', 'f');
+  git(dir, 'commit', '-qm', 'i');
+};
+const withEnv = (extra) => ({ ...io, env: (n) => (n in extra ? extra[n] : io.env(n)) });
+
+test('resolveProjectRoot', async () => {
+  const repo = tmp();
+  mkdirSync(join(repo, '.git'));
+  mkdirSync(join(repo, 'a', 'b'), { recursive: true });
+  assert.equal(await resolveProjectRoot(join(repo, 'a', 'b'), io), repo);
+  const cs = tmp();
+  mkdirSync(join(cs, '.codescout'));
+  writeFileSync(join(cs, '.codescout', 'project.toml'), '');
+  mkdirSync(join(cs, 'x'));
+  assert.equal(await resolveProjectRoot(join(cs, 'x'), io), cs);
+  const bare = tmp();
+  // the sandbox temp dir may itself sit inside a repository: a port that finds no marker
+  assert.equal(await resolveProjectRoot(bare, { ...io, exists: async () => false }), bare);
+  // a .git FILE (linked worktree) marks the root too
+  const wt = tmp();
+  writeFileSync(join(wt, '.git'), 'gitdir: /nowhere\n');
+  mkdirSync(join(wt, 'q'));
+  assert.equal(await resolveProjectRoot(join(wt, 'q'), io), wt);
+});
+
+test('resolveProjectRoot agrees with the legacy sync helper', async () => {
+  const repo = tmp();
+  mkdirSync(join(repo, '.git'));
+  mkdirSync(join(repo, 'a'));
+  for (const d of [repo, join(repo, 'a'), tmp()]) {
+    assert.equal(await resolveProjectRoot(d, io), legacy.resolveProjectRoot(d));
+  }
+});
+
+test('gitLayout on a repo equals git rev-parse', async () => {
+  const repo = tmp();
+  initRepo(repo);
+  mkdirSync(join(repo, 'sub'));
+  const l = await gitLayout(join(repo, 'sub'), io);
+  assert.equal(l.topLevel, realpathSync(git(repo, 'rev-parse', '--show-toplevel')));
+  assert.equal(l.gitDir, realpathSync(join(repo, git(repo, 'rev-parse', '--git-dir'))));
+  assert.equal(l.commonDir, l.gitDir);
+  assert.equal(l.isLinkedWorktree, false);
+  assert.equal(git(join(repo, 'sub'), 'rev-parse', '--is-inside-work-tree'), 'true');
+});
+
+test('gitLayout in a linked worktree', async () => {
+  const repo = tmp();
+  initRepo(repo);
+  const wt = join(tmp(), 'wt');
+  git(repo, 'worktree', 'add', '-q', '-b', 'b2', wt);
+  mkdirSync(join(wt, 'deep'));
+  const l = await gitLayout(join(wt, 'deep'), io);
+  assert.equal(l.topLevel, realpathSync(git(wt, 'rev-parse', '--show-toplevel')));
+  assert.equal(l.isLinkedWorktree, true);
+  assert.equal(realpathSync(l.commonDir), realpathSync(git(wt, 'rev-parse', '--path-format=absolute', '--git-common-dir')));
+  assert.equal(realpathSync(l.gitDir), realpathSync(git(wt, 'rev-parse', '--path-format=absolute', '--git-dir')));
+});
+
+test('gitLayout: submodule-style gitdir without commondir is not linked; relative gitdir; outside', async () => {
+  const t = tmp();
+  mkdirSync(join(t, 'real'));
+  mkdirSync(join(t, 'top'));
+  writeFileSync(join(t, 'top', '.git'), 'gitdir: ../real\n');
+  const l = await gitLayout(join(t, 'top'), io);
+  assert.deepEqual(l, { topLevel: join(t, 'top'), gitDir: join(t, 'real'), commonDir: join(t, 'real'), isLinkedWorktree: false });
+  writeFileSync(join(t, 'real', 'commondir'), '../common\n');
+  const l2 = await gitLayout(join(t, 'top'), io);
+  assert.equal(l2.commonDir, join(t, 'common'));
+  assert.equal(l2.isLinkedWorktree, true);
+  // the sandbox temp dir may itself sit inside a repo: use a root-less fake io
+  const none = { ...io, ancestor: async () => null };
+  assert.equal(await gitLayout(t, none), null);
+});
+
+test('moved pure functions keep their cases', () => {
+  assert.equal(normalizedToolName({ tool_name: 'Read' }), 'Read');
+  assert.equal(normalizedToolName({ tool_name: 'read_file' }), 'Read');
+  assert.equal(normalizedToolName({ tool_name: 'run_in_terminal' }), 'Bash');
+  assert.equal(normalizedToolName({ tool_name: 'replace_string_in_file' }), 'Edit');
+  assert.equal(inputPath({ tool_input: { file_path: 'src/lib.rs' } }), 'src/lib.rs');
+  assert.equal(inputPath({ tool_input: { filePath: 'src/lib.rs' } }), 'src/lib.rs');
+  assert.ok(isCodescoutTool({ tool_name: 'mcp__codescout__edit_code' }, ['edit_code']));
+  assert.ok(isCodescoutTool({ tool_name: 'codescout_edit_code' }, ['edit_code']));
+  assert.ok(isCodescoutTool({ tool_name: 'codescout/edit_code' }, ['edit_code']));
+  assert.ok(!isCodescoutTool({ tool_name: 'other_edit_code' }, ['edit_code']));
+  assert.ok(isWriteOperation({ tool_name: 'replace_string_in_file' }));
+  assert.ok(isWriteOperation({ tool_name: 'codescout_edit_file' }));
+  assert.ok(!isWriteOperation({ tool_name: 'read_file' }));
+});
+
+test('skillHintText: once per session and topic, marker path shared with lib.mjs', async () => {
+  const proj = tmp();
+  mkdirSync(join(proj, '.git'));
+  assert.equal(await skillHintText(proj, 'sid-1', 'recon', 'hint', io), 'hint');
+  assert.ok(existsSync(join(proj, '.buddy', 'sid-1', 'hint-emitted-recon')));
+  assert.equal(await skillHintText(proj, 'sid-1', 'recon', 'hint', io), null);
+  assert.equal(legacy.skillHintText(proj, 'sid-1', 'recon', 'hint'), null, 'legacy sees the core marker');
+  assert.equal(await skillHintText(proj, 'sid-1', 'other', 'h2', io), 'h2');
+  assert.equal(await skillHintText(proj, 'sid-2', 'recon', 'h3', io), 'h3');
+  assert.equal(await skillHintText(proj, '', 'recon', 'h', io), null);
+  assert.equal(await skillHintText('', 'sid-1', 'recon', 'h', io), null);
+  // a marker written by lib.mjs is honoured by the core
+  assert.equal(legacy.skillHintText(proj, 'sid-9', 't', 'x'), 'x');
+  assert.equal(await skillHintText(proj, 'sid-9', 't', 'x', io), null);
+});
+
+test('breakerFile matches lib.mjs; no session disables it', async () => {
+  assert.equal(await breakerFile('abc', io), legacy.breakerFile('abc'));
+  assert.equal(await breakerFile('', io), null);
+  assert.equal(await breakerFile(undefined, io), null);
+});
+
+test('detectFacts agrees with detectFor', async () => {
+  const saved = { ...process.env };
+  try {
+    const home = tmp();
+    process.env.HOME = home;
+    delete process.env.CLAUDE_CONFIG_DIR;
+    delete process.env.CS_COMPANION_HOST_ARMED;
+    delete process.env.CS_COMPANION_IGNORE_PROJECT_CONFIG;
+    const cases = [];
+    const mk = (fn) => { const d = tmp(); fn(d); cases.push(d); return d; };
+    mk(() => {});
+    mk((d) => writeFileSync(join(d, '.mcp.json'), JSON.stringify({ mcpServers: { cs: { command: 'codescout', args: ['start'] } } })));
+    mk((d) => writeFileSync(join(d, '.mcp.json'), JSON.stringify({ mcpServers: { x: { command: 'node', args: ['/p/codescout/run.js'] } } })));
+    mk((d) => writeFileSync(join(d, '.mcp.json'), 'not json'));
+    mk((d) => {
+      mkdirSync(join(d, '.claude'));
+      writeFileSync(join(d, '.claude', 'codescout-companion.json'), JSON.stringify({ server_name: 'mine', block_reads: false }));
+    });
+    mk((d) => {
+      mkdirSync(join(d, '.claude'));
+      writeFileSync(join(d, '.claude', 'codescout-companion.json'), JSON.stringify({ block_reads: 'false' }));
+      writeFileSync(join(d, '.claude', 'codescout-routing.json'), JSON.stringify({ server_name: 'later' }));
+    });
+    mk((d) => {
+      mkdirSync(join(d, '.claude'));
+      writeFileSync(join(d, '.claude', 'codescout-routing.json'), JSON.stringify({ server_name: 'later', block_reads: true }));
+    });
+    const check = async (label) => {
+      for (const d of cases) {
+        const want = legacy.detectFor(d);
+        const got = await detectFacts(d, io);
+        assert.deepEqual(got, { HAS_CODESCOUT: want.HAS_CODESCOUT, BLOCK_READS: want.BLOCK_READS }, `${label}: ${d}`);
+      }
+    };
+    await check('plain');
+    // user-level config
+    mkdirSync(join(home, '.claude'), { recursive: true });
+    writeFileSync(join(home, '.claude', 'settings.json'), JSON.stringify({ mcpServers: { cs: { command: '/x/codescout' } } }));
+    await check('user settings');
+    process.env.CLAUDE_CONFIG_DIR = join(home, 'prof');
+    await check('config dir without files');
+    process.env.CS_COMPANION_HOST_ARMED = '1';
+    await check('host armed');
+    process.env.CS_COMPANION_IGNORE_PROJECT_CONFIG = '1';
+    await check('ignore project config');
+    // armed host forces presence only, never the block_reads opt-out
+    const optOut = cases[4];
+    delete process.env.CS_COMPANION_IGNORE_PROJECT_CONFIG;
+    const armedFresh = tmp();
+    mkdirSync(join(armedFresh, '.claude'));
+    writeFileSync(join(armedFresh, '.claude', 'codescout-companion.json'), JSON.stringify({ block_reads: false }));
+    process.env.HOME = tmp();
+    process.env.CLAUDE_CONFIG_DIR = join(process.env.HOME, 'c');
+    assert.deepEqual(await detectFacts(armedFresh, io), { HAS_CODESCOUT: 'true', BLOCK_READS: 'false' });
+    assert.ok(optOut);
+  } finally {
+    for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];
+    Object.assign(process.env, saved);
+  }
+});
+
+test('detectFacts fails open', async () => {
+  const bad = { ...io, stat: async () => { throw new Error('boom'); } };
+  assert.deepEqual(await detectFacts('/x', bad), { HAS_CODESCOUT: 'false', BLOCK_READS: 'false' });
+});
+
+test('resolveCodescoutBinary: PATH, configured command, cargo fallback, none', async () => {
+  const home = tmp();
+  const bin = join(home, 'bin');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'codescout'), '#!/bin/sh\n');
+  chmodSync(join(bin, 'codescout'), 0o755);
+  const cwd = tmp();
+  assert.equal(await resolveCodescoutBinary(cwd, withEnv({ PATH: bin, HOME: home, CLAUDE_CONFIG_DIR: undefined })), join(bin, 'codescout'));
+  assert.equal(await resolveCodescoutBinary(cwd, withEnv({ PATH: '', HOME: home, CLAUDE_CONFIG_DIR: undefined })), null);
+  mkdirSync(join(home, '.cargo', 'bin'), { recursive: true });
+  writeFileSync(join(home, '.cargo', 'bin', 'codescout'), '#!/bin/sh\n');
+  assert.equal(await resolveCodescoutBinary(cwd, withEnv({ PATH: '', HOME: home, CLAUDE_CONFIG_DIR: undefined })), join(home, '.cargo', 'bin', 'codescout'));
+  // the command configured in the project's .mcp.json beats the fixed fallbacks
+  const custom = join(home, 'custom-codescout');
+  writeFileSync(custom, '#!/bin/sh\n');
+  writeFileSync(join(cwd, '.mcp.json'), JSON.stringify({ mcpServers: { cs: { command: custom } } }));
+  assert.equal(await resolveCodescoutBinary(cwd, withEnv({ PATH: '', HOME: home, CLAUDE_CONFIG_DIR: undefined })), custom);
+  // ~ in the configured command expands to home
+  writeFileSync(join(cwd, '.mcp.json'), JSON.stringify({ mcpServers: { cs: { command: '~/custom-codescout' } } }));
+  assert.equal(await resolveCodescoutBinary(cwd, withEnv({ PATH: '', HOME: home, CLAUDE_CONFIG_DIR: undefined })), custom);
+});
+
+test('refreshLivenessStamp: stamps own slot, skips unstamped, other ppid and throttled ones', async () => {
+  const home = tmp();
+  const rv = join(home, '.local', 'state', 'codescout', 'servers');
+  mkdirSync(rv, { recursive: true });
+  const old = new Date(Date.now() - 10 * 60_000).toISOString();
+  const fresh = new Date(Date.now() - 5_000).toISOString();
+  const slot = (name, o) => writeFileSync(join(rv, name), JSON.stringify(o));
+  slot('own.json', { ppid: process.pid, hook_at: old, session: 's' });
+  slot('unstamped.json', { ppid: process.pid, hook_at: null, session: 's' });
+  slot('throttled.json', { ppid: process.pid, hook_at: fresh, session: 's' });
+  slot('other.json', { ppid: 999999, hook_at: old, session: 's' });
+  writeFileSync(join(rv, 'broken.json'), '{');
+  writeFileSync(join(rv, 'note.txt'), 'x');
+  const env = withEnv({ HOME: home, XDG_STATE_HOME: undefined });
+  const now = Date.now();
+  await refreshLivenessStamp(env, now, process.pid);
+  const read = (n) => JSON.parse(readFileSync(join(rv, n), 'utf8'));
+  assert.equal(read('own.json').hook_at, new Date(now).toISOString());
+  assert.equal(read('own.json').session, 's');
+  assert.equal(read('unstamped.json').hook_at, null);
+  assert.equal(read('throttled.json').hook_at, fresh);
+  assert.equal(read('other.json').hook_at, old);
+  assert.equal(readFileSync(join(rv, 'broken.json'), 'utf8'), '{');
+  assert.ok(!existsSync(join(rv, 'own.json.tmp')), 'no staging file left');
+  // without an explicit pid the chain starts at /proc/self (Linux)
+  if (process.platform === 'linux') {
+    slot('own.json', { ppid: process.pid, hook_at: old, session: 's' });
+    await refreshLivenessStamp(env, now + 1);
+    assert.equal(read('own.json').hook_at, new Date(now + 1).toISOString());
+  }
+  // no servers dir: a quiet no-op
+  await refreshLivenessStamp(withEnv({ HOME: tmp(), XDG_STATE_HOME: undefined }), now, process.pid);
+});

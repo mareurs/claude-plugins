@@ -15,7 +15,11 @@ impure() {
 
 CORE_DIR="$HOOK_DIR/core"
 shopt -s nullglob
-CORE_FILES=("$CORE_DIR"/*.mjs "$HOOK_DIR/io-mod.mjs")
+CORE_FILES=()
+for f in "$CORE_DIR"/*.mjs; do
+  [[ "$f" == *.test.mjs ]] || CORE_FILES+=("$f")   # a test runs in Node and may import node:*
+done
+CORE_FILES+=("$HOOK_DIR/io-mod.mjs")
 shopt -u nullglob
 
 # Test 1: the shipped cores and io-mod.mjs are pure

@@ -1,0 +1,416 @@
+// Shared helpers of the hook cores, over the io port (core/io.mjs).
+// Async ports of the sync helpers in hooks/lib.mjs and the detection of hooks/detect.mjs.
+// No `node:` import here: the cores run in a Node command hook and in a Claude Code mod.
+import { join, dirname, isAbsolute, normalize } from './io.mjs';
+
+/** The user's home as the hooks resolve it: HOME, then USERPROFILE, then the port's home. */
+function homeOf(io) {
+  return io.env('HOME') || io.env('USERPROFILE') || io.home;
+}
+
+/**
+ * Nearest ancestor holding `.git` (a FILE in a linked worktree) or `.codescout/project.toml`;
+ * `cwd` itself when none does. Same rule as lib.mjs resolveProjectRoot.
+ * @param {string} cwd
+ * @param {object} io the Io port (core/io.mjs)
+ */
+export async function resolveProjectRoot(cwd, io) {
+  if (!cwd) return cwd;
+  const start = normalize(cwd);
+  let dir = start;
+  for (;;) {
+    try {
+      if (await io.exists(join(dir, '.git'))) return dir;
+      if (await io.exists(join(dir, '.codescout', 'project.toml'))) return dir;
+    } catch {
+      return dir;
+    }
+    const parent = dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return start;
+}
+
+/**
+ * The git layout of the repository holding `cwd`, read from `.git` in place (no process).
+ * A `.git` directory: gitDir = commonDir = <top>/.git. A `.git` file `gitdir: <path>`: gitDir is
+ * that path (relative to the top), commonDir comes from `<gitDir>/commondir` (gitDir when absent).
+ * `null` outside a repository.
+ * @param {string} cwd
+ * @param {object} io the Io port (core/io.mjs)
+ * @returns {Promise<{topLevel: string, gitDir: string, commonDir: string, isLinkedWorktree: boolean}|null>}
+ */
+export async function gitLayout(cwd, io) {
+  if (!cwd) return null;
+  const hit = await io.ancestor('.git', normalize(cwd));
+  if (!hit) return null;
+  const topLevel = hit.dir;
+  const dotGit = join(topLevel, '.git');
+  const st = await io.stat(dotGit);
+  if (st && st.kind === 'dir') {
+    return { topLevel, gitDir: dotGit, commonDir: dotGit, isLinkedWorktree: false };
+  }
+  const m = /^gitdir:[ \t]*(.+?)[ \t]*$/m.exec(hit.content || '');
+  if (!m) return null;
+  const gitDir = isAbsolute(m[1]) ? normalize(m[1]) : join(topLevel, m[1]);
+  let commonDir = gitDir;
+  const rel = await io.read(join(gitDir, 'commondir'));
+  const text = rel === null ? '' : rel.trim();
+  if (text) commonDir = isAbsolute(text) ? normalize(text) : join(gitDir, text);
+  return { topLevel, gitDir, commonDir, isLinkedWorktree: gitDir !== commonDir };
+}
+
+export function normalizedToolName(input) {
+  const name = input && input.tool_name;
+  if (name === 'read_file' || name === 'readFile' || name === 'read') return 'Read';
+  if (name === 'search' || name === 'search_codebase' || name === 'grep') return 'Grep';
+  if (name === 'find_files' || name === 'glob') return 'Glob';
+  if (name === 'run_in_terminal' || name === 'run_command' || name === 'terminal' || name === 'bash' || name === 'shell') return 'Bash';
+  if (name === 'replace_string_in_file' || name === 'replace_file_content' || name === 'edit' || name === 'apply_patch' || name === 'patch') return 'Edit';
+  if (name === 'create_file' || name === 'write_file' || name === 'write') return 'Write';
+  return name || '';
+}
+
+export function inputPath(input) {
+  const toolInput = (input && input.tool_input) || {};
+  return toolInput.path || toolInput.file_path || toolInput.filePath || toolInput.uri || '';
+}
+
+export function isCodescoutTool(input, toolNames) {
+  const toolName = (input && input.tool_name) || '';
+  return toolNames.some((name) =>
+    toolName === name ||
+    toolName.endsWith(`__${name}`) ||
+    toolName === `codescout_${name}` ||
+    toolName === `codescout/${name}`,
+  );
+}
+
+export function isWriteOperation(input) {
+  const nativeTool = normalizedToolName(input);
+  return nativeTool === 'Edit' ||
+    nativeTool === 'Write' ||
+    isCodescoutTool(input, ['edit_code', 'edit_file', 'create_file']);
+}
+
+/**
+ * One-shot, session-scoped skill pointer: the hint the first time for `topic` this session
+ * (writing the marker `<root>/.buddy/<sessionId>/hint-emitted-<topic>`, as lib.mjs does), else null.
+ * @returns {Promise<string|null>}
+ */
+export async function skillHintText(cwd, sessionId, topic, hint, io) {
+  if (!sessionId || !cwd) return null;
+  const marker = join(await resolveProjectRoot(cwd, io), '.buddy', sessionId, `hint-emitted-${topic}`);
+  if (await io.exists(marker)) return null;
+  try {
+    await io.write(marker, '');
+  } catch {
+    /* best-effort */
+  }
+  return hint;
+}
+
+/**
+ * The redirect circuit-breaker counter file of a session; null without a session id, which
+ * disables the breaker (a cwd-keyed counter would be shared by concurrent sessions).
+ * Async because the port hashes asynchronously.
+ * @returns {Promise<string|null>}
+ */
+export async function breakerFile(sessionId, io) {
+  if (!sessionId) return null;
+  const key = (await io.sha256(String(sessionId))).slice(0, 12);
+  return join(io.tmp, `cs-redirect-${key}`);
+}
+
+const LIVENESS_THROTTLE_MS = 60_000;
+
+async function commOf(pid, io) {
+  const t = await io.read(`/proc/${pid}/comm`);
+  return t === null ? null : t.trim();
+}
+
+async function isClaudeProcess(pid, io) {
+  const configDir = io.env('CLAUDE_CONFIG_DIR') || join(homeOf(io), '.claude');
+  if (await io.exists(join(configDir, 'sessions', `${pid}.json`))) return true;
+  if (io.platform !== 'linux') return false;
+  return (await commOf(pid, io)) === 'claude';
+}
+
+async function isCodexProcess(pid, io) {
+  if (io.platform !== 'linux') return false;
+  return (await commOf(pid, io)) === 'codex';
+}
+
+async function parentOf(pid, io) {
+  try {
+    if (io.platform === 'linux') {
+      const stat = await io.read(`/proc/${pid}/stat`);
+      if (stat === null) return null;
+      const rest = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
+      const ppid = Number.parseInt(rest[1], 10);
+      return Number.isNaN(ppid) ? null : ppid;
+    }
+    const r = await io.run(['ps', '-o', 'ppid=', '-p', String(pid)], { timeoutMs: 2000 });
+    if (!r || r.exitCode !== 0) return null;
+    const ppid = Number.parseInt(r.stdout.trim(), 10);
+    return Number.isNaN(ppid) ? null : ppid;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The pid chain from `pid` up to the nearest agent host, capped at 10 hops. `pid` defaults to
+ * this process as /proc/self/stat reports it (Linux); with neither the set is empty.
+ * @returns {Promise<Set<number>>}
+ */
+async function ownAncestry(io, pid) {
+  const seen = new Set();
+  let cur = pid;
+  if (cur === undefined) {
+    const self = await io.read('/proc/self/stat');
+    cur = self === null ? NaN : Number.parseInt(self, 10);
+  }
+  if (Number.isNaN(cur)) return seen;
+  for (let hop = 0; hop < 10; hop++) {
+    if (cur <= 1 || seen.has(cur)) break;
+    seen.add(cur);
+    if ((await isClaudeProcess(cur, io)) || (await isCodexProcess(cur, io))) break;
+    const parent = await parentOf(cur, io);
+    if (parent === null) break;
+    cur = parent;
+  }
+  return seen;
+}
+
+/** Stage beside the target, then rename; falls back to a direct write where `mv` is absent. */
+async function writeAtomic(f, text, io) {
+  const tmp = `${f}.tmp`;
+  await io.write(tmp, text);
+  if (io.platform !== 'win32') {
+    const r = await io.run(['mv', '-f', tmp, f], { timeoutMs: 2000 });
+    if (r && r.exitCode === 0) return;
+  }
+  await io.write(f, text);
+  await io.remove(tmp);
+}
+
+/**
+ * Refresh `hook_at` on rendezvous slots owned by our own process ancestry. Never opens the
+ * gate (a slot with no `hook_at` is skipped), never writes `session`, throttled to one write a
+ * minute per slot. Same rules as lib.mjs refreshLivenessStamp. `pid` is this process's pid.
+ * @returns {Promise<void>}
+ */
+export async function refreshLivenessStamp(io, now = Date.now(), pid = undefined) {
+  try {
+    const xdgStateHome = io.env('XDG_STATE_HOME');
+    const stateHome = xdgStateHome && isAbsolute(xdgStateHome)
+      ? xdgStateHome
+      : join(homeOf(io), '.local', 'state');
+    const rvDir = join(stateHome, 'codescout', 'servers');
+    if (!(await io.exists(rvDir))) return;
+    const ancestry = await ownAncestry(io, pid);
+    for (const name of await io.list(rvDir)) {
+      if (!name.endsWith('.json')) continue;
+      const f = join(rvDir, name);
+      try {
+        const text = await io.read(f);
+        if (text === null) continue;
+        const e = JSON.parse(text);
+        if (!ancestry.has(e.ppid)) continue;
+        if (!e.hook_at) continue;
+        const age = now - Date.parse(e.hook_at);
+        if (age >= 0 && age < LIVENESS_THROTTLE_MS) continue;
+        e.hook_at = new Date(now).toISOString();
+        await writeAtomic(f, JSON.stringify(e), io);
+      } catch {
+        /* skip unreadable, unparseable, or concurrently-removed slots */
+      }
+    }
+  } catch {
+    /* best-effort */
+  }
+}
+
+const SERVER_NAME_RE = /codescout/;
+
+async function isFile(p, io) {
+  const st = await io.stat(p);
+  return st !== null && st.kind === 'file';
+}
+
+async function loadJson(p, io) {
+  try {
+    const t = await io.read(p);
+    if (t === null) return null;
+    const data = JSON.parse(t);
+    return data && typeof data === 'object' && !Array.isArray(data) ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+function expandHome(value, home) {
+  if (value.startsWith('~/')) return `${home}${value.slice(1)}`;
+  if (value === '~') return home;
+  return value;
+}
+
+function serverNameFromMcpConfig(cfg) {
+  const servers = cfg.mcpServers;
+  if (!servers || typeof servers !== 'object' || Array.isArray(servers)) return '';
+  for (const [key, value] of Object.entries(servers)) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
+    const cmd = value.command || '';
+    if (typeof cmd === 'string' && SERVER_NAME_RE.test(cmd)) return key;
+    const args = value.args || [];
+    if (Array.isArray(args) && args.some((a) => typeof a === 'string' && SERVER_NAME_RE.test(a))) {
+      return key;
+    }
+  }
+  return '';
+}
+
+/** The project routing config: the first of the two files that exists, unless a test opts out. */
+async function findRoutingConfig(cwd, io) {
+  if (io.env('CS_COMPANION_IGNORE_PROJECT_CONFIG')) return null;
+  for (const p of [
+    join(cwd, '.claude', 'codescout-companion.json'),
+    join(cwd, '.claude', 'codescout-routing.json'),
+  ]) {
+    if (await isFile(p, io)) return p;
+  }
+  return null;
+}
+
+/**
+ * Is codescout present, and do the guards block native reads? The detect.mjs decision over the
+ * port, with the `CS_COMPANION_HOST_ARMED=1` rule of lib.mjs detectFor (forces presence only).
+ * Fails open: any error reads as absent, with reads not blocked.
+ * @returns {Promise<{HAS_CODESCOUT: 'true'|'false', BLOCK_READS: 'true'|'false'}>}
+ */
+export async function detectFacts(cwd, io) {
+  try {
+    const root = cwd || '';
+    const home = homeOf(io);
+    const claudeConfigDir = io.env('CLAUDE_CONFIG_DIR') || null;
+    const mcpJson = join(root, '.mcp.json');
+
+    let hasCodescout = false;
+    let routingCfg = {};
+    const routingPath = await findRoutingConfig(root, io);
+    if (routingPath) {
+      routingCfg = (await loadJson(routingPath, io)) || {};
+      const override = routingCfg.server_name;
+      if (typeof override === 'string' && override) hasCodescout = true;
+    }
+
+    if (!hasCodescout && (await isFile(mcpJson, io))) {
+      const cfg = await loadJson(mcpJson, io);
+      if (cfg && serverNameFromMcpConfig(cfg)) hasCodescout = true;
+    }
+
+    if (!hasCodescout) {
+      const claudeDir = claudeConfigDir ? claudeConfigDir : join(home, '.claude');
+      const userConfigs = [join(claudeDir, '.claude.json'), join(claudeDir, 'settings.json')];
+      if (!claudeConfigDir) userConfigs.push(join(home, '.claude.json'));
+      for (const cfgPath of userConfigs) {
+        if (!(await isFile(cfgPath, io))) continue;
+        const cfg = await loadJson(cfgPath, io);
+        if (!cfg) continue;
+        if (serverNameFromMcpConfig(cfg)) {
+          hasCodescout = true;
+          break;
+        }
+      }
+    }
+
+    let blockReads = 'true';
+    if (Object.keys(routingCfg).length) {
+      const v = routingCfg.block_reads;
+      if (v === false || v === 'false') blockReads = 'false';
+    }
+
+    if (io.env('CS_COMPANION_HOST_ARMED') === '1' && !hasCodescout) hasCodescout = true;
+    return { HAS_CODESCOUT: hasCodescout ? 'true' : 'false', BLOCK_READS: blockReads };
+  } catch {
+    return { HAS_CODESCOUT: 'false', BLOCK_READS: 'false' };
+  }
+}
+
+/** The command of the codescout server entry `serverName` in an MCP config, or ''. */
+function commandOf(cfg, serverName) {
+  const servers = cfg.mcpServers;
+  if (!servers || typeof servers !== 'object' || Array.isArray(servers)) return '';
+  const entry = servers[serverName];
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return '';
+  const cmd = entry.command || '';
+  return typeof cmd === 'string' ? cmd : '';
+}
+
+/** The binary configured for the codescout server, as detect.mjs CS_BINARY resolves it. */
+async function configuredBinary(root, io) {
+  const home = homeOf(io);
+  const claudeConfigDir = io.env('CLAUDE_CONFIG_DIR') || null;
+  const claudeDir = claudeConfigDir ? claudeConfigDir : join(home, '.claude');
+  const mcpJson = join(root, '.mcp.json');
+  let serverName = '';
+  const routingPath = await findRoutingConfig(root, io);
+  if (routingPath) {
+    const o = ((await loadJson(routingPath, io)) || {}).server_name;
+    if (typeof o === 'string' && o) serverName = o;
+  }
+  if (!serverName && (await isFile(mcpJson, io))) {
+    const cfg = await loadJson(mcpJson, io);
+    if (cfg) serverName = serverNameFromMcpConfig(cfg);
+  }
+  if (!serverName) {
+    const userConfigs = [join(claudeDir, '.claude.json'), join(claudeDir, 'settings.json')];
+    if (!claudeConfigDir) userConfigs.push(join(home, '.claude.json'));
+    for (const p of userConfigs) {
+      if (!(await isFile(p, io))) continue;
+      const cfg = await loadJson(p, io);
+      if (!cfg) continue;
+      serverName = serverNameFromMcpConfig(cfg);
+      if (serverName) break;
+    }
+  }
+  if (!serverName) return '';
+  for (const p of [mcpJson, join(claudeDir, '.claude.json'), join(claudeDir, 'settings.json'), join(home, '.claude.json')]) {
+    if (!(await isFile(p, io))) continue;
+    const cfg = await loadJson(p, io);
+    if (!cfg) continue;
+    const cmd = commandOf(cfg, serverName);
+    if (cmd) return expandHome(cmd, home);
+  }
+  return '';
+}
+
+/**
+ * Locate the codescout binary: PATH dirs, the configured command, ~/.cargo/bin,
+ * <cwd>/target/release. A candidate counts when it is a file (the port has no execute-bit test).
+ * @returns {Promise<string|null>}
+ */
+export async function resolveCodescoutBinary(cwd, io) {
+  const exe = io.platform === 'win32' ? 'codescout.exe' : 'codescout';
+  const delim = io.platform === 'win32' ? ';' : ':';
+  const usable = async (p) => isFile(p, io);
+  for (const dir of (io.env('PATH') || '').split(delim)) {
+    if (!dir) continue;
+    const p = join(dir, exe);
+    if (await usable(p)) return p;
+  }
+  const home = homeOf(io);
+  const root = cwd || '';
+  let detected = '';
+  try {
+    detected = await configuredBinary(root, io);
+  } catch {
+    /* fall through to fixed fallbacks */
+  }
+  for (const cand of [detected, join(home, '.cargo', 'bin', 'codescout'), join(root, 'target', 'release', 'codescout')]) {
+    if (cand && (await usable(cand))) return cand;
+  }
+  return null;
+}
