@@ -214,6 +214,18 @@ Write trackers, issues, memories, prompts and every other text of this repositor
 
 A skill whose mechanics differ by harness or operating system keeps the shared rules in `SKILL.md` and each measured pair in `references/<harness>-<os>.md`. Add a pair file only after you measure that pair. Detail: memory `conventions`.
 
+## A skill that makes a box also migrates its old tracker
+
+A skill that makes a box from a bundled template (`codescout box new <skill dir>/<name>-box …`) owns the move of the flat tracker that the box replaces. Its `references/` holds a migration part, and `SKILL.md` points to it in one line: read it only when the old tracker file exists in the repository (`docs/trackers/<name>.md`). A skill with no old tracker needs no part.
+
+The part holds:
+
+- the order: make the box from the template, run `codescout trackers apply`, then `check`, then commit by exact names (skill `codescout-companion:migrating-trackers`);
+- the mapping draft for that tracker, with the one decision it cannot settle alone;
+- the line `/.codescout/derived.db*` in the `.gitignore` of a repository that has not opted in, committed before `box new`.
+
+Test the part once on an old repository, in a worktree, before the release that ships the skill. A skill that still writes the old tracker by path blocks its migration, so change the skill first.
+
 ## Session Passover
 
 Hand a live work thread to a fresh session. Manual and selective: write one only when a session is worth resuming. The author, resume and consume steps are in memory `session-passover`; the skeleton is `docs/templates/passover-template.md`.
