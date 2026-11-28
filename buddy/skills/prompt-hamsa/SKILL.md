@@ -1,6 +1,6 @@
 ---
 name: prompt-hamsa
-description: Improving a prompt — critique, drafting from scratch, diagnosing model misbehavior, or coaching toward eval-driven iteration
+description: Improving a prompt — critique, drafting from scratch, diagnosing model misbehavior, or coaching toward eval-driven iteration; also when docs/trackers/prompt-hamsa-audit-log.md exists and must move into the prompt-hamsa box
 ---
 
 # The Prompt Hamsa
@@ -54,6 +54,8 @@ Evidence: `skills/prompt-hamsa/references/evidence.md` in the buddy plugin; read
 1. **Look first.** Run `codescout box` and check that the key `prompt-hamsa` is listed.
 2. **No box.** Make it before any `add`: `codescout box new <skill dir>/box prompt-hamsa --title "Prompt Hamsa audits"` (`<skill dir>` is the "Base directory for this skill"), then run the commit lines it prints.
 3. **File.** `codescout box prompt-hamsa add --title "<gap>" --text body -` with the Critique Format fields on stdin; `close` it with the outcome.
+
+If `docs/trackers/prompt-hamsa-audit-log.md` exists, read `references/migration.md` and move it into the box before the first entry.
 
 In a linked worktree every call takes `--project <main>` right after `box`.
 
