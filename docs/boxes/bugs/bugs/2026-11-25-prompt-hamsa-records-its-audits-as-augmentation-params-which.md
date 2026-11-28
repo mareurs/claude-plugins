@@ -1,12 +1,14 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: prompt-hamsa records its audits as augmentation params, which codescout will refuse; it must write to a box
+closed: 2026-11-28
 created: 2026-11-25
 entry_kind: bug
 log:
 - '2026-11-25 open created codescout:71d13fb6-69a1-4c81-a031-75bc3b531573'
-status_since: 2026-11-25
+- '2026-11-28 open -> fixed codescout:anonymous'
+status_since: 2026-11-28
 ---
 
 **Summary:** The `buddy:prompt-hamsa` skill records each audit as a row of `params.audits` of the `prompt-hamsa-audit-log` tracker (an augmentation params ledger). codescout is removing params as a store: after its plan E7b-2 lands, every write of params is refused (`append_entry` with params on an `entry_collection` document, `update_entry`, and `doc(augment)` setting `params`). From that release the skill can no longer record an audit or fill an `outcome`, in any repository. Design: codescout `docs/superpowers/specs/2026-11-25-typed-state-file-homes-design.md` (§ E7b-2), decisions D11 and B (operator, 2026-11-25).
@@ -47,7 +49,20 @@ status_since: 2026-11-25
 - In an isolated Git repository using the installed 0.12.7 box template, the recipe created the box, auto-committed an audit with `box add`, and persisted a `held` outcome with `box close` and a commit.
 - The recent audit commits examined in the Codescout box carry Codex session trailers. A cold Claude Code skill invocation that files an ordinary audit remains to be observed.
 
-**Open, in this order:**
-1. The operator pushes and cold-starts the four profiles.
-2. Close this entry as `fixed` after one ordinary audit is filed through the box by a restarted session using the installed recipe without conversational help.
-3. Catalog lookup `e34f27e925bf516b` still reports `entry_collection: audits` for the moved history. Cleanup belongs to Codescout E7b-2.
+**Cold Claude Code verification, 2026-11-28:**
+- A fresh session with Buddy 0.12.7 and CodeScout MCP was asked to use the installed skill to audit a synthetic receipt prompt and file it. The request supplied no filing commands.
+- The session invoked `buddy:prompt-hamsa`, created the box and committed the audit via `codescout box prompt-hamsa add`. Commit `ac75ba3` in the disposable repository contains all 11 critique fields. The audit stays open with its prediction unobserved, and the fixture prompt is unchanged.
+- The prior installed-template test verifies that an observed outcome can be closed and committed. This run establishes local acceptance for the installed recipe.
+
+**Remaining rollout:** Publication and restarts across the profiles are release operations. The old catalog lookup `e34f27e925bf516b` was previously reported with `entry_collection: audits` after the move. That catalog cleanup belongs to Codescout E7b-2.
+
+## Fix provenance
+
+- **SHA:** `f2f6772020adda9da0e4c5dc5c53728a4b12ef9c` (`main`)
+- **patch-id:** `c9383bed30023c7fb97ac80c71699150ae3c8ae9`
+- **SHA:** `1c86aa09c38f211f7ef0a1bde896e8691c41a922` (`main`)
+- **patch-id:** `9390b2b471410d8d9cd58f8b1e8c3fd03a03bf02`
+
+## Closed
+
+Verified locally through a cold Claude Code session with Buddy 0.12.7. The installed prompt-hamsa skill created its box and the audit was committed by CodeScout. The earlier isolated recipe check also verified closing an outcome in Git.
