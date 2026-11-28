@@ -1544,6 +1544,150 @@
      }
     }
    ]
+  },
+  {
+   "name": "agent: a broken .git file is no repository, with a valid repository above it",
+   "event": "PreToolUse",
+   "setup": [
+    {
+     "git": "repoA"
+    },
+    {
+     "git": "repoB"
+    },
+    {
+     "git": "repoC"
+    },
+    {
+     "git": "home/repoH"
+    },
+    {
+     "worktree": "wtA",
+     "of": "repoA"
+    },
+    {
+     "worktree": "wtB",
+     "of": "repoB"
+    },
+    {
+     "mkdir": "repoA/sub"
+    },
+    {
+     "mkdir": "wtB/sub"
+    },
+    {
+     "link": "link-A",
+     "to": "repoA"
+    },
+    {
+     "file": "plain.txt",
+     "content": "x"
+    },
+    {
+     "file": "repoA/.mcp.json",
+     "content": "{\"mcpServers\":{\"codescout\":{\"command\":\"/usr/local/bin/codescout\"}}}"
+    },
+    {
+     "file": "wtA/.mcp.json",
+     "content": "{\"mcpServers\":{\"codescout\":{\"command\":\"/usr/local/bin/codescout\"}}}"
+    },
+    {
+     "file": "repoA/sub/.mcp.json",
+     "content": "{\"mcpServers\":{\"codescout\":{\"command\":\"/usr/local/bin/codescout\"}}}"
+    },
+    {
+     "mkdir": "repoB/broken"
+    },
+    {
+     "file": "repoB/broken/.git",
+     "content": "gitdir: /nonexistent/gitdir\n"
+    }
+   ],
+   "env": {},
+   "steps": [
+    {
+     "input": {
+      "tool_name": "Agent",
+      "cwd": "{ROOT}/repoA",
+      "session_id": "s1",
+      "tool_input": {
+       "description": "d",
+       "prompt": "Look at {ROOT}/repoB/broken please"
+      }
+     },
+     "hooks_run": [
+      "pre-task-hint",
+      "explore-inject"
+     ],
+     "outputs": [
+      {
+       "hook": "pre-task-hint",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"First Agent dispatch this session. Reconnaissance recommended before subagent work — call Skill('codescout-companion:reconnaissance') for the full method unless this seam has already been scouted. Brief rule: name codescout tools (symbols, read_file, grep, run_command, create_file, edit_file) in every brief. A brief that allows only 'Read and Write' sends the subagent into blocked native calls, and native Write, Edit and Bash may be denied in your profile.\"}}"
+      },
+      {
+       "hook": "explore-inject",
+       "stdout": ""
+      }
+     ],
+     "files": {
+      "repoA/.buddy": "<dir>",
+      "repoA/.buddy/s1": "<dir>",
+      "repoA/.buddy/s1/hint-emitted-recon": ""
+     }
+    },
+    {
+     "input": {
+      "tool_name": "Agent",
+      "cwd": "{ROOT}/repoA",
+      "session_id": "s1",
+      "tool_input": {
+       "description": "d",
+       "prompt": "Look at {ROOT}/repoB/broken/x.txt please"
+      }
+     },
+     "hooks_run": [
+      "pre-task-hint",
+      "explore-inject"
+     ],
+     "outputs": [
+      {
+       "hook": "pre-task-hint",
+       "stdout": "{}"
+      },
+      {
+       "hook": "explore-inject",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    },
+    {
+     "input": {
+      "tool_name": "Agent",
+      "cwd": "{ROOT}/repoA",
+      "session_id": "s1",
+      "tool_input": {
+       "description": "d",
+       "prompt": "Look at {ROOT}/repoB please"
+      }
+     },
+     "hooks_run": [
+      "pre-task-hint",
+      "explore-inject"
+     ],
+     "outputs": [
+      {
+       "hook": "pre-task-hint",
+       "stdout": "{}"
+      },
+      {
+       "hook": "explore-inject",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"updatedInput\":{\"description\":\"d\",\"prompt\":\"[[cs-explore-bootstrap]] This task targets a FOREIGN project at {ROOT}/repoB (a different git repo than the session cwd). Before the task below, load its context: read_file(\\\"{ROOT}/repoB/CLAUDE.md\\\") if present, and memory(action=\\\"list\\\", workspace=\\\"{ROOT}/repoB\\\") then read the relevant topics. Pin every codescout call to it with workspace=\\\"{ROOT}/repoB\\\". Use codescout tools (symbols/semantic_search/grep/read_file/edit_code) — not native Read/Grep/Bash on source.\\n\\n--- original task ---\\nLook at {ROOT}/repoB please\"}}}"
+      }
+     ],
+     "files": {}
+    }
+   ]
   }
  ],
  "foreign": {

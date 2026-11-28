@@ -1580,7 +1580,8 @@
      ],
      "files": {
       "cfg/codescout-active/a12": "{ROOT}/plainDir"
-     }
+     },
+     "skipCore": true
     }
    ]
   },
@@ -1705,7 +1706,8 @@
      "files": {
       "cfg/codescout-active/a1": "{ROOT}/plainDir",
       "plainDir/.cs-worktree-pending": null
-     }
+     },
+     "skipCore": true
     }
    ]
   },
@@ -2641,6 +2643,129 @@
       }
      ],
      "files": {}
+    }
+   ]
+  },
+  {
+   "name": "worktree-activate: an empty .git between cwd and the repo root",
+   "event": "PostToolUse",
+   "setup": [
+    {
+     "git": "main"
+    },
+    {
+     "file": "main/.mcp.json",
+     "content": "{\"mcpServers\":{\"codescout\":{\"command\":\"/usr/local/bin/codescout\"}}}"
+    },
+    {
+     "mkdir": "main/.codescout"
+    },
+    {
+     "mkdir": "main/sub"
+    },
+    {
+     "file": "main/sub/.mcp.json",
+     "content": "{\"mcpServers\":{\"codescout\":{\"command\":\"/usr/local/bin/codescout\"}}}"
+    },
+    {
+     "worktree": "wt1",
+     "of": "main"
+    },
+    {
+     "worktree": "wt2",
+     "of": "main"
+    },
+    {
+     "mkdir": "main/sub/.git"
+    },
+    {
+     "age": {
+      "path": "wt1",
+      "seconds": 100
+     }
+    },
+    {
+     "age": {
+      "path": "wt2",
+      "seconds": 10
+     }
+    }
+   ],
+   "env": {},
+   "steps": [
+    {
+     "input": {
+      "tool_name": "EnterWorktree",
+      "cwd": "{ROOT}/main/sub",
+      "session_id": "w1",
+      "tool_input": {},
+      "tool_response": {}
+     },
+     "hooks_run": [
+      "worktree-activate"
+     ],
+     "outputs": [
+      {
+       "hook": "worktree-activate",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"WORKTREE DETECTED: codescout must switch to the worktree.\\nCall workspace(action=\\\"activate\\\", path=\\\"{ROOT}/wt2\\\") NOW as your next action.\\nMCP write tools (edit_code, edit_file, create_file) are BLOCKED\\nuntil workspace is called — they would otherwise silently write to the wrong repo.\\nAfter workspace() succeeds, call index(action=\\\"build\\\") in the worktree to build\\nits per-worktree delta index — only files that differ from main get embedded.\\nSkip it and semantic_search returns a not-yet-indexed hint instead of results.\"}}"
+      }
+     ],
+     "files": {
+      "cfg/codescout-active": "<dir>",
+      "cfg/codescout-active/w1": "{ROOT}/wt2",
+      "wt2/.codescout": "-> {ROOT}/main/.codescout",
+      "wt2/.cs-worktree-pending": ""
+     }
+    }
+   ]
+  },
+  {
+   "name": "worktree-activate: an empty .git between cwd and the root, only the main worktree and one linked",
+   "event": "PostToolUse",
+   "setup": [
+    {
+     "git": "main"
+    },
+    {
+     "file": "main/sub/.mcp.json",
+     "content": "{\"mcpServers\":{\"codescout\":{\"command\":\"/usr/local/bin/codescout\"}}}"
+    },
+    {
+     "mkdir": "main/.codescout"
+    },
+    {
+     "mkdir": "main/sub/.git"
+    },
+    {
+     "worktree": "wt1",
+     "of": "main"
+    }
+   ],
+   "env": {},
+   "steps": [
+    {
+     "input": {
+      "tool_name": "EnterWorktree",
+      "cwd": "{ROOT}/main/sub",
+      "session_id": "w1",
+      "tool_input": {},
+      "tool_response": {}
+     },
+     "hooks_run": [
+      "worktree-activate"
+     ],
+     "outputs": [
+      {
+       "hook": "worktree-activate",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"WORKTREE DETECTED: codescout must switch to the worktree.\\nCall workspace(action=\\\"activate\\\", path=\\\"{ROOT}/wt1\\\") NOW as your next action.\\nMCP write tools (edit_code, edit_file, create_file) are BLOCKED\\nuntil workspace is called — they would otherwise silently write to the wrong repo.\\nAfter workspace() succeeds, call index(action=\\\"build\\\") in the worktree to build\\nits per-worktree delta index — only files that differ from main get embedded.\\nSkip it and semantic_search returns a not-yet-indexed hint instead of results.\"}}"
+      }
+     ],
+     "files": {
+      "cfg/codescout-active": "<dir>",
+      "cfg/codescout-active/w1": "{ROOT}/wt1",
+      "wt1/.codescout": "-> {ROOT}/main/.codescout",
+      "wt1/.cs-worktree-pending": ""
+     }
     }
    ]
   }

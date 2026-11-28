@@ -394,3 +394,30 @@ test('darwin: ps is used; win32: nothing runs; isCodexHost is false off Linux wi
   assert.equal(await isCodexHost(w.io), false);
   assert.equal(w.calls.length, 0);
 });
+
+// repoLayout: git discovery with the HEAD rule, over real git as the oracle.
+test('repoLayout: skips an empty .git dir, stops at a broken .git file, finds real repos', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const { mkdtempSync, mkdirSync, writeFileSync, realpathSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { nodeIo } = await import('../io-node.mjs');
+  const { repoLayout } = await import('./lib-core.mjs');
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'rl-')));
+  try {
+    const io = nodeIo();
+    execFileSync('git', ['init', '-q', join(root, 'repo')]);
+    mkdirSync(join(root, 'repo', 'a', '.git'), { recursive: true }); // empty: skipped
+    mkdirSync(join(root, 'repo', 'b'), { recursive: true });
+    writeFileSync(join(root, 'repo', 'b', '.git'), 'gitdir: /nonexistent/gitdir\n'); // broken file: not a repo
+    mkdirSync(join(root, 'repo', 'b', 'deep'), { recursive: true });
+    const top = (d) => { try { return execFileSync('git', ['-C', d, 'rev-parse', '--show-toplevel'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; } };
+    for (const d of ['repo', 'repo/a', 'repo/b', 'repo/b/deep']) {
+      const lay = await repoLayout(join(root, d), io);
+      assert.equal(lay ? lay.topLevel : null, top(join(root, d)), d);
+    }
+    assert.equal(top(join(root, 'repo', 'a')), join(root, 'repo'));
+    assert.equal(top(join(root, 'repo', 'b')), null);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

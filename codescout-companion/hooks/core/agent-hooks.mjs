@@ -9,7 +9,7 @@
 //
 // No `node:` import here: the cores run in a Node command hook and in a Claude Code mod.
 import { join, dirname, relative } from './io.mjs';
-import { gitLayout, skillHintText } from './lib-core.mjs';
+import { repoLayout, skillHintText } from './lib-core.mjs';
 
 const evalFacts = async (facts) => (typeof facts === 'function' ? facts() : facts);
 
@@ -52,23 +52,6 @@ const homeOf = (io) => io.env('HOME') || io.env('USERPROFILE') || io.home;
 async function isDir(p, io) {
   const st = await io.stat(p);
   return st !== null && st.kind === 'dir';
-}
-
-/**
- * The repository holding `start` (a real path), as git finds it: `.git` read in place. A `.git`
- * directory without a HEAD is no repository (git skips it and looks further up, as an empty `.git`
- * left in a temp dir), and so is a `.git` file whose gitdir has none.
- */
-async function repoLayout(start, io) {
-  let from = start;
-  for (;;) {
-    const lay = await gitLayout(from, io);
-    if (!lay) return null;
-    if (await io.exists(join(lay.gitDir, 'HEAD'))) return lay;
-    const up = dirname(lay.topLevel);
-    if (up === lay.topLevel) return null;
-    from = up;
-  }
 }
 
 // repoId(path) → real path of the git-common-dir of the repo containing path, else ''.

@@ -62,6 +62,29 @@ export async function gitLayout(cwd, io) {
   return { topLevel, gitDir, commonDir, isLinkedWorktree: gitDir !== commonDir };
 }
 
+/**
+ * The repository holding `start` (a real path), as git discovers it: `.git` read in place (no process).
+ * A `.git` DIRECTORY without a HEAD is no repository: git skips it and looks further up (an empty `.git`
+ * left in a temp dir). A `.git` FILE whose gitdir has no HEAD ends the search with no repository: git
+ * dies there ("not a git repository"), it does not look further up. `null` outside a repository.
+ * @param {string} start
+ * @param {object} io the Io port (core/io.mjs)
+ * @returns {Promise<{topLevel: string, gitDir: string, commonDir: string, isLinkedWorktree: boolean}|null>}
+ */
+export async function repoLayout(start, io) {
+  let from = start;
+  for (;;) {
+    const lay = await gitLayout(from, io);
+    if (!lay) return null;
+    if (await io.exists(join(lay.gitDir, 'HEAD'))) return lay;
+    const st = await io.stat(join(lay.topLevel, '.git'));
+    if (!st || st.kind !== 'dir') return null; // a broken gitfile
+    const up = dirname(lay.topLevel);
+    if (up === lay.topLevel) return null;
+    from = up;
+  }
+}
+
 export function normalizedToolName(input) {
   const name = input && input.tool_name;
   if (name === 'read_file' || name === 'readFile' || name === 'read') return 'Read';
@@ -211,9 +234,46 @@ async function writeAtomic(f, text, io) {
 }
 
 /**
- * Refresh `hook_at` on rendezvous slots owned by our own process ancestry. Never opens the
- * gate (a slot with no `hook_at` is skipped), never writes `session`, throttled to one write a
- * minute per slot. Same rules as lib.mjs refreshLivenessStamp. Needs `io.pid` (a mod stamps nothing).
+ * Refresh `hook_at` on rendezvous slots owned by our own process ancestry. Needs `io.pid` (a mod stamps nothing).
+ *
+ * INSTRUMENTATION ONLY. Nothing in codescout gates on this yet, deliberately.
+ *
+ * The server's `/clear`-detection gate latches open on the first SessionStart
+ * stamp and never closes, so a companion that goes quiet mid-process leaves a
+ * conversation change invisible. The obvious remedy — expire the gate when
+ * `hook_at` gets old — was refuted by measurement: the companion stamps ONLY on
+ * SessionStart, so `hook_at` records "when did this conversation last start or
+ * resume", not "is the hook still answering". Measured 2026-08-27 across four
+ * healthy stamped slots, `hook_at` predated its own server's start by 5.9-10.0
+ * hours in every case (an `/mcp` reconnect inherits the predecessor's stamp), so
+ * no threshold on it can separate a dead hook from a long conversation.
+ *
+ * This creates the missing quantity and gates nothing on it. After it has been
+ * deployed a while, `hook_at` age becomes time-since-last-proof-of-life, and the
+ * frequency question ("does a hook ever actually go quiet?") becomes answerable
+ * with data instead of argument.
+ *
+ * codescout:docs/issues/2026-08-19-rendezvous-gate-latches-open-when-the-hook-goes-quiet.md
+ *
+ * Two invariants make this a no-op for behaviour, and both are load-bearing:
+ *
+ * 1. **Never opens the gate.** A slot with `hook_at: null` is skipped. The
+ *    server reads any non-null `hook_at` as "a companion is present"
+ *    (`Rendezvous::poll` sets `active = true` on it), so stamping an unstamped
+ *    slot would flip a session from the blunt-clear path to the surgical one —
+ *    a real behaviour change. Measured 2026-08-27: 3 of 7 live slots were
+ *    unstamped, so that is not a hypothetical population. Opening the gate
+ *    stays SessionStart's job.
+ * 2. **Never writes `session`.** Doing so would make a `/clear` visible without
+ *    a SessionStart, which would FIX the latch bug rather than measure it —
+ *    out of scope until the frequency data says it is worth the change.
+ *
+ * Throttled to one write per minute per slot: the server's `poll()` skips
+ * read+parse on an unchanged mtime, so an unthrottled stamp would turn a
+ * metadata-only check into a parse on every tool call. A repeated stamp of the
+ * same session is already silent server-side
+ * (`poll_ignores_a_stamp_repeating_the_session_we_already_have`), which is what
+ * makes the extra writes safe.
  * @returns {Promise<void>}
  */
 export async function refreshLivenessStamp(io, now = Date.now()) {

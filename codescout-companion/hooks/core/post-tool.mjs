@@ -12,7 +12,7 @@
 //
 // No `node:` import here: the cores run in a Node command hook and in a Claude Code mod.
 import { join, dirname, basename } from './io.mjs';
-import { breakerFile, refreshLivenessStamp, resolveProjectRoot, gitLayout } from './lib-core.mjs';
+import { breakerFile, refreshLivenessStamp, resolveProjectRoot, repoLayout } from './lib-core.mjs';
 import { relocateVerifiedAdvice } from './verified-relocate.mjs';
 
 /** The user's home as the hooks resolve it: HOME, then USERPROFILE, then the port's home. */
@@ -191,10 +191,10 @@ export async function zeroHintContext(input, io) {
 
 /**
  * The repository layout of `dir` as git reports it: the real path of `dir`, then `.git` read in
- * place (no process). `null` outside a repository.
+ * place (no process; an empty `.git` directory is skipped, a broken gitfile ends the search). `null` outside a repository.
  */
 async function repoOf(dir, io) {
-  return gitLayout(await io.realpath(dir), io);
+  return repoLayout(await io.realpath(dir), io);
 }
 
 /** The most recently created linked worktree of the repository at `cwd` (by mtime), or ''. */
@@ -397,10 +397,14 @@ export async function postTool(input, io, facts) {
   } catch {
     // skipped
   }
-  try {
-    say(await activateProjectContext(input, io));
-  } catch {
-    // skipped
+  // The hooks.json matcher of this check is `mcp__.*__workspace`; the script's own gate (kept for the
+  // entry) also takes the old `activate_project` name, which the matcher never routed.
+  if (/^mcp__.*__workspace$/.test(tool)) {
+    try {
+      say(await activateProjectContext(input, io));
+    } catch {
+      // skipped
+    }
   }
   if (LIVENESS_TOOL.test(tool)) {
     try {
