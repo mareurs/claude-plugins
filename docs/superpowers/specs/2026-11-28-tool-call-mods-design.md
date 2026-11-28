@@ -176,15 +176,20 @@ Command: `bash scripts/mod-probe/run.sh` (`PROBE_DIRS="b a"` swaps the order). R
 
 ### Hot-path processes
 
-Task 6 (`codescout-companion/hooks/core/hot-path.test.mjs`). Each payload ran through `editGuards`, `preToolGuard`, `agentHooks` and `postTool` over a counting `Io` (every `io.run` call counted, argv recorded); the test pins the exact counts. The VDI cost is the sum over the processes: `git` 401 ms (the probe's `git status`), the codescout binary 201 ms (the empty-shell floor, an estimate).
+Task 6 (`codescout-companion/hooks/core/hot-path.test.mjs`). Each payload ran through `editGuards`, `preToolGuard`, `agentHooks` and `postTool`, and the test pins the exact counts in two worlds:
 
-| Payload | Tool | Processes started (measured) | The process (argv[0..1]) | VDI cost (estimate) |
+- **nodeIo** (the Codex and command-hook world): only `io.run` starts a process, counted with a counting `Io`. The first table.
+- **modIo** (the Claude Code mod world, over a fake `$` on a fake linux platform): `io.symlink` is `ln -s` and `io.remove` is `rm -rf`, so they start processes too, counted at `$.process.run`. The mod has no `io.rename` and no pid, so the liveness stamp writes nothing. The second table. A Windows mod runs `cmd /c mklink` and `cmd /c del` instead; not asserted.
+
+The VDI cost is the sum over the processes: `git` 401 ms (the probe's `git status`), any other binary 201 ms (the empty-shell floor, an estimate).
+
+| Payload | Tool | Processes started (nodeIo) | The process (argv[0..1]) | VDI cost (estimate) |
 |---|---|---|---|---|
 | Edit of a source file, repo without a constitution | Edit | 1 | `git status` (dirty check) | 401 ms |
 | Edit of a source file, repo with a constitution | Edit | 2 | `codescout constitution-check`, `git status` | 602 ms |
 | Edit of a source file outside any repository | Edit | 1 | `git status` (fails, warns nothing) | 401 ms |
 | Write in a linked worktree | Write | 1 | `git status` | 401 ms |
-| edit_file in a linked worktree before `workspace()` (denied), subagent | `mcp__codescout__edit_file` | 1 | `git status` (runs beside the deny) | 401 ms |
+| edit_file of a subagent in a linked worktree before `workspace()` (denied) | `mcp__codescout__edit_file` | 1 | `git status` (runs beside the deny) | 401 ms |
 | Read of a source file (denied) | Read | 0 | none | 0 |
 | Read of an exempt path (image) | Read | 0 | none | 0 |
 | `ls` | Bash | 0 | none | 0 |
@@ -192,15 +197,31 @@ Task 6 (`codescout-companion/hooks/core/hot-path.test.mjs`). Each payload ran th
 | `git commit -m x`, repo with one worktree | Bash | 1 | `git -C` (`worktree list --porcelain`) | 401 ms |
 | `git commit -m x`, repo with two worktrees | Bash | 2 | `git -C` (`worktree list --porcelain`, then `worktree list`) | 802 ms |
 | Agent dispatch | Agent | 0 | none | 0 |
-| codescout `read_file` (PostToolUse) | `mcp__codescout__read_file` | 0 | none | 0 |
-| `EnterWorktree`, response names the worktree | EnterWorktree | 0 | none (the `.codescout` link is `io.symlink`) | 0 |
+| codescout `read_file` (PostToolUse), no breaker file | `mcp__codescout__read_file` | 0 | none | 0 |
+| `EnterWorktree`, response names the worktree | EnterWorktree | 0 | none | 0 |
 | `EnterWorktree`, response names none | EnterWorktree | 1 | `git -C` (`worktree list --porcelain`) | 401 ms |
+| `workspace()` activating a pending worktree | `mcp__codescout__workspace` | 0 | none | 0 |
+| codescout call that clears a breaker file | `mcp__codescout__read_file` | 0 | none | 0 |
+
+#### Under the mod (modIo)
+
+Every payload above counts the same under modIo (the same argv), except the five rows below, where a file operation of the core becomes a process. None is on the per-call path of an ordinary tool: Read (denied and exempt), Bash `ls`, Agent, `read_file` without a breaker file and a plain Edit start exactly what the first table shows, which is 0 except the dirty check's `git status` and the constitution binary.
+
+| Payload | Tool | Processes started (modIo) | The processes (argv[0..1]) | VDI cost (estimate) |
+|---|---|---|---|---|
+| `EnterWorktree` naming the worktree, a `.codescout` above it | EnterWorktree | 1 | `ln -s` (the `.codescout` link) | 201 ms |
+| `EnterWorktree` naming the worktree, no `.codescout` anywhere | EnterWorktree | 2 | `rm -rf` (the probe of `ensureDir`), `ln -s` | 402 ms |
+| `EnterWorktree` naming none | EnterWorktree | 2 | `git -C` (`worktree list --porcelain`), `ln -s` | 602 ms |
+| `workspace()` activating a pending worktree | `mcp__codescout__workspace` | 1 | `rm -rf` (the pending marker) | 201 ms |
+| codescout call that clears a breaker file | `mcp__codescout__read_file` | 1 | `rm -rf` (the breaker file) | 201 ms |
+
+An `EnterWorktree` under the mod starts at least one more process than under nodeIo (the symlink), and a breaker clear starts one (`rm`); both are rare events, not the per-call path.
 
 Measured on Linux with a counting Io; VDI costs are the probe's medians, not re-measured per payload.
 
 Findings for the operator (they differ from the plan's expectation):
 
-- **The dirty check's `git status` is a process on every first edit of a path.** Each Edit/Write in a git repo costs about 0.4 s on the VDI; options: accept, cache per path-and-session, or ask the mod API for a process-free status. (From the code: it speaks once per path and session, so a repeat edit of the same path starts none; the test measures first edits only.)
+- **The dirty check's `git status` is a process on every first edit of a path, in both worlds.** Each Edit/Write in a git repo costs about 0.4 s on the VDI, once per path per session (the marker already caches per path; a repeat edit starts none, from the code). Options: accept; cache per path and session (already so: the cost is once per path per session); or avoid `git status` by reading `.git` state directly (only if a later measurement proves it equivalent). `$.vcs.status` measured about 42 ms (Phase 0, finding c) and is slower than a direct process, so it is not an option. No decision here.
 - **A repo-less path also starts it.** The plan expected none; `dirtyCheckContext` runs `git status` whenever the path is new to the session, and the process fails and warns nothing.
 - **`git worktree add` starts no process.** The plan expected 1 to 2. The worktree guard fires on `git commit|push|reset --hard|rebase|merge|checkout -b`; those start 1 process (one worktree) or 2 (two or more).
-- **`EnterWorktree` starts 0 when the response names the worktree** (1 otherwise); the plan expected 1 to 2.
+- **`EnterWorktree` starts 0 processes under nodeIo when the response names the worktree** (1 otherwise); under the mod it starts 1 to 2 (see the second table).
