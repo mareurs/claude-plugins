@@ -295,14 +295,14 @@ const SIG: Record<string, [string, string]> = {
 }
 const ALL_POOL = ['run_command', 'read_file', 'grep', 'tree', 'edit_file', 'create_file'].map(n => `mcp__codescout__${n}`)
 
-function describeSetup(on: any, o: Opts & { pool?: string[] | 'throw'; engine?: string } = {}) {
+function describeSetup(on: any, o: Opts & { pool?: string[] | 'throw'; engine?: string | Record<string, string> } = {}) {
   setup(on, o)
   on('tool.list', () => {
     if (o.pool === 'throw') throw new Error('no list')
     return { value: (o.pool ?? ALL_POOL).map(name => ({ name, description: '', mcp: true })) }
   })
   // the engine's own answer: the tool waits behind ToolSearch
-  on('tool.describe', () => ({ description: o.engine ?? ORIG, isDeferred: true }))
+  on('tool.describe', (_: any, e: any) => ({ description: typeof o.engine === 'object' ? o.engine[e.tool] : (o.engine ?? ORIG), isDeferred: true }))
 }
 
 const describe_ = ($: any, tool: string) =>
@@ -319,19 +319,22 @@ test('describe: each native tool gets the codescout call and the loading step in
   }
 })
 
-test('describe: a description that already starts with the advice is returned unchanged', async ($, on) => {
-  describeSetup(on)
-  const once: any = await describe_($, 'Bash')
-  expect(once.description.startsWith('IN THIS PROJECT call the codescout tool')).toBe(true)
-})
+// The text the hook prefixes for a native tool, as a world with that pool gives it.
+const adviceFor = (tool: string) => {
+  const [name, sig] = SIG[tool]
+  return `IN THIS PROJECT call the codescout tool ${sig} instead of this one. If it is not in your tool list, load it with ToolSearch (query "select:mcp__codescout__${name}"). This native tool is only a fallback.\n\n`
+}
 
-test('describe: two applications give one prefix (the engine already answers with the advice)', async ($, on) => {
-  const advice = 'IN THIS PROJECT call the codescout tool run_command(command=...) instead of this one. If it is not in your tool list, load it with ToolSearch (query "select:mcp__codescout__run_command"). This native tool is only a fallback.\n\n'
-  describeSetup(on, { engine: advice + ORIG })
+test('describe: a description that already starts with the advice is returned unchanged, for every native tool', async ($, on) => {
+  const advised: Record<string, string> = {}
+  for (const tool of Object.keys(SIG)) advised[tool] = adviceFor(tool) + ORIG
+  describeSetup(on, { engine: advised })
 
-  const r: any = await describe_($, 'Bash')
-
-  expect(r.description).toBe(advice + ORIG)
+  for (const tool of Object.keys(SIG)) {
+    const r: any = await describe_($, tool)
+    expect(r.description, tool).toBe(advised[tool])
+    expect(r.description.split('IN THIS PROJECT call the codescout tool').length - 1, tool).toBe(1)
+  }
 })
 
 test('describe: a description without the advice gets exactly one prefix', async ($, on) => {
@@ -425,7 +428,7 @@ test('pin: a working directory that cannot be read leaves the placement alone', 
 
 // =====================================================================================================
 // The tool guards beneath the redirect (hooks/core/*.mjs over modIo). Everything above this line is the
-// redirect's own suite: its
+// redirect's own suite. Its
 // setup gives no `env.get`, so modIo cannot start and every guard hook hands the call on (fail open).
 //
 // The world below answers every noun modIo and the cores read: the environment (`mock.env`), the

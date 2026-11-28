@@ -1,5 +1,7 @@
 # Running these plugins under GitHub Copilot CLI
 
+Note: GitHub Copilot is not supported for the companion's tool hooks (they run in a Claude Code mod, `hooks/register.ts`, and as Codex command hooks, `hooks/codex-hooks.json`); the hook sections below predate that.
+
 Status: **plan / reference** (authored 2026-07-13, not yet verified on a live Copilot
 install). The Windows work (Claude Code on Linux/macOS/Windows) is complete and shipped; this
 document is the map for the *second* half — GitHub Copilot CLI — which is a **separate port**,

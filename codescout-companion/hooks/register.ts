@@ -570,7 +570,8 @@ export const register: Register = on => {
     on('tool.describe', { tool }, async ($, e, next) => {
       const r = await next(e)
       const advice = await describeAdvice($, tool)
-      // Idempotent: a description that already starts with the advice is left as it is.
+      // Idempotent: compares the first sentence of the advice (up to " instead of this one") with the start of the
+      // description; one that already starts with it is left as it is.
       return advice && !r.description.startsWith(advice.slice(0, advice.indexOf(' instead of this one'))) ? { ...r, description: advice + r.description } : r
     }).catch(($, e, next) => next(e))
   }
