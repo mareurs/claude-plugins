@@ -25,7 +25,7 @@ import { modIo } from './io-mod.mjs'
 //                      calls it lets through: images, skill payloads, harness output, config dirs)
 //   Write, Edit      - only inside claude-plugins/redirect-probe-sandbox/
 //   Bash             - one simple read-only command (SAFE_BASH below)
-//   Monitor          - always a refusal that names the fix
+//   Monitor          - a refusal that names the fix, when the pool holds run_command (monitorRefused)
 // The mod stands aside, and the next hook (the guard) decides, when:
 //   - block_reads is false in .claude/codescout-companion.json (or codescout-routing.json) and the
 //     caller is the main agent (a subagent is still redirected, as in the guard);
@@ -146,6 +146,20 @@ const PIN = ['run_command', 'read_file', 'edit_file', 'create_file', 'grep', 'tr
 async function pinAllowed($: any): Promise<boolean> {
   try {
     return !(await blockReadsOff($, await $.session.cwd()))
+  } catch {
+    return false
+  }
+}
+
+// May Monitor be refused? Its refusal points at run_command(run_in_background=true), so only when the
+// pool holds that tool, and, as in `gate`, block_reads false opts the main agent out (a subagent is
+// still refused). Never throws: a pool or a directory that cannot be read lets the call go on.
+async function monitorRefused($: any, e: { agentId?: string }): Promise<boolean> {
+  try {
+    const pool: Array<{ name: string }> = await $.tool.list()
+    if (!pool.some(t => t.name === 'mcp__codescout__run_command')) return false
+    if (!e.agentId && (await blockReadsOff($, await $.session.cwd()))) return false
+    return true
   } catch {
     return false
   }
@@ -586,14 +600,18 @@ export const register: Register = on => {
   }
 
   // ---- Monitor -> a refusal that names the fix -------------------------
-  on('tool.call', { tool: 'Monitor' }, () => ({
-    deny:
-      'Monitor is not used here. For a long job call ' +
-      'run_command(command, run_in_background=true), then end your turn: ' +
-      'the codescout-companion hook wakes the session when the job ends. ' +
-      'Do not poll. In a subagent, where no wake arrives, run the command ' +
-      'in the foreground with timeout_secs.',
-  })).catch(($, e, next) => next(e))
+  // Only where run_command can take its place (monitorRefused); otherwise the call goes on.
+  on('tool.call', { tool: 'Monitor' }, async ($, e, next) => {
+    if (!(await monitorRefused($, e))) return next(e)
+    return {
+      deny:
+        'Monitor is not used here. For a long job call ' +
+        'run_command(command, run_in_background=true), then end your turn: ' +
+        'the codescout-companion hook wakes the session when the job ends. ' +
+        'Do not poll. In a subagent, where no wake arrives, run the command ' +
+        'in the foreground with timeout_secs.',
+    }
+  }).catch(($, e, next) => next(e))
 
   // ======== The tool guards, beneath the redirect ===================================================
   // One hook per check group, matched as the PreToolUse and PostToolUse entries of hooks.json are. A

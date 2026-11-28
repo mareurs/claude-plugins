@@ -274,14 +274,6 @@ test('Edit in the sandbox: the note shows edit_file with its parameters and the 
   expect(r.context[0]).toContain('"status":"ok"')
 })
 
-test('Monitor is refused with the fix', async ($, on) => {
-  setup(on)
-
-  const r: any = await $.tool.call({ tool: 'Monitor', command: 'tail -f x', description: 'd', timeout_ms: 1000 } as any)
-
-  expect(r.deny).toContain('run_command(command, run_in_background=true)')
-})
-
 // ---- tool.describe: the native tools' descriptions point at the codescout tool -----------------
 
 const ORIG = 'Native description.'
@@ -896,4 +888,56 @@ test('a marker that cannot be written does not stop the prompt', async ($, on) =
   })
   await $.prompt.submit({ text: 'hello' })
   expect(reached).toBe(true)
+})
+
+// ---- Monitor: refused only where run_command can take its place ----------------------------------------
+// The refusal points at run_command(run_in_background=true): it is given when the pool holds
+// mcp__codescout__run_command and block_reads is not false (a subagent is refused as the redirect
+// treats it, whatever block_reads says). Otherwise the call goes on to the tool.
+
+const MONITOR_DENY =
+  'Monitor is not used here. For a long job call run_command(command, run_in_background=true), then end your turn: ' +
+  'the codescout-companion hook wakes the session when the job ends. Do not poll. In a subagent, where no wake ' +
+  'arrives, run the command in the foreground with timeout_secs.'
+const MONITOR = { tool: 'Monitor', command: 'tail -f x', description: 'd', timeout_ms: 1000 }
+
+test('Monitor is refused with the fix when the pool holds run_command and block_reads is not false', async ($, on) => {
+  const w = world(on)
+
+  const r: any = await $.tool.call(MONITOR as any)
+
+  expect(r.deny).toBe(MONITOR_DENY)
+  expect(w.calls.length).toBe(0)
+})
+
+test('Monitor goes on to the tool when the pool has no run_command', async ($, on) => {
+  const w = world(on, { pool: ['mcp__codescout__read_file', 'mcp__codescout__symbols'] })
+
+  const r: any = await $.tool.call(MONITOR as any)
+
+  expect(r.deny).toBeUndefined()
+  expect(r.result).toEqual({ ok: true })
+  expect(w.calls.length).toBe(1)
+})
+
+test('Monitor: block_reads false lets the main agent use it, a subagent is still refused', async ($, on) => {
+  const w = world(on, { files: { [`${W}/solo/.claude/codescout-companion.json`]: '{"block_reads": false}' } })
+
+  const main: any = await $.tool.call(MONITOR as any)
+  const sub_: any = await $.tool.call({ ...MONITOR, agentId: 'a1' } as any)
+
+  expect(main.deny).toBeUndefined()
+  expect(main.result).toEqual({ ok: true })
+  expect(sub_.deny).toBe(MONITOR_DENY)
+  expect(w.calls.length).toBe(1)
+})
+
+test('Monitor goes on to the tool when the pool cannot be read', async ($, on) => {
+  const w = world(on, { pool: 'throw' })
+
+  const r: any = await $.tool.call(MONITOR as any)
+
+  expect(r.deny).toBeUndefined()
+  expect(r.result).toEqual({ ok: true })
+  expect(w.calls.length).toBe(1)
 })
