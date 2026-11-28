@@ -147,3 +147,14 @@ So the redirect's hooks become the first registrations of the companion's `regis
 - The mod API is early access; a release can change `tool.call`. The parity tests and `claude plugin validate` in `run-all.sh` catch a change at our next run, not at the user's.
 - An organization policy stricter than the one measured could bypass `tool.call` too. The guards are then off, and the mod-not-loaded warning says so (Anti-goals).
 - Every Codex user approves the hooks again once, because the hooks file path changes (Constraints, 7).
+
+## Phase 0 results
+
+### Task 0.2: Codex manifest order
+
+Result: PASS. Codex 0.172.0 prefers `.codex-plugin/plugin.json` and loads only the hooks file it names; the design assumption holds.
+
+Ran: a probe plugin (`.claude-plugin/` and `.codex-plugin/` manifests, `hooks/hooks.json` with a `modules` key, `hooks/codex-hooks.json` with a different command) in a local marketplace under a scratch `CODEX_HOME`, then `hooks/list` through `AppServer` from `scripts/sync-codex.py`, with and without `.codex-plugin/`.
+
+- With `.codex-plugin/` (its `hooks` field is `./hooks/codex-hooks.json`): exactly one hook is listed, the `codex-hooks.json` command. Key: `<plugin>@<marketplace>:hooks/codex-hooks.json:pre_tool_use:0:0`. `warnings` and `errors` are both empty; the `modules` file is never read.
+- Without `.codex-plugin/` (fallback to `.claude-plugin/`, default `hooks/hooks.json`): no hook is listed and a warning appears: `failed to parse plugin hooks config .../hooks/hooks.json: unknown field `modules`, expected `description` or `hooks` at line 1 column 113`. This confirms why the split manifests are needed.
