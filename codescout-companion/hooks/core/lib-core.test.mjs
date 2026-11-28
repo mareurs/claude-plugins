@@ -8,7 +8,7 @@ import { nodeIo } from '../io-node.mjs';
 import * as legacy from '../lib.mjs';
 import {
   resolveProjectRoot, gitLayout, isCodescoutTool, isWriteOperation, inputPath, normalizedToolName,
-  skillHintText, breakerFile, refreshLivenessStamp, resolveCodescoutBinary, detectFacts, ownAncestry,
+  skillHintText, breakerFile, refreshLivenessStamp, resolveCodescoutBinary, detectFacts, ownAncestry, isCodexHost,
 } from './lib-core.mjs';
 
 const io = nodeIo();
@@ -342,4 +342,55 @@ test('refreshLivenessStamp with rename writes through a temp file', async () => 
   await refreshLivenessStamp(env, now);
   assert.deepEqual(log, [['write', join(rv, 's.json.tmp')], ['rename', join(rv, 's.json.tmp'), join(rv, 's.json')]]);
   assert.equal(JSON.parse(readFileSync(join(rv, 's.json'), 'utf8')).hook_at, new Date(now).toISOString());
+});
+
+// Linux ancestry reads /proc and never starts a process (the original reads /proc/<pid>/stat).
+// `procIo` stubs /proc: stat lines per pid (comm may hold spaces and parentheses) and comm names.
+const procIo = (pid, ppids, comms, over = {}) => {
+  const calls = [];
+  return {
+    calls,
+    io: {
+      ...io, platform: 'linux', pid,
+      env: (n) => (n === 'CLAUDE_CONFIG_DIR' ? '/nonexistent-cfg' : n === 'HOME' ? '/nonexistent-home' : undefined),
+      exists: async () => false,
+      run: async (argv) => { calls.push(argv); throw new Error('no process may start'); },
+      read: async (p) => {
+        let m = /^\/proc\/(\d+)\/stat$/.exec(p);
+        if (m) return m[1] in ppids ? `${m[1]} (my (weird) cmd) S ${ppids[m[1]]} 1 1 0 -1 4194560\n` : null;
+        m = /^\/proc\/(\d+)\/comm$/.exec(p);
+        if (m) return m[1] in comms ? `${comms[m[1]]}\n` : null;
+        return null;
+      },
+      ...over,
+    },
+  };
+};
+
+test('linux: ownAncestry walks /proc/<pid>/stat (comm with spaces and parentheses), no process', async () => {
+  const a = procIo(500, { 500: 400, 400: 300, 300: 1 }, { 500: 'node', 400: 'bash', 300: 'claude' });
+  assert.deepEqual([...(await ownAncestry(a.io))], [500, 400, 300]);
+  assert.equal(a.calls.length, 0);
+});
+
+test('linux: a claude chain is not codex, a codex chain is, and an unreadable stat ends the walk', async () => {
+  const claude = procIo(500, { 500: 400, 400: 300 }, { 500: 'node', 400: 'bash', 300: 'claude' });
+  assert.equal(await isCodexHost(claude.io), false);
+  const codex = procIo(500, { 500: 400, 400: 300 }, { 500: 'node', 400: 'sh', 300: 'codex' });
+  assert.equal(await isCodexHost(codex.io), true);
+  assert.equal(codex.calls.length, 0);
+  const cut = procIo(500, { 500: 400 }, { 500: 'node', 400: 'bash' });
+  assert.deepEqual([...(await ownAncestry(cut.io))], [500, 400]);
+});
+
+test('darwin: ps is used; win32: nothing runs; isCodexHost is false off Linux without a process', async () => {
+  const d = psIo('darwin', 500, { 500: 400, 400: 1 });
+  assert.deepEqual([...(await ownAncestry(d.io))], [500, 400]);
+  assert.ok(d.calls.length > 0);
+  const d2 = psIo('darwin', 500, { 500: 400, 400: 1 });
+  assert.equal(await isCodexHost(d2.io), false);
+  assert.equal(d2.calls.length, 0);
+  const w = psIo('win32', 77, { 77: 5 });
+  assert.equal(await isCodexHost(w.io), false);
+  assert.equal(w.calls.length, 0);
 });

@@ -143,8 +143,18 @@ async function isCodexProcess(pid, io) {
   return (await commOf(pid, io)) === 'codex';
 }
 
+// The parent pid, as lib.mjs parentOf: /proc/<pid>/stat on Linux (no process; field 4, read after the
+// last `)` because the command name may hold spaces and parentheses), `ps` on darwin, nothing on win32.
 async function parentOf(pid, io) {
   try {
+    if (io.platform === 'linux') {
+      const stat = await io.read(`/proc/${pid}/stat`);
+      if (stat === null) return null;
+      const rest = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
+      const ppid = Number.parseInt(rest[1], 10);
+      return Number.isNaN(ppid) ? null : ppid;
+    }
+    if (io.platform === 'win32') return null;
     const r = await io.run(['ps', '-o', 'ppid=', '-p', String(pid)], { timeoutMs: 2000 });
     if (!r || r.exitCode !== 0) return null;
     const ppid = Number.parseInt(r.stdout.trim(), 10);
@@ -156,8 +166,8 @@ async function parentOf(pid, io) {
 
 /**
  * The pid chain from `io.pid` up to the nearest agent host (a Claude Code or Codex process),
- * capped at 10 hops. The set always starts with `io.pid`; parents come from `ps` on every
- * platform but win32, where the set is just `{io.pid}`. With `io.pid` undefined (a mod has no
+ * capped at 10 hops. The set always starts with `io.pid`; parents come from /proc on Linux and `ps`
+ * on darwin, and the set is just `{io.pid}` on win32. With `io.pid` undefined (a mod has no
  * pid) the set is empty, so nothing is stamped.
  * @returns {Promise<Set<number>>}
  */
@@ -184,6 +194,7 @@ export async function ownAncestry(io) {
  * @returns {Promise<boolean>}
  */
 export async function isCodexHost(io) {
+  if (io.platform !== 'linux') return false; // a Codex process is recognised on Linux only
   const host = [...(await ownAncestry(io))].pop();
   return host !== undefined && (await isCodexProcess(host, io));
 }

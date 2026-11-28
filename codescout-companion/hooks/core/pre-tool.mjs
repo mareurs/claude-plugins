@@ -496,6 +496,19 @@ async function bumpBreaker(sessionId, probes, io) {
   }
 }
 
+// --- Hard block with reason. A 3 s window is tracked by a temp-file mtime (cross-platform; no
+// backgrounded cleanup), and TWO questions use it, so TWO markers:
+//
+//   * Who gets the FULL reason? One marker per CALLER: (tool, cwd, session, agent). A caller's repeat or
+//     parallel call inside the window gets a short pointer to the message it already holds. A DIFFERENT
+//     caller gets its own full reason: measured 2026-11-02 over 6,038 transcripts, 855 of 2,225 subagent
+//     blocks (38%) were only the pointer "BLOCKED (see previous message)", because the marker was keyed by
+//     (tool, cwd) and a subagent's first block fell inside another caller's window, pointing it at a message
+//     that sits in a different context.
+//   * Who counts a STRIKE for the circuit breaker? One marker per (tool, cwd), as before: a burst of parallel
+//     calls, whatever their callers, is ONE turn and scores a single strike. Keyed per caller, five parallel
+//     subagents would reach the stand-down threshold while codescout is reachable.
+//
 // The window claim. The first caller to create the marker wins (an exclusive create: in a burst
 // of parallel hook calls exactly one wins, which fixes the check-then-write race that let every
 // parallel call print the full block). Without `io.create` it checks and writes.
@@ -513,10 +526,12 @@ async function claimWindow(file, io) {
   }
   if (created) return true;
   // Marker exists (or the write failed). If the 3 s window has elapsed, refresh it and treat this as a
-  // fresh first block, so a later unrelated block re-explains rather than staying terse forever.
+  // fresh first block, so a later unrelated block re-explains rather than staying terse forever. A
+  // marker that is not there at all (the temp dir was cleared, or the first write failed) is not a
+  // claim: write it and win.
   try {
     const st = await io.stat(file);
-    if (st && Date.now() - st.mtimeMs >= 3000) {
+    if (!st || Date.now() - st.mtimeMs >= 3000) {
       await io.write(file, '');
       return true;
     }

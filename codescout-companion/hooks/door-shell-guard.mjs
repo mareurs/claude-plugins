@@ -31,6 +31,11 @@ import { readInput, denyPreToolUse } from './lib.mjs';
 import { nodeIo } from './io-node.mjs';
 import { doorDenyReason } from './core/pre-tool.mjs';
 
-const reason = await doorDenyReason(readInput(), nodeIo());
-if (reason) denyPreToolUse(reason);
+// Fail open: a hook that throws must exit 0 with no output (a non-zero exit is a deny on Copilot CLI).
+try {
+  const reason = await doorDenyReason(readInput(), nodeIo());
+  if (reason) denyPreToolUse(reason);
+} catch {
+  /* fail open */
+}
 process.exit(0);

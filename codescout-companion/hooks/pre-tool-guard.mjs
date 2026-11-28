@@ -14,8 +14,13 @@ import { preToolGuard } from './core/pre-tool.mjs';
 const input = readInput();
 if (!input) process.exit(0);
 
-const io = nodeIo();
-const res = await preToolGuard(input, io, () => detectFacts(norm(input.cwd || '') || process.cwd(), io));
-if (res.deny) denyPreToolUse(res.deny);
-else if (res.context) contextPreToolUse(res.context);
+// Fail open: a hook that throws must exit 0 with no output (a non-zero exit is a deny on Copilot CLI).
+try {
+  const io = nodeIo();
+  const res = await preToolGuard(input, io, () => detectFacts(norm(input.cwd || '') || process.cwd(), io));
+  if (res.deny) denyPreToolUse(res.deny);
+  else if (res.context) contextPreToolUse(res.context);
+} catch {
+  /* fail open */
+}
 process.exit(0);

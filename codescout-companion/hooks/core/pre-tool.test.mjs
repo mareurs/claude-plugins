@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { nodeIo } from '../io-node.mjs';
+import { modIo } from '../io-mod.mjs';
 import { isCodexHost as libIsCodexHost } from '../lib.mjs';
 import { detectFacts, isCodexHost } from './lib-core.mjs';
 import { norm } from './guard-rules.mjs';
@@ -174,4 +175,47 @@ test('isCodexHost: a codex host is true, a claude host is false', async () => {
 test('isCodexHost: false off Linux and without a pid', async () => {
   assert.equal(await isCodexHost(fakeComm('codex', { platform: 'darwin' })), false);
   assert.equal(await isCodexHost(fakeComm('codex', { pid: undefined })), false);
+});
+
+// No process on the hot path: a denied or exempt Read starts nothing, as the original read /proc.
+test('a denied Read and an exempt Read make zero io.run calls on Linux', async () => {
+  const root = mkRoot();
+  let runs = 0;
+  const base = worldIo(root, { CS_COMPANION_HOST_ARMED: '1' });
+  // The hook (node) has a claude parent: the walk must reach it through /proc, not through ps.
+  const proc = { [`/proc/${base.pid}/comm`]: 'node\n', [`/proc/${base.pid}/stat`]: `${base.pid} (node) S 424242 1 1 0\n`, '/proc/424242/comm': 'claude\n' };
+  const io = {
+    ...base, platform: 'linux',
+    read: async (p) => (p in proc ? proc[p] : base.read(p)),
+    run: async () => { runs += 1; throw new Error('no process'); },
+  };
+  const facts = { HAS_CODESCOUT: 'true', BLOCK_READS: 'true' };
+  assert.ok((await preToolGuard(rd(`${root}/p`), io, facts)).deny);
+  assert.deepEqual(await preToolGuard({ ...rd(`${root}/p`), tool_input: { file_path: `${root}/p/a.png` } }, io, facts), {});
+  assert.equal(runs, 0);
+});
+
+test('a marker that vanished between calls is rewritten, not read as claimed (modIo)', async () => {
+  const root = mkRoot();
+  const { statSync } = await import('node:fs');
+  const $ = {
+    env: { get: async (n) => (n === 'CS_COMPANION_HOST_ARMED' ? '1' : undefined) },
+    session: { info: async () => ({ platform: 'linux' }) },
+    plugin: { root },
+    fs: {
+      read: async (p) => readFileSync(p, 'utf8'),
+      write: async (p, t) => { mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, t); },
+      exists: async (p) => existsSync(p),
+      stat: async (p) => { const s = statSync(p); return { kind: s.isFile() ? 'file' : 'dir', size: s.size, mtimeMs: s.mtimeMs }; },
+    },
+    process: { run: async () => { throw new Error('no process'); } },
+  };
+  const io = await modIo($);
+  const facts = { HAS_CODESCOUT: 'true', BLOCK_READS: 'true' };
+  const input = rd(`${root}/p`);
+  const first = await preToolGuard(input, io, facts);
+  assert.doesNotMatch(first.deny, /see previous message/);
+  assert.match((await preToolGuard(input, io, facts)).deny, /see previous message/);
+  rmSync(join(root, '.tmp'), { recursive: true, force: true });
+  assert.doesNotMatch((await preToolGuard(input, io, facts)).deny, /see previous message/);
 });
