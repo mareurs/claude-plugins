@@ -244,7 +244,7 @@ Pairing with the server:
 
 ## Ollama Setup
 
-Semantic search (`semantic_search`, `index`) requires an embedding backend.
+Semantic search (`search_by_description`, `index`) requires an embedding backend.
 The recommended option is Ollama — fully local, no API key required.
 
 **Using the install script** (from the codescout repo root):
@@ -316,7 +316,7 @@ Run onboarding
 This detects languages, starts LSP servers, and writes project memories. Without it,
 symbol navigation tools return errors because no LSP server is running.
 
-### `semantic_search` returns nothing or errors
+### `search_by_description` returns nothing or errors
 
 The embedding index has not been built yet. Run:
 

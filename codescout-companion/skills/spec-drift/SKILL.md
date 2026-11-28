@@ -39,7 +39,7 @@ Zero criteria: stop. Tell the user the spec has no checkable criteria and do not
 For each criterion, find the code that should satisfy it and read it:
 
 - Named symbol: `symbols(name=..., include_body=true)`.
-- Concept: `semantic_search("<what it does>")`, then read the hits.
+- Concept: `search_by_description("<what it does>")`, then read the hits.
 - Exact string, flag, or config key: `grep(pattern)`.
 - A promised caller or wiring: `references(symbol, path)`.
 

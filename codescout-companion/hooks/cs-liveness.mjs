@@ -22,7 +22,7 @@ import { readInput, breakerFile, refreshLivenessStamp, isMain } from './lib.mjs'
 // The tool names whose answer counts as proof of life (the matcher of the hook entry, as a test).
 // Any MCP server that exposes one of them counts, as before the hook was merged into
 // cs-post-tool.mjs; the entry's matcher in hooks.json must cover this list.
-export const LIVENESS_TOOL = /^mcp__.*__(symbols|run_command|read_file|create_file|grep|semantic_search|edit_code|edit_file|tree|references|call_graph|symbol_at|workspace|doc|memory|index|onboarding|librarian)$/;
+export const LIVENESS_TOOL = /^mcp__.*__(symbols|run_command|read_file|create_file|grep|semantic_search|search_by_description|edit_code|edit_file|tree|references|call_graph|symbol_at|workspace|doc|memory|index|onboarding|librarian)$/;
 
 // The check as a function, so cs-post-tool.mjs can run it in its own process. It only has side
 // effects (the breaker file, the liveness stamp) and returns nothing.

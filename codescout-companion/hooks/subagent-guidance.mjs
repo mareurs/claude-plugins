@@ -93,8 +93,8 @@ const pin = root && inLinkedWorktree ? `, workspace="${root}"` : '';
 let msg = `codescout is available in this project: an MCP server for code intelligence. Use it for source code and markdown instead of native Read, Grep, Glob or Bash. Native calls on source are blocked, and your profile may deny native Write, Edit and Bash as well.
 
 ${isCodexHost()
-  ? `STEP 1 — the tools. Use the mcp__codescout__* tools in your tool list: symbols, read_file, grep, semantic_search, run_command, memory, workspace, get_guide; edit_code, edit_file and create_file to write; doc for bugs, specs and trackers. If none is in your list, the server is not connected: say so in your report and do not fall back to native calls.`
-  : `STEP 1 — load the tools. If no mcp__codescout__* tool is in your tool list, they are deferred. Load them with ONE ToolSearch call: select:mcp__codescout__symbols,mcp__codescout__read_file,mcp__codescout__grep,mcp__codescout__semantic_search,mcp__codescout__run_command,mcp__codescout__memory,mcp__codescout__workspace,mcp__codescout__get_guide
+  ? `STEP 1 — the tools. Use the mcp__codescout__* tools in your tool list: symbols, read_file, grep, search_by_description, run_command, memory, workspace, get_guide; edit_code, edit_file and create_file to write; doc for bugs, specs and trackers. If none is in your list, the server is not connected: say so in your report and do not fall back to native calls.`
+  : `STEP 1 — load the tools. If no mcp__codescout__* tool is in your tool list, they are deferred. Load them with ONE ToolSearch call: select:mcp__codescout__symbols,mcp__codescout__read_file,mcp__codescout__grep,mcp__codescout__search_by_description,mcp__codescout__run_command,mcp__codescout__memory,mcp__codescout__workspace,mcp__codescout__get_guide
 Add mcp__codescout__edit_code,mcp__codescout__edit_file,mcp__codescout__create_file if you must write, and mcp__codescout__doc for bugs, specs and trackers. Do this even when your brief names only Read and Write.`}
 
 STEP 2 — enter the project. `;
@@ -125,7 +125,7 @@ follow that directive instead and pin every call with workspace="<that root>".`;
 msg += `
 
 STEP 3 — pick the tool by what you do:
-• Find or understand code: symbols(path=…) outline of a file; symbols(name=…, include_body=true) one body; semantic_search(query) by concept; grep(pattern) exact text; references(symbol, path) who calls X.
+• Find or understand code: symbols(path=…) outline of a file; symbols(name=…, include_body=true) one body; search_by_description(query) by concept; grep(pattern) exact text; references(symbol, path) who calls X.
 • Read: read_file on markdown returns a heading map; add heading="## Section" for one section. For source, use symbols first and read_file only with start_line and end_line.
 • Write: edit_code (symbol-level, LSP-aware), edit_file (text, imports, markdown by heading), create_file (a new file). They work when native Write and Edit are denied.
 • Run: run_command. Output lands in an @cmd_* buffer: query it with grep or read_file, never pipe unbounded output. No wake message reaches you, so run a long command in the foreground with timeout_secs. Do not start it with run_in_background and then poll.

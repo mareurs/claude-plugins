@@ -142,7 +142,7 @@
         ]
       },
       {
-        "matcher": "mcp__.*__(symbols|run_command|read_file|create_file|grep|semantic_search|edit_code|edit_file|tree|references|call_graph|symbol_at|workspace|doc|memory|index|onboarding|librarian)|mcp__codescout__.*",
+        "matcher": "mcp__.*__(symbols|run_command|read_file|create_file|grep|semantic_search|search_by_description|edit_code|edit_file|tree|references|call_graph|symbol_at|workspace|doc|memory|index|onboarding|librarian)|mcp__codescout__.*",
         "hooks": [
           {
             "type": "command",

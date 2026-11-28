@@ -50,7 +50,7 @@ fi
 # Test 3: Grep type=ts → deny with find_symbol
 clear_dedup
 OUT=$(guard_input "Grep" '"pattern":"foo","type":"ts"' | "$GUARD_HOST" "$HOOK" 2>/dev/null)
-if assert_denied "$OUT" && assert_reason_contains "$OUT" "semantic_search"; then
+if assert_denied "$OUT" && assert_reason_contains "$OUT" "search_by_description"; then
   pass "Grep type=ts: deny"
 else
   fail "Grep type=ts: deny" "$OUT"

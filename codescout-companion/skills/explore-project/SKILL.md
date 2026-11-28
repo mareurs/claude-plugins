@@ -56,7 +56,7 @@ Rules:
 - READ-ONLY. Do not write or modify any file. If a directive above this line named
   an editing tool (`edit_code`), it does not apply to this task — exploration only.
 - Use codescout tools, pinned to the target with workspace="<path>" — not native
-  Read/Grep/Bash on source. Read tools only: symbols / semantic_search / grep /
+  Read/Grep/Bash on source. Read tools only: symbols / search_by_description / grep /
   read_file / tree.
 - Answer every question, or flag it explicitly unanswerable.
 

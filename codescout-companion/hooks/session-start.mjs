@@ -356,7 +356,7 @@ if (autoIndex && !inWorktree && existsSync(indexState) && d.CS_BINARY) {
       } catch {
         /* best-effort */
       }
-      msg += `INDEX: Refreshing in background (${behind} commits behind HEAD) — semantic_search works now, results improve as index updates.
+      msg += `INDEX: Refreshing in background (${behind} commits behind HEAD) — search_by_description works now, results improve as index updates.
 
 `;
     }

@@ -77,7 +77,7 @@ MCP write tools (edit_code, edit_file, create_file) are BLOCKED
 until workspace is called — they would otherwise silently write to the wrong repo.
 After workspace() succeeds, call index(action="build") in the worktree to build
 its per-worktree delta index — only files that differ from main get embedded.
-Skip it and semantic_search returns a not-yet-indexed hint instead of results.`,
+Skip it and search_by_description returns a not-yet-indexed hint instead of results.`,
   },
 });
 
