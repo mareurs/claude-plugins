@@ -8,6 +8,20 @@ const results: Record<string, number[]> = {}
 const notes: Record<string, string> = {}
 const rec = (k: string, ms: number) => { (results[k] ||= []).push(Math.round(ms * 100) / 100) }
 let probed = false
+let calls: string[] | undefined
+
+// Shared order file: each mod appends a line; a refused write is noted.
+async function appendOrder($: any, line: string) {
+  try {
+    const cwd = await $.session.cwd()
+    const f = `${cwd}/scripts/mod-probe/run/order.txt`
+    let cur = ''
+    try { cur = String(await $.fs.read(f)) } catch { /* new file */ }
+    await $.fs.write(f, cur + line + '\n')
+  } catch (err) {
+    notes['order file'] = 'failed: ' + String(err).slice(0, 160)
+  }
+}
 
 async function flush($: any) {
   await $.fs.write(`${$.plugin.root}/out.json`, JSON.stringify({ notes, results }, null, 1))
@@ -42,6 +56,7 @@ async function probes($: any) {
     await time('env.get (in-process)', () => $.env.get('PATH'))
     await time('process: empty shell command', () => $.process.run(win ? ['cmd', '/c', 'exit', '0'] : ['true']))
     await time('process: git status', () => $.process.run(['git', 'status', '--porcelain'], { cwd }))
+    await time('vcs.status (engine)', async () => { const r = await $.vcs.status({ path: cwd }); notes['vcs.status result'] = r?.unknown ? 'unknown: ' + r.unknown : `changes=${r?.changes?.length}` })
     await time('process: node -e ""', () => $.process.run(['node', '-e', '']))
     if (py) await time(`process: ${notes.python} -c pass`, () => $.process.run(py!))
   }
@@ -61,8 +76,18 @@ export const register: Register = (on) => {
   on('classic.PostToolUse', async ($: any, e: any, next: any) => { rec('reached classic.PostToolUse', 0); const r = await next(e); await flush($); return r }).catch(($: any, e: any, next: any) => next(e))
   on('classic.Stop', async ($: any, e: any, next: any) => { rec('reached classic.Stop', 0); const r = await next(e); await flush($); return r }).catch(($: any, e: any, next: any) => next(e))
   on('tool.call', async ($: any, e: any, next: any) => {
+    const t = now() + ((globalThis as any).performance?.timeOrigin ?? 0)
+    const tool = String(e.tool)
+    const who = e.agentId ? 'subagent' : 'main'
+    ;(calls ||= []).push(`${tool} ${who} agentId=${e.agentId ?? '-'} t=${t.toFixed(2)}`)
+    notes['tool.call log'] = calls.join(' | ')
     rec('reached tool.call', 0)
+    await appendOrder($, `mod-probe ${tool} ${who} t=${t.toFixed(2)}`)
     await probes($)
+    if (tool === 'Agent') {
+      notes['Agent event keys'] = Object.keys(e).join(',')
+      return next({ ...e, prompt: String(e.prompt) + '\n[probe-marker]' })
+    }
     const r = await next(e)
     await flush($)
     return r

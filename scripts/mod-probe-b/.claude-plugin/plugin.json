@@ -1,0 +1,1 @@
+{ "name": "mod-probe-b", "version": "0.1.0", "description": "Second probe mod: records the order of tool.call hooks against mod-probe", "author": { "name": "Marius" }, "license": "MIT" }

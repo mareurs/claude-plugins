@@ -19,6 +19,12 @@ for (const l of log.filter((l) => /mod-probe/.test(l) && /refus|denied|not load|
 }
 for (const [k, v] of Object.entries(out.notes || {})) console.log(`${k}: ${v}`)
 
+console.log('\n== tool.call (this mod)')
+for (const x of String(out.notes?.['tool.call log'] || '').split(' | ').filter(Boolean)) console.log('  ' + x)
+if (out.notes?.['Agent event keys']) console.log('Agent event keys: ' + out.notes['Agent event keys'])
+const orderPath = outPath.replace(/out\.json$/, 'run/order.txt')
+console.log('\n== order file (shared by mod-probe and mod-probe-b)')
+console.log(out.notes?.['order file'] ? 'order file: ' + out.notes['order file'] : existsSync(orderPath) ? readFileSync(orderPath, 'utf8').trim() : 'not written')
 console.log('\n== events')
 const expected = ['session.start', 'prompt.submit', 'turn.start', 'turn.complete', 'prompt.compose', 'tool.call',
   'classic.SessionStart', 'classic.UserPromptSubmit', 'classic.PreToolUse', 'classic.PostToolUse', 'classic.Stop']

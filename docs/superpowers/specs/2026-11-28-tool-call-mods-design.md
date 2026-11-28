@@ -158,3 +158,18 @@ Ran: a probe plugin (`.claude-plugin/` and `.codex-plugin/` manifests, `hooks/ho
 
 - With `.codex-plugin/` (its `hooks` field is `./hooks/codex-hooks.json`): exactly one hook is listed, the `codex-hooks.json` command. Key: `<plugin>@<marketplace>:hooks/codex-hooks.json:pre_tool_use:0:0`. `warnings` and `errors` are both empty; the `modules` file is never read.
 - Without `.codex-plugin/` (fallback to `.claude-plugin/`, default `hooks/hooks.json`): no hook is listed and a warning appears: `failed to parse plugin hooks config .../hooks/hooks.json: unknown field `modules`, expected `description` or `hooks` at line 1 column 113`. This confirms why the split manifests are needed.
+
+### Task 0.3: `tool.call` in subagents, `Agent` rewrite, `$.vcs.status`, plugin order
+
+Result: all four questions answered; the design assumptions hold. One shape note: a `tool.call` event carries the tool arguments flat on `e` (`e.prompt`, `e.description`, `e.tool`, `e.tool_use_id`), not under `e.input`; a rewrite is `next({ ...e, prompt: ... })`.
+
+Ran: `scripts/mod-probe` and `scripts/mod-probe-b` (one `tool.call` hook) loaded together with `claude -p ... --plugin-dir` for each, Haiku, Linux, Claude Code 2.1.332 (the probe asks the model to read a file, run two Bash commands and dispatch one subagent).
+
+- **(a) Subagent calls reach `tool.call`: yes.** The subagent's own calls arrive with `e.agentId` set (a `read_file` and its `SubagentHandback`); main-loop calls have no `agentId`. The `Agent` call itself arrives on the main loop.
+- **(b) An `Agent` rewrite reaches the subagent: yes.** The mod appended `\n[probe-marker]` to `e.prompt`; the `Agent` tool result in the stream shows the prompt with the marker as its last line, and the subagent's handback echoed `[probe-marker]`.
+- **(c) `$.vcs.status` cost: median about 42 ms** (runs: 52.9, 42.1, 43.6, 40.1, 40.0 ms; the second run 41.5 to 52 ms, median 42.7) against `$.process.run(['git','status','--porcelain'])` at about 15.5 ms. The debug log shows, inside each `vcs.status`, one `process.run` event and about 21 `fs.list` events from the engine (no `$.process.run (mod-probe)` line, so no pid or command is logged; that the process is `git` is inferred from the answer, not read from a log line). So `$.vcs.status` is slower than a direct `git status` and not a no-process path; use `.git` file reads where the hot path must not spawn.
+- **(d) Hook order of two plugins: `--plugin-dir` order.** With `--plugin-dir mod-probe --plugin-dir mod-probe-b`, mod-probe's hook saw every call first (about 5 to 18 ms before mod-probe-b). With the dirs swapped, mod-probe-b saw every call first. The order is the same for main-loop and subagent calls. It is not alphabetical (the swap reversed it).
+- **Side finding: `$.fs.write` outside the plugin root is not refused.** Both mods appended to a shared file under the checkout (`scripts/mod-probe/run/order.txt`); the write created missing parent directories, so a wrong `cwd` silently creates a stray tree.
+- The `tool.call` event is a main-loop event under this account's policy as measured in 0.1: `classic.*` and `prompt.compose` stay bypassed.
+
+Command: `bash scripts/mod-probe/run.sh` (`PROBE_DIRS="b a"` swaps the order). Raw output: `scripts/mod-probe/run/` (not committed).
