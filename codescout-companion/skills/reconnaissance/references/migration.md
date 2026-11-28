@@ -38,6 +38,9 @@ Records that the tracker marks as promoted (a rule that moved into a skill or `C
 
 ## Known snags
 
+- After `cutover export`, restore every changed file outside `docs/` that code reads (the export lists them as `edited_code_read`): it turns `[references/x.md](references/x.md)` into `[[x]]`, which breaks the skill reference tests and the GitHub READMEs. Run the suites that name those files, commit the `docs/` files by exact names, then run `apply`.
+- `trackers check` blocks on a `scripts/` folder of an existing collection ("the plan writes no entry there"). Show the item to the user; the box itself is sound (`codescout box recon check`).
+
 - A `summary` in a template readme is one line, at most 100 characters, with no `: `.
 - `apply` reads the sources at `HEAD`: commit the `.gitignore` line first, and never stage the mapping (it lives in the git directory).
 - Expect most old open records to be stale on day one. A `codescout box recon close <entry> dropped --text reason -` clears one.
