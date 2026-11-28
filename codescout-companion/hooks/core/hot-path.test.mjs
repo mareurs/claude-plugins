@@ -59,7 +59,8 @@ let n = 0;
  */
 async function measure(mode, R, cwd, payload, { prep, maskOutside } = {}) {
   const session = `hp-${++n}`;
-  const tmpDir = join(R, mode === 'mod' ? '.tmp' : 'tmp');
+  // Both worlds use <root>/tmp: the command hooks through TMPDIR, the mod through <CLAUDE_PLUGIN_DATA>/tmp.
+  const tmpDir = join(R, 'tmp');
   if (prep) prep(tmpDir, session);
   const input = { hook_event_name: 'PreToolUse', session_id: session, cwd, ...payload };
   const env = { CS_COMPANION_HOST_ARMED: '1', CLAUDE_CODE_SESSION_ID: session, PATH };

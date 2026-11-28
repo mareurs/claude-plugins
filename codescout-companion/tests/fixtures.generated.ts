@@ -66,6 +66,30 @@ export const FIXTURES: Record<string, any> = {
       }
     }
   },
+  "autoStamp": {
+    "name": "auto mode stamps nothing",
+    "input": {
+      "tool_name": "mcp__codescout__symbols",
+      "cwd": "{ROOT}/solo",
+      "session_id": "s-auto",
+      "tool_input": {
+        "path": "src/x.rs"
+      },
+      "hook_event_name": "PreToolUse",
+      "agent_id": "agent-1",
+      "permission_mode": "auto"
+    },
+    "setup": [
+      {
+        "git": "solo"
+      },
+      {
+        "file": "solo/dirty.txt",
+        "content": "uncommitted"
+      }
+    ],
+    "expected": {}
+  },
   "constitution": {
     "name": "a constitution rule denies the first edit with the rule text, once per session",
     "input": {

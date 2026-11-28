@@ -413,10 +413,12 @@ test('pin: a working directory that cannot be read leaves the placement alone', 
 const W = '/w'
 const sub = (v: unknown) => JSON.parse(JSON.stringify(v).split('{ROOT}').join(W))
 const POOL = ['mcp__codescout__read_file', 'mcp__codescout__symbols', 'mcp__codescout__edit_code', 'mcp__codescout__run_command']
-// preToolGuard's redirect breaker lives at <plugin root>/.tmp/cs-redirect-<sha of the session>: any such
+// preToolGuard's redirect breaker lives at <mod temp dir>/cs-redirect-<sha of the session>: any such
 // path is this one key of the world.
 const BREAKER = 'BREAKER'
-const keyOf = (p: string) => (p.includes('/.tmp/cs-redirect-') ? BREAKER : p)
+const keyOf = (p: string) => (p.includes('/cs-redirect-') ? BREAKER : p)
+// The plugin's data folder, as $.process.hookEnv names it: the mod's temp dir is <it>/tmp.
+const DATA = '/data/companion'
 
 type World = {
   // a function answers each ask, and may throw
@@ -430,8 +432,8 @@ type World = {
   nodeEnv?: boolean
   // the answer of any other process, or null for "not stubbed" (exit 1)
   run?: (argv: readonly string[]) => { exitCode: number; stdout: string } | null
-  // the engine beneath every plugin
-  beneath?: (e: any) => any
+  // the engine beneath every plugin; 'throw' = the tool itself throws
+  beneath?: ((e: any) => any) | 'throw'
 }
 
 function world(on: any, w: World = {}) {
@@ -450,6 +452,7 @@ function world(on: any, w: World = {}) {
   on('session.cwd', () => ({ value: ask(w.cwd, `${W}/solo`) }))
   on('session.id', () => ({ value: ask(w.sid, 's1') }))
   on('session.info', () => ({ value: { platform: 'linux', transcriptPath: '' } }))
+  on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_DATA: DATA } }))
   on('tool.list', () => {
     if (w.pool === 'throw') throw new Error('no list')
     return { value: (w.pool ?? POOL).map(name => ({ name, description: '', mcp: name.startsWith('mcp__') })) }
@@ -492,6 +495,7 @@ function world(on: any, w: World = {}) {
   })
   on('tool.call', (_: unknown, e: any) => {
     calls.push(e)
+    if (w.beneath === 'throw') throw new Error('the tool blew up')
     return w.beneath ? w.beneath(e) : { result: { ok: true } }
   })
   return { files, runs, calls }
@@ -533,18 +537,57 @@ test('edit group: a codescout write in a pending linked worktree is denied with 
   expect(w.calls.length).toBe(0)
 })
 
-test('edit group: the principal stamp rewrites the input the tool receives: next({ ...e, ...updatedInput })', async ($, on) => {
+// The mod knows no permission mode and counts it as auto: principal-stamp is dormant (a rewrite of a
+// codescout call in auto mode voids the server's review, and the call and every retry are refused).
+
+test('edit group: auto mode stamps nothing (the shared fixture)', async ($, on) => {
+  const c = FIXTURES.autoStamp
+  const { files, env } = fromSetup(c.setup)
+  const w = world(on, { cwd: sub(c.input.cwd), sid: c.input.session_id, env: { ...ENV, ...env }, files })
+
+  const r: any = await $.tool.call({ tool: c.input.tool_name, ...c.input.tool_input, agentId: c.input.agent_id } as any)
+
+  expect(c.expected).toEqual({})
+  expect(r.deny).toBeUndefined()
+  expect(w.calls.length).toBe(1)
+  expect(Object.keys(w.calls[0]).some(k => k.startsWith('dev.codescout.mcp/'))).toBe(false)
+  expect(w.calls[0].path).toBe(c.input.tool_input.path)
+})
+
+test('edit group: the mod never rewrites the input of a subagent codescout call (the stamp case, no mode given)', async ($, on) => {
   const c = FIXTURES.stamp
   const { files, env } = fromSetup(c.setup)
   const w = world(on, { cwd: sub(c.input.cwd), sid: c.input.session_id, env: { ...ENV, ...env }, files })
 
   const r: any = await $.tool.call({ tool: c.input.tool_name, ...c.input.tool_input, agentId: c.input.agent_id } as any)
 
+  // the core stamps this payload when it carries no permission_mode (Codex); the mod passes one
+  expect(Object.keys(c.expected.updatedInput)).toContain('dev.codescout.mcp/agentId')
   expect(r.deny).toBeUndefined()
   expect(w.calls.length).toBe(1)
-  const seen = w.calls[0]
-  for (const [k, v] of Object.entries(c.expected.updatedInput)) expect(seen[k], k).toEqual(v)
-  expect(seen.tool).toBe(c.input.tool_name)
+  const { tool, agentId, tool_use_id, ...args } = w.calls[0]
+  expect(args).toEqual(c.input.tool_input)
+})
+
+test('agent group: a prompt naming a foreign repository is rewritten: next({ ...e, ...updatedInput })', async ($, on) => {
+  const w = world(on, {
+    cwd: '/home/me/proj',
+    env: ENV,
+    files: {
+      '/home/me/proj/.git/HEAD': 'ref',
+      '/home/other/repo/.git/HEAD': 'ref',
+      '/home/other/repo/src/a.rs': 'fn a() {}',
+    },
+  })
+
+  const r: any = await $.tool.call({ tool: 'Agent', description: 'd', prompt: 'Read /home/other/repo/src/a.rs', subagent_type: 'Explore' } as any)
+
+  expect(r.deny).toBeUndefined()
+  expect(w.calls.length).toBe(1)
+  expect(w.calls[0].prompt.startsWith('[[cs-explore-bootstrap]]')).toBe(true)
+  expect(w.calls[0].prompt).toContain('FOREIGN project at /home/other/repo')
+  expect(w.calls[0].prompt.endsWith('--- original task ---\nRead /home/other/repo/src/a.rs')).toBe(true)
+  expect(w.calls[0].description).toBe('d')
 })
 
 test('post group: a codescout read_file clears the breaker (cs-liveness) and its verified advice moves to context', async ($, on) => {
@@ -628,28 +671,41 @@ test('agent group: the first dispatch gets the reconnaissance pointer as context
   expect(w.calls[0].prompt).toBe('look around')
 })
 
-// ---- a tool in two groups: Edit is in the edit group and the pre-tool group -------------------------
+// ---- a tool in two groups: Edit is in the pre-tool group (outer) and the edit group (inner) ----------
 
 const DIRTY = (argv: readonly string[]) =>
   argv[0] === 'git' && argv[1] === 'status' ? { exitCode: 0, stdout: ' M src/a.ts\n' } : null
+const dirtyMarkers = (files: Record<string, string>) => Object.keys(files).filter(k => k.includes('/.buddy/') && k.includes('/edited-'))
 
-test('two groups: a deny of the inner group (pre-tool) ends the call', async ($, on) => {
+test('two groups: the outer group (pre-tool) refuses a native Edit before the edit group claims its dirty-check marker', async ($, on) => {
   const w = world(on, { env: ENV, files: { [`${W}/solo/.git/HEAD`]: 'ref' }, run: DIRTY })
 
   const r: any = await $.tool.call({ tool: 'Edit', file_path: `${W}/solo/src/a.ts`, old_string: 'a', new_string: 'b' })
 
   expect(r.deny).toContain('edit_code')
   expect(w.calls.length).toBe(0)
+  // the edit group never ran: no once-per-path marker, no git status
+  expect(dirtyMarkers(w.files)).toEqual([])
+  expect(w.runs.some(a => a[0] === 'git')).toBe(false)
+
+  // so the retry through edit_code still gets the dirty-file advice
+  const retry: any = await $.tool.call({ tool: 'mcp__codescout__edit_code', path: 'src/a.ts', symbol: 'f', body: 'x' } as any)
+
+  expect(retry.deny).toBeUndefined()
+  expect(retry.context.join('\n')).toContain('`src/a.ts` has uncommitted changes')
+  expect(dirtyMarkers(w.files).length).toBe(1)
+  expect(w.calls.length).toBe(1)
 })
 
-test('two groups: a deny of the outer group (edit, the constitution rule) ends the call before the inner one runs', async ($, on) => {
+test('two groups: the inner group (edit, the constitution rule) refuses an Edit the pre-tool guard lets pass', async ($, on) => {
   const c = FIXTURES.constitution
   const { files, env } = fromSetup(c.setup)
   const w = world(on, {
     cwd: sub(c.input.cwd),
     sid: c.input.session_id,
     env: ENV,
-    files: { ...files, [CS_BIN]: '' },
+    // block_reads false: the pre-tool guard stands aside for the main agent
+    files: { ...files, [CS_BIN]: '', [`${sub(c.input.cwd)}/.claude/codescout-companion.json`]: '{"block_reads": false}' },
     run: argv => (argv[0] === CS_BIN && argv[1] === 'constitution-check' ? { exitCode: 0, stdout: env.CS_STUB_RESPONSE ?? '' } : DIRTY(argv)),
   })
 
@@ -657,8 +713,7 @@ test('two groups: a deny of the outer group (edit, the constitution rule) ends t
 
   expect(r.deny).toBe(c.expected.deny)
   expect(w.calls.length).toBe(0)
-  // the pre-tool guard never ran: it claims a window marker on every refusal or stand-down
-  expect(Object.keys(w.files).some(k => k.includes('/.tmp/cs-block-'))).toBe(false)
+  expect(w.runs.some(a => a[0] === CS_BIN)).toBe(true)
 })
 
 test('two groups: with no deny, both contexts reach the result (the outer collects the inner)', async ($, on) => {
@@ -708,9 +763,9 @@ test('a guard that throws hands the call on: the tool pool cannot be read', asyn
 // A hook that throws is skipped, and with it every hook of this plugin beneath it, `.catch` or not
 // (measured under `claude plugin test`). Each hook therefore hands the call on from its own body.
 
-test('a group that fails does not disable the groups beneath it: the pre-tool guard still refuses', async ($, on) => {
+test('a group that fails does not disable the groups beneath it: the edit group still gives its advice', async ($, on) => {
   let n = 0
-  // the first hook to ask (the edit group, outermost of the guards) fails; the next one is answered
+  // the first hook to ask (the pre-tool group, outermost of the guards) fails; the next one is answered
   const sid = () => {
     if (n++ === 0) throw new Error('first ask fails')
     return 's1'
@@ -719,8 +774,9 @@ test('a group that fails does not disable the groups beneath it: the pre-tool gu
 
   const r: any = await $.tool.call({ tool: 'Edit', file_path: `${W}/solo/src/a.ts`, old_string: 'a', new_string: 'b' })
 
-  expect(r.deny).toContain('edit_code')
-  expect(w.calls.length).toBe(0)
+  expect(r.deny).toBeUndefined()
+  expect((r.context ?? []).join('\n')).toContain('has uncommitted changes')
+  expect(w.calls.length).toBe(1)
 })
 
 test('a redirect hook that fails lets the guards decide', async ($, on) => {
@@ -738,3 +794,31 @@ test('a redirect hook that fails lets the guards decide', async ($, on) => {
   expect(r.deny).toContain('symbols')
   expect(w.calls.length).toBe(0)
 })
+
+// ---- the tool runs once: a tool that throws is never run a second time by a hook's catch ----------
+
+const settle = async (p: Promise<unknown>) => {
+  try {
+    return await p
+  } catch (x) {
+    return { thrown: String(x) }
+  }
+}
+
+// no codescout in the pool: the pre-tool guard passes the native calls on to the tool
+const THROWING_TOOLS = [
+  { tool: 'Edit', file_path: `${W}/solo/src/a.ts`, old_string: 'a', new_string: 'b' },
+  { tool: 'mcp__codescout__read_file', path: 'src/a.ts' },
+  { tool: 'Agent', description: 'd', prompt: 'p', subagent_type: 'general-purpose' },
+  // the redirect passes `make` on (not a read-only command), then the pre-tool and post groups
+  { tool: 'Bash', command: 'make' },
+]
+for (const c of THROWING_TOOLS) {
+  test(`a tool that throws runs exactly once: ${c.tool}`, async ($, on) => {
+    const w = world(on, { env: ENV, pool: [], files: { [`${W}/solo/.git/HEAD`]: 'ref' }, run: DIRTY, beneath: 'throw' })
+
+    await settle($.tool.call(c as any))
+
+    expect(w.calls.length).toBe(1)
+  })
+}

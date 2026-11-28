@@ -184,6 +184,32 @@ test('modIo: env answers from a snapshot read once; platform and tmp map', async
   assert.equal(readFileSync(pjoin(root, '.tmp', 'x.txt'), 'utf8'), 'ok');
 });
 
+test('modIo: tmp is <CLAUDE_PLUGIN_DATA>/tmp from $.process.hookEnv, asked once per plugin root', async () => {
+  const root = mkRoot();
+  const data = pjoin(mkRoot(), 'plugin-data');
+  let asked = 0;
+  const d = fakeDollar(root);
+  d.process.hookEnv = async () => { asked++; return { CLAUDE_PLUGIN_DATA: data, CLAUDE_PLUGIN_ROOT: root }; };
+  const io = await modIo(d);
+  assert.equal(io.tmp, `${data}/tmp`);
+  await io.write(`${io.tmp}/x.txt`, 'ok');
+  assert.equal(readFileSync(pjoin(data, 'tmp', 'x.txt'), 'utf8'), 'ok');
+  assert.equal(existsSync(pjoin(root, '.tmp')), false, 'nothing in the plugin folder');
+  assert.equal((await modIo(d)).tmp, `${data}/tmp`);
+  assert.equal(asked, 1, 'memoized per plugin root');
+});
+
+test('modIo: a hookEnv that rejects, or names no data folder, falls back to <plugin root>/.tmp', async () => {
+  const a = mkRoot();
+  const da = fakeDollar(a);
+  da.process.hookEnv = async () => { throw new Error('cannot make the data folder'); };
+  assert.equal((await modIo(da)).tmp, `${a}/.tmp`);
+  const b = mkRoot();
+  const db = fakeDollar(b);
+  db.process.hookEnv = async () => ({ CLAUDE_PLUGIN_ROOT: b });
+  assert.equal((await modIo(db)).tmp, `${b}/.tmp`);
+});
+
 test('pid and rename: nodeIo has both, modIo has neither', async () => {
   const n = nodeIo();
   assert.equal(n.pid, process.pid);

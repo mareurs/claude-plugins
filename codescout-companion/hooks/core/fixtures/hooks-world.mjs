@@ -195,6 +195,9 @@ export function fakeDollar(root, env = {}, runs = []) {
       list: async (p) => readdirSync(p).map((name) => ({ name, kind: 'file', size: 0, mtimeMs: 0 })),
     },
     process: {
+      // The plugin's data folder is the world's root, so the mod's temp dir (<data>/tmp) is the world's
+      // tmp/, the TMPDIR of the command hooks (hooksEnv).
+      hookEnv: async () => ({ CLAUDE_PLUGIN_DATA: root, CLAUDE_PLUGIN_ROOT: root }),
       run: async (argv, init = {}) => {
         runs.push(argv);
         const r = spawnSync(argv[0], argv.slice(1), { cwd: init.cwd, encoding: 'utf8' });

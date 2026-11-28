@@ -6,6 +6,24 @@ import { join, dirname } from './core/io.mjs';
 // The tail of the `create` chain of each path in this process (see `create`). Module level: every modIo shares it.
 const createChains = new Map();
 
+// The temp folder of each plugin root, asked once per module: `<CLAUDE_PLUGIN_DATA>/tmp`, the plugin's
+// data folder that `$.process.hookEnv()` names (kept across updates, never the checkout or the
+// versioned install folder); `<plugin root>/.tmp` when it cannot be had.
+const tmpOfRoot = new Map();
+function tmpOf($) {
+  const root = $.plugin.root;
+  if (!tmpOfRoot.has(root)) {
+    tmpOfRoot.set(root, (async () => {
+      try {
+        const data = (await $.process.hookEnv()).CLAUDE_PLUGIN_DATA;
+        if (typeof data === 'string' && data) return join(data, 'tmp');
+      } catch { /* no data folder: fall back */ }
+      return `${root}/.tmp`;
+    })());
+  }
+  return tmpOfRoot.get(root);
+}
+
 /**
  * @param {any} $ the mod's interface
  * @returns {Promise<object>} an Io, see core/io.mjs
@@ -31,7 +49,7 @@ export async function modIo($) {
   const raw = (await $.session.info()).platform;
   const platform = raw === 'windows' ? 'win32' : raw === 'macos' ? 'darwin' : 'linux';
   // `$.fs.write` creates parent directories and is not confined to the plugin root.
-  const tmp = `${$.plugin.root}/.tmp`;
+  const tmp = await tmpOf($);
 
   const stat = async (p) => {
     try {

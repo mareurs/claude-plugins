@@ -152,12 +152,14 @@ async function pinAllowed($: any): Promise<boolean> {
 }
 
 // ---- Fail open --------------------------------------------------------------------------------
-// A `tool.call` hook that throws is skipped, and with it every hook of this plugin beneath it, with a
-// `.catch` or without (measured 2026-11-28 under `claude plugin test`, Claude Code 2.1.332). So each
-// hook catches its own failure and hands the call on itself (`catch { return next(e) }`), and the
-// hooks beneath it (the other guard groups) still run. Inside a `try`, `next` is only ever returned,
-// never awaited: its result, or its rejection, passes the `catch` by, so the tool never runs twice.
-// The `.catch` of each hook stays as the last net.
+// Measured under `claude plugin test` (Claude Code 2.1.332): a `tool.call` hook that throws is skipped
+// together with the hooks of this plugin beneath it, with a `.catch` or without. The declaration says
+// a `.catch` (`Caught`) runs the hooks beneath once when `next` was not called. Both are handled by
+// catching in the hook body: each hook hands the call on itself (`catch { return next(e) }`), and the
+// hooks beneath it (the other guard groups) still run. Inside a `try`, `next` is only returned, never
+// awaited, and an `await next` stands outside it: the result or the rejection of `next` never reaches a
+// `catch` that would call it again, so the tool never runs twice. The `.catch` of each hook stays as
+// the last net.
 
 // ---- The tool guards: helpers -------------------------------------------------------------------
 // A guard hook turns the `tool.call` envelope into the classic hook input, runs one core over modIo
@@ -174,6 +176,7 @@ type HookInput = {
   tool_input: Record<string, unknown>
   session_id: string
   cwd: string
+  permission_mode: string
   agent_id?: string
   tool_response?: unknown
   mcp_server?: { name: string }
@@ -193,6 +196,11 @@ async function toHookInput($: any, e: Record<string, unknown>, event: string): P
     tool_input: toolInput,
     session_id: String(await $.session.id()),
     cwd: String(await $.session.cwd()),
+    // The envelope and SessionInfo carry no permission mode. An unknown mode counts as auto, the safe
+    // side: in auto mode any rewrite of a codescout call voids the server's review and the call is
+    // refused with every retry, so principalStampInput stamps nothing. The stamp is dormant in the
+    // mod; the cost is about two guide re-deliveries of codescout per dispatch.
+    permission_mode: 'auto',
   }
   if (typeof e.agentId === 'string' && e.agentId) input.agent_id = e.agentId
   return input
@@ -564,14 +572,16 @@ export const register: Register = on => {
   // neither denies, the outer hook adds its context to the inner one's. A group that fails hands the
   // call on to the next.
 
+  // ---- Native Grep, Glob, Read, Bash, Edit, Write: the routing guard, git worktree and door guards.
+  // Outside the edit group: a native Edit or Write it refuses never reaches the edit group, whose
+  // dirty check records each path once per session (a refused call would use up its advice).
+  on('tool.call', { tool: /^(Grep|Glob|Read|Bash|Edit|Write)$/ }, async ($, e, next) =>
+    guard($, e, next, preToolGuard),
+  ).catch(($, e, next) => next(e))
+
   // ---- Edit, Write, codescout tools: worktree write guard, constitution, dirty check, edit hint, principal stamp
   on('tool.call', { tool: /^(Edit|Write|mcp__codescout__.*)$/ }, async ($, e, next) =>
     guard($, e, next, editGuards),
-  ).catch(($, e, next) => next(e))
-
-  // ---- Native Grep, Glob, Read, Bash, Edit, Write: the routing guard, git worktree and door guards
-  on('tool.call', { tool: /^(Grep|Glob|Read|Bash|Edit|Write)$/ }, async ($, e, next) =>
-    guard($, e, next, preToolGuard),
   ).catch(($, e, next) => next(e))
 
   // ---- Agent: the reconnaissance pointer, the foreign-project bootstrap of the prompt

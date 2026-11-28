@@ -39,6 +39,7 @@ const postStep = (name, i) => {
 const FIXTURES = {
   worktreeDeny: editCase('edit_file in a pending worktree is refused'),
   stamp: editCase('a read-only codescout call by an agent is stamped and not refused'),
+  autoStamp: editCase('auto mode stamps nothing'),
   constitution: editCase('a constitution rule denies the first edit with the rule text, once per session'),
   relocate: postStep('relocate: verified advice', 0),
 };
