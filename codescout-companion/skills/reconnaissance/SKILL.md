@@ -1,6 +1,6 @@
 ---
 name: reconnaissance
-description: Use before subagent dispatch, before editing code that changes a struct, function signature, or API contract, or after a tool response contradicts the plan. Files plan-drift frictions and wins in the project's recon box.
+description: Use before subagent dispatch, before editing code that changes a struct, function signature, or API contract, or after a tool response contradicts the plan, or when docs/trackers/reconnaissance-patterns.md exists and must move into the recon box. Files plan-drift frictions and wins in the project's recon box.
 ---
 
 # /codescout-companion:reconnaissance

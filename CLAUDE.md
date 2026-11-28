@@ -224,6 +224,8 @@ The part holds:
 - the mapping draft for that tracker, with the one decision it cannot settle alone;
 - the line `/.codescout/derived.db*` in the `.gitignore` of a repository that has not opted in, committed before `box new`.
 
+The skill's `description` names the old tracker file (`or when docs/trackers/<name>.md exists`). The description is the only text of a skill that is in the agent's context before it loads the skill, so it is what loads the skill when the file turns up. The skill `codescout-companion:migrating-trackers` tells the agent to load the owning skill before it touches such a tracker, and it does not run the move itself.
+
 Test the part once on an old repository, in a worktree, before the release that ships the skill. A skill that still writes the old tracker by path blocks its migration, so change the skill first.
 
 ## Session Passover

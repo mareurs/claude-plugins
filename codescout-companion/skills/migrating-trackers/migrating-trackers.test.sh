@@ -76,19 +76,19 @@ line_of '**Catalog facts.**' "$SKILL" > "${TMPDIR:-/tmp}/m7.$$"
 m7=${TMPDIR:-/tmp}/m7.$$
 if grep -qF '.apply.written' "$m7" && grep -qF '.apply.renamed' "$m7" && grep -qF '.apply.unchanged' "$m7" \
    && grep -qF -- '--untracked-files=all' "$m7" && grep -qF -- '--pathspec-from-file' "$m7"; then
-  pass "Step 0.3 builds the export names from written, renamed and unchanged, with a snapshot first"
-else fail "Step 0.3 export names" "line lacks written/renamed/unchanged, the snapshot or pathspec-from-file"; fi
+  pass "Step 0.4 builds the export names from written, renamed and unchanged, with a snapshot first"
+else fail "Step 0.4 export names" "line lacks written/renamed/unchanged, the snapshot or pathspec-from-file"; fi
 rm -f "$m7"
 # Ruling 11: a partial export is never committed; the directory exists before the first write
 l03=$(line_of '**Catalog facts.**' "$SKILL")
 if echo "$l03" | grep -qF '.apply.refused' && echo "$l03" | grep -qF 'partial export' && echo "$l03" | grep -qF 'STOP' \
    && echo "$l03" | grep -qF 'mkdir -p'; then
-  pass "Step 0.3 stops on a partial export and creates the tracker-migration directory"
-else fail "Step 0.3 partial export" "line lacks .apply.refused, partial export, STOP or mkdir -p"; fi
+  pass "Step 0.4 stops on a partial export and creates the tracker-migration directory"
+else fail "Step 0.4 partial export" "line lacks .apply.refused, partial export, STOP or mkdir -p"; fi
 if echo "$l03" | grep -qF 'subset of the names' && ! echo "$l03" | grep -qF 'equal the names' \
    && echo "$l03" | grep -qF '.report_errors' && echo "$l03" | grep -qF '"ran": false' && echo "$l03" | grep -qF 'cutover.before.txt'; then
-  pass "Step 0.3 compares as a subset, handles report_errors and exit 2, names the snapshot file"
-else fail "Step 0.3 subset" "line lacks 'subset of the names', has 'equal the names', or lacks .report_errors, exit 2 shape or the snapshot file"; fi
+  pass "Step 0.4 compares as a subset, handles report_errors and exit 2, names the snapshot file"
+else fail "Step 0.4 subset" "line lacks 'subset of the names', has 'equal the names', or lacks .report_errors, exit 2 shape or the snapshot file"; fi
 if command -v jq >/dev/null 2>&1; then
   # the filter the skill prescribes must hold both sides of a rename (shape from ApplyOutcome: renamed is [[old,new]])
   f=$(line_of '**Catalog facts.**' "$SKILL" | grep -oE "\[\.apply\.written\[\][^']*" | head -1)
