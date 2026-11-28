@@ -216,6 +216,7 @@ test('pid and rename: nodeIo has both, modIo has neither', async () => {
   const n = nodeIo();
   assert.equal(n.pid, process.pid);
   const root = mkdtempSync(pjoin(tmpdir(), 'io-rename-'));
+  roots.push(root);
   writeFileSync(pjoin(root, 'a'), 'x');
   await n.rename(pjoin(root, 'a'), pjoin(root, 'b'));
   assert.ok(!existsSync(pjoin(root, 'a')));
@@ -352,6 +353,53 @@ test('modIo: every path under io.tmp is served from memory, shared by every modI
   await io.write(`${t}-other/f`, 'disk');
   assert.equal(readFileSync(pjoin(root, '.tmp-other', 'f'), 'utf8'), 'disk');
   assert.equal(counts['fs.write'], 1);
+});
+
+// The command hooks had Claude Code's hook timeout as a backstop; in the mod a hanging git would hold the
+// tool call, so modIo.run gives each process 5 s unless the caller names its own limit. A process past
+// its limit rejects in `$.process.run` (the declaration), which modIo.run answers as null.
+test('modIo.run: timeoutMs is 5000 unless the caller gives one; a process past its limit is null', async () => {
+  const d = fakeDollar(mkRoot());
+  const inits = [];
+  d.process.run = async (argv, init = {}) => {
+    inits.push(init);
+    if (argv[0] === 'hangs') throw new Error('timed out after 5000 ms');
+    return { exitCode: 0, stdout: 'ok', stderr: '' };
+  };
+  const io = await modIo(d);
+  await io.run(['git', 'status']);
+  await io.run(['git', 'status'], { cwd: '/x' });
+  await io.run(['ps'], { timeoutMs: 2000 });
+  assert.deepEqual(inits.map((i) => i.timeoutMs), [5000, 5000, 2000]);
+  assert.equal(inits[1].cwd, '/x');
+  assert.equal(await io.run(['hangs']), null);
+});
+
+// `cmd /c` parses its line again, and a path starting with `-` reads as an option: remove and symlink put
+// `--` before their paths on POSIX, and on win32 a path holding & | < > ^ % starts no process (remove
+// does nothing, symlink rejects as a failed link, so the caller's fail-open handles it).
+test('modIo.remove and symlink: -- before the paths; on win32 a path cmd would parse again starts nothing', async () => {
+  const root = mkRoot();
+  const runs = [];
+  const make = async (platform) => {
+    const d = fakeDollar(root, {}, platform);
+    d.process.run = async (argv) => { runs.push(argv); return { exitCode: 0, stdout: '', stderr: '' }; };
+    return modIo(d);
+  };
+  const lin = await make('linux');
+  await lin.remove(`${root}/-rf`);
+  await lin.symlink('-target', '-link');
+  assert.deepEqual(runs, [['rm', '-rf', '--', `${root}/-rf`], ['ln', '-s', '--', '-target', '-link']]);
+  runs.length = 0;
+  const win = await make('windows');
+  for (const bad of ['C:\\a&b', 'C:\\a|b', 'C:\\a<b', 'C:\\a>b', 'C:\\a^b', 'C:\\a%b']) {
+    assert.equal(await win.remove(bad), undefined, bad);
+    await assert.rejects(() => win.symlink('C:\\target', bad), /symlink/, bad);
+    await assert.rejects(() => win.symlink(bad, 'C:\\link'), /symlink/, bad);
+  }
+  assert.deepEqual(runs, []);
+  await win.symlink('C:\\target', 'C:\\link');
+  assert.deepEqual(runs, [['cmd', '/c', 'mklink', '/J', 'C:\\link', 'C:\\target']]);
 });
 
 // A core that reads a new variable must list its literal in modIo's snapshot, or a mod reads undefined.

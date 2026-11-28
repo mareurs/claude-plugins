@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, realpathSync, existsSync, readFileSync, chmodSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, realpathSync, existsSync, readFileSync, chmodSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { nodeIo } from '../io-node.mjs';
@@ -12,7 +12,9 @@ import {
 } from './lib-core.mjs';
 
 const io = nodeIo();
-const tmp = () => realpathSync(mkdtempSync(join(tmpdir(), 'lib-core-')));
+const roots = [];
+const tmp = () => { const r = realpathSync(mkdtempSync(join(tmpdir(), 'lib-core-'))); roots.push(r); return r; };
+process.on('exit', () => { for (const r of roots) rmSync(r, { recursive: true, force: true }); });
 const git = (cwd, ...a) => execFileSync('git', ['-C', cwd, ...a], { encoding: 'utf8' }).trim();
 const initRepo = (dir) => {
   mkdirSync(dir, { recursive: true });

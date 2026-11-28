@@ -7,6 +7,8 @@ import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { nodeIo } from '../io-node.mjs';
+import { modIo } from '../io-mod.mjs';
+import { fakeDollar } from './fixtures/hooks-world.mjs';
 import { join as pjoin, dirname as pdirname } from './io.mjs';
 import {
   editGuards,
@@ -25,7 +27,9 @@ const git = (cwd, ...a) => execFileSync('git', ['-C', cwd, ...a], { stdio: 'igno
 const put = (p, c) => { mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, c); };
 const sub = (v, root) => JSON.parse(JSON.stringify(v).split(R).join(root));
 
-const tmp = () => realpathSync(mkdtempSync(join(tmpdir(), 'eg-')));
+const roots = [];
+const tmp = () => { const r = realpathSync(mkdtempSync(join(tmpdir(), 'eg-'))); roots.push(r); return r; };
+process.on('exit', () => { for (const r of roots) rmSync(r, { recursive: true, force: true }); });
 
 function stubBin() {
   const bin = join(tmp(), 'bin');
@@ -288,4 +292,22 @@ test('facts are computed lazily: a Write does not run detection or read .claude.
   assert.equal(reads.filter((p) => p.endsWith('.claude.json')).length, 0);
   await editGuards({ tool_name: 'mcp__codescout__edit_code', cwd: '/repo', session_id: 's', tool_input: { path: 'a.rs' } }, io, facts);
   assert.equal(calls, 1);
+});
+
+// In the mod a process has a time limit (modIo.run: 5 s by default); one past it rejects in $.process.run
+// and modIo.run answers null. The dirty check reads null as unknown: no advice, no error.
+test('dirty check over modIo: a git status past its time limit gives no advice and no error', async () => {
+  const root = tmp();
+  build(root, [{ git: 'r' }]);
+  const repo = join(root, 'r');
+  put(join(repo, 'README.md'), 'changed');
+  const input = (sid) => ({ tool_name: 'Edit', cwd: repo, session_id: sid, tool_input: { file_path: join(repo, 'README.md') } });
+  // positive control: a git status that answers sees the change
+  assert.match((await dirtyCheckContext(input('to-1'), nodeIo())) ?? '', /uncommitted/);
+  const $ = fakeDollar(root);
+  const inits = [];
+  $.process.run = async (argv, init) => { inits.push(init); throw new Error('timed out after 5000 ms'); };
+  assert.equal(await dirtyCheckContext(input('to-2'), await modIo($)), null);
+  assert.equal(inits.length, 1);
+  assert.equal(inits[0].timeoutMs, 5000);
 });

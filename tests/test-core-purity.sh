@@ -2,6 +2,8 @@
 # tests/test-core-purity.sh
 # The hook cores (hooks/core/*.mjs) and io-mod.mjs run in a Claude Code mod, which
 # cannot load a Node module: none of them may import `node:*`, call require( or import().
+# A core also reads no process state (process.env, cwd, pid, platform, argv, exit): it gets
+# them from its io port, so the same core runs in a command hook and in the mod.
 source "$(dirname "${BASH_SOURCE[0]}")/lib/fixtures.sh"
 
 echo "── core purity ──"
@@ -50,5 +52,28 @@ else
   pass "a pure file passes"
 fi
 if impure; then fail "an empty core dir passes"; else pass "an empty core dir passes"; fi
+
+# uses_process FILE... : prints the code lines (not comment lines) that read process state.
+PROC_RE='\bprocess\.(env|cwd|pid|platform|argv|exit)\b'
+uses_process() {
+  [[ $# -gt 0 ]] || return 1
+  grep -nHE "$PROC_RE" "$@" 2>/dev/null | grep -vE '^[^:]+:[0-9]+:\s*(//|\*|/\*)'
+}
+
+# Test 4: the shipped cores and io-mod.mjs read no process state
+OFFENDERS=$(uses_process "${CORE_FILES[@]}")
+if [[ -z "$OFFENDERS" ]]; then
+  pass "core/*.mjs and io-mod.mjs read no process.env/cwd/pid/platform/argv/exit"
+else
+  fail "core/*.mjs and io-mod.mjs read no process.env/cwd/pid/platform/argv/exit" "$OFFENDERS"
+fi
+
+# Test 5: the check rejects process state in code and lets a comment name it (positive control)
+for bad in 'export function f(env = process.env) {}' 'const d = process.cwd();' 'if (process.platform === "win32") x();'; do
+  printf '%s\n' "$bad" > "$TMP/proc.mjs"
+  if uses_process "$TMP/proc.mjs" >/dev/null; then pass "rejects: $bad"; else fail "rejects: $bad"; fi
+done
+printf '%s\n' '// the entry passes process.env' ' * process.cwd() is the caller'"'"'s' > "$TMP/proc.mjs"
+if uses_process "$TMP/proc.mjs" >/dev/null; then fail "a comment naming process.env passes"; else pass "a comment naming process.env passes"; fi
 
 print_summary "core purity"

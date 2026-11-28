@@ -129,7 +129,7 @@ Code the same checks run in the mod.
 | `SessionStart` | `session-start.mjs` | Tool guide + memory hints + onboarding nudge |
 | `SubagentStart` | `subagent-guidance.mjs` | Compact guidance for all subagents |
 | `PreToolUse` (Grep/Glob/Read/Bash) | `pre-tool-guard.mjs` | Hard-block Read/Edit/Write/Grep/Glob/Bash on source files (path-agnostic), redirect to codescout. Native Bash escalation continues through host approval; binary images/PDF and skill payloads also have read exemptions. |
-| `PreToolUse` (`mcp__codescout__.*`) | `principal-stamp.mjs` (runs inside `pre-edit-guards.mjs`) | Stamp the calling principal (`session_id/agent_id`) into codescout tool arguments, so the server can tell a subagent's call from its parent's — the one thing the MCP wire cannot carry. Silent for parent calls, by design. Silent in auto mode too, because a rewritten input voids auto mode's review there and the call is refused. Emits **no** `permissionDecision`. |
+| `PreToolUse` (`mcp__codescout__.*`) | `principal-stamp.mjs` (runs inside `pre-edit-guards.mjs`) | Stamp the calling principal (`session_id/agent_id`) into codescout tool arguments, so the server can tell a subagent's call from its parent's — the one thing the MCP wire cannot carry. Silent for parent calls, by design. Silent in auto mode too, because a rewritten input voids auto mode's review there and the call is refused. Emits **no** `permissionDecision`. In Claude Code it does nothing: the mod (`register.ts`) passes the permission mode as auto, since its tool-call envelope carries none, so the stamp runs in Codex only. |
 | `PostToolUse` (`mcp__codescout__.*`) | `cs-verified-relocate.mjs` (runs inside `cs-post-tool.mjs`, with `cs-liveness.mjs`) | Move a server-verified `advice` out of a codescout result into `[cs-verified]` hook context. Fail-open, 5 s timeout. Released in 1.21.0; see the section below. |
 | `PostToolUse` (EnterWorktree) | `worktree-activate.mjs` | Symlink .codescout/ and inject workspace guidance |
 | `PreToolUse` (Edit/Write/edit_code/edit_file/create_file) | `constitution-guard.mjs` (runs inside `pre-edit-guards.mjs`) | Deny-once-per-epoch enforcement of path-scoped "constitution" tracker rules — shells into `codescout constitution-check --path` |
@@ -376,7 +376,8 @@ exploration workflows.
 
 `principal-stamp.mjs` writes an argument key (`dev.codescout.mcp/agentId`) that
 only a codescout server carrying `session_key::principal_from_arguments` reads
-and strips. The two halves ship from different repos and update independently, so
+and strips. It runs in Codex only: in Claude Code the mod passes the permission
+mode as auto, so the stamp does nothing there. The two halves ship from different repos and update independently, so
 the pairing matters:
 
 - **New hook, old server** — safe. The key reaches the tool's argument parsing,

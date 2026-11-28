@@ -160,9 +160,10 @@ function decide(input, env) {
   };
 }
 
-// The output object, or null when the hook must print nothing. Never throws:
-// any error (a missing env, a block nested deeper than the stack) is null.
-export function relocateVerifiedAdvice(input, env = process.env) {
+// The output object, or null when the hook must print nothing. `env` holds CLAUDE_CODE_SESSION_ID (the
+// caller passes it: a core reads no process). Never throws: any error (a missing env, a block nested
+// deeper than the stack) is null.
+export function relocateVerifiedAdvice(input, env) {
   try {
     return decide(input, env);
   } catch {

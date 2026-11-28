@@ -117,9 +117,11 @@ export async function modIo($) {
       return new TextDecoder('utf-8', { ignoreBOM: true }).decode(out.subarray(0, at));
     } catch { return null; }
   };
+  // Each process gets 5 s unless the caller names its limit: a hanging git must not hold the tool call.
+  // A process past its limit rejects in `$.process.run`, answered here as null (a core fails open).
   const run = async (argv, opts) => {
     try {
-      const r = await $.process.run(argv, opts);
+      const r = await $.process.run(argv, { ...opts, timeoutMs: opts?.timeoutMs ?? 5000 });
       return { exitCode: r.exitCode, stdout: r.stdout, stderr: r.stderr };
     } catch { return null; }
   };
@@ -181,14 +183,18 @@ export async function modIo($) {
         return;
       }
       if (platform === 'win32') {
+        if (cmdUnsafe(p)) return;
         const s = await stat(p);
         await run(s && s.kind === 'dir' ? ['cmd', '/c', 'rmdir', '/s', '/q', p] : ['cmd', '/c', 'del', '/f', '/q', p]);
       } else {
-        await run(['rm', '-rf', p]);
+        await run(['rm', '-rf', '--', p]);
       }
     },
     async symlink(target, path) {
-      const argv = platform === 'win32' ? ['cmd', '/c', 'mklink', '/J', path, target] : ['ln', '-s', target, path];
+      if (platform === 'win32' && (cmdUnsafe(target) || cmdUnsafe(path))) {
+        throw new Error('symlink failed: a path holds a character cmd would parse again');
+      }
+      const argv = platform === 'win32' ? ['cmd', '/c', 'mklink', '/J', path, target] : ['ln', '-s', '--', target, path];
       const r = await run(argv);
       if (r === null || r.exitCode !== 0) throw new Error(`symlink failed: ${r ? r.stderr.trim() : 'cannot start'}`);
     },

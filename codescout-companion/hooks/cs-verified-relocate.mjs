@@ -30,7 +30,7 @@
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { readInput, emit } from './lib.mjs';
-import { relocateVerifiedAdvice } from './core/verified-relocate.mjs';
+import { relocateVerifiedAdvice as relocate } from './core/verified-relocate.mjs';
 
 // The decision and its constants live in core/verified-relocate.mjs; they are re-exported here
 // because this module is the hook's public face (tests and cs-post-tool.mjs import it).
@@ -40,8 +40,12 @@ export {
   CODESCOUT_SERVER_NAME,
   MAX_ADVICE_CHARS,
   MAX_TOOL_RESPONSE_CHARS,
-  relocateVerifiedAdvice,
 } from './core/verified-relocate.mjs';
+
+/** The core's decision, over this command hook's environment unless `env` is given. */
+export function relocateVerifiedAdvice(input, env = process.env) {
+  return relocate(input, env);
+}
 
 async function main() {
   const out = relocateVerifiedAdvice(readInput());

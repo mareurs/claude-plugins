@@ -32,6 +32,9 @@ import { modIo, cmdUnsafe, clearTmpState } from './io-mod.mjs'
 //   - HOME and CLAUDE_CONFIG_DIR cannot be read;
 //   - codescout answers with an error.
 const SERVER = 'codescout'
+// Write and Edit are answered only in this folder, the scope the redirect shipped with: they were measured
+// there, and a write elsewhere (outside the project root codescout waits for an approval) is untested
+// (docs/superpowers/specs/2026-11-24-codescout-redirect-mod-design.md). Elsewhere the guard decides.
 const SANDBOX_RE = /\/claude-plugins\/redirect-probe-sandbox\//
 // One simple command: no chaining, redirection, pipes or substitution.
 const SAFE_BASH = /^(ls|pwd|echo|date|wc|git (status|log|diff|branch))(\s[^;&|<>`$\n]*)?$/
@@ -605,10 +608,14 @@ export const register: Register = on => {
   for (const tool of Object.keys(DESCRIBE)) {
     on('tool.describe', { tool }, async ($, e, next) => {
       const r = await next(e)
-      const advice = await describeAdvice($, tool)
-      // Idempotent: compares the first sentence of the advice (up to " instead of this one") with the start of the
-      // description; one that already starts with it is left as it is.
-      return advice && !r.description.startsWith(advice.slice(0, advice.indexOf(' instead of this one'))) ? { ...r, description: advice + r.description } : r
+      try {
+        const advice = await describeAdvice($, tool)
+        // Idempotent: compares the first sentence of the advice (up to " instead of this one") with the start of the
+        // description; one that already starts with it is left as it is.
+        return advice && !r.description.startsWith(advice.slice(0, advice.indexOf(' instead of this one'))) ? { ...r, description: advice + r.description } : r
+      } catch {
+        return r
+      }
     }).catch(($, e, next) => next(e))
   }
 
