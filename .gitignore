@@ -52,3 +52,7 @@ node_modules/
 
 # The derived index is rebuilt from the files; the committed line opts this checkout in to it
 /.codescout/derived.db*
+.codescout/checkout.lock
+.codescout/checkout.lock.holder
+# The marker of a pending worktree activation: written and deleted by the companion hooks.
+.cs-worktree-pending
