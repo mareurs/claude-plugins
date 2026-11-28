@@ -15,22 +15,26 @@ type Opts = {
   config?: string | null
   // the text of .claude/codescout-routing.json; null = file absent
   routing?: string | null
-  // false = the node -p that reads HOME and CLAUDE_CONFIG_DIR fails
+  // false = HOME and USERPROFILE are unset: the redirect stands aside
   env?: boolean
+  // the variables $.env.get answers (in place of HOME alone)
+  vars?: Record<string, string>
   // text of any other file the mod reads (the old content of a Write or Edit target)
   files?: Record<string, string>
 }
 
 function setup(on: any, o: Opts = {}) {
+  // every process the mod starts: the redirect starts none
+  const runs: string[][] = []
   on('session.cwd', () => {
     if (o.cwd === 'throw') throw new Error('no cwd')
     return { value: o.cwd ?? '/proj' }
   })
-  on('process.run', () =>
-    o.env === false
-      ? { value: { exitCode: 1, stdout: '', stderr: 'no node' } }
-      : { value: { exitCode: 0, stdout: JSON.stringify({ home: HOME, configDir: '' }), stderr: '' } },
-  )
+  mock.env(on, o.env === false ? {} : (o.vars ?? { HOME }))
+  on('process.run', (_: unknown, e: { argv: readonly string[] }) => {
+    runs.push([...e.argv])
+    return { value: { exitCode: 1, stdout: '', stderr: 'no process expected' } }
+  })
   on('fs.read', (_: unknown, e: { path: string }) => {
     const text = e.path.endsWith('/.claude/codescout-companion.json')
       ? o.config
@@ -41,6 +45,7 @@ function setup(on: any, o: Opts = {}) {
     return { value: text }
   })
   on('tool.call', () => ({ deny: FALLTHROUGH }))
+  return { runs }
 }
 
 test('Read of any non-exempt file is answered by read_file, header stripped, real total kept', async ($, on) => {
@@ -101,12 +106,40 @@ test('a config file that is not JSON leaves the redirect on', async ($, on) => {
 })
 
 test('when HOME cannot be read the mod does not redirect: the guard decides', async ($, on) => {
-  setup(on, { env: false })
+  const { runs } = setup(on, { env: false })
   on('mcp.call', () => ok('never'))
 
   const r: any = await $.tool.call({ tool: 'Read', file_path: '/x/a.rs' })
+  const again: any = await $.tool.call({ tool: 'Read', file_path: '/x/a.rs' })
 
   expect(r.deny).toBe(FALLTHROUGH)
+  expect(again.deny).toBe(FALLTHROUGH)
+  expect(runs).toEqual([])
+})
+
+test('a redirected call starts no process: HOME comes from $.env.get', async ($, on) => {
+  const { runs } = setup(on)
+  on('mcp.call', () => ok('1 lines\nx'))
+
+  const r: any = await $.tool.call({ tool: 'Read', file_path: '/x/a.rs' })
+  const again: any = await $.tool.call({ tool: 'Read', file_path: '/x/b.rs' })
+
+  expect(r.result.file.content).toBe('x')
+  expect(again.result.file.content).toBe('x')
+  expect(runs).toEqual([])
+})
+
+test('the home is HOME, else USERPROFILE; CLAUDE_CONFIG_DIR is exempt as a config dir', async ($, on) => {
+  setup(on, { vars: { USERPROFILE: 'C:\\Users\\u', CLAUDE_CONFIG_DIR: '/cfgdir' } })
+  on('mcp.call', () => ok('1 lines\nx'))
+
+  const home: any = await $.tool.call({ tool: 'Read', file_path: 'C:\\Users\\u\\.claude\\settings.json' })
+  const cfg: any = await $.tool.call({ tool: 'Read', file_path: '/cfgdir/settings.json' })
+  const src: any = await $.tool.call({ tool: 'Read', file_path: '/x/a.rs' })
+
+  expect(home.deny).toBe(FALLTHROUGH)
+  expect(cfg.deny).toBe(FALLTHROUGH)
+  expect(src.result.file.content).toBe('x')
 })
 
 test('a codescout error falls through to the next hook', async ($, on) => {
@@ -421,11 +454,12 @@ test('pin: a working directory that cannot be read leaves the placement alone', 
 // =====================================================================================================
 // The tool guards beneath the redirect (hooks/core/*.mjs over modIo). Everything above this line is the
 // redirect's own suite. Its
-// setup gives no `env.get`, so modIo cannot start and every guard hook hands the call on (fail open).
+// setup answers no `session.info` and no `tool.list`, so modIo cannot start and every guard hook hands
+// the call on (fail open).
 //
 // The world below answers every noun modIo and the cores read: the environment (`mock.env`), the
 // session, the tool pool, a file system in memory, and the processes (`git status`, the codescout
-// binary, `rm -rf`, the redirect's `node -p`). Expected texts come from the shared core fixtures
+// binary, `rm -rf`). Expected texts come from the shared core fixtures
 // (tests/fixtures.generated.ts, generated from hooks/core/fixtures/*.json).
 // =====================================================================================================
 
@@ -444,8 +478,6 @@ type World = {
   // path -> text; a directory is any path that a key lies under
   files?: Record<string, string>
   pool?: string[] | 'throw'
-  // false = the redirect's `node -p` fails: the redirect stands aside and the guards decide
-  nodeEnv?: boolean
   // the answer of any other process, or null for "not stubbed" (exit 1)
   run?: (argv: readonly string[]) => { exitCode: number; stdout: string } | null
   // the engine beneath every plugin; 'throw' = the tool itself throws
@@ -506,9 +538,6 @@ function world(on: any, w: World = {}) {
     runs.push(argv)
     const done = (exitCode: number, stdout = '', stderr = '') =>
       ({ value: { exitCode, stdout, stderr, isStdoutTruncated: false, isStderrTruncated: false } })
-    if (argv[0] === 'node') {
-      return w.nodeEnv === false ? done(1, '', 'no node') : done(0, JSON.stringify({ home: HOME, configDir: '' }))
-    }
     if (argv[0] === 'rm') {
       // rm -rf -- <path>, rm -f -- <path>...
       for (const p of argv.slice(argv.indexOf('--') + 1)) delete files[p]
@@ -646,7 +675,6 @@ test('post group: a codescout answer clears the breaker the pre-tool group wrote
   // no HOME: the redirect stands aside and the guards decide
   const w = world(on, {
     env: { CLAUDE_CONFIG_DIR: `${W}/cfg`, PATH: `${W}/bin` },
-    nodeEnv: false,
     files: { [`${W}/solo/.git/HEAD`]: 'ref' },
     beneath: () => ({ result: [{ type: 'text', text: 'ok' }] }),
   })
@@ -687,7 +715,6 @@ test('post group: a result without blocks is read as one text block; the server 
 
 test('pre-tool group: block_reads false lets the main agent read, a subagent (agentId) is still refused', async ($, on) => {
   const w = world(on, {
-    nodeEnv: false,
     env: ENV,
     files: { [`${W}/solo/.git/HEAD`]: 'ref', [`${W}/solo/.claude/codescout-companion.json`]: '{"block_reads": false}' },
   })
@@ -769,7 +796,7 @@ test('two groups: the inner group (edit, the constitution rule) refuses an Edit 
 })
 
 test('two groups: with no deny, both contexts reach the result (the outer collects the inner)', async ($, on) => {
-  const w = world(on, { env: ENV, nodeEnv: false, files: { [`${W}/solo/.git/HEAD`]: 'ref' }, run: DIRTY })
+  const w = world(on, { env: ENV, files: { [`${W}/solo/.git/HEAD`]: 'ref' }, run: DIRTY })
   // the breaker past its threshold: three refused native calls of three tools count three strikes, and
   // the pre-tool guard stands down for the Edit (the fourth) with a context
   for (const c of [

@@ -35,10 +35,6 @@ const SERVER = 'codescout'
 const SANDBOX_RE = /\/claude-plugins\/redirect-probe-sandbox\//
 // One simple command: no chaining, redirection, pipes or substitution.
 const SAFE_BASH = /^(ls|pwd|echo|date|wc|git (status|log|diff|branch))(\s[^;&|<>`$\n]*)?$/
-// The same expression as pre-tool-guard.mjs: HOME, else USERPROFILE, else os.homedir().
-const ENV_SCRIPT =
-  "JSON.stringify({home:process.env.HOME||process.env.USERPROFILE||require('os').homedir()," +
-  "configDir:process.env.CLAUDE_CONFIG_DIR||''})"
 
 type Env = { home: string; configDir: string }
 
@@ -61,18 +57,16 @@ function fmtCall(tool: string, args: Record<string, unknown>): string {
 const note = (native: string, call: string) =>
   `[codescout-redirect] native ${native} ran as codescout ${call}. Call it directly: ${native} is not used here.`
 
-// Read once per session and kept: the mod has no env of its own. `register` clears it, so a reload
-// (and each test) starts clean.
+// Read once per session and kept: the home is HOME, else USERPROFILE (as the guard reads it), and
+// configDir is CLAUDE_CONFIG_DIR ('' when unset). `$.env.get` starts no process; a read that finds no
+// home is asked again on the next call. `register` clears it, so a reload (and each test) starts clean.
 let env: Env | undefined
 
 async function getEnv($: any): Promise<Env | null> {
   if (env) return env
   try {
-    const r = await $.process.run(['node', '-p', ENV_SCRIPT])
-    if (r.exitCode === 0) {
-      const j = JSON.parse(r.stdout)
-      if (typeof j.home === 'string' && j.home) env = { home: norm(j.home), configDir: String(j.configDir || '') }
-    }
+    const home = (await $.env.get('HOME')) || (await $.env.get('USERPROFILE'))
+    if (typeof home === 'string' && home) env = { home: norm(home), configDir: String((await $.env.get('CLAUDE_CONFIG_DIR')) || '') }
   } catch {
     /* stays undefined: the mod does not redirect */
   }

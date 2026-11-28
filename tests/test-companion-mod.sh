@@ -13,8 +13,8 @@ bad() { echo "  FAIL: $1 — $2"; FAIL=$((FAIL+1)); }
 
 echo "── companion mod ──"
 
-# A hooks module has no Node: no `node:` specifier, no import(), no require(. The redirect passes a
-# script to `node -p` as a string, so import( and require( are looked for outside string literals.
+# A hooks module has no Node: no `node:` specifier, no import(), no require(. import( and require( are
+# looked for outside string literals, so a message text that names them does not count.
 CODE="$(sed -E "s/'[^']*'//g; s/\"[^\"]*\"//g" "$SRC/hooks/register.ts")"
 if grep -nE "['\"]node:" "$SRC/hooks/register.ts" >/dev/null || printf '%s\n' "$CODE" | grep -nE "import\(|require\(" >/dev/null; then
   bad "register.ts loads Node" "$( { grep -nE "['\"]node:" "$SRC/hooks/register.ts"; printf '%s\n' "$CODE" | grep -nE "import\(|require\("; } | head -3 | tr '\n' ' ')"
