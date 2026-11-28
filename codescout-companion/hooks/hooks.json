@@ -66,29 +66,11 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "mcp__codescout__(edit_code|edit_file|create_file)",
+        "matcher": "Edit|Write|mcp__codescout__.*",
         "hooks": [
           {
             "type": "command",
-            "command": "node ${CLAUDE_PLUGIN_ROOT}/hooks/worktree-write-guard.mjs"
-          }
-        ]
-      },
-      {
-        "matcher": "Edit|Write|mcp__codescout__(edit_code|edit_file|create_file)",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node ${CLAUDE_PLUGIN_ROOT}/hooks/constitution-guard.mjs"
-          }
-        ]
-      },
-      {
-        "matcher": "Edit|Write|mcp__codescout__(edit_code|edit_file|create_file)",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node ${CLAUDE_PLUGIN_ROOT}/hooks/pre-edit-dirty-check.mjs"
+            "command": "node ${CLAUDE_PLUGIN_ROOT}/hooks/pre-edit-guards.mjs"
           }
         ]
       },
@@ -125,15 +107,6 @@
           {
             "type": "command",
             "command": "node ${CLAUDE_PLUGIN_ROOT}/hooks/pre-edit-hint.mjs"
-          }
-        ]
-      },
-      {
-        "matcher": "mcp__codescout__.*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node ${CLAUDE_PLUGIN_ROOT}/hooks/principal-stamp.mjs"
           }
         ]
       }

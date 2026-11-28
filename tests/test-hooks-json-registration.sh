@@ -51,17 +51,19 @@ else
   fail "edit_code|replace_symbol matcher → pre-edit-hint.sh" "got: $MATCH"
 fi
 
-# Test 3b: the dirty-check hook is registered on a matcher covering the NATIVE
-# Edit/Write tools, not only the MCP ones. Asserted through jq on the
-# matcher->hook mapping rather than `grep hooks.json`: a bare string grep passes
-# on a file that merely MENTIONS the hook, including under a matcher that could
-# never fire. The claim being made is about coverage, so coverage is what is
-# tested -- assert on the thing, not on a proxy for it.
-MATCH=$(jq -r '.hooks.PreToolUse[] | select((.matcher | test("Edit")) and (.matcher | test("Write"))) | .hooks[] | .command' "$HOOKS_JSON")
-if echo "$MATCH" | grep -q "pre-edit-dirty-check.mjs"; then
-  pass "Edit|Write matcher → pre-edit-dirty-check.mjs"
+# Test 3b: the write-time checks are registered through ONE entry, pre-edit-guards.mjs, on a matcher
+# covering the NATIVE Edit/Write tools and every codescout tool (the principal stamp reads all of
+# them). Asserted through jq on the matcher->hook mapping rather than `grep hooks.json`: a bare
+# string grep passes on a file that merely MENTIONS the hook, including under a matcher that could
+# never fire. The claim being made is about coverage, so coverage is what is tested -- assert on the
+# thing, not on a proxy for it. The four checks keep no entry of their own: a second entry would
+# start a second process and run the check twice. tests/test-edit-guards-merged.sh covers behavior.
+MATCH=$(jq -r '.hooks.PreToolUse[] | select((.matcher | test("Edit")) and (.matcher | test("Write")) and (.matcher | test("mcp__codescout__"))) | .hooks[] | .command' "$HOOKS_JSON")
+SEPARATE_EDIT=$(jq -r '[.hooks | to_entries[] | .value[] | .hooks[] | .command | select(test("worktree-write-guard|constitution-guard|pre-edit-dirty-check|principal-stamp"))] | length' "$HOOKS_JSON")
+if echo "$MATCH" | grep -q "pre-edit-guards.mjs" && [[ "$SEPARATE_EDIT" == "0" ]]; then
+  pass "Edit|Write|mcp__codescout__.* matcher -> pre-edit-guards.mjs; the four checks have no entry of their own"
 else
-  fail "Edit|Write matcher → pre-edit-dirty-check.mjs" "got: $MATCH"
+  fail "Edit|Write|mcp__codescout__.* matcher -> pre-edit-guards.mjs; the four checks have no entry of their own" "got: $MATCH; separate entries: $SEPARATE_EDIT"
 fi
 
 # Test 3c: the suspicious-zero hint is registered on PostToolUse/Bash. It has to
@@ -122,7 +124,7 @@ else
 fi
 
 # Test 4: existing matchers preserved
-for keep in "pre-tool-guard.mjs" "worktree-write-guard.mjs"; do
+for keep in "pre-tool-guard.mjs" "pre-edit-guards.mjs"; do
   if grep -q "$keep" "$HOOKS_JSON"; then
     pass "preserved: $keep"
   else

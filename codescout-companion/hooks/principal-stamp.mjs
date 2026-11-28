@@ -37,7 +37,7 @@
 //
 // Fail-open throughout: a hook that broke a tool call over its own stamping
 // would cost more than the over-delivery it prevents.
-import { readInput, emit } from './lib.mjs';
+import { readInput, emit, isMain } from './lib.mjs';
 
 // The argument key the server consumes and strips. Must stay byte-identical to
 // codescout:src/tools/session_key.rs::PRINCIPAL_ARG_KEY.
@@ -53,50 +53,55 @@ const KEY = 'dev.codescout.mcp/agentId';
 // hatch, since no in-band way exists to ask a tool name who serves it.
 const SERVER = process.env.CS_PRINCIPAL_STAMP_SERVER || 'codescout';
 
-const input = readInput();
-if (!input) process.exit(0);
+// The stamp as a function, so pre-edit-guards.mjs can run it in its own process. Returns the
+// tool input with the principal added, or null for no change.
+export function principalStampInput(input) {
+  if (!input) return null;
 
-// `mcp__<server>__<tool>`. A server name may itself contain single underscores,
-// so split on the double and read position 1 rather than matching a prefix.
-const parts = String(input.tool_name || '').split('__');
-if (parts.length < 3 || parts[0] !== 'mcp' || parts[1] !== SERVER) process.exit(0);
+  // `mcp__<server>__<tool>`. A server name may itself contain single underscores,
+  // so split on the double and read position 1 rather than matching a prefix.
+  const parts = String(input.tool_name || '').split('__');
+  if (parts.length < 3 || parts[0] !== 'mcp' || parts[1] !== SERVER) return null;
 
-// No agent_id => this call is the session's own parent, and stamping NOTHING is
-// the correct signal rather than a gap: the server reads absence as "restore the
-// parent's own ledger" (principal_from_arguments' doc comment). A parent's
-// PreToolUse payload carries no agent_id at all -- measured, not assumed.
-const agentId = input.agent_id;
-const sessionId = input.session_id;
-if (!agentId || !sessionId) process.exit(0);
+  // No agent_id => this call is the session's own parent, and stamping NOTHING is
+  // the correct signal rather than a gap: the server reads absence as "restore the
+  // parent's own ledger" (principal_from_arguments' doc comment). A parent's
+  // PreToolUse payload carries no agent_id at all -- measured, not assumed.
+  const agentId = input.agent_id;
+  const sessionId = input.session_id;
+  if (!agentId || !sessionId) return null;
 
-// AUTO MODE: STAMP NOTHING. Claude Code 2.1.326 can review a call server-side,
-// exactly as the model wrote it; any updatedInput then voids that review
-// (`server_input_rewritten`). On accounts without the local-classifier fallback
-// the call is refused, and every retry is refused too, because this hook
-// re-stamps it. A subagent then had no shell at all: Bash is routed to
-// run_command, and run_command was refused. Reported 2026-11-17 on CC 2.1.326;
-// the branch and its message text were read from that binary.
-// Returning permissionDecision:'allow' is not a way out: depending on a server
-// flag, it either skips the auto-mode safety review for every subagent call, or
-// is funnelled back to the classifier and voided the same way.
-// Cost: in auto mode a subagent shares its parent's guide ledger again (about
-// 2 guide re-deliveries per dispatch, codescout:context-injection-session-log:W-3).
-// A subagent's PreToolUse payload carries permission_mode "auto" -- measured
-// 2026-11-17, not assumed.
-if (input.permission_mode === 'auto') process.exit(0);
+  // AUTO MODE: STAMP NOTHING. Claude Code 2.1.326 can review a call server-side,
+  // exactly as the model wrote it; any updatedInput then voids that review
+  // (`server_input_rewritten`). On accounts without the local-classifier fallback
+  // the call is refused, and every retry is refused too, because this hook
+  // re-stamps it. A subagent then had no shell at all: Bash is routed to
+  // run_command, and run_command was refused. Reported 2026-11-17 on CC 2.1.326;
+  // the branch and its message text were read from that binary.
+  // Returning permissionDecision:'allow' is not a way out: depending on a server
+  // flag, it either skips the auto-mode safety review for every subagent call, or
+  // is funnelled back to the classifier and voided the same way.
+  // Cost: in auto mode a subagent shares its parent's guide ledger again (about
+  // 2 guide re-deliveries per dispatch, codescout:context-injection-session-log:W-3).
+  // A subagent's PreToolUse payload carries permission_mode "auto" -- measured
+  // 2026-11-17, not assumed.
+  if (input.permission_mode === 'auto') return null;
 
-// Composed from BOTH ids because either alone is ambiguous: agent_id alone
-// conflates two different sessions' parents, since both present as "no agent id"
-// (codescout:context-injection-session-log:W-2). The server treats the result as
-// opaque and does not re-derive the composition.
-const updated = { ...(input.tool_input || {}) };
-updated[KEY] = `${sessionId}/${agentId}`;
+  // Composed from BOTH ids because either alone is ambiguous: agent_id alone
+  // conflates two different sessions' parents, since both present as "no agent id"
+  // (codescout:context-injection-session-log:W-2). The server treats the result as
+  // opaque and does not re-derive the composition.
+  const updated = { ...(input.tool_input || {}) };
+  updated[KEY] = `${sessionId}/${agentId}`;
 
-// updatedInput REPLACES tool_input rather than merging into it, which is why the
-// original is spread above and not just the one key emitted.
-emit({
-  hookSpecificOutput: {
-    hookEventName: 'PreToolUse',
-    updatedInput: updated,
-  },
-});
+  // updatedInput REPLACES tool_input rather than merging into it, which is why the
+  // original is spread above and not just the one key emitted.
+  return updated;
+}
+
+// Standalone run (the hook entry in the Codex manifest and the tests): stdin in, rewrite JSON out.
+if (isMain(import.meta.url)) {
+  const updated = principalStampInput(readInput());
+  if (updated) emit({ hookSpecificOutput: { hookEventName: 'PreToolUse', updatedInput: updated } });
+  process.exit(0);
+}
