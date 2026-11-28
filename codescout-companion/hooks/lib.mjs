@@ -598,7 +598,7 @@ const LIVENESS_THROTTLE_MS = 60_000;
 /// same session is already silent server-side
 /// (`poll_ignores_a_stamp_repeating_the_session_we_already_have`), which is what
 /// makes the extra writes safe.
-export function refreshLivenessStamp(now = Date.now()) {
+export function refreshLivenessStamp(sessionId, now = Date.now()) {
   try {
     const home = process.env.HOME || process.env.USERPROFILE || homedir();
     const xdgStateHome = process.env.XDG_STATE_HOME;
@@ -617,6 +617,7 @@ export function refreshLivenessStamp(now = Date.now()) {
         if (!e.hook_at) continue;            // invariant 1 — never open the gate
         const age = now - Date.parse(e.hook_at);
         if (age >= 0 && age < LIVENESS_THROTTLE_MS) continue;
+        if (isSlotOfAnotherCodexThread(e, sessionId, ancestry)) continue;
         e.hook_at = new Date(now).toISOString();
         // Atomic: stage beside the target, then rename. A bare write let the
         // server's poll land mid-write and read truncated JSON.

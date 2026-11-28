@@ -65,7 +65,7 @@ export function proofOfLife(input) {
   // so the rendezvous latch's frequency question can be answered with data rather
   // than argument. Never opens the gate and never writes `session`; see
   // `refreshLivenessStamp` in lib.mjs.
-  refreshLivenessStamp();
+  refreshLivenessStamp(input.session_id);
 }
 
 // Standalone run (the hook entry in the Codex manifest and the tests): stdin in, nothing out.
