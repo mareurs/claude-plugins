@@ -352,24 +352,6 @@ def hygiene_blocks(prefix: str, source: Path | None = None) -> list[tuple[list[s
     return out
 
 
-def apply_hygiene_readme(readme: Path) -> None:
-    """Do what SKILL.md says: replace `entry_kinds` and `statuses` in the readme frontmatter and add
-    `fields`, from the YAML block of the template's § Box readme."""
-    block = re.search(r"## Box readme.*?```yaml\n(.*?)\n```", HYGIENE_TEMPLATE.read_text(), re.DOTALL).group(1)
-    text = readme.read_text()
-    _, front, body = text.split("---\n", 2)
-    kept, skipping = [], False
-    for line in front.splitlines():
-        if re.match(r"^(entry_kinds|statuses|fields):", line):
-            skipping = True
-            continue
-        if skipping and (line.startswith(("- ", " ", "\t")) or not line.strip()):
-            continue
-        skipping = False
-        kept.append(line)
-    readme.write_text("---\n" + "\n".join(kept) + "\n" + block + "\n---\n" + body)
-
-
 def case_hygiene_box(binary: str, env: dict, sandbox: Path) -> None:
     """The tracker-hygiene skill's `codescout box` lines, run for real, then read by the SessionStart hook.
 
@@ -384,40 +366,54 @@ def case_hygiene_box(binary: str, env: dict, sandbox: Path) -> None:
     def box(args: list[str], stdin: str = "") -> subprocess.CompletedProcess:
         return subprocess.run([binary, *args], cwd=repo, env=env, input=stdin, text=True, capture_output=True, timeout=60)
 
-    news = hygiene_blocks("codescout box new worklog hygiene")
+    news = hygiene_blocks("codescout box new <skill dir>/hygiene-box hygiene")
     sweeps = hygiene_blocks("codescout box hygiene add --kind sweep")
     metas = hygiene_blocks("codescout box hygiene add --kind meta")
     if len(news) != 1 or len(sweeps) != 1 or len(metas) != 1:
         return bad(f"{label} extracted", f"want 1 new, 1 sweep and 1 meta block, got {len(news)}, {len(sweeps)}, {len(metas)}")
     ok(f"{label} extracted: 1 `box new`, 1 sweep `add`, 1 meta `add`")
 
-    made = box(news[0][0])
+    new_args, i = [], 0
+    while i < len(news[0][0]):  # shlex split `<skill dir>` in two; join it, then name the real directory
+        tok = news[0][0][i]
+        if tok == "<skill" and i + 1 < len(news[0][0]) and news[0][0][i + 1].startswith("dir>"):
+            tok, i = str(HYGIENE_DIR) + news[0][0][i + 1][len("dir>"):], i + 1
+        new_args.append(tok)
+        i += 1
+    made = box(new_args)
     readme = repo / "docs/boxes/hygiene/hygiene/readme.md"
     added = re.search(r"git add (.+)", made.stdout)
     if made.returncode != 0 or not added or "docs/boxes/hygiene/hygiene/readme.md" not in added.group(1):
-        return bad(f"{label}: `box new worklog hygiene` makes the box and prints its commit lines",
+        return bad(f"{label}: `box new <skill dir>/hygiene-box hygiene` makes the box from the template and prints its commit lines",
                    f"rc={made.returncode} stdout={made.stdout[:300]!r}")
     printed = added.group(1).split()
-    ok(f"{label}: `box new worklog hygiene` makes the box and prints its commit lines")
+    ok(f"{label}: `box new <skill dir>/hygiene-box hygiene` makes the box from the template and prints its commit lines")
 
     due = "2020-01-01"
     sweep_args, sweep_body = sweeps[0]
     sweep_args = [a.replace("YYYY-MM-DD", due) for a in sweep_args]
-    before = box(sweep_args, sweep_body)
-    if before.returncode == 0:
-        return bad(f"{label}: control (no readme edit) refuses a sweep", "the box accepted a sweep before the readme edit; the skill's warning is stale")
-    ok(f"{label}: control: a sweep is refused before the readme edit")
-
-    apply_hygiene_readme(readme)
     subprocess.run(["git", "-C", str(repo), "add", "--", *printed], check=True)
     subprocess.run(["git", "-C", str(repo), "commit", "-qm", "box", "--", *printed], check=True)
-    for where, (args, body) in (("sweep", (sweep_args, sweep_body)), ("meta", metas[0])):
+    meta_args, meta_body = metas[0]  # `<verdict>` is a placeholder of the skill text: name a real word of the vocabulary
+    for where, (args, body) in (("sweep", (sweep_args, sweep_body)), ("meta", (meta_args, meta_body.replace("<verdict>", "hit")))):
         done = box(args, body)
         key = done.stdout.strip().splitlines()[-1] if done.stdout.strip() else ""
         if done.returncode != 0 or not KEY_RE.match(key):
             bad(f"{label}: the {where} `add` is accepted and prints an entry key", f"rc={done.returncode} stdout={done.stdout[:160]!r} stderr={done.stderr[:200]!r}")
         else:
             ok(f"{label}: the {where} `add` is accepted and prints an entry key")
+    clean = box(["box", "hygiene", "check"])
+    if clean.returncode == 0:
+        ok(f"{label}: `box hygiene check` is clean on the entries the skill files")
+    else:
+        bad(f"{label}: `box hygiene check` is clean on the entries the skill files", f"rc={clean.returncode} out={clean.stdout[:700]!r}")
+    # CONTROL: a `meta` with no verdict must be reported, or the clean result above proves nothing.
+    box(["box", "hygiene", "add", "--kind", "meta", "--title", "control without verdict", "--text", "body", "-"], "no verdict here\n")
+    flagged = box(["box", "hygiene", "check"])
+    if flagged.returncode != 0 and "Verdict" in flagged.stdout + flagged.stderr:
+        ok(f"{label}: control: `box hygiene check` reports a `meta` with no verdict")
+    else:
+        bad(f"{label}: control: `box hygiene check` reports a `meta` with no verdict", f"rc={flagged.returncode} out={flagged.stdout[:200]!r}")
     entries = sorted((repo / "docs/boxes/hygiene/hygiene").glob("2*.md"))
     if not any(f"next_sweep_due: '{due}'" in e.read_text() or f"next_sweep_due: {due}" in e.read_text() for e in entries):
         return bad(f"{label}: the sweep entry carries next_sweep_due", f"no entry of {len(entries)} holds {due}")

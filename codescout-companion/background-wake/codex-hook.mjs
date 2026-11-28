@@ -65,7 +65,8 @@ async function install(profilePath) {
 
 async function installedCli(profile) {
   // Codex is the authority on selection: a newer cached directory may be a rolled-back version.
-  const result = spawnSync('codex', ['plugin', 'list', '--json'], {
+  // Wake runs a local cache entry, so the remote catalog is unnecessary on this hot path.
+  const result = spawnSync('codex', ['plugin', 'list', '--json', '--disable', 'remote_plugin'], {
     env: {...process.env, CODEX_HOME: profile}, encoding: 'utf8', timeout: 15000, maxBuffer: 4 * 1024 * 1024,
   });
   if (result.error || result.status !== 0) throw new Error('cannot query installed Codex plugins');

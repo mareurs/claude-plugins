@@ -385,7 +385,7 @@ export const register: Register = on => {
         },
         context: [
           note('Grep', fmtCall('grep', args)) +
-            ` For callers use references(symbol, path); for a concept use semantic_search(query).`,
+            ` For callers use references(symbol, path); for a concept use search_by_description(query).`,
         ],
       } as never
     } catch {
@@ -622,7 +622,7 @@ export const register: Register = on => {
   on(
     'tool.call',
     {
-      tool: /^(Bash|EnterWorktree|mcp__.*__workspace|mcp__.*__(symbols|run_command|read_file|create_file|grep|semantic_search|edit_code|edit_file|tree|references|call_graph|symbol_at|workspace|doc|memory|index|onboarding|librarian)|mcp__codescout__.*)$/,
+      tool: /^(Bash|EnterWorktree|mcp__.*__workspace|mcp__.*__(symbols|run_command|read_file|create_file|grep|semantic_search|search_by_description|edit_code|edit_file|tree|references|call_graph|symbol_at|workspace|doc|memory|index|onboarding|librarian)|mcp__codescout__.*)$/,
     },
     async ($, e, next) => {
       let input: HookInput

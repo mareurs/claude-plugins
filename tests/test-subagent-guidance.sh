@@ -77,7 +77,7 @@ else fail "tools: overrides a brief that names only native tools" "$OUT"; fi
 if assert_context_contains "$OUT" "STEP 3 — pick the tool by what you do"; then
   pass "emits the capability map by intent"
 else fail "emits the capability map by intent" "$OUT"; fi
-for cap in "edit_code" "edit_file" "create_file" "run_command" "semantic_search" "references(symbol, path)"; do
+for cap in "edit_code" "edit_file" "create_file" "run_command" "search_by_description" "references(symbol, path)"; do
   if assert_context_contains "$OUT" "$cap"; then pass "capability map names $cap"
   else fail "capability map names $cap" "$OUT"; fi
 done

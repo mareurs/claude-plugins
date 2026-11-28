@@ -1,6 +1,6 @@
 ---
 name: tracker-hygiene
-description: Use when asked to run a tracker hygiene sweep, audit tracker staleness or drift, clean up docs/trackers, before backlog triage or any "what's open?" report, or when the SessionStart banner says a tracker hygiene sweep is overdue. Interactive — every finding is human-gated; approved fixes apply via the librarian; each sweep adds an entry to the project's hygiene box.
+description: Use when asked to run a tracker hygiene sweep, audit tracker staleness or drift, clean up docs/trackers, before backlog triage or any "what's open?" report, or when the SessionStart banner says a tracker hygiene sweep is overdue. Interactive — every finding is human-gated; approved fixes apply via the librarian; each sweep adds an entry to the project's hygiene box. Also use when docs/trackers/tracker-hygiene-log.md exists and must move into the hygiene box.
 ---
 
 # /codescout-companion:tracker-hygiene
@@ -154,13 +154,15 @@ conventions bootstrap.
 If `codescout box` does not list `hygiene`, make the box now:
 
 ```bash
-codescout box new worklog hygiene --title "Tracker hygiene sweeps" --exit-when "the repository stops running tracker hygiene"
+codescout box new <skill dir>/hygiene-box hygiene --title "Tracker hygiene sweeps"
 ```
 
-Before you run the commit lines it prints, edit `docs/boxes/hygiene/hygiene/readme.md`: replace the
-frontmatter keys `entry_kinds` and `statuses` and add `fields` as the block in
-`references/tracker-hygiene-log-template.md` (§ Box readme) shows. Without it the box refuses a `sweep`
-entry. Then run the commit lines, with the readme path in the `git add`.
+`<skill dir>` is the "Base directory for this skill" path that printed when the skill loaded. Run the two
+commit lines it prints. The template holds the readme (kinds `sweep` and `meta`, the field `next_sweep_due`)
+and the verb `check`.
+
+If `docs/trackers/tracker-hygiene-log.md` exists, read `references/migration.md` and move it into the box
+before the first sweep.
 
 ### Phase 2 — Inventory
 
@@ -482,7 +484,7 @@ Nothing is edited before its verdict.
 ## The box (per project)
 
 The box `hygiene` (`docs/boxes/hygiene/hygiene/`), made from this skill's
-`references/tracker-hygiene-log-template.md`. Holds `sweep` entries and `meta`
+`hygiene-box` template (entry templates: `references/tracker-hygiene-log-template.md`). Holds `sweep` entries and `meta`
 entries; the newest `sweep` entry carries the detector trust table. The
 companion's SessionStart hook reads the greatest `next_sweep_due` in the
 frontmatter of its entries (and the flat log's `next-sweep-due:` when no entry

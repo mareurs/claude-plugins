@@ -251,12 +251,12 @@ def _check_grep_for_concept(event: dict, session_log: list[dict]) -> str | None:
     """Detect grep used with a natural-language concept phrase.
 
     grep matches text literally (regex). When the pattern looks like
-    a concept description rather than a code fragment or regex, semantic_search
+    a concept description rather than a code fragment or regex, search_by_description
     will find semantically related code without requiring an exact text match.
 
     Decision table (from codescout manual):
       "A text fragment"        → grep  ✓
-      "The concept, not name"  → semantic_search  ← this heuristic fires here
+      "The concept, not name"  → search_by_description  ← this heuristic fires here
 
     A concept query is a keyword list or a question. Quoted prose and identifiers
     are text the agent already has, so they are left to grep (see the issue
@@ -298,6 +298,6 @@ def _check_grep_for_concept(event: dict, session_log: list[dict]) -> str | None:
 
     return (
         f'`grep("{pattern}")` matches text literally. '
-        f"For concept queries, `semantic_search` finds related code "
+        f"For concept queries, `search_by_description` finds related code "
         f"by meaning without requiring an exact text match."
     )

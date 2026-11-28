@@ -4,6 +4,6 @@ export type OpenIds = string[]
 
 declare module 'claude-code' {
   interface PluginState {
-    'codescout-display': { open: Shaped<OpenIds> }
+    'codescout-display': { open: Shaped<OpenIds>; finalReply: Shaped<string> }
   }
 }

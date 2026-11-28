@@ -146,10 +146,11 @@ no_retired_mechanics "$SKILL_DIR" && ok "no harness listing tool and no raw sock
 [ ! -e "$ROOT/session-bridge/skills/announcing-changes" ] \
   && ok "announcing-changes directory is gone (renamed)" || bad "renamed skill removed" "directory still exists"
 
-dangling=$(grep -rlE 'reaching-peer-sessions|announcing-changes' \
-  "$ROOT/CLAUDE.md" "$ROOT/codescout-companion/README.md" "$ROOT/session-bridge" \
-  "$ROOT/tests" "$ROOT/scripts" "$ROOT/.github" 2>/dev/null \
-  | grep -v '/tests/test-session-bridge-skill.sh$' | grep -v '/mcp-server/target/' || true)
+# A live file is one git does not ignore: `git grep --untracked` reads tracked and untracked files
+# and skips ignored ones (a probe's run logs, a build's target/).
+dangling=$(git -C "$ROOT" grep --untracked -lE 'reaching-peer-sessions|announcing-changes' \
+  -- CLAUDE.md codescout-companion/README.md session-bridge tests scripts .github 2>/dev/null \
+  | grep -vx 'tests/test-session-bridge-skill.sh' || true)
 [ -z "$dangling" ] && ok "no live file points at a retired skill name" \
   || bad "dangling reference" "$(printf '%s' "$dangling" | tr '\n' ' ')"
 

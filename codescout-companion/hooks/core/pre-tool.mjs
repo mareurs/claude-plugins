@@ -696,7 +696,7 @@ export async function preToolGuard(input, io, facts) {
     if (/^(grep|rg) /.test(cmd)) {
       hint = `  grep(pattern="PATTERN")              — indexed regex, structured results
   symbols(name="NAME")                  — locate symbol by name (much faster)
-  semantic_search(query="CONCEPT")       — find code by meaning, not just text`;
+  search_by_description(query="CONCEPT")       — find code by meaning, not just text`;
     } else if (/^cat .*\.(rs|ts|tsx|js|jsx|py|go|kt|kts|java|cs|rb|swift|cpp|c|h|hpp|sh|bash)/.test(cmd)) {
       const m = cmd.match(/[^ ]+\.(rs|ts|tsx|js|jsx|py|go|kt|kts|java|cs|rb|swift|cpp|c|h|hpp|sh|bash)/);
       const relSrc = rel(m ? m[0] : '');
@@ -749,7 +749,7 @@ codescout uses the index and returns structured, token-efficient results:
 
   grep(pattern="${pattern}")              — regex search, returns matching lines with optional context_lines
   symbols(name="${pattern}")             — locate symbol by name (faster than text search)
-  semantic_search(query="${pattern}")     — concept-level search when the name is unknown`);
+  search_by_description(query="${pattern}")     — concept-level search when the name is unknown`);
   }
 
   if (toolName === 'Glob') {

@@ -27,7 +27,7 @@ const EXEMPT = new Set(['wake-on-job-end.mjs'])
 // Real tool names, tried against every matcher besides the samples expanded from it.
 const REAL = [
   'Read', 'Grep', 'Glob', 'Bash', 'Edit', 'Write', 'Agent', 'Monitor', 'EnterWorktree',
-  ...['symbols', 'read_file', 'create_file', 'grep', 'semantic_search', 'edit_code', 'edit_file', 'tree', 'references',
+  ...['symbols', 'read_file', 'create_file', 'grep', 'semantic_search', 'search_by_description', 'edit_code', 'edit_file', 'tree', 'references',
     'call_graph', 'symbol_at', 'workspace', 'doc', 'memory', 'index', 'onboarding', 'librarian', 'run_command'].map(n => `mcp__codescout__${n}`),
   'mcp__other__workspace', 'mcp__other__symbols', 'mcp__other__librarian', 'mcp__other__zzz',
 ]

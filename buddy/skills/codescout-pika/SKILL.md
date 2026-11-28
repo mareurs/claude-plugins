@@ -1,6 +1,6 @@
 ---
 name: codescout-pika
-description: Auditing codescout tool-call usage — inefficient tool patterns, recurring frictions, hookify candidates
+description: Auditing codescout tool-call usage — inefficient tool patterns, recurring frictions, hookify candidates; also when docs/trackers/codescout-usage-frictions.md or codescout-usage-hookify.md exists and must move into the pika box
 inject_memory_topics: ["gotchas", "conventions"]
 ---
 
@@ -131,6 +131,8 @@ The Pika keeps what it finds in the box `pika` of the project. Two entry kinds:
 `<skill dir>` is the "Base directory for this skill" that printed when the skill loaded.
 
 Then run the `git add … && git commit …` line that it prints. The template holds the readme, the verb `hookify` and the verb `check`, with their tests. The readme of the box (`codescout box pika`) is the reference for statuses and the entry shape.
+
+If `docs/trackers/codescout-usage-frictions.md` or `docs/trackers/codescout-usage-hookify.md` exists, read `references/migration.md` and move it into the box before the first entry.
 
 **File a friction** (Phase 2b, when the user asked for a scan or an audit):
 

@@ -292,14 +292,14 @@ def test_back_to_back_writes_through_the_real_log_get_no_hint(tmp_path, monkeypa
 # ── _check_grep_for_concept ────────────────────────────────────────────────
 
 def test_grep_for_concept_detected():
-    """Multi-word all-alpha phrase should suggest semantic_search."""
+    """Multi-word all-alpha phrase should suggest search_by_description."""
     event = _make_event(
         tool_name="mcp__codescout__grep",
         tool_input={"pattern": "retry logic backoff"},
     )
     result = check(event, [])
     assert result is not None
-    assert "semantic_search" in result
+    assert "search_by_description" in result
 
 
 def test_grep_for_concept_two_words_detected():
@@ -309,7 +309,7 @@ def test_grep_for_concept_two_words_detected():
     )
     result = check(event, [])
     assert result is not None
-    assert "semantic_search" in result
+    assert "search_by_description" in result
 
 
 def test_grep_for_concept_regex_metachar_ok():
@@ -422,7 +422,7 @@ def test_grep_for_concept_genuine_concept_still_fires(pattern):
     )
     result = check(event, [])
     assert result is not None
-    assert "semantic_search" in result
+    assert "search_by_description" in result
 
 
 @pytest.mark.parametrize("pattern", [
@@ -470,7 +470,7 @@ CODESCOUT_TOOLS = frozenset({
     "approve_write", "call_graph", "create_file", "doc", "edit_code",
     "edit_file", "get_guide", "grep", "index", "librarian", "library",
     "memory", "onboarding", "read_file", "references", "run_command",
-    "semantic_search", "symbol_at", "symbols", "tree", "workspace",
+    "search_by_description", "symbol_at", "symbols", "tree", "workspace",
 })
 
 # One event per check, chosen so that check() returns that check's hint.

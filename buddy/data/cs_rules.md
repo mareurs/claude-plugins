@@ -54,7 +54,7 @@ These are non-negotiable. Any violation is a **blocking** verdict.
 - Piping output through grep/awk/sed instead of using buffer queries
 
 ### 4. Index Staleness
-- Calling `semantic_search` or `symbols(name=...)` after heavy file mutations
+- Calling `search_by_description` or `symbols(name=...)` after heavy file mutations
   without checking `index(action="status")` or running `index(action="build")`
 - Trusting search results when the index is known stale
 
@@ -81,7 +81,7 @@ These are non-negotiable. Any violation is a **blocking** verdict.
 | `tree(path)` | Directory listing |
 | `tree(path, glob=...)` | Find files by pattern |
 | `grep(pattern, path)` | Regex search across files |
-| `semantic_search(query)` | Concept-level search when name unknown |
+| `search_by_description(query)` | Concept-level search when name unknown |
 | `read_file(path)` | Read NON-source NON-markdown files (toml, json, env) |
 | `read_markdown(path)` | Read `.md` files (heading-aware, slice-able) |
 

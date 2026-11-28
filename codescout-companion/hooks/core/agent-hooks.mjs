@@ -133,8 +133,8 @@ function buildDirective(root, agentType) {
   // tool here would invite a write the dispatcher never asked for.
   const readOnly = READ_ONLY_AGENTS.has(agentType || '');
   const tools = readOnly
-    ? 'symbols/semantic_search/grep/read_file/tree'
-    : 'symbols/semantic_search/grep/read_file/edit_code';
+    ? 'symbols/search_by_description/grep/read_file/tree'
+    : 'symbols/search_by_description/grep/read_file/edit_code';
   const rule = readOnly
     ? ' READ-ONLY task: do not write or modify any file in that project.'
     : '';

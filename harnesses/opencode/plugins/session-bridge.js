@@ -45,7 +45,7 @@ const EXIT_GRACE_MS = 200;
 // edit_*, create_file, run_command, memory or artifact writes). Last match wins, as in the
 // built-in agents' lists, so the leading `* deny` is the default.
 const READ_TOOLS = ['read', 'grep', 'glob', 'list', 'skill'];
-const CS_READ = ['symbols', 'read_file', 'read_markdown', 'grep', 'tree', 'semantic_search', 'get_guide'];
+const CS_READ = ['symbols', 'read_file', 'read_markdown', 'grep', 'tree', 'semantic_search', 'search_by_description', 'get_guide'];
 export function readerPermissions() {
   return [
     { action: '*', resource: '*', effect: 'deny' },

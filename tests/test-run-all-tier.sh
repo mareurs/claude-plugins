@@ -10,6 +10,8 @@
 # HOW IT TESTS. Like test-run-all-effort-discovery.sh: it copies the REAL run-all.sh into a throwaway
 # tree and plants tiny suites at paths that match the tier patterns, so no real suite runs.
 set -uo pipefail
+# A plain run must be plain: release.sh exports CS_TEST_ALL=1, and it would reach every "plain" run below.
+unset CS_TEST_ALL
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PASS=0

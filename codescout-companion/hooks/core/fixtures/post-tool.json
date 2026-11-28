@@ -678,7 +678,7 @@
      "outputs": [
       {
        "hook": "worktree-activate",
-       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"WORKTREE DETECTED: codescout must switch to the worktree.\\nCall workspace(action=\\\"activate\\\", path=\\\"{ROOT}/wt1\\\") NOW as your next action.\\nMCP write tools (edit_code, edit_file, create_file) are BLOCKED\\nuntil workspace is called — they would otherwise silently write to the wrong repo.\\nAfter workspace() succeeds, call index(action=\\\"build\\\") in the worktree to build\\nits per-worktree delta index — only files that differ from main get embedded.\\nSkip it and semantic_search returns a not-yet-indexed hint instead of results.\"}}"
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"WORKTREE DETECTED: codescout must switch to the worktree.\\nCall workspace(action=\\\"activate\\\", path=\\\"{ROOT}/wt1\\\") NOW as your next action.\\nMCP write tools (edit_code, edit_file, create_file) are BLOCKED\\nuntil workspace is called — they would otherwise silently write to the wrong repo.\\nAfter workspace() succeeds, call index(action=\\\"build\\\") in the worktree to build\\nits per-worktree delta index — only files that differ from main get embedded.\\nSkip it and search_by_description returns a not-yet-indexed hint instead of results.\"}}"
       }
      ],
      "files": {
@@ -704,7 +704,7 @@
      "outputs": [
       {
        "hook": "worktree-activate",
-       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"WORKTREE DETECTED: codescout must switch to the worktree.\\nCall workspace(action=\\\"activate\\\", path=\\\"{ROOT}/wt2\\\") NOW as your next action.\\nMCP write tools (edit_code, edit_file, create_file) are BLOCKED\\nuntil workspace is called — they would otherwise silently write to the wrong repo.\\nAfter workspace() succeeds, call index(action=\\\"build\\\") in the worktree to build\\nits per-worktree delta index — only files that differ from main get embedded.\\nSkip it and semantic_search returns a not-yet-indexed hint instead of results.\"}}"
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"WORKTREE DETECTED: codescout must switch to the worktree.\\nCall workspace(action=\\\"activate\\\", path=\\\"{ROOT}/wt2\\\") NOW as your next action.\\nMCP write tools (edit_code, edit_file, create_file) are BLOCKED\\nuntil workspace is called — they would otherwise silently write to the wrong repo.\\nAfter workspace() succeeds, call index(action=\\\"build\\\") in the worktree to build\\nits per-worktree delta index — only files that differ from main get embedded.\\nSkip it and search_by_description returns a not-yet-indexed hint instead of results.\"}}"
       }
      ],
      "files": {
@@ -728,7 +728,7 @@
      "outputs": [
       {
        "hook": "worktree-activate",
-       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"WORKTREE DETECTED: codescout must switch to the worktree.\\nCall workspace(action=\\\"activate\\\", path=\\\"{ROOT}/wt1\\\") NOW as your next action.\\nMCP write tools (edit_code, edit_file, create_file) are BLOCKED\\nuntil workspace is called — they would otherwise silently write to the wrong repo.\\nAfter workspace() succeeds, call index(action=\\\"build\\\") in the worktree to build\\nits per-worktree delta index — only files that differ from main get embedded.\\nSkip it and semantic_search returns a not-yet-indexed hint instead of results.\"}}"
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"WORKTREE DETECTED: codescout must switch to the worktree.\\nCall workspace(action=\\\"activate\\\", path=\\\"{ROOT}/wt1\\\") NOW as your next action.\\nMCP write tools (edit_code, edit_file, create_file) are BLOCKED\\nuntil workspace is called — they would otherwise silently write to the wrong repo.\\nAfter workspace() succeeds, call index(action=\\\"build\\\") in the worktree to build\\nits per-worktree delta index — only files that differ from main get embedded.\\nSkip it and search_by_description returns a not-yet-indexed hint instead of results.\"}}"
       }
      ],
      "files": {}
@@ -749,7 +749,7 @@
      "outputs": [
       {
        "hook": "worktree-activate",
-       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"WORKTREE DETECTED: codescout must switch to the worktree.\\nCall workspace(action=\\\"activate\\\", path=\\\"{ROOT}/wt1\\\") NOW as your next action.\\nMCP write tools (edit_code, edit_file, create_file) are BLOCKED\\nuntil workspace is called — they would otherwise silently write to the wrong repo.\\nAfter workspace() succeeds, call index(action=\\\"build\\\") in the worktree to build\\nits per-worktree delta index — only files that differ from main get embedded.\\nSkip it and semantic_search returns a not-yet-indexed hint instead of results.\"}}"
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"WORKTREE DETECTED: codescout must switch to the worktree.\\nCall workspace(action=\\\"activate\\\", path=\\\"{ROOT}/wt1\\\") NOW as your next action.\\nMCP write tools (edit_code, edit_file, create_file) are BLOCKED\\nuntil workspace is called — they would otherwise silently write to the wrong repo.\\nAfter workspace() succeeds, call index(action=\\\"build\\\") in the worktree to build\\nits per-worktree delta index — only files that differ from main get embedded.\\nSkip it and search_by_description returns a not-yet-indexed hint instead of results.\"}}"
       }
      ],
      "files": {}
@@ -856,7 +856,7 @@
      "outputs": [
       {
        "hook": "worktree-activate",
-       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"WORKTREE DETECTED: codescout must switch to the worktree.\\nCall workspace(action=\\\"activate\\\", path=\\\"{ROOT}/wt2\\\") NOW as your next action.\\nMCP write tools (edit_code, edit_file, create_file) are BLOCKED\\nuntil workspace is called — they would otherwise silently write to the wrong repo.\\nAfter workspace() succeeds, call index(action=\\\"build\\\") in the worktree to build\\nits per-worktree delta index — only files that differ from main get embedded.\\nSkip it and semantic_search returns a not-yet-indexed hint instead of results.\"}}"
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"WORKTREE DETECTED: codescout must switch to the worktree.\\nCall workspace(action=\\\"activate\\\", path=\\\"{ROOT}/wt2\\\") NOW as your next action.\\nMCP write tools (edit_code, edit_file, create_file) are BLOCKED\\nuntil workspace is called — they would otherwise silently write to the wrong repo.\\nAfter workspace() succeeds, call index(action=\\\"build\\\") in the worktree to build\\nits per-worktree delta index — only files that differ from main get embedded.\\nSkip it and search_by_description returns a not-yet-indexed hint instead of results.\"}}"
       }
      ],
      "files": {
@@ -880,7 +880,7 @@
      "outputs": [
       {
        "hook": "worktree-activate",
-       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"WORKTREE DETECTED: codescout must switch to the worktree.\\nCall workspace(action=\\\"activate\\\", path=\\\"{ROOT}/wt2\\\") NOW as your next action.\\nMCP write tools (edit_code, edit_file, create_file) are BLOCKED\\nuntil workspace is called — they would otherwise silently write to the wrong repo.\\nAfter workspace() succeeds, call index(action=\\\"build\\\") in the worktree to build\\nits per-worktree delta index — only files that differ from main get embedded.\\nSkip it and semantic_search returns a not-yet-indexed hint instead of results.\"}}"
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"WORKTREE DETECTED: codescout must switch to the worktree.\\nCall workspace(action=\\\"activate\\\", path=\\\"{ROOT}/wt2\\\") NOW as your next action.\\nMCP write tools (edit_code, edit_file, create_file) are BLOCKED\\nuntil workspace is called — they would otherwise silently write to the wrong repo.\\nAfter workspace() succeeds, call index(action=\\\"build\\\") in the worktree to build\\nits per-worktree delta index — only files that differ from main get embedded.\\nSkip it and search_by_description returns a not-yet-indexed hint instead of results.\"}}"
       }
      ],
      "files": {
@@ -900,7 +900,7 @@
      "outputs": [
       {
        "hook": "worktree-activate",
-       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"WORKTREE DETECTED: codescout must switch to the worktree.\\nCall workspace(action=\\\"activate\\\", path=\\\"{ROOT}/wt2\\\") NOW as your next action.\\nMCP write tools (edit_code, edit_file, create_file) are BLOCKED\\nuntil workspace is called — they would otherwise silently write to the wrong repo.\\nAfter workspace() succeeds, call index(action=\\\"build\\\") in the worktree to build\\nits per-worktree delta index — only files that differ from main get embedded.\\nSkip it and semantic_search returns a not-yet-indexed hint instead of results.\"}}"
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"WORKTREE DETECTED: codescout must switch to the worktree.\\nCall workspace(action=\\\"activate\\\", path=\\\"{ROOT}/wt2\\\") NOW as your next action.\\nMCP write tools (edit_code, edit_file, create_file) are BLOCKED\\nuntil workspace is called — they would otherwise silently write to the wrong repo.\\nAfter workspace() succeeds, call index(action=\\\"build\\\") in the worktree to build\\nits per-worktree delta index — only files that differ from main get embedded.\\nSkip it and search_by_description returns a not-yet-indexed hint instead of results.\"}}"
       }
      ],
      "files": {
@@ -967,7 +967,7 @@
      "outputs": [
       {
        "hook": "worktree-activate",
-       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"WORKTREE DETECTED: codescout must switch to the worktree.\\nCall workspace(action=\\\"activate\\\", path=\\\"{ROOT}/wt1\\\") NOW as your next action.\\nMCP write tools (edit_code, edit_file, create_file) are BLOCKED\\nuntil workspace is called — they would otherwise silently write to the wrong repo.\\nAfter workspace() succeeds, call index(action=\\\"build\\\") in the worktree to build\\nits per-worktree delta index — only files that differ from main get embedded.\\nSkip it and semantic_search returns a not-yet-indexed hint instead of results.\"}}"
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"WORKTREE DETECTED: codescout must switch to the worktree.\\nCall workspace(action=\\\"activate\\\", path=\\\"{ROOT}/wt1\\\") NOW as your next action.\\nMCP write tools (edit_code, edit_file, create_file) are BLOCKED\\nuntil workspace is called — they would otherwise silently write to the wrong repo.\\nAfter workspace() succeeds, call index(action=\\\"build\\\") in the worktree to build\\nits per-worktree delta index — only files that differ from main get embedded.\\nSkip it and search_by_description returns a not-yet-indexed hint instead of results.\"}}"
       }
      ],
      "files": {
@@ -1120,7 +1120,7 @@
      "outputs": [
       {
        "hook": "worktree-activate",
-       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"WORKTREE DETECTED: codescout must switch to the worktree.\\nCall workspace(action=\\\"activate\\\", path=\\\"{ROOT}/wt1\\\") NOW as your next action.\\nMCP write tools (edit_code, edit_file, create_file) are BLOCKED\\nuntil workspace is called — they would otherwise silently write to the wrong repo.\\nAfter workspace() succeeds, call index(action=\\\"build\\\") in the worktree to build\\nits per-worktree delta index — only files that differ from main get embedded.\\nSkip it and semantic_search returns a not-yet-indexed hint instead of results.\"}}"
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"WORKTREE DETECTED: codescout must switch to the worktree.\\nCall workspace(action=\\\"activate\\\", path=\\\"{ROOT}/wt1\\\") NOW as your next action.\\nMCP write tools (edit_code, edit_file, create_file) are BLOCKED\\nuntil workspace is called — they would otherwise silently write to the wrong repo.\\nAfter workspace() succeeds, call index(action=\\\"build\\\") in the worktree to build\\nits per-worktree delta index — only files that differ from main get embedded.\\nSkip it and search_by_description returns a not-yet-indexed hint instead of results.\"}}"
       }
      ],
      "files": {
@@ -2707,7 +2707,7 @@
      "outputs": [
       {
        "hook": "worktree-activate",
-       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"WORKTREE DETECTED: codescout must switch to the worktree.\\nCall workspace(action=\\\"activate\\\", path=\\\"{ROOT}/wt2\\\") NOW as your next action.\\nMCP write tools (edit_code, edit_file, create_file) are BLOCKED\\nuntil workspace is called — they would otherwise silently write to the wrong repo.\\nAfter workspace() succeeds, call index(action=\\\"build\\\") in the worktree to build\\nits per-worktree delta index — only files that differ from main get embedded.\\nSkip it and semantic_search returns a not-yet-indexed hint instead of results.\"}}"
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"WORKTREE DETECTED: codescout must switch to the worktree.\\nCall workspace(action=\\\"activate\\\", path=\\\"{ROOT}/wt2\\\") NOW as your next action.\\nMCP write tools (edit_code, edit_file, create_file) are BLOCKED\\nuntil workspace is called — they would otherwise silently write to the wrong repo.\\nAfter workspace() succeeds, call index(action=\\\"build\\\") in the worktree to build\\nits per-worktree delta index — only files that differ from main get embedded.\\nSkip it and search_by_description returns a not-yet-indexed hint instead of results.\"}}"
       }
      ],
      "files": {
@@ -2757,7 +2757,7 @@
      "outputs": [
       {
        "hook": "worktree-activate",
-       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"WORKTREE DETECTED: codescout must switch to the worktree.\\nCall workspace(action=\\\"activate\\\", path=\\\"{ROOT}/wt1\\\") NOW as your next action.\\nMCP write tools (edit_code, edit_file, create_file) are BLOCKED\\nuntil workspace is called — they would otherwise silently write to the wrong repo.\\nAfter workspace() succeeds, call index(action=\\\"build\\\") in the worktree to build\\nits per-worktree delta index — only files that differ from main get embedded.\\nSkip it and semantic_search returns a not-yet-indexed hint instead of results.\"}}"
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"WORKTREE DETECTED: codescout must switch to the worktree.\\nCall workspace(action=\\\"activate\\\", path=\\\"{ROOT}/wt1\\\") NOW as your next action.\\nMCP write tools (edit_code, edit_file, create_file) are BLOCKED\\nuntil workspace is called — they would otherwise silently write to the wrong repo.\\nAfter workspace() succeeds, call index(action=\\\"build\\\") in the worktree to build\\nits per-worktree delta index — only files that differ from main get embedded.\\nSkip it and search_by_description returns a not-yet-indexed hint instead of results.\"}}"
       }
      ],
      "files": {

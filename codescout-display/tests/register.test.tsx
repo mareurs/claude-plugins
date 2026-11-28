@@ -28,6 +28,124 @@ const rows = (n: number) => Array.from({ length: n }, (_, i) => `l${i + 1}`).joi
 const mount = ($: any, over: Record<string, unknown> = {}, surface = 'terminal') =>
   $.ui.mount({ ...USE, surface, props: { ...props, ...over } })
 
+test('a card links web URLs, local PDFs and source references', async $ => {
+  const ui = await mount($, {
+    input: { workspace: '/tmp/project' },
+    output: text([
+      'See https://example.com/paper.pdf?download=1.',
+      'PDF: `/tmp/annual report #1.pdf`',
+      'Source: src/view.ts:42',
+      'Unresolved entry: [[example-record]]',
+    ].join('\n')),
+  })
+
+  const links = await ui.findAll({ type: 'Link' })
+  expect(links.map(link => link.props.href)).toEqual(['https://example.com/paper.pdf?download=1'])
+  const fileLinks = await ui.findAll({ type: 'Markdown' })
+  expect(fileLinks.flatMap(link => link.props.pressableLinks)).toEqual([
+    'file:///tmp/annual%20report%20%231.pdf',
+    'file:///tmp/project/src/view.ts',
+  ])
+  await ui.unmount()
+})
+
+test('a box match links its entry title to the returned path', async $ => {
+  const ui = await mount($, {
+    tool: 'mcp__codescout__run_command',
+    input: { command: 'codescout box --json bugs find toolbar', workspace: '/tmp/project' },
+    output: text(JSON.stringify({
+      exit_code: 0,
+      stdout: JSON.stringify({
+        hits: [{ key: 'toolbar', title: 'Toolbar sizing', status: 'open', path: 'docs/boxes/bugs/toolbar.md' }],
+      }),
+    })),
+  })
+
+  const links = await ui.findAll({ type: 'Markdown' })
+  expect(links.flatMap(link => link.props.pressableLinks)).toEqual(['file:///tmp/project/docs/boxes/bugs/toolbar.md'])
+  await ui.unmount()
+})
+
+test('a box hot view links an entry in the displayed collection', async $ => {
+  const ui = await mount($, {
+    tool: 'mcp__codescout__run_command',
+    input: { command: 'codescout box bugs', workspace: '/tmp/project' },
+    output: text(JSON.stringify({
+      exit_code: 0,
+      stdout: 'hot view: bugs (docs/boxes/bugs/bugs): 1 of 1 hot\n- [[toolbar]] Toolbar sizing: open',
+    })),
+  })
+
+  const links = await ui.findAll({ type: 'Markdown' })
+  expect(links.flatMap(link => link.props.pressableLinks)).toEqual(['file:///tmp/project/docs/boxes/bugs/bugs/toolbar.md'])
+  await ui.unmount()
+})
+
+test('clicking a local document opens its resolved path with the system viewer', async ($, on) => {
+  on('session.info', () => ({ value: { platform: 'linux' } }))
+  const checked: string[] = []
+  on('fs.stat', (_, e) => {
+    checked.push(e.path)
+    return { value: { kind: 'file', size: 5, mtimeMs: 0, isLink: true, realPath: '/srv/docs/actual report.pdf' } }
+  })
+  const commands: string[][] = []
+  on('process.run', (_, e) => {
+    commands.push([...e.argv])
+    return { value: { exitCode: 0, stdout: '', stderr: '' } }
+  })
+
+  const href = 'file:///srv/docs/Annual%20report.pdf'
+  const ui = await mount($, {
+    input: { workspace: '/tmp/project' },
+    output: text('PDF: `/srv/docs/Annual report.pdf`'),
+  })
+
+  const link = (await ui.findAll({ type: 'Markdown' })).find(node => node.props.pressableLinks?.includes(href))
+  expect(link?.key).toBeDefined()
+  expect(commands).toEqual([])
+  await ui.press({ key: link!.key!, link: { href } })
+  expect(checked).toEqual(['/srv/docs/Annual report.pdf'])
+  expect(commands).toEqual([['xdg-open', '/srv/docs/actual report.pdf']])
+  await ui.unmount()
+})
+
+test('a Markdown card resolves a document link relative to the displayed file', async $ => {
+  const ui = await mount($, {
+    tool: 'mcp__codescout__read_file',
+    input: { path: 'docs/start.md', workspace: '/tmp/project' },
+    output: text('1 line\n\n[Settings](../config/settings.json)'),
+  })
+
+  const document = await ui.find({ key: 'document-links' })
+  expect(document?.props.pressableLinks).toEqual(['file:///tmp/project/config/settings.json'])
+  await ui.unmount()
+})
+
+test('only the latest completed assistant reply draws a card with local links', async ($, on) => {
+  const reply = 'Open [the manual](docs/manual.pdf).'
+  let latest = { uuid: 'answer-1', role: 'assistant', text: reply, toolUses: [] }
+  on('session.cwd', () => ({ value: '/tmp/project' }))
+  on('session.messages', () => ({ value: [latest] }))
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+
+  const props = { text: reply, isFirstOfReply: true }
+  const assistant = { ...USE, component: 'AssistantMessage' as const, surface: 'terminal' as const, props }
+  const previous = await $.ui.mount({ ...assistant, requestId: 'earlier' })
+  const current = await $.ui.mount({ ...assistant, requestId: 'answer-1' })
+  expect(await current.keepsBeneath()).toBe(true)
+
+  await $.turn.complete({ turnId: 'turn-1', reason: 'answer', answer: reply, durationMs: 1, isAborted: false })
+
+  expect(await previous.keepsBeneath()).toBe(true)
+  expect((await current.find({ key: 'document-links' }))?.props.pressableLinks).toEqual(['file:///tmp/project/docs/manual.pdf'])
+
+  latest = { ...latest, uuid: 'answer-2' }
+  await $.turn.complete({ turnId: 'turn-2', reason: 'answer', answer: reply, durationMs: 1, isAborted: false })
+  expect(await current.keepsBeneath()).toBe(true)
+  await previous.unmount()
+  await current.unmount()
+})
+
 const PASS: Array<[string, Record<string, unknown>, string?]> = [
   ['a desktop surface', {}, 'desktop'],
   ['a non-codescout tool', { tool: 'Bash' }],

@@ -34,7 +34,7 @@ const evalFacts = async (facts) => (typeof facts === 'function' ? facts() : fact
 
 // The tool names whose answer counts as proof of life (the matcher of the hook entry, as a test).
 // Any MCP server that exposes one of them counts; the entry's matcher in hooks.json must cover this list.
-export const LIVENESS_TOOL = /^mcp__.*__(symbols|run_command|read_file|create_file|grep|semantic_search|edit_code|edit_file|tree|references|call_graph|symbol_at|workspace|doc|memory|index|onboarding|librarian)$/;
+export const LIVENESS_TOOL = /^mcp__.*__(symbols|run_command|read_file|create_file|grep|semantic_search|search_by_description|edit_code|edit_file|tree|references|call_graph|symbol_at|workspace|doc|memory|index|onboarding|librarian)$/;
 
 /**
  * Proof of life for the codescout tool surface: clear pre-tool-guard's redirect circuit breaker
@@ -272,7 +272,7 @@ MCP write tools (edit_code, edit_file, create_file) are BLOCKED
 until workspace is called — they would otherwise silently write to the wrong repo.
 After workspace() succeeds, call index(action="build") in the worktree to build
 its per-worktree delta index — only files that differ from main get embedded.
-Skip it and semantic_search returns a not-yet-indexed hint instead of results.`;
+Skip it and search_by_description returns a not-yet-indexed hint instead of results.`;
 
   // --- Symlink .codescout/ into the worktree (best-effort) ---
   // This does NOT link `.codescout/embeddings` into the worktree: the link was dead under the Qdrant
