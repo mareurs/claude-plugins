@@ -173,3 +173,34 @@ Ran: `scripts/mod-probe` and `scripts/mod-probe-b` (one `tool.call` hook) loaded
 - The `tool.call` event is a main-loop event under this account's policy as measured in 0.1: `classic.*` and `prompt.compose` stay bypassed.
 
 Command: `bash scripts/mod-probe/run.sh` (`PROBE_DIRS="b a"` swaps the order). Raw output: `scripts/mod-probe/run/` (not committed).
+
+### Hot-path processes
+
+Task 6 (`codescout-companion/hooks/core/hot-path.test.mjs`). Each payload ran through `editGuards`, `preToolGuard`, `agentHooks` and `postTool` over a counting `Io` (every `io.run` call counted, argv recorded); the test pins the exact counts. The VDI cost is the sum over the processes: `git` 401 ms (the probe's `git status`), the codescout binary 201 ms (the empty-shell floor, an estimate).
+
+| Payload | Tool | Processes started (measured) | The process (argv[0..1]) | VDI cost (estimate) |
+|---|---|---|---|---|
+| Edit of a source file, repo without a constitution | Edit | 1 | `git status` (dirty check) | 401 ms |
+| Edit of a source file, repo with a constitution | Edit | 2 | `codescout constitution-check`, `git status` | 602 ms |
+| Edit of a source file outside any repository | Edit | 1 | `git status` (fails, warns nothing) | 401 ms |
+| Write in a linked worktree | Write | 1 | `git status` | 401 ms |
+| edit_file in a linked worktree before `workspace()` (denied), subagent | `mcp__codescout__edit_file` | 1 | `git status` (runs beside the deny) | 401 ms |
+| Read of a source file (denied) | Read | 0 | none | 0 |
+| Read of an exempt path (image) | Read | 0 | none | 0 |
+| `ls` | Bash | 0 | none | 0 |
+| `git worktree add x`, repo with one or with two worktrees | Bash | 0 | none (not a guarded verb) | 0 |
+| `git commit -m x`, repo with one worktree | Bash | 1 | `git -C` (`worktree list --porcelain`) | 401 ms |
+| `git commit -m x`, repo with two worktrees | Bash | 2 | `git -C` (`worktree list --porcelain`, then `worktree list`) | 802 ms |
+| Agent dispatch | Agent | 0 | none | 0 |
+| codescout `read_file` (PostToolUse) | `mcp__codescout__read_file` | 0 | none | 0 |
+| `EnterWorktree`, response names the worktree | EnterWorktree | 0 | none (the `.codescout` link is `io.symlink`) | 0 |
+| `EnterWorktree`, response names none | EnterWorktree | 1 | `git -C` (`worktree list --porcelain`) | 401 ms |
+
+Measured on Linux with a counting Io; VDI costs are the probe's medians, not re-measured per payload.
+
+Findings for the operator (they differ from the plan's expectation):
+
+- **The dirty check's `git status` is a process on every first edit of a path.** Each Edit/Write in a git repo costs about 0.4 s on the VDI; options: accept, cache per path-and-session, or ask the mod API for a process-free status. (From the code: it speaks once per path and session, so a repeat edit of the same path starts none; the test measures first edits only.)
+- **A repo-less path also starts it.** The plan expected none; `dirtyCheckContext` runs `git status` whenever the path is new to the session, and the process fails and warns nothing.
+- **`git worktree add` starts no process.** The plan expected 1 to 2. The worktree guard fires on `git commit|push|reset --hard|rebase|merge|checkout -b`; those start 1 process (one worktree) or 2 (two or more).
+- **`EnterWorktree` starts 0 when the response names the worktree** (1 otherwise); the plan expected 1 to 2.
