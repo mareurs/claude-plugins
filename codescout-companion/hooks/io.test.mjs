@@ -1,0 +1,157 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync, lstatSync, realpathSync } from 'node:fs';
+import { join as pjoin } from 'node:path';
+import { tmpdir } from 'node:os';
+import { nodeIo } from './io-node.mjs';
+import { modIo } from './io-mod.mjs';
+import { join, dirname, basename, isAbsolute, relative, normalize } from './core/io.mjs';
+
+const roots = [];
+const mkRoot = () => { const r = mkdtempSync(pjoin(tmpdir(), 'io-test-')); roots.push(r); return r; };
+process.on('exit', () => { for (const r of roots) rmSync(r, { recursive: true, force: true }); });
+
+const ABC = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
+
+// A fake mod `$`, backed by real files; it exposes only the members io-mod uses.
+function fakeDollar(root, envMap = {}, platform = 'linux') {
+  return {
+    env: { get: async (n) => envMap[n] },
+    session: { info: async () => ({ platform }) },
+    plugin: { root },
+    fs: {
+      read: async (p) => readFileSync(p, 'utf8'),
+      write: async (p, t) => { mkdirSync(pjoin(p, '..'), { recursive: true }); writeFileSync(p, t); },
+      exists: async (p) => existsSync(p),
+      stat: async (p, o) => {
+        const { statSync } = await import('node:fs');
+        const s = statSync(p);
+        const r = { kind: s.isFile() ? 'file' : s.isDirectory() ? 'dir' : 'other', size: s.size, mtimeMs: s.mtimeMs, isLink: false };
+        if (o && o.resolve) r.realPath = realpathSync(p);
+        return r;
+      },
+      list: async (p) => {
+        const { readdirSync } = await import('node:fs');
+        return readdirSync(p).map((name) => ({ name, kind: 'file', size: 0, mtimeMs: 0 }));
+      },
+      ancestors: async () => { throw new Error('io-mod must not rely on $.fs.ancestors for non-md names'); },
+    },
+    process: {
+      run: async (argv, init = {}) => {
+        const { spawnSync } = await import('node:child_process');
+        const r = spawnSync(argv[0], argv.slice(1), { cwd: init.cwd, encoding: 'utf8' });
+        if (r.error) throw r.error;
+        return { exitCode: r.status ?? 1, stdout: r.stdout, stderr: r.stderr, isStdoutTruncated: false, isStderrTruncated: false };
+      },
+    },
+  };
+}
+
+test('path helpers accept both separators and keep the input one', () => {
+  assert.equal(join('C:\\a', 'b'), 'C:\\a\\b');
+  assert.equal(join('/a', 'b'), '/a/b');
+  assert.equal(join('/a/', '/b', '../c'), '/a/c');
+  assert.equal(dirname('C:\\a\\b'), 'C:\\a');
+  assert.equal(dirname('C:\\a'), 'C:\\');
+  assert.equal(dirname('/a/b'), '/a');
+  assert.equal(dirname('/a'), '/');
+  assert.equal(dirname('a'), '.');
+  assert.equal(basename('C:\\a\\b.txt'), 'b.txt');
+  assert.equal(basename('/a/b/'), 'b');
+  assert.equal(isAbsolute('C:\\x'), true);
+  assert.equal(isAbsolute('/x'), true);
+  assert.equal(isAbsolute('x/y'), false);
+  assert.equal(relative('/a/b', '/a/c/d'), '../c/d');
+  assert.equal(relative('C:\\a\\b', 'C:\\a\\b\\c'), 'c');
+  assert.equal(normalize('C:\\a\\.\\b\\..\\c'), 'C:\\a\\c');
+  assert.equal(normalize('/a//b/../c'), '/a/c');
+});
+
+for (const [label, make] of [
+  ['nodeIo', async () => nodeIo()],
+  ['modIo', async (root) => modIo(fakeDollar(root, { HOME: '/h', PATH: '/p' }))],
+]) {
+  test(`${label}: read, write, stat, list, remove`, async () => {
+    const root = mkRoot();
+    const io = await make(root);
+    assert.equal(await io.read(pjoin(root, 'missing')), null);
+    await io.write(pjoin(root, 'a', 'b', 'f.txt'), 'hi');
+    assert.equal(await io.read(pjoin(root, 'a', 'b', 'f.txt')), 'hi');
+    assert.equal(await io.exists(pjoin(root, 'a', 'b')), true);
+    assert.equal((await io.stat(pjoin(root, 'a', 'b'))).kind, 'dir');
+    const st = await io.stat(pjoin(root, 'a', 'b', 'f.txt'));
+    assert.equal(st.kind, 'file');
+    assert.equal(st.size, 2);
+    assert.equal(await io.stat(pjoin(root, 'nope')), null);
+    assert.deepEqual(await io.list(pjoin(root, 'a', 'b')), ['f.txt']);
+    assert.deepEqual(await io.list(pjoin(root, 'nope')), []);
+    assert.equal(await io.realpath(pjoin(root, 'a', '..', 'a')), realpathSync(pjoin(root, 'a')));
+    await io.remove(pjoin(root, 'a'));
+    assert.equal(existsSync(pjoin(root, 'a')), false);
+  });
+
+  test(`${label}: ancestor finds the nearest .git dir or file`, async () => {
+    const root = mkRoot();
+    const io = await make(root);
+    mkdirSync(pjoin(root, 'repo', '.git'), { recursive: true });
+    mkdirSync(pjoin(root, 'repo', 'x', 'y', 'z'), { recursive: true });
+    const hit = await io.ancestor('.git', pjoin(root, 'repo', 'x', 'y', 'z'));
+    assert.deepEqual(hit, { dir: pjoin(root, 'repo'), content: null });
+    mkdirSync(pjoin(root, 'wt', 'sub'), { recursive: true });
+    writeFileSync(pjoin(root, 'wt', '.git'), 'gitdir: /elsewhere\n');
+    const hit2 = await io.ancestor('.git', pjoin(root, 'wt', 'sub'));
+    assert.deepEqual(hit2, { dir: pjoin(root, 'wt'), content: 'gitdir: /elsewhere\n' });
+    assert.equal(await io.ancestor('no-such-entry-xyz', pjoin(root, 'wt', 'sub')), null);
+  });
+
+  test(`${label}: run, sha256, symlink`, async () => {
+    const root = mkRoot();
+    const io = await make(root);
+    const r = await io.run(['node', '-e', 'process.stdout.write("x")']);
+    assert.equal(r.exitCode, 0);
+    assert.equal(r.stdout, 'x');
+    const bad = await io.run(['node', '-e', 'process.exit(3)']);
+    assert.equal(bad.exitCode, 3);
+    assert.equal(await io.run(['no-such-binary-xyz']), null);
+    assert.equal(await io.sha256('abc'), ABC);
+    mkdirSync(pjoin(root, 'target'));
+    await io.symlink(pjoin(root, 'target'), pjoin(root, 'link'));
+    assert.equal(lstatSync(pjoin(root, 'link')).isSymbolicLink(), true);
+    assert.equal(typeof io.tmp, 'string');
+    assert.ok(io.tmp.length > 0);
+    assert.ok(['linux', 'darwin', 'win32'].includes(io.platform));
+  });
+}
+
+test('nodeIo: env and home come from the process', async () => {
+  const io = nodeIo();
+  process.env.IO_TEST_VAR = 'v';
+  assert.equal(io.env('IO_TEST_VAR'), 'v');
+  assert.equal(io.env('IO_TEST_UNSET_XYZ'), undefined);
+  delete process.env.IO_TEST_VAR;
+  assert.ok(io.home.length > 0);
+});
+
+test('modIo: env answers from a snapshot read once; platform and tmp map', async () => {
+  const root = mkRoot();
+  const calls = [];
+  const d = fakeDollar(root, { HOME: '/home/u', CLAUDE_CONFIG_DIR: '/cfg' }, 'windows');
+  const get = d.env.get;
+  d.env.get = async (n) => { calls.push(n); return get(n); };
+  const io = await modIo(d);
+  const seen = calls.length;
+  assert.equal(io.env('HOME'), '/home/u');
+  assert.equal(io.env('CLAUDE_CONFIG_DIR'), '/cfg');
+  assert.equal(io.env('NOT_LISTED'), undefined);
+  assert.equal(calls.length, seen, 'no further $.env.get after the snapshot');
+  for (const n of ['HOME', 'USERPROFILE', 'CLAUDE_CONFIG_DIR', 'CS_COMPANION_HOST_ARMED', 'TMPDIR', 'TEMP', 'PATH']) {
+    assert.ok(calls.includes(n), `snapshot reads ${n}`);
+  }
+  assert.equal(io.home, '/home/u');
+  assert.equal(io.platform, 'win32');
+  assert.equal(io.tmp, `${root}/.tmp`);
+  assert.equal((await modIo(fakeDollar(root, {}, 'macos'))).platform, 'darwin');
+  assert.equal((await modIo(fakeDollar(root, {}, 'wsl'))).platform, 'linux');
+  await io.write(`${io.tmp}/x.txt`, 'ok');
+  assert.equal(readFileSync(pjoin(root, '.tmp', 'x.txt'), 'utf8'), 'ok');
+});

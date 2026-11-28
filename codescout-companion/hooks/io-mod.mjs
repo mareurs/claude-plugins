@@ -1,0 +1,97 @@
+// Io port for a Claude Code mod, over the mod's `$` interface. Contract: core/io.mjs.
+// No Node module import, no dynamic import, no CommonJS require: a mod cannot load
+// them (tests/test-core-purity.sh asserts it).
+import { join, dirname } from './core/io.mjs';
+
+/**
+ * @param {any} $ the mod's interface
+ * @returns {Promise<object>} an Io, see core/io.mjs
+ */
+export async function modIo($) {
+  // `$.env.get` takes string LITERALS only, so every name a core reads is spelled
+  // out here, read once. A later task that reads a new variable adds its literal
+  // call to this snapshot; an unlisted name answers undefined.
+  const snapshot = {
+    HOME: await $.env.get('HOME'),
+    USERPROFILE: await $.env.get('USERPROFILE'),
+    CLAUDE_CONFIG_DIR: await $.env.get('CLAUDE_CONFIG_DIR'),
+    CS_COMPANION_HOST_ARMED: await $.env.get('CS_COMPANION_HOST_ARMED'),
+    TMPDIR: await $.env.get('TMPDIR'),
+    TEMP: await $.env.get('TEMP'),
+    PATH: await $.env.get('PATH'),
+  };
+  const raw = (await $.session.info()).platform;
+  const platform = raw === 'windows' ? 'win32' : raw === 'macos' ? 'darwin' : 'linux';
+  // `$.fs.write` creates parent directories and is not confined to the plugin root.
+  const tmp = `${$.plugin.root}/.tmp`;
+
+  const stat = async (p) => {
+    try {
+      const s = await $.fs.stat(p);
+      return { kind: s.kind, mtimeMs: s.mtimeMs, size: s.size };
+    } catch { return null; }
+  };
+  const exists = async (p) => {
+    try { return await $.fs.exists(p); } catch { return false; }
+  };
+  const read = async (p) => {
+    try { return await $.fs.read(p); } catch { return null; }
+  };
+  const run = async (argv, opts) => {
+    try {
+      const r = await $.process.run(argv, opts);
+      return { exitCode: r.exitCode, stdout: r.stdout, stderr: r.stderr };
+    } catch { return null; }
+  };
+
+  return {
+    read,
+    async write(p, t) { await $.fs.write(p, t); },
+    exists,
+    stat,
+    async realpath(p) {
+      try { return (await $.fs.stat(p, { resolve: true })).realPath ?? p; } catch { return p; }
+    },
+    async list(p) {
+      try { return (await $.fs.list(p)).map((e) => e.name); } catch { return []; }
+    },
+    // The mod's `$.fs` has no remove: delegate to the platform tool.
+    async remove(p) {
+      if (platform === 'win32') {
+        const s = await stat(p);
+        await run(s && s.kind === 'dir' ? ['cmd', '/c', 'rmdir', '/s', '/q', p] : ['cmd', '/c', 'del', '/f', '/q', p]);
+      } else {
+        await run(['rm', '-rf', p]);
+      }
+    },
+    async symlink(target, path) {
+      const argv = platform === 'win32' ? ['cmd', '/c', 'mklink', '/J', path, target] : ['ln', '-s', target, path];
+      const r = await run(argv);
+      if (r === null || r.exitCode !== 0) throw new Error(`symlink failed: ${r ? r.stderr.trim() : 'cannot start'}`);
+    },
+    // `$.fs.ancestors` finds `.md` instruction files only, so a `.git` directory or any
+    // other name is found by walking up with exists/stat.
+    async ancestor(name, of) {
+      let dir = of;
+      for (;;) {
+        const hit = join(dir, name);
+        if (await exists(hit)) {
+          const s = await stat(hit);
+          return { dir, content: s && s.kind === 'file' ? await read(hit) : null };
+        }
+        const up = dirname(dir);
+        if (up === dir) return null;
+        dir = up;
+      }
+    },
+    run,
+    env(name) { return snapshot[name]; },
+    home: snapshot.HOME ?? snapshot.USERPROFILE ?? '',
+    tmp,
+    platform,
+    async sha256(t) {
+      const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+      return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, '0')).join('');
+    },
+  };
+}
