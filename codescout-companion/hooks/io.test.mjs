@@ -226,3 +226,48 @@ test('modIo.create: a file that already exists on disk is not claimed', async ()
   assert.equal(await (await modIo(fakeDollar(root))).create(f, 'x'), false);
   assert.equal(readFileSync(f, 'utf8'), 'earlier');
 });
+
+// A fake `$` whose fs calls each take 2 ms, so parallel creates interleave at every await.
+const slow = (root, over = {}) => {
+  const d = fakeDollar(root);
+  const tick = () => new Promise((r) => setTimeout(r, 2));
+  for (const k of ['exists', 'write', 'read', 'stat']) {
+    const f = d.fs[k];
+    d.fs[k] = async (...a) => { await tick(); return f(...a); };
+  }
+  Object.assign(d.fs, over);
+  return d;
+};
+
+test('modIo.create: three parallel creates with slow fs calls give exactly one true', async () => {
+  const root = mkRoot();
+  const io = await modIo(slow(root));
+  const f = pjoin(root, 'marker');
+  const got = await Promise.all([1, 2, 3].map(() => io.create(f, 'x')));
+  assert.equal(got.filter(Boolean).length, 1);
+});
+
+test('modIo.create: after the file is deleted a later create is true again', async () => {
+  const root = mkRoot();
+  const io = await modIo(fakeDollar(root));
+  const f = pjoin(root, 'marker');
+  assert.equal(await io.create(f, 'x'), true);
+  assert.equal(await io.create(f, 'x'), false);
+  rmSync(f);
+  assert.equal(await io.create(f, 'x'), true);
+});
+
+test('modIo.create: a write rejection reaches its caller and does not poison the next create', async () => {
+  const root = mkRoot();
+  let fail = true;
+  const d = slow(root);
+  const write = d.fs.write;
+  d.fs.write = async (...a) => { if (fail) { fail = false; throw new Error('disk'); } return write(...a); };
+  const io = await modIo(d);
+  const f = pjoin(root, 'marker');
+  const [a, b] = await Promise.allSettled([io.create(f, 'x'), io.create(f, 'x')]);
+  assert.equal(a.status, 'rejected');
+  assert.equal(b.status, 'fulfilled');
+  assert.equal(b.value, true);
+  assert.equal(await io.create(f, 'x'), false);
+});

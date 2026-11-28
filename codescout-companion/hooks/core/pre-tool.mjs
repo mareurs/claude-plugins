@@ -526,12 +526,10 @@ async function claimWindow(file, io) {
   }
   if (created) return true;
   // Marker exists (or the write failed). If the 3 s window has elapsed, refresh it and treat this as a
-  // fresh first block, so a later unrelated block re-explains rather than staying terse forever. A
-  // marker that is not there at all (the temp dir was cleared, or the first write failed) is not a
-  // claim: write it and win.
+  // fresh first block, so a later unrelated block re-explains rather than staying terse forever.
   try {
     const st = await io.stat(file);
-    if (!st || Date.now() - st.mtimeMs >= 3000) {
+    if (st && Date.now() - st.mtimeMs >= 3000) {
       await io.write(file, '');
       return true;
     }

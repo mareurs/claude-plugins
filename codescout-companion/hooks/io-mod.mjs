@@ -3,8 +3,8 @@
 // them (tests/test-core-purity.sh asserts it).
 import { join, dirname } from './core/io.mjs';
 
-// Paths claimed by `create` in this process (see there). Module level: every modIo shares it.
-const claimed = new Set();
+// The tail of the `create` chain of each path in this process (see `create`). Module level: every modIo shares it.
+const createChains = new Map();
 
 /**
  * @param {any} $ the mod's interface
@@ -68,14 +68,21 @@ export async function modIo($) {
   return {
     read,
     async write(p, t) { await $.fs.write(p, t); },
-    // Exclusive create. Parallel tool calls of a session run in this one process, so the claim in
-    // `claimed` (made before any await) is atomic; the file check covers an earlier process.
-    async create(p, t) {
-      if (claimed.has(p)) return false;
-      claimed.add(p);
-      if (await exists(p)) return false;
-      await $.fs.write(p, t);
-      return true;
+    // Exclusive create. Parallel tool calls of a session run in this one process, so the creates of one
+    // path run one after the other: each waits for the previous one, then checks and writes. That makes
+    // the claim atomic here, and a file that vanished is taken again by the next create. A rejection
+    // reaches the caller that caused it; the chain goes on.
+    create(p, t) {
+      const prev = createChains.get(p) || Promise.resolve();
+      const run = prev.then(async () => {
+        if (await exists(p)) return false;
+        await $.fs.write(p, t);
+        return true;
+      });
+      const tail = run.catch(() => {});
+      createChains.set(p, tail);
+      tail.then(() => { if (createChains.get(p) === tail) createChains.delete(p); });
+      return run;
     },
     exists,
     stat,

@@ -219,3 +219,25 @@ test('a marker that vanished between calls is rewritten, not read as claimed (mo
   rmSync(join(root, '.tmp'), { recursive: true, force: true });
   assert.doesNotMatch((await preToolGuard(input, io, facts)).deny, /see previous message/);
 });
+
+test('three parallel denials over modIo with slow fs calls: exactly one full reason', async () => {
+  const root = mkRoot();
+  const { statSync } = await import('node:fs');
+  const tick = () => new Promise((r) => setTimeout(r, 2));
+  const $ = {
+    env: { get: async (n) => (n === 'CS_COMPANION_HOST_ARMED' ? '1' : undefined) },
+    session: { info: async () => ({ platform: 'linux' }) },
+    plugin: { root },
+    fs: {
+      read: async (p) => { await tick(); return readFileSync(p, 'utf8'); },
+      write: async (p, t) => { await tick(); mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, t); },
+      exists: async (p) => { await tick(); return existsSync(p); },
+      stat: async (p) => { await tick(); const s = statSync(p); return { kind: 'file', size: s.size, mtimeMs: s.mtimeMs }; },
+    },
+    process: { run: async () => { throw new Error('no process'); } },
+  };
+  const io = await modIo($);
+  const facts = { HAS_CODESCOUT: 'true', BLOCK_READS: 'true' };
+  const got = await Promise.all([1, 2, 3].map(() => preToolGuard(rd(`${root}/p`), io, facts)));
+  assert.equal(got.filter((g) => !/^BLOCKED \(see previous message\)/.test(g.deny)).length, 1);
+});
