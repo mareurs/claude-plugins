@@ -236,7 +236,7 @@ OpenCode's native read/grep/glob/bash/edit/write on source files:
 
 - Locate a symbol   -> codescout symbols(name=...)            (not grep for "fn X")
 - Read a file       -> codescout symbols(path=...) overview, then symbols(name=..., include_body=true)
-- Search by concept -> codescout semantic_search(query=...)
+- Search by concept -> codescout search_by_description(query=...)
 - Find files        -> codescout tree(glob=...)
 - Search text       -> codescout grep(pattern=..., glob=...)
 - Run a command     -> codescout run_command(command=...)
