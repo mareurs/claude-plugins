@@ -27,7 +27,7 @@ spec: 9d1d3c7f58f63dad
 
 **Tech Stack:** Rust/Tokio, Node.js ESM, Python 3, JSON Schema and fixture-based cross-language tests; initially verified on Linux.
 
-**Spec:** [Approved design](../specs/2026-11-09-stock-codex-identity-observations-design.md), artifact `9d1d3c7f58f63dad`. Spike: [normalized evidence](../../evidence/2026-11-08-stock-codex-hooks-spike.json).
+**Spec:** [[2026-11-09-stock-codex-identity-observations-design|Approved design]], artifact `9d1d3c7f58f63dad`. Spike: [normalized evidence](../../evidence/2026-11-08-stock-codex-hooks-spike.json).
 
 ## Global Constraints
 
@@ -55,7 +55,7 @@ spec: 9d1d3c7f58f63dad
 
 Plugin paths below are relative to this repository; `CS:` paths are relative to `/home/marius/work/claude/codescout`. These tasks form one coupled feature, not independent projects. Preserve inline execution; do not dispatch implementation agents.
 
-Reconnaissance W-3 in [session log](../../trackers/repo-hygiene-session-log.md) established that native context already exists, `CreateFile::call` currently returns `json!("ok")`, and `src/util/fs.rs::atomic_write` is the supported create/edit write funnel. Deriving targets from tool response bodies would miss those writes. The actual edit-file module is `src/tools/edit_file/mod.rs`.
+Reconnaissance W-3 in [[repo-hygiene-session-log|session log]] established that native context already exists, `CreateFile::call` currently returns `json!("ok")`, and `src/util/fs.rs::atomic_write` is the supported create/edit write funnel. Deriving targets from tool response bodies would miss those writes. The actual edit-file module is `src/tools/edit_file/mod.rs`.
 
 - [x] Read both repositories' current AGENTS/commit conventions, discover active passovers/peers and inspect current diffs before any source work.
 - [x] Use `superpowers:using-git-worktrees` to establish isolated execution checkouts; record their base SHAs and preserve all existing dirty files.
@@ -175,3 +175,22 @@ Spec mapping: criteria 1–2 → Tasks 1, 3, 6; 3–4 → Tasks 3–4, 7; 5 → 
 Self-review covers spec coverage, checkable steps, shared interface names, the five Review Focus cases and proportion. Source implementation and verification are complete. Plugin feature 381ae57, documentation bb8ff30 and Codescout support 505e8033a, guarded wiring c7b38be29 and caller tests f89590d31 are committed. The operator manually approved denied notifications; three destinations were accepted by the thread tool and the fourth failed with thread not loaded. The approved ACK and mandatory trailers document the wrong usage stamps, without asserting peer authorship or fixing the unverified attribution cause. Source delivery remains distinct from future installed-profile acceptance; no live profile was modified.
 
 Delivery ruling: group the originally task-scoped commits into owned support, all-contested wiring and owned caller tests to satisfy the repository's narrow guard ACK contract. Intermediate support-only and support+wiring candidates passed cargo check --tests before committing; the full implementation passed the required gates and final review. Commit finalization changes no implementation bytes, so retained verified test results are reused rather than rerunning unchanged suites solely to produce ledger completion lines.
+
+## Events
+
+### reviewed — 2026-11-09T08:25:14Z — primary agent
+<!-- event {"id":"01M6ZPJPBFS9MAN9XFFKPXEC6K","kind":"reviewed","created_at_ms":1794212714863,"author":"primary agent"} -->
+
+```event-payload
+{
+  "scope": "Plan self-review only; not runtime verification",
+  "checks": [
+    "spec coverage mapped to tasks",
+    "shared types and function names consistent",
+    "checkable red/green steps and scoped commits",
+    "five review-focus cases assigned tests",
+    "plan proportion checked"
+  ],
+  "execution": "inline/native preserved; implementation awaits maintainer plan review"
+}
+```

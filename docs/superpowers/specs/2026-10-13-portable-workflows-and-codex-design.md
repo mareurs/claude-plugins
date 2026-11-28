@@ -50,7 +50,7 @@ Reconnaissance was performed against the main checkout on 2026-10-13. The native
 - The session-context-v1 contract and normalizeHookContext already exist in Companion. They deliberately recognize claude-code, codex and manual, not Pi.
 - The active session-identity passover records completed native approval/context work and pending Codex execution-inventory coverage. This delivery must preserve that boundary and must not claim complete write provenance.
 
-Evidence: buddy/scripts/track_specialist.py, buddy/scripts/state.py, codescout-companion/hooks/session-context.mjs, codescout-companion/contracts/session-context-v1.schema.json, harnesses/pi/install.sh, and [the existing identity handoff](../../trackers/passover-harness-neutral-session-identity-2026-10-10.md).
+Evidence: buddy/scripts/track_specialist.py, buddy/scripts/state.py, codescout-companion/hooks/session-context.mjs, codescout-companion/contracts/session-context-v1.schema.json, harnesses/pi/install.sh, and [[passover-harness-neutral-session-identity-2026-10-10|the existing identity handoff]].
 
 The main checkout also contains unrelated effort-steering edits. Implementation must isolate or explicitly preserve them; no blanket staging, reset, or cleanup.
 
@@ -157,5 +157,18 @@ A fresh read-only builder check on 2026-10-13 returned "nothing important left".
 
 - [OpenAI plugin packaging](https://developers.openai.com/plugins/build/plugins): manifest paths, explicit hooks, native installation and trust boundaries.
 - [Claude plugin migration guidance](https://developers.openai.com/plugins/guides/submit-claude-plugin): commands become skills; hook-dependent local distributions have a distinct boundary.
-- [Prior session-context design](2026-10-10-harness-neutral-session-identity-design.md) and [identity handoff](../../trackers/passover-harness-neutral-session-identity-2026-10-10.md): reuse the completed contract and retain provenance limitations.
-- [Harness integration conventions](../../../harnesses/README.md): shared skills stay in plugin packages; supported adapters require an actual maintained integration.
+- [[2026-10-10-harness-neutral-session-identity-design|Prior session-context design]] and [[passover-harness-neutral-session-identity-2026-10-10|identity handoff]]: reuse the completed contract and retain provenance limitations.
+- [[harnesses|Harness integration conventions]]: shared skills stay in plugin packages; supported adapters require an actual maintained integration.
+
+## Events
+
+### reviewed — 2026-10-13T19:55:17Z — codex-design-builder-check
+<!-- event {"id":"01M4VDAS9P41TY614WEKWH0D7H","kind":"reviewed","created_at_ms":1791921317173,"author":"codex-design-builder-check","parent":"01M4VDARM44SFT7P0B544FVFP5"} -->
+
+```event-payload
+{
+  "review_type": "read-only-builder-check",
+  "result": "nothing important left",
+  "boundary": "No implementation, installed discovery, or runtime behavior was verified."
+}
+```

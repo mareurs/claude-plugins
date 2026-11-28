@@ -344,13 +344,13 @@ Attempted discriminating probe, same session: after `buddy/commands/remember.md`
 
 **Rests on:** A skill that resolves helper paths from its reported base directory can mix versions if the base directory and the text come from different trees.
 
-**Fix idea / Pointer:** Probe with a working-tree-only marker line in a SKILL.md (not yet released) and check whether the invoked text contains it. Relevant to design f8cfc0601374b062 § Workflow inventory ("Resolve packaged resource paths from the actual skill location supplied by discovery").
+**Fix idea / Pointer:** Probe with a working-tree-only marker line in a SKILL.md (not yet released) and check whether the invoked text contains it. Relevant to design [[2026-10-13-portable-workflows-and-codex-design]] § Workflow inventory ("Resolve packaged resource paths from the actual skill location supplied by discovery").
 
 ## F-7 — PostToolUse now fires for Claude-initiated Skill calls on CC 2.1.296
 
 **Observed:** 2026-10-13, Claude Code 2.1.296, ~/.claude-sdd session 7d363749-….
 
-**When:** Checking whether any hook can supply authoritative session context when Claude itself invokes a skill (input to design f8cfc0601374b062, portable-workflows-session-log F-2).
+**When:** Checking whether any hook can supply authoritative session context when Claude itself invokes a skill (input to design [[2026-10-13-portable-workflows-and-codex-design]], portable-workflows-session-log F-2).
 
 **Expected:** F-1 (2026-06-12, fixed-verified) and `buddy/scripts/skill_ledger.py` docstring: "Skill-tool loads (`Skill('plugin:skill')`) fire no hooks (anthropics/claude-code#43630)".
 

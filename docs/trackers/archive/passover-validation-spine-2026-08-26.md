@@ -152,7 +152,7 @@ them wasted on an accidental `report` re-execution).
 - Harness defects: `prompt-engineering:docs/trackers/prompt-tdd-operating-guide.md`
   (`OP-13`..`OP-16`; read `OP-4`, `OP-6` first as pre-existing).
 - Eval registration: `prompt-engineering:docs/trackers/skill-eval-log.md` under
-  *validation-spine (VG-9 spine ablation)*.
+  *validation-spine ([[validation-domain-coverage:VG-9]] spine ablation)*.
 - Method the eval must satisfy: `prompt-engineering:docs/trackers/skill-eval-playbook.md`
   (`L-13`, `L-15`) and codescout memory `prompt-tdd-skill-eval-confounds` (three A/B traps,
   n>=10 floor).

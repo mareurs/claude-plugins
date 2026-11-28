@@ -31,9 +31,9 @@ before any measured call.
   turn one (`claude-code.d.ts` of CLI 2.1.289, `tool.register` and `session.start` docs).
 - **A mod can set the effort of each request.** `turn.step` fires once per model request; `next({ ...e, effort })` changes the
   request's effort, up or down, mid-turn; the transcript's `effort` field of the request equals the rewrite; no cache miss
-  was measured, also with a thinking block in the history (tracker ES-17, probes 1 to 3, CLI 2.1.292). The `effort-stepper`
+  was measured, also with a thinking block in the history (tracker [[effort-steering-second-phase:ES-17]], probes 1 to 3, CLI 2.1.292). The `effort-stepper`
   probe mod ran headless with `--plugin-dir` on CLI 2.1.296 in Stage 0 (codescout research index, "Stage 0 result").
-- **No behaviour change after a mid-turn switch has been shown.** In ES-17 probe 3, a switch at request 2 changed no measured
+- **No behaviour change after a mid-turn switch has been shown.** In [[effort-steering-second-phase:ES-17]] probe 3, a switch at request 2 changed no measured
   behaviour (thinking followed the puzzle in every arm). Anthropic's "Effort" page says: "A `user` turn that holds only
   `tool_result` blocks doesn't count as new input, so a change placed after one in a tool-use loop waits for the next `user`
   turn with new input." A toggle call is answered by exactly such a turn. **So the toggle may be inert inside a turn.** Step 0
@@ -127,7 +127,7 @@ working tree.
   tree. (The reviewer reports that `$.fs` writes absolute paths, `claude-code.d.ts` lines about 3115 to 3147; the builder
   confirms it.)
 - **Blinding:** see "Blinding" below. In every case, nothing in the tool text, the result text, the agent's working tree or an
-  environment variable may reveal the mode or the schedule. (The ES-17 probes read their schedule from a file in the working
+  environment variable may reveal the mode or the schedule. (The [[effort-steering-second-phase:ES-17]] probes read their schedule from a file in the working
   directory; that is not allowed here.)
 
 ### Blinding
@@ -249,7 +249,7 @@ Runs only if step 0 delivers the up-switch. All 12 R1 tasks; `cs-p20` 5 runs per
 
 ## Open after this design
 
-- The cache effect of switches on a long real session (ES-17 measured a 17k-token prefix) is not re-measured here; cost per run
+- The cache effect of switches on a long real session ([[effort-steering-second-phase:ES-17]] measured a 17k-token prefix) is not re-measured here; cost per run
   is the measure that would show it.
 - A positive step 1 result covers one task for quality. A second task where `low` fails would be needed before any claim beyond
   `cs-p20`.

@@ -51,7 +51,7 @@ User explicitly requested installing0.169 and then selected activation only when
 
 - docs/patches/2026-11-18-codex-0.169.0-native-approval-hook-payload.patch
 - docs/evidence/2026-11-18-codex-native-approval-0169-patch-check.json
-- session-bridge-codex-session-log:F-10
+- [[session-bridge-codex-session-log:F-10]]
 - /home/marius/.cache/cc-tmp/codex-daemon-install-0169-20261118/install-journal.json
 
 ## Consumed — 2026-11-25

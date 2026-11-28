@@ -19,7 +19,7 @@
 - The prereg file is committed **before stage 1**. Stage 2 runs arm A on every usable task, never only on tasks where C failed.
 - Nothing is pushed. Commit with explicit paths (`git add <path>`), never `git add -A`.
 - Verify with `./tests/run-all.sh` (it finds `effort-steering/**/*.test.mjs` at any depth).
-- Throwaway spike code: no `plugin.json`, no marketplace entry (ES-10).
+- Throwaway spike code: no `plugin.json`, no marketplace entry ([[effort-steering-second-phase:ES-10]]).
 
 ## Review Focus
 
@@ -131,7 +131,7 @@
 - [ ] **Step 1: Run Stage 0.** `node effort-steering/spikes/r1/r1.mjs stage0 --work-root ~/work/claude/s5-work --out-root ~/work/claude/s5-work-r1`. Expected: 16 lines, exit 0 when at least 12 are `ok`. If exit 1: stop and report the reasons per task to the operator. This is the spec's stop rule.
 - [ ] **Step 2: Dispatch the leak review to an Opus subagent** (the repository's rule for load-bearing review). Brief it with: the spec section "The lab prompt" and "Open problem", the path of each `<id>.prompt.txt`, each task's `TASK.md` and `task.json` (`scrub.terms`), and the question per task: does the prompt (V1, a raw trace of a hidden test) give the agent anything that `TASK.md` does not, such as the fix, the root cause, a test name that describes the fix, or an assertion text that names the new behaviour? It answers `ok`, `leak` or `unfair` with one reason per task. Tell it to read the files, not to infer. Write the verdicts to `~/work/claude/s5-work-r1/stage0/review.json` as `{ "<id>": "ok" | "leak" | "unfair" }`.
 - [ ] **Step 3: Apply the rule.** Usable = `report.ok` and review `ok`. If fewer than 12 are usable: stop and give the operator the V2/V3 choice (spec "Open problem"). Do not build V2 without the operator.
-- [ ] **Step 4: Record** the usable list and the verdict reasons in the ES-22 section of `docs/trackers/effort-steering-second-phase.md` with `doc(action="append_entry", …)` or the heading edit that tracker's conventions require (read `get_guide("tracker-conventions")` first).
+- [ ] **Step 4: Record** the usable list and the verdict reasons in the [[effort-steering-second-phase:ES-22]] section of `docs/trackers/effort-steering-second-phase.md` with `doc(action="append_entry", …)` or the heading edit that tracker's conventions require (read `get_guide("tracker-conventions")` first).
 
 ### Task 5: The R1 work root
 
@@ -225,7 +225,7 @@ Rules:
 
 - [ ] **Step 1: Stop.** Report to the operator: the usable task count and any dropped task with its reason, the simulation numbers and the chosen bound method, the registration commit, and the stage 1 plan (about 32 runs, about $6, `--stop-at-cost 12`, model `claude-sonnet-5-5`, arm C `low`). Wait for approval. The S5 proxy container and the pasted OAuth token still need stopping and revoking (spec "Out of scope"); remind the operator.
 - [ ] **Step 2 (only after approval): run stage 1**, then `analyze`. If the verdict is `needs_stage_2`, stop again and ask for stage 2 (about 32 runs, about $34). If `support`, stop and report with the limits.
-- [ ] **Step 3: Record** the result in ES-22 and ES-23 of `docs/trackers/effort-steering-second-phase.md` and flip the spec's `status`. The operator rules on R1. Push nothing.
+- [ ] **Step 3: Record** the result in [[effort-steering-second-phase:ES-22]] and [[effort-steering-second-phase:ES-23]] of `docs/trackers/effort-steering-second-phase.md` and flip the spec's `status`. The operator rules on R1. Push nothing.
 
 ## Self-Review
 

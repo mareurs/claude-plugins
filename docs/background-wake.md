@@ -20,7 +20,7 @@ The shared Node engine is opt in for each profile. Missing configuration keeps t
 
 Codex eligibility uses feature minimums: CLI 0.165.0 and daemon 0.160.0, with no upper version ceiling. Valid newer prereleases and build identifiers are accepted; a prerelease of the minimum itself is below that stable minimum. Eligibility still requires explicit per-profile callback proof and all runtime identity checks. The measured rows above remain historical evidence, not measurements of every eligible version.
 
-The [dated capability report](research/2026-10-30-background-wake-capabilities.md), [fixture manifest](../codescout-companion/contracts/fixtures/background-wake/manifest.json) and native secondary-client summaries distinguish real host events, synthetic tool outcomes and real job records.
+The [[2026-10-30-background-wake-capabilities|dated capability report]], [fixture manifest](../codescout-companion/contracts/fixtures/background-wake/manifest.json) and native secondary-client summaries distinguish real host events, synthetic tool outcomes and real job records.
 
 The manifest's measured 0.165.0 row contains standalone native wake root/spawn/read envelopes. Its documented 0.167.0 row links the separate [native-observability spike](evidence/2026-11-08-stock-codex-hooks-spike.json): root/child identity was observed, but no equivalent standalone wake-envelope set is committed. The spike's passive proxy was a throwaway observer, not an authorization boundary or production journal; no spike changes were installed or integrated into production. Those observations are distinct from the 0.167.0 callback probe and single root-job delivery recorded on 2026-11-10.
 

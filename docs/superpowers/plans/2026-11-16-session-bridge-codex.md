@@ -94,7 +94,7 @@ Task 1 identity feeds Tasks 2–4. Codex state profiles encode canonical home pl
 
 ## Execution evidence — 2026-11-16
 
-Tasks 1–4 are implemented. Task 5 source/build/review/install work is complete: final full suite 291 passing, including official-Claude registration and nested-caller attribution regressions, clippy --all-targets -- -D warnings, fmt --check, git diff --check and release build all succeeded. All 15 applied review mutations are killed after regressions; see session-bridge-codex-session-log:W-1. The installer rollback regression also reproduced an injected write failure before its fix.
+Tasks 1–4 are implemented. Task 5 source/build/review/install work is complete: final full suite 291 passing, including official-Claude registration and nested-caller attribution regressions, clippy --all-targets -- -D warnings, fmt --check, git diff --check and release build all succeeded. All 15 applied review mutations are killed after regressions; see [[session-bridge-codex-session-log:W-1]]. The installer rollback regression also reproduced an injected write failure before its fix.
 
 Installed only into the existing /home/marius/.codex profile. Dry-run after apply reports no changes; the original codescout-wake PostToolUse hook remains. All three uppercase Codex profile roots are absent and were not created. Claude's /home/marius/.cargo/bin/session-bridge was replaced atomically with the verified release artifact. No Codex source, shared Codex executable, plugin version, peer release file or git index was changed.
 

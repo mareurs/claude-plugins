@@ -65,7 +65,7 @@ task8_pending_steps:
 
 **Tech Stack:** Node ES modules and standard-library Python; Bash entry points; existing Node, pytest, shell, rustfmt and Cargo checks. Add no runtime package dependency.
 
-**Spec:** [Approved design](../specs/2026-10-10-harness-neutral-session-identity-design.md), artifact c67a8d68e01c6cf4. Written-spec approval: 2026-10-10. This implementation plan awaits user review and execution-method selection.
+**Spec:** [[2026-10-10-harness-neutral-session-identity-design|Approved design]], artifact [[2026-10-10-harness-neutral-session-identity-design]]. Written-spec approval: 2026-10-10. This implementation plan awaits user review and execution-method selection.
 
 ## Global Constraints
 
@@ -349,7 +349,7 @@ For check-only with no identity, include fmt --check between Python and clippy; 
 
 ### Native history reader follow-up — 2026-10-12
 
-F-20's observed decoder omission is repaired in the original working/index bytes from an exact three-path patch (decoder, native tests, capability guide). The revised source snapshot passes 141 focused tests, the canonical five-lane gate (@bg_00000055; Python 1219 tests/421 subtests, lean 4472/7 ignored, default 6751/8 ignored) and shell suites (provenance 245, formatter 56, lease 88). The gate remains limited to its documented lanes.
+[[guard-hardening-session-log:F-20]]'s observed decoder omission is repaired in the original working/index bytes from an exact three-path patch (decoder, native tests, capability guide). The revised source snapshot passes 141 focused tests, the canonical five-lane gate (@bg_00000055; Python 1219 tests/421 subtests, lean 4472/7 ignored, default 6751/8 ignored) and shell suites (provenance 245, formatter 56, lease 88). The gate remains limited to its documented lanes.
 
 The original integrated reader independently recovers five known MCP operations from the measured native root, two from its measured native child under the shared root/distinct child ID, and three from the actual authored/resumed root. All three captures retain their wrapper gaps. Actual native authored root 01a12f3a-ae7e-7882-87e8-8b6e4eb81706 resumes under the same root; normal formatting returns UNKNOWN/exit 1 and preserves exact bytes while retaining the known writer. This does not complete Step 4's owned-format or complete authored-history criteria. Kat authentication remains pending.
 
@@ -386,3 +386,7 @@ Self-review completed against the approved spec: all requirements map to tasks, 
 Recommended execution: inline/native using executing-plans. The tasks share normalized record types and one provenance state machine, so keeping the implementer context together reduces interface drift; an independent final reviewer applies the required mutations. Subagent-driven execution remains available if the user prefers fresh task-level reviews.
 
 Next step: user reviews this written plan and selects the execution method. No implementation, host capture, profile configuration or release is authorized by the plan document alone.
+
+## Relations
+
+**Implements:** [[2026-10-10-harness-neutral-session-identity-design]]

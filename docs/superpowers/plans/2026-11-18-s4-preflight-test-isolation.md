@@ -15,7 +15,7 @@ title: S4 preflight budgets and runtime deadline
 
 **Tech Stack:** Dependency-free Node ESM, native child processes and temporary Git fixtures.
 
-**Spec / evidence:** docs/trackers/archive/s4-debug-session-log.md, entry s4-debug-session-log:F-1; natural ETIMEDOUT → adapter_timeout → prompt_not_steerable → zero calls.
+**Spec / evidence:** docs/trackers/archive/s4-debug-session-log.md, entry [[s4-debug-session-log:F-1]]; natural ETIMEDOUT → adapter_timeout → prompt_not_steerable → zero calls.
 
 ## Approaches and scope
 
@@ -39,7 +39,7 @@ The user explicitly requested raising the production 500 ms limit for slower mac
 
 Source commit 0aaf656 implements the requested 3000 ms runtime ceiling. RED at the original default observed adapter_timeout for a valid 700 ms response and 500 != 3000. The adapter, hook, prereg and S4 suites then passed. Complete root command `env TMPDIR=/tmp/s4-runtime-verification.Qej1uK CODESCOUT_REPO=/home/marius/work/claude/codescout bash tests/run-all.sh` exited 0 with `All suites passed`.
 
-The first full root run failed because empty .git directories in both shared temporary roots made unrelated Buddy/SDD fixtures resolve the wrong project root. The pre-change Buddy clone reproduced it. Only verified empty directories were removed with rmdir; the same four-group control then passed unchanged. Full details and the limits of Git-based absence checks are in s4-debug-session-log:F-3. No product fix was made for that environment interference.
+The first full root run failed because empty .git directories in both shared temporary roots made unrelated Buddy/SDD fixtures resolve the wrong project root. The pre-change Buddy clone reproduced it. Only verified empty directories were removed with rmdir; the same four-group control then passed unchanged. Full details and the limits of Git-based absence checks are in [[s4-debug-session-log:F-3]]. No product fix was made for that environment interference.
 
 Independent review found no Critical/Important/Minor findings. Adapter and S4 baselines exited 0. Five actual separate mutations each exited 1 (5 killed, 0 survived): runtime default 3000→500; remove spawnSync timeout; invalid-zero→0; remove experiment wrapper budget; remove main wrapper budget. Raw status/failure records in /tmp/policy-deadline-review-logs were read by the parent. Clone restored exactly, without claiming a post-restoration rerun.
 

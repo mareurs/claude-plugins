@@ -37,7 +37,7 @@ Provide Claude Code and Codex with comparable ownership protection when they sha
 
 The user approved the conversational design and this written spec on 2026-10-10. The user approved the implementation plan and inline execution with independent final review on 2026-10-10.
 
-Issue: [Harness-neutral session identity and provenance](../../boxes/bugs/bugs/2026-11-24-harness-neutral-session-identity-and-provenance-are-needed.md), key [[2026-11-24-harness-neutral-session-identity-and-provenance-are-needed]]. Its acceptance criteria remain the release criteria.
+Issue: [[2026-11-24-harness-neutral-session-identity-and-provenance-are-needed|Harness-neutral session identity and provenance]], key [[2026-11-24-harness-neutral-session-identity-and-provenance-are-needed]]. Its acceptance criteria remain the release criteria.
 
 ## Verified baseline and evidence limits
 
@@ -220,7 +220,7 @@ Report context decoding, write-evidence coverage, lifecycle validation and peer-
 
 The initial targets are Claude Code and Codex. Their tested versions are recorded from actual smoke runs; no supported range is invented from the source HEAD or installed CLI version. Additional runners begin as explicit manual-context/check-only users and gain authored-write support only with verified native fixtures and smoke evidence.
 
-Release gates include real Claude and Codex runs, mixed-harness checks, and native approval reachability. The separate [native approval routing issue](../../boxes/bugs/bugs/2026-11-24-codescout-companion-blocks-codex-native-escalation-before.md) remains a dependency for live installation; source fixtures cannot close a live-host blocker.
+Release gates include real Claude and Codex runs, mixed-harness checks, and native approval reachability. The separate [[2026-11-24-codescout-companion-blocks-codex-native-escalation-before|native approval routing issue]] remains a dependency for live installation; source fixtures cannot close a live-host blocker.
 
 If capture tests show insufficient native history, stop authored-support rollout and review the journal alternative. Check-only operation may still be documented with its actual capability result.
 
@@ -261,8 +261,8 @@ The approved plan has been executed in isolated clones, with independent impleme
 
 ## Native evidence follow-up — 2026-10-12
 
-The approved context version remains 1. Native context transport is verified separately from ownership coverage: the F-16 native MCP sessionId/threadId fix was committed as 18a007aa and freshly installed/observed on 2026-10-11. Later shared executable drift is a dated deployment observation; the resumed check uses the saved verified production artifact.
+The approved context version remains 1. Native context transport is verified separately from ownership coverage: the [[guard-hardening-session-log:F-16]] native MCP sessionId/threadId fix was committed as 18a007aa and freshly installed/observed on 2026-10-11. Later shared executable drift is a dated deployment observation; the resumed check uses the saved verified production artifact.
 
-The F-20 repair normalizes actual paginated MCP end items and verifies native child boundaries independently from new-root forks. Known root/thread/call identity, argument objects, result outcomes and turn cwd are preserved. Unsupported effects/statuses, malformed/conflicting evidence and opaque wrappers still add gaps. Tests pin the observed mutations: the initial 25-recipe review found 11 survivors; after additions the independent recheck killed all 25 recipes, with 141 tests passing after byte restoration. The reviewer approved the bounded repair and capability guide. Original commit 5ae71b35 contains the verified three-path delivery, and all five canonical gate lanes and shell suites passed.
+The [[guard-hardening-session-log:F-20]] repair normalizes actual paginated MCP end items and verifies native child boundaries independently from new-root forks. Known root/thread/call identity, argument objects, result outcomes and turn cwd are preserved. Unsupported effects/statuses, malformed/conflicting evidence and opaque wrappers still add gaps. Tests pin the observed mutations: the initial 25-recipe review found 11 survivors; after additions the independent recheck killed all 25 recipes, with 141 tests passing after byte restoration. The reviewer approved the bounded repair and capability guide. Original commit 5ae71b35 contains the verified three-path delivery, and all five canonical gate lanes and shell suites passed.
 
 Actual native authored root 01a12f3a-ae7e-7882-87e8-8b6e4eb81706 and same-root resume recover the writer but retain UNKNOWN coverage and unchanged formatter bytes. Complete code-mode execution inventory and owned formatting remain unestablished; a new journal remains a conditional design decision, not an implemented capability. Kat authenticated smoke is pending because reauthentication is unavailable. The issue therefore stays investigating.

@@ -8,7 +8,7 @@
 
 **Tech Stack:** Node ESM run with `node --experimental-strip-types`; tests use `t` from `effort-steering/core/testkit.mjs` and are found by `tests/run-all.sh`; bash for the release.
 
-**Spec:** `/home/marius/work/claude/codescout/docs/superpowers/specs/2026-10-04-effort-steering-design.md` (decisions D1, D2, D5; sections "Measurement and gates", "Unverified claims register", "Constraints carried into the second plan"). Also read: `docs/research/2026-10-04-effort-steering-spike-findings.md` and `docs/research/2026-10-04-effort-steering-branch-review-notes.md` in the same repo. The work list is the tracker `docs/trackers/effort-steering-second-phase.md` (id `af4ccc8b94a95c91`, entries ES-N). ES-1, ES-7 and ES-8 are done.
+**Spec:** `/home/marius/work/claude/codescout/docs/superpowers/specs/2026-10-04-effort-steering-design.md` (decisions D1, D2, D5; sections "Measurement and gates", "Unverified claims register", "Constraints carried into the second plan"). Also read: `docs/research/2026-10-04-effort-steering-spike-findings.md` and `docs/research/2026-10-04-effort-steering-branch-review-notes.md` in the same repo. The work list is the tracker `docs/trackers/effort-steering-second-phase.md` (id `af4ccc8b94a95c91`, entries ES-N). [[effort-steering-second-phase:ES-1]], [[effort-steering-second-phase:ES-7]] and [[effort-steering-second-phase:ES-8]] are done.
 
 ## Global Constraints
 
@@ -49,16 +49,16 @@ Tasks 1 to 4 and 8 need no model calls. Gates are the operator's: **G1** approve
 
 | Task | Entry | Needs |
 |---|---|---|
-| 1 Hook-output replay | ES-4 (read-only half) | nothing |
-| 2 Context builder | ES-3 | nothing |
-| 3 Policy runner | ES-3 | Task 2 |
-| 4 Hook entry | ES-3 | Tasks 2, 3 |
-| 5 Preregistration | ES-5 | G2 |
-| 6 Arm analysis | ES-5 | Task 5 |
-| 7 S4 runner and run | ES-4, ES-5 | Tasks 1, 4, 5, 6, G3 |
-| 8 Session-signal replay | ES-6 | nothing |
-| 9 First rules | ES-9 | G4 or Task 8 result |
-| 10 Package and release | ES-10 | G4, G5 |
+| 1 Hook-output replay | [[effort-steering-second-phase:ES-4]] (read-only half) | nothing |
+| 2 Context builder | [[effort-steering-second-phase:ES-3]] | nothing |
+| 3 Policy runner | [[effort-steering-second-phase:ES-3]] | Task 2 |
+| 4 Hook entry | [[effort-steering-second-phase:ES-3]] | Tasks 2, 3 |
+| 5 Preregistration | [[effort-steering-second-phase:ES-5]] | G2 |
+| 6 Arm analysis | [[effort-steering-second-phase:ES-5]] | Task 5 |
+| 7 S4 runner and run | [[effort-steering-second-phase:ES-4]], [[effort-steering-second-phase:ES-5]] | Tasks 1, 4, 5, 6, G3 |
+| 8 Session-signal replay | [[effort-steering-second-phase:ES-6]] | nothing |
+| 9 First rules | [[effort-steering-second-phase:ES-9]] | G4 or Task 8 result |
+| 10 Package and release | [[effort-steering-second-phase:ES-10]] | G4, G5 |
 
 ---
 
@@ -78,7 +78,7 @@ Answers two unverified claims without a model call: how several hooks' `addition
 - [ ] **Step 2: Run it and see it fail** (`node --experimental-strip-types effort-steering/spikes/s4a-hook-context-replay.test.mjs`): "replayHookContext is not a function".
 - [ ] **Step 3: Implement `replayHookContext`** in the file above. Add a CLI entry that reads the top-level `*.jsonl` of every profile (`${CLAUDE_CONFIG_DIR:-$HOME/.claude}` rule: iterate `.claude`, `.claude-sdd`, `.claude-kat` as S3 does) and prints the result as JSON with counts only.
 - [ ] **Step 4: Run the test: PASS.** Then run the CLI once over the real transcripts.
-- [ ] **Step 5: Record the numbers** in tracker ES-4 with `doc(action="update", id="af4ccc8b94a95c91", patch={body_edits:[...]})`. State plainly what remains open: the replay shows what transcripts record, not what the model sees, and it covers the existing hooks, not the new one.
+- [ ] **Step 5: Record the numbers** in tracker [[effort-steering-second-phase:ES-4]] with `doc(action="update", id="af4ccc8b94a95c91", patch={body_edits:[...]})`. State plainly what remains open: the replay shows what transcripts record, not what the model sees, and it covers the existing hooks, not the new one.
 - [ ] **Step 6: Commit** `feat(effort-steering): replay hook additionalContext from transcripts (ES-4)`.
 
 ### Task 2: Build the neutral context from hook input
@@ -184,8 +184,8 @@ Answers two unverified claims without a model call: how several hooks' `addition
 - [ ] **Step 4: Run: PASS.** Mutation check: remove the `loadPrereg` call; the zero-calls test must fail.
 - [ ] **Step 5: Commit** `feat(effort-steering): S4 runner (ES-5)`.
 - [ ] **Step 6: STOP for G3.** Tell the operator the number of model calls, the model and the registered gates. Run only after an explicit yes: `node --experimental-strip-types effort-steering/spikes/s4-run.mjs --confirm`.
-- [ ] **Step 7: The merge check (ES-4).** Run one extra scratch call with `--setting-sources user,local` so buddy and `constitution-brief` also fire. Feed its transcript to `replayHookContext`. Record the order and the format of the merged context in tracker ES-4, and whether the steering text is cache-neutral from the S5 numbers of Step 6.
-- [ ] **Step 8: Record the verdict** in tracker ES-5 (gate numbers, the prereg commit, `analysis`, `latency`, `excluded`, `verdict`, `stop`). If `stop` is not empty, stop and report every reason. Do not reopen the settings write without the operator, and do not proceed to Task 9 or Task 10 on any non-empty `stop`.
+- [ ] **Step 7: The merge check ([[effort-steering-second-phase:ES-4]]).** Run one extra scratch call with `--setting-sources user,local` so buddy and `constitution-brief` also fire. Feed its transcript to `replayHookContext`. Record the order and the format of the merged context in tracker [[effort-steering-second-phase:ES-4]], and whether the steering text is cache-neutral from the S5 numbers of Step 6.
+- [ ] **Step 8: Record the verdict** in tracker [[effort-steering-second-phase:ES-5]] (gate numbers, the prereg commit, `analysis`, `latency`, `excluded`, `verdict`, `stop`). If `stop` is not empty, stop and report every reason. Do not reopen the settings write without the operator, and do not proceed to Task 9 or Task 10 on any non-empty `stop`.
 
 ### Task 8: Replay the session signals (ES-6)
 
@@ -196,10 +196,10 @@ Answers two unverified claims without a model call: how several hooks' `addition
 **Interfaces:**
 - Produces: each measured turn also carries `prevTurnFailed: boolean` (the previous measured turn held at least one `tool_result` with `is_error: true`) and `planMode: boolean | null` (`null` when the transcript has no field for it). Step 1 decides the field.
 
-- [ ] **Step 1: Find the plan-mode field.** Grep the transcripts for `permissionMode` and `permission_mode` on user records and list the values seen. If none reaches transcripts, set `planMode` to `null` and say so in ES-6. Do not guess.
+- [ ] **Step 1: Find the plan-mode field.** Grep the transcripts for `permissionMode` and `permission_mode` on user records and list the values seen. If none reaches transcripts, set `planMode` to `null` and say so in [[effort-steering-second-phase:ES-6]]. Do not guess.
 - [ ] **Step 2: Write the failing tests** with a synthetic jsonl: a turn after an `is_error` result has `prevTurnFailed:true`; the first turn has `false`; a table groups median and p90 by `prevTurnFailed` with `n` shown.
 - [ ] **Step 3: Implement**, then run: PASS.
-- [ ] **Step 4: Run it once** over the three profiles and record in ES-6 whether `prevTurnFailed` separates thinking depth (medians and `n`). `retryCount` has no mechanical definition in the spec; list it as not measured.
+- [ ] **Step 4: Run it once** over the three profiles and record in [[effort-steering-second-phase:ES-6]] whether `prevTurnFailed` separates thinking depth (medians and `n`). `retryCount` has no mechanical definition in the spec; list it as not measured.
 - [ ] **Step 5: Commit** `feat(effort-steering): session-signal replay (ES-6)`.
 
 ### Task 9: First rules (ES-9; held until G4 or Task 8)
@@ -233,7 +233,7 @@ Entry condition: Task 7's verdict is `mechanism_pass`, or Task 8 shows a signal 
 
 ## Self-review
 
-- **Spec coverage:** D1 (adapter over core: Tasks 2 to 4), D2 (steering text, no settings write: Task 4, global constraints), D5 (holdout measurement: Tasks 5 to 7), D6 (standalone plugin: Task 10), the four adapter constraints (timeout Task 3, exit 0 and ids Tasks 2 and 4, alerting Task 4), the gate list (mechanism, cache, latency: Tasks 5 and 6; stop rule: Task 7 Step 8), the build constraints (ES-7 and ES-8 are done; spike deletion and the `rules.json` review: Tasks 9 and 10). ES-11 is not in this plan; it belongs to the push-and-deploy session.
+- **Spec coverage:** D1 (adapter over core: Tasks 2 to 4), D2 (steering text, no settings write: Task 4, global constraints), D5 (holdout measurement: Tasks 5 to 7), D6 (standalone plugin: Task 10), the four adapter constraints (timeout Task 3, exit 0 and ids Tasks 2 and 4, alerting Task 4), the gate list (mechanism, cache, latency: Tasks 5 and 6; stop rule: Task 7 Step 8), the build constraints ([[effort-steering-second-phase:ES-7]] and [[effort-steering-second-phase:ES-8]] are done; spike deletion and the `rules.json` review: Tasks 9 and 10). [[effort-steering-second-phase:ES-11]] is not in this plan; it belongs to the push-and-deploy session.
 - **Open and deliberately not decided here:** the gate numbers (G2), the first rules (G4), and whether `permission_mode` becomes a signal (Task 8, Step 1).
 - **Unverified before this plan:** that `claude -p --session-id` writes a transcript at a predictable path; Task 7 Step 3 must confirm it before the first run.
 - **Types:** `Prereg`, `buildContext`, `runPolicy`, `handle`, `planRuns`, `analyzeArms` and `replayHookContext` have one signature each, defined once in the task that produces them.

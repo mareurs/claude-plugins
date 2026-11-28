@@ -44,8 +44,15 @@ Added exact patch-boundary prereleases at helper, adapter and intake callsites, 
 
 Reviewer set aside native0.169 callback/automatic-wake acceptance, stock0.169 metadata repair, installed-profile rollout/release and whole-repository health beyond its selected tests. Ruling: these remain separate from the approved source compatibility change; native failures and repository failure are explicitly reported here. Cost if wrong: the local policy change must not be mistaken for a deployed/native compatibility certification.
 
-[Independent report](2026-11-18-codex-forward-compatibility-review.md) and [machine evidence](2026-11-18-codex-forward-compatibility.json) preserve observed results.
+[[2026-11-18-codex-forward-compatibility-review|Independent report]] and [machine evidence](2026-11-18-codex-forward-compatibility.json) preserve observed results.
 
 ## Authorized local commit
 
 The user subsequently requested local integration and commit. The commit includes the forward-compatibility change, its required originator-parser repair, tests and supporting evidence/docs. Earlier uncommitted/committed=false statements describe the pre-commit verification snapshot. Native thread identifiers in the published machine evidence are redacted; unredacted diagnostic captures remain outside the repository. No push, version bump, release, installed-profile change or issue closure is included. Fresh pre-commit wake verification is recorded with the commit.
+
+## Events
+
+### note — 2026-11-18T14:35:25Z — unknown
+<!-- event {"id":"01M7QHAZEJXFT34TB8YNX695W4","kind":"note","created_at_ms":1795012525495,"author":null,"head_commit":"d1031264abe6a38193196e7d7f6a911b4e2cc2ba","parent":"01M7QH66JMSGE0WSY06E19ZVTJ"} -->
+
+> User-authorized local integration committed on main as d1031264abe6a38193196e7d7f6a911b4e2cc2ba. Verified22 exact scoped files/blobs and unrelated pending files unchanged. Fresh pre-commit wake231/231. Forward compatibility plus required issue14 parser/tests/evidence only. No push, release, profile changes or issue closure.

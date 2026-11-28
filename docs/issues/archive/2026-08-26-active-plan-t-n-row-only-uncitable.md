@@ -200,7 +200,7 @@ would surface, and wiring it into a gate is the durable fix rather than a test w
 ## Workarounds
 
 None — and unlike a dangling citation there is nothing to work *around*, because nothing is
-reported. Prose citing a task should name it as *"`active-plan.md`'s T-35 row"* so a human
+reported. Prose citing a task should name it as *"`active-plan.md`'s [[active-plan:T-35]] row"* so a human
 can find it by hand; the token will not resolve either way.
 ## References
 

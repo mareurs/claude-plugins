@@ -8,7 +8,7 @@ entry_prefix: T
 
 > **Tracker schema:** hybrid (task_list spine + reflective methodology + metric_baseline once eval is live).
 > Plain-markdown fallback because `claude-plugins` is not registered as a codescout artifact repo.
-> Indexed in [INDEX.md](INDEX.md). Companion to [buddy-introspection.md](buddy-introspection.md) — that one names the gaps; this one resolves them. Runtime execution of Phase 0 (T-6..T-11) tracked in [eval-bringup.md](archive/eval-bringup.md) (archived 2026-11-25).
+> Indexed in [[index]]. Companion to [[buddy-introspection]] — that one names the gaps; this one resolves them. Runtime execution of Phase 0 (T-6..T-11) tracked in [[eval-bringup]] (archived 2026-11-25).
 
 ## Done-condition
 
@@ -412,7 +412,7 @@ Each task is a **deliverable** (planning-crane Method 2), sized to one focus ses
 | T-6 | Run variance-floor measurement (N=5 identical reruns × 3 cases × pilot specialist) | `eval/baselines/<date>/ml-training-takin/variance.json` | 30m | |
 | T-7 | Hand-label 3 cases × 5 specialists = 15 cases for calibration | `eval/judge/calibration/human-labels.csv` | 120m | Highest manual-effort task |
 | T-8 | Run panel on calibration set; compute κ; iterate judge prompt until κ ≥ 0.6 | `eval/judge/calibration/kappa-run-<n>.json` | 120m | May need 2–3 iterations |
-| T-9 | ~~Expand fixtures: 5 cases × each of 10 specialists~~ **DEFERRED** to [fixture-expansion.md](archive/fixture-expansion.md) — backfilled on-demand per Phase 2/3 refactor | `docs/trackers/archive/fixture-expansion.md` | — | 2026-05-16: deferred; takin baseline alone gates Phase 2 |
+| T-9 | ~~Expand fixtures: 5 cases × each of 10 specialists~~ **DEFERRED** to [[fixture-expansion]] — backfilled on-demand per Phase 2/3 refactor | `docs/trackers/archive/fixture-expansion.md` | — | 2026-05-16: deferred; takin baseline alone gates Phase 2 |
 | T-10 | ✅ Freeze takin baseline v1 | `eval/baselines/frozen/ml-training-takin@v1/` | 30m | Done 2026-05-16. κ=1.0, floor 0.200 |
 | T-11 | Wire Promptfoo into CI; gate merges on no-regression | `.github/workflows/eval.yml` + `promptfoo.yaml` | 60m | Run subset on changed files only |
 
@@ -445,14 +445,14 @@ Three high-traffic pilots first. Each pilot is one A/B run.
 
 | T   | Task | Resolves (partial S-N) |
 |----:|------|----------------------|
-| T-23 | Pilot ibex-promote on debugging-yeti: add Operating Principles, Phased Method with self-critique, Finding Format, Self-Traps | partial S-2, S-3 |
-| T-24 | Pilot ibex-promote on planning-crane (same 4 patterns) | partial S-2, S-3 |
-| T-25 | Pilot ibex-promote on architecture-snow-lion (same 4 patterns) | partial S-2, S-3 |
+| T-23 | Pilot ibex-promote on debugging-yeti: add Operating Principles, Phased Method with self-critique, Finding Format, Self-Traps | partial [[buddy-introspection:S-2]], [[buddy-introspection:S-3]] |
+| T-24 | Pilot ibex-promote on planning-crane (same 4 patterns) | partial [[buddy-introspection:S-2]], [[buddy-introspection:S-3]] |
+| T-25 | Pilot ibex-promote on architecture-snow-lion (same 4 patterns) | partial [[buddy-introspection:S-2]], [[buddy-introspection:S-3]] |
 | T-26 | Run eval on the 3 pilots; require ≥ variance-floor improvement on at least 1 specialist, no regression on any | gate for T-27 |
-| T-27 | If gate passes: roll out to remaining 6 (testing, refactor, ml, perf, docs, leakage) | full S-2, S-3 |
+| T-27 | If gate passes: roll out to remaining 6 (testing, refactor, ml, perf, docs, leakage) | full [[buddy-introspection:S-2]], [[buddy-introspection:S-3]] |
 | T-28 | Promote pheasant lens-dispatch pattern as official template for multi-aspect specialists; document in `buddy/skills/AUTHORING.md` | #19 (positive) |
 
-**Phase 2 done-condition:** S-2 and S-3 resolved across all 10 specialists; eval scores
+**Phase 2 done-condition:** [[buddy-introspection:S-2]] and [[buddy-introspection:S-3]] resolved across all 10 specialists; eval scores
 report a net positive vs baseline; AUTHORING.md exists.
 
 ### Phase 3 — Systemic large rewrites (eval-gated, one S-N at a time)
@@ -462,12 +462,12 @@ only if positive.
 
 | T   | Task | Resolves |
 |----:|------|----------|
-| T-29 | S-4 pilot: add `_Applies: <ref>_` lines to Reactions + "Reactions non-exhaustive" disclaimer (3 specialists) | partial S-4 |
-| T-30 | Eval gate; roll out to remaining 7 if positive | full S-4 |
-| T-31 | S-1 pilot: cut biographical bio on 3 specialists; keep one-line tone cue | partial S-1 |
-| T-32 | Eval gate; if positive, roll out; if negative, revert and mark wontfix with finding | full S-1 or wontfix-with-data |
-| T-33 | S-6 experiment: dialogic recast of debugging-yeti's Voice (interview-style) vs current declarative | data point for S-6 decision |
-| T-34 | Decide S-6 disposition based on T-33 result; document outcome | full S-6 or wontfix-with-data |
+| T-29 | [[buddy-introspection:S-4]] pilot: add `_Applies: <ref>_` lines to Reactions + "Reactions non-exhaustive" disclaimer (3 specialists) | partial [[buddy-introspection:S-4]] |
+| T-30 | Eval gate; roll out to remaining 7 if positive | full [[buddy-introspection:S-4]] |
+| T-31 | [[buddy-introspection:S-1]] pilot: cut biographical bio on 3 specialists; keep one-line tone cue | partial [[buddy-introspection:S-1]] |
+| T-32 | Eval gate; if positive, roll out; if negative, revert and mark wontfix with finding | full [[buddy-introspection:S-1]] or wontfix-with-data |
+| T-33 | [[buddy-introspection:S-6]] experiment: dialogic recast of debugging-yeti's Voice (interview-style) vs current declarative | data point for [[buddy-introspection:S-6]] decision |
+| T-34 | Decide [[buddy-introspection:S-6]] disposition based on T-33 result; document outcome | full [[buddy-introspection:S-6]] or wontfix-with-data |
 
 **Phase 3 done-condition:** every S-N has a decision (fixed-and-eval-passing OR
 wontfix-with-data-on-why); no specialist regressed.
@@ -561,7 +561,7 @@ May need 2–3 iterations. History records `T-8 (degraded substitute path under 
 #### T-9 — ~~Expand fixtures: 5 cases × each of 10 specialists~~ DEFERRED
 
 **Deliverable:** `docs/trackers/archive/fixture-expansion.md` · **Est:** — · **Phase:** 0
-**Deferred** to [fixture-expansion.md](archive/fixture-expansion.md); backfilled on-demand per
+**Deferred** to [[fixture-expansion]]; backfilled on-demand per
 Phase 2/3 refactor. 2026-05-16: takin baseline alone gates Phase 2.
 
 #### T-10 — Freeze takin baseline v1
@@ -1013,9 +1013,9 @@ demand as Phase 2/3 touches each specialist.
 Per specialist gained: Operating Principles (5 non-negotiables), Method—Three-Phases
 (with mandatory P3 Self-Critique), domain-specific Format schema (Finding / Plan /
 Decision / Test / Refactor / Profile / Doc / Leakage Report / Critique), 6-8
-domain-specific Self-Traps. Voice trimmed to one line + tone cue (S-1 fix).
+domain-specific Self-Traps. Voice trimmed to one line + tone cue ([[buddy-introspection:S-1]] fix).
 Reactions tagged `_Applies: <method/principle ref>_` with "Non-exhaustive"
-disclaimer (S-4 fix). Heuristics preserved verbatim. Method substance
+disclaimer ([[buddy-introspection:S-4]] fix). Heuristics preserved verbatim. Method substance
 redistributed into phases, not dropped.
 
 **Untouched (intentional):**
@@ -1050,7 +1050,7 @@ in CI will produce false regression alarms.
 unblocked. Open question: do Phase 3 rewrites need fixtures-per-specialist
 before measuring delta, or is takin-drift sufficient again? Likely depends
 on the magnitude of the S-N change: small rewrites can use drift control,
-large ones (S-6 interview-style A/B) need their own fixtures from the
+large ones ([[buddy-introspection:S-6]] interview-style A/B) need their own fixtures from the
 fixture-expansion tracker.
 
 ### 2026-05-16 — parse_judge_output bug fixed; takin baseline re-frozen v2 (numerical equal)
@@ -1108,7 +1108,7 @@ unambiguously.
 beats the "untouched control" reference — v2 is preserved in
 `frozen/v2/` for any future ibex-pattern-vs-flat-method analysis.
 
-Pheasant lens addendums (`_classic.md`, `_llm.md`) got the S-4 fix
+Pheasant lens addendums (`_classic.md`, `_llm.md`) got the [[buddy-introspection:S-4]] fix
 (Reactions tagged `_Applies:_` + "Non-exhaustive" disclaimer) in `35e92cc`
 before this refactor — they were a Phase 2 oversight noticed during the
 "did we refactor all buddies?" audit.
@@ -1149,9 +1149,9 @@ systemic rewrites), fixture-expansion tracker work.
 
 ### 2026-05-16 — T-33/T-34 disposition: S-6 closed as wontfix-with-data
 
-**Context**: S-6 was the hedged proposal to A/B declarative third-person Voice
+**Context**: [[buddy-introspection:S-6]] was the hedged proposal to A/B declarative third-person Voice
 against interview-style dialogic recast — explicitly marked "do NOT deploy
-without S-5 (eval grounds)". S-5 is now in place (frozen baseline v3,
+without [[buddy-introspection:S-5]] (eval grounds)". [[buddy-introspection:S-5]] is now in place (frozen baseline v3,
 calibrated panel), but yeti-specific fixtures do not yet exist (deferred to
 fixture-expansion tracker), so the rigorous A/B eval-gate cannot fire.
 
@@ -1170,10 +1170,10 @@ only, explicitly NOT eval-grade per hamsa Operating Principle 3.
 | Reactions register | already dialogic | dialogic-wrapped-dialogic (redundant) |
 | Operating Principles shape | 5 enumerated bullets | 1 prose paragraph |
 | Finding Format | preserved | preserved |
-| Named failure-mode hypothesis | n/a | absent in audit and in original S-6 hedge |
+| Named failure-mode hypothesis | n/a | absent in audit and in original [[buddy-introspection:S-6]] hedge |
 
 Variant A wins on inspection. Variant B adds ~37% token cost without lifting
-any specific failure mode. The S-6 hedge ("dialogic may be more memorable")
+any specific failure mode. The [[buddy-introspection:S-6]] hedge ("dialogic may be more memorable")
 was speculative; inspection suggests the opposite — declarative enumeration
 is more memorable for an LLM that already speaks prose. Dialogic adds
 register-shift cost (parse Q&A scaffold, extract rule) without benefit.
@@ -1181,11 +1181,11 @@ register-shift cost (parse Q&A scaffold, extract rule) without benefit.
 **Disposition**: **wontfix-with-data**.
 
 - Inspection consistently disprefers dialogic across 6 of 7 dimensions
-- No named failure mode in S-6 or hamsa audit that dialogic would address
+- No named failure mode in [[buddy-introspection:S-6]] or hamsa audit that dialogic would address
 - Reactions section in declarative form is already the only place dialog
   serves the persona — re-wrapping it is redundant
 - Phase 2 structural cleanup (Method-Three-Phases, Format schema, Self-Traps,
-  Operating Principles, tagged Reactions) already addresses what S-6 was
+  Operating Principles, tagged Reactions) already addresses what [[buddy-introspection:S-6]] was
   hedging against — "interview-style" was a proposed proxy for "more
   applicable / actionable," which Phase 2 achieves directly via structure
 
@@ -1195,10 +1195,10 @@ multi-turn debugging conversations show yeti dropping the persona under
 prolonged dialogue. None of these is currently observed.
 
 **Forensic artifact preserved**: `buddy/skills/debugging-yeti/SKILL-dialogic.md`
-retained as the comparison reference for any future S-6 reopen. Header notes
+retained as the comparison reference for any future [[buddy-introspection:S-6]] reopen. Header notes
 explain it is NOT loaded at summon.
 
-**Update to buddy-introspection.md**: S-6 row status changed `open` →
+**Update to buddy-introspection.md**: [[buddy-introspection:S-6]] row status changed `open` →
 `wontfix-with-data` with link to this disposition.
 
 **Phase 3 fully closed**. T-29..T-32 done incidentally in Phase 2;

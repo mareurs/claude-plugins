@@ -41,7 +41,7 @@ The central invariant is: **known identity and an observed write do not establis
 - A client-initiated App Server MCP call writes without model tool hooks and supplied only `threadId`, insufficient to establish a logical root.
 - Two actual Promise.all slow calls had non-overlapping hook intervals. Simultaneous execution and contention safety were not established.
 
-The existing [session-context contract](../../../codescout-companion/docs/session-context.md) remains authoritative. Inspected integration points in the Codescout checkout at d4d2d68335d0604b40ade6e1e017466d74ee8c50:
+The existing [[session-context|session-context contract]] remains authoritative. Inspected integration points in the Codescout checkout at d4d2d68335d0604b40ade6e1e017466d74ee8c50:
 
 - `src/tools/invocation_context.rs::NativeInvocation::from_meta/apply` already accepts Codex MCP root/thread metadata and propagates it into command context. Reuse and extend its validation, not another competing resolver.
 - `src/server.rs` resolves native invocation context before dispatch and scopes it around the tool future.
@@ -60,7 +60,7 @@ These are reuse seams, not evidence that the new observer is implemented.
 | A dedicated App Server client/launcher | Controls its own event subscription and session lifecycle | Changes how sessions are started; does not automatically observe existing TUI/IDE sessions | Not required for v1 |
 | Patch and rebuild Codex through an Arch package | Can add producer-side guarantees unavailable to an external observer | Release-specific porting and full-host verification; existing patch fails on 0.167.0 in ten files | Preserve as research, not installation dependency |
 
-This design replaces the requirement to patch Codex **for identity** in the [earlier experimental design](2026-11-07-native-execution-provenance-design.md). It does not claim to finish or silently replace that design's stronger execution-completeness protocol.
+This design replaces the requirement to patch Codex **for identity** in the [[2026-11-07-native-execution-provenance-design|earlier experimental design]]. It does not claim to finish or silently replace that design's stronger execution-completeness protocol.
 
 ## Scope and non-goals
 
@@ -190,3 +190,294 @@ Approved by the maintainer on 2026-11-09 («ok, go»). Implementation plan `3f37
 This delivery uses the packaged, unmodified Codex. Live profile activation, integration, release and installation remain outside this approved source-only plan. Host dispatch overlap remains unverified; controlled server-handler overlap is tested. The attribution incident `16de4012209e895f` remains open: the operator-approved ACK records observed wrong stamps and does not establish or repair their cause.
 
 Integration follow-up — 2026-11-09: the maintainer separately requested «fa merge». Plugin `main` now contains merge `6e3036a`; Codescout `experiments` contains `f6d96e59f`. Both retain the original feature history. The merged Codescout canonical gate exited 0 in all five lanes; plugin run-all passed, buddy 573 tests passed, six real component scenarios passed with the newly built merged binary, and formatter regressions passed 56/0. Concurrent buddy/companion version bumps and the release checklist were preserved; Git object comparison pins the metadata-only differences from the full-suite-tested plugin tree, with final version and registration checks passing. Codescout's pre-existing 19 tracked local modifications and six staged entries were byte/blob-verified unchanged during fast-forward. Activation and installation remain future work.
+
+## Events
+
+### reviewed — 2026-11-09T08:00:16Z — unknown
+<!-- event {"id":"01M6ZN4ZG7GSNRSMCQH0TBXB9C","kind":"reviewed","created_at_ms":1794211216903,"author":null} -->
+
+```event-payload
+{
+  "scope": "design-builder-check",
+  "result": "nothing important left",
+  "runtime_verification": false,
+  "reviewer": "fresh gpt-6-astra infrastructure builder",
+  "date": "2026-11-09"
+}
+```
+
+### verdict — 2026-11-09T13:01:42Z — unknown
+<!-- event {"id":"01M706CX74YSNAM5BGCDX9HS0T","kind":"verdict","created_at_ms":1794229302500,"author":null,"parent":"01M6ZP8M694HGG3J4E23G37E5Z"} -->
+
+```event-payload
+{
+  "outcome": "confirmed",
+  "gate": "go",
+  "implemented": 37,
+  "missing": 0,
+  "divergent": 0,
+  "criteria": [
+    {
+      "id": "1a",
+      "text": "Packaged Codex and Code Mode unchanged",
+      "status": "implemented",
+      "evidence": "Native acceptance package/version and both binary SHA-256 values; installed_binary_replaced=false.",
+      "source_anchor": "docs/evidence/2026-11-09-stock-observation-acceptance.json:1"
+    },
+    {
+      "id": "1b",
+      "text": "Normal package route preserved",
+      "status": "implemented",
+      "evidence": "Source-only delivery and unchanged package hashes; no Codex/package/profile/release edits.",
+      "source_anchor": "docs/evidence/2026-11-09-stock-observation-acceptance.json:1"
+    },
+    {
+      "id": "2a",
+      "text": "Existing native identity resolver reused",
+      "status": "implemented",
+      "evidence": "CS:src/tools/invocation_context.rs:21 (codex_fields), :97 (from_meta); M1 observed semantic kill.",
+      "source_anchor": "CS:src/tools/invocation_context.rs:21"
+    },
+    {
+      "id": "2b",
+      "text": "Session-context v1 and Claude paths preserved",
+      "status": "implemented",
+      "evidence": "codescout-companion/hooks/session-context.mjs unchanged; context fixtures and full plugin gate pass.",
+      "source_anchor": "CS:src/tools/invocation_context.rs:21"
+    },
+    {
+      "id": "2c",
+      "text": "Missing/competing/duplicated contexts exercised",
+      "status": "implemented",
+      "evidence": "Rust native-context tests, shared contract negative cases, actual thread-only API acceptance.",
+      "source_anchor": "CS:src/tools/invocation_context.rs:21"
+    },
+    {
+      "id": "3a",
+      "text": "Root and resume retain identity",
+      "status": "implemented",
+      "evidence": "Native routes untrusted_hooks and resume_nested_code_mode; completed native exec/output keys recorded.",
+      "source_anchor": "docs/evidence/2026-11-09-stock-observation-acceptance.json:1"
+    },
+    {
+      "id": "3b",
+      "text": "New-root fork distinct",
+      "status": "implemented",
+      "evidence": "Native fork route records a distinct root/principal.",
+      "source_anchor": "docs/evidence/2026-11-09-stock-observation-acceptance.json:1"
+    },
+    {
+      "id": "3c",
+      "text": "Child identity explicit",
+      "status": "implemented",
+      "evidence": "Native child route records parent root plus distinct executing thread.",
+      "source_anchor": "docs/evidence/2026-11-09-stock-observation-acceptance.json:1"
+    },
+    {
+      "id": "3d",
+      "text": "Compaction and later write retain identity",
+      "status": "implemented",
+      "evidence": "Native compaction route waits for completed turn and observes subsequent write plus lifecycle hooks.",
+      "source_anchor": "docs/evidence/2026-11-09-stock-observation-acceptance.json:1"
+    },
+    {
+      "id": "4a",
+      "text": "Hookless API actual write observed",
+      "status": "implemented",
+      "evidence": "Native direct_api route and real component test; CS:src/observations/server.rs:269, :390.",
+      "source_anchor": "CS:src/observations/server.rs:60"
+    },
+    {
+      "id": "4b",
+      "text": "Thread-only API root remains unknown",
+      "status": "implemented",
+      "evidence": "Native direct_api root=null/thread retained; M1 kill and actual wire regression.",
+      "source_anchor": "CS:src/observations/server.rs:60"
+    },
+    {
+      "id": "5a",
+      "text": "Repeated calls and transport scope remain distinct",
+      "status": "implemented",
+      "evidence": "CS:src/observations/server.rs:29 LocalInvocationId; M2 constant-connection mutation killed.",
+      "source_anchor": "CS:scripts/operation_observations.py:37"
+    },
+    {
+      "id": "5b",
+      "text": "Replay/conflict/storage discontinuity explicit",
+      "status": "implemented",
+      "evidence": "Store and Python replay/checksum/sequence/registry tests; no unique-write count inferred.",
+      "source_anchor": "CS:scripts/operation_observations.py:37"
+    },
+    {
+      "id": "5c",
+      "text": "Missing child and ambiguous hooks cannot join unsafely",
+      "status": "implemented",
+      "evidence": "CS:scripts/operation_observations.py:37, :50, :124; M3 ambiguous-pair mutation killed.",
+      "source_anchor": "CS:scripts/operation_observations.py:37"
+    },
+    {
+      "id": "6a",
+      "text": "Genuine controlled dispatch overlap isolates contexts",
+      "status": "implemented",
+      "evidence": "overlapping_dispatches_keep_context_connection_and_targets_separate uses two handler barriers; M2 killed.",
+      "source_anchor": "CS:src/observations/server_tests.rs:260"
+    },
+    {
+      "id": "6b",
+      "text": "Concurrent append integrity exercised",
+      "status": "implemented",
+      "evidence": "16 store tests include two barrier-synchronized subprocess writers and abrupt exit; parent invokes the ignored child fixture.",
+      "source_anchor": "CS:src/observations/server_tests.rs:260"
+    },
+    {
+      "id": "6c",
+      "text": "Host overlap limit reported",
+      "status": "implemented",
+      "evidence": "Acceptance host_dispatch_overlap explicitly unverified; native Promise.all is not concurrency proof.",
+      "source_anchor": "CS:src/observations/server_tests.rs:260"
+    },
+    {
+      "id": "7a",
+      "text": "Native and arbitrary MCP shell remain opaque",
+      "status": "implemented",
+      "evidence": "Native native_shell effect/hook-only route plus real effect=read MCP shell integration; no enumerated shell targets.",
+      "source_anchor": "CS:scripts/operation_observations.py:84"
+    },
+    {
+      "id": "7b",
+      "text": "Semantic refusal preserves bytes",
+      "status": "implemented",
+      "evidence": "Actual wire/component refusal and native refusal route; raw result decoded before truncation.",
+      "source_anchor": "CS:scripts/operation_observations.py:84"
+    },
+    {
+      "id": "7c",
+      "text": "Partial error/cancellation/missing terminal retain uncertainty",
+      "status": "implemented",
+      "evidence": "CS:scripts/operation_observations.py:84, :101; source regressions RED→GREEN, both cancellation arms and native partial effect.",
+      "source_anchor": "CS:scripts/operation_observations.py:84"
+    },
+    {
+      "id": "8a",
+      "text": "Hook timeout/crash/disabled/untrusted are neutral",
+      "status": "implemented",
+      "evidence": "Adapter deadlines/neutral output tests; native untrusted_hooks and crashed_hook routes, real disabled adapter case.",
+      "source_anchor": "CS:src/observations/store.rs:486"
+    },
+    {
+      "id": "8b",
+      "text": "Unavailable/full stores preserve original tool effects",
+      "status": "implemented",
+      "evidence": "Actual observer failure/full-store component tests; capture fail-open and reader diagnostics.",
+      "source_anchor": "CS:src/observations/store.rs:486"
+    },
+    {
+      "id": "8c",
+      "text": "Torn/dead/reset/deleted capture remains uncertain",
+      "status": "implemented",
+      "evidence": "Store and Python reader regressions include empty shard, whole-producer deletion, abrupt exit and immutable per-checkout reset latch.",
+      "source_anchor": "CS:src/observations/store.rs:486"
+    },
+    {
+      "id": "8d",
+      "text": "Uncertain observations do not authorize formatting",
+      "status": "implemented",
+      "evidence": "Actual formatter refusal/unchanged-byte regressions and M4 old-gap mutation kill.",
+      "source_anchor": "CS:src/observations/store.rs:486"
+    },
+    {
+      "id": "9a",
+      "text": "Targets bind to reached checkout",
+      "status": "implemented",
+      "evidence": "CS:src/observations/server.rs:390 observe_write and src/util/fs.rs atomic replacement callbacks; actual create/edit/wire tests.",
+      "source_anchor": "CS:src/observations/server.rs:390"
+    },
+    {
+      "id": "9b",
+      "text": "Symlink and linked checkout storage separation exercised",
+      "status": "implemented",
+      "evidence": "No-follow/private store tests and per-checkout Git-dir policy marker cases.",
+      "source_anchor": "CS:src/observations/server.rs:390"
+    },
+    {
+      "id": "9c",
+      "text": "Parent inode replacement cannot become committed fact",
+      "status": "implemented",
+      "evidence": "replaced_parent_between_attempt_and_commit_is_uncertain; observed initial M5 survivor, then exact mutation semantic kill.",
+      "source_anchor": "CS:src/observations/server.rs:390"
+    },
+    {
+      "id": "10a",
+      "text": "Privacy allowlist excludes canary bodies",
+      "status": "implemented",
+      "evidence": "Rust/JS/Python contract, adapter and native component canaries; M6 raw-input leak mutation killed.",
+      "source_anchor": "codescout-companion/hooks/observation-contract.mjs:35"
+    },
+    {
+      "id": "10b",
+      "text": "Malformed/oversized data and raw cwd bounded",
+      "status": "implemented",
+      "evidence": "Adapter 4MiB/64KiB/deadline tests; optional native_cwd absolute/path-bound tests in all three languages.",
+      "source_anchor": "codescout-companion/hooks/observation-contract.mjs:35"
+    },
+    {
+      "id": "11a",
+      "text": "Rich history remains separate and preserved",
+      "status": "implemented",
+      "evidence": "CS:scripts/operation_observations.py:130, :162; alias/index/body-preservation tests.",
+      "source_anchor": "CS:scripts/operation_observations.py:162"
+    },
+    {
+      "id": "11b",
+      "text": "Replay/fork boundaries retain explicit native scope",
+      "status": "implemented",
+      "evidence": "Full native keys and fingerprint domains; rich history/fork regression suite and M3.",
+      "source_anchor": "CS:scripts/operation_observations.py:162"
+    },
+    {
+      "id": "11c",
+      "text": "Existing gaps/evidence and formatter bytes preserved",
+      "status": "implemented",
+      "evidence": "CS:scripts/operation_observations.py:167 and real formatter checks; M4 observed UNKNOWN→MINE failure caught by tests.",
+      "source_anchor": "CS:scripts/operation_observations.py:162"
+    },
+    {
+      "id": "12a",
+      "text": "Cross-repository schema/fixture bytes match",
+      "status": "implemented",
+      "evidence": "cmp of both schema files and fixture corpora exits0; contract vectors pass Rust/JS/Python.",
+      "source_anchor": "docs/evidence/2026-11-09-stock-observation-mutations.md:1"
+    },
+    {
+      "id": "12b",
+      "text": "Required repository gates verified",
+      "status": "implemented",
+      "evidence": "Plugin run-all passed; Codescout FMT/CLIPPY/LEAN/DEFAULT/PYTHON_LIGHT all0; buddy534 passed; six explicit native component tests passed.",
+      "source_anchor": "docs/evidence/2026-11-09-stock-observation-mutations.md:1"
+    },
+    {
+      "id": "12c",
+      "text": "Applied mutation review performed and survivor closed",
+      "status": "implemented",
+      "evidence": "2026-11-09-stock-observation-mutations.md records 6 initial candidates, 5 killed/1 survived, then exact survivor killed after regression.",
+      "source_anchor": "docs/evidence/2026-11-09-stock-observation-mutations.md:1"
+    },
+    {
+      "id": "13a",
+      "text": "Per-profile future activation documented",
+      "status": "implemented",
+      "evidence": "codescout-companion/docs/session-context.md:76; renderer fixtures cover independent cache roots, absent/case-distinct profiles, no trust/profile writes.",
+      "source_anchor": "codescout-companion/docs/session-context.md:76"
+    },
+    {
+      "id": "13b",
+      "text": "Source acceptance separated from installation",
+      "status": "implemented",
+      "evidence": "Acceptance live_profiles_modified=false and installed_binary_replaced=false; future reload/event acceptance explicitly required.",
+      "source_anchor": "codescout-companion/docs/session-context.md:76"
+    }
+  ],
+  "scope": "source-only; future installed-profile acceptance excluded",
+  "evidence": "docs/evidence/2026-11-09-stock-observation-acceptance.json; docs/evidence/2026-11-09-stock-observation-mutations.md"
+}
+```

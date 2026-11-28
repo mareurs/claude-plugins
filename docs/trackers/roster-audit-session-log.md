@@ -134,7 +134,7 @@ either way. Record one of:
 > promotion working as intended, observed 2026-08-20 when `R-89`'s bullet was
 > rewritten and the tracker's stored quote had to be edited to match. The durable
 > form is the promoted text citing its own entry id —
-> *"(R-1 + R-7 in codescout's `docs/trackers/reconnaissance-patterns.md`.)"* — so
+> *"([[reconnaissance-patterns:R-1]] + [[reconnaissance-patterns:R-7]] in codescout's `docs/trackers/reconnaissance-patterns.md`.)"* — so
 > verification is a `grep` for the id and survives every rewording. Keep the quote
 > as a reading aid; do not make it the predicate.
 
@@ -520,7 +520,7 @@ are a separate, bounded sweep: qualify each bare token with its file stem. Not s
 - line 123 — `` R-1 + R-7 ``
 - line 131 — `` `W-4` ``
 
-Bare tokens resolve against the *copying* repo. Here `R-1` happens to hit this project's own `reconnaissance-patterns.md` R-1 — a **wrong** resolution, silently — while `R-7`, `R-89` and `W-4` dangle, and `F-2`/`W-3` land in the ambiguity pool shared by eleven session logs. The qualified form the guide provides for exactly this (`codescout:R-89` — *"a qualifier naming no file in this repo is still a cross-repo reference: reported, never turned into an edge"*) is not used.
+Bare tokens resolve against the *copying* repo. Here `R-1` happens to hit this project's own `reconnaissance-patterns.md` [[reconnaissance-patterns:R-1]] — a **wrong** resolution, silently — while `R-7`, `R-89` and `W-4` dangle, and `F-2`/`W-3` land in the ambiguity pool shared by eleven session logs. The qualified form the guide provides for exactly this (`codescout:R-89` — *"a qualifier naming no file in this repo is still a cross-repo reference: reported, never turned into an edge"*) is not used.
 
 **Probable cause:** the template was written inside codescout, where those citations resolved correctly, and nothing tested it from the outside. A template is the one document whose citations are always read in a different repo than the one they were written in.
 
@@ -566,7 +566,7 @@ The result is a namespace that reads healthy from every angle while carrying zer
 
 **2 — The silently capped arrays.** `ambiguous` and `dangling` are truncated to 50 elements against populations of 81 and 70. The envelope discloses this only obliquely — `arrays: ambiguous[50], dangling[50]` in the summary, contradicted by `counts.ambiguous: 81` — and there is no per-array `truncated` flag, though `scan_truncated: false` exists for the artifact sweep. The complete census is `ambiguous_by_source` / `dangling_by_source`, which are per-file maps and so cannot answer "which tokens".
 
-**How the two combined.** The peer session reasoned: *"the arrays contain only F-N/W-N/R-N/U-28 — no T-\*, D-\*, or S-5, so T-35/T-37/D-6 all resolved."* Gap 2 makes the premise unsound (absence from a 50-element sample of 70 proves nothing) and gap 1 makes the conclusion wrong (there was a third state). It landed on one correct call — `D-6` genuinely does resolve, via `### D-6 — …` — and one incorrect one, by luck rather than method. `F-4` erred in the other direction from a model of the resolver rather than its output.
+**How the two combined.** The peer session reasoned: *"the arrays contain only F-N/W-N/R-N/U-28 — no T-\*, D-\*, or [[buddy-introspection:S-5]], so T-35/T-37/D-6 all resolved."* Gap 2 makes the premise unsound (absence from a 50-element sample of 70 proves nothing) and gap 1 makes the conclusion wrong (there was a third state). It landed on one correct call — `D-6` genuinely does resolve, via `### D-6 — …` — and one incorrect one, by luck rather than method. `F-4` erred in the other direction from a model of the resolver rather than its output.
 
 **Probable cause:** the report is shaped around the two states that have remedies. A prefix nobody has ever defined is not a *broken* citation in the resolver's terms — it is not a citation at all — so there is no natural place for it in a report organised by breakage.
 
@@ -674,7 +674,7 @@ Line counts measured against `buddy/skills/` source at plugin version 0.9.1, bef
 **Confirming data points:**
 1. `roster-audit-session-log:F-3` — the exemplar fix, class-wide grep proven against a known-positive.
 2. `roster-audit-session-log:F-7` — the parity checker, proven against a synthetic four-class tree.
-3. `roster-audit-session-log:F-8` — the VG-7 ratio, proven inert against its own prescription.
+3. `roster-audit-session-log:F-8` — the [[validation-domain-coverage:VG-7]] ratio, proven inert against its own prescription.
 
 **Impact:** med-to-high — three claims that would each have been stated as verified. Case 2 is the sharpest: a checker wired into `release.sh` as a push gate, whose green would have been trusted by every future release.
 
@@ -1200,7 +1200,7 @@ offered — which would need adapter work in `prompt-engineering`. Neither attem
 
 ### The claim
 
-R-5 as shipped covers checks that **cannot fail**: they read where the writer
+[[reconnaissance-patterns:R-5]] as shipped covers checks that **cannot fail**: they read where the writer
 wrote, or are computed from the thing they judge. This is a different mechanism
 with the same signature — a check with **no resolving power between the
 hypotheses under test**. It *can* fail in principle; it just returns the same
@@ -1247,7 +1247,7 @@ third instance from an independent work stream**, ideally one where the
 non-discriminating check is neither a test assertion nor an attribution, so the
 class is shown to generalise past the two shapes seen here.
 
-Until then the operational advice already exists and needs no new bullet: R-5's
+Until then the operational advice already exists and needs no new bullet: [[reconnaissance-patterns:R-5]]'s
 positive-control neighbour ("make the instrument find one case whose answer you
 already know") catches this mechanism too, because an instrument with no
 resolving power fails a positive control exactly as a tautological one does.

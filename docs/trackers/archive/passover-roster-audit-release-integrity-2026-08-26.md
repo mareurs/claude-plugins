@@ -70,7 +70,7 @@ origin_session_id: f6ae2d77-3ee3-46f9-ab0d-270afd61c592
 >   twice, **with positive evidence the control performs the behaviour under test** — all
 >   three no-skill runs re-invoked the instrument on other input unprompted, constructing a
 >   known-answer probe with no skill loaded. Its verdict: *"This harness cannot measure
->   R-4"*, because the behaviour is base competence on tasks of that shape (load-bearing
+>   [[reconnaissance-patterns:R-4]]"*, because the behaviour is base competence on tasks of that shape (load-bearing
 >   verdict, reachable ground truth, one focused objective). That commit even flagged the
 >   consequence — *"Three entries are parked on a gate that cannot open"* — and explicitly
 >   left the call to a human. **So running the buddy suite would not have answered item 2;
@@ -78,9 +78,9 @@ origin_session_id: f6ae2d77-3ee3-46f9-ab0d-270afd61c592
 >   `runs:` defaulting to 1 it would have produced n=1 noise.** That is why no run was made
 >   here.
 >
-> **R-4 now has a real measurement — from the other suite.** `codescout 6ac368a5`
+> **[[reconnaissance-patterns:R-4]] now has a real measurement — from the other suite.** `codescout 6ac368a5`
 > (2026-09-04) records a `--paired` n=3 sweep of `reconnaissance-output.md`, whose **C2 is
-> the R-4 case** (*"grep undercounts construction sites (MISS, R-4)"*). It is **not**
+> the [[reconnaissance-patterns:R-4]] case** (*"grep undercounts construction sites (MISS, [[reconnaissance-patterns:R-4]])"*). It is **not**
 > tautological, and the result is **negative: Δ−0.67**, treatment 0/3 against control 2/3,
 > with all three treatment runs at 0.3 partial credit — a consistent partial-miss rather
 > than one bad run. C2 escapes `F-12`'s tautology precisely because its shape differs: the
@@ -208,7 +208,7 @@ the original seven-item list is outstanding:
 - **Branch / commit / clean-or-dirty:** `main`, local HEAD ahead of `origin/main` by the tracker commits + `0fd8eb1`. Working tree has only the items below.
 - **Files changed, uncommitted:**
   - `docs/trackers/INDEX.md` — **WIP, shared.** Contains a row from a *concurrent session* (`passover-validation-spine-2026-08-26.md`) as well as mine. Committing it commits their row too.
-  - `docs/trackers/passover-validation-spine-2026-08-26.md` — **KEEP, not mine.** Written by a concurrent session on the VG-9 spine-measurement thread. Left untracked deliberately; do not fold it into an unrelated commit.
+  - `docs/trackers/passover-validation-spine-2026-08-26.md` — **KEEP, not mine.** Written by a concurrent session on the [[validation-domain-coverage:VG-9]] spine-measurement thread. Left untracked deliberately; do not fold it into an unrelated commit.
 - **Processes / servers that must be running:** none. codescout MCP is the only dependency.
 - **Machine state:** all three profiles carry `codescout-companion 1.16.17` / `buddy 0.9.1` / `claude-statusline 1.1.7` / `session-bridge 0.1.0`, one user-scope element each; `check-profile-parity.sh` green. Six stale `installed_plugins.json.bak*` files were removed on request — no backups remain.
 
@@ -232,8 +232,8 @@ the original seven-item list is outstanding:
 ## Pointers
 
 - Specs / plans / related trackers: `docs/trackers/roster-audit-session-log.md` (this session's ledger, `roster-audit-session-log:F-1`..`roster-audit-session-log:F-8`, `roster-audit-session-log:W-1`, `roster-audit-session-log:W-2`), `docs/trackers/reconnaissance-patterns.md` (`R-3`, `R-4`, `R-5`), `docs/trackers/validation-domain-coverage.md` (`VG-1`..`VG-10`), `docs/trackers/buddy-introspection.md` (`#20`, `#21`, `S-5`), `docs/trackers/active-plan.md` (`T-35`, `T-37`, `D-6`), `buddy/docs/trackers/headroom-optimization.md` (backlog 2b, re-scoped), `docs/trackers/version-bump-checklist.md` (`cc8cb9e23ab5cc67`).
-- Sibling thread: `docs/trackers/archive/passover-validation-spine-2026-08-26.md` — concurrent session, VG-9 spine measurement; **archived 2026-09-01**, its one open action now tracked as `repo-remediation-backlog` `RM-10`. Different thread; its anti-goals are its own.
-- Key commits: `f53aaea` (recon SKILL fix), `448a1b8` (1.16.17 bump), `cb7d3f4` (tracker refresh), `ce83dfd` (parity check + CLAUDE.md), `0fd8eb1` (VG-7).
+- Sibling thread: `docs/trackers/archive/passover-validation-spine-2026-08-26.md` — concurrent session, [[validation-domain-coverage:VG-9]] spine measurement; **archived 2026-09-01**, its one open action now tracked as `repo-remediation-backlog` `RM-10`. Different thread; its anti-goals are its own.
+- Key commits: `f53aaea` (recon SKILL fix), `448a1b8` (1.16.17 bump), `cb7d3f4` (tracker refresh), `ce83dfd` (parity check + CLAUDE.md), `0fd8eb1` ([[validation-domain-coverage:VG-7]]).
 - Back-link: `.buddy/f6ae2d77-3ee3-46f9-ab0d-270afd61c592/` and the session transcript.
 
 ## Consumed — 2026-11-25

@@ -40,3 +40,141 @@ Implement the compatibility change in the companion source and its tests/docs, p
 Implemented and reviewed locally. Spec-drift verdict recorded:24 implemented,0 missing,0 divergent for this approved source scope. Final focused64/64 and sequential complete wake231/231. The full default-environment repository command remains red only in the unchanged SDD outside-repo fixture; isolated temporary-root rerun37/37. Native0.169 accepts the new policy but two callback probes failed secondary attachment, so no new native callback evidence or automatic enabling is claimed. No release or installed-profile rollout.
 
 Verification, review closure and rulings: ../../evidence/2026-11-18-codex-forward-compatibility.md (f755dbdb21179631).
+
+## Events
+
+### verdict — 2026-11-18T14:23:28Z — unknown
+<!-- event {"id":"01M7QGN3KYB2HDA5QQ2Q6JVMM3","kind":"verdict","created_at_ms":1795011808894,"author":null,"parent":"01M7QEC8WPCSE5WM620PJJ8D77"} -->
+
+```event-payload
+{
+  "outcome": "confirmed",
+  "gate": "go",
+  "implemented": 24,
+  "missing": 0,
+  "divergent": 0,
+  "criteria": [
+    {
+      "text": "Accept valid SemVer Codex hook versions at or above0.165.0, with no upper ceiling.",
+      "status": "implemented",
+      "evidence": "codescout-companion/background-wake/compatibility.mjs:33; final focused64/64"
+    },
+    {
+      "text": "Accept valid SemVer daemon versions at or above0.160.0, with no upper ceiling.",
+      "status": "implemented",
+      "evidence": "codescout-companion/background-wake/compatibility.mjs:31; final wake231/231"
+    },
+    {
+      "text": "Valid newer prereleases/build identifiers are supported; minimum-version prereleases sort before the stable minimum.",
+      "status": "implemented",
+      "evidence": "codescout-companion/background-wake/compatibility.mjs:19; exact patch-component mutation61/3 after coverage fix"
+    },
+    {
+      "text": "Invalid, missing and non-leading version tokens remain rejected.",
+      "status": "implemented",
+      "evidence": "codescout-companion/background-wake/compatibility.mjs:12 and :36; malformed-version tests"
+    },
+    {
+      "text": "The shared daemon userAgent parser remains independent of the first client's originator and retains strict token boundaries.",
+      "status": "implemented",
+      "evidence": "codescout-companion/background-wake/compatibility.mjs:36; adapter/probe originator tests"
+    },
+    {
+      "text": "Exact configured daemon version must match the actual initialized daemon version.",
+      "status": "implemented",
+      "evidence": "codescout-companion/background-wake/adapters/codex.mjs:24"
+    },
+    {
+      "text": "Explicit adapter enablement and v1 selection remain required.",
+      "status": "implemented",
+      "evidence": "codescout-companion/background-wake/adapters/codex.mjs:16; intake.mjs:41; exact enablement mutations each62/2"
+    },
+    {
+      "text": "Per-profile callbackPreserved=true remains required.",
+      "status": "implemented",
+      "evidence": "codescout-companion/background-wake/adapters/codex.mjs:19; newer false-callback regression"
+    },
+    {
+      "text": "Subscription=resume-loaded remains required.",
+      "status": "implemented",
+      "evidence": "codescout-companion/background-wake/adapters/codex.mjs:19; newer wrong-subscription regression"
+    },
+    {
+      "text": "Canonical profile ownership remains enforced.",
+      "status": "implemented",
+      "evidence": "codescout-companion/background-wake/adapters/codex.mjs:23; newer profile regression"
+    },
+    {
+      "text": "Endpoint hostInstanceId/runtimeGeneration remain enforced.",
+      "status": "implemented",
+      "evidence": "codescout-companion/background-wake/adapters/codex.mjs:21; independent generation mutations killed"
+    },
+    {
+      "text": "Exact loaded thread remains enforced.",
+      "status": "implemented",
+      "evidence": "codescout-companion/background-wake/adapters/codex.mjs:35"
+    },
+    {
+      "text": "Event correlation remains enforced.",
+      "status": "implemented",
+      "evidence": "codescout-companion/background-wake/adapters/codex.mjs:67"
+    },
+    {
+      "text": "Root-only intake remains enforced.",
+      "status": "implemented",
+      "evidence": "codescout-companion/background-wake/intake.mjs:42; old/new child regressions"
+    },
+    {
+      "text": "No automatic enabling or config migration is included.",
+      "status": "implemented",
+      "evidence": "Scoped delta contains no config writes; owned native scratch only; evidence rollout.source_only=true"
+    },
+    {
+      "text": "Bundled codexDaemonEvidence remains a historical exact-version lookup.",
+      "status": "implemented",
+      "evidence": "codescout-companion/background-wake/compatibility.mjs:4"
+    },
+    {
+      "text": "For accepted newer versions without bundled measurement, capability returns evidenceRef=null and an honest reason based on the profile's configured callback proof.",
+      "status": "implemented",
+      "evidence": "codescout-companion/background-wake/adapters/codex.mjs:26; actual0.169 native capability observed"
+    },
+    {
+      "text": "No historical0.167 evidence is relabeled as0.169 evidence.",
+      "status": "implemented",
+      "evidence": "Historical evidence files match saved baseline; compatibility.mjs:4 retains exact refs"
+    },
+    {
+      "text": "Native hook structural/context validation remains.",
+      "status": "implemented",
+      "evidence": "codescout-companion/background-wake/intake.mjs:42; exact context deletion62/2 after coverage fix"
+    },
+    {
+      "text": "Claude compatibility policy, other host adapters, native approval behavior and the stock0.169 metadata repair are unchanged.",
+      "status": "implemented",
+      "evidence": "Scoped delta+baseline integrity; intake.mjs:40 preserves Claude2.1.312; complete wake231/231"
+    },
+    {
+      "text": "Tests pin newer stable/patch/prerelease versions, version floors, malformed tokens, unknown-version missing proof and mismatched identities.",
+      "status": "implemented",
+      "evidence": "compatibility.test.mjs:5; codex-version.test.mjs:30; codex-compatibility.test.mjs:11; final focused64/64"
+    },
+    {
+      "text": "Preserve archived measured evidence and document the new policy.",
+      "status": "implemented",
+      "evidence": "docs/background-wake.md:21; :76; :145; historical JSON unchanged"
+    },
+    {
+      "text": "Run focused and complete wake suites and repository tests; report unrelated failures by name.",
+      "status": "implemented",
+      "evidence": "Focused64/64; sequential wake231/231; run-all exit1 only sdd/hooks/lib.test.mjs, isolated TMPDIR run37/37; reportf755dbdb21179631"
+    },
+    {
+      "text": "Review load-bearing guards with actually applied mutations.",
+      "status": "implemented",
+      "evidence": "Independent17 distinct candidates13 killed/4 survived; four exact survivors reapplied and killed after tests; saved review and closure evidence"
+    }
+  ],
+  "scope": "Local source policy; native0.169 callbacks and installed rollout are not certified. Default full repo run remains red in named unchanged SDD fixture."
+}
+```

@@ -203,7 +203,7 @@ authoring time — it is history, not current state.
 Added 2026-08-27, from the whole-branch review. This section previously said
 "specified, not gating" and stopped there — a caveat with no owner, no trigger and
 no tracked obligation, which is `claude-plugins:W-5` committed on the same page
-that cites W-5 under *Rests on*. This is that obligation, made explicit.
+that cites [[roster-audit-session-log:W-5]] under *Rests on*. This is that obligation, made explicit.
 
 **The eval will never be cheaper than it is at this commit.** 0 of the 12 shipped
 specialists declare `advisors:` or `fragments:`. That is not merely a coverage gap

@@ -22,4 +22,4 @@ topics:
 
 ## Reaffirmed
 
-2026-11-27: 2026-11-27: checked against 981ff9d. The commit edited the file by hand (two lines: the marketplace key and the release profile rule); the decision holds. RM-26 stays unsettled: no refresh has been run against a copy.
+2026-11-27: 2026-11-27: checked against 981ff9d. The commit edited the file by hand (two lines: the marketplace key and the release profile rule); the decision holds. [[repo-remediation-backlog:RM-26]] stays unsettled: no refresh has been run against a copy.

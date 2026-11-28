@@ -367,10 +367,10 @@ the *entry*, then close the pointer.
 `U-1` already carries a Hookify assessment concluding no client hook is warranted.
 
 **Status:** superseded — `RM-28` (2026-09-06) already did exactly this triage, against
-real post-collapse evidence rather than by inspection: U-1 re-measured and still open
+real post-collapse evidence rather than by inspection: [[codescout-usage-audit-session-log:U-1]] re-measured and still open
 (1/72 since), U-2/U-3 marked `dead-tool, superseded` (both tools retired in the
-2026-09-02 collapse `bb24b7f`), U-4 downgraded to `open, re-check next audit` (0/54
-since), U-5 noted unenforced-by-rejection-count rather than re-measured. No further
+2026-09-02 collapse `bb24b7f`), [[codescout-usage-audit-session-log:U-4]] downgraded to `open, re-check next audit` (0/54
+since), [[codescout-usage-audit-session-log:U-5]] noted unenforced-by-rejection-count rather than re-measured. No further
 action here — see `RM-28` for the adjudication and
 `docs/trackers/archive/codescout-usage-audit-session-log.md`'s `UPDATE 2026-09-06` banner for
 the full evidence.
@@ -389,7 +389,7 @@ so every fresh copy injects cross-repo dangling citations — needs a template-s
 
 **Status:** mitigated 2026-09-07 — all five adjudicated.
 
-- **`F-1`** (VG-8 not yet widened / #20 not yet re-opened): stale status field only —
+- **`F-1`** ([[validation-domain-coverage:VG-8]] not yet widened / #20 not yet re-opened): stale status field only —
   both actions landed same-day, 2026-08-26, in `d334a50`. Re-verified today: `wc -l
   buddy/skills/*/SKILL.md` still shows `codescout-pika` at 316 (highest) and
   `security-ibex` at 181 (second). Flipped to fixed-verified.
@@ -795,7 +795,7 @@ Deciding needs to know whether the warn-tier behaviour is still wanted; the test
 
 **Status:** fixed
 
-`docs/trackers/archive/codescout-usage-audit-session-log.md` U-2 and U-3 recommended routing
+`docs/trackers/archive/codescout-usage-audit-session-log.md` [[codescout-usage-audit-session-log:U-2]] and [[codescout-usage-audit-session-log:U-3]] recommended routing
 markdown reads/edits to `read_markdown`/`edit_markdown`. The 2026-09-02 tool collapse
 (`bb24b7f`) retired both — `read_file`/`edit_file` handle markdown directly now.
 
@@ -805,16 +805,16 @@ markdown reads/edits to `read_markdown`/`edit_markdown`. The 2026-09-02 tool col
 - U-2/U-3: zero `read_markdown`/`edit_markdown` calls anywhere after 2026-09-02
   19:17 — marked `dead-tool, superseded` in the U-N table rather than left `open`.
   Recorded call counts (39×, 29×) kept as historical evidence.
-- U-1: still recurs, same Iron Law — 1 of 72 `read_file` calls since 09-03 hit the
+- [[codescout-usage-audit-session-log:U-1]]: still recurs, same Iron Law — 1 of 72 `read_file` calls since 09-03 hit the
   server's symbol-overlap rejection. Window sizes aren't comparable to the original
   month-long audit; kept `open` with the fresh count attached.
-- U-4: 0 occurrences in the same window (3 `recoverable_error`s since 09-03, none an
+- [[codescout-usage-audit-session-log:U-4]]: 0 occurrences in the same window (3 `recoverable_error`s since 09-03, none an
   `edit_code` routing rejection) — downgraded to `open, re-check next audit` rather
   than closed outright on a 3-day sample.
-- U-5: cannot be measured by rejection count at all — every `grep` call since 09-03
+- [[codescout-usage-audit-session-log:U-5]]: cannot be measured by rejection count at all — every `grep` call since 09-03
   (28/28) succeeded; the server doesn't hard-block concept-style queries the way it
   hard-blocks IL1/IL4/IL5. A real re-audit needs reading each call's query text, a
-  different method than the count query used for U-1–U-4. Left as its original
+  different method than the count query used for [[codescout-usage-audit-session-log:U-1]]–[[codescout-usage-audit-session-log:U-4]]. Left as its original
   `low` severity, noted unenforced rather than re-measured.
 
 Full findings + the caveat banner are at the tracker's top (`UPDATE 2026-09-06`).

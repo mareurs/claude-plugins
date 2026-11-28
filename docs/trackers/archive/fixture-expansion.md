@@ -21,12 +21,12 @@ review_cadence: revisit after each Phase 2 batch lands — backfill fixtures opp
 
 ## Why deferred
 
-T-9 (expand fixtures to 5×10) is ~8 hours of writing work. Takin alone gives us:
+[[active-plan:T-9]] (expand fixtures to 5×10) is ~8 hours of writing work. Takin alone gives us:
 
 - Working harness (T-1..T-5)
-- Validated variance floor (T-6, 0.200)
-- Calibrated panel (T-8, κ=1.0 vs strong)
-- Frozen baseline (T-10, v1)
+- Validated variance floor ([[active-plan:T-6]], 0.200)
+- Calibrated panel ([[active-plan:T-8]], κ=1.0 vs strong)
+- Frozen baseline ([[active-plan:T-10]], v1)
 
 That's enough to **gate Phase 2 ibex-promote rewrites** if takin is used as the control specialist. New specialists get fixtures + baselines on the demand of "I want to refactor X — write its fixtures first, then proceed."
 
@@ -39,7 +39,7 @@ change and we'd be rewriting fixtures anyway.
 | Specialist | Fixtures | Baseline | κ | Notes |
 |------------|---------:|----------|---|-------|
 | ml-training-takin | 3 | frozen v1 | 1.000 (n=13) | pilot done |
-| debugging-yeti | 0 | — | — | needed for Phase 2 T-23 pilot |
+| debugging-yeti | 0 | — | — | needed for Phase 2 [[active-plan:T-23]] pilot |
 | testing-snow-leopard | 0 | — | — | |
 | refactoring-yak | 0 | — | — | |
 | performance-lammergeier | 0 | — | — | |
@@ -73,5 +73,5 @@ All 10 specialist rows show frozen baseline + κ ≥ 0.7. At that point this tra
 ## History
 
 ### 2026-05-16
-- Tracker created. Deferred from T-9 of active-plan after T-10 (takin baseline) froze.
+- Tracker created. Deferred from [[active-plan:T-9]] of active-plan after [[active-plan:T-10]] (takin baseline) froze.
 - Decision: proceed with Phase 2 on takin as pilot + control. Backfill fixtures per-specialist on demand.

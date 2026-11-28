@@ -82,7 +82,7 @@ S-1..S-6). It never asks which *subject-matter competencies* the roster covers.
 This tracker is that second axis: for the work of an AI engineer / data scientist,
 **which validation competencies has nobody been made responsible for?** A specialist can
 score perfectly on every hamsa heuristic and still leave a domain unowned; conversely
-every gap below could be filled by a specialist that S-1 would flag for heavy
+every gap below could be filled by a specialist that [[buddy-introspection:S-1]] would flag for heavy
 role-priming. The two audits are orthogonal and neither substitutes for the other.
 
 Four validation kinds fail differently — *data* arriving wrong, a *model* generalising
@@ -493,7 +493,7 @@ Writing a specialist here would be duplicating the text.
    no specialist is warranted and this closes like `VG-1`. Prior: control-first is the
    deficit — it is the step this session got wrong twice.
 
-**Step 1 done 2026-09-07 (RM-10):** added a routing paragraph to `prompt-hamsa`'s
+**Step 1 done 2026-09-07 ([[repo-remediation-backlog:RM-10]]):** added a routing paragraph to `prompt-hamsa`'s
 `SKILL.md` § Harness — a request to build a general eval harness (not score an
 existing CC prompt) now routes to `prompt-engineering:skill-eval-playbook`
 (`L-1`..`L-17`), distinguished from Operating Principle 3's quick ad-hoc

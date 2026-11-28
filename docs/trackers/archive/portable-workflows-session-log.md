@@ -301,7 +301,7 @@ Codified so the Index column means the same thing across sessions.
 
 ## F-1 — Workflow skills in buddy/skills/ become summonable specialists
 
-**Observed:** 2026-10-13, review of `docs/superpowers/specs/2026-10-13-portable-workflows-and-codex-design.md` (id f8cfc0601374b062) for Claude Code fitness.
+**Observed:** 2026-10-13, review of `docs/superpowers/specs/2026-10-13-portable-workflows-and-codex-design.md` (id [[2026-10-13-portable-workflows-and-codex-design]]) for Claude Code fitness.
 
 **When:** Checking the design's placement "Canonical workflows | buddy/skills/" against every consumer of that directory.
 
@@ -328,7 +328,7 @@ Codified so the Index column means the same thing across sessions.
 
 ## F-2 — No named Claude Code context source on the skill route
 
-**Observed:** 2026-10-13, review of design f8cfc0601374b062 (§ Session-aware operations, § Workflow inventory).
+**Observed:** 2026-10-13, review of design [[2026-10-13-portable-workflows-and-codex-design]] (§ Session-aware operations, § Workflow inventory).
 
 **When:** Tracing how a Claude Code summon gets its session identity today, and what changes on the skill route.
 
@@ -357,7 +357,7 @@ Codified so the Index column means the same thing across sessions.
 
 ## F-3 — Baseline omits that Buddy hooks already run under Codex
 
-**Observed:** 2026-10-13, review of design f8cfc0601374b062 (§ Verified baseline, § Session-aware operations).
+**Observed:** 2026-10-13, review of design [[2026-10-13-portable-workflows-and-codex-design]] (§ Verified baseline, § Session-aware operations).
 
 **When:** Listing `.buddy/` to see which harnesses already write Buddy session state.
 
@@ -381,7 +381,7 @@ Codified so the Index column means the same thing across sessions.
 
 ## W-1 — Consumer trace of repurposed paths caught design gaps before dispatch
 
-**Observed:** 2026-10-13, review of design f8cfc0601374b062 before any implementation or builder dispatch.
+**Observed:** 2026-10-13, review of design [[2026-10-13-portable-workflows-and-codex-design]] before any implementation or builder dispatch.
 
 **Pattern:** When a design repurposes an existing directory, prompt prefix or state store, trace every current consumer of that thing in code and on disk before judging the design — not only the hosts the design names.
 
@@ -404,7 +404,7 @@ Codified so the Index column means the same thing across sessions.
 
 ## F-4 — Buddy commands' $1 is the second argument word on Claude Code 2.1.296
 
-**Observed:** 2026-10-13, Claude Code 2.1.296, session 7d363749-…, review of design f8cfc0601374b062.
+**Observed:** 2026-10-13, Claude Code 2.1.296, session 7d363749-…, review of design [[2026-10-13-portable-workflows-and-codex-design]].
 
 **When:** Probing how today's Buddy commands receive their argument, before judging the design's "Claude aliases forward the complete user argument".
 
@@ -431,7 +431,7 @@ Fix in the working tree, 2026-10-13, uncommitted: seven buddy commands (consolid
 
 ## F-5 — Codex already loads Buddy and Companion through the Claude-compatible path
 
-**Observed:** 2026-10-13, review of design f8cfc0601374b062; live probes with codex-cli 0.160.0 (`/usr/bin/codex`, pacman `openai-codex 0.160.0-1`) in scratch dirs; `~/.codex/config.toml` sha256 unchanged before/after.
+**Observed:** 2026-10-13, review of design [[2026-10-13-portable-workflows-and-codex-design]]; live probes with codex-cli 0.160.0 (`/usr/bin/codex`, pacman `openai-codex 0.160.0-1`) in scratch dirs; `~/.codex/config.toml` sha256 unchanged before/after.
 
 **When:** Checking § Codex runtime adapter and § Packaging against how Codex loads this repo today.
 
@@ -463,7 +463,7 @@ Fix in the working tree, 2026-10-13, uncommitted: seven buddy commands (consolid
 
 ## W-2 — Live host probes overturned four settled-looking claims
 
-**Observed:** 2026-10-13, review of design f8cfc0601374b062, after the Claude Code docs pass and the live Codex probes.
+**Observed:** 2026-10-13, review of design [[2026-10-13-portable-workflows-and-codex-design]], after the Claude Code docs pass and the live Codex probes.
 
 **Pattern:** For every host claim a design rests on, run the real host once (or read its runtime state) instead of trusting docs, comments or a prior measurement.
 

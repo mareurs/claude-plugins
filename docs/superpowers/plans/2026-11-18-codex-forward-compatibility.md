@@ -19,7 +19,7 @@ tags:
 
 **Tech Stack:** Node.js ESM, node:test; no new dependency.
 
-**Spec:** ../specs/2026-11-18-codex-forward-compatibility-design.md (3554963c3e08442d), approved by user.
+**Spec:** ../specs/2026-11-18-codex-forward-compatibility-design.md ([[2026-11-18-codex-forward-compatibility-design]]), approved by user.
 
 ## Global constraints
 

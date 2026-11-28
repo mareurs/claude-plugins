@@ -19,11 +19,11 @@ This tracker closes when ALL of the following hold:
 
 1. Environment installed: Promptfoo CLI on PATH; API keys for Anthropic, OpenAI, Google set.
 2. Smoke test passed: one fixture runs end-to-end through the panel without error.
-3. **Variance floor measured** (T-6): `eval/baselines/<date>/ml-training-takin/variance.json` exists with a recorded `variance_floor`.
-4. **Calibration cleared** (T-7 + T-8): `eval/judge/calibration/human-labels.csv` populated (15+ cases); latest `kappa-run-NN.json` shows `verdict: PASS` (κ ≥ 0.6).
-5. **Fixtures expanded** (T-9): 5 fixtures per specialist (currently only takin has 3; 9 specialists × 5 + 2 more for takin = 47 fixtures still to write).
-6. **Baseline frozen** (T-10): `eval/baselines/<date>/META.json` exists; per-specialist `scores.json` under each.
-7. **CI wired** (T-11): `.github/workflows/eval.yml` runs Promptfoo on changed-specialist PRs.
+3. **Variance floor measured** ([[active-plan:T-6]]): `eval/baselines/<date>/ml-training-takin/variance.json` exists with a recorded `variance_floor`.
+4. **Calibration cleared** ([[active-plan:T-7]] + [[active-plan:T-8]]): `eval/judge/calibration/human-labels.csv` populated (15+ cases); latest `kappa-run-NN.json` shows `verdict: PASS` (κ ≥ 0.6).
+5. **Fixtures expanded** ([[active-plan:T-9]]): 5 fixtures per specialist (currently only takin has 3; 9 specialists × 5 + 2 more for takin = 47 fixtures still to write).
+6. **Baseline frozen** ([[active-plan:T-10]]): `eval/baselines/<date>/META.json` exists; per-specialist `scores.json` under each.
+7. **CI wired** ([[active-plan:T-11]]): `.github/workflows/eval.yml` runs Promptfoo on changed-specialist PRs.
 
 ## Live state
 
@@ -251,9 +251,9 @@ _Record cost per bringup step so subsequent runs are predictable._
 | Step | Judge calls | Approx cost (2026 USD) | Actual |
 |---|--:|--:|--:|
 | Smoke (1 case × 3 judges) | 3 | $0.02 | — |
-| Variance floor (T-6) | 45 | $2.00 | — |
-| Calibration (T-8, per iteration) | 45 | $2.00 | — |
-| Full baseline freeze (T-10, 50 fixtures × 3 judges × 2 swap) | 300 | $10.00 | — |
+| Variance floor ([[active-plan:T-6]]) | 45 | $2.00 | — |
+| Calibration ([[active-plan:T-8]], per iteration) | 45 | $2.00 | — |
+| Full baseline freeze ([[active-plan:T-10]], 50 fixtures × 3 judges × 2 swap) | 300 | $10.00 | — |
 
 ## History
 
@@ -262,24 +262,24 @@ _Record cost per bringup step so subsequent runs are predictable._
 - 4 runtime scripts written and committed (`run.sh`, `variance-floor.sh`,
   `calibrate.sh`, `freeze-baseline.sh`).
 - Environment setup pending — Promptfoo not installed; API keys not set.
-- Runtime execution (T-6 onward) blocks on environment.
+- Runtime execution ([[active-plan:T-6]] onward) blocks on environment.
 - Tracker indexed at `docs/trackers/INDEX.md`.
 
 ### 2026-05-15 — Tracker created
 
 - 4 runtime scripts written and committed to `eval/scripts/`.
 - Environment setup pending — Promptfoo not installed; API keys not set.
-- Runtime execution (T-6 onward) blocks on environment.
+- Runtime execution ([[active-plan:T-6]] onward) blocks on environment.
 - Tracker indexed at `docs/trackers/INDEX.md`.
 
 ### 2026-05-15 — OpenRouter wired; smoke pass; variance floor measured
 
 **Done:**
 - Promptfoo v0.121.11 installed.
-- OpenRouter key discovered (in `/home/marius/agents/llm-proxy/.env`); panel rewired to OpenRouter via D-5 amendment.
-- Python harness written (`eval/scripts/harness.py`, ~300 lines) and adopted as v1 primary engine (D-1 amendment); Promptfoo's role narrowed to CI gate.
+- OpenRouter key discovered (in `/home/marius/agents/llm-proxy/.env`); panel rewired to OpenRouter via [[active-plan:D-5]] amendment.
+- Python harness written (`eval/scripts/harness.py`, ~300 lines) and adopted as v1 primary engine ([[active-plan:D-1]] amendment); Promptfoo's role narrowed to CI gate.
 - Smoke test on case-01: all 3 judges parsed cleanly after fixing GPT-5 reasoning-token budget (now uses `reasoning.effort=low` + `max_tokens=6000`).
-- **T-6 — variance floor complete** for ml-training-takin: 5 runs × 3 cases × 4 calls = 60 OpenRouter calls in ~12 min, total cost $2.21.
+- **[[active-plan:T-6]] — variance floor complete** for ml-training-takin: 5 runs × 3 cases × 4 calls = 60 OpenRouter calls in ~12 min, total cost $2.21.
 
 **Result: variance floor = 0.333.**
 
@@ -300,4 +300,4 @@ _Record cost per bringup step so subsequent runs are predictable._
 - `eval/baselines/2026-05-15/ml-training-takin/variance-run-{01..05}.json`
 - `eval/baselines/2026-05-15/ml-training-takin/variance.json` (aggregate)
 
-**Next:** T-7 (hand-label 15 calibration cases). Before that, consider iterating fixture rubrics to remove the flaky citation criterion or replace it with a literal-token check.
+**Next:** [[active-plan:T-7]] (hand-label 15 calibration cases). Before that, consider iterating fixture rubrics to remove the flaky citation criterion or replace it with a literal-token check.

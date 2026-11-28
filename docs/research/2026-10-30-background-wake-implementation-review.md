@@ -1,6 +1,6 @@
 # Cross-harness wake implementation and review — 2026-10-30
 
-The implementation is in the claude-plugins feature branch feat/cross-harness-background-wake-20261030. It is opt in, with no installed profile changes, release bump, push or daemon restart. Operational instructions and the measured support matrix are in [background-wake.md](../background-wake.md).
+The implementation is in the claude-plugins feature branch feat/cross-harness-background-wake-20261030. It is opt in, with no installed profile changes, release bump, push or daemon restart. Operational instructions and the measured support matrix are in [[background-wake]].
 
 ## Execution rulings
 
@@ -69,4 +69,4 @@ The corrected feature/capability command passed 120 Node tests. Discovery and th
 
 Codescout's isolated documentation worktree passed ./scripts/gate.sh --check with FMT=0, CLIPPY=0, LEAN=0, DEFAULT=0 and PYTHON_LIGHT=0. Its documentation commit is 9249f773b. The gate's standard heavy Python/server-stack/local ONNX exclusions remain outside this result.
 
-Native evidence is scoped to Claude 2.1.312 and Codex CLI 0.165.0 hook envelopes, plus separate daemon 0.160.0 secondary-client probes on Linux. The model was requested as gpt-6.1-sol; served-model identity was not independently verified. See the [dated capability report](2026-10-30-background-wake-capabilities.md) for callback counts, real-job outcomes, successful idle/reconnect controls and the same-turn completion limit.
+Native evidence is scoped to Claude 2.1.312 and Codex CLI 0.165.0 hook envelopes, plus separate daemon 0.160.0 secondary-client probes on Linux. The model was requested as gpt-6.1-sol; served-model identity was not independently verified. See the [[2026-10-30-background-wake-capabilities|dated capability report]] for callback counts, real-job outcomes, successful idle/reconnect controls and the same-turn completion limit.

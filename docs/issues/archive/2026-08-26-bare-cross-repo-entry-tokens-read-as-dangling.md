@@ -244,7 +244,7 @@ librarian(action="link_scan", scope="project")   # write=false; read dangling_by
 > were fixed: prefix the codescout ones, strip the self-repo one.
 >
 > **A SECOND wrong edge pruned, and this repo had already diagnosed it.**
-> `tracker-hygiene/SKILL.md` quoted the reconnaissance line *"(R-1 + R-7 in codescout's
+> `tracker-hygiene/SKILL.md` quoted the reconnaissance line *"([[reconnaissance-patterns:R-1]] + [[reconnaissance-patterns:R-7]] in codescout's
 > …)"*; bare `R-1` bound to this repo's `R-1` and produced a real
 > `tracker-hygiene/SKILL.md → reconnaissance-patterns` edge.
 > `roster-audit-session-log:F-13` had already measured exactly this — *"one

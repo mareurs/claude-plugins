@@ -13,7 +13,7 @@ topic: effort routing first rule
 
 ## Purpose
 
-The effort-steering plugin has a rules engine (`effort-steering/core/decide.mjs`) and no rules: the shipped `core/rules.json` is `{"version":1,"rules":[]}`. ES-9 says a rule needs evidence. This design produces the evidence for one first rule, R1, and ends in a ship or no-ship answer for it. It follows the S5 quality test (spec `2026-10-07-effort-steering-quality-test-design.md`), whose verdict was "uninformative".
+The effort-steering plugin has a rules engine (`effort-steering/core/decide.mjs`) and no rules: the shipped `core/rules.json` is `{"version":1,"rules":[]}`. [[effort-steering-second-phase:ES-9]] says a rule needs evidence. This design produces the evidence for one first rule, R1, and ends in a ship or no-ship answer for it. It follows the S5 quality test (spec `2026-10-07-effort-steering-quality-test-design.md`), whose verdict was "uninformative".
 
 ## What S5 showed (verified 2026-10-13; see the S5 spec section "Result to date")
 
@@ -23,7 +23,7 @@ The effort-steering plugin has a rules engine (`effort-steering/core/decide.mjs`
 
 ## Operator decisions (2026-10-13)
 
-1. The next experiment feeds the effort-routing decision (ES-23), not the text-steer verdict (G4). The steer becomes a secondary arm in a later experiment.
+1. The next experiment feeds the effort-routing decision ([[effort-steering-second-phase:ES-23]]), not the text-steer verdict (G4). The steer becomes a secondary arm in a later experiment.
 2. The experiment produces one candidate rule with a ship or no-ship answer, not a dataset.
 3. R1 and the trace-style lab prompt (sections "The rule" and "The lab prompt") are approved. The stages and decision rule (section "Stages and decision rule") are approved. The false-shallow budget stays at 0.15.
 4. (After the implementation check, 2026-10-13.) The agent's tree holds **no** `TASK.md` and **no** `CLAUDE.md` pointer to it. The prompt is the trace plus one line and nothing else. The first implementation kept both files, which made the lab easier than S5 and would have made a `support` verdict misleading. Removing them changes every `treeHash`, so each task is re-gated and the registration is redone before stage 1.
@@ -92,7 +92,7 @@ The unit of analysis is the task. Per task, d = mean pass of C minus mean pass o
 5. V2: grader path and test-file leak review (Opus), tasks gated again, V2 registration committed.
 6. Stage 1 gate under V2 (24 runs of arm C, about $2; a separate operator approval).
 7. Stage 2 gate if C failed somewhere under V2 (24 runs of arm A, about $25 by the S5 per-run figure; a separate operator approval).
-8. The result goes into ES-22 and ES-23; the operator rules on R1 and G4. Nothing is pushed without the operator.
+8. The result goes into [[effort-steering-second-phase:ES-22]] and [[effort-steering-second-phase:ES-23]]; the operator rules on R1 and G4. Nothing is pushed without the operator.
 
 ## Result (2026-10-14): `not_shown_safe`, so no-ship for R1 as registered
 
@@ -125,7 +125,7 @@ Per task (pass out of 2, C then A): 9 tasks 2/2 and 2/2; cs-p12 1/2 and 2/2; cs-
 
 - The text steer (arm B) and G4. A later experiment.
 - The effort levels `medium` and `high`. `low` already ties `xhigh` on the fix class.
-- Packaging (ES-10) and the actuation design (ES-23).
+- Packaging ([[effort-steering-second-phase:ES-10]]) and the actuation design ([[effort-steering-second-phase:ES-23]]).
 - Cleanup of S5 leftovers: `s5-work/tasks` (64 GB) stays for reuse; the `s5-proxy` container and the pasted OAuth token still need to be stopped and revoked.
 
 ## Open items for the plan

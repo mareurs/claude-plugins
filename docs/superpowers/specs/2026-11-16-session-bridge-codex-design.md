@@ -117,3 +117,133 @@ Keep release/version changes separate from feature implementation and use the re
 ## Builder choices
 
 Module boundaries, internal key encoding, additive SQLite migration mechanics and bounded parser implementation are engineering choices. Preserve the identity, isolation and evidence contracts above. If a required installed-host boundary fails, document it and return explicit unsupported behavior at runtime, but keep the requested capability outstanding. Never mark the feature complete based on that fallback. The user approved implementation on 2026-11-16. Engineering assumption: cover terminal and desktop threads where reachable through installed transports, and verify each separately. Required capabilities remain outstanding if a host boundary prevents them; no host-source changes or silent scope reduction.
+
+## Events
+
+### verdict — 2026-11-16T11:46:34Z — unknown
+<!-- event {"id":"01M7J2WC7QMTHW0A5QCR5R028G","kind":"verdict","created_at_ms":1794829594871,"author":null,"parent":"01M7J2R6TZZC6CD9FJMJHXC2E7"} -->
+
+```event-payload
+{
+  "outcome": "partial",
+  "gate": "no-go",
+  "implemented": 8,
+  "missing": 1,
+  "divergent": 0,
+  "criteria": [
+    {
+      "text": "Existing Claude bridge tests remain green; cargo fmt, cargo test and cargo clippy -D warnings pass.",
+      "status": "implemented",
+      "evidence": "session-bridge/mcp-server/tests/ask.rs:216; final cargo test 291 passed, clippy -D warnings passed, fmt check recorded below."
+    },
+    {
+      "text": "Fixtures cover multiple Codex threads in one PID, multiple account roots, same names, ambiguous IDs, missing/locked DB, archived/dead threads, no open rollout, and caller metadata mismatch.",
+      "status": "implemented",
+      "evidence": "session-bridge/mcp-server/tests/codex.rs:91; :129; :229; tests/sessions.rs:72 and native nested-caller regression."
+    },
+    {
+      "text": "Actual MCP request tests pin tool schemas and caller identity, including Claude → Codex routing and Codex-origin posting into the correct repository.",
+      "status": "implemented",
+      "evidence": "session-bridge/mcp-server/tests/mcp_codex.rs:2; server.rs:176 and :289; real Claude interactive MCP send returned queued (claude-interactive.txt)."
+    },
+    {
+      "text": "Apply candidate mutations to thread identity, account routing, loaded-thread guards, read-only child flags and message confirmation; observe which tests fail, then restore.",
+      "status": "implemented",
+      "evidence": "docs/trackers/session-bridge-codex-session-log.md W-1/F-3; independent review campaigns and parent reverse-nesting mutation applied/restored with observed test failures."
+    },
+    {
+      "text": "Executable fake-Codex tests cover exact argv/env, literal shell metacharacters, nonzero exits with plausible JSON, timeout/cleanup, truncated output, missing completion, and unknown monetary cost.",
+      "status": "implemented",
+      "evidence": "session-bridge/mcp-server/tests/codex_process.rs:1; src/codex_process.rs:169; 8 subprocess/parser tests pass."
+    },
+    {
+      "text": "Direct-send tests cover queued-but-not-observed, unrelated transcript growth, exact marker confirmation, unload races and no resend.",
+      "status": "implemented",
+      "evidence": "session-bridge/mcp-server/tests/send.rs:56; src/send.rs:24; exact/unrelated user and assistant cases, preflight unload and partial enqueue uncertainty pass."
+    },
+    {
+      "text": "Hook/transcript tests pin Codex context output, root/subagent discrimination, duplicate suppression and thread-isolated cursors.",
+      "status": "implemented",
+      "evidence": "session-bridge/mcp-server/src/codex_hook.rs:9; :33; tests/codex_hook.rs:1 and tests/codex_filter.rs:1; real stdio fixture invokes Codex SessionStart and validates context."
+    },
+    {
+      "text": "Installed-host smoke proves read-only fork/history isolation, original-thread consumption, real Claude MCP routing, and each selected Codex surface/runtime.",
+      "status": "missing",
+      "evidence": "Managed 0.160 host + CLI 0.169 passed fork, unchanged source hash/mtime, direct consumption/reply. negative-probe-os.json records openat EROFS. Real Claude2.1.325 returned queued for this busy original task. Remaining: hook trust/reconnection consumption and independent desktop stdio-host verification; not verifiable by code reading."
+    },
+    {
+      "text": "Installation dry runs prove an existing hook survives and absent profiles remain absent. Report missing host capability as a limitation; do not modify Codex.",
+      "status": "implemented",
+      "evidence": "session-bridge/scripts/install-codex.py:43; tests/install_codex.rs:2; real post-install dry-run changed=[] and original codescout-wake hook preserved. Only existing ~/.codex configured; uppercase profiles absent. No Codex source/executable modifications."
+    }
+  ],
+  "source_implementation": "complete",
+  "installation": "complete",
+  "activation": "MCP reconnect and normal Codex hook trust acceptance pending",
+  "next": "Keep the approved scope. Validate hook context after activation and a distinct stdio host when it has an available thread; no spec reduction or Codex patch."
+}
+```
+
+### verdict — 2026-11-16T12:17:07Z — unknown
+<!-- event {"id":"01M7J4MABK41HBS63VASY9QQM5","kind":"verdict","created_at_ms":1794831427955,"author":null,"parent":"01M7J2WC7QMTHW0A5QCR5R028G"} -->
+
+```event-payload
+{
+  "outcome": "partial",
+  "gate": "no-go",
+  "implemented": 8,
+  "missing": 1,
+  "divergent": 0,
+  "criteria": [
+    {
+      "text": "Existing Claude bridge tests remain green; cargo fmt, cargo test and cargo clippy -D warnings pass.",
+      "status": "implemented",
+      "evidence": "session-bridge/mcp-server/tests/ask.rs:216; final cargo test 291 passed, clippy -D warnings passed, fmt check recorded below."
+    },
+    {
+      "text": "Fixtures cover multiple Codex threads in one PID, multiple account roots, same names, ambiguous IDs, missing/locked DB, archived/dead threads, no open rollout, and caller metadata mismatch.",
+      "status": "implemented",
+      "evidence": "session-bridge/mcp-server/tests/codex.rs:91; :129; :229; tests/sessions.rs:72 and native nested-caller regression."
+    },
+    {
+      "text": "Actual MCP request tests pin tool schemas and caller identity, including Claude → Codex routing and Codex-origin posting into the correct repository.",
+      "status": "implemented",
+      "evidence": "session-bridge/mcp-server/tests/mcp_codex.rs:2; server.rs:176 and :289; real Claude interactive MCP send returned queued (claude-interactive.txt)."
+    },
+    {
+      "text": "Apply candidate mutations to thread identity, account routing, loaded-thread guards, read-only child flags and message confirmation; observe which tests fail, then restore.",
+      "status": "implemented",
+      "evidence": "docs/trackers/session-bridge-codex-session-log.md W-1/F-3; independent review campaigns and parent reverse-nesting mutation applied/restored with observed test failures."
+    },
+    {
+      "text": "Executable fake-Codex tests cover exact argv/env, literal shell metacharacters, nonzero exits with plausible JSON, timeout/cleanup, truncated output, missing completion, and unknown monetary cost.",
+      "status": "implemented",
+      "evidence": "session-bridge/mcp-server/tests/codex_process.rs:1; src/codex_process.rs:169; 8 subprocess/parser tests pass."
+    },
+    {
+      "text": "Direct-send tests cover queued-but-not-observed, unrelated transcript growth, exact marker confirmation, unload races and no resend.",
+      "status": "implemented",
+      "evidence": "session-bridge/mcp-server/tests/send.rs:56; src/send.rs:24; exact/unrelated user and assistant cases, preflight unload and partial enqueue uncertainty pass."
+    },
+    {
+      "text": "Hook/transcript tests pin Codex context output, root/subagent discrimination, duplicate suppression and thread-isolated cursors.",
+      "status": "implemented",
+      "evidence": "session-bridge/mcp-server/src/codex_hook.rs:9; :33; tests/codex_hook.rs:1 and tests/codex_filter.rs:1; real stdio fixture invokes Codex SessionStart and validates context."
+    },
+    {
+      "text": "Installed-host smoke proves read-only fork/history isolation, original-thread consumption, real Claude MCP routing, and each selected Codex surface/runtime.",
+      "status": "missing",
+      "evidence": "Managed 0.160 host + CLI 0.169 passed fork/history isolation, EROFS negative write and direct consumption. Official-Claude message sb-1794828795733644958-2899021-0 later arrived in this original thread. After restart, all four native MCP tools loaded and all three hooks are enabled/trusted. notice-live-smoke.json proves a relevant filtered notice delivered through native additionalContext, exact receiver reply and delivered=[4], with scoped cleanup. Remaining: separate desktop stdio host has no discovered open rollout; it is not certified by managed-host evidence."
+    },
+    {
+      "text": "Installation dry runs prove an existing hook survives and absent profiles remain absent. Report missing host capability as a limitation; do not modify Codex.",
+      "status": "implemented",
+      "evidence": "session-bridge/scripts/install-codex.py:43; tests/install_codex.rs:2; real post-install dry-run changed=[] and original codescout-wake hook preserved. Only existing ~/.codex configured; uppercase profiles absent. No Codex source/executable modifications."
+    }
+  ],
+  "source_implementation": "complete",
+  "installation": "complete",
+  "activation": "verified on current managed Codex host; four MCP tools loaded, self identity exact, hooks trusted and notice context consumed",
+  "next": "Validate the distinct desktop stdio host when it has an available thread. No Codex patch or silent scope reduction."
+}
+```

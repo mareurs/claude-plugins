@@ -23,7 +23,7 @@ Layer A ships independently of B/C/D (separate plugins, separate bumps).
 
 ### T3 — Companion bump 1.11.12
 - Full CLAUDE.md checklist: plugin.json, README table, check-versions.sh,
-  bump-cache.sh, 3× install records, tracker cc8cb9e23ab5cc67 refresh, push.
+  bump-cache.sh, 3× install records, tracker [[version-bump-checklist]] refresh, push.
 
 ### T4 — `summon_bootstrap.py` (buddy, layers B+D)
 - New `buddy/scripts/summon_bootstrap.py`: prompt parse → conservative resolve

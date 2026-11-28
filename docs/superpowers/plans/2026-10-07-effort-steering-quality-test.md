@@ -36,7 +36,7 @@ topic: effort-steering quality test
 - Model-written code runs only inside containers. **Never run `git` on an agent's tree on the host**: a `.gitattributes` filter driver in that tree would execute on the host.
 - Tests: `t` from `../../core/testkit.mjs` and `node:assert/strict`, files `*.test.mjs` under `effort-steering/spikes/s5/` (found by `tests/run-all.sh`). Tests that need Docker run only when `S5_DOCKER_TESTS=1` and otherwise print one skip line.
 - Shared checkout: stage explicit paths, commit by pathspec with `git commit -F <file>`, never `git add .`, never push.
-- Throwaway spike code: no `plugin.json`, no marketplace entry, no README row (ES-10).
+- Throwaway spike code: no `plugin.json`, no marketplace entry, no README row ([[effort-steering-second-phase:ES-10]]).
 
 ## Deviations from the spec
 
@@ -335,4 +335,4 @@ Checks, each refused by name: `A.effort === B.effort`; the steer flags exactly a
 5. **Calibration gate** (about 150 runs). `select` applies the drop rule. If fewer than 32 tasks survive, the operator chooses more curation or a wider margin.
 6. **Registration gate.** Commit `s5-prereg.json`. Attach the `simulate` output for the registered numbers to the commit message.
 7. **Measured-run gate** (about 256 runs).
-8. `analyze`; write the result into ES-22; the operator rules on G4.
+8. `analyze`; write the result into [[effort-steering-second-phase:ES-22]]; the operator rules on G4.

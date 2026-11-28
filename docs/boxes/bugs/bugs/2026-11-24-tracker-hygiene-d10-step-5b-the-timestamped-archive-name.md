@@ -198,7 +198,7 @@ D2 and historical archived documents were not edited. Codescout's separate `arch
 
 ### Release delivery — 2026-10-11
 
-The reviewed rule/scenario was included in the local companion 1.20.17 release (feature e75ce39, release 4fc9326). Full plugin suites and 528 buddy pytest tests passed in the clean release copy. Final profile parity and canonical version checks passed after the preserved-backup marketplace repair described in guard-hardening-session-log:F-13. The released tracker-hygiene SKILL.md is byte-identical in the measured existing lowercase Codex cache and all three Claude profile caches, among 98 compared release-source files. Release commits are preserved in .codescout/harness-neutral-release-20261011.bundle; original working-file delivery is applied, original index integration remains pending, and nothing was pushed.
+The reviewed rule/scenario was included in the local companion 1.20.17 release (feature e75ce39, release 4fc9326). Full plugin suites and 528 buddy pytest tests passed in the clean release copy. Final profile parity and canonical version checks passed after the preserved-backup marketplace repair described in [[guard-hardening-session-log:F-13]]. The released tracker-hygiene SKILL.md is byte-identical in the measured existing lowercase Codex cache and all three Claude profile caches, among 98 compared release-source files. Release commits are preserved in .codescout/harness-neutral-release-20261011.bundle; original working-file delivery is applied, original index integration remains pending, and nothing was pushed.
 
 This clears the earlier release_pending flag. The native-host cold-load/authorship acceptance thread is separately pending and does not change the archive rule's observed source/scenario evidence.
 

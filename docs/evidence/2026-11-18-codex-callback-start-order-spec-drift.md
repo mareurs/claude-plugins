@@ -13,7 +13,7 @@ tags:
 
 SPEC DRIFT: Codex callback probe waits for actual turn start
 
-Spec: docs/superpowers/specs/2026-11-18-codex-callback-start-order-design.md (id 1e4f8ea57dbb90e2)
+Spec: docs/superpowers/specs/2026-11-18-codex-callback-start-order-design.md (id [[2026-11-18-codex-callback-start-order-design]])
 
 Verdict: GO
 

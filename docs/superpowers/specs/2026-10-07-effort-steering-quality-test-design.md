@@ -13,14 +13,14 @@ topic: effort-steering quality test
 
 ## Purpose
 
-The steering sentence "Answer directly without deliberating." cuts thinking by 37 percent and output by 27 percent on Sonnet 5.5 at `xhigh` (S4, ES-21). Nothing shows that the shorter answers are as good. G4 is held for this (ES-5, ES-21, ES-22). Exact-answer tasks cannot show a quality difference: Sonnet 5.5 solved 33 of 35 even at `medium` (ES-20).
+The steering sentence "Answer directly without deliberating." cuts thinking by 37 percent and output by 27 percent on Sonnet 5.5 at `xhigh` (S4, [[effort-steering-second-phase:ES-21]]). Nothing shows that the shorter answers are as good. G4 is held for this ([[effort-steering-second-phase:ES-5]], [[effort-steering-second-phase:ES-21]], [[effort-steering-second-phase:ES-22]]). Exact-answer tasks cannot show a quality difference: Sonnet 5.5 solved 33 of 35 even at `medium` ([[effort-steering-second-phase:ES-20]]).
 
 This test measures quality on hard, real coding tasks with hidden tests. It runs in two stages (operator ruling 2026-10-07, "Both, staged"):
 
 - **Stage 1** answers G4: on hard tasks, does `xhigh` with the steer lose less than 15 points of pass rate against plain `xhigh`, and how much does it save?
 - **Stage 2** (outline only, own registration later) reuses the tasks and the box for the effort levels. It answers the question the vendor documentation raises: is `xhigh` with the steer better than plain `high` at the same token cost? Stage 2 runs only if stage 1's validity gate held.
 
-Work list: tracker `effort-steering-second-phase` (id `af4ccc8b94a95c91`), entries ES-22 (this test) and ES-23 (actuation design).
+Work list: tracker `effort-steering-second-phase` (id `af4ccc8b94a95c91`), entries [[effort-steering-second-phase:ES-22]] (this test) and [[effort-steering-second-phase:ES-23]] (actuation design).
 
 ## Operator decisions (2026-10-07)
 
@@ -159,7 +159,7 @@ claude -p --model claude-sonnet-5-5 --effort <arm> --session-id <uuid>
 ```
 
 - stdin from `/dev/null`. Both steer arms run the same hook copy, as in S4; `EFFORT_STEERING_HOLDOUT_RATE` (`'0'` treated, `'1'` holdout) selects the arm. `CLAUDE_CONFIG_DIR` is a per-run directory mounted from the host, so transcripts land on disk. The credential is the `setup-token` token, passed as an environment variable.
-- **Limits:** 2.1.292 has no max-turns flag, and `--max-budget-usd` is checked after the fact (ES-20: $1.29 against a $1 cap). A wall-clock kill at T minutes bounds each run; the pilot sets T at about 3× the median A run, with a cap.
+- **Limits:** 2.1.292 has no max-turns flag, and `--max-budget-usd` is checked after the fact ([[effort-steering-second-phase:ES-20]]: $1.29 against a $1 cap). A wall-clock kill at T minutes bounds each run; the pilot sets T at about 3× the median A run, with a cap.
 - **Grading:** in a fresh container with no network: copy the agent's final tree, record its diff against P, graft in the hidden tests, run the fail-to-pass and pass-to-pass commands under a timeout. Model-written code never runs on the host.
 - **Records:** one row per run, in the `spikes/dose/run-calibration.py` style with resume: usage over all transcripts including subagent transcripts, deduplicated by `message.id`, thinking counted over all records of a message; cost estimate; wall time; tool steps; whether the agent ran tests before reporting done; effort-guard result; infrastructure and timeout flags; per-test grades; diff stats.
 - **Before any batch:** one smoke run per arm; the hook fired in B and logged without steering in A; every first user message is one line; the proxy control.
@@ -183,11 +183,11 @@ Each step that calls the model is a separate operator gate with a stated run cou
 - **Validity gate:** the same bootstrap on (A − C).
 - **Mechanism check:** does the steer still cut thinking in tool loops? S4 measured only one-shot prompts. B against A on main-session thinking and output tokens, with the S4 within-task permutation test and paired log-ratios with confidence intervals; totals including subagents are reported beside them. If the steer cuts nothing in tool loops, the report says so, because "harmless" then means nothing.
 - **Secondary (registered, not gating):** cost per resolved task with failures counted; pass^3 per arm; failure modes (no test run before "done", an early stop or check-in, timeouts); regressions in existing tests; diff size as a sign of out-of-scope edits; wall time; the discordant tasks by name.
-- **Simulation check before any model call:** the analysis code must pass planted-truth tests. At a true Δ of −0.15 it claims non-inferiority in at most about 5 percent of trials; at a true Δ of 0 it claims it at about the planned power; with the gate's true difference at 0 the gate passes in at most about 5 percent of trials. (This kind of check caught the S4 method passing by chance, ES-12.)
+- **Simulation check before any model call:** the analysis code must pass planted-truth tests. At a true Δ of −0.15 it claims non-inferiority in at most about 5 percent of trials; at a true Δ of 0 it claims it at about the planned power; with the gate's true difference at 0 the gate passes in at most about 5 percent of trials. (This kind of check caught the S4 method passing by chance, [[effort-steering-second-phase:ES-12]].)
 
 ## Components and files
 
-- **Code:** `effort-steering/spikes/s5/` in claude-plugins. Throwaway spike code like S4; deleted before any `plugin.json` (ES-10 anti-goal). Node `.mjs` with `*.test.mjs`, so `tests/run-all.sh` finds the suites (ES-7). Reuses `s4-prng`, the `s4-prereg` loader pattern and the S4 transcript reading.
+- **Code:** `effort-steering/spikes/s5/` in claude-plugins. Throwaway spike code like S4; deleted before any `plugin.json` ([[effort-steering-second-phase:ES-10]] anti-goal). Node `.mjs` with `*.test.mjs`, so `tests/run-all.sh` finds the suites ([[effort-steering-second-phase:ES-7]]). Reuses `s4-prng`, the `s4-prereg` loader pattern and the S4 transcript reading.
 - **Committed:** task definitions only (commit ids, `TASK.md`, the prompt, the hidden-test lists, the scrub rules).
 - **Generated, not committed:** built trees, `target/` snapshots, images and run directories, in a work directory on `/home`.
 
@@ -211,7 +211,7 @@ Each step that calls the model is a separate operator gate with a stated run cou
 5. Calibration gate (about 150 runs).
 6. Registration gate (the prereg commit).
 7. Measured-run gate (about 256 runs).
-8. The result goes into ES-22; the operator rules on G4.
+8. The result goes into [[effort-steering-second-phase:ES-22]]; the operator rules on G4.
 
 Nothing is pushed without the operator. Every Claude Code configuration change goes to all three profiles (OP-4); this design needs none, because the runs use per-run config directories.
 
@@ -275,4 +275,4 @@ The pilot tasks are also calibration tasks; the runs are separate. Spend in all:
 
 ## Stage 2 (outline)
 
-Same tasks and box. Adds `high` and `medium` arms, and possibly the `deep` sentence. The main comparison is `xhigh` with the steer against plain `high` at matched tokens, which feeds ES-23 (hook text steer, effort mod, or both). It has its own registration, decided after stage 1.
+Same tasks and box. Adds `high` and `medium` arms, and possibly the `deep` sentence. The main comparison is `xhigh` with the steer against plain `high` at matched tokens, which feeds [[effort-steering-second-phase:ES-23]] (hook text steer, effort mod, or both). It has its own registration, decided after stage 1.

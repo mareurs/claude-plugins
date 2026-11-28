@@ -19,7 +19,7 @@ tags:
 
 **Tech Stack:** Rust, JSONL/SHA-256, Python, POSIX advisory locks.
 
-**Spec:** [Approved design](../specs/2026-11-07-native-execution-provenance-design.md).
+**Spec:** [[2026-11-07-native-execution-provenance-design|Approved design]].
 
 ## Global Constraints
 
