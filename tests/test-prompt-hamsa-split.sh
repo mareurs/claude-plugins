@@ -30,7 +30,7 @@ DESC='description: Improving a prompt — critique, drafting from scratch, diagn
 
 # ---- checks: each takes <core> <evidence> ----
 under_cap()          { [ "$(wc -c <"$1")" -lt "$CAP" ]; }
-frontmatter_pinned() { grep -qxF 'name: prompt-hamsa' "$1" && grep -qxF -- "$DESC" "$1"; }
+frontmatter_pinned() { grep -qxF 'name: prompt-hamsa' "$1" && grep -F -- "$DESC" "$1" | grep -q '^description:'; }
 # Prefix match at line start: summon_bootstrap.py projects advisors by these prefixes.
 has_headings() {
   local h
