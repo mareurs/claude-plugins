@@ -222,7 +222,7 @@ picture. The same scout **missed** a fourth defect of the same class — the pre
 `tests/test-subagent-guidance.sh` — which escaped into implementation and a commit
 before the Task 1 review caught it (F-4). The claim "only harness claims broke" was
 correct; the implied claim that the scout *caught* the harness problems was not — it
-caught three and created a fourth. [[reconnaissance-patterns:R-2]] is the counterweight to [[reconnaissance-patterns:R-1]] in the patterns
+caught three and created a fourth. [[runtime-recon:R-2]] is the counterweight to [[runtime-recon:R-1]] in the patterns
 ledger. Net verdict on the scout: positive, but it demonstrated that a scout can be
 simultaneously the thing that finds harness defects and the thing that introduces one,
 when its absence claims outrun its search.
@@ -241,7 +241,7 @@ review (Opus), after the work had been implemented and committed.
 **When:** Reviewing Task 1's diff — one stage past the pre-planning scout that produced
 F-1 through F-3.
 
-**Expected (spec + plan + F-1 narrative + [[reconnaissance-patterns:R-1]]):** "`subagent-guidance.mjs` currently has
+**Expected (spec + plan + F-1 narrative + [[runtime-recon:R-1]]):** "`subagent-guidance.mjs` currently has
 **no test file**."
 
 **Got (verified reality):** `tests/test-subagent-guidance.sh` exists — 33 lines, 4
@@ -258,14 +258,14 @@ sibling hooks keep colocated `*.test.sh` files — and never enumerated `tests/`
 directory and then propagated as established fact.
 
 **Blast radius:** the false premise reached the spec, the plan, F-1's narrative, W-1's
-counterfactual, [[reconnaissance-patterns:R-1]], and four commit messages. It caused the plan to mandate a
+counterfactual, [[runtime-recon:R-1]], and four commit messages. It caused the plan to mandate a
 `CS_SUBAGENT_GUIDANCE_FORCE` env seam — production code added purely for testability —
 in a repo that already had a fixture idiom for the job. The seam shipped with no
 discriminating test: reverting the gate change left the suite 8/8 green.
 
 **Workaround:** Revert the seam and the duplicate colocated suite; grow
 `tests/test-subagent-guidance.sh` using `fixtures.sh`. Plan amended (`65c1e98`), spec
-Testing section corrected, [[reconnaissance-patterns:R-2]] filed as the skill-level `miss`.
+Testing section corrected, [[runtime-recon:R-2]] filed as the skill-level `miss`.
 
 **Severity:** high — it cascaded. Unlike F-1/F-2/F-3, which were caught before any code
 existed, this one survived into implementation and a commit, and corrupted five
@@ -274,7 +274,7 @@ documents plus the R-N ledger entry meant to record the lesson.
 **Status:** fixed-verified — seam reverted, suite consolidated, all five documents
 corrected.
 
-**Fix idea / Pointer:** [[reconnaissance-patterns:R-2]] in `docs/trackers/reconnaissance-patterns.md` carries the
+**Fix idea / Pointer:** [[runtime-recon:R-2]] in `docs/trackers/reconnaissance-patterns.md` carries the
 proposed Phase 1 checklist bullet: bound absence claims by the runner's actual glob
 list, not by one directory.
 
