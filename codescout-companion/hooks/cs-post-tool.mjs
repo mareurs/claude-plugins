@@ -34,7 +34,7 @@ if (input) {
     // skipped
   }
   try {
-    if (live && live.LIVENESS_TOOL.test(String(input.tool_name || ''))) live.proofOfLife(input);
+    if (live && live.LIVENESS_TOOL.test(String(input.tool_name || ''))) await live.proofOfLife(input);
   } catch {
     // skipped
   }

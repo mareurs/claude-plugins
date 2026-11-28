@@ -169,7 +169,10 @@ test('modIo: env answers from a snapshot read once; platform and tmp map', async
   assert.equal(io.env('CLAUDE_CONFIG_DIR'), '/cfg');
   assert.equal(io.env('NOT_LISTED'), undefined);
   assert.equal(calls.length, seen, 'no further $.env.get after the snapshot');
-  for (const n of ['HOME', 'USERPROFILE', 'CLAUDE_CONFIG_DIR', 'CS_COMPANION_HOST_ARMED', 'TMPDIR', 'TEMP', 'PATH']) {
+  for (const n of [
+    'HOME', 'USERPROFILE', 'CLAUDE_CONFIG_DIR', 'CS_COMPANION_HOST_ARMED', 'TMPDIR', 'TEMP', 'PATH',
+    'XDG_STATE_HOME', 'CLAUDE_CODE_SESSION_ID', 'CS_EXPLORE_INJECT_FORCE', 'CS_PRINCIPAL_STAMP_SERVER', 'CS_COMPANION_IGNORE_PROJECT_CONFIG',
+  ]) {
     assert.ok(calls.includes(n), `snapshot reads ${n}`);
   }
   assert.equal(io.home, '/home/u');
@@ -270,4 +273,19 @@ test('modIo.create: a write rejection reaches its caller and does not poison the
   assert.equal(b.status, 'fulfilled');
   assert.equal(b.value, true);
   assert.equal(await io.create(f, 'x'), false);
+});
+
+// A core that reads a new variable must list its literal in modIo's snapshot, or a mod reads undefined.
+test('modIo: every variable a core reads through io.env is in the snapshot', async () => {
+  const { readdirSync } = await import('node:fs');
+  const here = new URL('./', import.meta.url);
+  const snapshotSrc = readFileSync(new URL('io-mod.mjs', here), 'utf8');
+  const names = new Set();
+  const coreDir = new URL('core/', here);
+  for (const f of readdirSync(coreDir)) {
+    if (!f.endsWith('.mjs') || f.endsWith('.test.mjs')) continue;
+    for (const m of readFileSync(new URL(f, coreDir), 'utf8').matchAll(/\benv\('([A-Za-z_][A-Za-z0-9_]*)'\)/g)) names.add(m[1]);
+  }
+  assert.ok(names.size >= 8, `found the names a core reads (${[...names].join(', ')})`);
+  for (const n of names) assert.ok(snapshotSrc.includes(`$.env.get('${n}')`), `io-mod.mjs snapshots ${n}`);
 });

@@ -22,6 +22,11 @@ export async function modIo($) {
     TMPDIR: await $.env.get('TMPDIR'),
     TEMP: await $.env.get('TEMP'),
     PATH: await $.env.get('PATH'),
+    XDG_STATE_HOME: await $.env.get('XDG_STATE_HOME'),
+    CLAUDE_CODE_SESSION_ID: await $.env.get('CLAUDE_CODE_SESSION_ID'),
+    CS_EXPLORE_INJECT_FORCE: await $.env.get('CS_EXPLORE_INJECT_FORCE'),
+    CS_PRINCIPAL_STAMP_SERVER: await $.env.get('CS_PRINCIPAL_STAMP_SERVER'),
+    CS_COMPANION_IGNORE_PROJECT_CONFIG: await $.env.get('CS_COMPANION_IGNORE_PROJECT_CONFIG'),
   };
   const raw = (await $.session.info()).platform;
   const platform = raw === 'windows' ? 'win32' : raw === 'macos' ? 'darwin' : 'linux';
