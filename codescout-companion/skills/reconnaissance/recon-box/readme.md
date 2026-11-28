@@ -1,7 +1,7 @@
 ---
 lifetime: stream
 singleton: false
-summary: the reconnaissance log of a repository: plan drift, wins, residuals, and the lessons the next scout reads
+summary: the reconnaissance log of plan drift, wins, residuals and the lessons the next scout reads
 version: 1
 entry_kinds:
 - friction
