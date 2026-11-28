@@ -107,15 +107,15 @@ done
 # rewording the text on a scratch copy; a marker that no mutation turns red is dead weight):
 #   'codescout box recon add'                       <- the one-call entry block deleted
 #   'codescout box new worklog recon'               <- the first-run box creation deleted
-#   '--exit-when'                                   <- the creation line loses its --exit-when
-#   'codescout box new --project <main> worklog recon' <- the linked-worktree paragraph deleted
+#   'references/migration.md'                       <- the migration pointer deleted
+#   'codescout box new --project <main> <skill dir>/recon-box recon' <- the linked-worktree paragraph deleted
 #   'codescout box --project <main> recon add'      <- the worktree write route deleted (a bare --project would still match elsewhere)
 #   'codescout box recon add --kind friction'       <- the add line's flag renamed (e.g. --type); the prose also says --kind friction, so the marker holds the whole line start
 #   '--kind win'                                    <- the win kind dropped from the prose
 #   'codescout box recon promote'                   <- promotion taught as a hand-written close reason
 #   'recon_count.py" bump F' / '... bump W'         <- either counter line deleted or renamed
-for marker in 'codescout box recon add' 'codescout box new worklog recon' '--exit-when' \
-              'codescout box new --project <main> worklog recon' 'codescout box --project <main> recon add' \
+for marker in 'codescout box recon add' 'codescout box new <skill dir>/recon-box recon' 'references/migration.md' \
+              'codescout box new --project <main> <skill dir>/recon-box recon' 'codescout box --project <main> recon add' \
               'codescout box recon add --kind friction' '--kind win' 'codescout box recon promote' \
               'recon_count.py" bump F' 'recon_count.py" bump W'; do
   if grep -qF -- "$marker" "$CORE"; then

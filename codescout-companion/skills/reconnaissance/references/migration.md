@@ -1,0 +1,43 @@
+# Move the old patterns tracker into the recon box
+
+Read this only when `docs/trackers/reconnaissance-patterns.md` exists in the repository. Its `R-N` records become `friction` entries of the recon box. One run of the loop of skill `codescout-companion:migrating-trackers` does the move; this part gives the order and the mapping.
+
+## Order
+
+1. **Ignore line.** If `.gitignore` lacks `/.codescout/derived.db*`, add it and commit that file alone, before `box new`. Core refuses `box new` without it.
+2. **Linked worktree.** Do the move in the main checkout, never in a linked worktree under the system temp directory (core refuses one there).
+3. **Box.** If `codescout box` does not list `recon`, make it from the template: `codescout box new <skill dir>/recon-box recon --title "Reconnaissance log"`. Run the two commit lines it prints. `<skill dir>` is the "Base directory for this skill" path.
+4. **Inventory and mapping.** Follow the loop of `migrating-trackers` from Step 2. Draft the mapping below, show the one screen, and wait for the user.
+5. **Cutover.** If `apply` refuses with "the identity cutover still has catalog facts", follow Step 0.4 of `migrating-trackers`: `cutover plan`, show it, `cutover export` on the user's word, commit by exact names.
+6. **Apply, check, review, commit.** Steps 5 to 8 of the loop. `check` before the commit, never after.
+
+## Mapping draft
+
+```toml
+entry_kind = "friction"
+status_source = { constant = "open" }
+
+[[sources]]
+path = "docs/trackers/reconnaissance-patterns.md"
+kind = "file"
+
+[target]
+box = "recon"
+collection = "recon"
+lifetime = "stream"
+existing = true
+```
+
+- `entry_kind` holds one value for all records, so every `R-N` becomes a `friction`. A record that is really a lesson stays a friction until someone promotes it. Do not guess.
+- `[[sections]]` takes one block per non-record section (the header, the legend, the index, the template). Use `to = "drop"` for text that the box readme or the template already says, and `to = "readme"` for text that matters. Take the `start` lines from the inventory, never from memory.
+- `[code_mentions]`: classify each file the inventory lists. A comment that cites an `R-N` is `comment`, a test fixture is `fixture`, code that parses the tracker is `reader`. A `reader` blocks the move until the reader changes.
+
+## The one decision for the user
+
+Records that the tracker marks as promoted (a rule that moved into a skill or `CLAUDE.md`): the box needs `promoted` plus a `**Promoted to:**` line, and `entry_kind` cannot write that line. Ask whether to set `[overrides.R-N] status = "promoted"` for them and accept that core `check` reports "promoted without a target" for each, or to leave them `open` and close them later with `codescout box recon promote`. The first run on a real repository took the first choice.
+
+## Known snags
+
+- A `summary` in a template readme is one line, at most 100 characters, with no `: `.
+- `apply` reads the sources at `HEAD`: commit the `.gitignore` line first, and never stage the mapping (it lives in the git directory).
+- Expect most old open records to be stale on day one. A `codescout box recon close <entry> dropped --text reason -` clears one.
