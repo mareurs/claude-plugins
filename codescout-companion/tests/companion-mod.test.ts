@@ -996,6 +996,33 @@ test('sweep: on Windows one del, and a path that cmd would parse again is left a
   expect(w.runs).toEqual([['cmd', '/c', 'del', '/q', '\\data\\companion\\mod-alive\\x1']])
 })
 
+test('sweep: Windows deletes at most 50 expired paths, oldest first, and finishes the rest next time', async ($, on) => {
+  const expired = Array.from({ length: 55 }, (_, i) => entry(`old-${String(i).padStart(2, '0')}`, (55 - i + 7) * DAY))
+  const list = { [ALIVE]: expired }
+  const w = world(on, {
+    sid: 'sA',
+    platform: 'windows',
+    list,
+    run: argv => {
+      const deleted = new Set(argv.slice(4).map(path => path.split('\\').at(-1)))
+      list[ALIVE] = list[ALIVE].filter(item => !deleted.has(item.name))
+      return { exitCode: 0, stdout: '' }
+    },
+  })
+
+  expect(await startSession($, on)).toBe(true)
+  expect(await startSession($, on)).toBe(true)
+
+  expect(w.runs[0]).toEqual([
+    'cmd', '/c', 'del', '/q',
+    ...Array.from({ length: 50 }, (_, i) => `\\data\\companion\\mod-alive\\old-${String(i).padStart(2, '0')}`),
+  ])
+  expect(w.runs[1]).toEqual([
+    'cmd', '/c', 'del', '/q',
+    ...Array.from({ length: 5 }, (_, i) => `\\data\\companion\\mod-alive\\old-${String(i + 50).padStart(2, '0')}`),
+  ])
+})
+
 test('sweep: a folder that cannot be listed starts nothing and the session starts', async ($, on) => {
   const w = world(on, { sid: 'sA', list: 'throw' })
 

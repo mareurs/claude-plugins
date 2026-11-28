@@ -312,9 +312,10 @@ async function markAlive($: any): Promise<void> {
 }
 
 // The markers of past sessions (<sid> and the command hook's <sid>.warned) stay on disk for the command
-// hook to read. At session.start the ones older than 7 days are removed, all in ONE process; when none is
-// that old no process starts. Failure is ignored: a marker left behind is only a small file.
+// hook to read. At session.start the ones older than 7 days are removed; Windows batches at most 50 to
+// stay below cmd.exe's command-line limit. Failure is ignored: a marker left behind is only a small file.
 const ALIVE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
+const ALIVE_WINDOWS_SWEEP_LIMIT = 50
 async function sweepAlive($: any): Promise<void> {
   try {
     const data = (await $.process.hookEnv()).CLAUDE_PLUGIN_DATA
@@ -324,10 +325,14 @@ async function sweepAlive($: any): Promise<void> {
     const entries: Array<{ name: string; kind: string; mtimeMs: number }> = await $.fs.list(dir)
     const expired = entries
       .filter(f => f.kind === 'file' && f.mtimeMs > 0 && now - f.mtimeMs > ALIVE_MAX_AGE_MS)
+      .sort((a, b) => a.mtimeMs - b.mtimeMs)
       .map(f => `${dir}/${f.name}`)
     if (!expired.length) return
     if ((await $.session.info()).platform === 'windows') {
-      const paths = expired.map(p => p.replace(/\//g, '\\')).filter(p => !cmdUnsafe(p))
+      const paths = expired
+        .map(p => p.replace(/\//g, '\\'))
+        .filter(p => !cmdUnsafe(p))
+        .slice(0, ALIVE_WINDOWS_SWEEP_LIMIT)
       if (paths.length) await $.process.run(['cmd', '/c', 'del', '/q', ...paths])
     } else {
       await $.process.run(['rm', '-f', '--', ...expired])
