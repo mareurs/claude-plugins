@@ -1,0 +1,16 @@
+---
+kind: entry
+status: open
+title: 'hint-echo and session-toast do nothing in a team organization: cc-plugin-sec-default bypasses classic.* hooks of a user-tier mod'
+created: 2026-11-28
+entry_kind: bug
+log:
+- '2026-11-28 open created codescout:9cdd7e7e-6106-4e24-ae0b-afe592be19bb'
+status_since: 2026-11-28
+---
+
+**Observed (2026-11-28, Claude Code 2.1.332, a profile whose organization is team):** the debug log says `cc-plugin-sec-default@builtin seated outermost: the organization is team`, then `hint-echo: classic.PreToolUse bypassed by cc-plugin-sec-default (tier user); beneath runs`, and the same for `session-toast` on `classic.UserPromptSubmit` and `classic.PostToolUse`. The session also shows a notice for each skip. Both mods hook only `classic.*` events, so in such an organization they do nothing.
+
+**Probe:** a `--plugin-dir` mod that hooked every event class reached `session.start`, `turn.start`, `turn.complete`, `prompt.submit` and `tool.call`; `classic.SessionStart`, `classic.Stop`, `classic.PreToolUse`, `classic.PostToolUse`, `classic.UserPromptSubmit` and `prompt.compose` were bypassed. In another profile (not team), hint-echo's `classic.PreToolUse` ran (earlier probe logs of the same day).
+
+**Fix direction:** move what can move to `tool.call` (it carries `deny`, a rewritten input and `context`), or say in each README that the mod does not run under a team organization's default policy.
