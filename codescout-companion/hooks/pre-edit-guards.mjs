@@ -21,7 +21,9 @@ if (!input) process.exit(0);
 let res = {};
 try {
   const io = nodeIo();
-  res = await editGuards(input, io, await detectFacts(input.cwd || '', io));
+  const cwd = input.cwd || process.cwd();
+  // Detection reads the big config files and only edit_code needs it: pass it lazily.
+  res = await editGuards({ ...input, cwd }, io, () => detectFacts(cwd, io));
 } catch {
   /* fail open */
 }

@@ -49,7 +49,9 @@ export async function worktreeWriteDenyReason(input, io) {
 
   // Inside a git work tree, in a linked worktree (git-common-dir != git-dir): read from `.git`
   // in place, no process.
-  const layout = await gitLayout(cwd, io);
+  // git resolves a symlinked cwd to its real directory first, and so does this: the deny text
+  // names the real top level, as `git rev-parse --show-toplevel` does.
+  const layout = await gitLayout(await io.realpath(cwd), io);
   if (layout === null || !layout.isLinkedWorktree) return null;
 
   const wtRoot = layout.topLevel;
@@ -96,11 +98,16 @@ const DEFAULT_STATE = { epoch: 0, seen_path_rules: [], global_surfaced_epoch: -1
  * strace: the binary lists docs/boxes/<box>/<collection> and opens nothing else for a rule source.
  * The readme-key fallback of `resolve` (`<box>-<collection>` equal to "constitution") cannot match:
  * a joined key always holds a '-'. No git root, no rules.
+ * Needs codescout >= f5f960865 (2026-11-26, box-based constitutions): older binaries read catalog
+ * trackers tagged `constitution`, and this pre-check skips those projects.
  */
 async function hasConstitution(cwd, io) {
-  const layout = await gitLayout(cwd, io);
-  if (layout === null) return false;
-  const boxes = join(layout.topLevel, 'docs', 'boxes');
+  if (!cwd) return false;
+  // Mirror the binary: canonicalize `--project`, then the nearest ancestor holding any `.git`
+  // (file or directory, whatever it says: lookup_git_root only tests existence). Not gitLayout.
+  const hit = await io.ancestor('.git', await io.realpath(cwd));
+  if (!hit) return false;
+  const boxes = join(hit.dir, 'docs', 'boxes');
   for (const box of await io.list(boxes)) {
     const files = await io.list(join(boxes, box, 'constitution'));
     if (files.some((f) => f.toLowerCase() === 'readme.md')) return true;
@@ -452,7 +459,8 @@ async function guarded(fn) {
  * Run the write-time checks whose scope matches the call.
  * @param {{tool_name: string, tool_input?: object, session_id?: string, cwd?: string, agent_id?: string, hook_event_name?: string}} input
  * @param {object} io the Io port (core/io.mjs)
- * @param {{HAS_CODESCOUT: string, BLOCK_READS: string}} facts
+ * @param {{HAS_CODESCOUT: string, BLOCK_READS: string}|(() => Promise<{HAS_CODESCOUT: string, BLOCK_READS: string}>)} facts
+ *   the detectFacts result, or a function that computes it (called only for edit_code)
  * @returns {Promise<{deny?: string, context?: string, updatedInput?: object}>}
  */
 export async function editGuards(input, io, facts) {
@@ -474,7 +482,8 @@ export async function editGuards(input, io, facts) {
     if (text) advice.push(text);
   }
   if (toolName === 'mcp__codescout__edit_code') {
-    const text = await guarded(() => preEditHintContext(input, facts, io));
+    // `facts` may be a function: detection reads the big config files, so only edit_code asks.
+    const text = await guarded(async () => preEditHintContext(input, typeof facts === 'function' ? await facts() : facts, io));
     if (text) advice.push(text);
   }
   if (toolName.startsWith('mcp__')) {

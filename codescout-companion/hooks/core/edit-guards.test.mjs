@@ -209,3 +209,80 @@ test('the five checks are exported and return null for no input', async () => {
   assert.equal(await principalStampInput(null, io), null);
   assert.equal(await preEditHintContext(null, FACTS, io), null);
 });
+
+// --- review fixes -------------------------------------------------------------------------------
+import { symlinkSync } from 'node:fs';
+import { detectFacts } from './lib-core.mjs';
+
+const RULE = '[{"id":"C-1","tracker_id":"t1","title":"T","rule":"R"}]';
+const withRule = async (fn) => {
+  const saved = process.env.CS_STUB_RESPONSE;
+  process.env.CS_STUB_RESPONSE = RULE;
+  try { return await fn(); } finally { if (saved === undefined) delete process.env.CS_STUB_RESPONSE; else process.env.CS_STUB_RESPONSE = saved; }
+};
+
+test('constitutionDenyReason finds the constitution through a symlinked subdirectory cwd', async () => {
+  const root = tmp();
+  build(root, [{ git: 'mono' }, { constitution: 'mono' }, { file: 'mono/packages/app/x.rs', content: 'x' }]);
+  symlinkSync(join(root, 'mono/packages/app'), join(root, 'app'));
+  const input = { tool_name: 'Edit', cwd: join(root, 'app'), session_id: `s-link-${process.pid}-${Date.now()}`, tool_input: { file_path: 'x.rs' } };
+  const reason = await withRule(() => constitutionDenyReason(input, ioWithStub()));
+  assert.equal(reason, '[C-1] T\nR');
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('a .git file without a gitdir line still marks the root for the constitution check', async () => {
+  const root = tmp();
+  build(root, [{ file: 'p/.git', content: 'junk\n' }, { constitution: 'p' }, { file: 'p/src/x.rs', content: 'x' }]);
+  const input = { tool_name: 'Edit', cwd: join(root, 'p/src'), session_id: `s-junk-${process.pid}-${Date.now()}`, tool_input: { file_path: 'x.rs' } };
+  assert.equal(await withRule(() => constitutionDenyReason(input, ioWithStub())), '[C-1] T\nR');
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('the worktree deny of a symlinked cwd names the real top level, as git does', async () => {
+  const root = tmp();
+  build(root, [{ git: 'main' }, { worktree: 'main/.worktrees/feature', of: 'main' }]);
+  const wt = join(root, 'main/.worktrees/feature');
+  mkdirSync(join(wt, 'a', 'b'), { recursive: true });
+  put(join(wt, '.cs-worktree-pending'), '');
+  symlinkSync(join(wt, 'a', 'b'), join(root, 'link'));
+  const reason = await worktreeWriteDenyReason(
+    { tool_name: 'mcp__codescout__edit_file', cwd: join(root, 'link'), session_id: 's', tool_input: { path: 'x' } }, nodeIo());
+  assert.ok(reason);
+  assert.ok(reason.includes(`You are in a worktree at: ${wt}\n`));
+  assert.ok(reason.includes(`workspace(action="activate", path="${wt}")`));
+  assert.ok(reason.includes(`delete ${wt}/.cs-worktree-pending manually`));
+  assert.ok(!reason.includes(join(root, 'link')));
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('a throw outside every check-internal try does not hide the other checks (guarded)', async () => {
+  const root = tmp();
+  build(root, [{ git: 'main' }, { worktree: 'main/.worktrees/feature', of: 'main' }, { file: 'main/.worktrees/feature/.cs-worktree-pending', content: '' },
+    { constitution: 'main/.worktrees/feature' }]);
+  const wt = join(root, 'main/.worktrees/feature');
+  const real = nodeIo();
+  // sha256 (dirty check) and list (constitution check) sit outside the checks' own try blocks.
+  const io = { ...real, sha256: async () => { throw new Error('boom'); }, list: async () => { throw new Error('boom'); } };
+  const out = await editGuards({ tool_name: 'mcp__codescout__edit_file', cwd: wt, session_id: 's-g', agent_id: 'a', tool_input: { path: 'x' } }, io, FACTS);
+  assert.ok(out.deny.includes('WORKTREE WRITE BLOCKED'));
+  assert.ok(!out.deny.includes('[C-1]'));
+  assert.equal(out.context, undefined);
+  assert.equal(out.updatedInput['dev.codescout.mcp/agentId'], 's-g/a');
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('facts are computed lazily: a Write does not run detection or read .claude.json', async () => {
+  let calls = 0;
+  const reads = [];
+  const io = mapIo({ '/repo/.git': { kind: 'dir' } });
+  const read = io.read;
+  io.read = async (p) => { reads.push(p); return read(p); };
+  const facts = async () => { calls++; return detectFacts('/repo', io); };
+  await editGuards({ tool_name: 'Write', cwd: '/repo', session_id: 's', tool_input: { file_path: 'a.rs' } }, io, facts);
+  await editGuards({ tool_name: 'mcp__codescout__symbols', cwd: '/repo', session_id: 's', tool_input: { path: 'a.rs' } }, io, facts);
+  assert.equal(calls, 0);
+  assert.equal(reads.filter((p) => p.endsWith('.claude.json')).length, 0);
+  await editGuards({ tool_name: 'mcp__codescout__edit_code', cwd: '/repo', session_id: 's', tool_input: { path: 'a.rs' } }, io, facts);
+  assert.equal(calls, 1);
+});
