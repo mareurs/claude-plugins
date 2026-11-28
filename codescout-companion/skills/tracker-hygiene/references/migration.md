@@ -1,0 +1,49 @@
+# Move the old hygiene log into the hygiene box
+
+Read this only when `docs/trackers/tracker-hygiene-log.md` exists in the repository. Its `HY-N` records are observations about the skill, so they become `meta` entries of the hygiene box. The sweeps that the old log holds as `## Sweep <date>` sections are not records; the decisions below say what happens to them. Run the loop of skill `codescout-companion:migrating-trackers` once.
+
+## Order
+
+1. **Ignore line.** If `.gitignore` lacks `/.codescout/derived.db*`, add it and commit that file alone, before `box new`.
+2. **Worktree.** Test in a worktree that is not under the system temp directory. `cutover export` rewrites many files in a large repository.
+3. **Box.** If `codescout box` does not list `hygiene`, run `codescout box new <skill dir>/hygiene-box hygiene --title "Tracker hygiene sweeps"` and the two commit lines it prints. `<skill dir>` is the "Base directory for this skill" path. If the collection exists already (made from `worklog`, in the `runtime` box in some repositories), the mapping `[target]` names it with `existing = true`; copy `<skill dir>/hygiene-box/scripts/` into it, so that `codescout box hygiene check` runs the verb.
+4. **Inventory and mapping.** Draft the mapping below, show the one screen, wait for the user.
+5. **Cutover.** `apply` refuses until the identity cutover is committed. Follow Step 0.4 of `migrating-trackers`: `cutover plan`, show it, `cutover export` on the user's word.
+6. **Apply, check, review, commit** (Steps 5 to 8 of the loop). `check` before the commit, never after.
+
+## Mapping draft
+
+```toml
+sidecar = "retire"
+entry_kind = "meta"
+status_source = "body_label"
+status_none = "open"
+
+[[sources]]
+path = "docs/trackers/tracker-hygiene-log.md"
+kind = "file"
+
+[target]
+box = "hygiene"
+collection = "hygiene"
+lifetime = "stream"
+existing = true
+```
+
+- `[status_map]`: one line per raw word of the inventory. `open` and `proposal filed below` → `open`.
+- `[[sections]]`: one block per section the inventory lists that is not an `HY-N` record: the title, `## Detector trust state`, each `## Sweep <date>` with its `###` parts, and the template. Take every `start` from the inventory.
+- `[code_mentions]`: a comment that cites an `HY-N` is `comment`; a patch or fixture file is `fixture`; code that parses the log is `reader` and blocks the move.
+
+## What the user decides
+
+- **Each `## Sweep <date>` section.** The box has no kind to receive it through `entry_kind` (one value for the whole file). `to = "drop"` keeps the text in git (the commit that deletes the log); `to = "readme"` copies it, and the readme body must stay under 2000 bytes, so this fits no sweep. Recommend `drop` and one hand-filed `sweep` entry (`references/tracker-hygiene-log-template.md`) after the move.
+- **`## Detector trust state`.** The skill reads the trust table of the newest `sweep` entry; with no such entry it starts from the all-`individual` table, so the earned `batch` graduation is lost. Copy the table into the first `sweep` entry, or accept the reset.
+- **The due date.** The old log keeps `next-sweep-due:` in its frontmatter. The SessionStart hook reads the greatest `next_sweep_due` of the box entries; the first `sweep` entry sets it.
+
+## Known snags
+
+- `trackers apply` refuses a sidecar without a mapping entry. Put `sidecar = "retire"` at the top of the mapping.
+- After `cutover export`, restore every changed file outside `docs/` that code reads (it turns `[x](path)` into `[[x]]`), run the suites that name them, and commit the `docs/` files by exact names.
+- A repository with its own commit guards can refuse the export (codescout refuses the Index of `issue-clusters.md` and renamed bug files without `## Class fit`). Restore those files; do not use `--no-verify`.
+- A rename in `apply --json` lists the old path too. `git add --pathspec-from-file` fails on an old path that no longer exists: remove it with `git rm --cached --ignore-unmatch`, then commit with both paths.
+- The log is large (2,600 lines in codescout). Query the inventory with `jq`, never read it whole.

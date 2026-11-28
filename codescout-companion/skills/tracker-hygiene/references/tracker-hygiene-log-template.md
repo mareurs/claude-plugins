@@ -4,23 +4,7 @@ Templates for `codescout box hygiene add`, the box of the `codescout-companion:t
 
 ## Box readme
 
-Make the box with `codescout box new worklog hygiene --title "Tracker hygiene sweeps" --exit-when "the repository stops running tracker hygiene"`. Before you commit, set these keys in the frontmatter of the readme it wrote (replace `entry_kinds` and `statuses`, add `fields`):
-
-```yaml
-entry_kinds:
-- sweep
-- meta
-fields:
-  next_sweep_due:
-    type: scalar
-statuses:
-  open: open
-  done: terminal
-  promoted: terminal
-  dropped: terminal
-```
-
-Keep the readme body under 2000 bytes (`codescout box hygiene check`). The body says: a `sweep` is filed with `--status done`; its body ends with the detector trust table; its field `next_sweep_due` is the sweep date plus 30 days, as `YYYY-MM-DD`; the newest `sweep` entry is the state of the project; a `meta` entry is an observation about the skill and starts with `**Verdict:**`.
+The readme comes from the template `hygiene-box` (`codescout box new <skill dir>/hygiene-box hygiene …`). Its body says: a `sweep` is filed with `--status done`; its body ends with the detector trust table; its field `next_sweep_due` is the sweep date plus 30 days, as `YYYY-MM-DD`; the newest `sweep` entry is the state of the project; a `meta` entry is an observation about the skill and starts with `**Verdict:**`. `codescout box hygiene check` reports a `sweep` or a `meta` that breaks one of these.
 
 ## Detector trust table (default)
 
