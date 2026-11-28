@@ -8,7 +8,7 @@ import { nodeIo } from '../io-node.mjs';
 import * as legacy from '../lib.mjs';
 import {
   resolveProjectRoot, gitLayout, isCodescoutTool, isWriteOperation, inputPath, normalizedToolName,
-  skillHintText, breakerFile, refreshLivenessStamp, resolveCodescoutBinary, detectFacts,
+  skillHintText, breakerFile, refreshLivenessStamp, resolveCodescoutBinary, detectFacts, ownAncestry,
 } from './lib-core.mjs';
 
 const io = nodeIo();
@@ -24,6 +24,7 @@ const initRepo = (dir) => {
   git(dir, 'commit', '-qm', 'i');
 };
 const withEnv = (extra) => ({ ...io, env: (n) => (n in extra ? extra[n] : io.env(n)) });
+const withEnvPid = (extra) => ({ ...withEnv(extra), pid: process.pid });
 
 test('resolveProjectRoot', async () => {
   const repo = tmp();
@@ -234,9 +235,9 @@ test('refreshLivenessStamp: stamps own slot, skips unstamped, other ppid and thr
   slot('other.json', { ppid: 999999, hook_at: old, session: 's' });
   writeFileSync(join(rv, 'broken.json'), '{');
   writeFileSync(join(rv, 'note.txt'), 'x');
-  const env = withEnv({ HOME: home, XDG_STATE_HOME: undefined });
+  const env = withEnvPid({ HOME: home, XDG_STATE_HOME: undefined });
   const now = Date.now();
-  await refreshLivenessStamp(env, now, process.pid);
+  await refreshLivenessStamp(env, now);
   const read = (n) => JSON.parse(readFileSync(join(rv, n), 'utf8'));
   assert.equal(read('own.json').hook_at, new Date(now).toISOString());
   assert.equal(read('own.json').session, 's');
@@ -245,12 +246,100 @@ test('refreshLivenessStamp: stamps own slot, skips unstamped, other ppid and thr
   assert.equal(read('other.json').hook_at, old);
   assert.equal(readFileSync(join(rv, 'broken.json'), 'utf8'), '{');
   assert.ok(!existsSync(join(rv, 'own.json.tmp')), 'no staging file left');
-  // without an explicit pid the chain starts at /proc/self (Linux)
-  if (process.platform === 'linux') {
-    slot('own.json', { ppid: process.pid, hook_at: old, session: 's' });
-    await refreshLivenessStamp(env, now + 1);
-    assert.equal(read('own.json').hook_at, new Date(now + 1).toISOString());
-  }
   // no servers dir: a quiet no-op
-  await refreshLivenessStamp(withEnv({ HOME: tmp(), XDG_STATE_HOME: undefined }), now, process.pid);
+  await refreshLivenessStamp(withEnvPid({ HOME: tmp(), XDG_STATE_HOME: undefined }), now);
+});
+
+// Ancestry over a stubbed `ps`: parent table pid -> ppid.
+const psIo = (platform, pid, table, over = {}) => {
+  const calls = [];
+  return {
+    calls,
+    io: {
+      ...io, platform, pid,
+      env: (n) => (n === 'CLAUDE_CONFIG_DIR' ? '/nonexistent-cfg' : n === 'HOME' ? '/nonexistent-home' : undefined),
+      exists: async () => false,
+      read: async () => null,
+      run: async (argv) => {
+        calls.push(argv);
+        const p = Number(argv[argv.length - 1]);
+        return p in table ? { exitCode: 0, stdout: `  ${table[p]}\n`, stderr: '' } : { exitCode: 1, stdout: '', stderr: '' };
+      },
+      ...over,
+    },
+  };
+};
+
+test('ownAncestry on darwin walks ps and stops at pid<=1, cycles and the 10-hop cap', async () => {
+  const a = psIo('darwin', 500, { 500: 400, 400: 300, 300: 1 });
+  assert.deepEqual([...(await ownAncestry(a.io))], [500, 400, 300]);
+  assert.deepEqual(a.calls[0], ['ps', '-o', 'ppid=', '-p', '500']);
+  const cyc = psIo('darwin', 9, { 9: 8, 8: 9 });
+  assert.deepEqual([...(await ownAncestry(cyc.io))], [9, 8]);
+  const chain = {};
+  for (let i = 100; i < 130; i++) chain[i] = i + 1;
+  const long = psIo('darwin', 100, chain);
+  assert.equal((await ownAncestry(long.io)).size, 10);
+});
+
+test('ownAncestry stops at the nearest agent host (session registry row)', async () => {
+  const a = psIo('darwin', 500, { 500: 400, 400: 300, 300: 1 }, {
+    exists: async (p) => p === '/nonexistent-cfg/sessions/400.json',
+  });
+  assert.deepEqual([...(await ownAncestry(a.io))], [500, 400]);
+});
+
+test('ownAncestry: win32 gives {pid}; no pid gives the empty set', async () => {
+  const w = psIo('win32', 77, { 77: 5 });
+  assert.deepEqual([...(await ownAncestry(w.io))], [77]);
+  assert.equal(w.calls.length, 0);
+  const none = psIo('linux', undefined, {});
+  assert.equal((await ownAncestry(none.io)).size, 0);
+});
+
+test('ownAncestry matches the original on this process (linux)', { skip: process.platform !== 'linux' }, async () => {
+  const got = await ownAncestry({ ...io, pid: process.pid });
+  assert.deepEqual([...got], [...legacy.ownAncestry()]);
+});
+
+test('refreshLivenessStamp without rename makes zero io.run calls and writes the stamp', async () => {
+  const home = tmp();
+  const rv = join(home, '.local', 'state', 'codescout', 'servers');
+  mkdirSync(rv, { recursive: true });
+  const old = new Date(Date.now() - 10 * 60_000).toISOString();
+  writeFileSync(join(rv, 's.json'), JSON.stringify({ ppid: process.pid, hook_at: old }));
+  let runs = 0;
+  const base = withEnvPid({ HOME: home, XDG_STATE_HOME: undefined, CLAUDE_CONFIG_DIR: join(home, 'cfg') });
+  const { rename, ...noRename } = base;
+  // the agent-host row for our pid ends the ancestry walk, so no `ps` runs either
+  const env = {
+    ...noRename,
+    rename: undefined,
+    exists: async (p) => p === join(home, 'cfg', 'sessions', `${process.pid}.json`) || base.exists(p),
+    run: async () => { runs++; return null; },
+  };
+  const now = Date.now();
+  await refreshLivenessStamp(env, now);
+  assert.equal(JSON.parse(readFileSync(join(rv, 's.json'), 'utf8')).hook_at, new Date(now).toISOString());
+  assert.equal(existsSync(join(rv, 's.json.tmp')), false);
+  assert.equal(runs, 0);
+});
+
+test('refreshLivenessStamp with rename writes through a temp file', async () => {
+  const home = tmp();
+  const rv = join(home, '.local', 'state', 'codescout', 'servers');
+  mkdirSync(rv, { recursive: true });
+  const old = new Date(Date.now() - 10 * 60_000).toISOString();
+  writeFileSync(join(rv, 's.json'), JSON.stringify({ ppid: process.pid, hook_at: old }));
+  const log = [];
+  const base = withEnvPid({ HOME: home, XDG_STATE_HOME: undefined });
+  const env = {
+    ...base,
+    write: async (p, t) => { log.push(['write', p]); return base.write(p, t); },
+    rename: async (a, b) => { log.push(['rename', a, b]); return nodeIo().rename(a, b); },
+  };
+  const now = Date.now();
+  await refreshLivenessStamp(env, now);
+  assert.deepEqual(log, [['write', join(rv, 's.json.tmp')], ['rename', join(rv, 's.json.tmp'), join(rv, 's.json')]]);
+  assert.equal(JSON.parse(readFileSync(join(rv, 's.json'), 'utf8')).hook_at, new Date(now).toISOString());
 });

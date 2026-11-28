@@ -10,7 +10,8 @@ function homeOf(io) {
 
 /**
  * Nearest ancestor holding `.git` (a FILE in a linked worktree) or `.codescout/project.toml`;
- * `cwd` itself when none does. Same rule as lib.mjs resolveProjectRoot.
+ * `cwd` itself when none does. Same rule as lib.mjs resolveProjectRoot. An empty or relative cwd is
+ * not absolutized (callers pass an absolute cwd).
  * @param {string} cwd
  * @param {object} io the Io port (core/io.mjs)
  */
@@ -144,13 +145,6 @@ async function isCodexProcess(pid, io) {
 
 async function parentOf(pid, io) {
   try {
-    if (io.platform === 'linux') {
-      const stat = await io.read(`/proc/${pid}/stat`);
-      if (stat === null) return null;
-      const rest = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
-      const ppid = Number.parseInt(rest[1], 10);
-      return Number.isNaN(ppid) ? null : ppid;
-    }
     const r = await io.run(['ps', '-o', 'ppid=', '-p', String(pid)], { timeoutMs: 2000 });
     if (!r || r.exitCode !== 0) return null;
     const ppid = Number.parseInt(r.stdout.trim(), 10);
@@ -161,48 +155,46 @@ async function parentOf(pid, io) {
 }
 
 /**
- * The pid chain from `pid` up to the nearest agent host, capped at 10 hops. `pid` defaults to
- * this process as /proc/self/stat reports it (Linux); with neither the set is empty.
+ * The pid chain from `io.pid` up to the nearest agent host (a Claude Code or Codex process),
+ * capped at 10 hops. The set always starts with `io.pid`; parents come from `ps` on every
+ * platform but win32, where the set is just `{io.pid}`. With `io.pid` undefined (a mod has no
+ * pid) the set is empty, so nothing is stamped.
  * @returns {Promise<Set<number>>}
  */
-async function ownAncestry(io, pid) {
+export async function ownAncestry(io) {
   const seen = new Set();
-  let cur = pid;
-  if (cur === undefined) {
-    const self = await io.read('/proc/self/stat');
-    cur = self === null ? NaN : Number.parseInt(self, 10);
-  }
-  if (Number.isNaN(cur)) return seen;
+  let pid = io.pid;
+  if (pid === undefined) return seen;
   for (let hop = 0; hop < 10; hop++) {
-    if (cur <= 1 || seen.has(cur)) break;
-    seen.add(cur);
-    if ((await isClaudeProcess(cur, io)) || (await isCodexProcess(cur, io))) break;
-    const parent = await parentOf(cur, io);
+    if (pid <= 1 || seen.has(pid)) break;
+    seen.add(pid);
+    if ((await isClaudeProcess(pid, io)) || (await isCodexProcess(pid, io))) break;
+    if (io.platform === 'win32') break;
+    const parent = await parentOf(pid, io);
     if (parent === null) break;
-    cur = parent;
+    pid = parent;
   }
   return seen;
 }
 
-/** Stage beside the target, then rename; falls back to a direct write where `mv` is absent. */
+/** Stage beside the target and rename when the port can; otherwise one direct write. */
 async function writeAtomic(f, text, io) {
+  if (!io.rename) {
+    await io.write(f, text);
+    return;
+  }
   const tmp = `${f}.tmp`;
   await io.write(tmp, text);
-  if (io.platform !== 'win32') {
-    const r = await io.run(['mv', '-f', tmp, f], { timeoutMs: 2000 });
-    if (r && r.exitCode === 0) return;
-  }
-  await io.write(f, text);
-  await io.remove(tmp);
+  await io.rename(tmp, f);
 }
 
 /**
  * Refresh `hook_at` on rendezvous slots owned by our own process ancestry. Never opens the
  * gate (a slot with no `hook_at` is skipped), never writes `session`, throttled to one write a
- * minute per slot. Same rules as lib.mjs refreshLivenessStamp. `pid` is this process's pid.
+ * minute per slot. Same rules as lib.mjs refreshLivenessStamp. Needs `io.pid` (a mod stamps nothing).
  * @returns {Promise<void>}
  */
-export async function refreshLivenessStamp(io, now = Date.now(), pid = undefined) {
+export async function refreshLivenessStamp(io, now = Date.now()) {
   try {
     const xdgStateHome = io.env('XDG_STATE_HOME');
     const stateHome = xdgStateHome && isAbsolute(xdgStateHome)
@@ -210,7 +202,7 @@ export async function refreshLivenessStamp(io, now = Date.now(), pid = undefined
       : join(homeOf(io), '.local', 'state');
     const rvDir = join(stateHome, 'codescout', 'servers');
     if (!(await io.exists(rvDir))) return;
-    const ancestry = await ownAncestry(io, pid);
+    const ancestry = await ownAncestry(io);
     for (const name of await io.list(rvDir)) {
       if (!name.endsWith('.json')) continue;
       const f = join(rvDir, name);

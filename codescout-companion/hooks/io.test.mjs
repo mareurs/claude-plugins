@@ -180,3 +180,16 @@ test('modIo: env answers from a snapshot read once; platform and tmp map', async
   await io.write(`${io.tmp}/x.txt`, 'ok');
   assert.equal(readFileSync(pjoin(root, '.tmp', 'x.txt'), 'utf8'), 'ok');
 });
+
+test('pid and rename: nodeIo has both, modIo has neither', async () => {
+  const n = nodeIo();
+  assert.equal(n.pid, process.pid);
+  const root = mkdtempSync(pjoin(tmpdir(), 'io-rename-'));
+  writeFileSync(pjoin(root, 'a'), 'x');
+  await n.rename(pjoin(root, 'a'), pjoin(root, 'b'));
+  assert.ok(!existsSync(pjoin(root, 'a')));
+  assert.equal(readFileSync(pjoin(root, 'b'), 'utf8'), 'x');
+  const m = await modIo(fakeDollar(root, {}));
+  assert.equal(m.pid, undefined);
+  assert.equal(m.rename, undefined);
+});

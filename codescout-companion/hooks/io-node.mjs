@@ -1,7 +1,7 @@
 // Io port for the Node command hooks. Contract: core/io.mjs.
 import {
   readFileSync, writeFileSync, existsSync, statSync, realpathSync, readdirSync,
-  rmSync, mkdirSync, symlinkSync,
+  rmSync, mkdirSync, symlinkSync, renameSync,
 } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -33,6 +33,7 @@ export function nodeIo() {
       try { return readdirSync(p); } catch { return []; }
     },
     async remove(p) { rmSync(p, { recursive: true, force: true }); },
+    async rename(from, to) { renameSync(from, to); },
     async symlink(target, path) {
       symlinkSync(target, path, platform === 'win32' ? 'junction' : undefined);
     },
@@ -64,6 +65,7 @@ export function nodeIo() {
         child.on('close', (code) => resolve({ exitCode: code ?? -1, stdout, stderr }));
       });
     },
+    pid: process.pid,
     env(name) { return process.env[name]; },
     home: homedir(),
     tmp: tmpdir(),

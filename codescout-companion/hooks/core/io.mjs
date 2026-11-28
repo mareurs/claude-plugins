@@ -12,14 +12,18 @@
  *   list(p: string): Promise<string[]>,
  *   remove(p: string): Promise<void>,
  *   symlink(target: string, path: string): Promise<void>,
+ *   rename?(from: string, to: string): Promise<void>,
  *   ancestor(name: string, of: string): Promise<{dir: string, content: string|null}|null>,
  *   run(argv: string[], opts?: {cwd?: string, timeoutMs?: number}): Promise<{exitCode: number, stdout: string, stderr: string}|null>,
+ *   pid: number|undefined,
  *   env(name: string): string|undefined,
  *   home: string,
  *   tmp: string,
  *   platform: 'linux'|'darwin'|'win32',
  *   sha256(t: string): Promise<string>
  * }} Io
+ * `pid` is this process's pid (undefined in a mod, which has none); `rename` exists in Node only,
+ * a caller without it writes in place.
  */
 
 const DRIVE = /^[A-Za-z]:/;
