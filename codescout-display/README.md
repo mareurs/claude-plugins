@@ -1,6 +1,6 @@
 # codescout-display
 
-A Claude Code mod that draws each codescout tool call as one compact card in verbose mode.
+A Claude Code mod that draws the latest completed assistant reply as a card, with clickable local document links. In verbose mode it also draws each codescout tool call as a compact card.
 
 In verbose mode (`--verbose`, or ctrl+o) Claude Code draws a codescout call with its generic MCP row: the arguments, then the raw result text. This mod replaces that row with a card. The card has a header, a view fitted to the tool, and a fold for a long result. The screen changes and the model does not: the model reads the same result bytes as before.
 
@@ -68,7 +68,7 @@ These keep Claude Code's own row: an error, including a result that codescout re
 
 - A Claude Code build with hooks modules (`hooks/hooks.json` with `modules`). Measured on 2.1.331.
 - The codescout MCP server, connected under the name `codescout` (tools named `mcp__codescout__<tool>`).
-- The terminal surface, in verbose mode. Desktop and VS Code rows pass through.
+- The terminal surface. Verbose mode shows the tool cards, and fullscreen enables direct clicks on local document links.
 
 ## Try it
 
@@ -76,7 +76,9 @@ These keep Claude Code's own row: an error, including a result that codescout re
 claude --plugin-dir codescout-display
 ```
 
-Then make a codescout call, for example `tree` or `read_file`. Check it with `claude plugin validate codescout-display` and `claude plugin test codescout-display`.
+Then make a codescout call, for example `tree` or `read_file`. Web links use your terminal's link gesture. In `/tui fullscreen`, click a local link to open the file in its associated application. Relative paths resolve against the call's working directory. Relative links within a Markdown file resolve against that file's directory.
+
+Check the mod with `claude plugin validate codescout-display` and `claude plugin test codescout-display`.
 
 ## Limits
 

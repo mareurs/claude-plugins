@@ -327,6 +327,7 @@ export type Card = {
   // One line for the reply of a write whose body is the text that was written.
   result?: string
   recordMetadata?: { rows: RecordMetadataRow[] }
+  previewPaths?: ReadonlyMap<number, string>
   body:
     | { kind: 'text'; head: string[] }
     | { kind: 'fields'; line: string }
@@ -744,19 +745,22 @@ function memoryMetadata(reply: string): { metadata: NonNullable<Card['recordMeta
   return { metadata, body: segments.join('\n\n'), markdown: true }
 }
 
-function boxPreview(action: string, output: string, boxKey?: string): { lines: string[]; result?: string } {
+function boxPreview(action: string, output: string, boxKey?: string): { lines: string[]; result?: string; paths?: ReadonlyMap<number, string> } {
   const data = replyRecord(output)
   const rows = action === 'list' ? data.entries : action === 'find' ? data.hits : undefined
   if (Array.isArray(rows)) {
-    const lines = rows.flatMap(value => {
+    const lines: string[] = []
+    const paths = new Map<number, string>()
+    for (const value of rows) {
       const entry = recordOf(value)
-      if (typeof entry.title !== 'string') return []
+      if (typeof entry.title !== 'string') continue
       const rank = Array.isArray(entry.rank) ? entry.rank : []
-      const title = labelWithDetails(entry.title, [entry.status, ...rank, entry.box])
-      return typeof entry.match === 'string' && typeof entry.line === 'number'
-        ? [title, '  L' + entry.line + ': ' + entry.match]
-        : [title]
-    })
+      if (typeof entry.path === 'string' && entry.path) paths.set(lines.length, entry.path)
+      lines.push(labelWithDetails(entry.title, [entry.status, ...rank, entry.box]))
+      if (typeof entry.match === 'string' && typeof entry.line === 'number') {
+        lines.push('  L' + entry.line + ': ' + entry.match)
+      }
+    }
     const count = rows.length
     const omitted = recordOf(action === 'list' ? data.hidden : data.not_searched)
     const excluded = [
@@ -765,12 +769,13 @@ function boxPreview(action: string, output: string, boxKey?: string): { lines: s
     ].filter(Boolean)
     const totals = action === 'list' ? count + (count === 1 ? ' entry' : ' entries') : count + (count === 1 ? ' match' : ' matches')
     const searched = typeof data.searched === 'number' ? ' · ' + data.searched + ' searched' : ''
-    return { lines, result: totals + searched + (excluded.length ? ' · ' + excluded.join(', ') + ' omitted' : '') }
+    return { lines, paths, result: totals + searched + (excluded.length ? ' · ' + excluded.join(', ') + ' omitted' : '') }
   }
 
   if (action === 'show' && typeof data.title === 'string') {
     const title = labelWithDetails(data.title, [data.status, data.kind])
-    return { lines: typeof data.text === 'string' && data.text ? [title, ...linesOf(data.text)] : [title] }
+    const paths = typeof data.path === 'string' && data.path ? new Map([[0, data.path]]) : undefined
+    return { lines: typeof data.text === 'string' && data.text ? [title, ...linesOf(data.text)] : [title], paths }
   }
 
   if (action === 'open' && Array.isArray(data.collections)) {
@@ -792,8 +797,17 @@ function boxPreview(action: string, output: string, boxKey?: string): { lines: s
     const headline = lines[hot]
     if (headline !== undefined) {
       const verbs = lines.find(line => line.startsWith('own verbs:'))
-      const entries = lines.slice(hot + 1).filter(line => line.startsWith('- [['))
-      return { lines: [headline, ...entries.map(line => line.replace(/^- \[\[[^\]]+\]\] /, '')), ...(verbs ? [verbs] : [])] }
+      const directory = /^hot view: .+? \(([^)]+)\):/.exec(headline)?.[1]
+      const paths = new Map<number, string>()
+      const entries = lines.slice(hot + 1).flatMap(line => {
+        const entry = /^- \[\[([^\]]+)\]\] (.*)$/.exec(line)
+        return entry ? [entry] : []
+      })
+      const titles = entries.map(([, key, title], index) => {
+        if (directory && /^[\w-]+$/.test(key)) paths.set(index + 1, directory + '/' + key + '.md')
+        return title
+      })
+      return { lines: [headline, ...titles, ...(verbs ? [verbs] : [])], paths }
     }
   }
 
@@ -818,7 +832,8 @@ function boxPreview(action: string, output: string, boxKey?: string): { lines: s
     const entry = lines[0]?.match(/^\S+ {2,}\[(.+?)\](?: {2,}(.+))?$/)
     if (entry && lines[1]) {
       const body = lines.slice(lines[2]?.startsWith('path: ') ? 3 : 2)
-      return { lines: [labelWithDetails(lines[1], entry.slice(1)), ...body] }
+      const path = lines[2]?.startsWith('path: ') ? lines[2].slice(6) : ''
+      return { lines: [labelWithDetails(lines[1], entry.slice(1)), ...body], paths: path ? new Map([[0, path]]) : undefined }
     }
   }
 
@@ -851,6 +866,7 @@ function boxDraft(call: NonNullable<ReturnType<typeof boxCall>>, input: unknown,
     ...boxHeader(call),
     ...(metadataHeader ? { recordMetadata: metadataHeader } : {}),
     body: { kind: 'text', head: folded.head.map(cut) },
+    ...(preview.paths?.size ? { previewPaths: preview.paths } : {}),
     result: failed ? 'Exit ' + status : preview.result ?? (output ? undefined : 'No output'),
     hidden: folded.hidden,
     full: cap(full),
