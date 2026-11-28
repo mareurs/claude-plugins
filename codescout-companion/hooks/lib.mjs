@@ -247,29 +247,33 @@ export function git(cwd, args) {
   }
 }
 
-// One-shot, session-scoped skill pointer. Emits the hint the first time for
-// <topic> this session (touching a marker); emits {} otherwise. Mirrors
-// skill-hints.sh: marker at <cwd>/.buddy/<sessionId>/hint-emitted-<topic>.
-// PreToolUse only: Claude Code rejects hook output without hookEventName, and
-// both callers (pre-task-hint, pre-edit-hint) are PreToolUse hooks.
-export function emitSkillHint(cwd, sessionId, topic, hint) {
-  if (!sessionId || !cwd) {
-    emit({});
-    return;
-  }
+// One-shot, session-scoped skill pointer. Returns the hint the first time for <topic> this
+// session (touching a marker), and null otherwise: no session, already shown. Marker at
+// <cwd>/.buddy/<sessionId>/hint-emitted-<topic>, as in skill-hints.sh.
+export function skillHintText(cwd, sessionId, topic, hint) {
+  if (!sessionId || !cwd) return null;
   const markerDir = join(resolveProjectRoot(cwd), '.buddy', sessionId);
   const marker = join(markerDir, `hint-emitted-${topic}`);
-  if (existsSync(marker)) {
-    emit({});
-    return;
-  }
+  if (existsSync(marker)) return null;
   try {
     mkdirSync(markerDir, { recursive: true });
     writeFileSync(marker, '');
   } catch {
     /* best-effort */
   }
-  contextPreToolUse(hint);
+  return hint;
+}
+
+// Emits skillHintText as PreToolUse context, or {} when there is nothing to say.
+// PreToolUse only: Claude Code rejects hook output without hookEventName, and
+// both callers (pre-task-hint, pre-edit-hint) are PreToolUse hooks.
+export function emitSkillHint(cwd, sessionId, topic, hint) {
+  const text = skillHintText(cwd, sessionId, topic, hint);
+  if (text === null) {
+    emit({});
+    return;
+  }
+  contextPreToolUse(text);
 }
 
 // --- Guide-hints ledger path: mirrors codescout's own resolution --------

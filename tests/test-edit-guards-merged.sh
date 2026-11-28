@@ -118,6 +118,28 @@ else
   fail "a missing check fails open; the other checks still answer" "rc=$RC out=$OUT"
 fi
 
+# 8b. edit_code draws the recon hint once per session, joined with the other answers.
+export CS_STUB_RESPONSE='[]'
+OUT=$(call mcp__codescout__edit_code "$SOLO" s-hint "clean.txt")
+if [[ "$(field "$OUT" '.hookSpecificOutput.additionalContext')" == *"shape-changing edit"* ]]; then
+  pass "edit_code draws the recon hint on the first call"
+else
+  fail "edit_code draws the recon hint on the first call" "$OUT"
+fi
+OUT=$(call mcp__codescout__edit_code "$SOLO" s-hint "clean.txt")
+[ -z "$OUT" ] && pass "the recon hint comes once per session" || fail "the recon hint comes once per session" "$OUT"
+OUT=$(call mcp__codescout__edit_file "$SOLO" s-hint2 "clean.txt")
+[[ "$(field "$OUT" '.hookSpecificOutput.additionalContext // ""')" != *"shape-changing edit"* ]] \
+  && pass "edit_file draws no recon hint" || fail "edit_file draws no recon hint" "$OUT"
+OUT=$(call mcp__codescout__edit_code "$SOLO" s-hint3 "dirty.txt" agent-4)
+C=$(field "$OUT" '.hookSpecificOutput.additionalContext')
+if [[ "$C" == *"shape-changing edit"* && "$C" == *"[cs-hint]"* \
+   && "$(printf '%s' "$OUT" | jq -s 'length' 2>/dev/null)" == "1" ]]; then
+  pass "the recon hint and the dirty-file advice join in one document"
+else
+  fail "the recon hint and the dirty-file advice join in one document" "$OUT"
+fi
+
 # 9. Unreadable input: exit 0, no output.
 OUT=$(printf 'not json' | node "$HOOK" 2>/dev/null); RC=$?
 [[ "$RC" == "0" && -z "$OUT" ]] && pass "unparseable stdin exits 0 silently" || fail "unparseable stdin exits 0 silently" "rc=$RC out=$OUT"

@@ -100,15 +100,6 @@
             "command": "node ${CLAUDE_PLUGIN_ROOT}/hooks/explore-inject.mjs"
           }
         ]
-      },
-      {
-        "matcher": "mcp__codescout__edit_code",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node ${CLAUDE_PLUGIN_ROOT}/hooks/pre-edit-hint.mjs"
-          }
-        ]
       }
     ],
     "PostToolUse": [
