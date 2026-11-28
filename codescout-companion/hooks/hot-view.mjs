@@ -59,7 +59,9 @@ function ask(binary, key, root, timeoutMs) {
 }
 
 // A view that would pass `maxBytes` is left out whole and named in one pointer line; the next
-// view may still fit. Views come in sorted order, so the budget does not rank them.
+// view may still fit. Views come in sorted order, so the budget does not rank them. The line says
+// "left out of this block" because the budget belongs to the block: a view that fits alone is left
+// out when the views before it used the room, and "over the limit" would call its box too big.
 export function hotViewBlock({ root, binary, timeoutMs = TIMEOUT_MS, maxCollections = MAX_COLLECTIONS, maxBytes = MAX_BYTES }) {
   try {
     const keys = findHotCollections(root, binary, timeoutMs);
@@ -85,7 +87,7 @@ export function hotViewBlock({ root, binary, timeoutMs = TIMEOUT_MS, maxCollecti
       else notShown.push(`${key} (${a.reason})`);
     }
     const lines = [HEADER, ...views];
-    if (over.length) lines.push(`over the ${maxBytes}-byte limit (read one with \`codescout box <name>\`): ${over.join(', ')}`);
+    if (over.length) lines.push(`left out of this block, which holds ${maxBytes} bytes (read one with \`codescout box <name>\`): ${over.join(', ')}`);
     if (quiet.length) lines.push(`quiet (0 hot): ${quiet.join(', ')}`);
     if (notShown.length) lines.push(`not shown: ${notShown.join('; ')}`);
     if (rest.length) lines.push(`not checked: ${rest.join(', ')} (limit ${maxCollections} per session start)`);

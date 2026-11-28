@@ -190,7 +190,7 @@ const tests = {
     assert.doesNotMatch(block, /hot view: bigB /);
     assert.match(block, /hot view: busy /, 'a later, smaller view still fits after one was left out');
     assert.ok(
-      block.endsWith(`over the ${bigBytes + busyBytes}-byte limit (read one with \`codescout box <name>\`): bigB\n\n`),
+      block.endsWith(`left out of this block, which holds ${bigBytes + busyBytes} bytes (read one with \`codescout box <name>\`): bigB\n\n`),
       block,
     );
     assert.ok(Buffer.byteLength(block) <= bigBytes + busyBytes + 1000, 'the block stays near the budget');
@@ -208,7 +208,7 @@ const tests = {
     boxAnswers(root, [col('bigA'), col('bigB')]);
     const block = hotViewBlock({ root, binary: fakeBinary(root), maxBytes: 10 });
     assert.ok(block.startsWith(HEADER + '\n'), block);
-    assert.match(block, /over the 10-byte limit \(read one with `codescout box <name>`\): bigA, bigB\n\n$/);
+    assert.match(block, /left out of this block, which holds 10 bytes \(read one with `codescout box <name>`\): bigA, bigB\n\n$/);
   },
   the_default_budget_leaves_room_for_the_head_under_the_inline_limit() {
     // Claude Code cuts a hook payload of about 10 KB to a 2 KB preview. The head (bootstrap, rules)

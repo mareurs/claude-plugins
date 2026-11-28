@@ -702,7 +702,7 @@ hv_profile "$HV_BIG"
 HV_BIG_OUT=$(hv_ctx startup)
 hv_profile "$HV_FAKE"
 HV_BIG_BYTES=$(printf '%s' "$HV_BIG_OUT" | wc -c)
-{ [ "$HV_BIG_BYTES" -lt 9000 ] && echo "$HV_BIG_OUT" | grep -q "over the .*-byte limit" && echo "$HV_BIG_OUT" | grep -q -F -- "- [[e1]] a long entry"; } \
+{ [ "$HV_BIG_BYTES" -lt 9000 ] && echo "$HV_BIG_OUT" | grep -q "left out of this block, which holds [0-9]* bytes" && echo "$HV_BIG_OUT" | grep -q -F -- "- [[e1]] a long entry"; } \
   && pass "hot view: nine large views make a $HV_BIG_BYTES-byte payload, under the inline limit, with a pointer for the rest" \
   || fail "hot view: nine large views make a $HV_BIG_BYTES-byte payload (limit 9000), or the pointer or the first view is missing"
 # The entry line, not the string `HOT VIEW`: the header carries that string even when the
