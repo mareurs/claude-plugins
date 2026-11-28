@@ -57,12 +57,12 @@ shopt -u nullglob
 # out; CS_TEST_ALL=1 runs everything (release.sh and CI set it). The skip is printed at the end with
 # the reason to run each one, so an agent that changed the matching code knows which suite to run:
 # `bash <path>` runs one. Measured 2026-11-28 (serial): spikes 296 s, skill-call-legality 29 s,
-# opencode-adapter 33 s, recon-bootstrap 14 s, of 711 s in all. Keep this list to suites that have a
+# opencode-adapter 33 s, of 711 s in all. Keep this list to suites that have a
 # stated reason; a suite for shipped hook code belongs in the default run.
-TIER_PATTERNS=("*/effort-steering/spikes/*" "*/tests/test-skill-call-legality.sh" "*/tests/test-recon-bootstrap.sh" "*/harnesses/opencode/tests/test-opencode-adapter.sh")
-TIER_NAMES=("effort-steering/spikes/*" "tests/test-skill-call-legality.sh" "tests/test-recon-bootstrap.sh" "harnesses/opencode/tests/test-opencode-adapter.sh")
-TIER_WHEN=("you changed effort-steering/spikes" "you edited the tool calls a skill shows (needs the codescout binary)" "you changed the reconnaissance skill or its scripts (needs the codescout binary)" "you changed a hook's lib.mjs, a deny payload or hooks.json (the OpenCode bridges)")
-TIER_COUNT=(0 0 0 0)
+TIER_PATTERNS=("*/effort-steering/spikes/*" "*/tests/test-skill-call-legality.sh" "*/harnesses/opencode/tests/test-opencode-adapter.sh")
+TIER_NAMES=("effort-steering/spikes/*" "tests/test-skill-call-legality.sh" "harnesses/opencode/tests/test-opencode-adapter.sh")
+TIER_WHEN=("you changed effort-steering/spikes" "you edited the tool calls a skill shows (needs the codescout binary)" "you changed a hook's lib.mjs, a deny payload or hooks.json (the OpenCode bridges)")
+TIER_COUNT=(0 0 0)
 if [ "${CS_TEST_ALL:-}" != "1" ]; then
   KEPT=()
   for f in "${SUITES[@]}"; do

@@ -18,7 +18,7 @@
 # makes an agent behave correctly — the reconnaissance-eval harness cannot
 # attribute an effect to skill content (its own README: "READ FIRST — the
 # activation confound", and "What it cannot do: attribute an effect to skill
-# content"). Recurrence counting on the recon-patterns ledger is the longitudinal
+# content"). Recurrence counting on the recon box lessons is the longitudinal
 # instrument; this file only guards the shape.
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -50,8 +50,7 @@ else
 fi
 
 # 3. each reference file exists and is non-trivial
-for f in seam-classes.md worked-examples.md patterns-tracker.md \
-         reconnaissance-patterns-template.md; do
+for f in seam-classes.md worked-examples.md migration.md; do
   if [ -f "$REFS/$f" ]; then ok "references/$f exists"; else bad "references/$f" "missing"; fi
   n=$(wc -c <"$REFS/$f" 2>/dev/null || echo 0)
   if [ "$n" -gt 3000 ]; then
@@ -62,9 +61,7 @@ for f in seam-classes.md worked-examples.md patterns-tracker.md \
 done
 
 # 3b. No ORPHANS. A reference must be reachable, but not necessarily from the core
-#     directly: reconnaissance-patterns-template.md is cited by patterns-tracker.md,
-#     the workflow that actually copies it, which is correct colocation rather than a
-#     missing pointer. So: cited by the core, or by a reference the core cites.
+#     directly: cited by the core, or by a reference the core cites.
 #     One level of transitivity — deepen this only if the structure ever needs it.
 core_cited=()
 for f in "$REFS"/*.md; do
@@ -137,7 +134,7 @@ done
 # 6. Anchors other documents depend on for edit_markdown must survive as pointer
 #    stubs. docs/superpowers/plans/2026-05-21-recon-badge-counters.md and
 #    2026-06-11-recon-findings-as-project-memory.md both name these headings.
-for h in "#### Worked exemplars" "## The recon-patterns tracker (per project)"; do
+for h in "#### Worked exemplars" "## Lessons"; do
   if grep -qF "$h" "$CORE"; then
     ok "edit_markdown anchor '$h' survives"
   else
@@ -153,10 +150,10 @@ if grep -qF "from a downstream project's R-N ledger" "$CORE"; then
 else
   ok "seam-class case law stays in references/seam-classes.md"
 fi
-if grep -qF "Promotion routing" "$CORE"; then
-  bad "promotion routing stays out of core" "found in SKILL.md"
+if grep -qF "## Mapping draft" "$CORE"; then
+  bad "migration part stays out of core" "found in SKILL.md"
 else
-  ok "promotion routing stays in references/patterns-tracker.md"
+  ok "migration part stays in references/migration.md"
 fi
 
 # 8. The references/ directory name is load-bearing: pre-tool-guard exempts

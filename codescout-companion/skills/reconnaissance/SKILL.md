@@ -1,6 +1,6 @@
 ---
 name: reconnaissance
-description: Use before subagent dispatch, before editing code that changes a struct, function signature, or API contract, or after a tool response contradicts the plan, or when docs/trackers/reconnaissance-patterns.md exists and must move into the recon box. Files plan-drift frictions and wins in the project's recon box.
+description: Use before subagent dispatch, before editing code that changes a struct, function signature, or API contract, or after a tool response contradicts the plan, or when docs/trackers/reconnaissance-patterns.md exists and must move into the recon box. Files plan-drift frictions, wins and lessons in the project's recon box.
 ---
 
 # /codescout-companion:reconnaissance
@@ -52,6 +52,8 @@ migration ordering, instruments that write into what they measure). Use native
 `Read`; the path is guard-exempt. Do not `@`-link it — that force-loads.
 
 
+**Read the lessons first.** Run `codescout box recon lessons` (a linked worktree: `codescout box --project <main> recon lessons`). It prints each open lesson as `<Applies when>: <Rule> [[key]]`. Apply the ones that match your seam, and cite the key when one changes what you do. A repository with no recon box prints nothing; go on.
+
 **Statusline marker (Claude Code only; skip it in Codex, whose status line shows no recon marker).** Touch `.buddy/$SID/recon-active` once at scout start so the user's statusline shows `[recon]` for 30 minutes. The badge signals scout-in-progress; the user knows not to redirect mid-scout, which prevents abort-and-restart cost:
 
 ```bash
@@ -71,7 +73,7 @@ State what the plan / docs said vs. what reality holds. **Match** → resume, no
 
 ### Phase 3 — Externalize
 
-Findings go into the repository's one **recon box**, key `recon`, a `worklog` stream that this skill makes at its first run.
+Findings go into the repository's one **recon box**, key `recon`, a stream that this skill makes at its first run.
 
 **Route the gap first.** Plan drift (a plan, doc or memory disagrees with the code) takes a `friction` entry in the recon box, and a win takes a `win` entry. A **tool friction** (a codescout tool, hook or box verb cost you calls) goes to the frictions inbox, not the recon box: `codescout box frictions note --title "<one line>" --tool <tool name>`. Details and the no-box fallback: `references/tool-friction-routing.md`.
 
@@ -101,7 +103,7 @@ codescout box recon add --kind friction --title "<topic>: <one line>" --text bod
 EOF
 ```
 
-Start the title with the work stream's topic (`bug-fix`, `auth-refactor`, `migration-2026-q2`), not the seam: the box holds every topic of the repository. `--kind friction` is plan drift; `--kind win` is a pattern that prevented worse, and its body names what would have happened without it. A title that a live entry holds is refused. The call commits the entry and prints its key.
+Start the title with the work stream's topic (`bug-fix`, `auth-refactor`, `migration-2026-q2`), not the seam: the box holds every topic of the repository. `--kind friction` is plan drift; `--kind win` is a pattern that prevented worse, and its body names what would have happened without it; `--kind lesson` is in § Lessons. A title that a live entry holds is refused. The call commits the entry and prints its key.
 
 An entry ends with `codescout box recon close <entry> done|dropped --text reason -`, or, when its lesson moved to another box or a file, `codescout box recon promote <entry> --to <box>` / `--to-file <path>`, which writes the `**Promoted to:**` line. `close` and `promote` commit nothing and print a git line: run it. In a linked worktree the printed line has no `-C <main>`, so commit the paths it names with `git -C <main> add -- <path>` and `git -C <main> commit -m "<message>" -- <path>`. `codescout box recon` prints the statuses and rules.
 
@@ -155,12 +157,21 @@ Do NOT loop. If the same seam needs scouting again later in the session, the sub
 | Tool returned unexpected output | `systematic-debugging` | File it with `codescout box frictions note`, then debug from the baseline |
 | About to claim work complete | `verification-before-completion` | Different timing — reconnaissance is at the seam, verification is at completion |
 
-## The recon-patterns tracker (per project)
+## Lessons
 
-Promoting a recurring finding into a durable pattern, and auditing the promoted
-set, is a separate workflow with its own routing rules and audit obligation. It is
-in `references/patterns-tracker.md`. The four phases above do not depend on it —
-read it when you are promoting or auditing, not to run recon.
+A **lesson** is a rule that keeps the next scout from repeating a mistake. File one when a friction shows a mistake that a scout could avoid next turn, or when you see the same friction twice. The recon box prints the open lessons in Phase 1, so a lesson must read well alone.
+
+```bash
+codescout box recon add --kind lesson --title "<topic>: <the rule in a line>" --text body - <<'EOF'
+**Rule:** <what the scout does or never does>
+
+**Applies when:** <the seam or the trigger>
+
+**Because:** [[<key of the friction or win that taught it>]]
+EOF
+```
+
+All three lines are required; `codescout box recon check` reports a lesson that lacks one. A wrong or outdated lesson ends with `close <entry> dropped --text reason -`. A lesson that moved into `CLAUDE.md` or a skill ends with `promote <entry> --to-file <path>`.
 
 ## Skill maintenance
 

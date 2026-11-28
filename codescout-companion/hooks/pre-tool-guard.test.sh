@@ -143,7 +143,7 @@ assert_file "read-pdf-allow"    "Read" "$ACTIVE_CWD/spec.pdf"                  "
 # --- Read: skill-payload exemption (2026-06-12) ---
 assert_file "read-skill-md-allow"    "Read" "$ACTIVE_CWD/skills/foo/SKILL.md"                                    "allow"
 assert_file "read-skill-lens-allow"  "Read" "$SIBLING_CWD/buddy/skills/data-leakage-snow-pheasant/_llm.md"      "allow"
-assert_file "read-skill-refs-allow"  "Read" "$SIBLING_CWD/codescout-companion/skills/reconnaissance/references/reconnaissance-patterns-template.md" "allow"
+assert_file "read-skill-refs-allow"  "Read" "$SIBLING_CWD/codescout-companion/skills/reconnaissance/references/seam-classes.md" "allow"
 assert_file "read-plugin-cache-allow" "Read" "$HOME/.claude/plugins/cache/sdd-misc-plugins/buddy/0.7.17/data/gates.md" "allow"
 assert_file "read-dot-buddy-allow"   "Read" "$ACTIVE_CWD/.buddy/memory/debugging-yeti/lesson.md"                "allow"
 assert_file "read-buddy-home-allow"  "Read" "$HOME/.buddy/skills/custom-buddy/SKILL.md"                         "allow"

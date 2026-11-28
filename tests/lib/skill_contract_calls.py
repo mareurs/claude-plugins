@@ -177,13 +177,6 @@ def run_catalog_examples(cs, skills, ok, bad, info, covered):
             rel = str(path.relative_to(skills))
             try:
                 bindings = None
-                if rel in ("reconnaissance/references/patterns-tracker.md",
-                           "reconnaissance/references/reconnaissance-patterns-template.md"):
-                    template = (skills / "reconnaissance/references/reconnaissance-patterns-template.md").read_text()
-                    bindings = {"prefix": "RCB" if rel.endswith("/patterns-tracker.md") else "RCA",
-                                "template_body": template.split('```yaml\n', 1)[1].split('```', 1)[1].lstrip(),
-                                "tracker_id": "<tracker>", "entry_title": "Contract entry",
-                                "entry_body": "**Observed:** contract fixture."}
                 calls = extract_calls(path.read_text(), bindings=bindings)
             except ValueError as exc:
                 bad(f"{rel}: examples parse", str(exc))
@@ -216,29 +209,6 @@ def run_catalog_examples(cs, skills, ok, bad, info, covered):
                         tool == "workspace" and "path" not in call):
                     fragments += 1
                     info(f"{label}: incomplete illustration; signature checked, not executed")
-                    continue
-                if (tool == "doc" and action == "append_entry" and
-                        rel == "reconnaissance/references/reconnaissance-patterns-template.md"):
-                    fixture = cs.call("doc", action="create", kind="tracker", status="active",
-                                      title="Recon append fixture", rel_path="docs/contracts/recon-append.md",
-                                      extra={"entry_prefix": bindings["prefix"],
-                                             "snapshot_anchor": "| ID | Date | Verdict | Pattern | Evidence (recon entry) |"},
-                                      body=bindings["template_body"])
-                    if not fixture.ok:
-                        raise ValueError(fixture.error or fixture.text[:200])
-                    fixture_ref = fixture.document_ref
-                    made.append(fixture_ref)
-                    reply = cs.call(tool, **dict(call, id=fixture_ref))
-                    if not reply.ok:
-                        bad(f"{label}: prescribed append accepted", reply.error or reply.text[:300])
-                        continue
-                    got = cs.call("doc", action="get", id=fixture_ref, full=True).payload["body"]
-                    eid = reply.payload["id"]
-                    if f"## {eid} — {call['title']}" not in got or f"| {eid} |" not in got:
-                        bad(f"{label}: append writes both section and index", got[:300])
-                        continue
-                    executed += 1
-                    ok(f"{label}: signature and runtime accepted; section and index persisted")
                     continue
                 if tool == "doc" and (action == "append_entry" or
                         (action == "update" and "body_edits" in call.get("patch", {}))):

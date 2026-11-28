@@ -42,7 +42,7 @@ CREATED: list[str] = []  # fixture ledger ids not yet dropped; see make_ledger
 # The heading the shipped ledger templates carry for new entries. The fixture holds THIS heading, not
 # whatever heading a skill's call names, so a typo in a skill's `anchor_heading` is refused, not adopted.
 TEMPLATE_HEADING = "## Template for new entries"
-TEMPLATE_FILES = ("reconnaissance/references/reconnaissance-patterns-template.md",)
+TEMPLATE_FILES = ()
 
 def ok(msg: str) -> None:
     print(f"  PASS: {msg}")
@@ -79,7 +79,6 @@ SKILLS = ROOT / "codescout-companion" / "skills"
 EXEMPLAR_FILES = [
     SKILLS / "tracker-hygiene" / "SKILL.md",
     SKILLS / "tracker-hygiene" / "references" / "tracker-hygiene-log-template.md",
-    SKILLS / "reconnaissance" / "references" / "reconnaissance-patterns-template.md",
     SKILLS / "reconnaissance" / "SKILL.md",
 ]
 CALL_RE = re.compile(r'doc\(\s*action\s*=\s*"(append_entry|update)"')
@@ -263,23 +262,20 @@ def case_recon_box(binary: str, env: dict, sandbox: Path) -> None:
     def box(args: list[str], stdin: str = "") -> subprocess.CompletedProcess:
         return subprocess.run([binary, *args], cwd=repo, env=env, input=stdin, text=True, capture_output=True, timeout=60)
 
-    new_blocks = [b for b in BASH_BLOCK_RE.findall(skill_text) if b.startswith("codescout box new worklog recon")]
+    new_blocks = [b for b in BASH_BLOCK_RE.findall(skill_text) if b.startswith("codescout box new <skill dir>/recon-box recon")]
     adds = recon_add_blocks(RECON_SKILL) + recon_add_blocks(RECON_SKILL.parent / "references" / "worked-examples.md")
     if len(new_blocks) != 1 or len(adds) < 3:
         return bad(f"{label} extracted", f"want 1 `box new` block and >=3 `box recon add` blocks, got {len(new_blocks)} and {len(adds)}")
     ok(f"{label} extracted: 1 `box new` block, {len(adds)} `box recon add` blocks")
 
-    new_args = shlex.split(new_blocks[0])[1:]
+    new_args = shlex.split(new_blocks[0].replace("<skill dir>", str(RECON_SKILL.parent)))[1:]
     made = box(new_args)
     readme = "docs/boxes/recon/recon/readme.md"
     if made.returncode != 0 or f"git add docs/boxes/recon/readme.md {readme}" not in made.stdout:
-        return bad(f"{label}: `box new worklog recon` makes the box and prints its commit lines",
+        return bad(f"{label}: `box new <skill dir>/recon-box recon` makes the box and prints its commit lines",
                    f"rc={made.returncode} stdout={made.stdout[:200]!r} stderr={made.stderr[:200]!r}")
-    want_exit = new_args[new_args.index("--exit-when") + 1]
-    if want_exit not in (repo / readme).read_text():
-        return bad(f"{label}: --exit-when text reaches the readme", f"{want_exit!r} not in {readme}")
-    ok(f"{label}: `box new worklog recon` makes the box, prints its commit lines, keeps --exit-when")
-    printed = ["docs/boxes/recon/readme.md", readme, ".gitignore"]
+    ok(f"{label}: `box new <skill dir>/recon-box recon` makes the box from the template and prints its commit lines")
+    printed = ["docs/boxes/recon/readme.md", readme, "docs/boxes/recon/recon/scripts", ".gitignore"]
     subprocess.run(["git", "-C", str(repo), "add", "--", *printed], check=True)
     subprocess.run(["git", "-C", str(repo), "commit", "-qm", "box", "--", *printed], check=True)
 
@@ -295,22 +291,30 @@ def case_recon_box(binary: str, env: dict, sandbox: Path) -> None:
                            f"harness cannot detect a rejected add: rc={refused.returncode} out={(refused.stdout + refused.stderr)[:160]!r}")
             ok(f"{label}: control (--kind bogus) is refused with exit 2")
         done = box(args, body)
-        key = done.stdout.strip().splitlines()[-1] if done.stdout.strip() else ""
+        # `add` prints the key first; a `related:` advisory may follow it.
+        key = next((l for l in done.stdout.splitlines() if KEY_RE.match(l.strip())), "")
         if done.returncode != 0 or not KEY_RE.match(key):
             bad(f"{where} is accepted and prints an entry key", f"rc={done.returncode} stdout={done.stdout[:120]!r} stderr={done.stderr[:160]!r}")
             continue
         entry = repo / "docs/boxes/recon/recon" / f"{key}.md"
         kind = args[args.index("--kind") + 1]
-        if entry.is_file() and f"entry_kind: {kind}" in entry.read_text() and "**What happened:**" in entry.read_text():
+        field = "**Rule:**" if kind == "lesson" else "**What happened:**"
+        if entry.is_file() and f"entry_kind: {kind}" in entry.read_text() and field in entry.read_text():
             ok(f"{where} ({kind}) is accepted; the entry carries its kind and the fields")
             keys.append(key)
         else:
-            bad(f"{where} writes the entry", f"{entry} missing, wrong kind or no `**What happened:**`")
+            bad(f"{where} writes the entry", f"{entry} missing, wrong kind or no `{field}`")
     dirty = subprocess.run(["git", "-C", str(repo), "status", "--porcelain", "--", "docs/boxes/recon/recon"],
                            capture_output=True, text=True).stdout.strip()
     ok(f"{label}: `add` committed every entry itself") if not dirty else bad(f"{label}: `add` commits the entry", dirty[:200])
     if len(keys) < 3:
         return
+
+    lessons = box(["box", "recon", "lessons"])
+    if lessons.returncode == 0 and "<the seam or the trigger>" in lessons.stdout and "<what the scout does or never does>" in lessons.stdout:
+        ok(f"{label}: `box recon lessons` prints the open lesson as `<Applies when>: <Rule>`")
+    else:
+        bad(f"{label}: `box recon lessons` prints the lesson the skill files", f"rc={lessons.returncode} out={lessons.stdout[:200]!r} err={lessons.stderr[:160]!r}")
 
     close_form = re.search(r"`(codescout box recon close <entry> done\|dropped --text reason -)`", skill_text)
     promote_form = re.search(r"`codescout box recon promote <entry> --to <box>` / `(--to-file <path>)`", skill_text)
