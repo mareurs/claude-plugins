@@ -9,6 +9,14 @@ Dates are release dates. Versions follow [Semantic Versioning](https://semver.or
 
 Companion plugin for the [codescout](https://github.com/mareurs/codescout) MCP server.
 
+### [Unreleased]
+
+- **Claude Code tool hooks run in a mod on `tool.call`** (`hooks/register.ts`): no process per tool call in Claude Code.
+- **Codex** reads `.codex-plugin/plugin.json` and `hooks/codex-hooks.json`: every Codex user approves the 20 companion hooks again once.
+- **`codescout-redirect` is part of the companion's mod.** Uninstall the `codescout-redirect` plugin (if installed) after updating.
+- **GitHub Copilot** is no longer supported for the companion's tool hooks.
+- **A Claude Code session whose mod did not load** has the guards off, and the session says so.
+
 ### [1.8.0] — 2026-03-05
 
 - **Rename:** `codescout-routing` → `codescout-companion` — better reflects what the plugin does

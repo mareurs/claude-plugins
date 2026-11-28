@@ -3,7 +3,7 @@
 ## Entry Points
 
 ### root (codescout-companion)
-- `codescout-companion/hooks/hooks.json` — event → script mapping (authoritative wiring; start here for any hook question)
+- `codescout-companion/hooks/register.ts` — the Claude Code mod: runs the tool hooks on `tool.call` over the cores in `hooks/core/`; `hooks/codex-hooks.json` — the Codex command hooks; `hooks/hooks.json` — `modules` plus the other command hooks of Claude Code (start here for any hook question)
 - `codescout-companion/hooks/lib.mjs` — `detectFor()`, the detection entry point that the hooks needing codescout detection call (`pre-tool-guard.mjs` calls `detect.mjs` directly)
 - `codescout-companion/hooks/session-start.mjs` — SessionStart orchestrator (injection budget, drift warnings, auto-reindex)
 - `codescout-companion/hooks/pre-tool-guard.mjs` — PreToolUse hard-blocker for native Read/Grep/Glob/Edit/Bash on source
@@ -36,7 +36,7 @@ Avoid: "task" (dispatch tool is `Agent`, not `Task`), "sdd-misc-plugins" as a re
 
 ## Navigation Strategy
 
-1. Hook behavior question → `symbols(path="codescout-companion/hooks/hooks.json")` for event binding → `symbols(path=<script>)` for that hook's structure
+1. Hook behavior question → `symbols(path="codescout-companion/hooks/register.ts")` for the Claude Code tool hooks (the mod), `codescout-companion/hooks/codex-hooks.json` and `hooks/hooks.json` for command hooks → `symbols(path=<script>)` for that hook's structure
 2. Trace a hook's logic → `semantic_search(query, project_id="root")` → `symbols(name=<fn>, include_body=true)`
 3. Blast-radius before editing a shared function → `call_graph(symbol, path, direction="callers")`
 4. Trace data/control flow through a function → `call_graph(symbol, path, direction="callees")`

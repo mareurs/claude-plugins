@@ -121,15 +121,22 @@ Create `.claude/codescout-companion.json` (or `codescout-routing.json`) in your 
 
 ## Hooks
 
-**This table is a selection, not an inventory — 9 of the 20 registrations in
-`hooks/hooks.json`.** Derive the real figure rather than trusting this sentence:
+**This table is a selection, not an inventory.** Three files wire the hooks:
+
+- `hooks/codex-hooks.json` holds the 20 command hooks Codex runs (`.codex-plugin/plugin.json` points at it).
+- `hooks/register.ts` is the Claude Code mod: it runs the tool hooks (`PreToolUse` and `PostToolUse` rows) on `tool.call`, with no process per call.
+- `hooks/hooks.json` is what Claude Code reads: `modules` (the mod) plus the command hooks of the other events and wake-on-job-end.
+
+Derive the real figures rather than trusting this sentence:
 
 ```bash
-jq '[.hooks[][].hooks[]] | length' codescout-companion/hooks/hooks.json
+jq '[.hooks[][].hooks[]] | length' codescout-companion/hooks/codex-hooks.json   # Codex command hooks
+jq '[.hooks[][].hooks[]] | length, .modules' codescout-companion/hooks/hooks.json   # Claude Code command hooks, mod
 ```
 
-`hooks.json` is the only authority on what is wired. A hook absent from the rows
-below is not thereby inactive.
+A hook absent from the rows below is not thereby inactive. Rows that say a hook
+"runs inside `pre-edit-guards.mjs`" or `cs-post-tool.mjs` describe Codex; in Claude
+Code the same checks run in the mod.
 
 | Event | Hook | Purpose |
 |---|---|---|
