@@ -7,6 +7,7 @@ entry_kinds:
 - friction
 - win
 - residual
+- lesson
 exit_when: the repository stops using reconnaissance
 hot_cap: 12
 initial_status: open
@@ -29,6 +30,7 @@ The log of one work stream. It ends: when every entry is terminal, the stream is
 - `friction`: something that cost a failed call, a retry or a wrong turn. Say what happened and what you did.
 - `win`: a way of working that prevented a worse outcome. Say what would have happened without it.
 - `residual`: work that this stream leaves undone.
+- `lesson`: one rule that the next scout must follow, written after a friction or a win. The scout reads every open lesson before it scouts (`codescout box recon lessons`). The body holds `**Rule:**`, `**Applies when:**` and `**Because:** [[key]]`. A lesson ends `promoted` (the rule moved into a skill or file, with a `**Promoted to:**` line) or `dropped` (wrong, or the cause is gone). `codescout box recon check` reports a lesson that lacks one of the three lines.
 
 ## How an entry ends
 
