@@ -42,6 +42,11 @@ status_since: 2026-11-25
 - With Codescout 0.15.0 and an isolated catalog, the installed recipe created a box and added an audit from a linked worktree with `--project <main>`. The audit was committed in the fixture's main checkout. Closing it as `held` recorded the outcome under `## Closed`, and the state persisted in Git.
 - Codescout moved its audits to `docs/boxes/quality/prompt-hamsa/` and the protocol to `docs/research/2026-11-25-prompt-hamsa-protocol.md` in `b69998317`. Both references here point to the migrated protocol after `1c86aa0`.
 
+**Local verification, 2026-11-28:**
+- Fresh `claude plugin list --json` calls reported Buddy 0.12.7 enabled in all five configured Claude Code profiles. All four checked-in `prompt-hamsa` files matched each profile's versioned cache byte for byte.
+- In an isolated Git repository using the installed 0.12.7 box template, the recipe created the box, auto-committed an audit with `box add`, and persisted a `held` outcome with `box close` and a commit.
+- The recent audit commits examined in the Codescout box carry Codex session trailers. A cold Claude Code skill invocation that files an ordinary audit remains to be observed.
+
 **Open, in this order:**
 1. The operator pushes and cold-starts the four profiles.
 2. Close this entry as `fixed` after one ordinary audit is filed through the box by a restarted session using the installed recipe without conversational help.
