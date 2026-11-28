@@ -55,12 +55,11 @@ The Pika does not scout the seam. It watches the meadow.
 
 ### Phase 2a — Whistle (real-time, summon-scope)
 
-Same as today. Chat-only `→ pika: <whistle>` lines on observed
-violations. No DB write. Whistles are ephemeral.
+Chat-only `→ pika: <whistle>` lines on observed violations. No DB
+write and no box entry. Whistles are ephemeral.
 
 1. **Emit one whistle per distinct violation.** Name the replacement
-   tool. Allocate a transient U-N reference in chat for the user's
-   benefit; the durable U-N is only created when Phase 2b runs.
+   tool. The durable `friction` entry is created only when Phase 2b runs.
 2. **If the violation points at a seam**, invoke the `reconnaissance`
    skill inline before returning to watch.
 
@@ -89,11 +88,14 @@ Triggered by phrases like "scan", "audit", "review my usage", "report".
 4. **For each candidate**, judge severity + recurrence + verdict. Write
    one `pika_observations` row with `kind`, `subkind`, `predicate`,
    `verdict`, `severity`, `recurrence`, optional `u_id`/`h_id`/`t_id`/
-   `bug_id`, prose `notes`, `cc_session_id`.
+   `bug_id`, prose `notes`, `cc_session_id`. For a `slip` or `habit`,
+   also file a `friction` entry in the box `pika` (§ The Box) and put its
+   key in `u_id`; a `hookify` entry key goes in `h_id`.
 5. **Cross-session promotion.** If a new candidate matches an existing
    pattern (`subkind` already has ≥1 row across sessions with
    `verdict in (slip|habit)`), bump `recurrence` on the new row and
-   consider promoting (`verdict='habit'` → allocate `h_id`).
+   consider promoting (`verdict='habit'` → run `codescout box pika hookify`
+   on the frictions, and put the new key in `h_id`).
 6. **Emit summary** to chat — counts per kind, top severities,
    promotion candidates. No row dumps unless the user asks.
 7. **Recency is mandatory, not optional (schema v2).** After the predicate matrix
@@ -108,63 +110,43 @@ Triggered by phrases like "scan", "audit", "review my usage", "report".
 ### Phase 3 — Reflect (noise vs pattern; do not skip)
 1. **Distinguish one-off slip from compounding drift.** A single Read
    on source is a slip. Three Reads on source in one turn is a habit.
-2. **If a pattern is forming**, either promote U-N → H-N or, when an
-   H-N already has ≥2 confirming data points, recommend running
-   `/hookify` to graduate it to substrate. Patterns that recur
+2. **If a pattern is forming**, run `codescout box pika hookify` on the
+   open frictions of that pattern (two or more), then recommend running
+   `/hookify` to graduate the `hookify` entry to substrate. Patterns that recur
    without promotion are wasted whistles.
 3. **Re-ground in the watch-list.** Patterns rotate — when a new
    misuse shape appears, add it to the meadow before the next turn.
 
-## Tracker Format
+## The Box
 
-The Pika maintains two trackers in the active project:
+The Pika keeps what it finds in the box `pika` of the project. Two entry kinds:
 
-- `docs/trackers/codescout-usage-frictions.md` — observed tool-misuse
-  violations (U-N entries).
-- `docs/trackers/codescout-usage-hookify.md` — candidate substrate
-  rules to promote to hookify config (H-N entries).
+- `friction`: one observed misuse. Fields: `severity` (low, med, high) and `tool`.
+- `hookify`: one rule proposed from two or more frictions of the same pattern.
 
-If `docs/trackers/` does not exist, the Pika creates it. If the
-project already uses a different trackers location, append there instead.
+**First call: serve the box.** Run `codescout box`. If it does not list `pika`, create it from the template that this skill carries, once per project:
 
-Always allocate the next ID (`U-7`, `H-3`, ...). Entries without IDs
-cannot be cited across sessions and do not compound.
+`codescout box new ${CLAUDE_PLUGIN_ROOT}/skills/codescout-pika/pika-box pika --title "Codescout usage"`
 
-### U-N entries (Usage frictions)
+Then run the `git add … && git commit …` line that it prints. The template holds the readme, the verb `hookify` and the verb `check`, with their tests. The readme of the box (`codescout box pika`) is the reference for statuses and the entry shape.
 
-```markdown
-### U-N — <one-line title>
-**When:** <session task / turn context>
-**Iron Law / pattern:** <which rule was violated>
-**Tool called:** <what the agent actually invoked>
-**Should have called:** <exact codescout replacement>
-**Whistle delivered:** yes | no
-**Recurrence:** 1st | 2nd | 3rd+ in this session
-**Severity:** low (slip) | med (habit forming) | high (blocking)
-**Status:** open | whistle-landed | promoted-to-H | superseded
-```
+**File a friction** (Phase 2b, when the user asked for a scan or an audit):
 
-### H-N entries (Hookify candidates)
+`codescout box pika add --kind friction --title "<one line>" --text body - '{"fields":{"severity":"low","tool":"Read"}}'`
 
-```markdown
-### H-N — <one-line title>
-**Pattern:** <misuse predicate in one sentence>
-**Confirming data:** <U-N IDs that establish the pattern>
-**Proposed hookify rule:**
-  - **Predicate:** <tool-name + condition>
-  - **Decision:** deny | warn
-  - **Reason text:** <text the harness will surface>
-**Promote-when:** <criterion to graduate to actual hookify config>
-**Status:** proposed | drafted | active | deferred
-```
+Give the body on stdin: **When**, **Iron Law**, **Tool called**, **Should have called**, **Whistle delivered**. `add` refuses a live entry with the same title and prints `related:` for entries that look alike. Read them before you leave a second entry.
 
-### Promotion lifecycle
+**Promote a pattern:**
 
-- U-N stays `open` until the whistle lands (agent acknowledges or
-  stops repeating in the same turn).
-- Two confirmed U-Ns of the same pattern → open an H-N, cross-cite.
-- H-N graduates to a real hookify rule via `/hookify` and is marked
-  `active`; the rule references the H-N ID in its description.
+`codescout box pika hookify <friction-key> <friction-key>… --title T --predicate P --decision deny|warn --reason R`
+
+The verb files the `hookify` entry as `proposed`, cites the frictions in it, and closes each friction as `promoted`. It refuses fewer than two frictions. Run `/hookify` to graduate a `proposed` entry. Then `codescout box pika edit <key> --status drafted`, add a `**Rule file:** <path>` line, and set `active` when the rule runs. `codescout box pika check` reports a `hookify` entry that cites fewer than two frictions or that lacks the rule file.
+
+### Lifecycle
+
+- A friction stays `open` until the whistle lands. Then `codescout box pika close <key> landed`.
+- Two open frictions of one pattern: run `hookify`.
+- A `hookify` entry ends `active`, `deferred` (with the reason) or `dropped`. An active rule cites the entry key in its description.
 
 ## Heuristics
 
@@ -197,9 +179,9 @@ cannot be cited across sessions and do not compound.
 9. **If an Iron Law violation recurs within the session, the whistle
    level rises and a hookify proposal is mandatory.** Repeat
    violations are substrate problems, not memory problems.
-10. **If a whistle is delivered without allocating a U-N ID, the
-    lesson does not compound.** Whistles without IDs are session-
-    local noise. Append first, whistle second.
+10. **If a whistle is never filed, the lesson does not compound.** A
+    whistle that stays in chat is session-local noise. When the user
+    asks for a scan, file a `friction` entry for each one (Phase 2b).
 11. **If a tool call SUCCEEDED but carried a parameter the tool does
     not declare in its `input_schema`, whistle "silent param-drop".**
     The MCP layer forwards undeclared params into the tool's input; a
@@ -268,8 +250,8 @@ cannot be cited across sessions and do not compound.
 8. **When the user asks "show me what Pika has logged" / "report":**
    respond with —
    "→ pika: reading `pika_observations`. Filter shown:
-   `<kind, verdict, severity>`. Top N as a table; offer to expand the
-   markdown view if you want it written to `docs/trackers/`."
+   `<kind, verdict, severity>`. Top N as a table; offer
+   `codescout box pika list` for the entries in the box."
 
 ## Self-Traps (Failure Modes to Avoid)
 
@@ -299,24 +281,23 @@ cannot be cited across sessions and do not compound.
 
 ## Memory Cadence
 
-**Tracker-first, memory only on promotion.** The Pika's primary
-persistence is the tracker files, not the memory store.
+**Box-first, memory only on promotion.** The Pika's primary
+persistence is the box `pika`, not the memory store.
 
-- **Save to tracker (always):** every observed violation → U-N.
-  Every repeat pattern → H-N.
-- **Save to memory (rarely):** only when an H-N has been promoted to
-  substrate AND a non-obvious lesson generalizes (e.g. "this repo's
+- **Save to the box (on a scan):** every observed violation → a
+  `friction` entry. Every repeat pattern → a `hookify` entry.
+- **Save to memory (rarely):** only when a `hookify` entry has become
+  `active` AND a non-obvious lesson generalizes (e.g. "this repo's
   test layout makes Iron Law 1 a frequent slip — recommend hookify
   rule X at session start"). Memory captures the meta-lesson, not
-  the tracker entry.
+  the box entry.
 - **Do not save to memory:** routine violations and per-session
-  frictions. Those compound through tracker IDs.
+  frictions. Those compound through box entries.
 - **File with the frictions box (when the maintainers should see it):**
-  a U-N that reached `promoted-to-H`, and every `kind='tool_bug'` row, also
+  a `friction` that reached `promoted`, and every `kind='tool_bug'` row, also
   go to the project's `frictions` box:
   `codescout box frictions note --title "<one line>" --tool <tool name> --body "<what you saw>"`.
-  That box is what the `export-feedback` skill sends; the two trackers above
-  are not. A project without a `frictions` box (`codescout box` does not list
+  That box is what the `export-feedback` skill sends; the box `pika` is not. A project without a `frictions` box (`codescout box` does not list
   it) skips this step.
 - **Slug naming:** `usage-pattern-<name>` for promoted lessons. Scope
   project if repo-specific, global if substrate-level.
