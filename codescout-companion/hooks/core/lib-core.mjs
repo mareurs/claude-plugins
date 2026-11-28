@@ -177,6 +177,17 @@ export async function ownAncestry(io) {
   return seen;
 }
 
+/**
+ * Is this hook run by a Codex session? The nearest agent host above us decides: ownAncestry stops
+ * at the first Claude Code or Codex process. False when no host is found (a bare shell, a test, a
+ * mod without a pid), which keeps the Claude Code wording. Same rule as lib.mjs isCodexHost.
+ * @returns {Promise<boolean>}
+ */
+export async function isCodexHost(io) {
+  const host = [...(await ownAncestry(io))].pop();
+  return host !== undefined && (await isCodexProcess(host, io));
+}
+
 /** Stage beside the target and rename when the port can; otherwise one direct write. */
 async function writeAtomic(f, text, io) {
   if (!io.rename) {

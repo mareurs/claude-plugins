@@ -3,6 +3,9 @@
 // them (tests/test-core-purity.sh asserts it).
 import { join, dirname } from './core/io.mjs';
 
+// Paths claimed by `create` in this process (see there). Module level: every modIo shares it.
+const claimed = new Set();
+
 /**
  * @param {any} $ the mod's interface
  * @returns {Promise<object>} an Io, see core/io.mjs
@@ -65,6 +68,15 @@ export async function modIo($) {
   return {
     read,
     async write(p, t) { await $.fs.write(p, t); },
+    // Exclusive create. Parallel tool calls of a session run in this one process, so the claim in
+    // `claimed` (made before any await) is atomic; the file check covers an earlier process.
+    async create(p, t) {
+      if (claimed.has(p)) return false;
+      claimed.add(p);
+      if (await exists(p)) return false;
+      await $.fs.write(p, t);
+      return true;
+    },
     exists,
     stat,
     async realpath(p) {

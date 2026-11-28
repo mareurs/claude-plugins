@@ -1,0 +1,861 @@
+// The PreToolUse routing guard and the two Bash guards merged into it, over the io port.
+// Port of pre-tool-guard.mjs, git-worktree-guard.mjs and door-shell-guard.mjs (their entry files
+// stay thin). Blocks native Bash/Grep/Glob/Read/Edit/Write in favour of codescout tools through a
+// deny reason. Exemptions: binary images/PDF, skill payloads, harness tool-results, and CC config
+// dirs (read-side only). No `node:` import here: the core runs in a Node command hook and in a
+// Claude Code mod.
+import { join } from './io.mjs';
+import { breakerFile, normalizedToolName, inputPath, isCodexHost, gitLayout } from './lib-core.mjs';
+import { SOURCE_EXT_PATTERN } from './source-ext.mjs';
+import { norm, exemptReason, isSandboxEscalation } from './guard-rules.mjs';
+
+const SOURCE_RE = new RegExp(SOURCE_EXT_PATTERN, 'i');
+
+// ---------------------------------------------------------------------------------------------
+// Bash guard 1: worktree-ambiguous git mutations
+// ---------------------------------------------------------------------------------------------
+// PreToolUse hook — deny worktree-ambiguous git mutations from Bash.
+// Port of git-worktree-guard.sh. Each Bash call spawns a fresh shell from CC's
+// frozen PWD; a bare destructive git verb lands on whatever branch PWD points
+// at, not the worktree the agent thinks they're in. Fires only when the repo
+// has ≥2 worktrees (single-worktree carve-out).
+//
+// Detection is per-COMMAND, not per-string. The four original regexes ran over
+// the whole command as one flat blob, which failed in both directions from one
+// root: a heredoc body containing `git commit` was blocked (its content is data,
+// not syntax), and — worse — any substring matching the `git -C <path> <verb>`
+// escape exited the hook 0 for the ENTIRE call, so a bare `git commit` alongside
+// it ran unguarded. A mere mention inside an `echo` string was enough to disarm
+// the guard. See docs/issues/archive/2026-09-01-worktree-guard-scans-the-whole-command-
+// so-a-heredoc-blocks-and-a-mention-disarms.md
+
+// `git -C <cwd> <args...>` through the port: trimmed stdout, or null on error / non-zero exit.
+async function git(io, cwd, args) {
+  try {
+    const r = await io.run(['git', '-C', cwd, ...args]);
+    return r && r.exitCode === 0 ? r.stdout.trim() : null;
+  } catch {
+    return null;
+  }
+}
+// Heredoc bodies are data by definition — drop them before any command test.
+// `<<-` permits a tab-indented terminator, so the terminator match is trimmed.
+// `<<<` (herestring) is deliberately not matched: `[A-Za-z_]` cannot match `<`.
+function stripHeredocs(s) {
+  const out = [];
+  let term = null;
+  for (const line of s.split('\n')) {
+    if (term !== null) {
+      if (line.trim() === term) term = null; // terminator line, also dropped
+      continue;
+    }
+    out.push(line);
+    const m = line.match(/<<-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1/);
+    if (m) term = m[2];
+  }
+  return out.join('\n');
+}
+
+// Quoted spans are DATA, not syntax — the same claim stripHeredocs makes about
+// heredoc bodies, and the half it left uncovered. Each COMPLETE '...' or "..."
+// span collapses to one inert token, so a `|` inside a regex alternation cannot
+// split the command and a verb inside a pattern cannot be read as one.
+//
+// A TOKEN rather than a deletion, and that is load-bearing: `git -C "<path>"
+// commit` and `cd "<path>"` both need the path to survive as a single `\S+`
+// word, or EXPLICIT_C and CD_TO_PATH stop matching and the escapes break.
+//
+// An UNTERMINATED quote is left as ordinary text rather than blanking to
+// end-of-string. Blanking would hide a real mutation sitting after a stray
+// delimiter, and that is the one direction this guard must never fail in.
+function stripQuoted(s) {
+  let out = '';
+  for (let i = 0; i < s.length; ) {
+    const q = s[i];
+    if (q === "'" || q === '"') {
+      let j = i + 1;
+      while (j < s.length && s[j] !== q) j += (q === '"' && s[j] === '\\') ? 2 : 1;
+      if (j < s.length) { out += 'Q'; i = j + 1; continue; }
+    }
+    out += s[i];
+    i += 1;
+  }
+  return out;
+}
+
+// Split on shell command separators, keeping the separator that PRECEDED each
+// segment. Splitting is naive about every construct EXCEPT quotes and heredocs,
+// which are stripped first. The original rationale for being naive about quotes
+// too — "a mis-split only ever produces SMALLER segments … it fails toward
+// blocking, never toward allowing" — was true as written and still wrong: it
+// prices a false refusal at zero, and the mis-split does not merely narrow a
+// segment, it MANUFACTURES the end-of-segment boundary TRIGGER requires. See
+// docs/issues/2026-09-16-worktree-guard-reads-a-quoted-regex-alternation-as-a-bare-git-verb.md
+function segments(s) {
+  const parts = [];
+  const re = /(\|\||&&|;|\||\n)/;
+  let rest = s;
+  let sep = '';
+  for (;;) {
+    const m = rest.match(re);
+    if (!m) { parts.push({ sep, text: rest }); return parts; }
+    parts.push({ sep, text: rest.slice(0, m.index) });
+    sep = m[1];
+    rest = rest.slice(m.index + m[1].length);
+  }
+}
+
+// Destructive git verbs (bare `git checkout <ref>` is read-mostly, skipped).
+// Boundary is whitespace-or-end, not \b: a hyphen is a non-word character, so
+// \b let `merge-base`/`commit-tree`-style read-only plumbing match a bare verb
+// stem and be refused as a destructive mutation.
+const TRIGGER = /git\s+(commit|push|reset\s+--hard|rebase|merge|checkout\s+-b)(\s|$)/;
+// Allow: explicit `git -C <path> <verb>` — in THIS segment only.
+const EXPLICIT_C = /git\s+-C\s+\S+\s+(commit|push|reset|rebase|merge|checkout)\b/;
+// Allow: a segment that is exactly `cd <path>`. Quote-naive like the original
+// (`cd "/path with space"` is not recognised) — parity, not an improvement.
+const CD_TO_PATH = /^\s*cd\s+\S+\s*$/;
+
+// The refusal text. Kept at column 0 so the template adds no indentation to the message.
+function worktreeRefusal({ cmd, violating, cwd, wtCount, wtList }) {
+  return `⛔ Worktree-ambiguous git mutation. BLOCKED.
+
+Command : ${cmd}
+Offender: ${violating}
+CC PWD  : ${cwd}
+Worktrees (${wtCount}):
+${wtList}
+
+Each Bash call starts a fresh shell from CC's PWD — a prior 'cd' does NOT
+carry over. Bare 'git commit/push/reset/rebase/merge/checkout -b' lands on
+whatever branch CC's PWD points at, not the worktree you think you're in.
+
+This regressed real work (MRV-poc 2026-05-18, commit landed on 'dev'
+instead of the worktree branch).
+
+Fix one of:
+  • Use explicit path:      git -C /full/worktree/path commit ...
+  • Chain cd in same call:  cd /full/worktree/path && git commit ...
+
+Only the offending command is judged — a heredoc body or a quoted mention of
+the escape neither blocks nor disarms this guard.
+
+The carve-out skips single-worktree repos — this only fires when ambiguity
+actually exists.`;
+}
+
+// A `cd` persists for the remainder of the shell invocation, so it exempts every
+// LATER segment — that keeps the documented `cd /p && git commit && git push`
+// workaround working, which a strict adjacency rule would have broken. It does
+// NOT exempt earlier ones: `git commit && cd /p` really did run the commit in the
+// ambiguous cwd.
+// The decision as a function, so the pre-tool core can run it. Returns the deny reason, or null to allow.
+export async function worktreeDenyReason(input, io) {
+  if (!input || (input.tool_name || '') !== 'Bash') return null;
+  const cmd = (input.tool_input && input.tool_input.command) || '';
+  const cwd = input.cwd || '';
+  if (!cmd || !cwd) return null;
+
+  let violating = null;
+  let cdApplied = false;
+  for (const seg of segments(stripQuoted(stripHeredocs(cmd)))) {
+    if (CD_TO_PATH.test(seg.text)) { cdApplied = true; continue; }
+    if (!TRIGGER.test(seg.text)) continue;
+    if (EXPLICIT_C.test(seg.text)) continue;
+    if (cdApplied) continue;
+    violating = seg.text.trim();
+    break;
+  }
+  if (!violating) return null;
+
+  // Skip if cwd is not inside a git repo.
+  // (`gitLayout` reads .git in place of `git rev-parse --is-inside-work-tree`.)
+  if ((await gitLayout(await io.realpath(cwd), io)) === null) return null;
+
+  // Single-worktree carve-out: count `worktree <path>` porcelain lines.
+  const porcelain = (await git(io, cwd, ['worktree', 'list', '--porcelain'])) || '';
+  const wtCount = (porcelain.match(/^worktree /gm) || []).length;
+  if (wtCount < 2) return null;
+
+  const wtList = (await git(io, cwd, ['worktree', 'list'])) || '';
+  return worktreeRefusal({ cmd, violating, cwd, wtCount, wtList });
+}
+
+
+
+// ---------------------------------------------------------------------------------------------
+// Bash guard 2: the door-shell hazard
+// ---------------------------------------------------------------------------------------------
+
+// PreToolUse hook — refuse a `codescout call` / `codescout box` / `codescout doc create|update`
+// Bash command whose text the shell would expand before codescout reads it. The native-Bash
+// twin of the gate in codescout's run_command (`door_shell_hazard`, src/util/path_security.rs;
+// step 2.6b in src/tools/run_command/inner.rs): same detection, same error and hint text.
+//
+// The door verbs take a markdown body, and markdown carries backticks and `$`. In an
+// unquoted heredoc (`<<EOF`), a double-quoted JSON argument or a double-quoted `--body` the
+// shell runs the backticks and expands the `$` before codescout reads a byte, with no report.
+//
+// Checked, only when the command (heredoc bodies stripped) runs `codescout call`,
+// `codescout box`, `codescout doc create` or `codescout doc update` at an unquoted position,
+// with or without a path prefix:
+//   - an unquoted `<<` / `<<-` whose delimiter is bare;
+//   - for call and box only: a double-quoted word that starts with `{` and holds an unescaped
+//     backtick or `$`;
+//   - for doc create|update only: a double-quoted word that directly follows `--body`
+//     (`--body "…"` or `--body="…"`, the flag a whole word) and holds an unescaped backtick
+//     or `$`.
+// Not checked: any other argument (`--project "$PWD"`, `--title "$X"` may expand on purpose),
+// `codescout doc get|find|…`, and anything inside single quotes. `<<'EOF'`, `<<"EOF"` and
+// `<<\EOF` are safe; `<<<` takes no body; `--body -` and `--body '…'` are safe.
+//
+// The detection is a port, line for line, of the Rust: the two repositories cannot share a
+// The one heredoc opener pattern: group 1 and 2 are a quoted delimiter, group 3 a bare one.
+const HEREDOC_OPEN = /<<-?\s*(?:'([A-Za-z_][A-Za-z0-9_]*)'|"([A-Za-z_][A-Za-z0-9_]*)"|([A-Za-z_][A-Za-z0-9_]*))/;
+// The same pattern, anchored at `lastIndex`, for the quote-aware scan.
+const HEREDOC_OPEN_AT = new RegExp(HEREDOC_OPEN.source, 'y');
+
+// Group 1 is the `codescout` word: an invocation counts only where that word sits unquoted.
+// Group 2 is set for `doc create|update`, unset for call and box. The `d` flag gives the
+// word's index.
+const DOOR_INVOCATION = /(?:^|[\s;&|(])((?:\S*\/)?codescout)\s+(?:call|box|(doc\s+(?:create|update)))\b/dg;
+
+// Whether index `pos` of `s` sits inside a quoted span, by the quote rules of the scan below:
+// single quotes take every character literally, double quotes open and close outside single
+// quotes, and a backslash outside single quotes escapes the next character.
+function isQuotedAt(s, pos) {
+  let inSingle = false;
+  let inDouble = false;
+  let i = 0;
+  while (i < pos && i < s.length) {
+    const c = String.fromCodePoint(s.codePointAt(i));
+    i += c.length;
+    if (c === '\\' && !inSingle) {
+      if (i < s.length) i += String.fromCodePoint(s.codePointAt(i)).length;
+    } else if (c === "'" && !inDouble) {
+      inSingle = !inSingle;
+    } else if (c === '"' && !inSingle) {
+      inDouble = !inDouble;
+    }
+  }
+  return inSingle || inDouble;
+}
+
+// The door invocations in `s` that have the `codescout` word unquoted:
+// `{ callOrBox, docVerb }` (`call` / `box`, and `doc create|update`).
+function doorInvocationsIn(s) {
+  const found = { callOrBox: false, docVerb: false };
+  for (const m of s.matchAll(DOOR_INVOCATION)) {
+    if (isQuotedAt(s, m.indices[1][0])) continue;
+    if (m[2] !== undefined) found.docVerb = true;
+    else found.callOrBox = true;
+  }
+  return found;
+}
+
+// Whether `s.slice(0, quote)` ends in `--body ` or `--body=` (the flag a whole word), so the
+// double quote at `quote` opens the body word.
+function quoteFollowsBodyFlag(s, quote) {
+  const before = s.slice(0, quote);
+  let flag;
+  if (before.endsWith('=')) {
+    flag = before.slice(0, -1);
+  } else {
+    const trimmed = before.trimEnd();
+    if (trimmed.length === before.length) return false;
+    flag = trimmed;
+  }
+  if (!flag.endsWith('--body')) return false;
+  const head = flag.slice(0, -'--body'.length);
+  return head === '' || /\s/u.test(Array.from(head).pop());
+}
+
+// Drop each heredoc's body and terminator line; keep the opener line. `<<<` (here-string)
+// takes no body and opens nothing.
+function stripHeredocBodies(command) {
+  if (!command.includes('<<')) return command;
+  let out = '';
+  let awaiting = null;
+  for (const line of command.split('\n')) {
+    if (awaiting !== null) {
+      // A terminator is the delimiter alone on its line; `<<-` allows leading tabs.
+      if (line.trim() === awaiting) awaiting = null;
+      continue;
+    }
+    out += `${line}\n`;
+    if (!line.includes('<<<')) {
+      const c = HEREDOC_OPEN.exec(line);
+      if (c) awaiting = c[1] ?? c[2] ?? c[3] ?? null;
+    }
+  }
+  return out;
+}
+
+const firstChars = (s, n) => Array.from(s).slice(0, n).join('');
+
+// `{ kind: 'heredoc', delimiter, invoked }`, `{ kind: 'json', excerpt, invoked }`,
+// `{ kind: 'body', excerpt, invoked }`, or null. `invoked` is what the command runs, so the
+// refusal can name the example that fits.
+function doorShellHazard(command) {
+  const s = stripHeredocBodies(command);
+  const invoked = doorInvocationsIn(s);
+  if (!invoked.callOrBox && !invoked.docVerb) return null;
+
+  let inSingle = false;
+  let inDouble = false;
+  // Start index while inside a double-quoted word that starts with `{` (call / box only).
+  let jsonWord = null;
+  // Start index while inside a double-quoted word that follows `--body` (doc verbs only).
+  let bodyWord = null;
+  let i = 0;
+  while (i < s.length) {
+    const cp = s.codePointAt(i);
+    const c = String.fromCodePoint(cp);
+    const step = c.length;
+    if (c === '\\' && !inSingle) {
+      // Inside single quotes a backslash is literal; everywhere else it escapes the next character.
+      i += step;
+      if (i < s.length) i += String.fromCodePoint(s.codePointAt(i)).length;
+      continue;
+    }
+    if (c === "'" && !inDouble) {
+      inSingle = !inSingle;
+    } else if (c === '"' && !inSingle) {
+      inDouble = !inDouble;
+      jsonWord = inDouble && invoked.callOrBox && s[i + step] === '{' ? i + step : null;
+      bodyWord = inDouble && invoked.docVerb && quoteFollowsBodyFlag(s, i) ? i + step : null;
+    } else if (c === '<' && !inSingle && !inDouble && s.startsWith('<<', i)) {
+      if (s.startsWith('<<<', i)) {
+        i += 3;
+        continue;
+      }
+      HEREDOC_OPEN_AT.lastIndex = i;
+      const cap = HEREDOC_OPEN_AT.exec(s);
+      if (cap) {
+        if (cap[3] !== undefined) return { kind: 'heredoc', delimiter: cap[3], invoked };
+        // A quoted delimiter: skip the opener whole so its quotes do not toggle the quote state.
+        i += cap[0].length;
+        continue;
+      }
+      i += 2;
+      continue;
+    } else if ((c === '`' || c === '$') && inDouble) {
+      // The body word is the more specific diagnosis: it wins over the JSON wording.
+      if (bodyWord !== null) {
+        return { kind: 'body', excerpt: firstChars(s.slice(bodyWord).split('"')[0], 40), invoked };
+      }
+      if (jsonWord !== null) {
+        return { kind: 'json', excerpt: firstChars(s.slice(jsonWord), 40), invoked };
+      }
+    }
+    i += step;
+  }
+  return null;
+}
+
+// Error and hint text: the run_command step 2.6b text, except the last sentence, which names
+// run_command's acknowledge_risk (a hard deny here cannot be approved by the user).
+function doorRefusal(hazard) {
+  let error;
+  if (hazard.kind === 'heredoc') {
+    error =
+      `the heredoc \`<<${hazard.delimiter}\` is unquoted, so the shell runs backticks and ` +
+      'expands `$` in its body before codescout reads it';
+  } else if (hazard.kind === 'body') {
+    error =
+      'the --body text is in double quotes, so the shell runs backticks and expands `$` ' +
+      `in it before codescout reads it: ${hazard.excerpt}`;
+  } else {
+    error =
+      'the JSON argument is in double quotes, so the shell runs backticks and expands `$` ' +
+      `in it before codescout reads it: ${hazard.excerpt}`;
+  }
+  const callHint =
+    'Put the body after the command with a quoted delimiter, and keep the JSON in single quotes:\n' +
+    '  codescout call doc \'{"action":"create","kind":"…","title":"…","rel_path":"docs/…"}\' --text body - <<\'EOF\'\n' +
+    '  <markdown>\n' +
+    '  EOF\n' +
+    'An update that overwrites a whole body:\n' +
+    '  codescout call doc \'{"action":"update","id":"…","patch":{}}\' --text /patch/body - <<\'EOF\'\n';
+  const docHint =
+    'Pass the body on stdin with --body - and a quoted delimiter (or put a literal body in single quotes):\n' +
+    "  codescout doc update <id> --body - <<'EOF'\n" +
+    '  <markdown>\n' +
+    '  EOF\n' +
+    "  codescout doc create --kind … --title … --rel-path docs/… --body - <<'EOF'\n";
+  const { callOrBox, docVerb } = hazard.invoked;
+  const examples = !docVerb ? callHint : !callOrBox ? docHint : callHint + docHint;
+  const hint = `${examples}To run it as written anyway, use run_command with acknowledge_risk=true.`;
+  return `${error}\n\n${hint}`;
+}
+
+// The decision as a function, so the pre-tool core can run it. Returns the refusal text, or null
+// to allow. `_io` is unused: the check is pure text logic, and `io` stays last like the other guards.
+export async function doorDenyReason(input, _io) {
+  if (!input) return null;
+  // The raw name, not normalizedToolName: that maps run_command/terminal/shell to Bash too, and
+  // codescout's own run_command already runs this gate (a hard deny there is wrong).
+  if (input.tool_name !== 'Bash') return null;
+  const cmd = (input.tool_input && input.tool_input.command) || '';
+  if (!cmd) return null;
+
+  // Fail open: a hook must exit 0 even on error (lib.mjs FAIL-OPEN CONTRACT).
+  let hazard = null;
+  try {
+    hazard = doorShellHazard(cmd);
+  } catch {
+    return null;
+  }
+  return hazard ? doorRefusal(hazard) : null;
+}
+
+
+// ---------------------------------------------------------------------------------------------
+// The routing guard
+// ---------------------------------------------------------------------------------------------
+
+// After this many consecutive denies with no REACHABLE redirect target answering in
+// between, the redirect is demonstrably going nowhere and the guard stands down.
+// See breakerFile() in lib.mjs for the state, and cs-liveness.mjs for what clears it.
+const BREAKER_THRESHOLD = 3;
+
+// One sentence, on every deny: the redirect above is only good advice while the
+// codescout tools it names actually exist, and the caller is the one who can see
+// whether they do. Deliberately does NOT point at .claude/codescout-companion.json —
+// measured 2026-08-26, this guard denies Write and Edit on that file too, so the
+// documented block_reads escape is unreachable by whoever is being blocked.
+//
+// It must NOT assert a single cause. Two states look identical from here and need
+// different remedies: the server is gone (every codescout tool missing; /mcp
+// helps), or it is up and this session exposes only a SUBSET of its tools —
+// observed 2026-09-07 in three sessions, where read_file/edit_file/create_file/
+// edit_code were absent while run_command, grep and symbols answered. Naming only
+// disconnection sent readers to repair a healthy connection. `run_command` with
+// acknowledge_risk reaches the file in the second state; the user's "! <command>"
+// covers the first.
+// docs/issues/2026-09-07-the-source-redirect-names-tools-a-partial-tool-set-does-not-have.md (codescout)
+// The opening words of this footer are a CONTRACT: harnesses/opencode/plugins/codescout-companion.js
+// (CC_FOOTER_MARK) cuts the reason at '\n\nIf a tool named above is not in your tool list' and swaps
+// the rest for OpenCode advice. Everything Claude-only (ToolSearch, /mcp) must sit AFTER that marker,
+// or it leaks to OpenCode users. Reworded 2026-11-23 without this, it failed
+// harnesses/opencode/tests/test-codescout-companion.mjs ("the reason must be re-hosted").
+const ESCAPE_FOOTER_COMMON =
+  '\n\nIf a tool named above is not in your tool list, it may be DEFERRED, not missing: ' +
+  'load it with ONE ToolSearch call (query "select:mcp__codescout__<tool>", several names ' +
+  'comma-separated) before anything else. ' +
+  'If it is still absent, do not assume the MCP ' +
+  'server is down: this session may expose only a subset of codescout\'s tools. ' +
+  'Call one that IS present to find out — if `run_command` answers, it reaches ' +
+  'the same file with `acknowledge_risk: true`, but only for a tool that is missing. ' +
+  'If the tool named above IS in your tool list, call it: do not reach the file ' +
+  'through `run_command` with `acknowledge_risk` instead. ';
+// The last sentence depends on who is reading. The main agent can ask the user. A subagent cannot, and the
+// only way out it has is the breaker, so it is told on every strike (not only at strike 3) that a retry
+// releases the guard. docs/boxes/bugs/bugs/2026-11-24-the-bash-guard-tells-a-subagent-with-no-codescout-tool-to.md
+const ESCAPE_FOOTER_MAIN =
+  ESCAPE_FOOTER_COMMON +
+  'If no codescout tool is present ' +
+  'at all, the server has disconnected: ask the user to run /mcp, or to run the ' +
+  'command for you by typing "! <command>" at the prompt.';
+const ESCAPE_FOOTER_SUBAGENT =
+  ESCAPE_FOOTER_COMMON +
+  'If no codescout tool is present at all, you cannot reach the user from here: retry the call. ' +
+  `This guard stands down after ${BREAKER_THRESHOLD} unanswered redirects, so retrying releases it.`;
+// Codex has neither ToolSearch nor /mcp nor a "! <command>" prompt (measured 2026-11-26, Codex
+// 0.171.0). The opening words stay the same contract as above.
+const ESCAPE_FOOTER_CODEX_COMMON =
+  '\n\nIf a tool named above is not in your tool list, it is not loaded in this session. ' +
+  'Call a codescout tool that IS present to find out: ' +
+  'if `run_command` answers, it reaches the same file with `acknowledge_risk: true`, ' +
+  'but only for a tool that is missing. ' +
+  'If the tool named above IS in your tool list, call it: do not reach the file ' +
+  'through `run_command` with `acknowledge_risk` instead. ';
+
+// The codescout tool that replaces a native call whose enforce() passes no probes.
+const REDIRECT_TOOL = { Bash: ['run_command'], Grep: ['grep'], Glob: ['tree'] };
+
+// Count one strike. Returns 0 when the breaker is disabled (no session id) or
+// when its state is unreadable — both fail SAFE, i.e. toward the guard staying
+// armed and behaving exactly as it did before this was added.
+//
+// The file holds `<strikes>` or `<strikes>\t<probe,probe>`. `probes` names the
+// tools whose answer would prove THIS redirect reachable; cs-liveness.mjs clears
+// the counter only when one of them answers. A deny whose redirect names no tool
+// a partial exposure drops passes `[]` and keeps the original contract: any
+// codescout answer clears it. `parseInt` reads the leading digits, so an old
+// bare-number file still parses.
+async function bumpBreaker(sessionId, probes, io) {
+  const f = await breakerFile(sessionId, io);
+  if (!f) return 0;
+  try {
+    const n = (parseInt((await io.read(f)) ?? '', 10) || 0) + 1; // absent marker = no strikes yet
+    await io.write(f, probes.length > 0 ? `${n}\t${probes.join(',')}` : String(n));
+    return n;
+  } catch {
+    return 0;
+  }
+}
+
+// The window claim. The first caller to create the marker wins (an exclusive create: in a burst
+// of parallel hook calls exactly one wins, which fixes the check-then-write race that let every
+// parallel call print the full block). Without `io.create` it checks and writes.
+async function claimWindow(file, io) {
+  let created = false;
+  try {
+    if (io.create) {
+      created = await io.create(file, '');
+    } else if (!(await io.exists(file))) {
+      await io.write(file, '');
+      created = true;
+    }
+  } catch {
+    created = false;
+  }
+  if (created) return true;
+  // Marker exists (or the write failed). If the 3 s window has elapsed, refresh it and treat this as a
+  // fresh first block, so a later unrelated block re-explains rather than staying terse forever.
+  try {
+    const st = await io.stat(file);
+    if (st && Date.now() - st.mtimeMs >= 3000) {
+      await io.write(file, '');
+      return true;
+    }
+  } catch {
+    /* best-effort: treat as not-first */
+  }
+  return false;
+}
+
+// The strikes already counted, WITHOUT counting another: for a caller that gets its own full reason inside a
+// burst whose strike was counted by an earlier caller. 0 when the breaker is disabled or unreadable.
+async function readBreaker(sessionId, io) {
+  const f = await breakerFile(sessionId, io);
+  if (!f) return 0;
+  try {
+    return parseInt((await io.read(f)) ?? '', 10) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * The PreToolUse routing guard: deny a native Bash, Grep, Glob, Read, Edit or Write call that a codescout
+ * tool answers better, or say why the guard stands down. Pure over `io`: no process, file or clock of
+ * its own. `facts` is `{ HAS_CODESCOUT, BLOCK_READS }` of detectFacts, or a function returning it
+ * (detection reads config files; it runs only when no Bash guard has already refused).
+ * @param {object} input the hook payload
+ * @param {object} io the Io port (core/io.mjs)
+ * @param {{HAS_CODESCOUT: string, BLOCK_READS: string}|(() => Promise<{HAS_CODESCOUT: string, BLOCK_READS: string}>)} facts
+ * @returns {Promise<{deny?: string, context?: string}>}
+ */
+export async function preToolGuard(input, io, facts) {
+  if (!input) return {};
+  const deny = (reason) => ({ deny: reason });
+  const context = (text) => ({ context: text });
+
+  // The two Bash-only guards run before the codescout detection below because both apply with or
+  // without codescout. Their refusal names the real hazard, so it goes out instead of this guard's
+  // generic redirect. Fail open: a guard that throws is skipped, and one never hides the other.
+  if (input.tool_name === 'Bash') {
+    const reasons = [];
+    for (const check of [worktreeDenyReason, doorDenyReason]) {
+      try {
+        const r = await check(input, io);
+        if (r) reasons.push(r);
+      } catch {
+        // skipped
+      }
+    }
+    if (reasons.length) return deny(reasons.join('\n\n'));
+  }
+
+  // `norm` (guard-rules.mjs) turns Windows backslash paths into forward slashes so the exemption
+  // checks and cwd-relative logic below (all written with `/`) match on Windows too.
+  const toolName = normalizedToolName(input);
+  const cwd = norm(input.cwd || '');
+
+  const d = typeof facts === 'function' ? await facts() : facts;
+  if (d.HAS_CODESCOUT === 'false') return {};
+  // `block_reads: false` opts the MAIN agent out of this guard, not a subagent. A subagent call carries
+  // `agent_id` in the PreToolUse payload (measured 2026-11-02 with a real `claude -p` run: Read and Grep
+  // from a subagent have it, the main thread's calls do not). Measured over 6,038 transcripts: in the one
+  // checkout that sets block_reads=false, 97% of the native source reads that succeeded (2,098 of 2,159
+  // since 2026-09-23) were a subagent's, each a call this guard refuses in every other directory.
+  // Every other exemption below (images, skill payloads, tool-results, config dirs) still applies to both.
+  if (d.BLOCK_READS === 'false' && !input.agent_id) return {};
+
+  // --- Exemptions ---
+  // Which calls the guard lets through is decided by exemptReason() in guard-rules.mjs, a pure module
+  // that takes the environment as an argument. The rules read nothing from the process.
+  const env = {
+    home: norm(io.env('HOME') || io.env('USERPROFILE') || io.home),
+    configDir: io.env('CLAUDE_CONFIG_DIR') || '',
+  };
+
+  // Relative path when under CWD; absolute (cross-repo) otherwise.
+  const rel = (p) => (cwd && p.startsWith(`${cwd}/`) ? p.slice(cwd.length + 1) : p);
+
+  const sessionId = input.session_id || '';
+  const CODEX = await isCodexHost(io);
+  const ESCAPE_FOOTER_CODEX = input.agent_id
+    ? ESCAPE_FOOTER_CODEX_COMMON +
+      'If no codescout tool is present at all, you cannot reach the user from here: retry the call. ' +
+      `This guard stands down after ${BREAKER_THRESHOLD} unanswered redirects, so retrying releases it.`
+    : ESCAPE_FOOTER_CODEX_COMMON +
+      'If no codescout tool is present at all, the MCP server is not connected: tell the user and stop.';
+  const ESCAPE_FOOTER = CODEX ? ESCAPE_FOOTER_CODEX : input.agent_id ? ESCAPE_FOOTER_SUBAGENT : ESCAPE_FOOTER_MAIN;
+
+  async function enforce(reason, probes = []) {
+    // `probes`: the tools whose answer proves this redirect reachable — see bumpBreaker.
+    const marker = async (s) => join(io.tmp, `cs-block-${(await io.sha256(s)).slice(0, 8)}`);
+    const firstForCaller = await claimWindow(await marker(`${toolName}\t${cwd}\t${sessionId}\t${input.agent_id || ''}`), io);
+    if (!firstForCaller) {
+      // A repeat inside the 3 s window. Say WHICH call passes, not only that the first message
+      // exists: a subagent retries within 1-2 s, and "see previous message" alone told it nothing
+      // (2026-11-23: three of its six denies were this bare pointer). The Claude-only ToolSearch
+      // sentence opens with the footer marker, so the OpenCode adapter cuts it (see
+      // ESCAPE_FOOTER_COMMON); the tool names stay before it, where every host can read them.
+      const named = probes.length > 0 ? probes : REDIRECT_TOOL[toolName] || [];
+      const pass =
+        named.length > 0
+          ? ` Use codescout ${named.join(' or ')}.` +
+            (CODEX
+              ? ''
+              : `\n\nIf a tool named above is not in your tool list, load it: ` +
+                `ToolSearch select:${named.map((t) => `mcp__codescout__${t}`).join(',')}`)
+          : '';
+      return deny(`BLOCKED (see previous message).${pass}`);
+    }
+
+    // Only the first call of a burst counts a strike, so a burst of parallel calls issued in ONE turn scores
+    // a single strike rather than tripping the breaker on its own.
+    const firstForStrike = await claimWindow(await marker(`${toolName}\t${cwd}`), io);
+    const strikes = firstForStrike ? await bumpBreaker(sessionId, probes, io) : await readBreaker(sessionId, io);
+
+    if (strikes > BREAKER_THRESHOLD) {
+      // Stand down: let the call through normal permissions (this is advisory
+      // context, NOT an auto-approval — the user's own Bash/Edit prompt still
+      // applies) and say why, so neither the model nor the user has to guess.
+      return context(
+        `codescout-companion stood its guard down for this call.\n\n` +
+          `${strikes} consecutive redirects went unanswered — none of the tools they ` +
+          `name has responded in between. Either the MCP server has disconnected (which ` +
+          `strips every codescout tool while leaving this hook armed), or this session ` +
+          `exposes only a subset of codescout's tools and the redirect names ones you ` +
+          `cannot call.\n\n` +
+          `If a codescout tool such as run_command is present, the server is up: use it ` +
+          `(with acknowledge_risk: true for a source file). If none is, ${CODEX ? 'tell the user' : 'run /mcp'}. The ` +
+          `guard re-arms by itself the moment a tool its redirect names answers again — ` +
+          `nothing needs resetting by hand.`
+      );
+    }
+
+    let full = reason + ESCAPE_FOOTER;
+    if (strikes === BREAKER_THRESHOLD) {
+      full +=
+        `\n\n[!] ${strikes} redirects in a row and none of the tools they name has ` +
+        `answered. If they are unavailable, this guard stands down on the next call ` +
+        `rather than leaving you with no way to run anything.`;
+    }
+    return deny(full);
+  }
+
+  if (toolName === 'Bash') {
+    // Codescout cannot express the host's native sandbox approval request. Leave
+    // that decision to the host without granting approval or rewriting the input.
+    if (isSandboxEscalation(input.tool_input)) {
+      return context(
+        'Native sandbox escalation requested. Continue through the host approval flow; ' +
+          'codescout run_command cannot carry this permission request.'
+      );
+    }
+
+    // Some Codex releases send the same command-only input for ordinary and escalated Bash.
+    // Keep routing advisory so Codex can apply its normal execution and approval policy.
+    if (CODEX && !Object.hasOwn(input.tool_input ?? {}, 'sandbox_permissions')) {
+      return context(
+        'Use codescout run_command for routine shell work. Codex handles execution and any native approval for this call.'
+      );
+    }
+
+    const cmd = (input.tool_input && input.tool_input.command) || '';
+    let hint;
+    if (/^(grep|rg) /.test(cmd)) {
+      hint = `  grep(pattern="PATTERN")              — indexed regex, structured results
+  symbols(name="NAME")                  — locate symbol by name (much faster)
+  semantic_search(query="CONCEPT")       — find code by meaning, not just text`;
+    } else if (/^cat .*\.(rs|ts|tsx|js|jsx|py|go|kt|kts|java|cs|rb|swift|cpp|c|h|hpp|sh|bash)/.test(cmd)) {
+      const m = cmd.match(/[^ ]+\.(rs|ts|tsx|js|jsx|py|go|kt|kts|java|cs|rb|swift|cpp|c|h|hpp|sh|bash)/);
+      const relSrc = rel(m ? m[0] : '');
+      hint = `  symbols(path="${relSrc}")             — ALL symbols + line numbers in ~50 tokens (DO THIS FIRST)
+  symbols(name=NAME, include_body=true)  — read one specific symbol body`;
+    } else if (/^find /.test(cmd)) {
+      hint = `  tree(glob="*.pattern")                 — indexed file discovery, instant
+  symbols(name="NAME")                  — locate a symbol by name across all files`;
+    } else {
+      hint = `  run_command(command="${cmd}")          — same command with smart summaries + @ref buffers`;
+    }
+    return await enforce(`This call is blocked because codescout offers a leaner path for shell work.
+
+Command: ${cmd}
+
+Suggested codescout tools:
+${hint}
+
+For any other shell command: run_command(command="COMMAND") — same execution, with:
+- Large output stored in @cmd_* buffers (saves context tokens)
+- Buffers queryable: grep PATTERN @cmd_id, tail -20 @cmd_id
+- Smart summaries returned inline
+
+Cross-repo: run_command sandboxes cwd to the project. For a sibling repo's git,
+use run_command(command="git -C /abs/path <subcommand>") from here — no cd needed.`);
+  }
+
+  if (toolName === 'Grep') {
+    const pathVal = norm((input.tool_input && input.tool_input.path) || '');
+    const pattern = (input.tool_input && input.tool_input.pattern) || '';
+    if (exemptReason('Grep', pathVal, env)) return {};
+
+    let cargoHint = '';
+    if (/\.cargo\/registry/.test(pathVal)) {
+      const crateDir = (pathVal.match(/.*\.cargo\/registry\/src\/[^/]+\/[^/]+/) || [''])[0];
+      let crateName = crateDir ? crateDir.split('/').pop().replace(/-[0-9][0-9.]*$/, '') : '';
+      if (!crateName) crateName = pathVal.split('/').pop();
+      cargoHint = `
+NOTE: This path is inside ~/.cargo/registry — for crate '${crateName}'.
+Once the crate is registered, codescout can search it via scope:
+
+  symbols(name="${pattern}", scope="lib:${crateName}")   — search only within this crate
+  symbols(scope="lib:${crateName}")                         — browse crate symbols
+`;
+    }
+    return await enforce(`This call is blocked because codescout has a pre-built index for source files.
+${cargoHint}
+Native Grep scans files line-by-line and dumps raw matches into context.
+codescout uses the index and returns structured, token-efficient results:
+
+  grep(pattern="${pattern}")              — regex search, returns matching lines with optional context_lines
+  symbols(name="${pattern}")             — locate symbol by name (faster than text search)
+  semantic_search(query="${pattern}")     — concept-level search when the name is unknown`);
+  }
+
+  if (toolName === 'Glob') {
+    const pattern = norm((input.tool_input && input.tool_input.pattern) || '');
+    if (exemptReason('Glob', pattern, env)) return {};
+    const basename = pattern.split('/').pop();
+    const stem = basename.replace(/\.[^.]*$/, '');
+    return await enforce(`This call is blocked because codescout has an indexed file lister.
+
+codescout already knows every file in the project. Use the index directly:
+
+  tree(glob="${pattern}")         — glob-style file discovery via codescout index
+  symbols(name="${stem}") — find a symbol by name if you know what you are after`);
+  }
+
+  if (toolName === 'Read') {
+    const filePath = norm(inputPath(input));
+    if (exemptReason('Read', filePath, env)) return {};
+
+    const relPath = rel(filePath);
+
+    if (/\.md$/i.test(filePath)) {
+      return await enforce(`This call is blocked because codescout has heading-aware markdown reading.
+
+File: ${filePath}
+
+Reading a full markdown file dumps everything into context. read_file is heading-aware and size-adaptive on markdown (full content for small files, heading map + slice recipe for large):
+
+  read_file(path="${relPath}")                            — adaptive output (start here)
+  read_file(path="${relPath}", heading="## Section")      — one section
+  read_file(path="${relPath}", headings=["## A", "## B"]) — multiple sections
+  read_file(path="${relPath}", force=true)                — raw, deliberate whole file
+  grep(pattern="pattern", path="${relPath}")              — content search
+
+For a librarian-managed artifact (docs/trackers, docs/issues) prefer doc(action="get", id=…, heading=…) — the raw file lacks the catalog metadata.
+
+read_file works on absolute cross-repo paths too. Native Read of markdown is blocked regardless of which repo the file lives in.`, ['read_file']);
+    }
+
+    if (SOURCE_RE.test(filePath)) {
+      let cargoHint = '';
+      if (/\.cargo\/registry/.test(filePath)) {
+        const crateDir = (filePath.match(/.*\.cargo\/registry\/src\/[^/]+\/[^/]+/) || [''])[0];
+        const crateName = crateDir ? crateDir.split('/').pop().replace(/-[0-9][0-9.]*$/, '') : '';
+        if (crateName && crateDir) {
+          cargoHint = `
+NOTE: This file is from crate '${crateName}' in ~/.cargo/registry.
+If the crate is registered, codescout symbol tools work via scope:
+
+  symbols(scope="lib:${crateName}")                       — browse all symbols
+  symbols(name="SYMBOL", scope="lib:${crateName}")      — find a specific symbol
+  symbol_at(path=PATH, line=LINE)                            — jump to definition from usage site
+`;
+        }
+      }
+      return await enforce(`This call is blocked because codescout has a faster path for source files.
+
+File: ${filePath}
+${cargoHint}
+Reading a full source file costs thousands of tokens. codescout returns just what you need:
+
+  symbols(path="${relPath}")                       — overview + line numbers (~50 tokens)
+  symbols(name=NAME, include_body=true)              — one symbol body, targeted
+  read_file(path="${relPath}", start_line=N, end_line=M) — only when symbol tools cannot reach it
+
+Suggested flow: symbols first → symbols(name=NAME, include_body=true) for specific code → read_file with an explicit range only as last resort.`, ['read_file']);
+    }
+
+    let structHint = '';
+    if (/\.json$/i.test(filePath)) {
+      structHint = `
+  read_file(path="${relPath}", json_path="$.key")    — extract a JSON subtree`;
+    } else if (/\.(toml|ya?ml)$/i.test(filePath)) {
+      structHint = `
+  read_file(path="${relPath}", toml_key="section")     — extract a TOML/YAML section`;
+    }
+    return await enforce(`This call is blocked because codescout reads files through its tracked, buffer-aware reader.
+
+File: ${filePath}
+
+  read_file(path="${relPath}")                  — full content; large output stored as an @file_* buffer${structHint}
+
+read_file works on absolute cross-repo paths. Exempt from this block: binary images/PDF (codescout has no renderer), skill payloads (SKILL.md / lens addenda / references, plugin cache, .buddy trees — verbatim fidelity required), and CC harness persisted output (tool-results/ — over-cap hook/tool payloads read back).`, ['read_file']);
+  }
+
+  if (toolName === 'Edit') {
+    const filePath = norm(inputPath(input));
+    if (exemptReason('Edit', filePath, env)) return {};
+    return await enforce(`This call is blocked because codescout's edit_code is the safer path for structural source edits.
+
+File: ${filePath}
+
+The native Edit tool bypasses codescout's LSP awareness and safety gates.
+codescout offers structural, LSP-backed editing via edit_code:
+
+  edit_code(symbol=NAME, path=PATH, action="replace", body=...)                       — replace a function/struct/class body
+  edit_code(symbol=NAME, path=PATH, action="insert", position="before"|"after", body=...) — inject near a symbol
+  edit_code(symbol=NAME, path=PATH, action="remove")                                  — delete a symbol
+  edit_code(symbol=NAME, path=PATH, action="rename", new_name=...)                    — project-wide rename via LSP
+  edit_file(path=PATH, old_string=OLD, new_string=NEW)                                 — imports, literals, comments, config (not structural code)
+
+Suggested flow: symbols(name=NAME, include_body=true) to inspect the current body → edit_code to change it.`, ['edit_code', 'edit_file']);
+  }
+
+  if (toolName === 'Write') {
+    const filePath = norm(inputPath(input));
+    if (exemptReason('Write', filePath, env)) return {};
+    return await enforce(`This call is blocked because codescout's create_file is the tracked path for new source files.
+
+File: ${filePath}
+
+The native Write tool bypasses codescout's safety gates and file tracking.
+codescout alternatives:
+
+  create_file(path=PATH, content=CONTENT)                                            — create or overwrite (tracked by codescout)
+  edit_code(symbol=NAME, path=PATH, action="replace", body=...)                       — replace an existing symbol body via LSP
+  edit_code(symbol=NAME, path=PATH, action="insert", position=..., body=...)          — insert code near a symbol`, ['create_file', 'edit_code']);
+  }
+
+
+  return {};
+}

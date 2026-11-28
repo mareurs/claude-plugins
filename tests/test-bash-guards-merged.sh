@@ -70,7 +70,7 @@ else
   fail "single-worktree carve-out holds through pre-tool-guard" "$OUT"
 fi
 
-# 6. A non-Bash tool never loads or runs the Bash guards.
+# 6. A non-Bash tool never runs the Bash guards.
 OUT=$(guard_input Read "$MAIN" "git commit -m x" | node "$HOOK" 2>/dev/null)
 R=$(reason_of "$OUT")
 if [[ "$R" != *"Worktree-ambiguous"* && "$R" != *"heredoc"* ]]; then
@@ -79,18 +79,8 @@ else
   fail "a non-Bash tool draws no Bash-guard refusal" "$OUT"
 fi
 
-# 7. Fail open: a guard module that cannot load must not crash the hook (exit 0, no Bash-guard
-#    refusal), and the other guard keeps working. The copy has no git-worktree-guard.mjs.
-COPY="$TMP/hooks-copy"
-cp -r "$HOOK_DIR" "$COPY"
-rm "$COPY/git-worktree-guard.mjs"
-OUT=$(guard_input Bash "$MAIN" "git commit -m x" | node "$COPY/pre-tool-guard.mjs" 2>/dev/null)
-RC=$?
-if [[ "$RC" == "0" && "$(reason_of "$OUT")" != *"Worktree-ambiguous"* ]]; then
-  pass "a missing guard module fails open (exit 0)"
-else
-  fail "a missing guard module fails open (exit 0)" "rc=$RC out=$OUT"
-fi
+# 7. Fail open per guard: a guard that throws never hides the other. Pinned in
+#    codescout-companion/hooks/core/pre-tool.test.mjs (both directions), where a stub io makes one throw.
 
 # 8. Each guard still runs on its own (the Codex manifest and the per-guard tests start it directly).
 OUT=$(guard_input Bash "$MAIN" "git commit -m x" | node "$HOOK_DIR/git-worktree-guard.mjs" 2>/dev/null)

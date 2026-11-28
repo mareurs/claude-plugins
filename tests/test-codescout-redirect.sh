@@ -4,7 +4,7 @@
 # Design: docs/superpowers/specs/2026-11-24-codescout-redirect-mod-design.md.
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SRC="$ROOT/codescout-companion/hooks/guard-rules.mjs"
+SRC="$ROOT/codescout-companion/hooks/core/guard-rules.mjs"
 COPY="$ROOT/codescout-redirect/hooks/guard-rules.mjs"
 PASS=0; FAIL=0
 ok()  { echo "  PASS: $1"; PASS=$((PASS+1)); }

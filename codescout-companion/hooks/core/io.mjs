@@ -13,6 +13,7 @@
  *   remove(p: string): Promise<void>,
  *   symlink(target: string, path: string): Promise<void>,
  *   rename?(from: string, to: string): Promise<void>,
+ *   create?(p: string, t: string): Promise<boolean>,
  *   ancestor(name: string, of: string): Promise<{dir: string, content: string|null}|null>,
  *   run(argv: string[], opts?: {cwd?: string, timeoutMs?: number}): Promise<{exitCode: number, stdout: string, stderr: string}|null>,
  *   pid: number|undefined,
@@ -23,7 +24,9 @@
  *   sha256(t: string): Promise<string>
  * }} Io
  * `pid` is this process's pid (undefined in a mod, which has none); `rename` exists in Node only,
- * a caller without it writes in place.
+ * a caller without it writes in place. `create` is an exclusive create: true when this call made
+ * the file, false when the path already existed; any other failure rejects. A caller without it
+ * checks `exists` and writes.
  */
 
 const DRIVE = /^[A-Za-z]:/;

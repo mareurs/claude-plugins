@@ -1,0 +1,177 @@
+// node --test codescout-companion/hooks/core/pre-tool.test.mjs
+// Every case of fixtures/pre-tool.json went through the pre-tool-guard.mjs that ran as a process
+// before the port; its output is the expectation here, byte for byte. The suites
+// tests/test-pre-tool-guard.sh and tests/test-bash-guards-merged.sh are all in it.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync, realpathSync, existsSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { tmpdir } from 'node:os';
+import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { nodeIo } from '../io-node.mjs';
+import { isCodexHost as libIsCodexHost } from '../lib.mjs';
+import { detectFacts, isCodexHost } from './lib-core.mjs';
+import { norm } from './guard-rules.mjs';
+import { preToolGuard, worktreeDenyReason, doorDenyReason } from './pre-tool.mjs';
+import { buildWorld, sub, worldEnv, stepOps } from './fixtures/pre-tool-world.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const cases = JSON.parse(readFileSync(join(here, 'fixtures', 'pre-tool.json'), 'utf8'));
+const sha = (s, n) => createHash('sha256').update(s).digest('hex').slice(0, n);
+const tmp = () => realpathSync(mkdtempSync(join(tmpdir(), 'pt-')));
+const roots = [];
+const mkRoot = () => { const r = tmp(); roots.push(r); return r; };
+process.on('exit', () => { for (const r of roots) rmSync(r, { recursive: true, force: true }); });
+
+// An io whose environment, home, temp dir and host process are the case's, not the machine's.
+function worldIo(root, env = {}, host = 'claude') {
+  mkdirSync(join(root, 'tmp'), { recursive: true });
+  const base = nodeIo();
+  const e = worldEnv(root, env);
+  const comm = `/proc/${base.pid}/comm`;
+  return {
+    ...base,
+    env: (n) => (n in e ? e[n] : n === 'CS_COMPANION_HOST_ARMED' || n === 'CS_COMPANION_IGNORE_PROJECT_CONFIG' ? undefined : process.env[n]),
+    home: e.HOME,
+    tmp: join(root, 'tmp'),
+    read: async (p) => (p === comm ? `${host}\n` : base.read(p)),
+  };
+}
+const factsFor = (input, io) => () => detectFacts(norm(input.cwd || '') || process.cwd(), io);
+
+for (const c of cases) {
+  test(`fixture: ${c.name}`, async () => {
+    const root = mkRoot();
+    buildWorld(root, sub(c.setup, root));
+    const io = worldIo(root, c.env, c.host);
+    for (const st of c.steps) {
+      stepOps(root, st);
+      const input = sub(st.input, root);
+      const got = await preToolGuard(input, io, factsFor(input, io));
+      assert.deepEqual(got, sub(st.expected, root));
+    }
+  });
+}
+
+const PROJ = [{ git: 'proj' }, { file: 'proj/.mcp.json', content: '{"mcpServers":{"codescout":{"command":"/usr/local/bin/codescout"}}}' }];
+const rd = (cwd, extra = {}) => ({ cwd, tool_name: 'Read', tool_input: { file_path: `${cwd}/a.rs` }, ...extra });
+
+test('no input: nothing', async () => {
+  assert.deepEqual(await preToolGuard(null, nodeIo(), { HAS_CODESCOUT: 'true', BLOCK_READS: 'true' }), {});
+});
+
+test('facts may be an object, not only a function', async () => {
+  const root = mkRoot();
+  const io = worldIo(root);
+  const input = rd(`${root}/p`);
+  assert.ok((await preToolGuard(input, io, { HAS_CODESCOUT: 'true', BLOCK_READS: 'true' })).deny);
+  assert.deepEqual(await preToolGuard(input, io, { HAS_CODESCOUT: 'false', BLOCK_READS: 'true' }), {});
+  assert.deepEqual(await preToolGuard(input, io, { HAS_CODESCOUT: 'true', BLOCK_READS: 'false' }), {});
+  assert.ok((await preToolGuard({ ...input, agent_id: 'a' }, io, { HAS_CODESCOUT: 'true', BLOCK_READS: 'false' })).deny);
+});
+
+test('detection is not asked when a Bash guard already refuses', async () => {
+  const root = mkRoot();
+  buildWorld(root, [{ git: 'main' }, { worktree: 'main/wt', of: 'main' }]);
+  const io = worldIo(root);
+  const input = { cwd: `${root}/main`, tool_name: 'Bash', tool_input: { command: 'git commit -m x' } };
+  const got = await preToolGuard(input, io, () => { throw new Error('detection must not run'); });
+  assert.match(got.deny, /Worktree-ambiguous/);
+});
+
+test('the state lands at the same paths: block markers and the breaker counter', async () => {
+  const root = mkRoot();
+  buildWorld(root, PROJ);
+  const io = worldIo(root, { CS_COMPANION_HOST_ARMED: '1' });
+  const cwds = [1, 2, 3].map((n) => `${root}/b${n}`);
+  for (const cwd of cwds) {
+    const input = rd(cwd, { session_id: 's-paths' });
+    await preToolGuard(input, io, factsFor(input, io));
+    const caller = join(root, 'tmp', `cs-block-${sha(`Read\t${cwd}\ts-paths\t`, 8)}`);
+    const strike = join(root, 'tmp', `cs-block-${sha(`Read\t${cwd}`, 8)}`);
+    assert.ok(existsSync(caller), `caller marker ${caller}`);
+    assert.ok(existsSync(strike), `strike marker ${strike}`);
+  }
+  assert.equal(readFileSync(join(root, 'tmp', `cs-redirect-${sha('s-paths', 12)}`), 'utf8'), '3\tread_file');
+  assert.equal(readdirSync(join(root, 'tmp')).length, 7);
+});
+
+test('a Bash strike keeps a bare counter (no probes)', async () => {
+  const root = mkRoot();
+  const io = worldIo(root, { CS_COMPANION_HOST_ARMED: '1' });
+  for (const n of [1, 2]) {
+    const input = { cwd: `${root}/c${n}`, tool_name: 'Bash', tool_input: { command: 'ls' }, session_id: 's-bare' };
+    await preToolGuard(input, io, factsFor(input, io));
+  }
+  assert.equal(readFileSync(join(root, 'tmp', `cs-redirect-${sha('s-bare', 12)}`), 'utf8'), '2');
+});
+
+test('a parallel burst: exactly one caller gets the full reason', async () => {
+  const root = mkRoot();
+  const io = worldIo(root, { CS_COMPANION_HOST_ARMED: '1' });
+  const input = rd(`${root}/p`, { session_id: 's-burst' });
+  const got = await Promise.all([1, 2, 3, 4].map(() => preToolGuard(input, io, factsFor(input, io))));
+  assert.equal(got.filter((g) => !g.deny.startsWith('BLOCKED (see previous message)')).length, 1);
+});
+
+test('without io.create the claim falls back to exists and write', async () => {
+  const root = mkRoot();
+  const io = { ...worldIo(root, { CS_COMPANION_HOST_ARMED: '1' }), create: undefined };
+  const input = rd(`${root}/p`);
+  const a = await preToolGuard(input, io, factsFor(input, io));
+  const b = await preToolGuard(input, io, factsFor(input, io));
+  assert.doesNotMatch(a.deny, /see previous message/);
+  assert.match(b.deny, /^BLOCKED \(see previous message\)/);
+});
+
+// The two Bash guards are isolated: a throw in one never hides the other (fail open per guard).
+const BOTH = 'git commit -m x && codescout call doc \'{"a":1}\' <<EOF\nbody\nEOF';
+test('a worktree guard that throws leaves the door-shell refusal', async () => {
+  const root = mkRoot();
+  buildWorld(root, [{ git: 'main' }, { worktree: 'main/wt', of: 'main' }]);
+  const base = worldIo(root);
+  const io = { ...base, realpath: async () => { throw new Error('boom'); } };
+  const input = { cwd: `${root}/main`, tool_name: 'Bash', tool_input: { command: BOTH } };
+  const got = await preToolGuard(input, io, { HAS_CODESCOUT: 'false', BLOCK_READS: 'false' });
+  assert.match(got.deny, /is unquoted/);
+  assert.doesNotMatch(got.deny, /Worktree-ambiguous/);
+});
+
+test('a door-shell guard that throws leaves the worktree refusal', async () => {
+  const root = mkRoot();
+  buildWorld(root, [{ git: 'main' }, { worktree: 'main/wt', of: 'main' }]);
+  const io = worldIo(root);
+  // The worktree guard reads the command first; the door guard's read is the second one.
+  let reads = 0;
+  const toolInput = { get command() { reads += 1; if (reads === 2) throw new Error('boom'); return BOTH; } };
+  const input = { cwd: `${root}/main`, tool_name: 'Bash', tool_input: toolInput };
+  const got = await preToolGuard(input, io, { HAS_CODESCOUT: 'false', BLOCK_READS: 'false' });
+  assert.match(got.deny, /Worktree-ambiguous/);
+  assert.doesNotMatch(got.deny, /is unquoted/);
+});
+
+test('both Bash guards are async with io last', async () => {
+  const root = mkRoot();
+  const io = worldIo(root);
+  assert.equal(await worktreeDenyReason(null, io), null);
+  assert.equal(await doorDenyReason(null, io), null);
+  assert.equal(await doorDenyReason({ tool_name: 'Read' }, io), null);
+});
+
+// isCodexHost
+const fakeComm = (comm, over = {}) => {
+  const base = nodeIo();
+  return { ...base, read: async (p) => (p === `/proc/${base.pid}/comm` ? `${comm}\n` : base.read(p)), ...over };
+};
+test('isCodexHost: agrees with lib.mjs where this process runs', async () => {
+  assert.equal(await isCodexHost(nodeIo()), libIsCodexHost());
+});
+test('isCodexHost: a codex host is true, a claude host is false', async () => {
+  assert.equal(await isCodexHost(fakeComm('codex')), true);
+  assert.equal(await isCodexHost(fakeComm('claude')), false);
+});
+test('isCodexHost: false off Linux and without a pid', async () => {
+  assert.equal(await isCodexHost(fakeComm('codex', { platform: 'darwin' })), false);
+  assert.equal(await isCodexHost(fakeComm('codex', { pid: undefined })), false);
+});

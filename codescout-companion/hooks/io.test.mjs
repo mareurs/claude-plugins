@@ -193,3 +193,36 @@ test('pid and rename: nodeIo has both, modIo has neither', async () => {
   assert.equal(m.pid, undefined);
   assert.equal(m.rename, undefined);
 });
+
+test('nodeIo.create: true then false, and an existing file is left untouched', async () => {
+  const f = pjoin(mkRoot(), 'marker');
+  const io = nodeIo();
+  assert.equal(await io.create(f, 'one'), true);
+  assert.equal(await io.create(f, 'two'), false);
+  assert.equal(readFileSync(f, 'utf8'), 'one');
+});
+
+test('nodeIo.create: a failure other than EEXIST rejects', async () => {
+  const f = pjoin(mkRoot(), 'no-such-dir', 'marker');
+  await assert.rejects(() => nodeIo().create(f, 'x'));
+});
+
+test('modIo.create: true then false; concurrent creates on one path give exactly one true', async () => {
+  const root = mkRoot();
+  const io = await modIo(fakeDollar(root));
+  const f = pjoin(root, 'marker');
+  assert.equal(await io.create(f, 'one'), true);
+  assert.equal(await io.create(f, 'two'), false);
+  assert.equal(readFileSync(f, 'utf8'), 'one');
+  const g = pjoin(root, 'burst');
+  const got = await Promise.all([1, 2, 3, 4, 5].map(() => io.create(g, 'x')));
+  assert.equal(got.filter(Boolean).length, 1);
+});
+
+test('modIo.create: a file that already exists on disk is not claimed', async () => {
+  const root = mkRoot();
+  const f = pjoin(root, 'old');
+  writeFileSync(f, 'earlier');
+  assert.equal(await (await modIo(fakeDollar(root))).create(f, 'x'), false);
+  assert.equal(readFileSync(f, 'utf8'), 'earlier');
+});

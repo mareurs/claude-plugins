@@ -5,5 +5,5 @@
 # tests/test-codescout-redirect.sh fails when the copy drifts.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cp "$ROOT/codescout-companion/hooks/guard-rules.mjs" "$ROOT/codescout-redirect/hooks/guard-rules.mjs"
+cp "$ROOT/codescout-companion/hooks/core/guard-rules.mjs" "$ROOT/codescout-redirect/hooks/guard-rules.mjs"
 echo "synced codescout-redirect/hooks/guard-rules.mjs from codescout-companion"

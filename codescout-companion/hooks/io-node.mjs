@@ -34,6 +34,15 @@ export function nodeIo() {
     },
     async remove(p) { rmSync(p, { recursive: true, force: true }); },
     async rename(from, to) { renameSync(from, to); },
+    async create(p, t) {
+      try {
+        writeFileSync(p, t, { flag: 'wx' });
+        return true;
+      } catch (e) {
+        if (e && e.code === 'EEXIST') return false;
+        throw e;
+      }
+    },
     async symlink(target, path) {
       symlinkSync(target, path, platform === 'win32' ? 'junction' : undefined);
     },
