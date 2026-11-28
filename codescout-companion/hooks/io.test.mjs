@@ -181,7 +181,8 @@ test('modIo: env answers from a snapshot read once; platform and tmp map', async
   assert.equal((await modIo(fakeDollar(root, {}, 'macos'))).platform, 'darwin');
   assert.equal((await modIo(fakeDollar(root, {}, 'wsl'))).platform, 'linux');
   await io.write(`${io.tmp}/x.txt`, 'ok');
-  assert.equal(readFileSync(pjoin(root, '.tmp', 'x.txt'), 'utf8'), 'ok');
+  assert.equal(await io.read(`${io.tmp}/x.txt`), 'ok');
+  assert.equal(existsSync(pjoin(root, '.tmp')), false, 'the temp state is in memory');
 });
 
 test('modIo: tmp is <CLAUDE_PLUGIN_DATA>/tmp from $.process.hookEnv, asked once per plugin root', async () => {
@@ -193,7 +194,8 @@ test('modIo: tmp is <CLAUDE_PLUGIN_DATA>/tmp from $.process.hookEnv, asked once 
   const io = await modIo(d);
   assert.equal(io.tmp, `${data}/tmp`);
   await io.write(`${io.tmp}/x.txt`, 'ok');
-  assert.equal(readFileSync(pjoin(data, 'tmp', 'x.txt'), 'utf8'), 'ok');
+  assert.equal(await io.read(`${io.tmp}/x.txt`), 'ok');
+  assert.equal(existsSync(pjoin(data, 'tmp')), false, 'the temp state is in memory');
   assert.equal(existsSync(pjoin(root, '.tmp')), false, 'nothing in the plugin folder');
   assert.equal((await modIo(d)).tmp, `${data}/tmp`);
   assert.equal(asked, 1, 'memoized per plugin root');
@@ -299,6 +301,57 @@ test('modIo.create: a write rejection reaches its caller and does not poison the
   assert.equal(b.status, 'fulfilled');
   assert.equal(b.value, true);
   assert.equal(await io.create(f, 'x'), false);
+});
+
+// The mod's temp state (window markers, the redirect breaker) lives in memory: a path under io.tmp never
+// reaches `$.fs` or starts a process, so nothing piles up in the persistent data folder. All modIo of one
+// mod process share it (the pre-tool group writes the breaker, the post group clears it).
+test('modIo: every path under io.tmp is served from memory, shared by every modIo of the process', async () => {
+  const root = mkRoot();
+  const d = fakeDollar(root);
+  const counts = {};
+  const count = (name, f) => async (...a) => { counts[name] = (counts[name] || 0) + 1; return f(...a); };
+  for (const k of Object.keys(d.fs)) d.fs[k] = count(`fs.${k}`, d.fs[k]);
+  d.process.run = count('process.run', d.process.run);
+  const io = await modIo(d);
+  const t = io.tmp;
+  const f = `${t}/cs-block-abc`;
+  assert.equal(await io.read(f), null);
+  assert.equal(await io.exists(f), false);
+  assert.equal(await io.stat(f), null);
+  const before = Date.now();
+  await io.write(f, 'héllo');
+  assert.equal(await io.read(f), 'héllo');
+  assert.equal(await io.exists(f), true);
+  const st = await io.stat(f);
+  assert.equal(st.kind, 'file');
+  assert.equal(st.size, 6, 'size in bytes');
+  assert.ok(st.mtimeMs >= before && st.mtimeMs <= Date.now(), 'mtime is the time of the last write');
+  assert.equal((await io.stat(t)).kind, 'dir');
+  assert.deepEqual(await io.list(t), ['cs-block-abc']);
+  assert.equal(await io.realpath(f), f);
+  const hit = await io.ancestor('cs-block-abc', `${t}/x/y`);
+  assert.deepEqual(hit, { dir: t, content: 'héllo' });
+  // create: true once, false after, true again after remove; a burst gives one true
+  assert.equal(await io.create(`${t}/m`, ''), true);
+  assert.equal(await io.create(`${t}/m`, ''), false);
+  const burst = await Promise.all([1, 2, 3, 4].map(() => io.create(`${t}/b`, '')));
+  assert.equal(burst.filter(Boolean).length, 1);
+  await io.remove(`${t}/m`);
+  assert.equal(await io.exists(`${t}/m`), false);
+  assert.equal(await io.create(`${t}/m`, ''), true);
+  // a second modIo of the same plugin sees the same state; removing the folder removes what is under it
+  const io2 = await modIo(d);
+  assert.equal(await io2.read(f), 'héllo');
+  await io2.remove(t);
+  assert.equal(await io.exists(f), false);
+  assert.deepEqual(await io.list(t), []);
+  assert.deepEqual(counts, {}, 'no $.fs call and no process for a temp path');
+  assert.equal(existsSync(pjoin(root, '.tmp')), false);
+  // a path beside the temp folder (same prefix, not under it) is a real file
+  await io.write(`${t}-other/f`, 'disk');
+  assert.equal(readFileSync(pjoin(root, '.tmp-other', 'f'), 'utf8'), 'disk');
+  assert.equal(counts['fs.write'], 1);
 });
 
 // A core that reads a new variable must list its literal in modIo's snapshot, or a mod reads undefined.

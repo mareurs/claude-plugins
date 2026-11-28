@@ -216,7 +216,9 @@ test('a marker that vanished between calls is rewritten, not read as claimed (mo
   const first = await preToolGuard(input, io, facts);
   assert.doesNotMatch(first.deny, /see previous message/);
   assert.match((await preToolGuard(input, io, facts)).deny, /see previous message/);
-  rmSync(join(root, '.tmp'), { recursive: true, force: true });
+  // the markers are the mod's in-memory temp state: they vanish only through io.remove
+  assert.equal(existsSync(join(root, '.tmp')), false, 'no marker on disk');
+  for (const name of await io.list(io.tmp)) await io.remove(join(io.tmp, name));
   assert.doesNotMatch((await preToolGuard(input, io, facts)).deny, /see previous message/);
 });
 

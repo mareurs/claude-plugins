@@ -195,8 +195,8 @@ export function fakeDollar(root, env = {}, runs = []) {
       list: async (p) => readdirSync(p).map((name) => ({ name, kind: 'file', size: 0, mtimeMs: 0 })),
     },
     process: {
-      // The plugin's data folder is the world's root, so the mod's temp dir (<data>/tmp) is the world's
-      // tmp/, the TMPDIR of the command hooks (hooksEnv).
+      // The plugin's data folder is the world's root, so the mod's temp dir (<data>/tmp) names the world's
+      // tmp/, the TMPDIR of the command hooks (hooksEnv); modIo holds what lies under it in memory.
       hookEnv: async () => ({ CLAUDE_PLUGIN_DATA: root, CLAUDE_PLUGIN_ROOT: root }),
       run: async (argv, init = {}) => {
         runs.push(argv);

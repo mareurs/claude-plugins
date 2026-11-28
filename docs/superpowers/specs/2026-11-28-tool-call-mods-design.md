@@ -179,7 +179,7 @@ Command: `bash scripts/mod-probe/run.sh` (`PROBE_DIRS="b a"` swaps the order). R
 Task 6 (`codescout-companion/hooks/core/hot-path.test.mjs`). Each payload ran through `editGuards`, `preToolGuard`, `agentHooks` and `postTool`, and the test pins the exact counts in two worlds:
 
 - **nodeIo** (the Codex and command-hook world): only `io.run` starts a process, counted with a counting `Io`. The first table.
-- **modIo** (the Claude Code mod world, over a fake `$` on a fake linux platform): `io.symlink` is `ln -s` and `io.remove` is `rm -rf`, so they start processes too, counted at `$.process.run`. The mod has no `io.rename` and no pid, so the liveness stamp writes nothing. The second table. A Windows mod runs `cmd /c mklink` and `cmd /c del` instead; not asserted.
+- **modIo** (the Claude Code mod world, over a fake `$` on a fake linux platform): `io.symlink` is `ln -s` and `io.remove` of a path outside `io.tmp` is `rm -rf`, so they start processes too, counted at `$.process.run`. The mod has no `io.rename` and no pid, so the liveness stamp writes nothing. The second table. A Windows mod runs `cmd /c mklink` and `cmd /c del` instead; not asserted.
 
 The VDI cost is the sum over the processes: `git` 401 ms (the probe's `git status`), any other binary 201 ms (the empty-shell floor, an estimate).
 
@@ -205,7 +205,9 @@ The VDI cost is the sum over the processes: `git` 401 ms (the probe's `git statu
 
 #### Under the mod (modIo)
 
-Every payload above counts the same under modIo (the same argv), except the five rows below, where a file operation of the core becomes a process. None is on the per-call path of an ordinary tool: Read (denied and exempt), Bash `ls`, Agent, `read_file` without a breaker file and a plain Edit start exactly what the first table shows, which is 0 except the dirty check's `git status` and the constitution binary.
+The mod's temp state is in memory: every path under `io.tmp` (the 3-second window markers and the redirect breaker) is held in a map of the mod process, shared by every hook of the session, and never reaches the disk or a process. So a breaker clear starts no process (its `rm -rf` is gone), and nothing accumulates in the persistent data folder.
+
+Every payload above counts the same under modIo (the same argv), except the four rows below, where a file operation of the core outside `io.tmp` becomes a process. None is on the per-call path of an ordinary tool: Read (denied and exempt), Bash `ls`, Agent, `read_file` without a breaker file and a plain Edit start exactly what the first table shows, which is 0 except the dirty check's `git status` and the constitution binary.
 
 | Payload | Tool | Processes started (modIo) | The processes (argv[0..1]) | VDI cost (estimate) |
 |---|---|---|---|---|
@@ -213,9 +215,10 @@ Every payload above counts the same under modIo (the same argv), except the five
 | `EnterWorktree` naming the worktree, no `.codescout` anywhere | EnterWorktree | 2 | `rm -rf` (the probe of `ensureDir`), `ln -s` | 402 ms |
 | `EnterWorktree` naming none | EnterWorktree | 2 | `git -C` (`worktree list --porcelain`), `ln -s` | 602 ms |
 | `workspace()` activating a pending worktree | `mcp__codescout__workspace` | 1 | `rm -rf` (the pending marker) | 201 ms |
-| codescout call that clears a breaker file | `mcp__codescout__read_file` | 1 | `rm -rf` (the breaker file) | 201 ms |
 
-An `EnterWorktree` under the mod starts at least one more process than under nodeIo (the symlink), and a breaker clear starts one (`rm`); both are rare events, not the per-call path.
+A codescout call that clears a breaker file starts 0 processes under the mod, as under nodeIo (the breaker is in memory).
+
+An `EnterWorktree` under the mod starts at least one more process than under nodeIo (the symlink); it is a rare event, not the per-call path.
 
 Measured on Linux with a counting Io; VDI costs are the probe's medians, not re-measured per payload.
 

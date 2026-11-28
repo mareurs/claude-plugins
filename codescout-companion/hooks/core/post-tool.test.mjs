@@ -249,16 +249,17 @@ test('over modIo: a codescout answer with no breaker starts no process', async (
   assert.deepEqual(runs, []);
 });
 
-test('over modIo: the breaker is cleared (one rm) through the mod temp dir', async () => {
+test('over modIo: the breaker is cleared through the mod temp dir, in memory, with no process', async () => {
   const root = mkRoot();
   const runs = [];
   const io = await modWorldIo(root, {}, runs);
   const f = join(io.tmp, `cs-redirect-${sha('sess-1', 12)}`);
-  mkdirSync(io.tmp, { recursive: true });
-  writeFileSync(f, '2');
+  await io.write(f, '2');
+  assert.equal(await io.exists(f), true);
+  assert.equal(existsSync(f), false, 'the breaker is not on disk');
   await postTool(call('mcp__codescout__symbols'), io, noFacts);
-  assert.equal(existsSync(f), false);
-  assert.equal(runs.length, 1);
+  assert.equal(await io.exists(f), false);
+  assert.equal(runs.length, 0);
 });
 
 // The hooks.json matcher of cs-activate-project is `mcp__.*__workspace`: postTool gates on it, while the

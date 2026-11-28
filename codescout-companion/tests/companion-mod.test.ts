@@ -432,11 +432,8 @@ test('pin: a working directory that cannot be read leaves the placement alone', 
 const W = '/w'
 const sub = (v: unknown) => JSON.parse(JSON.stringify(v).split('{ROOT}').join(W))
 const POOL = ['mcp__codescout__read_file', 'mcp__codescout__symbols', 'mcp__codescout__edit_code', 'mcp__codescout__run_command']
-// preToolGuard's redirect breaker lives at <mod temp dir>/cs-redirect-<sha of the session>: any such
-// path is this one key of the world.
-const BREAKER = 'BREAKER'
-const keyOf = (p: string) => (p.includes('/cs-redirect-') ? BREAKER : p)
-// The plugin's data folder, as $.process.hookEnv names it: the mod's temp dir is <it>/tmp.
+// The plugin's data folder, as $.process.hookEnv names it: the mod's temp dir is <it>/tmp, held in the
+// mod's memory (window markers, the redirect breaker): no path under it reaches this world.
 const DATA = '/data/companion'
 
 type World = {
@@ -455,6 +452,10 @@ type World = {
   beneath?: ((e: any) => any) | 'throw'
   // true = every file write fails
   writeFails?: boolean
+  // the entries `$.fs.list` gives for a directory (else derived from `files`); 'throw' = it fails
+  list?: Record<string, Array<{ name: string; kind: string; size: number; mtimeMs: number }>> | 'throw'
+  // the session's platform as SessionInfo spells it (default 'linux')
+  platform?: string
 }
 
 function world(on: any, w: World = {}) {
@@ -463,8 +464,7 @@ function world(on: any, w: World = {}) {
   const calls: any[] = []
   const isDir = (p: string) => Object.keys(files).some(k => k.startsWith(`${p}/`))
   const stat = (p: string) => {
-    const k = keyOf(p)
-    if (k in files) return { kind: 'file', size: (files[k] ?? '').length, mtimeMs: 0, isLink: false }
+    if (p in files) return { kind: 'file', size: (files[p] ?? '').length, mtimeMs: 0, isLink: false }
     if (isDir(p)) return { kind: 'dir', size: 0, mtimeMs: 0, isLink: false }
     return null
   }
@@ -472,20 +472,19 @@ function world(on: any, w: World = {}) {
   const ask = (v: string | (() => string) | undefined, d: string) => (typeof v === 'function' ? v() : (v ?? d))
   on('session.cwd', () => ({ value: ask(w.cwd, `${W}/solo`) }))
   on('session.id', () => ({ value: ask(w.sid, 's1') }))
-  on('session.info', () => ({ value: { platform: 'linux', transcriptPath: '' } }))
+  on('session.info', () => ({ value: { platform: w.platform ?? 'linux', transcriptPath: '' } }))
   on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_DATA: DATA } }))
   on('tool.list', () => {
     if (w.pool === 'throw') throw new Error('no list')
     return { value: (w.pool ?? POOL).map(name => ({ name, description: '', mcp: name.startsWith('mcp__') })) }
   })
   on('fs.read', (_: unknown, e: { path: string }) => {
-    const k = keyOf(e.path)
-    if (!(k in files)) throw new Error(`ENOENT ${e.path}`)
-    return { value: files[k] }
+    if (!(e.path in files)) throw new Error(`ENOENT ${e.path}`)
+    return { value: files[e.path] }
   })
   on('fs.write', (_: unknown, e: { path: string; text: string }) => {
     if (w.writeFails) throw new Error('read-only')
-    files[keyOf(e.path)] = e.text
+    files[e.path] = e.text
     return { value: undefined }
   })
   on('fs.exists', (_: unknown, e: { path: string }) => ({ value: stat(e.path) !== null }))
@@ -495,6 +494,8 @@ function world(on: any, w: World = {}) {
     return { value: e.resolve ? { ...s, realPath: e.path } : s }
   })
   on('fs.list', (_: unknown, e: { path: string }) => {
+    if (w.list === 'throw') throw new Error(`EACCES ${e.path}`)
+    if (w.list && e.path in w.list) return { value: w.list[e.path] }
     const names = new Set<string>()
     for (const k of Object.keys(files)) if (k.startsWith(`${e.path}/`)) names.add(k.slice(e.path.length + 1).split('/')[0] ?? '')
     if (!names.size) throw new Error(`ENOENT ${e.path}`)
@@ -509,7 +510,8 @@ function world(on: any, w: World = {}) {
       return w.nodeEnv === false ? done(1, '', 'no node') : done(0, JSON.stringify({ home: HOME, configDir: '' }))
     }
     if (argv[0] === 'rm') {
-      delete files[keyOf(argv[2] ?? '')]
+      // rm -rf -- <path>, rm -f -- <path>...
+      for (const p of argv.slice(argv.indexOf('--') + 1)) delete files[p]
       return done(0)
     }
     const r = w.run ? w.run(argv) : null
@@ -612,7 +614,7 @@ test('agent group: a prompt naming a foreign repository is rewritten: next({ ...
   expect(w.calls[0].description).toBe('d')
 })
 
-test('post group: a codescout read_file clears the breaker (cs-liveness) and its verified advice moves to context', async ($, on) => {
+test('post group: a codescout read_file moves its verified advice to context', async ($, on) => {
   const c = FIXTURES.relocate
   const blocks = c.input.tool_response
   const guide = { type: 'text', text: '<!-- auto-injected guide -->' }
@@ -622,7 +624,6 @@ test('post group: a codescout read_file clears the breaker (cs-liveness) and its
     sid: c.input.session_id,
     // the variable as the session started: the mod must answer it from $.session.id() at call time
     env: { ...ENV, CLAUDE_CODE_SESSION_ID: 'stale-at-start' },
-    files: { [BREAKER]: '3\tread_file' },
     beneath: () => ({ ref: 7, result: [...blocks, guide], text: 'joined', isReadOnly: true }),
   })
 
@@ -634,8 +635,37 @@ test('post group: a codescout read_file clears the breaker (cs-liveness) and its
   expect(r.result).toEqual([...c.expected.updatedToolOutput, guide])
   expect(r.ref).toBeUndefined()
   expect(r.text).toBeUndefined()
-  expect(w.runs.filter(a => a[0] === 'rm').length).toBe(1)
-  expect(BREAKER in w.files).toBe(false)
+  expect(w.calls.length).toBe(1)
+})
+
+// The breaker: three refused native calls (three tools, one strike each) bring it to the threshold; a
+// codescout read_file (a tool the last refusal names) clears it in the post group. The pre-tool group
+// wrote it and the post group cleared it through the same in-memory temp state: the next refusal counts
+// 1, not 4 (4 would stand the guard down). No file, no process.
+test('post group: a codescout answer clears the breaker the pre-tool group wrote, in memory', async ($, on) => {
+  // no HOME: the redirect stands aside and the guards decide
+  const w = world(on, {
+    env: { CLAUDE_CONFIG_DIR: `${W}/cfg`, PATH: `${W}/bin` },
+    nodeEnv: false,
+    files: { [`${W}/solo/.git/HEAD`]: 'ref' },
+    beneath: () => ({ result: [{ type: 'text', text: 'ok' }] }),
+  })
+
+  const grep: any = await $.tool.call({ tool: 'Grep', pattern: 'x', path: `${W}/solo/src` } as any)
+  const glob: any = await $.tool.call({ tool: 'Glob', pattern: '**/*.rs', path: `${W}/solo` } as any)
+  const read: any = await $.tool.call({ tool: 'Read', file_path: `${W}/solo/src/a.rs` })
+  expect(grep.deny).toBeDefined()
+  expect(glob.deny).toBeDefined()
+  expect(read.deny).toContain('3 redirects in a row')
+
+  const answered: any = await $.tool.call({ tool: 'mcp__codescout__read_file', path: 'src/a.rs' } as any)
+  expect(answered.deny).toBeUndefined()
+
+  const bash: any = await $.tool.call({ tool: 'Bash', command: 'cat src/a.rs' } as any)
+  expect(bash.deny).toBeDefined()
+  expect(bash.deny).not.toContain('redirects in a row')
+  expect(Object.keys(w.files).filter(k => k.startsWith(`${DATA}/tmp`))).toEqual([])
+  expect(w.runs.filter(a => a[0] === 'rm')).toEqual([])
   expect(w.calls.length).toBe(1)
 })
 
@@ -739,8 +769,14 @@ test('two groups: the inner group (edit, the constitution rule) refuses an Edit 
 })
 
 test('two groups: with no deny, both contexts reach the result (the outer collects the inner)', async ($, on) => {
-  // the breaker past its threshold: the pre-tool guard stands down with a context
-  const w = world(on, { env: ENV, files: { [`${W}/solo/.git/HEAD`]: 'ref', [BREAKER]: '3' }, run: DIRTY })
+  const w = world(on, { env: ENV, nodeEnv: false, files: { [`${W}/solo/.git/HEAD`]: 'ref' }, run: DIRTY })
+  // the breaker past its threshold: three refused native calls of three tools count three strikes, and
+  // the pre-tool guard stands down for the Edit (the fourth) with a context
+  for (const c of [
+    { tool: 'Grep', pattern: 'x', path: `${W}/solo/src` },
+    { tool: 'Glob', pattern: '**/*.rs', path: `${W}/solo` },
+    { tool: 'Read', file_path: `${W}/solo/src/a.rs` },
+  ]) expect(((await $.tool.call(c as any)) as any).deny).toBeDefined()
 
   const r: any = await $.tool.call({ tool: 'Edit', file_path: `${W}/solo/src/a.ts`, old_string: 'a', new_string: 'b' })
 
@@ -888,6 +924,58 @@ test('a marker that cannot be written does not stop the prompt', async ($, on) =
   })
   await $.prompt.submit({ text: 'hello' })
   expect(reached).toBe(true)
+})
+
+// ---- the sweep of old alive markers at session.start ----------------------------------------------------
+// Markers older than 7 days are removed in one process; none that old, no process at all.
+
+const DAY = 24 * 60 * 60 * 1000
+const entry = (name: string, ageMs: number, kind = 'file') => ({ name, kind, size: 1, mtimeMs: kind === 'file' ? Date.now() - ageMs : 0 })
+const startSession = async ($: any, on: any) => {
+  let reached = false
+  on('session.start', () => {
+    reached = true
+    return { cwd: '/proj' }
+  })
+  await $.session.start({ cwd: '/proj', surface: null, isInteractive: false })
+  return reached
+}
+
+test('sweep: no marker older than 7 days, no process', async ($, on) => {
+  const w = world(on, { sid: 'sA', list: { [ALIVE]: [entry('sA', 0), entry('old', 6 * DAY), entry('old.warned', 6 * DAY)] } })
+
+  expect(await startSession($, on)).toBe(true)
+
+  expect(w.runs).toEqual([])
+  expect(`${ALIVE}/sA` in w.files).toBe(true)
+})
+
+test('sweep: the expired markers, and only those, go in one process', async ($, on) => {
+  const w = world(on, {
+    sid: 'sA',
+    list: { [ALIVE]: [entry('sA', 0), entry('x1', 8 * DAY), entry('x1.warned', 8 * DAY), entry('young', 2 * DAY), entry('d', 30 * DAY, 'dir')] },
+  })
+
+  expect(await startSession($, on)).toBe(true)
+
+  expect(w.runs).toEqual([['rm', '-f', '--', `${ALIVE}/x1`, `${ALIVE}/x1.warned`]])
+})
+
+test('sweep: on Windows one del, and a path that cmd would parse again is left alone', async ($, on) => {
+  const w = world(on, { sid: 'sA', platform: 'windows', list: { [ALIVE]: [entry('x1', 8 * DAY), entry('a&b', 8 * DAY)] } })
+
+  expect(await startSession($, on)).toBe(true)
+
+  expect(w.runs).toEqual([['cmd', '/c', 'del', '/q', '\\data\\companion\\mod-alive\\x1']])
+})
+
+test('sweep: a folder that cannot be listed starts nothing and the session starts', async ($, on) => {
+  const w = world(on, { sid: 'sA', list: 'throw' })
+
+  expect(await startSession($, on)).toBe(true)
+
+  expect(w.runs).toEqual([])
+  expect(`${ALIVE}/sA` in w.files).toBe(true)
 })
 
 // ---- Monitor: refused only where run_command can take its place ----------------------------------------

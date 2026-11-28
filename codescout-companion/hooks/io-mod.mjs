@@ -1,14 +1,28 @@
 // Io port for a Claude Code mod, over the mod's `$` interface. Contract: core/io.mjs.
 // No Node module import, no dynamic import, no CommonJS require: a mod cannot load
 // them (tests/test-core-purity.sh asserts it).
-import { join, dirname } from './core/io.mjs';
+import { join, dirname, normalize } from './core/io.mjs';
 
 // The tail of the `create` chain of each path in this process (see `create`). Module level: every modIo shares it.
 const createChains = new Map();
 
+// `cmd /c` parses its command line again, so a path holding one of these characters could run a second
+// command: a win32 process is never started with such a path.
+export const cmdUnsafe = (p) => /[&|<>^%]/.test(p);
+
+// The mod's temp state: every path under `io.tmp` (window markers, the redirect breaker) lives here,
+// never on disk, so nothing piles up in the persistent data folder and no process removes it. One Map
+// per mod process, keyed by the full normalized path: every modIo of the process shares it, so the
+// breaker the pre-tool group writes is the one the post group clears. Value: { text, mtimeMs }.
+const tmpState = new Map();
+
+/** Drop the temp state: `register` calls it, so a reload (and each test of the mod) starts clean. */
+export function clearTmpState() { tmpState.clear(); }
+
 // The temp folder of each plugin root, asked once per module: `<CLAUDE_PLUGIN_DATA>/tmp`, the plugin's
 // data folder that `$.process.hookEnv()` names (kept across updates, never the checkout or the
-// versioned install folder); `<plugin root>/.tmp` when it cannot be had.
+// versioned install folder); `<plugin root>/.tmp` when it cannot be had. It names the paths of the
+// temp state only: what lies under it is held in `tmpState`, and the folder is never created.
 const tmpOfRoot = new Map();
 function tmpOf($) {
   const root = $.plugin.root;
@@ -51,19 +65,41 @@ export async function modIo($) {
   // `$.fs.write` creates parent directories and is not confined to the plugin root.
   const tmp = await tmpOf($);
 
+  // Paths under `tmp` (and `tmp` itself) are served by `tmpState`.
+  const tmpKey = normalize(tmp);
+  const keyOf = (p) => {
+    if (typeof p !== 'string' || p === '') return null;
+    const k = normalize(p);
+    return k === tmpKey || k.startsWith(`${tmpKey}/`) || k.startsWith(`${tmpKey}\\`) ? k : null;
+  };
+  const childOf = (k, dir) => (k.startsWith(`${dir}/`) || k.startsWith(`${dir}\\`) ? k.slice(dir.length + 1) : null);
+  const tmpIsDir = (k) => k === tmpKey || [...tmpState.keys()].some((x) => childOf(x, k) !== null);
+  const tmpStat = (k) => {
+    const f = tmpState.get(k);
+    if (f) return { kind: 'file', mtimeMs: f.mtimeMs, size: new TextEncoder().encode(f.text).length };
+    return tmpIsDir(k) ? { kind: 'dir', mtimeMs: 0, size: 0 } : null;
+  };
+  const tmpWrite = (k, t) => { tmpState.set(k, { text: String(t), mtimeMs: Date.now() }); };
+
   const stat = async (p) => {
+    const k = keyOf(p);
+    if (k) return tmpStat(k);
     try {
       const s = await $.fs.stat(p);
       return { kind: s.kind, mtimeMs: s.mtimeMs, size: s.size };
     } catch { return null; }
   };
   const exists = async (p) => {
+    const k = keyOf(p);
+    if (k) return tmpStat(k) !== null;
     try { return await $.fs.exists(p); } catch { return false; }
   };
   // `$.fs.read` rejects an answer over 4 MiB. A larger file is read in byte ranges and
   // decoded once, so a range that cuts a multi-byte character does not corrupt it.
   const MAX_READ = 4194304;
   const read = async (p) => {
+    const k = keyOf(p);
+    if (k) { const f = tmpState.get(k); return f ? f.text : null; }
     try { return await $.fs.read(p); } catch { /* missing, unreadable or too large */ }
     const s = await stat(p);
     if (!s || s.kind !== 'file' || s.size <= MAX_READ) return null;
@@ -90,12 +126,23 @@ export async function modIo($) {
 
   return {
     read,
-    async write(p, t) { await $.fs.write(p, t); },
-    // Exclusive create. Parallel tool calls of a session run in this one process, so the creates of one
+    async write(p, t) {
+      const k = keyOf(p);
+      if (k) { tmpWrite(k, t); return; }
+      await $.fs.write(p, t);
+    },
+    // Exclusive create. A temp path is checked and set in one synchronous step, which is atomic here.
+    // For any other path: parallel tool calls of a session run in this one process, so the creates of one
     // path run one after the other: each waits for the previous one, then checks and writes. That makes
     // the claim atomic here, and a file that vanished is taken again by the next create. A rejection
     // reaches the caller that caused it; the chain goes on.
     create(p, t) {
+      const k = keyOf(p);
+      if (k) {
+        if (tmpState.has(k)) return Promise.resolve(false);
+        tmpWrite(k, t);
+        return Promise.resolve(true);
+      }
       const prev = createChains.get(p) || Promise.resolve();
       const run = prev.then(async () => {
         if (await exists(p)) return false;
@@ -110,13 +157,29 @@ export async function modIo($) {
     exists,
     stat,
     async realpath(p) {
+      if (keyOf(p)) return p;
       try { return (await $.fs.stat(p, { resolve: true })).realPath ?? p; } catch { return p; }
     },
     async list(p) {
+      const k = keyOf(p);
+      if (k) {
+        const names = new Set();
+        for (const x of tmpState.keys()) {
+          const rest = childOf(x, k);
+          if (rest !== null) names.add(rest.split(/[\\/]/)[0]);
+        }
+        return [...names];
+      }
       try { return (await $.fs.list(p)).map((e) => e.name); } catch { return []; }
     },
-    // The mod's `$.fs` has no remove: delegate to the platform tool.
+    // The mod's `$.fs` has no remove: a temp path is dropped from memory (with what is under it);
+    // any other path is removed by the platform tool.
     async remove(p) {
+      const k = keyOf(p);
+      if (k) {
+        for (const x of [...tmpState.keys()]) if (x === k || childOf(x, k) !== null) tmpState.delete(x);
+        return;
+      }
       if (platform === 'win32') {
         const s = await stat(p);
         await run(s && s.kind === 'dir' ? ['cmd', '/c', 'rmdir', '/s', '/q', p] : ['cmd', '/c', 'del', '/f', '/q', p]);
