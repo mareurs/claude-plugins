@@ -118,7 +118,8 @@ jobs:
         # tests/run-all.sh still honours a CS_TEST_SKIP deny-list (space-separated
         # basenames). It prints what it skipped and FAILS if a name matches no
         # discovered suite, so an exclusion cannot rot into silence.
-        run: bash tests/run-all.sh
+        # CS_TEST_ALL=1 adds the optional tier (slow suites; see tests/run-all.sh).
+        run: CS_TEST_ALL=1 bash tests/run-all.sh
 
   full-suite-floor:
     name: full hook + skill suite (linux, runtime floor)
@@ -150,4 +151,4 @@ jobs:
         run: npm ci --prefix codescout-companion --ignore-scripts --omit=optional
 
       - name: Full suite
-        run: bash tests/run-all.sh
+        run: CS_TEST_ALL=1 bash tests/run-all.sh

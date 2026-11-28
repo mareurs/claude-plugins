@@ -81,7 +81,7 @@ fi
 # AGENTS.override.md, which Codex loads in place of AGENTS.md. No-op without local facts.
 ./scripts/gen-local-instructions.sh
 if [ "${SKIP_TESTS:-0}" != "1" ]; then
-  echo "▶ tests: ./tests/run-all.sh"; ./tests/run-all.sh
+  echo "▶ tests: CS_TEST_ALL=1 ./tests/run-all.sh"; CS_TEST_ALL=1 ./tests/run-all.sh
   source "$REPO_ROOT/scripts/lib-buddy-pytest.sh"
   run_buddy_pytest buddy
 fi

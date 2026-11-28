@@ -37,22 +37,6 @@ if [ -d "$EFFORT_TESTS_DIR" ]; then
   )
 fi
 
-# effort-steering/**/spikes/** are experiment tooling (S1-S5: preregistered runners, a fake-docker
-# harness), not shipped code; measured 2026-11-28, they take 296 of 711 s of a serial run (42%).
-# They are left out unless CS_TEST_SPIKES=1, and the skip is printed below, never silent.
-# `effort-steering/core` and `adapter` stay in: they test the code a hook would run.
-SPIKE_SKIPPED=0
-if [ "${CS_TEST_SPIKES:-}" != "1" ] && [ "${#EFFORT_SUITES[@]}" -ne 0 ]; then
-  KEPT_EFFORT=()
-  for f in "${EFFORT_SUITES[@]}"; do
-    case "$f" in
-      */effort-steering/spikes/*) SPIKE_SKIPPED=$((SPIKE_SKIPPED + 1)) ;;
-      *) KEPT_EFFORT+=("$f") ;;
-    esac
-  done
-  EFFORT_SUITES=(${KEPT_EFFORT[@]+"${KEPT_EFFORT[@]}"})
-fi
-
 SDD_HOOK_TESTS_DIR="$SCRIPT_DIR/../sdd/hooks"
 WAKE_TESTS_DIR="$SCRIPT_DIR/../codescout-companion/background-wake"
 WAKE_SUITES=()
@@ -68,6 +52,30 @@ fi
 shopt -s nullglob
 SUITES=("$SCRIPT_DIR"/test-*.sh "$SCRIPT_DIR"/../harnesses/*/tests/test-*.sh "$HOOK_TESTS_DIR"/*.test.sh "$SKILL_TESTS_DIR"/*/*.test.sh "$HOOK_TESTS_DIR"/*.test.mjs "$SDD_HOOK_TESTS_DIR"/*.test.mjs "$PI_EXTENSION_TESTS_DIR"/*.test.mjs ${EFFORT_SUITES[@]+"${EFFORT_SUITES[@]}"} ${WAKE_SUITES[@]+"${WAKE_SUITES[@]}"})
 shopt -u nullglob
+
+# OPTIONAL TIER. Suites that are slow or need something the host may lack. A plain run leaves them
+# out; CS_TEST_ALL=1 runs everything (release.sh and CI set it). The skip is printed at the end with
+# the reason to run each one, so an agent that changed the matching code knows which suite to run:
+# `bash <path>` runs one. Measured 2026-11-28 (serial): spikes 296 s, skill-call-legality 29 s,
+# opencode-adapter 33 s, recon-bootstrap 14 s, of 711 s in all. Keep this list to suites that have a
+# stated reason; a suite for shipped hook code belongs in the default run.
+TIER_PATTERNS=("*/effort-steering/spikes/*" "*/tests/test-skill-call-legality.sh" "*/tests/test-recon-bootstrap.sh" "*/harnesses/opencode/tests/test-opencode-adapter.sh")
+TIER_NAMES=("effort-steering/spikes/*" "tests/test-skill-call-legality.sh" "tests/test-recon-bootstrap.sh" "harnesses/opencode/tests/test-opencode-adapter.sh")
+TIER_WHEN=("you changed effort-steering/spikes" "you edited the tool calls a skill shows (needs the codescout binary)" "you changed the reconnaissance skill or its scripts (needs the codescout binary)" "you changed a hook's lib.mjs, a deny payload or hooks.json (the OpenCode bridges)")
+TIER_COUNT=(0 0 0 0)
+if [ "${CS_TEST_ALL:-}" != "1" ]; then
+  KEPT=()
+  for f in "${SUITES[@]}"; do
+    hit=""
+    for i in "${!TIER_PATTERNS[@]}"; do
+      case "$f" in
+        ${TIER_PATTERNS[$i]}) TIER_COUNT[$i]=$((TIER_COUNT[$i] + 1)); hit=1; break ;;
+      esac
+    done
+    [ -n "$hit" ] || KEPT+=("$f")
+  done
+  SUITES=("${KEPT[@]}")
+fi
 
 if [ "${1:-}" = "--list" ]; then
   printf '%s\n' "${SUITES[@]}"
@@ -210,8 +218,13 @@ if [ "$WAKE_RUNTIME_SKIPPED" -ne 0 ]; then
   echo "▷ $WAKE_RUNTIME_SKIPPED background-wake suite(s) SKIPPED, not passed: runtime too old (see the notice at the top)"
   echo ""
 fi
-if [ "$SPIKE_SKIPPED" -ne 0 ]; then
-  echo "▷ $SPIKE_SKIPPED effort-steering spike suite(s) SKIPPED, not passed (about 5 min). Run them with: CS_TEST_SPIKES=1 tests/run-all.sh"
+for i in "${!TIER_NAMES[@]}"; do
+  if [ "${TIER_COUNT[$i]}" -ne 0 ]; then
+    echo "▷ ${TIER_COUNT[$i]} suite(s) SKIPPED, not passed: ${TIER_NAMES[$i]}. Run them if ${TIER_WHEN[$i]}."
+  fi
+done
+if [ "${TIER_COUNT[*]}" != "0 0 0 0" ]; then
+  echo "  All of them: CS_TEST_ALL=1 tests/run-all.sh   One suite: bash <path above>"
   echo ""
 fi
 

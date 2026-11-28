@@ -183,6 +183,8 @@ Run before any version bump:
 cd buddy && pytest
 ```
 
+`run-all.sh` leaves out an optional tier of slow suites and prints each one it skipped, with the change that calls for it. When your change matches a printed reason, run that suite (`bash <path>`) before you call the work done. `CS_TEST_ALL=1` runs everything; `release.sh` and CI set it.
+
 **Write tests when you find issues.** If a design review, code review, or debugging session
 reveals a bug or edge case — write a test for it before or alongside the fix. Don't rely on
 manual verification for behavior that can be captured as an automated test.

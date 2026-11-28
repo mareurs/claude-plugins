@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# tests/test-run-all-tier.sh — run-all.sh leaves out the optional tier, says so, and runs it on request.
+#
+# WHY THIS EXISTS. The optional tier (slow suites, see TIER_PATTERNS in run-all.sh) is the one place
+# where a suite is left out on purpose. An exclusion nobody sees reads as coverage, and an agent that
+# changed the matching code must learn from the output which suite to run. So the runner must (1) not
+# run a tier suite by default, (2) print each skipped group with the reason to run it, (3) run every
+# suite with CS_TEST_ALL=1, and (4) not let the tier hide a failing suite of the default set.
+#
+# HOW IT TESTS. Like test-run-all-effort-discovery.sh: it copies the REAL run-all.sh into a throwaway
+# tree and plants tiny suites at paths that match the tier patterns, so no real suite runs.
+set -uo pipefail
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PASS=0
+FAIL=0
+ok()   { echo "  PASS: $1"; PASS=$((PASS + 1)); }
+fail() { echo "  FAIL: $1"; FAIL=$((FAIL + 1)); }
+
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/run-all-tier-XXXXXX")"
+trap 'rm -rf "$TMP"' EXIT
+
+make_tree() {
+  local root="$1"
+  mkdir -p "$root/tests" "$root/scripts" "$root/effort-steering/spikes" "$root/harnesses/opencode/tests"
+  cp "$REPO/tests/run-all.sh" "$root/tests/run-all.sh"
+  printf '#!/bin/bash\nexit 0\n' > "$root/scripts/check-hooks-installed.sh"
+  printf '#!/bin/bash\necho RAN_DEFAULT\n' > "$root/tests/test-default.sh"
+  printf '#!/bin/bash\necho RAN_SKILL_LEGALITY\n' > "$root/tests/test-skill-call-legality.sh"
+  printf '#!/bin/bash\necho RAN_OPENCODE\n' > "$root/harnesses/opencode/tests/test-opencode-adapter.sh"
+  echo "console.log('RAN_SPIKE');" > "$root/effort-steering/spikes/s9.test.mjs"
+}
+
+echo "── run-all.sh optional tier ──"
+
+# 1. A plain run executes the default suite and none of the tier.
+T1="$TMP/plain"; make_tree "$T1"
+OUT="$(bash "$T1/tests/run-all.sh" 2>&1)"; RC=$?
+[ "$RC" -eq 0 ] && ok "plain run exits 0" || fail "plain run exits 0 (rc=$RC)"
+[[ "$OUT" == *RAN_DEFAULT* ]] && ok "the default suite runs" || fail "the default suite did not run"
+for m in RAN_SKILL_LEGALITY RAN_OPENCODE RAN_SPIKE; do
+  [[ "$OUT" != *"$m"* ]] && ok "tier suite $m is left out" || fail "tier suite $m ran in a plain run"
+done
+
+# 2. Each skipped group is printed, with its reason and the way to run it.
+for want in "1 suite(s) SKIPPED, not passed: tests/test-skill-call-legality.sh" \
+            "1 suite(s) SKIPPED, not passed: effort-steering/spikes/*" \
+            "1 suite(s) SKIPPED, not passed: harnesses/opencode/tests/test-opencode-adapter.sh" \
+            "Run them if you edited the tool calls a skill shows" \
+            "CS_TEST_ALL=1 tests/run-all.sh"; do
+  [[ "$OUT" == *"$want"* ]] && ok "output says: $want" || fail "output lacks: $want"
+done
+
+# 3. CS_TEST_ALL=1 runs everything and prints no skip note.
+OUT3="$(CS_TEST_ALL=1 bash "$T1/tests/run-all.sh" 2>&1)"; RC3=$?
+[ "$RC3" -eq 0 ] && ok "CS_TEST_ALL=1 run exits 0" || fail "CS_TEST_ALL=1 run exits 0 (rc=$RC3)"
+for m in RAN_DEFAULT RAN_SKILL_LEGALITY RAN_OPENCODE RAN_SPIKE; do
+  [[ "$OUT3" == *"$m"* ]] && ok "CS_TEST_ALL=1 runs $m" || fail "CS_TEST_ALL=1 did not run $m"
+done
+[[ "$OUT3" != *"SKIPPED, not passed: tests/test-skill-call-legality.sh"* ]] \
+  && ok "CS_TEST_ALL=1 prints no tier skip note" || fail "CS_TEST_ALL=1 still prints the tier skip note"
+
+# 4. A failing tier suite fails an ALL run; a failing default suite fails a plain run.
+T4="$TMP/tier-fail"; make_tree "$T4"
+printf '#!/bin/bash\nexit 1\n' > "$T4/tests/test-skill-call-legality.sh"
+CS_TEST_ALL=1 bash "$T4/tests/run-all.sh" >/dev/null 2>&1; RC4=$?
+[ "$RC4" -ne 0 ] && ok "a failing tier suite fails a CS_TEST_ALL=1 run" || fail "a failing tier suite passed a CS_TEST_ALL=1 run"
+T5="$TMP/default-fail"; make_tree "$T5"
+printf '#!/bin/bash\nexit 1\n' > "$T5/tests/test-default.sh"
+bash "$T5/tests/run-all.sh" >/dev/null 2>&1; RC5=$?
+[ "$RC5" -ne 0 ] && ok "a failing default suite fails a plain run" || fail "a failing default suite passed a plain run"
+
+# 5. --list shows what a plain run executes.
+LIST="$(bash "$T1/tests/run-all.sh" --list)"
+[[ "$LIST" == *test-default.sh* && "$LIST" != *test-skill-call-legality.sh* ]] \
+  && ok "--list omits the tier" || fail "--list does not match a plain run: $LIST"
+
+echo "  ── run-all tier: $PASS passed, $FAIL failed"
+[ "$FAIL" -eq 0 ]
