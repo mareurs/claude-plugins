@@ -29,7 +29,7 @@ json.dump({'pid':999999,'ppid':ppid,'started_at':'2026-01-01T00:00:00Z',
 field() { python3 -c "import json,sys;print(json.load(open(sys.argv[1])).get(sys.argv[2]))" "$1" "$2"; }
 
 run_hook() {
-  echo '{"session_id":"conv-test","tool_name":"mcp__codescout__symbols"}' \
+  echo '{"session_id":"conv-A","tool_name":"mcp__codescout__symbols"}' \
     | XDG_STATE_HOME="$TMP" node "$HOOK" >/dev/null 2>&1
 }
 
@@ -98,6 +98,32 @@ got=$(field "$SLOTS/outer.json" hook_at)
 [ "$got" = "$OLD" ] \
   && pass "nested: the ancestor session's slot is untouched" \
   || fail "nested: the ancestor session's slot is untouched" "hook_at became $got"
+
+# A Codex app server is the common parent of several threads' server slots.
+# A stale own slot must still refresh, while the sibling keeps its original timestamp.
+if [ "$(uname)" = "Linux" ]; then
+  mkdir "$TMP/bin"
+  ln -s "$(command -v bash)" "$TMP/bin/codex"
+  SLOTS="$SLOTS" TMP="$TMP" HOOK="$HOOK" OLD="$OLD" "$TMP/bin/codex" -c '
+    slot() {
+      printf "{\"pid\":999997,\"ppid\":%s,\"session\":\"%s\",\"hook_at\":\"%s\"}" \
+        "$$" "$2" "$OLD" > "$SLOTS/$1.json"
+    }
+    slot codex-own conv-own
+    slot codex-sibling conv-sibling
+    echo "{\"session_id\":\"conv-own\",\"tool_name\":\"mcp__codescout__symbols\"}" \
+      | XDG_STATE_HOME="$TMP" node "$HOOK" >/dev/null 2>&1
+    rc=$?
+  '
+  got=$(field "$SLOTS/codex-own.json" hook_at)
+  [ "$got" != "$OLD" ] && [ "$got" != "None" ] \
+    && pass "codex: the calling thread refreshes its own slot" \
+    || fail "codex: the calling thread refreshes its own slot" "hook_at still $got"
+  got=$(field "$SLOTS/codex-sibling.json" hook_at)
+  [ "$got" = "$OLD" ] \
+    && pass "codex: a sibling slot under the same daemon is untouched" \
+    || fail "codex: a sibling slot under the same daemon is untouched" "hook_at became $got"
+fi
 
 echo; echo "cs-liveness: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
