@@ -23,7 +23,7 @@
 //
 // The detection is a port, line for line, of the Rust: the two repositories cannot share a
 // file, so the table of the Rust unit test is repeated in door-shell-guard.test.sh.
-import { readInput, denyPreToolUse } from './lib.mjs';
+import { readInput, denyPreToolUse, isMain } from './lib.mjs';
 
 // The one heredoc opener pattern: group 1 and 2 are a quoted delimiter, group 3 a bare one.
 const HEREDOC_OPEN = /<<-?\s*(?:'([A-Za-z_][A-Za-z0-9_]*)'|"([A-Za-z_][A-Za-z0-9_]*)"|([A-Za-z_][A-Za-z0-9_]*))/;
@@ -204,21 +204,29 @@ function refusal(hazard) {
   return `${error}\n\n${hint}`;
 }
 
-const input = readInput();
-if (!input) process.exit(0);
-// The raw name, not normalizedToolName: that maps run_command/terminal/shell to Bash too, and
-// codescout's own run_command already runs this gate (a hard deny there is wrong).
-if (input.tool_name !== 'Bash') process.exit(0);
-const cmd = (input.tool_input && input.tool_input.command) || '';
-if (!cmd) process.exit(0);
+// The decision as a function, so pre-tool-guard.mjs can run it in its own process. Returns the
+// refusal text, or null to allow.
+export function doorDenyReason(input) {
+  if (!input) return null;
+  // The raw name, not normalizedToolName: that maps run_command/terminal/shell to Bash too, and
+  // codescout's own run_command already runs this gate (a hard deny there is wrong).
+  if (input.tool_name !== 'Bash') return null;
+  const cmd = (input.tool_input && input.tool_input.command) || '';
+  if (!cmd) return null;
 
-// Fail open: a hook must exit 0 even on error (lib.mjs FAIL-OPEN CONTRACT).
-let hazard = null;
-try {
-  hazard = doorShellHazard(cmd);
-} catch {
+  // Fail open: a hook must exit 0 even on error (lib.mjs FAIL-OPEN CONTRACT).
+  let hazard = null;
+  try {
+    hazard = doorShellHazard(cmd);
+  } catch {
+    return null;
+  }
+  return hazard ? refusal(hazard) : null;
+}
+
+// Standalone run (the hook entry in the Codex manifest and the tests): stdin in, deny JSON out.
+if (isMain(import.meta.url)) {
+  const reason = doorDenyReason(readInput());
+  if (reason) denyPreToolUse(reason);
   process.exit(0);
 }
-if (!hazard) process.exit(0);
-denyPreToolUse(refusal(hazard));
-process.exit(0);

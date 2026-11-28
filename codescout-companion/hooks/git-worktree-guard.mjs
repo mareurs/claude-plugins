@@ -12,7 +12,7 @@
 // it ran unguarded. A mere mention inside an `echo` string was enough to disarm
 // the guard. See docs/issues/archive/2026-09-01-worktree-guard-scans-the-whole-command-
 // so-a-heredoc-blocks-and-a-mention-disarms.md
-import { readInput, git, denyPreToolUse } from './lib.mjs';
+import { readInput, git, denyPreToolUse, isMain } from './lib.mjs';
 
 // Heredoc bodies are data by definition — drop them before any command test.
 // `<<-` permits a tab-indented terminator, so the terminator match is trimmed.
@@ -81,17 +81,6 @@ function segments(s) {
   }
 }
 
-const input = readInput();
-if (!input) process.exit(0);
-
-if ((input.tool_name || '') !== 'Bash') process.exit(0);
-
-const cmd = (input.tool_input && input.tool_input.command) || '';
-if (!cmd) process.exit(0);
-
-const cwd = input.cwd || '';
-if (!cwd) process.exit(0);
-
 // Destructive git verbs (bare `git checkout <ref>` is read-mostly, skipped).
 // Boundary is whitespace-or-end, not \b: a hyphen is a non-word character, so
 // \b let `merge-base`/`commit-tree`-style read-only plumbing match a bare verb
@@ -103,34 +92,9 @@ const EXPLICIT_C = /git\s+-C\s+\S+\s+(commit|push|reset|rebase|merge|checkout)\b
 // (`cd "/path with space"` is not recognised) — parity, not an improvement.
 const CD_TO_PATH = /^\s*cd\s+\S+\s*$/;
 
-// A `cd` persists for the remainder of the shell invocation, so it exempts every
-// LATER segment — that keeps the documented `cd /p && git commit && git push`
-// workaround working, which a strict adjacency rule would have broken. It does
-// NOT exempt earlier ones: `git commit && cd /p` really did run the commit in the
-// ambiguous cwd.
-let violating = null;
-let cdApplied = false;
-for (const seg of segments(stripQuoted(stripHeredocs(cmd)))) {
-  if (CD_TO_PATH.test(seg.text)) { cdApplied = true; continue; }
-  if (!TRIGGER.test(seg.text)) continue;
-  if (EXPLICIT_C.test(seg.text)) continue;
-  if (cdApplied) continue;
-  violating = seg.text.trim();
-  break;
-}
-if (!violating) process.exit(0);
-
-// Skip if cwd is not inside a git repo.
-if (git(cwd, ['rev-parse', '--is-inside-work-tree']) === null) process.exit(0);
-
-// Single-worktree carve-out: count `worktree <path>` porcelain lines.
-const porcelain = git(cwd, ['worktree', 'list', '--porcelain']) || '';
-const wtCount = (porcelain.match(/^worktree /gm) || []).length;
-if (wtCount < 2) process.exit(0);
-
-const wtList = git(cwd, ['worktree', 'list']) || '';
-
-const reason = `⛔ Worktree-ambiguous git mutation. BLOCKED.
+// The refusal text. Kept at column 0 so the template adds no indentation to the message.
+function refusal({ cmd, violating, cwd, wtCount, wtList }) {
+  return `⛔ Worktree-ambiguous git mutation. BLOCKED.
 
 Command : ${cmd}
 Offender: ${violating}
@@ -154,6 +118,48 @@ the escape neither blocks nor disarms this guard.
 
 The carve-out skips single-worktree repos — this only fires when ambiguity
 actually exists.`;
+}
 
-denyPreToolUse(reason);
-process.exit(0);
+// A `cd` persists for the remainder of the shell invocation, so it exempts every
+// LATER segment — that keeps the documented `cd /p && git commit && git push`
+// workaround working, which a strict adjacency rule would have broken. It does
+// NOT exempt earlier ones: `git commit && cd /p` really did run the commit in the
+// ambiguous cwd.
+// The decision as a function, so pre-tool-guard.mjs can run it in its own process. Returns the deny
+// reason, or null to allow.
+export function worktreeDenyReason(input) {
+  if (!input || (input.tool_name || '') !== 'Bash') return null;
+  const cmd = (input.tool_input && input.tool_input.command) || '';
+  const cwd = input.cwd || '';
+  if (!cmd || !cwd) return null;
+
+  let violating = null;
+  let cdApplied = false;
+  for (const seg of segments(stripQuoted(stripHeredocs(cmd)))) {
+    if (CD_TO_PATH.test(seg.text)) { cdApplied = true; continue; }
+    if (!TRIGGER.test(seg.text)) continue;
+    if (EXPLICIT_C.test(seg.text)) continue;
+    if (cdApplied) continue;
+    violating = seg.text.trim();
+    break;
+  }
+  if (!violating) return null;
+
+  // Skip if cwd is not inside a git repo.
+  if (git(cwd, ['rev-parse', '--is-inside-work-tree']) === null) return null;
+
+  // Single-worktree carve-out: count `worktree <path>` porcelain lines.
+  const porcelain = git(cwd, ['worktree', 'list', '--porcelain']) || '';
+  const wtCount = (porcelain.match(/^worktree /gm) || []).length;
+  if (wtCount < 2) return null;
+
+  const wtList = git(cwd, ['worktree', 'list']) || '';
+  return refusal({ cmd, violating, cwd, wtCount, wtList });
+}
+
+// Standalone run (the hook entry in the Codex manifest and the tests): stdin in, deny JSON out.
+if (isMain(import.meta.url)) {
+  const reason = worktreeDenyReason(readInput());
+  if (reason) denyPreToolUse(reason);
+  process.exit(0);
+}

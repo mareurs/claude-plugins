@@ -6,21 +6,39 @@
 // through the JSON `permissionDecision` field (honored by Claude Code AND
 // Copilot). A non-zero exit is never used to deny — on Copilot CLI a non-zero
 // PreToolUse exit is itself a deny, so a crash would block the user's tool.
-import { readFileSync, existsSync, mkdirSync, writeFileSync, readdirSync, statSync, unlinkSync, renameSync, accessSync, constants } from 'node:fs';
+import { readFileSync, existsSync, mkdirSync, writeFileSync, readdirSync, statSync, unlinkSync, renameSync, accessSync, realpathSync, constants } from 'node:fs';
 import { join, isAbsolute, dirname, delimiter, resolve as resolvePath } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 import { detect } from './detect.mjs';
 
+// True when the module at `metaUrl` (pass import.meta.url) is the script this process was started
+// with, false when another script imported it. A guard module uses it to run its standalone
+// stdin-to-stdout tail only when started directly.
+export function isMain(metaUrl) {
+  try {
+    return pathToFileURL(realpathSync(process.argv[1])).href === metaUrl;
+  } catch {
+    return false;
+  }
+}
+
 // Read the hook event JSON from stdin. Returns null on empty/parse error.
+// Read the hook event JSON from stdin. Returns null on empty/parse error.
+// The result is memoized: stdin can be read once, and one process may hold several guards
+// (pre-tool-guard.mjs runs the Bash guards in the same process), each of which calls this.
+let cachedInput;
 export function readInput() {
+  if (cachedInput !== undefined) return cachedInput;
   try {
     const raw = readFileSync(0, 'utf8'); // fd 0 = stdin
-    return raw ? JSON.parse(raw) : null;
+    cachedInput = raw ? JSON.parse(raw) : null;
   } catch {
-    return null;
+    cachedInput = null;
   }
+  return cachedInput;
 }
 
 export function emit(obj) {

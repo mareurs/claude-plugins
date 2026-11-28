@@ -24,6 +24,27 @@ const SOURCE_RE = new RegExp(SOURCE_EXT_PATTERN, 'i');
 const input = readInput();
 if (!input) process.exit(0);
 
+// The two Bash-only guards run in this process. Each hook entry costs one process start (on Windows
+// a shell plus node), so one entry answers all three questions of a Bash call. They run before the
+// codescout detection below because both apply with or without codescout. Their refusal names the
+// real hazard, so it goes out instead of this guard's generic redirect. They are imported only for
+// Bash, so no other tool pays to load them. Fail open: a guard that cannot load or run is skipped.
+if (input.tool_name === 'Bash') {
+  try {
+    const [{ worktreeDenyReason }, { doorDenyReason }] = await Promise.all([
+      import('./git-worktree-guard.mjs'),
+      import('./door-shell-guard.mjs'),
+    ]);
+    const reasons = [worktreeDenyReason(input), doorDenyReason(input)].filter(Boolean);
+    if (reasons.length) {
+      denyPreToolUse(reasons.join('\n\n'));
+      process.exit(0);
+    }
+  } catch {
+    // fall through to the routing guard
+  }
+}
+
 // `norm` (guard-rules.mjs) turns Windows backslash paths into forward slashes so the exemption
 // checks and cwd-relative logic below (all written with `/`) match on Windows too.
 

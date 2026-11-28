@@ -108,6 +108,19 @@ else
     "events=$CSV_ALL count=$CSV_COUNT pre=$CSV_PRE cmd=$CSV_CMD has_args=$CSV_ARGS timeout=$CSV_TIMEOUT exact=$CSV_EXACT"
 fi
 
+# Test 3e: the two Bash-only guards run INSIDE pre-tool-guard.mjs (one process per Bash call, not
+# three). Asserted on the matcher->hook mapping: pre-tool-guard.mjs is registered on a matcher that
+# covers Bash, and neither guard keeps a hook entry of its own (a second entry would spawn a second
+# process and run the guard twice). tests/test-bash-guards-merged.sh covers the behavior.
+GUARD_ON_BASH=$(jq -r '[.hooks.PreToolUse[] | select(.matcher | test("Bash")) | .hooks[] | .command | select(test("pre-tool-guard.mjs"))] | length' "$HOOKS_JSON")
+SEPARATE=$(jq -r '[.hooks | to_entries[] | .value[] | .hooks[] | .command | select(test("git-worktree-guard|door-shell-guard"))] | length' "$HOOKS_JSON")
+if [[ "$GUARD_ON_BASH" == "1" && "$SEPARATE" == "0" ]]; then
+  pass "Bash matcher -> pre-tool-guard.mjs once; git-worktree-guard and door-shell-guard have no entry of their own"
+else
+  fail "Bash matcher -> pre-tool-guard.mjs once; git-worktree-guard and door-shell-guard have no entry of their own" \
+    "pre-tool-guard on Bash: $GUARD_ON_BASH, separate guard entries: $SEPARATE"
+fi
+
 # Test 4: existing matchers preserved
 for keep in "pre-tool-guard.mjs" "worktree-write-guard.mjs"; do
   if grep -q "$keep" "$HOOKS_JSON"; then

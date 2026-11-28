@@ -12,13 +12,18 @@ import { join, dirname, resolve as resolvePath, basename, isAbsolute, sep } from
 // ---- copied from codescout-companion/hooks/lib.mjs -------------------------
 
 // Read the hook event JSON from stdin. Returns null on empty/parse error.
+// The result is memoized: stdin can be read once, and one process may hold several guards
+// (pre-tool-guard.mjs runs the Bash guards in the same process), each of which calls this.
+let cachedInput;
 export function readInput() {
+  if (cachedInput !== undefined) return cachedInput;
   try {
     const raw = readFileSync(0, 'utf8'); // fd 0 = stdin
-    return raw ? JSON.parse(raw) : null;
+    cachedInput = raw ? JSON.parse(raw) : null;
   } catch {
-    return null;
+    cachedInput = null;
   }
+  return cachedInput;
 }
 
 export function emit(obj) {
