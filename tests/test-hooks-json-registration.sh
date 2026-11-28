@@ -2,11 +2,19 @@
 # tests/test-hooks-json-registration.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib/fixtures.sh"
 
-echo "── hooks.json registration ──"
-HOOKS_JSON="$HOOK_DIR/hooks.json"
+echo "── codex-hooks.json registration ──"
+# The matcher-to-hook contracts below hold for hooks/codex-hooks.json, the command hooks Codex runs.
+# Claude Code runs the tool hooks in the mod (hooks/register.ts) and keeps in hooks/hooks.json only
+# what the mod does not replace; tests/test-manifest-split.sh pins that split and the mod's coverage.
+HOOKS_JSON="$HOOK_DIR/codex-hooks.json"
 
-# Test 1: hooks.json parses as valid JSON
+# Test 1: codex-hooks.json parses as valid JSON
 if jq empty "$HOOKS_JSON" 2>/dev/null; then
+  pass "codex-hooks.json is valid JSON"
+else
+  fail "codex-hooks.json is valid JSON"
+fi
+if jq empty "$HOOK_DIR/hooks.json" 2>/dev/null; then
   pass "hooks.json is valid JSON"
 else
   fail "hooks.json is valid JSON"
@@ -128,7 +136,7 @@ else
     "pre-tool-guard on Bash: $GUARD_ON_BASH, separate guard entries: $SEPARATE"
 fi
 
-# Test 4: existing matchers preserved
+# Test 4: existing matchers preserved (the Codex file keeps every command hook of the former hooks.json)
 for keep in "pre-tool-guard.mjs" "pre-edit-guards.mjs"; do
   if grep -q "$keep" "$HOOKS_JSON"; then
     pass "preserved: $keep"
@@ -137,4 +145,4 @@ for keep in "pre-tool-guard.mjs" "pre-edit-guards.mjs"; do
   fi
 done
 
-print_summary "hooks.json registration"
+print_summary "codex-hooks.json registration"

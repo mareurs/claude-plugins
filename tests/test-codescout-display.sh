@@ -17,9 +17,9 @@ if jq -e 'has("modules") and (has("hooks") | not) and (.modules == ["./register.
 else bad "codescout-display/hooks/hooks.json" "expected { \"modules\": [\"./register.tsx\"] }"; fi
 
 # The mod must not touch a file another harness reads.
-if jq -e 'has("modules") | not' "$ROOT/codescout-companion/hooks/hooks.json" >/dev/null 2>&1; then
-  ok "codescout-companion/hooks/hooks.json has no modules key (Codex and Copilot read it)"
-else bad "codescout-companion/hooks/hooks.json" "a modules key was added to the shared file"; fi
+if jq -e 'has("modules") | not' "$ROOT/codescout-companion/hooks/codex-hooks.json" >/dev/null 2>&1; then
+  ok "codescout-companion/hooks/codex-hooks.json has no modules key (Codex reads it and fails to parse one)"
+else bad "codescout-companion/hooks/codex-hooks.json" "a modules key was added to the file Codex reads, or the file is missing"; fi
 
 # The manifest.
 if jq -e '.name == "codescout-display" and (.version | test("^[0-9]+\\.[0-9]+\\.[0-9]+$")) and .license == "MIT"' "$ROOT/codescout-display/.claude-plugin/plugin.json" >/dev/null 2>&1; then

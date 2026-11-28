@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # tests/test-companion-mod.sh — the companion's Claude Code mod (codescout-companion/hooks/register.ts):
 # a mod can load it (no Node import), `claude plugin validate` accepts it with every hook behind a
-# .catch, and its own tests pass. The live hooks/hooks.json carries no `modules` key until the manifest
-# split, so the mod and the command hooks never both run: this suite tests a scratch COPY of the plugin
-# with `"modules": ["./register.ts"]` added to the copy's hooks.json.
+# .catch, and its own tests pass. It runs on the real plugin folder: hooks/hooks.json holds
+# `"modules": ["./register.ts"]` (tests/test-manifest-split.sh pins the split of the two hooks files).
 # Design: docs/superpowers/specs/2026-11-28-tool-call-mods-design.md.
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -29,17 +28,9 @@ else bad "tests/fixtures.generated.ts drifted" "run node scripts/gen-companion-m
 if ! command -v claude >/dev/null 2>&1; then
   echo "  SKIP: claude not found — claude plugin validate and the mod's own tests were NOT run"
 else
-  TMP="$(mktemp -d)"
-  trap 'rm -rf "$TMP"' EXIT
-  COPY="$TMP/codescout-companion"
-  mkdir -p "$COPY"
-  # Everything but node_modules (the mod loads no package).
-  (cd "$SRC" && tar --exclude=./node_modules -cf - .) | (cd "$COPY" && tar -xf -)
-  jq '. + {modules: ["./register.ts"]}' "$SRC/hooks/hooks.json" > "$COPY/hooks/hooks.json"
-
-  VOUT="$(claude plugin validate "$COPY" 2>&1)"; VRC=$?
+  VOUT="$(claude plugin validate "$SRC" 2>&1)"; VRC=$?
   if [ "$VRC" = 0 ] && printf '%s' "$VOUT" | grep -q '✔ Validation passed'; then
-    ok "claude plugin validate passes on the copy with modules"
+    ok "claude plugin validate passes on the plugin folder"
   else bad "claude plugin validate" "exit=$VRC: $(printf '%s' "$VOUT" | grep -m3 '✘\|error' | tr '\n' ' ')"; fi
   if printf '%s' "$VOUT" | grep -q 'gating hook with .catch:'; then
     ok "validate lists the gating hooks with .catch"
@@ -48,8 +39,8 @@ else
     bad "a gating hook has no .catch" "$(printf '%s' "$VOUT" | grep 'without .catch' | head -2 | tr '\n' ' ')"
   else ok "every gating hook has a .catch"; fi
 
-  TOUT="$(claude plugin test "$COPY" 2>&1)"; TRC=$?
-  if [ "$TRC" = 0 ]; then ok "claude plugin test on the copy ($(printf '%s' "$TOUT" | grep -E '^ *[0-9]+ pass' | tr -d ' '))"
+  TOUT="$(claude plugin test "$SRC" 2>&1)"; TRC=$?
+  if [ "$TRC" = 0 ]; then ok "claude plugin test on the plugin folder ($(printf '%s' "$TOUT" | grep -E '^ *[0-9]+ pass' | tr -d ' '))"
   else bad "claude plugin test" "$(printf '%s' "$TOUT" | grep -E '\(fail\)|[0-9]+ fail' | head -12 | tr '\n' ' ')"; fi
 fi
 

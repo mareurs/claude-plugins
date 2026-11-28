@@ -23,7 +23,8 @@
 #                    before any bump (scripts/lib-plugin-build.sh)
 #   0.9. re-check  — README.md and the version files are still clean (the tests took minutes;
 #                    a peer's edit in between would be staged whole at step 3)
-#   1. version     — bump <plugin>/.claude-plugin/plugin.json + README.md table
+#   1. version     — bump <plugin>/.claude-plugin/plugin.json (and .codex-plugin/plugin.json when the
+#                    plugin has one) + README.md table
 #   2. consistency — scripts/check-versions.sh
 #   3. commit      — "chore: bump <plugin> to <version>"
 #   4. cache       — scripts/bump-cache.sh (seed each profile in lib-profiles.sh that has the plugin)
@@ -55,6 +56,7 @@ source "$REPO_ROOT/scripts/lib-profiles.sh"   # PROFILES
 python3 -B "$REPO_ROOT/scripts/profile_paths.py" CODEX_PROFILES >/dev/null
 PLUGIN_JSON="$PLUGIN/.claude-plugin/plugin.json"
 PACKAGE_JSON="$PLUGIN/package.json"
+CODEX_JSON="$PLUGIN/.codex-plugin/plugin.json"   # Codex reads this manifest when the plugin has one
 
 [ -f "$PLUGIN_JSON" ] || { echo "✗ no $PLUGIN_JSON — unknown plugin '$PLUGIN'"; exit 1; }
 
@@ -96,7 +98,7 @@ run_plugin_build "$REPO_ROOT" "$PLUGIN" "$VERSION" || exit 1
 #      rewrites and step 3 stages WHOLE must still be what step 0 saw clean: an edit made in
 #      between would land in the release commit (session-bridge 0.4.0 swept an sdd README row,
 #      2026-11-26). The Cargo files are not checked: step 0.5 bumped them on purpose.
-for f in README.md "$PLUGIN_JSON" "$PACKAGE_JSON"; do
+for f in README.md "$PLUGIN_JSON" "$PACKAGE_JSON" "$CODEX_JSON"; do
   if [ -n "$(git status --porcelain -- "$f")" ]; then
     echo "✗ $f changed since the pre-flight check (another session?) — NOT bumping. Commit or stash it, then re-run."
     git status --short -- "$f"; exit 1
@@ -107,6 +109,9 @@ done
 tmp="$(mktemp)"; jq --arg v "$VERSION" '.version = $v' "$PLUGIN_JSON" > "$tmp" && mv "$tmp" "$PLUGIN_JSON"
 if [ -f "$PACKAGE_JSON" ]; then
   tmp="$(mktemp)"; jq --arg v "$VERSION" '.version = $v' "$PACKAGE_JSON" > "$tmp" && mv "$tmp" "$PACKAGE_JSON"
+fi
+if [ -f "$CODEX_JSON" ]; then
+  tmp="$(mktemp)"; jq --arg v "$VERSION" '.version = $v' "$CODEX_JSON" > "$tmp" && mv "$tmp" "$CODEX_JSON"
 fi
 # README version-table row:  | **[<plugin>](./<plugin>/)** | <ver> | <desc> |
 sed -i -E "s#(\*\*\[$PLUGIN\]\(\./$PLUGIN/\)\*\* [|] )[^ |]+( [|])#\1$VERSION\2#" README.md
@@ -123,6 +128,7 @@ fi
 # 3. commit the bump -----------------------------------------------------------
 git add "$PLUGIN_JSON" README.md
 [ -f "$PACKAGE_JSON" ] && git add "$PACKAGE_JSON"
+[ -f "$CODEX_JSON" ] && git add "$CODEX_JSON"
 # A plugin crate's Cargo.toml/Cargo.lock were bumped by the build step (step 0.5).
 for f in "$PLUGIN/mcp-server/Cargo.toml" "$PLUGIN/mcp-server/Cargo.lock"; do
   [ -f "$f" ] && git add "$f"

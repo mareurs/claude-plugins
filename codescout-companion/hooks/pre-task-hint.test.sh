@@ -12,7 +12,10 @@
 
 set -uo pipefail
 
-HOOKS_JSON="$(cd "$(dirname "$0")" && pwd)/hooks.json"
+# The Claude Code mod (register.ts) replaces the PreToolUse command hooks of hooks.json; the Codex
+# file holds the same entries, so the wiring is asserted there (tests/test-manifest-split.sh pins
+# that the mod covers every one of them).
+HOOKS_JSON="$(cd "$(dirname "$0")" && pwd)/codex-hooks.json"
 PASS=0
 FAIL=0
 
