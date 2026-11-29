@@ -30,13 +30,28 @@ function parseGit(out: string): Pick<Snap, 'branch' | 'ahead' | 'behind' | 'dirt
 const RUN_BUDDY =
   'python3 "$(ls -d "$1"/plugins/cache/sdd-misc-plugins/buddy/*/ 2>/dev/null | sort -V | tail -1)scripts/statusline.py"'
 
-async function pet($: any, cwd: string, ctx: number | undefined): Promise<string> {
+// The profile's config dir and the session id: the transcript lives in
+// <config dir>/projects/<project>/<session>.jsonl.
+async function where($: any): Promise<{ cfg: string; sid: string }> {
   try {
-    const info = await $.session.info()
-    const transcript = String(info.transcriptPath ?? '')
+    const transcript = String((await $.session.info()).transcriptPath ?? '')
     const sid = transcript.split('/').pop()?.replace(/\.jsonl$/, '') ?? ''
-    // the profile's config dir: the transcript lives in <config dir>/projects/<project>/<session>.jsonl
     const cfg = transcript.includes('/projects/') ? (transcript.split('/projects/')[0] ?? '') : ''
+    return { cfg, sid }
+  } catch {
+    return { cfg: '', sid: '' }
+  }
+}
+
+// `.claude` is `claude`, `.claude-codemode` is `codemode`: the label the statusline plugin drew.
+function profileOf(cfg: string): string | undefined {
+  const dir = cfg.split('/').pop() ?? ''
+  if (!dir) return undefined
+  return dir === '.claude' ? 'claude' : dir.replace(/^\.claude-/, '')
+}
+
+async function pet($: any, cwd: string, ctx: number | undefined, cfg: string, sid: string): Promise<string> {
+  try {
     const input = JSON.stringify({
       session_id: sid,
       cwd,
@@ -64,7 +79,11 @@ async function gather($: any): Promise<Snap> {
     if (r.exitCode === 0) git = parseGit(String(r.stdout ?? ''))
   } catch {}
 
-  const snap: Snap = { ...git, limits: [], isEstimate: false, pet: '' }
+  const { cfg, sid } = await where($)
+  const snap: Snap = { ...git, limits: [], isEstimate: false, pet: '', profile: profileOf(cfg) }
+  try {
+    snap.model = String(await $.session.model()) || undefined
+  } catch {}
   try {
     const { context, rateLimits, cost } = await $.session.usage()
     snap.ctx = context.percent
@@ -74,7 +93,7 @@ async function gather($: any): Promise<Snap> {
       snap.isEstimate = cost.hasUnknownPrice === true
     }
   } catch {}
-  snap.pet = await pet($, cwd, snap.ctx)
+  snap.pet = await pet($, cwd, snap.ctx, cfg, sid)
   return snap
 }
 
@@ -91,6 +110,8 @@ const RESET = `${E}0m`
 const DIM = `${E}2m`
 const BOLD = `${E}1m`
 const color = (code: number, s: string) => `${E}38;5;${code}m${s}${RESET}`
+const MODEL_BADGE = `${E}48;5;53m${E}38;5;177m` // the statusline plugin's model badge
+const PROFILE_BADGE = `${E}48;5;53m${E}38;5;177m`
 const GREEN = 77
 const YELLOW = 179
 const RED = 167
@@ -126,6 +147,7 @@ function gauge(key: string, label: string, pct: number, tail = ''): Seg {
 
 function segments(s: Snap, now: number): Seg[] {
   const out: Seg[] = []
+  if (s.model) out.push({ key: 'model', text: `${MODEL_BADGE} ${s.model} ${RESET}` })
   if (s.branch) {
     const marks = `${s.dirty ? ` ✱${s.dirty}` : ''}${s.ahead ? ` ↑${s.ahead}` : ''}${s.behind ? ` ↓${s.behind}` : ''}`
     out.push({
@@ -138,11 +160,13 @@ function segments(s: Snap, now: number): Seg[] {
     out.push(gauge(w.kind, LABEL[w.kind] ?? w.kind, w.pct, w.kind === 'five_hour' ? `↻${until(w.resetsAt, now)}` : ''))
   }
   if (s.usd !== undefined) out.push({ key: 'cost', text: color(ORANGE, `$${s.usd.toFixed(2)}${s.isEstimate ? '~' : ''}`) })
+  if (s.profile) out.push({ key: 'profile', text: `${PROFILE_BADGE} ${s.profile} ${RESET}` })
   return out
 }
 
 // Least important segments go first when the row is narrow.
-const DROP = ['cost', 'seven_day', 'spend_limit', 'five_hour', 'ctx', 'git']
+// The model badge is never dropped.
+const DROP = ['cost', 'seven_day', 'spend_limit', 'five_hour', 'ctx', 'git', 'profile']
 const SEP = `${DIM} │ ${RESET}`
 
 // buddy leaves the right of its first row (the pet's hat) empty: the gauges go there.

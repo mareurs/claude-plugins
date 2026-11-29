@@ -14,6 +14,8 @@ The mod runs the status line of the `buddy` plugin (`scripts/statusline.py`): th
 
 | Part | Source |
 |---|---|
+| Model badge, first on the row | `$.session.model()`, as `/model` shows it. Never dropped on a narrow row. |
+| Profile badge, last on the row | The folder name of the profile (`.claude` is `claude`, `.claude-codemode` is `codemode`), read from the path of the session transcript |
 | Branch, `✱` changed paths, `↑` ahead, `↓` behind | `git status -b --porcelain` in the session folder |
 | `ctx`, `5h`, `7d`, cost | `$.session.usage()`: the figures of the engine's status line. A figure the engine does not have is left out. |
 | Pet, `cs:`, `skills:`, specialists | `buddy/scripts/statusline.py`, given the session JSON |

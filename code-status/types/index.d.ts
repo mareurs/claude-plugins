@@ -10,6 +10,8 @@ export type Snap = {
   usd?: number
   isEstimate: boolean
   pet: string
+  model?: string
+  profile?: string
 }
 
 declare module 'claude-code' {

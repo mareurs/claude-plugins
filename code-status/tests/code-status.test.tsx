@@ -16,7 +16,8 @@ test('the status line draws the pet with the gauges on its first row', async ($,
     return { value: { isSet: false, version: 1 } } as any
   })
   on('session.cwd', () => ({ value: '/work/repo' }))
-  on('session.info', () => ({ value: { transcriptPath: '/c/projects/p/abc-123.jsonl', configRoot: '/c' } }))
+  on('session.model', () => ({ value: 'sonnet' }))
+  on('session.info', () => ({ value: { transcriptPath: '/home/u/.claude-work/projects/p/abc-123.jsonl' } }))
   on('session.usage', () => ({
     value: {
       startedAt: 0,
@@ -48,13 +49,15 @@ test('the status line draws the pet with the gauges on its first row', async ($,
   await $.session.start({ cwd: '/work/repo', surface: 'terminal', isInteractive: true })
   expect(ran.map(a => a[0])).toEqual(['git', 'sh'])
   // the profile folder is read from <cfg>/projects/<project>/<session>.jsonl; configRoot is absent here
-  expect(ran[1]?.at(-1)).toBe('/c')
+  expect(ran[1]?.at(-1)).toBe('/home/u/.claude-work')
 
   const ui = await $.ui.mount({ ...STATUS })
   await ui.find({ type: 'Text' })
   expect(seen).toContain('Fox')
   expect(seen).toContain('master')
   expect(seen).toContain('34%')
+  expect(seen).toContain(' sonnet ')
+  expect(seen).toContain(' work ')
   await ui.unmount()
 })
 
@@ -66,7 +69,8 @@ test('a row past maxRows moves to the right of the first art row that has room',
     return { value: { isSet: false, version: 1 } } as any
   })
   on('session.cwd', () => ({ value: '/work/repo' }))
-  on('session.info', () => ({ value: { transcriptPath: '/c/projects/p/abc-123.jsonl' } }))
+  on('session.model', () => ({ value: 'sonnet' }))
+  on('session.info', () => ({ value: { transcriptPath: '/home/u/.claude-work/projects/p/abc-123.jsonl' } }))
   on('session.usage', () => ({ value: { startedAt: 0, context: { window: 200000, percent: 10 }, rateLimits: [] } }))
   on('process.run', (_, e: any) => ({
     value: {
