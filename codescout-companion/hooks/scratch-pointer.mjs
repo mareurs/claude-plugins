@@ -34,11 +34,12 @@ export function scratchOpenCount({ root, binary, sessionId, codex, timeoutMs = 3
 
 // The number of open entries that OTHER sessions left in their scratch boxes, or null when the call fails:
 // no root, binary or session id, a refusal, a timeout, or an answer without a `scratch` array. One call,
-// `codescout box --project <root> --json`; its `scratch` field has one row per session whose box holds open
-// entries ({session, open, ...}). This session's own row is left out: its box has its own text.
-export function scratchEarlierCount({ root, binary, sessionId, codex, timeoutMs = 3000, env = process.env }) {
+// `codescout box --project <root> --json`, unless the caller hands over `answer`: the root view that
+// SessionStart already asked for (`null` for a call that failed). Its `scratch` field has one row per session
+// whose box holds open entries ({session, open, ...}). This session's own row is left out: its box has its own text.
+export function scratchEarlierCount({ root, binary, sessionId, codex, timeoutMs = 3000, env = process.env, answer = undefined }) {
   if (!root || !binary || !sessionId) return null;
-  const answer = codescoutJson(binary, ['box', '--project', root, '--json'], timeoutMs, scratchChildEnv(env, sessionId, codex));
+  if (answer === undefined) answer = codescoutJson(binary, ['box', '--project', root, '--json'], timeoutMs, scratchChildEnv(env, sessionId, codex));
   if (answer?.shown !== true || !Array.isArray(answer.scratch)) return null;
   return answer.scratch
     .filter((row) => row && row.session !== sessionId)

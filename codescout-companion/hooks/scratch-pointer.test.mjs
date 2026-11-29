@@ -64,6 +64,13 @@ const tests = {
     assert.deepEqual(lines(root, 'calls.log'), [`box --project ${root} --json`]);
     assert.deepEqual(lines(root, 'env.log'), ['s-1|']);
   },
+  earlier_sessions_use_a_given_answer_without_a_call() {
+    const root = mkRoot();
+    const answer = { shown: true, scratch: [{ session: 's-1', open: 2 }, { session: 'other', open: 3 }] };
+    assert.equal(earlier(root, { answer }), 3);
+    assert.equal(earlier(root, { answer: null }), null);
+    assert.deepEqual(lines(root, 'calls.log'), []);
+  },
   earlier_sessions_count_zero_when_only_this_session_holds_entries() {
     const root = mkRoot();
     rootView(root, { shown: true, scratch: [{ session: 's-1', open: 5 }] });

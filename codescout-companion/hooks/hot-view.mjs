@@ -23,8 +23,15 @@ const UNAVAILABLE = 'hot-view unavailable';
 // Any other answer selects nothing: no binary, a timeout, a failed call, an old binary whose
 // items have no `hot_cap`, and the old-layout refusal `{"done":false,...}` a repository
 // gets before `codescout box migrate`.
-export function findHotCollections(root, binary, timeoutMs = TIMEOUT_MS) {
-  const answer = codescoutJson(binary, ['box', '--project', root, '--json'], timeoutMs);
+// The root view: one call, `codescout box --project <root> --json`. SessionStart asks it once and hands the
+// answer to every reader (this hot view, the scratch box pointer): `answer` below is that answer, `null` for a
+// call that failed, `undefined` for "ask here".
+export function fetchRootView(root, binary, timeoutMs = TIMEOUT_MS, env = undefined) {
+  return codescoutJson(binary, ['box', '--project', root, '--json'], timeoutMs, env);
+}
+
+export function findHotCollections(root, binary, timeoutMs = TIMEOUT_MS, answer = undefined) {
+  if (answer === undefined) answer = fetchRootView(root, binary, timeoutMs);
   const items = Array.isArray(answer?.collections) ? answer.collections : [];
   const names = new Set();
   for (const item of items) {
@@ -62,9 +69,9 @@ function ask(binary, key, root, timeoutMs) {
 // view may still fit. Views come in sorted order, so the budget does not rank them. The line says
 // "left out of this block" because the budget belongs to the block: a view that fits alone is left
 // out when the views before it used the room, and "over the limit" would call its box too big.
-export function hotViewBlock({ root, binary, timeoutMs = TIMEOUT_MS, maxCollections = MAX_COLLECTIONS, maxBytes = MAX_BYTES }) {
+export function hotViewBlock({ root, binary, timeoutMs = TIMEOUT_MS, maxCollections = MAX_COLLECTIONS, maxBytes = MAX_BYTES, answer = undefined }) {
   try {
-    const keys = findHotCollections(root, binary, timeoutMs);
+    const keys = findHotCollections(root, binary, timeoutMs, answer);
     if (keys.length === 0) return '';
     const checked = keys.slice(0, maxCollections);
     const rest = keys.slice(maxCollections);

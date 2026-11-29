@@ -296,6 +296,11 @@ if assert_context_contains "$OUT" 'Earlier sessions left 3 open scratch entries 
   pass "scratch: other sessions' open entries give the instruction line first, from the root view (own row left out)"
 else fail "scratch: other sessions' open entries give the instruction line" "calls: $(cat "$SF/calls.log" 2>/dev/null)"; fi
 
+# One root view per SessionStart: the hot view and the scratch pointer share the answer.
+if [ "$(grep -c -x "box --project $ROOT14 --json" "$SF/calls.log")" -eq 1 ]; then
+  pass "scratch: the hot view and the earlier-sessions count share one root view call"
+else fail "scratch: one root view call per SessionStart" "calls: $(cat "$SF/calls.log" 2>/dev/null)"; fi
+
 printf '%s' '{"shown":true,"scratch":[{"session":"s-1","open":2}]}' > "$SF/root.json"
 OUT=$(ss_run claude startup s-1)
 if ! assert_context_contains "$OUT" 'Earlier sessions left' && assert_context_contains "$OUT" 'Scratch box:'; then
