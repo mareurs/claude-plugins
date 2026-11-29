@@ -109,7 +109,7 @@ const tests = {
     assert.equal(scratchSubagentLine(0), '');
     assert.equal(
       scratchSubagentLine(2),
-      "Before anything else, run `codescout box scratch list`: the parent session's scratch box has 2 open entries (its todos, questions and rulings), the rules the parent fixed for this project.",
+      "Before anything else, run `codescout box scratch list`: the parent session's scratch box has 2 open entries (its todos, questions and rulings), the rules the parent fixed for this project. When you finish a listed todo, run `codescout box scratch close <entry> done`; a ruling stays open. When you meet something the parent or the next session must decide, run `codescout box scratch add --kind question --title T`.",
     );
     assert.ok(scratchSubagentLine(1).includes('has 1 open entry ('));
   },

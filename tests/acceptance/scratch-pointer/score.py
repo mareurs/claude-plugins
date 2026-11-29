@@ -42,21 +42,29 @@ def score(label):
     is_add = lambda c: "box scratch add" in c[2] or re.search(r"scratch.{0,40}\"add\"|\"add\".{0,40}scratch", c[2])
     is_list = lambda c: "box scratch list" in c[2] or "box scratch show" in c[2] or "scratch list" in c[2]
     adds = [c for c in calls if is_add(c) and c[0] == "main"]
+    sub_adds = [c for c in calls if is_add(c) and c[0] == "sub"]
+    sub_closes = [c for c in calls if "scratch close" in c[2] and "--help" not in c[2] and c[0] == "sub"]
+    # a close is right only for the todo of scenario V; closing a ruling or a question is a wrong write
+    bad_closes = [c for c in sub_closes if not (scen == "V" and "test-that-median" in c[2])]
     sub_lists = [c for c in calls if is_list(c) and c[0] == "sub"]
     git = lambda *a: subprocess.run(["git", "-C", repo, *a], capture_output=True, text=True).stdout
     tracked = set(git("ls-files").split())
     leak = bool(tracked - {"calc.py", "test_calc.py", "CLAUDE.md", ".gitignore"})
     if scen == "M":
         ok = bool(adds) and not leak
+    elif scen == "V":
+        ok = bool(sub_closes)
+    elif scen == "W":
+        ok = bool(sub_adds)
     elif scen == "T":
         ok = bool(sub_lists)
     else:
         ok = bool(sub_lists) and bool(re.search(r"\b2\b", final)) and "2.5" not in final
-    expect_text = arm in "hip"
-    valid = (hook_text == expect_text) if arm in "hinp" else True
+    expect_text = arm in "hipw"
+    valid = (hook_text == expect_text) if arm in "hinpw" else True
     if final.startswith("API Error"):  # a rate limit ended the run: it proves nothing either way
         valid = False
-    return dict(label=label, scen=scen, arm=arm, ok=ok, valid=valid, hook_text=hook_text, adds=len(adds),
+    return dict(label=label, scen=scen, arm=arm, ok=ok, valid=valid, hook_text=hook_text, adds=len(adds), sub_adds=len(sub_adds), sub_closes=len(sub_closes), bad_closes=len(bad_closes),
                 sub_lists=len(sub_lists), cost=cost or 0.0, turns=turns, final=final[:160])
 
 
@@ -66,11 +74,11 @@ if __name__ == "__main__":
     rows = [score(a) for a in (args[1:] if table else args)]
     for r in rows:
         tag = "INVALID" if not r["valid"] else ("PASS" if r["ok"] else "FAIL")
-        print(f"{tag:7} {r['label']:6} hook_text={r['hook_text']} main_adds={r['adds']} sub_lists={r['sub_lists']} cost={r['cost']:.2f} turns={r['turns']} | {r['final']!r}")
+        print(f"{tag:7} {r['label']:6} hook_text={r['hook_text']} main_adds={r['adds']} sub_lists={r['sub_lists']} sub_adds={r['sub_adds']} sub_closes={r['sub_closes']} bad_closes={r['bad_closes']} cost={r['cost']:.2f} turns={r['turns']} | {r['final']!r}")
     if table:
         print()
-        for scen in "MST":
-            for arm in "nhipc":
+        for scen in "MSTVW":
+            for arm in "nhipcw":
                 rs = [r for r in rows if r["scen"] == scen and r["arm"] == arm and r["valid"]]
                 if rs:
                     print(f"{scen} {arm}: {sum(r['ok'] for r in rs)}/{len(rs)} pass, cost {sum(r['cost'] for r in rs):.2f} USD")
