@@ -150,6 +150,52 @@ if assert_context_contains "$OUTX" "kind=\"bug\"" && ! assert_context_contains "
   pass "bug ledger: no binary on PATH keeps the doc find query"
 else fail "bug ledger: no binary on PATH keeps the doc find query" "$OUTX"; fi
 
+# --- The scratch box pointer (docs/superpowers/specs/2026-11-29-scratch-box-pointer-design.md): one line,
+# --- only when the parent's scratch box has open entries. The fake answers the scratch call of scrproj
+# --- from a file, refuses everything else, and logs the session variables the child received.
+make_git_repo "$T/scrproj"
+write_routing_config "$T/scrproj" '{"server_name":"codescout"}'
+ROOTS=$(cd "$T/scrproj" && git rev-parse --show-toplevel)
+SF="$T/scratchfake"; mkdir -p "$SF" "$T/sbin"
+cat > "$T/sbin/codescout" <<EOF
+#!/usr/bin/env bash
+if [ "\$*" = "box --project $ROOTS scratch list --json" ]; then
+  echo "\${CLAUDE_CODE_SESSION_ID-}|\${CODEX_SESSION_ID-}" >> "$SF/env.log"
+  [ -f "$SF/answer.json" ] || { echo 'NOT DONE — no such verb'; exit 2; }
+  cat "$SF/answer.json"; exit 0
+fi
+echo 'NOT SHOWN — no box bugs'; exit 2
+EOF
+chmod +x "$T/sbin/codescout"
+SCR_PATH="$T/sbin:$(clean_path)"
+ctx_of() { printf '%s' "$1" | jq -r '.hookSpecificOutput.additionalContext' 2>/dev/null; }
+
+printf '%s' '{"shown":true,"key":"scratch","entries":[{},{},{}]}' > "$SF/answer.json"; rm -f "$SF/env.log"
+OUTS=$(HOOK_PATH="$SCR_PATH" run_hook "$T/scrproj" "general-purpose")
+CTX=$(ctx_of "$OUTS"); BEFORE_TRACK=${CTX%%Tracking work*}; BEFORE_LINE=${CTX%%parent session\'s scratch box*}; BEFORE_VERIFY=${CTX%%Verify at the bytes*}
+if assert_context_contains "$OUTS" "The parent session's scratch box has 3 open entries" \
+  && [ ${#BEFORE_TRACK} -lt ${#BEFORE_LINE} ] && [ ${#BEFORE_LINE} -lt ${#BEFORE_VERIFY} ]; then
+  pass "scratch: 3 open entries give the line, after Tracking work and before Verify at the bytes"
+else fail "scratch: 3 open entries give the line in STEP 4" "$OUTS"; fi
+if [ "$(cat "$SF/env.log" 2>/dev/null)" = "s1|" ]; then
+  pass "scratch: the child gets the hook's session id as CLAUDE_CODE_SESSION_ID only"
+else fail "scratch: the child gets the hook's session id" "env.log: $(cat "$SF/env.log" 2>/dev/null)"; fi
+if [ "${#OUTS}" -gt 0 ] && [ "${#OUTS}" -lt 5000 ]; then
+  pass "scratch: with the line the payload is ${#OUTS} B, under the 5000 B cap"
+else fail "scratch: payload with the line" "${#OUTS} B"; fi
+
+printf '%s' '{"shown":true,"key":"scratch","entries":[]}' > "$SF/answer.json"
+OUTS=$(HOOK_PATH="$SCR_PATH" run_hook "$T/scrproj" "general-purpose")
+if ! assert_context_contains "$OUTS" "scratch box" && assert_context_contains "$OUTS" "STEP 4"; then
+  pass "scratch: an empty parent box gives no line"
+else fail "scratch: an empty parent box gives no line" "$OUTS"; fi
+
+rm -f "$SF/answer.json"
+OUTS=$(HOOK_PATH="$SCR_PATH" run_hook "$T/scrproj" "general-purpose")
+if ! assert_context_contains "$OUTS" "scratch box" && assert_context_contains "$OUTS" "STEP 4" && assert_context_contains "$OUTS" "Verify at the bytes"; then
+  pass "scratch: a binary without the verb gives no line; STEP 4 stays whole"
+else fail "scratch: a binary without the verb gives no line" "$OUTS"; fi
+
 # --- Gate CLOSED → silent, with the environment sealed (not ambient config). ---
 OUT=$(run_hook "$T/bare" "general-purpose")
 RC=$?

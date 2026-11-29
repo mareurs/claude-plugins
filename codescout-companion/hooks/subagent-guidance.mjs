@@ -20,6 +20,7 @@
 import { realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { readInput, detectFor, git, emit, resolveCodescoutBinary, hasBugsBox, isCodexHost } from './lib.mjs';
+import { scratchOpenCount, scratchSubagentLine } from './scratch-pointer.mjs';
 
 const input = readInput();
 if (!input) process.exit(0);
@@ -46,7 +47,8 @@ const root = (cwd && git(cwd, ['rev-parse', '--show-toplevel'])) || cwd;
 // keeps bug files with kind bug. Both texts are the same size: the payload must not grow with a project.
 // Whether a bugs box exists is for codescout to say: the hook builds no path under docs/trackers/ or
 // docs/boxes/. Without a binary, or before `codescout box migrate`, the answer is no and the old query stays.
-const bugsBox = hasBugsBox(root, resolveCodescoutBinary(cwd));
+const binary = resolveCodescoutBinary(cwd);
+const bugsBox = hasBugsBox(root, binary);
 const bugLine = bugsBox
   ? `run_command(command="codescout box bugs list") lists the live bugs. "taken" (a live session holds it), "investigating" (no live owner) and "zombie" (a recurrence check, not a task) are open too.`
   : `doc(action="find", kind="bug", filter={"status": {"in": ["open", "taken", "investigating", "zombie"]}}) — status="open" alone hides "taken" (a live session holds it), "investigating" (no live owner) and "zombie" (a recurrence check, not a task).`;
@@ -138,7 +140,17 @@ if (d.HAS_CS_SYSTEM_PROMPT === 'true') {
 • Entry points, navigation strategy and project rules: read_file(path=".codescout/system-prompt.md"${pin}) — a heading map first, then heading="## Section".`;
 }
 msg += `
-• Tracking work (bugs, decisions, notes): run \`codescout box\` for the boxes of this project and \`codescout box find "<words>"\` before you file.
+• Tracking work (bugs, decisions, notes): run \`codescout box\` for the boxes of this project and \`codescout box find "<words>"\` before you file.`;
+
+// The parent's scratch box, only when it holds open entries: a subagent shares its parent's session id.
+// Spec: docs/superpowers/specs/2026-11-29-scratch-box-pointer-design.md
+const scratchLine = scratchSubagentLine(
+  scratchOpenCount({ root, binary, sessionId: input.session_id || '', codex: isCodexHost() }),
+);
+if (scratchLine) msg += `
+• ${scratchLine}`;
+
+msg += `
 
 Verify at the bytes: a finding needs lines you read, not a grep hit alone. For a claim about how a tool behaves, run the call once and read the real output. Cite file:line for every finding. For bug hunts, end your report with "Ledger checked: <bug ids seen | none>".`;
 
