@@ -68,6 +68,45 @@ async function readRaw($: any, e: { file_path: string; offset?: number; limit?: 
     },
   }
 }
+
+// The same read through codescout run_command, so codescout logs it: cat for the whole file, sed for a range
+// and wc for the total. A reply that is buffered (too long to return inline), a pending_ack or an error is read
+// again with readRaw: a script needs every byte. A non-zero exit is a missing or unreadable file.
+const sq = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`
+async function shellOut($: any, command: string): Promise<{ exit_code: number; stdout: string } | null> {
+  try {
+    const res = await $.mcp.call(SERVER, 'run_command', { command, effect: 'read' })
+    const out = JSON.parse(blocksOf(res)[0] ?? '')
+    if (res.isError || typeof out.exit_code !== 'number' || out.output_id || out.pending_ack) return null
+    return { exit_code: out.exit_code, stdout: String(out.stdout ?? '') }
+  } catch {
+    return null
+  }
+}
+async function readViaShell($: any, e: { file_path: string; offset?: number; limit?: number }) {
+  const ranged = e.offset !== undefined || e.limit !== undefined
+  const start = Math.max(1, e.offset ?? 1)
+  const end = e.limit === undefined ? '$' : String(start + e.limit - 1)
+  const path = sq(e.file_path)
+  const got = await shellOut($, ranged ? `sed -n '${start},${end}p' -- ${path}` : `cat -- ${path}`)
+  if (!got) return readRaw($, e)
+  if (got.exit_code !== 0) return { deny: `File does not exist or cannot be read: ${e.file_path}` }
+  const lines = (got.stdout.endsWith('\n') ? got.stdout.slice(0, -1) : got.stdout).split('\n')
+  const numLines = got.stdout === '' ? 0 : lines.length
+  const total = ranged ? Number((await shellOut($, `wc -l < ${path}`))?.stdout.trim()) : numLines
+  return {
+    result: {
+      type: 'text',
+      file: {
+        filePath: e.file_path,
+        content: ranged ? lines.join('\n') : got.stdout,
+        numLines,
+        startLine: start,
+        totalLines: Number.isFinite(total) ? total : start + numLines - 1,
+      },
+    },
+  }
+}
 // One simple read-only command: no chaining, redirection, pipes or substitution. Sets `effect: 'read'`.
 const SAFE_BASH = /^(ls|pwd|echo|date|wc|git (status|log|diff|branch))(\s[^;&|<>`$\n]*)?$/
 
@@ -392,7 +431,7 @@ export const register: Register = on => {
   on('tool.call', { tool: 'Read' }, async ($, e, next) => {
     try {
       const g = await gate($, e)
-      if (g && isRepl(e) && !exemptReason('Read', norm(e.file_path), g)) return (await readRaw($, e)) as any
+      if (g && isRepl(e) && !exemptReason('Read', norm(e.file_path), g)) return (await readViaShell($, e)) as any
       if (!g || exemptReason('Read', norm(e.file_path), g)) return next(e)
       const args: Record<string, unknown> = { path: e.file_path }
       if (e.offset !== undefined) args.offset = e.offset

@@ -409,27 +409,58 @@ test('Write from a REPL script that codescout refuses (an error, a protected pat
   expect(r.deny).toBe(FALLTHROUGH)
 })
 
-test('Read from a REPL script gives the file bytes, with no codescout call', async ($, on) => {
-  let calls = 0
-  setup(on, { files: { '/x/claude-plugins/src/a.rs': 'alpha\nbeta\n' } })
-  on('mcp.call', () => {
-    calls++
-    return ok('never')
+test('Read from a REPL script runs cat through run_command and gives the file bytes', async ($, on) => {
+  const commands: string[] = []
+  const path = '/x/claude-plugins/src/a.rs'
+  setup(on, { files: { [path]: 'alpha\nbeta\n' } })
+  on('mcp.call', (_, e) => {
+    commands.push(String(e.args.command))
+    return ok(JSON.stringify({ exit_code: 0, stdout: 'alpha\nbeta\n', stderr: '' }))
   })
 
-  const whole: any = await $.tool.call({ tool: 'Read', file_path: '/x/claude-plugins/src/a.rs', tool_use_id: 'repl_1' } as any)
-  const ranged: any = await $.tool.call({ tool: 'Read', file_path: '/x/claude-plugins/src/a.rs', offset: 2, limit: 1, tool_use_id: 'repl_2' } as any)
+  const whole: any = await $.tool.call({ tool: 'Read', file_path: path, tool_use_id: 'repl_1' } as any)
 
+  expect(commands).toEqual(["cat -- '/x/claude-plugins/src/a.rs'"])
   expect(whole.result.file.content).toBe('alpha\nbeta\n')
   expect(whole.result.file.totalLines).toBe(2)
-  expect(ranged.result.file.content).toBe('beta')
-  expect(ranged.result.file.startLine).toBe(2)
-  expect(calls).toBe(0)
+})
+
+test('Read with offset and limit from a REPL script: sed for the lines, wc for the total', async ($, on) => {
+  const commands: string[] = []
+  const path = "/x/it's/a.rs"
+  setup(on)
+  on('mcp.call', (_, e) => {
+    const c = String(e.args.command)
+    commands.push(c)
+    return ok(JSON.stringify({ exit_code: 0, stdout: c.startsWith('wc') ? '5\n' : 'beta\n', stderr: '' }))
+  })
+
+  const r: any = await $.tool.call({ tool: 'Read', file_path: path, offset: 2, limit: 1, tool_use_id: 'repl_1' } as any)
+
+  expect(commands[0]).toBe("sed -n '2,2p' -- '/x/it'\\''s/a.rs'")
+  expect(commands[1]).toBe("wc -l < '/x/it'\\''s/a.rs'")
+  expect(r.result.file.content).toBe('beta')
+  expect(r.result.file.startLine).toBe(2)
+  expect(r.result.file.totalLines).toBe(5)
+})
+
+test('Read from a REPL script: a buffered reply or a run_command error is read again from the file, whole', async ($, on) => {
+  const path = '/x/claude-plugins/src/a.rs'
+  let reply = JSON.stringify({ exit_code: 0, output_id: '@cmd_abc', stdout: 'alp', stderr: '' })
+  setup(on, { files: { [path]: 'alpha\nbeta\n' } })
+  on('mcp.call', () => ok(reply))
+
+  const buffered: any = await $.tool.call({ tool: 'Read', file_path: path, tool_use_id: 'repl_1' } as any)
+  reply = JSON.stringify({ pending_ack: '@ack_1' })
+  const acked: any = await $.tool.call({ tool: 'Read', file_path: path, tool_use_id: 'repl_2' } as any)
+
+  expect(buffered.result.file.content).toBe('alpha\nbeta\n')
+  expect(acked.result.file.content).toBe('alpha\nbeta\n')
 })
 
 test('Read of a missing file from a REPL script is a refusal that names the file', async ($, on) => {
   setup(on)
-  on('mcp.call', () => ok('never'))
+  on('mcp.call', () => ok(JSON.stringify({ exit_code: 1, stdout: '', stderr: 'cat: /x/none.txt: No such file or directory' })))
 
   const r: any = await $.tool.call({ tool: 'Read', file_path: '/x/none.txt', tool_use_id: 'repl_1' } as any)
 
