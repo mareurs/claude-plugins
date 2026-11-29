@@ -1,14 +1,16 @@
 ---
 kind: entry
-status: inbox
+status: fixed-verified
 title: 'hygiene migration: the skill''s own box new creates scripts/ and trackers check then blocks on it, but only the recon migration.md names that snag'
+closed: 2026-11-29
 created: 2026-11-28
 entry_kind: friction
 friction_kind: wrong-guidance
 log:
 - '2026-11-28 inbox created codescout:5fa0112c-e156-4190-8c8b-ba18b8de369b'
+- '2026-11-29 inbox -> fixed-verified codescout:b0648a72-9282-472c-9882-4d5372f2e1bc'
 severity: low
-status_since: 2026-11-28
+status_since: 2026-11-29
 tool: codescout trackers check
 ---
 
@@ -21,3 +23,7 @@ tool: codescout trackers check
 **What I did:** I showed the two items on the review screen, said that the verb comes from the template and is committed, and asked the user. The user approved the commit with `check` red. Afterwards `codescout box hygiene check` printed `no findings`.
 
 **Worth keeping:** Copy the line of the recon `migration.md` into the hygiene one. Better: make `trackers check` skip the folder `scripts/` of a collection, because every template box that has a verb has one. Verified: the blocking text above; `check` exit 1; `codescout box hygiene check` clean.
+
+## Closed
+
+Fixed in 473f4676: skills/tracker-hygiene/references/migration.md now carries this snag; tests pin it in migrating-trackers.test.sh.

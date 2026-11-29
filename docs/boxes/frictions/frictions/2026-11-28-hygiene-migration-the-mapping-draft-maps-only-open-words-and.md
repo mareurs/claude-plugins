@@ -1,14 +1,16 @@
 ---
 kind: entry
-status: inbox
+status: fixed-verified
 title: 'hygiene migration: the mapping draft maps only open words, and says nothing about fixed-verified or about the closed date of a done entry'
+closed: 2026-11-29
 created: 2026-11-28
 entry_kind: friction
 friction_kind: discoverability
 log:
 - '2026-11-28 inbox created codescout:5fa0112c-e156-4190-8c8b-ba18b8de369b'
+- '2026-11-29 inbox -> fixed-verified codescout:b0648a72-9282-472c-9882-4d5372f2e1bc'
 severity: low
-status_since: 2026-11-28
+status_since: 2026-11-29
 tool: codescout trackers apply
 ---
 
@@ -21,3 +23,7 @@ tool: codescout trackers apply
 **Why it is a friction:** The page covers the words the old log used in 2026-07, and an agent that copies `open` and `proposal filed below` meets `status_map` refusals for the other words. The migrating-trackers screen would catch it, but the page could tell the mapping beforehand.
 
 **Worth keeping:** Add to `migration.md`: a raw word that says fixed or closed maps to `done`, a word that says promoted maps to `promoted` (and then needs a `**Promoted to:**` line), and each `done` entry that states no date needs `overrides.<token>.closed`: use the `created` date or the date the text names, never the migration day. Verified: the inventory words and the trial `check` output; after the overrides `closed` read 2026-08-05 for both.
+
+## Closed
+
+Fixed in 473f4676: skills/tracker-hygiene/references/migration.md now carries this snag; tests pin it in migrating-trackers.test.sh.

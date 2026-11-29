@@ -1,14 +1,16 @@
 ---
 kind: entry
-status: inbox
+status: fixed-verified
 title: 'hygiene skill: codescout box new refuses until box migrate runs, so the migration cannot start, and the skill has no route for it'
+closed: 2026-11-29
 created: 2026-11-28
 entry_kind: friction
 friction_kind: missing-capability
 log:
 - '2026-11-28 inbox created codescout:5fa0112c-e156-4190-8c8b-ba18b8de369b'
+- '2026-11-29 inbox -> fixed-verified codescout:b0648a72-9282-472c-9882-4d5372f2e1bc'
 severity: med
-status_since: 2026-11-28
+status_since: 2026-11-29
 tool: codescout box new
 ---
 
@@ -19,3 +21,7 @@ tool: codescout box new
 **What I did:** I stopped at the refusal and told the user the two options (apply `box migrate`, or leave the tracker). The user said to apply. After `box migrate --apply` (commit `781a732a` in MRV-poc), `box new` worked.
 
 **Worth keeping:** In Phase 1 and in `migration.md` step 3, say: when `codescout box` answers `NOT DONE … box migrate`, stop and ask the user to run `codescout box migrate --apply` (read its dry run first and show it). Do not make the collection by another route, because it loses the template. Verified: the refusal text above; `box new` exit 0 after the apply; the three `by_hand` items of the dry run (`docs/trackers/ingestion-defects/II-017.md`, `II-019.md`, `II-020.md`, line 19, frontmatter) were not blocking.
+
+## Closed
+
+Fixed in 473f4676: skills/tracker-hygiene/references/migration.md now carries this snag; tests pin it in migrating-trackers.test.sh.
