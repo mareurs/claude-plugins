@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: Companion guard breaker stands down with the server up and lets native Write through
+closed: 2026-11-29
 created: 2026-11-29
 entry_kind: bug
 log:
 - '2026-11-29 open created codescout:87b3af9e-1fe7-4321-a137-4e0f94c24bd0'
+- '2026-11-29 open -> fixed codescout:87b3af9e-1fe7-4321-a137-4e0f94c24bd0'
 status_since: 2026-11-29
 ---
 
@@ -16,3 +18,7 @@ status_since: 2026-11-29
 **Wanted:** a call that another hook answered or denied does not count toward the breaker, or the stand-down covers reads only; a Write outside the allowed folders stays denied unless the server is really gone. Test: five redirected native calls in a row, then a native Write to a repo path while a codescout tool answers within the window.
 
 **Not verified:** the breaker source (the counter, what resets it); read codescout-companion/hooks for the text "stood its guard down" before changing it.
+
+## Closed
+
+Fixed in 99629f03: the mod sets TOOLS_LISTED from its tool list and the guard then never stands down. Tests: pre-tool.test.mjs (two cases), companion-mod.test.ts. Hosts that cannot list tools keep the stand-down.
