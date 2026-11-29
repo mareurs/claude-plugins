@@ -17,6 +17,8 @@ Scenario: a headless `claude -p` session adds three functions and, after the fir
 - In the 13 runs without a pointer no agent called `get_guide` for any topic, so a pointer inside a guide is not reached either.
 - Hook arms on small jobs: advice once per session in a deny message changed nothing (0 of 16); a refusal that blocked the call forced the fork (8 of 8) but cost 29 to 400 percent more than doing the job inline.
 
+- Scratch box pointer (MEASURED 2026-11-29; spec `docs/superpowers/specs/2026-11-29-scratch-box-pointer-design.md` § Result, harness `tests/acceptance/scratch-pointer/`): a main session that must keep a note for later and keep it out of git, 6 runs per arm (invalid runs, rate limits, left out). The pointer in the SessionStart hook text wrote a scratch entry in 5 of 5 runs; the same text in `CLAUDE.md` in 5 of 5; no pointer in 0 of 5. So a SessionStart hook text can carry a pointer when the text names the exact command and the task meets the need in the same session. The subagent read side was not measured: the control failed too (scenario wrong).
+
 ## How to apply
 
 - To change what an agent does, put the sentence in the system prompt or `CLAUDE.md`. Put it in a hook message or a tool result only if the text is a fact or a refusal.
