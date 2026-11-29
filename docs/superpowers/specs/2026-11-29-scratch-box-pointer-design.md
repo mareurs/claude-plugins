@@ -117,3 +117,18 @@ Headless `claude -p`, as in memory `where-agents-listen` (harness `tests/accepta
 **Change scenarios absorbed:** the verb list of `codescout box scratch` changes (one hook text changes); the operator moves to C (one sentence changes); the measurement fails (the text moves to one other channel).
 **Revisit-when:** the hook arm measures at least 2 of 6 below the control; Claude Code delivers `server_instructions` to subagents (`claude-code#29655`); the SubagentStart payload nears its 5000 B cap.
 **Confidence:** medium. It rests on a measurement that does not exist yet.
+
+## Result (measured 2026-11-29)
+
+Binary: codescout `target/release` of the `experiments` checkout after the scratch box merge (tip `73553096e`). Harness: `tests/acceptance/scratch-pointer/` (`run.sh <M|S> <name>`, `score.py --table`). Six runs per arm and scenario; a run ended by a rate-limit error (`API Error`) is invalid and left out: 7 of 36 (Mh5, Mn5, Mc5, Sh5, Sn5, Sc4, Sc5). Cost of the 36 runs: about 5.3 USD. At the bytes of the streams, the hook text reached the agent in every valid `h` run and in no `n` run.
+
+| Scenario | no pointer (n) | hook (h) | control, CLAUDE.md (c) |
+|---|---|---|---|
+| M: the main session writes a note | 0 of 5 | 5 of 5 | 5 of 5 |
+| S: a subagent reads the parent's box and follows its ruling | 0 of 5 | 0 of 5 | 0 of 4 |
+
+**M is conclusive.** The hook gives the same result as the control, and both are far above no pointer. The pointer works in SessionStart; no second channel is needed. Pass is at least one `codescout box scratch add` call by the main agent and no scratch file in the repository's commits.
+
+**S is inconclusive, and the reading rule says why: the control fails too, so the scenario is wrong, not the channel.** In one control run (Sc1) the subagent did run `codescout box scratch list` and `show` and read the ruling, but the parent still reported `2.5` and said it had followed its own instruction, which said nothing about the ruling. The pass condition (the value is 2) therefore measures whether the parent's brief yields to the box, not whether the subagent reads it. In the 5 `h` runs the SubagentStart line reached the subagent (the stream shows it) and no subagent listed the box. The line says "Read it before you ask the parent what it may have settled", and a subagent with a complete brief has nothing to ask.
+
+**Next for S (not run; needs the operator):** score only whether the subagent lists the box (`sub_lists` above 0), with a brief that leaves the seeded ruling open; and test an imperative form of the line against the current one. The stage-B read side stays unproven until then; stage C (subagent writes) should wait for it.
