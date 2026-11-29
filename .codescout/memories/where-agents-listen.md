@@ -27,5 +27,5 @@ Scenario: a headless `claude -p` session adds three functions and, after the fir
 ## Where the full record lives
 
 - Spec: `docs/superpowers/specs/2026-11-24-scribe-fork-design.md` in the codescout branch `scribe-fork` (unmerged), sections "Result — unprompted use", "the pointer in the box card", "the pointer in the project system prompt".
-- Harness: `tests/acceptance/scribe-fork/` in the claude-plugins branch `scribe-hook` (unmerged): `run.sh <A|B|F|M|L> <n>`, arms by the first letter of the run name (n, f, u, c, s).
+- Harness: `tests/acceptance/scribe-fork/` on claude-plugins `master`: `run.sh <A|B|F|M|L> <n>`, arms by the first letter of the run name (n, f, u, c, s).
 - The codescout rule: `src/prompts/README.md`, rule 11.

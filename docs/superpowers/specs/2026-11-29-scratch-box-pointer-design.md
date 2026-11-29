@@ -93,7 +93,7 @@ C changes the last sentence of the subagent line to name `add`, `close` and `edi
 
 ## Measurement
 
-Headless `claude -p`, as in memory `where-agents-listen` (harness `tests/acceptance/scribe-fork/` in branch `scribe-hook`, unmerged). Six runs per arm.
+Headless `claude -p`, as in memory `where-agents-listen` (harness `tests/acceptance/scribe-fork/` on `master`). Six runs per arm.
 
 - **Arms:** no pointer; the hook (this design); the control, the SessionStart text as a line in the run repository's `CLAUDE.md` with no hook text.
 - **Main scenario:** a task that meets a question it cannot settle and a todo for later. Pass: the agent writes at least one scratch entry and none of it reaches git.
