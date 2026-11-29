@@ -16,3 +16,6 @@ status_since: 2026-11-29
 **Why it matters:** a script can use write(), edit() and file().text() without the guard in the way. The cost: a REPL write to a source file no longer meets the guard's edit_code advice (codescout create_file and edit_file still track it).
 
 **Not done:** Bash from a REPL (the redirect already gives it the raw stdout); a release (hooks are live from the working tree; the version is not bumped).
+
+
+**Update (same day): logging.** The person wants the log: a REPL Read now runs through codescout run_command (cat for the whole file, sed -n 'S,Ep' for a range, wc -l for the total), so codescout records it; Write and Edit already go through create_file and edit_file, which it records too. A reply that is buffered (too long inline), a pending_ack or an error is read again with $.fs.read so the script still gets every byte; that fallback is not logged by codescout. Write and Edit are not moved to run_command: content and a replace would need a shell script with quoting in the log; say so if the log should hold them as commands. 81 tests pass; not yet measured live (needs /reload-plugins).
