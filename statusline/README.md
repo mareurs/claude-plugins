@@ -2,6 +2,11 @@
 
 Rich, color-coded terminal status line for Claude Code.
 
+> **Superseded by [code-status](../code-status/).** In code mode, where mods run, use
+> `code-status`: it draws the same fields plus buddy's pet and skills, as a mod. This plugin
+> stays for profiles that do not run code mode, because a `statusLine` command is the only
+> status line they have. It gets fixes only; new work goes into `code-status`.
+
 ## What It Shows
 
 | Field | Description |
