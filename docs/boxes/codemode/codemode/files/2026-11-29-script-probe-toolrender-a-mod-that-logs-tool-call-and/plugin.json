@@ -1,0 +1,1 @@
+{ "name": "probe-toolrender", "version": "0.1.0", "description": "Probe: logs tool.call and ToolUse renders, to see whether calls nested in a REPL script render." }
