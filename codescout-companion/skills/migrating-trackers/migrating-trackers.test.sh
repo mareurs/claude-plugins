@@ -259,6 +259,28 @@ for pair in \
   grep -qF -- "$n" "$ROOT/$f" && pass "owning skill still carries the clause removal.md lists: $f" || fail "clause in $f" "absent: $n"
 done
 
+# each owner's migration part opens with a step 0 that runs Step 0.5 and stops on an archive or no-box row;
+# the hygiene part skips Step 0.5 by name, and every part enters the loop at Step 2
+for f in codescout-companion/skills/tracker-hygiene/references/migration.md codescout-companion/skills/reconnaissance/references/migration.md \
+  buddy/skills/codescout-pika/references/migration.md buddy/skills/prompt-hamsa/references/migration.md; do
+  P="$ROOT/$f"
+  grep -qF -- 'migrating-trackers` from Step 2' "$P" && pass "$f enters the loop at Step 2" || fail "$f loop entry" "no 'from Step 2' after migrating-trackers"
+  S0=$(grep -m1 -E '^0\. ' "$P")
+  case "$f" in
+    codescout-companion/skills/tracker-hygiene/*)
+      echo "$S0" | grep -qF 'skips its Step 0.5 for this tracker; go straight to step 1' \
+        && pass "$f step 0 skips Step 0.5 by name" || fail "$f step 0" "got: $S0" ;;
+    *)
+      { echo "$S0" | grep -qF 'run its Step 0.5' && echo "$S0" | grep -qF '`archive`' && echo "$S0" | grep -qF '`no-box`' \
+        && echo "$S0" | grep -qF 'skip step 3'; } \
+        && pass "$f step 0 runs Step 0.5 and stops on archive or no-box" || fail "$f step 0" "got: $S0" ;;
+  esac
+done
+H="$ROOT/codescout-companion/skills/tracker-hygiene/references/migration.md"
+for needle in 'NOT DONE … box migrate' 'never make the collection by another route' 'blocks on the box'"'"'s own `scripts/`' '] closed = "YYYY-MM-DD"' '`**Promoted to:**` line'; do
+  grep -qF -- "$needle" "$H" && pass "hygiene migration part carries: $needle" || fail "hygiene migration part" "absent: $needle"
+done
+
 # ---- Part 2: runtime ----
 BIN=""
 for c in "$(command -v codescout 2>/dev/null || true)" "$HOME/.cargo/bin/codescout"; do
