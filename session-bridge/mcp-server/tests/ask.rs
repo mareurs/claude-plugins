@@ -51,6 +51,7 @@ fn fx() -> Fx {
         status: None,
         launch_cwd: cwd.clone(),
         repo: None,
+        socket: None,
     };
     Fx {
         _dir: dir,

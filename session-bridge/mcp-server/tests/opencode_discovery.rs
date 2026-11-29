@@ -511,6 +511,7 @@ fn claude(id: &str) -> Session {
         status: None,
         launch_cwd: "/repo".into(),
         repo: None,
+        socket: None,
     })
 }
 

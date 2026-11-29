@@ -194,6 +194,7 @@ PY
         status: None,
         launch_cwd: tmp.path().to_owned(),
         repo: None,
+        socket: None,
     };
     let state = tmp.path().join("state");
     let r = rt.block_on(ask_with_bound(

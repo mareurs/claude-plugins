@@ -114,7 +114,9 @@ name, as `ask_session` does. It works for Claude Code sessions and Codex threads
 - **An idle Claude Code session, or an urgent message, goes by the harness tool
   `SendMessage(to=<name from ListAgents, or uds:<socket>>)`.** It writes into the receiver's own
   inbox and does not wait for a hook, so it is the way to reach a session whose `list_sessions`
-  status is `idle`. It is one message to one session, with no filter, no log and no repository
+  status is `idle`. A `list_sessions` row of a Claude Code session ends with `uds=<path>` when the
+  session has a messaging socket: send to `uds:<path>`. It works across profiles and accounts on
+  this machine. It is one message to one session, with no filter, no log and no repository
   channel. A busy session and a message that can wait go by `post_notice` with `to`. A receiver in
   another permission mode may hold a `SendMessage` for its user.
 - A session still on the old server drops `to` without an error and broadcasts the message to the

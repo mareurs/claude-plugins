@@ -69,9 +69,10 @@ impl Session {
     }
     pub fn render(&self, you: bool) -> String {
         match self {
-            Self::Claude(e)=>format!("{}{} harness=claude session={} name={} kind={} status={} cwd={} repo={}",e.key(),if you{" (you)"}else{""},e.session_id,
+            Self::Claude(e)=>format!("{}{} harness=claude session={} name={} kind={} status={} cwd={} repo={}{}",e.key(),if you{" (you)"}else{""},e.session_id,
                 clean(e.name.as_deref().unwrap_or("-")),clean(e.kind.as_deref().unwrap_or("-")),clean(e.status.as_deref().unwrap_or("-")),
-                clean(&e.launch_cwd.to_string_lossy()),repo_of(&e.launch_cwd).map(|p|clean(&p.to_string_lossy())).unwrap_or_else(||"-".into())),
+                clean(&e.launch_cwd.to_string_lossy()),repo_of(&e.launch_cwd).map(|p|clean(&p.to_string_lossy())).unwrap_or_else(||"-".into()),
+                e.socket.as_ref().map(|p|format!(" uds={}",clean(&p.to_string_lossy()))).unwrap_or_default()),
             Self::Codex(e)=>format!("{}{} harness=codex session={} pid={} profile={} name={} status=loaded cwd={} repo={}",clean(&e.key()),if you{" (you)"}else{""},
                 e.session_id,e.pid,clean(&e.config_dir.to_string_lossy()),clean(e.name.as_deref().unwrap_or("-")),
                 e.cwd.as_ref().map(|p|clean(&p.to_string_lossy())).unwrap_or_else(||"-".into()),

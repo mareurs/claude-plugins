@@ -108,6 +108,7 @@ fn discover_reads_profile_session_and_cwd() {
     assert_eq!(e.name.as_deref(), Some("wk"));
     assert_eq!(e.launch_cwd, PathBuf::from("/var"));
     assert_eq!(e.key(), "stef:100");
+    assert_eq!(e.socket, Some(fx.roots().socks.join("100.sock")));
 }
 
 #[test]
@@ -124,6 +125,7 @@ fn native_claude_without_ipc_socket_uses_current_pid_registration_for_discovery_
     let endpoints = discover(&f.roots());
     assert_eq!(endpoints.len(), 1);
     assert_eq!(endpoints[0].session_id, ID);
+    assert_eq!(endpoints[0].socket, None);
     assert_eq!(claude_pid_of(&f.roots(), 21), Some(20));
     f.json(
         ".claude",

@@ -41,6 +41,7 @@ fn agent_host_caller(meta: &serde_json::Value) -> Option<Session> {
         status: Some("active".into()),
         launch_cwd: std::env::current_dir().ok()?,
         repo: None,
+        socket: None,
     }))
 }
 

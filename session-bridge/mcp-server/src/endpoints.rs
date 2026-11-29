@@ -55,6 +55,9 @@ pub struct Endpoint {
     pub launch_cwd: PathBuf,
     /// Not filled by `discover` (it spawns git); callers use `repo_of(launch_cwd)`.
     pub repo: Option<PathBuf>,
+    /// The session's messaging socket (`cc-socks/<pid>.sock`) when it exists: the address
+    /// `SendMessage` takes as `uds:<path>`. `None` for a native session without one.
+    pub socket: Option<PathBuf>,
 }
 
 impl Endpoint {
@@ -200,6 +203,7 @@ fn endpoint_for(roots: &Roots, pid: u32) -> Option<Endpoint> {
         status: reg.status,
         launch_cwd,
         repo: None,
+        socket: Some(roots.socks.join(format!("{pid}.sock"))).filter(|p| p.exists()),
     })
 }
 

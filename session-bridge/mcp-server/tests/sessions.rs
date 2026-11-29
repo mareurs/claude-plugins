@@ -29,7 +29,21 @@ fn cc(id: &str) -> Session {
         status: None,
         launch_cwd: "/repo".into(),
         repo: None,
+        socket: None,
     })
+}
+#[test]
+fn a_claude_row_carries_the_messaging_socket_as_uds_when_it_has_one() {
+    let Session::Claude(mut e) = cc("id-1") else {
+        unreachable!()
+    };
+    assert!(!Session::Claude(e.clone()).render(false).contains("uds="));
+    e.socket = Some("/run/user/1000/cc-socks/30.sock".into());
+    let row = Session::Claude(e).render(false);
+    assert!(
+        row.ends_with(" uds=/run/user/1000/cc-socks/30.sock"),
+        "{row}"
+    );
 }
 #[test]
 fn resolves_exact_home_and_refuses_ambiguous_names_ids_and_self() {

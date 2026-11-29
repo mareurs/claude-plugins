@@ -25,6 +25,7 @@ fn claude(profile: &str, pid: u32, session: &str, root: &Path) -> Session {
         status: None,
         launch_cwd: root.join("repo"),
         repo: None,
+        socket: None,
     })
 }
 
