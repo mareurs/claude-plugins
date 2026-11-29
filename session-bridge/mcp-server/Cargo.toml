@@ -20,7 +20,7 @@ anyhow = "1"
 thiserror = "1"
 nix = { version = "0.27", features = ["signal", "process"] }
 fs2 = "0.4"
-rmcp = { version = "1.7", features = ["server", "transport-io"] }
+rmcp = { version = "3.12", features = ["server", "transport-io"] }
 clap = { version = "4", features = ["derive"] }
 rusqlite = { version = "0.31", features = ["bundled"] }
 globset = "0.4"

@@ -36,7 +36,6 @@
         "target",
         "question"
       ],
-      "title": "AskArgs",
       "type": "object"
     }
   },
@@ -52,7 +51,6 @@
           "type": "boolean"
         }
       },
-      "title": "ListSessionsArgs",
       "type": "object"
     }
   },
@@ -93,7 +91,6 @@
         "title",
         "body"
       ],
-      "title": "PostNoticeArgs",
       "type": "object"
     }
   },
@@ -126,7 +123,6 @@
         "target",
         "message"
       ],
-      "title": "SendMessageArgs",
       "type": "object"
     }
   }

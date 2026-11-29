@@ -1,0 +1,63 @@
+use std::io::{BufRead, BufReader, Read, Write};
+use std::process::{Command, Stdio};
+
+#[test]
+fn copilot_inline_discovery_lists_and_calls_tools() {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_session-bridge"))
+        .arg("serve")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .env("CODEX_THREAD_ID", "00000000-0000-0000-0000-000000000000")
+        .env("CODEX_HOME", "/nonexistent")
+        .env_remove("CLAUDE_CODE_SESSION_ID")
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    let mut stdout = BufReader::new(child.stdout.take().unwrap());
+    let mut responses: Vec<serde_json::Value> = Vec::new();
+    for line in [
+        r#"{"jsonrpc":"2.0","id":0,"method":"server/discover"}"#,
+        r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#,
+        r#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_sessions","arguments":{"all":false}}}"#,
+        r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"ask_session","arguments":{"target":"missing-session","question":"probe"}}}"#,
+    ] {
+        writeln!(stdin, "{line}").unwrap();
+        stdin.flush().unwrap();
+        let mut response = String::new();
+        stdout.read_line(&mut response).unwrap();
+        responses.push(serde_json::from_str(&response).unwrap());
+    }
+    drop(stdin);
+    let status = child.wait().unwrap();
+    let mut stderr = String::new();
+    child
+        .stderr
+        .take()
+        .unwrap()
+        .read_to_string(&mut stderr)
+        .unwrap();
+    assert!(status.success(), "server failed: {}", stderr);
+    assert_eq!(responses.len(), 4);
+    assert_eq!(responses[0]["id"], 0);
+    assert_eq!(responses[0]["result"]["resultType"], "complete");
+    assert_eq!(responses[1]["id"], 1);
+    assert!(responses[1]["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|tool| tool["name"] == "ask_session"));
+    assert_eq!(responses[2]["id"], 2);
+    assert_eq!(responses[2]["result"]["isError"], false);
+    let text = responses[2]["result"]["content"][0]["text"]
+        .as_str()
+        .unwrap();
+    assert!(!text.contains("Caller identity unavailable"), "{text}");
+    assert_eq!(responses[3]["error"]["code"], -32603);
+    let text = responses[3]["error"]["message"].as_str().unwrap();
+    assert!(text.contains("no live session matches"), "{text}");
+    assert!(
+        !text.contains("calling session identity is unavailable"),
+        "{text}"
+    );
+}

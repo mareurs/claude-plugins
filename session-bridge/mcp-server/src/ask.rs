@@ -336,7 +336,6 @@ pub fn clamp_timeout(timeout_s: Option<u64>) -> u64 {
 /// name is searched in the absolute entries of `path` only (a relative or empty entry would
 /// run a binary from the current directory).
 pub fn resolve_program(program: &str, path: Option<&str>) -> Result<PathBuf> {
-    use std::os::unix::fs::PermissionsExt;
     if program.contains('/') {
         return if program.starts_with('/') {
             Ok(PathBuf::from(program))
@@ -348,18 +347,28 @@ pub fn resolve_program(program: &str, path: Option<&str>) -> Result<PathBuf> {
         .split(':')
         .filter(|d| d.starts_with('/'))
         .map(|d| Path::new(d).join(program))
-        .find(|p| {
-            std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
-        })
+        .find(|p| is_executable_file(p))
         .ok_or(BridgeError::ClaudeCliMissing)
 }
 
-/// The `claude` binary: `SESSION_BRIDGE_CLAUDE_BIN` (must be absolute) or `claude` on PATH.
+fn is_executable_file(path: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::metadata(path).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+}
+
+/// The `claude` binary: `SESSION_BRIDGE_CLAUDE_BIN` (must be absolute), `claude` on PATH,
+/// or the standard per-user install at `~/.local/bin/claude`.
 pub fn locate_claude(env: &dyn Fn(&str) -> Option<String>) -> Result<PathBuf> {
     match env("SESSION_BRIDGE_CLAUDE_BIN").filter(|s| !s.is_empty()) {
         Some(b) if b.starts_with('/') => Ok(PathBuf::from(b)),
         Some(b) => Err(BridgeError::RelativeBinary(b)),
-        None => resolve_program("claude", env("PATH").as_deref()),
+        None => resolve_program("claude", env("PATH").as_deref()).or_else(|e| {
+            let fallback = env("HOME")
+                .map(PathBuf::from)
+                .map(|home| home.join(".local/bin/claude"))
+                .filter(|path| is_executable_file(path));
+            fallback.ok_or(e)
+        }),
     }
 }
 

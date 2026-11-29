@@ -10,6 +10,9 @@ use session_bridge_mcp::server::Bridge;
 use session_bridge_mcp::store::Store;
 use std::io::Read;
 
+const INLINE_CALLER_META: &str = "io.github.mareurs/sessionBridgeCaller";
+const INLINE_CALLER: &str = "copilot-agent-host";
+
 #[derive(Parser)]
 #[command(
     name = "session-bridge",
@@ -368,11 +371,65 @@ async fn call_output(tool: &str, opencode_caller: &str) -> anyhow::Result<String
     }
 }
 
+fn prepare_mcp_line(line: &str, inline_lifecycle: &mut bool) -> String {
+    let Ok(mut value) = serde_json::from_str::<serde_json::Value>(line) else {
+        return line.to_owned();
+    };
+    let method = value.get("method").and_then(serde_json::Value::as_str);
+    if method == Some("server/discover") {
+        *inline_lifecycle = true;
+    }
+    if !*inline_lifecycle || value.get("id").is_none() {
+        return line.to_owned();
+    }
+    let Some(message) = value.as_object_mut() else {
+        return line.to_owned();
+    };
+    let params = message
+        .entry("params")
+        .or_insert_with(|| serde_json::json!({}));
+    let Some(params) = params.as_object_mut() else {
+        return line.to_owned();
+    };
+    let meta = params
+        .entry("_meta")
+        .or_insert_with(|| serde_json::json!({}));
+    let Some(meta) = meta.as_object_mut() else {
+        return line.to_owned();
+    };
+    meta.entry("io.modelcontextprotocol/protocolVersion")
+        .or_insert_with(|| serde_json::json!("2026-07-28"));
+    meta.entry("io.modelcontextprotocol/clientCapabilities")
+        .or_insert_with(|| serde_json::json!({}));
+    meta.entry(INLINE_CALLER_META)
+        .or_insert_with(|| serde_json::json!(INLINE_CALLER));
+    serde_json::to_string(&value).unwrap_or_else(|_| line.to_owned())
+}
+
 #[tokio::main(flavor = "multi_thread")]
 async fn run() -> anyhow::Result<()> {
     match Cli::parse().command {
         Command::Serve => {
-            Bridge::new().serve(stdio()).await?.waiting().await?;
+            use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
+            let (server_read, mut input_write) = tokio::io::duplex(64 * 1024);
+            tokio::spawn(async move {
+                let mut lines = tokio::io::BufReader::new(tokio::io::stdin()).lines();
+                let mut inline_lifecycle = false;
+                while let Ok(Some(line)) = lines.next_line().await {
+                    let line = prepare_mcp_line(&line, &mut inline_lifecycle);
+                    if input_write.write_all(line.as_bytes()).await.is_err()
+                        || input_write.write_all(b"\n").await.is_err()
+                    {
+                        break;
+                    }
+                }
+            });
+            let (_, stdout) = stdio();
+            Bridge::new()
+                .serve((server_read, stdout))
+                .await?
+                .waiting()
+                .await?;
         }
         Command::Sessions { json } => {
             let (sessions, notes) =
@@ -499,5 +556,48 @@ async fn codex_filter_cmd(profile: &str) {
     {
         diag::note(&format!("Codex filter: {e}"));
         drain("Codex filter failed");
+    }
+}
+
+#[cfg(test)]
+mod mcp_input_tests {
+    use super::prepare_mcp_line;
+
+    #[test]
+    fn discovers_without_meta_are_upgraded_for_inline_lifecycle() {
+        let mut inline = false;
+        let line = r#"{"jsonrpc":"2.0","id":0,"method":"server/discover","params":{}}"#;
+        let actual: serde_json::Value =
+            serde_json::from_str(&prepare_mcp_line(line, &mut inline)).unwrap();
+        assert!(inline);
+        assert_eq!(
+            actual["params"]["_meta"]["io.modelcontextprotocol/protocolVersion"],
+            "2026-07-28"
+        );
+        assert_eq!(
+            actual["params"]["_meta"]["io.github.mareurs/sessionBridgeCaller"],
+            "copilot-agent-host"
+        );
+    }
+
+    #[test]
+    fn standard_initialize_lifecycle_is_unchanged() {
+        let mut inline = false;
+        let line = r#"{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"claude","version":"1"}}}"#;
+        assert_eq!(prepare_mcp_line(line, &mut inline), line);
+        assert!(!inline);
+    }
+
+    #[test]
+    fn discovers_without_params_are_upgraded_for_inline_lifecycle() {
+        let mut inline = false;
+        let line = r#"{"jsonrpc":"2.0","id":0,"method":"server/discover"}"#;
+        let actual: serde_json::Value =
+            serde_json::from_str(&prepare_mcp_line(line, &mut inline)).unwrap();
+        assert!(inline);
+        assert_eq!(
+            actual["params"]["_meta"]["io.modelcontextprotocol/protocolVersion"],
+            "2026-07-28"
+        );
     }
 }

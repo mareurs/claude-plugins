@@ -819,4 +819,19 @@ fn claude_binary_resolution_is_absolute() {
         resolve_program("./claude", Some(&d)),
         Err(BridgeError::RelativeBinary(_))
     ));
+    let home = dir.path().join("home");
+    let local_bin = home.join(".local/bin");
+    std::fs::create_dir_all(&local_bin).unwrap();
+    let local_exe = local_bin.join("claude");
+    std::fs::write(&local_exe, "#!/bin/sh\n").unwrap();
+    std::fs::set_permissions(&local_exe, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let home = home.to_string_lossy().into_owned();
+    assert_eq!(
+        locate_claude(&|key| match key {
+            "HOME" => Some(home.clone()),
+            _ => None,
+        })
+        .unwrap(),
+        local_exe
+    );
 }

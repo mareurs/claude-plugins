@@ -1,6 +1,6 @@
 //! The `Bridge` MCP server: `list_sessions`, `ask_session` and `post_notice`.
 
-use crate::endpoints::{repo_of, Roots};
+use crate::endpoints::{repo_of, Endpoint, Roots};
 use crate::error::BridgeError;
 use crate::paths::state_root;
 use crate::sessions::{
@@ -12,7 +12,7 @@ use crate::tools;
 pub use crate::tools::{AskArgs, ListSessionsArgs, PostNoticeArgs, SendMessageArgs};
 use rmcp::{
     handler::server::{router::tool::ToolRouter, wrapper::Parameters},
-    model::{ServerCapabilities, ServerInfo},
+    model::{ServerCapabilities, ServerConfig},
     tool, tool_handler, tool_router, ErrorData, ServerHandler,
 };
 use rmcp::{service::RequestContext, RoleServer};
@@ -21,20 +21,43 @@ use std::path::{Path, PathBuf};
 fn internal(error: impl std::fmt::Display) -> ErrorData {
     ErrorData::internal_error(error.to_string(), None)
 }
-fn required_caller<'a>(
-    sessions: &'a [Session],
+fn agent_host_caller(meta: &serde_json::Value) -> Option<Session> {
+    if meta
+        .get("io.github.mareurs/sessionBridgeCaller")
+        .and_then(serde_json::Value::as_str)
+        != Some("copilot-agent-host")
+    {
+        return None;
+    }
+    let home = std::env::var_os("HOME").map(PathBuf::from)?;
+    let pid = std::process::id();
+    Some(Session::Claude(Endpoint {
+        profile: "copilot".into(),
+        config_dir: home.join(".copilot"),
+        pid,
+        session_id: format!("copilot-agent-host-{pid}"),
+        name: Some("VS Code Copilot".into()),
+        kind: Some("copilot".into()),
+        status: Some("active".into()),
+        launch_cwd: std::env::current_dir().ok()?,
+        repo: None,
+    }))
+}
+
+fn required_caller(
+    sessions: &[Session],
     roots: &Roots,
     ctx: &RequestContext<RoleServer>,
-) -> Result<&'a Session, ErrorData> {
-    caller_session(
-        sessions,
-        roots,
-        std::process::id(),
-        &serde_json::Value::Object(ctx.meta.0.clone()),
-        &|k| std::env::var(k).ok(),
-    )
-    .map_err(internal)?
-    .ok_or_else(|| {
+) -> Result<Session, ErrorData> {
+    let meta = serde_json::to_value(&ctx.meta.0).map_err(internal)?;
+    if let Some(caller) = agent_host_caller(&meta) {
+        return Ok(caller);
+    }
+    let discovered = caller_session(sessions, roots, std::process::id(), &meta, &|k| {
+        std::env::var(k).ok()
+    })
+    .map_err(internal)?;
+    discovered.cloned().ok_or_else(|| {
         internal("calling session identity is unavailable; exact host thread metadata is required")
     })
 }
@@ -217,19 +240,29 @@ impl Bridge {
     ) -> Result<String, ErrorData> {
         let roots = Roots::system();
         let (sessions, notes) = discover_sessions_all(&roots, &|k| std::env::var(k).ok()).await;
-        let caller = caller_session(
-            &sessions,
-            &roots,
-            std::process::id(),
-            &serde_json::Value::Object(ctx.meta.0),
-            &|k| std::env::var(k).ok(),
-        );
-        let me = caller.as_ref().ok().copied().flatten();
-        let mut out = tools::list_sessions(me, &sessions, &notes, args)
+        let meta = serde_json::to_value(&ctx.meta.0).map_err(internal)?;
+        let agent_host = agent_host_caller(&meta);
+        let caller = agent_host.or_else(|| {
+            caller_session(&sessions, &roots, std::process::id(), &meta, &|k| {
+                std::env::var(k).ok()
+            })
+            .ok()
+            .flatten()
+            .cloned()
+        });
+        let caller_error = if caller.is_none() {
+            Some("exact host thread metadata is required".to_owned())
+        } else {
+            None
+        };
+        let mut out = tools::list_sessions(caller.as_ref(), &sessions, &notes, args)
             .await
             .map_err(internal)?;
-        if let Err(e) = caller {
-            out.push_str(&format!("\nCaller identity unavailable: {e}"));
+        if caller.is_none() {
+            out.push_str(&format!(
+                "\nCaller identity unavailable{}",
+                caller_error.map(|e| format!(": {e}")).unwrap_or_default()
+            ));
         }
         Ok(out)
     }
@@ -249,7 +282,7 @@ impl Bridge {
             sessions_for_target(&roots, &|k| std::env::var(k).ok(), &args.target).await;
         let caller = required_caller(&sessions, &roots, &ctx)?;
         let state = state_dir(&|k| std::env::var(k).ok()).map_err(to_error)?;
-        tools::ask_session(caller, &sessions, &notes, args, &roots, &state)
+        tools::ask_session(&caller, &sessions, &notes, args, &roots, &state)
             .await
             .map_err(internal)
     }
@@ -266,7 +299,7 @@ impl Bridge {
         let (sessions, notes) =
             sessions_for_target(&roots, &|k| std::env::var(k).ok(), &args.target).await;
         let caller = required_caller(&sessions, &roots, &ctx)?;
-        tools::send_message(caller, &sessions, &notes, args, &roots)
+        tools::send_message(&caller, &sessions, &notes, args, &roots)
             .await
             .map_err(internal)
     }
@@ -286,14 +319,14 @@ impl Bridge {
             return Err(internal("calling thread cwd is unavailable"));
         }
         let state = state_dir(&|k| std::env::var(k).ok()).map_err(to_error)?;
-        tools::post_notice(caller, &sessions, args, &state).map_err(internal)
+        tools::post_notice(&caller, &sessions, args, &state).map_err(internal)
     }
 }
 
 #[tool_handler]
 impl ServerHandler for Bridge {
-    fn get_info(&self) -> ServerInfo {
-        ServerInfo::new(ServerCapabilities::builder().enable_tools().build()).with_instructions(
+    fn get_info(&self) -> ServerConfig {
+        ServerConfig::new(ServerCapabilities::builder().enable_tools().build()).with_instructions(
             "Use ask_session(target, question) to put a question to another live Claude Code session, \
              loaded Codex thread or live OpenCode session; a read-only fork of it answers, and the target's account pays. \
              Use send_message(target, message) to message a Codex thread or an OpenCode session. \
