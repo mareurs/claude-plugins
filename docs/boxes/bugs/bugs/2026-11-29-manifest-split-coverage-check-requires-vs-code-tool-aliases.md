@@ -9,18 +9,12 @@ log:
 status_since: 2026-11-29
 ---
 
-**Summary:** what is broken, and who is affected.
+The manifest split suite fails after the Codex command hooks gain aliases for VS Code's Codescout tools.
 
-**Symptom:** the exact observed behavior, verbatim.
+## Now
 
-**Reproduction:** copy-pasteable steps, with the output of `git rev-parse HEAD`.
+**Reproduction:** In a clean export of commit `8fd6eb48`, run `bash tests/test-manifest-split.sh`. The coverage assertion and checker self-test fail. The assertion reports `codescout-x` for the edit and post groups and `codescout-workspace` for the post group.
 
-**Root cause:** the mechanism, with `path:line`. Add one line for what measured it.
+**Cause:** Commit `582b875f` added VS Code alias alternatives to the Codex command-hook manifest. `tests/lib/hook-coverage.mjs:71` expands those alternatives and checks them against Claude Code's `register.ts` along with the Claude tool names.
 
-**Evidence:** quoted output, with its source.
-
-**Fix:** where the change lives. A workaround stays `mitigated`.
-
-**Tests added:** the regression test and its `path:line`, or why there is none.
-
-**Resume:** the next concrete action.
+**Expected:** The check verifies every Claude tool name against the correct Claude mod group and permits the VS Code-only alternatives in the Codex manifest.
