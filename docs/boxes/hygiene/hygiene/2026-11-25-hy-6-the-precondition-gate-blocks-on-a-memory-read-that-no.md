@@ -1,12 +1,14 @@
 ---
 kind: entry
-status: open
+status: done
 title: HY-6 — The precondition gate blocks on a memory read that no detector uses, and does not name stale rows after a deletion
+closed: 2026-11-29
 created: 2026-11-25
 entry_kind: meta
 log:
 - '2026-11-25 open created codescout:ce0a6936-5650-4ce2-bd20-10d01f955692'
-status_since: 2026-11-25
+- '2026-11-29 open -> done codescout:b0648a72-9282-472c-9882-4d5372f2e1bc'
+status_since: 2026-11-29
 ---
 
 **Valid:** dated 2026-11-25
@@ -20,3 +22,7 @@ status_since: 2026-11-25
 **Proposal (if any):** Split the gate. The catalog reads (`augmentation_declared_but_absent`, `edges_missing`) stop the sweep. The memory read becomes a one-line repair note that does not block. Add to the doctor read: "after a deletion or a move in this session, run `librarian(action=\"reindex\")` first, then read `missing_file`". Report any `vanished_kept_ids` row, because a reindex keeps it and the doctor then counts it every time.
 
 **Promote-when:** same shape confirmed across 2+ sweeps.
+
+## Closed
+
+Fixed by a4949f14: the precondition gate stops only on augmentation_declared_but_absent; memories.missing_count is a non-blocking repair note (no detector reads the memory index). references/catalog-repair.md § Reading the doctor says to run librarian reindex before reading missing_file after a deletion or move in the session, and to report each vanished_kept_ids row.

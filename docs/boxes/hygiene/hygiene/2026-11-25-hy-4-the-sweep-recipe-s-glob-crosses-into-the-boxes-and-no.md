@@ -1,12 +1,14 @@
 ---
 kind: entry
-status: open
+status: done
 title: HY-4 — The sweep recipe's glob crosses into the boxes, and no detector is written for a box
+closed: 2026-11-29
 created: 2026-11-25
 entry_kind: meta
 log:
 - '2026-11-25 open created codescout:ce0a6936-5650-4ce2-bd20-10d01f955692'
-status_since: 2026-11-25
+- '2026-11-29 open -> done codescout:b0648a72-9282-472c-9882-4d5372f2e1bc'
+status_since: 2026-11-29
 ---
 
 **Valid:** dated 2026-11-25
@@ -20,3 +22,7 @@ status_since: 2026-11-25
 **Proposal (if any):** Phase 2 scopes the file inventory to the flat files and the archive, and adds one line: for each box, run `codescout box <key> check` and relay its findings without re-deriving them. The box owns its hygiene, and the skill only reads the verdict. The same line makes room for the ledger of this skill, which cannot move into a box while the skill writes it by path.
 
 **Promote-when:** same shape confirmed across 2+ sweeps.
+
+## Closed
+
+Fixed by a4949f14: Phase 2 scopes the file detectors to the flat files of docs/trackers/ and docs/issues/ and their archive dirs (never docs/boxes/), takes the inventory from layout_inventory.py, and for each box runs codescout box <key> check and relays its findings without re-deriving them.

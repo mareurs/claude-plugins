@@ -1,12 +1,14 @@
 ---
 kind: entry
-status: open
+status: done
 title: 'HY-7 — D4 reports a missing kind: line, and no supported call can fix it on a ledger'
+closed: 2026-11-29
 created: 2026-11-25
 entry_kind: meta
 log:
 - '2026-11-25 open created codescout:ce0a6936-5650-4ce2-bd20-10d01f955692'
-status_since: 2026-11-25
+- '2026-11-29 open -> done codescout:b0648a72-9282-472c-9882-4d5372f2e1bc'
+status_since: 2026-11-29
 ---
 
 **Valid:** dated 2026-11-25
@@ -20,3 +22,7 @@ status_since: 2026-11-25
 **Proposal (if any):** Either D4 stops reporting a file whose catalog row already carries the right `kind`, or `doc(action="update")` accepts `kind`. The first costs one condition in the skill; the second is a codescout change.
 
 **Promote-when:** the same two files fire D4 in the next sweep.
+
+## Closed
+
+Fixed by a4949f14: the D4 row says a missing kind: line whose catalog row already holds the right kind is no finding, because a ledger refuses that edit.

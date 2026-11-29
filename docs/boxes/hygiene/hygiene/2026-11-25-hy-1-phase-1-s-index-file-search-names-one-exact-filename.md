@@ -1,12 +1,14 @@
 ---
 kind: entry
-status: open
+status: done
 title: HY-1 — Phase 1's index-file search names one exact filename, missing this project's real index
+closed: 2026-11-29
 created: 2026-11-25
 entry_kind: meta
 log:
 - '2026-11-25 open created codescout:ce0a6936-5650-4ce2-bd20-10d01f955692'
-status_since: 2026-11-25
+- '2026-11-29 open -> done codescout:b0648a72-9282-472c-9882-4d5372f2e1bc'
+status_since: 2026-11-29
 ---
 
 **Valid:** dated 2026-09-05
@@ -30,3 +32,7 @@ content is an index/map of the other trackers)" rather than naming one exact fil
 
 **Promote-when:** same shape confirmed across 2+ sweeps (this project's next sweep, or
 a sibling project's ledger hitting the same miss).
+
+## Closed
+
+Fixed by a4949f14: Phase 1 now names docs/trackers/README.md, docs/trackers/INDEX.md, docs/TAXONOMY.md or any file that maps the other trackers, and says to list docs/trackers/ before concluding there is no index.
