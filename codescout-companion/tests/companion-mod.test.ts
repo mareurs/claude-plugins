@@ -400,13 +400,38 @@ test('Write and Edit from a REPL script: a pending_ack is acknowledged; the mode
   expect(calls).toEqual([{ tool: 'create_file', path }])
 })
 
-test('Write from a REPL script that codescout refuses (an error, a protected path) goes on to the guard', async ($, on) => {
+test('Write from a REPL script that codescout refuses (a protected path) is refused with codescout\'s own reason', async ($, on) => {
   setup(on)
-  on('mcp.call', () => ok(JSON.stringify({ error: 'protected path' })))
+  on('mcp.call', () => ok(JSON.stringify({ error: 'write denied: protected location' })))
 
   const r: any = await $.tool.call({ tool: 'Write', file_path: '/home/u/.ssh/authorized_keys', content: 'x', tool_use_id: 'repl_1' } as any)
 
-  expect(r.deny).toBe(FALLTHROUGH)
+  expect(r.deny).toContain('protected location')
+  expect(r.deny).toContain('create_file(path="/home/u/.ssh/authorized_keys"')
+  expect(r.deny).not.toBe(FALLTHROUGH)
+})
+
+test('Edit from a REPL script that codescout refuses (an ambiguous match) is refused with codescout\'s own reason', async ($, on) => {
+  const path = '/x/claude-plugins/src/a.rs'
+  setup(on, { files: { [path]: 'x x x\n' } })
+  on('mcp.call', () => ok(JSON.stringify({ ok: false, error: 'old_string found 3 times (lines 1, 1, 1). Include more surrounding context or use replace_all: true.' })))
+
+  const r: any = await $.tool.call({ tool: 'Edit', file_path: path, old_string: 'x', new_string: 'y', tool_use_id: 'repl_1' } as any)
+
+  expect(r.deny).toContain('old_string found 3 times')
+  expect(r.deny).not.toBe(FALLTHROUGH)
+})
+
+test('Write and Edit the model itself makes, and codescout refuses, still go to the guard', async ($, on) => {
+  const path = '/x/claude-plugins/redirect-probe-sandbox/p.txt'
+  setup(on, { files: { [path]: 'a\n' } })
+  on('mcp.call', () => ok(JSON.stringify({ error: 'refused' })))
+
+  const w: any = await $.tool.call({ tool: 'Write', file_path: path, content: 'x', tool_use_id: 'toolu_1' } as any)
+  const e: any = await $.tool.call({ tool: 'Edit', file_path: path, old_string: 'a', new_string: 'b', tool_use_id: 'toolu_2' } as any)
+
+  expect(w.deny).toBe(FALLTHROUGH)
+  expect(e.deny).toBe(FALLTHROUGH)
 })
 
 test('Read from a REPL script runs cat through run_command and gives the file bytes', async ($, on) => {

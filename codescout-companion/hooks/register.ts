@@ -564,7 +564,8 @@ export const register: Register = on => {
       const res = await callAcked($, 'create_file', args, isRepl(e))
       const text = textOf(res)
       if (res.isError || /pending_ack|"error"/.test(text)) {
-        return next(e)
+        // A script gets codescout's own reason (a protected path, a failed write); the model's call goes to the guard.
+        return isRepl(e) ? { deny: `[codescout-redirect] codescout ${fmtCall('create_file', args)} failed: ${text.slice(0, 400)}` } : next(e)
       }
       return {
         result: {
@@ -603,7 +604,8 @@ export const register: Register = on => {
       const res = await callAcked($, 'edit_file', args, isRepl(e))
       const text = textOf(res)
       if (res.isError || /pending_ack|"error"/.test(text)) {
-        return next(e)
+        // A script gets codescout's own reason (an ambiguous or missing match); the model's call goes to the guard.
+        return isRepl(e) ? { deny: `[codescout-redirect] codescout ${fmtCall('edit_file', args)} failed: ${text.slice(0, 400)}` } : next(e)
       }
       const idx = original.indexOf(e.old_string)
       const oldStart = idx < 0 ? 1 : original.slice(0, idx).split('\n').length
