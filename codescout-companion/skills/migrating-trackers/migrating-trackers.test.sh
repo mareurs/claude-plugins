@@ -181,12 +181,30 @@ if echo "$l_plan" | grep -qF "codescout box runtime/runtime list --status open |
 else fail "Step 0.5 item 3" "line lacks the list command, the title form, newest open plan, greatest date, 'before the newest sweep' or box-layout"; fi
 l_intro=$(awk '/^## Step 0\.5/{f=1;next} f&&NF{print;exit}' "$SKILL")
 if echo "$l_intro" | grep -qF 'Run this step for every tracker, before an owning skill is loaded (Step 0.2)' \
-   && echo "$l_intro" | grep -qF 'has not run items 2 to 4' \
+   && echo "$l_intro" | grep -qF 'has not run items 2 to 4 of this step' \
    && echo "$l_intro" | grep -qF 'Skip the whole step only for `docs/trackers/tracker-hygiene-log.md`' \
    && echo "$l_intro" | grep -qF "Pick's row check"; then
   pass "Step 0.5 runs for every tracker, also from an owner's part; only the hygiene log skips it"
 else fail "Step 0.5 intro" "lacks the every-tracker rule, 'has not run items 2 to 4', the hygiene-log-only skip or Pick's row check: $l_intro"; fi
 grep -qF 'do not run again' "$SKILL" && fail "no false 'do not run again'" "present" || pass "SKILL.md has no 'do not run again' claim"
+l_pick1=$(line_of '**Pick.**' "$SKILL")
+if echo "$l_pick1" | grep -qF 'A source with no row is not migrated in this run: say so and stop.' \
+   && echo "$l_pick1" | grep -qF 'Run `box-layout` again only when the plan predates the source (`git log --diff-filter=A -1 --format=%cs -- <source>`' \
+   && echo "$l_pick1" | grep -qF 'never for a source whose row the operator rejected or deferred at its gate'; then
+  pass "Pick: a source with no row stops; box-layout runs again only when the plan predates it, never for a rejected or deferred row"
+else fail "Pick no-row rule" "line lacks the stop, the predates check or the rejected/deferred exclusion"; fi
+echo "$l_pick1" | grep -qF 'run `box-layout` again; it files a newer plan' && fail "Pick never re-runs box-layout for any rowless source" "found" || pass "Pick never re-runs box-layout for any rowless source"
+if echo "$l_pick1" | grep -qF 'A bug folder row (source a folder, shape `bug-file`) is a row of this skill too while the folder holds a bug file: one source of one loop' \
+   && echo "$l_pick1" | grep -qF '§ A bug folder' && echo "$l_pick1" | grep -qF 'holds a file with `status: template`, refuse the row before `inventory`'; then
+  pass "Pick: a bug folder row is one loop by mapping.md, refused while it holds a template"
+else fail "Pick bug folder" "line lacks the one-loop rule, the mapping.md pointer or the template refusal"; fi
+grep -F 'For no row, stop; run `box-layout` only when the plan predates the source.' "$SKILL" | grep -qF 'The plan row wins' \
+  && pass "excuse table: no row stops" || fail "excuse table no row" "absent"
+grep -qF '`--kind files` for a bug folder' "$SKILL" && pass "Step 2 names --kind files for a bug folder" || fail "Step 2 --kind files" "absent"
+grep -qF '## A bug folder' "$MAPPING_MD" && grep -qF 'without a trailing slash' "$MAPPING_MD" && grep -qF 'Each file whose status is not `open` gets `[overrides."<stem>"]`' "$MAPPING_MD" \
+  && pass "mapping.md: the bug folder section, its path form and its status overrides" || fail "mapping.md bug folder" "absent"
+DESC_BYTES=$(echo "$FM" | sed -n 's/^description: //p' | head -1 | tr -d '\n' | wc -c)
+[ "$DESC_BYTES" -le 300 ] && pass "description is $DESC_BYTES bytes (<= 300)" || fail "description size" "$DESC_BYTES bytes"
 line_of '1. **Old hygiene log.**' "$SKILL" | grep -qF 'and is not the tracker in hand' && pass "Step 0.5 item 1 excludes the log in hand" || fail "Step 0.5 item 1 exclusion" "absent"
 l_own=$(line_of '2. **Owning skill.**' "$SKILL")
 if echo "$l_own" | grep -qF 'enters the loop below at Step 2' && echo "$l_own" | grep -qF 'is already loaded: run Step 0.5 for that tracker, do not load it again' \
@@ -236,6 +254,8 @@ if [ -f "$REMOVAL_MD" ]; then
     'with none, ## Detector trust state of docs/trackers/tracker-hygiene-log.md if it exists' \
     'Also use when docs/trackers/tracker-hygiene-log.md exists and must move into the hygiene box.' \
     'or when docs/trackers/reconnaissance-patterns.md exists and must move into the recon box.' \
+    "(the flat log's \`next-sweep-due:\` when no entry has one)" \
+    'grep -rn migrating-trackers codescout-companion buddy CLAUDE.md tests`: only the files of the two guard checks below may hit.' \
     '; also when docs/trackers/codescout-usage-frictions.md or codescout-usage-hookify.md exists and must move into the pika box' \
     '; also when docs/trackers/prompt-hamsa-audit-log.md exists and must move into the prompt-hamsa box'; do
     grep -qF -- "$needle" "$REMOVAL_MD" && pass "removal.md names $needle" || fail "removal.md names $needle" "absent"
@@ -252,6 +272,7 @@ fi
 for pair in \
   'codescout-companion/skills/tracker-hygiene/SKILL.md|Also use when docs/trackers/tracker-hygiene-log.md exists and must move into the hygiene box.' \
   'codescout-companion/skills/tracker-hygiene/SKILL.md|with none, `## Detector trust state` of' \
+  "codescout-companion/skills/tracker-hygiene/SKILL.md|(the flat log's \`next-sweep-due:\` when no entry has one)" \
   'codescout-companion/skills/reconnaissance/SKILL.md|or when docs/trackers/reconnaissance-patterns.md exists and must move into the recon box.' \
   'buddy/skills/codescout-pika/SKILL.md|; also when docs/trackers/codescout-usage-frictions.md or codescout-usage-hookify.md exists and must move into the pika box' \
   'buddy/skills/prompt-hamsa/SKILL.md|; also when docs/trackers/prompt-hamsa-audit-log.md exists and must move into the prompt-hamsa box'; do
@@ -420,6 +441,47 @@ else
     fail "fixture --plan archive" "$(head -c 300 "$P3/err")"
   fi
   rm -rf "$P3"
+fi
+
+# ---- Part 4: the bug-folder mapping of mapping.md moves a folder of bug files into a bugs box ----
+if [ -z "$P3BIN" ] || ! "$P3BIN" trackers --help >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
+  echo "SKIP: no codescout binary with 'trackers' -- the bug-folder mapping NOT checked"
+else
+  P4=$(mktemp -d); B="$P4/r"
+  export LIBRARIAN_DB="$P4/catalog/librarian.db"  # a scratch catalog: box new needs one, the user's stays untouched
+  mkdir -p "$B/docs/issues/archive"
+  (cd "$B" && git init -q . && git config user.email t@t && git config user.name t \
+    && printf '/.codescout/derived.db*\n' > .gitignore && git add .gitignore && git commit -qm ign) >/dev/null 2>&1
+  printf -- '---\nstatus: fixed\nopened: 2026-05-22\nclosed: 2026-05-23\nkind: bug\n---\n\n# BUG: dropdown locked\n\ntext\n' > "$B/docs/issues/2026-05-22-gantt-dropdown-locked.md"
+  printf -- '---\nstatus: open\nopened: 2026-06-01\nkind: bug\n---\n\n# BUG: still open\n\ntext\n' > "$B/docs/issues/2026-06-01-still-open.md"
+  printf -- '---\nstatus: fixed\n---\n\n# BUG: archived\n' > "$B/docs/issues/archive/2026-01-01-old.md"
+  made=$(cd "$B" && "$P3BIN" box new issues bugs/bugs --title Bugs 2>&1)
+  (cd "$B" && git add docs && git commit -qm fixture) >/dev/null 2>&1
+  BM="$P4/bugs.toml"
+  awk '/<!-- bug-folder-mapping:start -->/{s=1;next} /<!-- bug-folder-mapping:end -->/{s=0} s' "$MAPPING_MD" \
+    | awk '/^```toml$/{f=1;next} /^```$/{f=0} f' > "$BM"
+  [ -s "$BM" ] && pass "bug-folder mapping extracted" || fail "bug-folder mapping extracted" "empty"
+  INV=$("$P3BIN" trackers inventory docs/issues --kind files --project "$B" --json 2>/dev/null)
+  [ "$(echo "$INV" | jq '[.sources[].path] | sort == ["docs/issues/2026-05-22-gantt-dropdown-locked.md","docs/issues/2026-06-01-still-open.md"]')" = true ] \
+    && pass "inventory --kind files: one source per bug file, archive/ left out" || fail "inventory --kind files" "$(echo "$INV" | head -c 300) $made"
+  FMQ=$(grep -E "^jq '.*dropped_frontmatter.*' @cmd_xxxx$" "$MAPPING_MD" | head -1); FMQ=${FMQ#jq \'}; FMQ=${FMQ%\' @cmd_xxxx}
+  echo "$INV" | jq -c "$FMQ" 2>/dev/null | grep -qF '{"key":"status","value":"fixed"}' \
+    && pass "the dropped_frontmatter query of mapping.md shows each file's status" || fail "dropped_frontmatter query" "$FMQ"
+  AO=$("$P3BIN" trackers apply "$BM" --project "$B" --no-old-catalog --json 2>/dev/null); arc=$?
+  E="$B/docs/boxes/bugs/bugs/2026-05-22-gantt-dropdown-locked.md"
+  if [ "$arc" -eq 0 ] && grep -qx 'status: fixed' "$E" 2>/dev/null && grep -qx 'closed: 2026-05-23' "$E" && grep -qx 'created: 2026-05-22' "$E" \
+     && [ ! -e "$B/docs/issues/2026-06-01-still-open.md" ] && [ -e "$B/docs/issues/archive/2026-01-01-old.md" ]; then
+    pass "apply moves the bug files with the override's status and dates, archive/ stays"
+  else fail "bug-folder apply" "exit $arc: $(echo "$AO" | head -c 300)"; fi
+  "$P3BIN" trackers check "$BM" --project "$B" --json >/dev/null 2>&1 && pass "check is clean after the bug-folder apply" || fail "bug-folder check" "not clean"
+  # CONTROL: a template file in the folder is a record too; Pick refuses such a folder for this reason.
+  (cd "$B" && git checkout -q -- . && git clean -qfd docs/boxes) >/dev/null 2>&1
+  printf -- '---\nstatus: template\n---\n\n# BUG TEMPLATE\n' > "$B/docs/issues/_TEMPLATE.md"
+  (cd "$B" && git add docs/issues/_TEMPLATE.md && git commit -qm tpl) >/dev/null 2>&1
+  AT=$("$P3BIN" trackers apply "$BM" --project "$B" --no-old-catalog --json 2>/dev/null); trc=$?
+  [ "$trc" -ne 0 ] && echo "$AT" | grep -qF '_template' \
+    && pass "control: a template file in the folder is taken as a record (apply refuses its key)" || fail "template control" "exit $trc: $(echo "$AT" | head -c 300)"
+  rm -rf "$P4"
 fi
 
 echo ""

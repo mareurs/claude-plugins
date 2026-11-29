@@ -23,7 +23,7 @@ The migration parts of the owning skills, each with its one-line pointer in the 
 
 The pointer line of each `SKILL.md` starts with `If docs/trackers/<file> exists, read references/migration.md`. Find the lines with `grep -n 'references/migration.md' <skill>/SKILL.md`.
 
-More migration-era text in `codescout-companion/skills/tracker-hygiene/SKILL.md`: the sentence that reads the trust table from the old flat log (the clause `with none, ## Detector trust state of docs/trackers/tracker-hygiene-log.md if it exists, else the starting table of the template`, near the `codescout box hygiene show <newest key> --full` call). Keep the starting table of the template as the fallback. Find it with `grep -n 'tracker-hygiene-log.md' codescout-companion/skills/tracker-hygiene/SKILL.md`; the `tracker-hygiene-log-template.md` hits are the entry template and stay. `references/d11-promotion.md` cites the old log of the codescout repository as evidence; it is no dependency and stays.
+More migration-era text in `codescout-companion/skills/tracker-hygiene/SKILL.md`: the sentence that reads the trust table from the old flat log (the clause `with none, ## Detector trust state of docs/trackers/tracker-hygiene-log.md if it exists, else the starting table of the template`, near the `codescout box hygiene show <newest key> --full` call). Keep the starting table of the template as the fallback. Find it with `grep -n 'tracker-hygiene-log.md' codescout-companion/skills/tracker-hygiene/SKILL.md`; the `tracker-hygiene-log-template.md` hits are the entry template and stay. Also the clause `` (the flat log's `next-sweep-due:` when no entry has one) `` of § The box in that file, which describes the fallback this removal deletes from `readHygieneDue`.
 
 The two `buddy` files need a `buddy` release (`./scripts/release.sh buddy patch`); the two companion files need a `codescout-companion` release.
 
@@ -31,7 +31,7 @@ The two `buddy` files need a `buddy` release (`./scripts/release.sh buddy patch`
 
 ## Keep
 
-`tracker-hygiene` and `box-layout` are permanent. Do not touch them except for the lines above. After the removal no permanent text names `migrating-trackers`; confirm with `grep -rn migrating-trackers codescout-companion buddy CLAUDE.md tests`.
+`tracker-hygiene` and `box-layout` are permanent. Do not touch them except for the lines above. After the removal no permanent text names `migrating-trackers`; confirm with `grep -rn migrating-trackers codescout-companion buddy CLAUDE.md tests`: only the files of the two guard checks below may hit.
 
 Keep the two guard checks that name the removed skill: the `migrating-trackers` needles in `codescout-companion/skills/tracker-hygiene/tracker-hygiene.test.sh` and the banned list in `codescout-companion/skills/box-layout/box-layout.test.sh`. They guard the dependency direction (a permanent skill never names a temporary one) and still pass. Only the `[ "$b" = migration.md ] && continue` exemption in `tracker-hygiene.test.sh` goes with the file it exempts.
 

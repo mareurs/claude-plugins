@@ -53,6 +53,42 @@ The binary at hand may report `dropped_frontmatter` as `[]` for a source that ha
 
 Pre-class `mentions.code` before you ask: a file under `tests/` or `fixtures/` gets a proposed `fixture`. Any other file you do not classify yourself: ask. A `reader` stops the tracker: the reader's own plan must switch it first, so say that and stop.
 
+## A bug folder
+
+A plan row whose source is a bug folder moves in one loop with the `files` kind: `codescout trackers inventory docs/issues --kind files --json --project <repo>`. Each `*.md` directly in the folder is one source with one record (`archive/` stays); a file with `status: template` is one too, so Pick refuses such a folder.
+
+The mapping names the folder without a trailing slash, and the target is the existing bugs collection:
+
+<!-- bug-folder-mapping:start -->
+```toml
+entry_kind = "bug"
+status_source = { constant = "open" }
+
+[[sources]]
+path = "docs/issues"
+kind = "files"
+
+[target]
+box = "bugs"
+collection = "bugs"
+lifetime = "ledger"
+existing = true
+
+[overrides."2026-05-22-gantt-dropdown-locked"]
+status = "fixed"
+created = "2026-05-22"
+closed = "2026-05-23"
+```
+<!-- bug-folder-mapping:end -->
+
+The frontmatter of every file is dropped; its values are in `dropped_frontmatter`:
+
+```text
+jq '.sources[] | {path, fm: [.dropped_frontmatter[] | select(.key == "status" or .key == "opened" or .key == "closed")]}' @cmd_xxxx
+```
+
+Each file whose status is not `open` gets `[overrides."<stem>"]` with a `status` that the collection declares (`codescout box bugs` lists them; a raw value it lacks, such as `closed`, goes on the screen as Unsure), `created` from `opened`, and `closed`. The entry key is the file stem.
+
 ## The proposal screen: ten parts, in this order
 
 Show one screen. Fill every part from the inventory. Put what you are unsure about in part 10, not in questions before the screen.
