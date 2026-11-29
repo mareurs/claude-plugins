@@ -1,6 +1,16 @@
 # Repairing the librarian catalog before a sweep
 
-Read this when the Precondition check fires: why the sweep is invalid on an unbuilt catalog, and the ordered repair.
+Read this when the Precondition check fires (why the sweep is invalid on an unbuilt catalog, and the ordered repair), before you trust a doctor count (§ Reading the doctor), and before you compare `counts.dangling` across sweeps (last section).
+
+### Reading the doctor
+
+- A check listed in doctor's `summary.not_run` did not run on the checkout it names, so its
+  `by_check` count covers the other checkouts only (`summary.served` gives the store each
+  checkout was read from).
+- `link_scan` derives its edges from the files and has no `edges_missing`.
+- After a deletion or a move in this session, run `librarian(action="reindex")` before you read
+  doctor's `missing_file` rows, and report each `vanished_kept_ids` row of the reindex answer:
+  the reindex keeps that row and the doctor counts it every time.
 
 ### Why the sweep is invalid until then
 
@@ -74,3 +84,14 @@ Verify the whole repair the same way: `doctor` shows
 
 *(codescout's full write-up, with the measured numbers:
 `codescout:docs/conventions/cross-machine-catalog-resume.md`.)*
+
+### Comparing `counts.dangling` across sweeps
+
+Phase 2 records `link_scan`'s `counts.dangling` in each sweep entry. The derived-index scanner
+and the catalog scanner count different populations. Both count a 16-hex id that a non-empty
+old catalog does not hold (`counts.dangling_dead_ids` gives the derived share; on codescout
+2026-11-21, 439 of 457). The catalog scanner also counts a bare token whose prefix is known and
+that no document defines, and, with an empty catalog, every 16-hex id; the derived report counts
+neither. So **never compare the count across a sweep taken before the repository opted in to the
+derived index and one taken after**; note in each sweep entry which side of the opt-in it was
+taken on.

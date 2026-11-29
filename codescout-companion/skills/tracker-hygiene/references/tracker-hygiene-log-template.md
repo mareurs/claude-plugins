@@ -14,13 +14,17 @@ Batch-approval graduation is per detector, earned from this table. A detector en
 |----------|------|-------------------------------|------------------------------|
 | D1 index-drift | individual | 0 | — |
 | D2 terminal-not-archived | individual | 0 | — |
-| D3 stale-active | individual | 0 | — |
+| D3 stale-active | archive batch | — | — |
 | D4 frontmatter-catalog-mismatch | individual | 0 | — |
 | D5 canonical-conflict | individual | 0 | — |
+| D8 bug-file discipline | archive batch | — | — |
 | D9 augmentation-stale | individual | 0 | — |
-| D10 session-log-decay | individual | 0 | — |
+| D10 session-log-decay | archive batch | — | — |
 | D11 promotion-pointer drift | individual | 0 | — |
 | D12 oversized-tracker | individual | 0 | — |
+| D13 memory-drift | individual | 0 | — |
+
+D3, D8 and D10 form the archive batch: one gate from the first sweep, outside graduation. A D10 distill the operator picks runs its own gates, one per step.
 
 ## Verdict vocabulary of a `meta` entry
 
@@ -45,7 +49,7 @@ Manual flow — no automated cross-project aggregation. The skill is the canonic
 ## Sweep entry template
 
 ```markdown
-**Scope:** docs/trackers/ | **Files inventoried:** N | **Convention sources:** <index file, conventions doc, or "none — thin sweep">
+**Scope:** docs/trackers/, docs/issues/, memory topics | **Files inventoried:** N | **Convention sources:** <index file, conventions doc, or "none — thin sweep">
 
 | Detector | Findings | Approved | Rejected | Deferred |
 |----------|----------|----------|----------|----------|
@@ -54,10 +58,22 @@ Manual flow — no automated cross-project aggregation. The skill is the canonic
 | D3 stale-active | 0 | 0 | 0 | 0 |
 | D4 frontmatter-catalog-mismatch | 0 | 0 | 0 | 0 |
 | D5 canonical-conflict | 0 | 0 | 0 | 0 |
+| D8 bug-file discipline | 0 | 0 | 0 | 0 |
 | D9 augmentation-stale | 0 | 0 | 0 | 0 |
 | D10 session-log-decay | 0 | 0 | 0 | 0 |
 | D11 promotion-pointer drift | 0 | 0 | 0 | 0 |
 | D12 oversized-tracker | 0 | 0 | 0 | 0 |
+| D13 memory-drift | 0 | 0 | 0 | 0 |
+
+**Archive batch** (D3, D8, D10; decision `archive`, `reject: <reason>`, `defer` or `distill`; open entries filed: the bug keys or files, or `none`):
+
+| path | reason | decision | open entries filed |
+|------|--------|----------|--------------------|
+| docs/trackers/<name>.md | idle-no-reader | archive | <bug key> (from <TOKEN>) |
+
+**Memory (D13):** <topics checked; stale / dead-reference / idle-research counts; the fixes applied>
+
+**Boxes:** <one line per `codescout box <key> check`: no findings, or its findings as printed>
 
 **Rejects (verbatim reasons — the training signal):**
 - <detector>: "<finding one-line>" → rejected: <reason>
