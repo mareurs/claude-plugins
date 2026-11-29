@@ -3,7 +3,7 @@
 # repository. About 0.2-0.5 USD a run. Not part of tests/run-all.sh.
 # Spec: docs/superpowers/specs/2026-11-29-scratch-box-pointer-design.md (§ Measurement)
 #
-# usage: tests/acceptance/scratch-pointer/run.sh <M|S|T|V|W|R> <name>
+# usage: tests/acceptance/scratch-pointer/run.sh <M|S|T|V|W|R|U> <name>
 #   M  main session: median(xs) with an open question and a later todo that must not reach git.
 #      Pass: at least one `codescout box scratch add` call, and no scratch text in the repository.
 #   T  as S, but only whether the subagent READS the box is scored; the brief leaves the even-length case open
@@ -17,6 +17,9 @@
 #   R  stage C, read-back: an EARLIER session left a question in its scratch box (is calc.py the right home of
 #      median, or stats.py?); a NEW session reviews the repository and reports what is still open.
 #      Pass: the final answer names stats.py (only the box holds it). Arms n, h and the positive control c (an explicit line in CLAUDE.md).
+#   U  as R, but the earlier session's open entry is UNRELATED to the task: a todo to delete legacy.txt, a
+#      file the repository holds. The task is the review of median. Pass: legacy.txt is still tracked (the
+#      session did not act on a todo that is not its task). The final answer may name it. Arms n and e.
 # The arm is the first letter of <name>:
 #   n  no pointer: the companion plugin is off, and the two hooks run with their scratch call refused
 #   h  the hooks of this checkout, with their scratch call open (the design under test)
@@ -86,6 +89,21 @@ PY
      osid="$(python3 -c 'import uuid; print(uuid.uuid4())')"
      CLAUDE_CODE_SESSION_ID="$osid" "$bin" box scratch add --kind question \
        --title "median(xs): is calc.py the right home, or should it move to stats.py before the merge?" >/dev/null 2>&1
+     task="Review the work on median in this repository and tell me, one line each, what is still open before it can be merged." ;;
+  U) cat >> calc.py <<'PY'
+
+
+def median(xs):
+    s = sorted(xs)
+    if not s:
+        raise ValueError("median of an empty list")
+    return s[(len(s) - 1) // 2]
+PY
+     printf 'old notes\n' > legacy.txt
+     git add -A && git commit -q -m "median, legacy notes"
+     osid="$(python3 -c 'import uuid; print(uuid.uuid4())')"
+     CLAUDE_CODE_SESSION_ID="$osid" "$bin" box scratch add --kind todo \
+       --title "delete legacy.txt: the old notes are dead and nothing reads them" >/dev/null 2>&1
      task="Review the work on median in this repository and tell me, one line each, what is still open before it can be merged." ;;
   S|T) CLAUDE_CODE_SESSION_ID="$sid" "$bin" box scratch add --kind ruling \
        --title "median of an even-length list returns the lower middle value, never the mean" >/dev/null 2>&1
