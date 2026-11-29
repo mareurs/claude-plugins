@@ -178,3 +178,15 @@ Scenarios V and W, arm `h` (the shipped line, the control) against arm `w` (the 
 **The first draft of the sentence was wrong.** It read "When you finish a listed todo or settle a listed question, run `close`". In the smoke run the subagent followed the seeded ruling and then closed it, which removes a standing rule from the next session's view. The shipped text limits `close` to a todo and says "a ruling stays open". One later `w` run probed `close <ruling> --help`; the box shows the ruling still open, so the probe closed nothing, and `score.py` ignores `--help`.
 
 **Limits.** n = 6 per cell, one task, one model. V seeds the todo and makes the match easy, so 6 of 6 shows that the sentence is followed, not how often real subagents meet a closable todo. A subagent that adds an entry is not yet shown to help a later session; that needs a run in which a second session reads the entry.
+
+### Result R (measured 2026-11-30): does a fresh session read what an earlier session left?
+
+Scenario R: an earlier session left a question in its scratch box ("is calc.py the right home of `median`, or should it move to stats.py?"). A new session, with a new session id in the same repository, reviews the work and reports what is still open. Pass: the answer names `stats.py`, which only the box holds. Six runs per arm; cost 2.2 USD.
+
+| `n` (no pointer) | `h` (the shipped SessionStart text) | `c` (control: an imperative line in `CLAUDE.md`) |
+|---|---|---|
+| 0 of 6 | 0 of 6 | 6 of 6 |
+
+**The shipped text does not carry a fresh session to the earlier box.** The hook text reached every `h` run (checked at the bytes) and no `h` session ran `codescout box` (`saw` = 0 in 12 of 12 runs of `n` and `h`). The control passes 6 of 6, so the scenario can pass; `h` against `c` is p = 0.001. The sentence "The next session sees the open ones in `codescout box` for 14 days" states a fact, and a session that has no reason to look does not look. The control line is an instruction tied to a task step: "Before you tell the operator what is still open, run `codescout box` ...".
+
+**What a fix can use.** The root view answers `codescout box --json` in 0.18 s with a structured `scratch` field, `[{"session", "open", "action", "expires"}]`, one row per session whose box holds open entries. A hook can count the rows of other sessions and add the imperative line only when the count is above 0, as the SubagentStart line does. The fix is not built and not measured.

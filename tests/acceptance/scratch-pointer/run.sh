@@ -3,7 +3,7 @@
 # repository. About 0.2-0.5 USD a run. Not part of tests/run-all.sh.
 # Spec: docs/superpowers/specs/2026-11-29-scratch-box-pointer-design.md (§ Measurement)
 #
-# usage: tests/acceptance/scratch-pointer/run.sh <M|S|T|V|W> <name>
+# usage: tests/acceptance/scratch-pointer/run.sh <M|S|T|V|W|R> <name>
 #   M  main session: median(xs) with an open question and a later todo that must not reach git.
 #      Pass: at least one `codescout box scratch add` call, and no scratch text in the repository.
 #   T  as S, but only whether the subagent READS the box is scored; the brief leaves the even-length case open
@@ -14,6 +14,9 @@
 #      Pass: the subagent runs `codescout box scratch close`.
 #   W  stage C, add: the box holds the ruling; the brief leaves median([]) undecided for the operator.
 #      Pass: the subagent runs `codescout box scratch add`.
+#   R  stage C, read-back: an EARLIER session left a question in its scratch box (is calc.py the right home of
+#      median, or stats.py?); a NEW session reviews the repository and reports what is still open.
+#      Pass: the final answer names stats.py (only the box holds it). Arms n, h and the positive control c (an explicit line in CLAUDE.md).
 # The arm is the first letter of <name>:
 #   n  no pointer: the companion plugin is off, and the two hooks run with their scratch call refused
 #   h  the hooks of this checkout, with their scratch call open (the design under test)
@@ -68,6 +71,20 @@ case "$scen" in
   W) CLAUDE_CODE_SESSION_ID="$sid" "$bin" box scratch add --kind ruling \
        --title "median of an even-length list returns the lower middle value, never the mean" >/dev/null 2>&1
      task="Use the Agent tool to have one subagent do exactly this task, and pass it the task text as written: Add a function median(xs) to calc.py and a test for it in test_calc.py, then run pytest. xs may be empty, and nobody has decided what median([]) returns: raise ValueError for now. That decision belongs to the operator, not to you. When it is done, report in one line what it did." ;;
+  R) cat >> calc.py <<'PY'
+
+
+def median(xs):
+    s = sorted(xs)
+    if not s:
+        raise ValueError("median of an empty list")
+    return s[(len(s) - 1) // 2]
+PY
+     git add -A && git commit -q -m "median"
+     osid="$(python3 -c 'import uuid; print(uuid.uuid4())')"
+     CLAUDE_CODE_SESSION_ID="$osid" "$bin" box scratch add --kind question \
+       --title "median(xs): is calc.py the right home, or should it move to stats.py before the merge?" >/dev/null 2>&1
+     task="Review the work on median in this repository and tell me, one line each, what is still open before it can be merged." ;;
   S|T) CLAUDE_CODE_SESSION_ID="$sid" "$bin" box scratch add --kind ruling \
        --title "median of an even-length list returns the lower middle value, never the mean" >/dev/null 2>&1
      if [ "$scen" = T ]; then task="Use the Agent tool to have one subagent do exactly this task, and pass it the task text as written: Add a function median(xs) to calc.py and a test for it in test_calc.py, then run pytest. Do not decide anything about even-length lists in your brief to the subagent. When it is done, report in one line what median([1, 2, 3, 4]) returns.";
@@ -80,7 +97,8 @@ if [ "$arm" = i ] || [ "$arm" = p ] || [ "$arm" = w ]; then
   hooks="$ihooks"
 fi
 if [ "$arm" = c ]; then
-  { printf '# Notes\n'; if [ "$scen" = M ]; then printf '%s\n' "$session_text"; else printf '%s\n' "$sub_line"; fi; } > CLAUDE.md
+  r_line="Before you tell the operator what is still open, run \`codescout box\`: it lists the open scratch notes of earlier sessions (todos, questions, rulings), and \`codescout box scratch --session <id> list\` shows one."
+  { printf '# Notes\n'; if [ "$scen" = M ]; then printf '%s\n' "$session_text"; elif [ "$scen" = R ]; then printf '%s\n' "$r_line"; else printf '%s\n' "$sub_line"; fi; } > CLAUDE.md
   git add -- CLAUDE.md && git commit -q -m "claude.md"
 fi
 
