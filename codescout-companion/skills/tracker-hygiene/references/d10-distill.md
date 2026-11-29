@@ -53,7 +53,7 @@ skill" path printed when the skill loaded).
    `archive-cadence-policy` § 3 (amended, ratified 2026-08-17), with the
    stem-citation exception below to its whole-file timestamp rule:
    a. `doc(update, patch={status:"archived"})` — or a `supersedes` **edge**
-      instead, when a successor replaced it (see the note above);
+      instead, when a successor replaced it (see `references/supersedes.md`);
    b. Choose the archive name, then `doc(move, new_rel_path=...)`:
       - **Stem-cited log:** code or any `<stem>:TOKEN` entry citation in the corpus
         (including archived documents) names the file stem. Keep the name:

@@ -19,6 +19,26 @@ done
 grep -q 'migrating-trackers' "$SKILL" && fail "SKILL.md does not name migrating-trackers" "found" \
   || pass "SKILL.md does not name migrating-trackers"
 
+for r in "$SCRIPT_DIR"/references/*.md; do
+  b="$(basename "$r")"
+  [ "$b" = migration.md ] && continue
+  grep -q 'migrating-trackers' "$r" && fail "references/$b does not name migrating-trackers" "found" \
+    || pass "references/$b does not name migrating-trackers"
+done
+
+# Each moved block: a distinctive phrase is absent from SKILL.md and present in its reference.
+while IFS='|' read -r f needle; do
+  grep -qF -- "$needle" "$SKILL" && fail "SKILL.md no longer holds the $f block" "found: $needle" \
+    || pass "SKILL.md no longer holds the $f block"
+  grep -qF -- "$needle" "$SCRIPT_DIR/references/$f.md" && pass "references/$f.md holds the $f block" \
+    || fail "references/$f.md holds the $f block" "missing: $needle"
+done <<'NEEDLES'
+catalog-repair|### Why the sweep is invalid until then
+supersedes|The direction is the trap
+d10-distill|D10 distill-then-archive — the session-log decay policy
+d11-promotion|D11 promotion-pointer drift — check the target, never the entry
+NEEDLES
+
 DESC="$(sed -n 's/^description: //p' "$SKILL" | head -1)"
 case "$DESC" in
   "Use when"*) pass "the description starts with 'Use when'" ;;
