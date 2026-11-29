@@ -114,9 +114,18 @@ no_stale_trailer_claim() {
     && [ -f "$(core_of "$1")" ] && [ -f "$(ref_of "$1")" ]
 }
 
-# The retired skill's mechanics must not come back: no harness listing tool, no raw socket.
+# The retired skill's mechanics must not come back: no harness listing tool, no raw socket path.
+# Discovery stays in list_sessions; its `uds=` is the only address the skill hands to `SendMessage`.
 no_retired_mechanics() {
-  [ -d "$1" ] && ! grep -rqE 'ListAgents|SendMessage|cc-socks|uds:' "$1" 2>/dev/null
+  [ -d "$1" ] && ! grep -rqE 'ListAgents|cc-socks' "$1" 2>/dev/null
+}
+
+# An idle session or an urgent message goes by SendMessage to the `uds=` of its list_sessions row,
+# and the sender ends the message with its own address.
+direct_message_rule() {
+  local f; f="$(core_of "$1")"
+  has "$f" 'idle Claude Code session, or an urgent message' && has "$f" 'SendMessage(to="uds:<path>")' \
+    && has "$f" 'End your message with your own `uds=`'
 }
 
 # --- real files -------------------------------------------------------------------------------
@@ -138,7 +147,8 @@ repo_scope "$SKILL_DIR"      && ok "core defines the repository scope" || bad "r
 kept_rules "$SKILL_DIR"      && ok "core keeps the two rules of the retired skill" || bad "kept rules" "missing"
 hooks_rules "$SKILL_DIR"     && ok "skill points at the trailer hook and never lets a notice ack a push" || bad "hooks rules" "missing"
 no_stale_trailer_claim "$SKILL_DIR" && ok "no claim that the plugin ships nothing for the trailer" || bad "stale trailer claim" "found, or a file is missing"
-no_retired_mechanics "$SKILL_DIR" && ok "no harness listing tool and no raw socket in the skill" || bad "retired mechanics" "found one"
+no_retired_mechanics "$SKILL_DIR" && ok "no harness listing tool and no raw socket path in the skill" || bad "retired mechanics" "found one"
+direct_message_rule "$SKILL_DIR" && ok "core sends an idle or urgent message by SendMessage to the uds of the row" || bad "direct message rule" "missing"
 
 # --- retirement of the other skills ------------------------------------------------------------
 [ ! -e "$ROOT/codescout-companion/skills/reaching-peer-sessions" ] \
@@ -180,6 +190,8 @@ if [ -f "$CORE" ] && [ -f "$REF" ]; then
   control drop_notices_cmd  silent_fallback   't=t.replace("session-bridge notices","the log")' SKILL.md
   control drop_section      has_sections      't=t.replace("## Asking a peer","## Questions")' SKILL.md
   control add_harness_tool  no_retired_mechanics 't+="\nCall ListAgents first.\n"' SKILL.md
+  control drop_direct_rule  direct_message_rule 't=t.replace("End your message with your own `uds=`","Sign your message")' SKILL.md
+  control add_raw_socket    no_retired_mechanics 't+="\nThe socket is /run/user/1000/cc-socks/1.sock.\n"' SKILL.md
   control drop_install_ptr  hooks_rules       't=t.replace("git-hooks/install.sh","the installer")' SKILL.md
   control drop_ack_rule     hooks_rules       't=t.replace("only your user can ack","anyone can ack")' SKILL.md
   control stale_claim_back  no_stale_trailer_claim 't+="\nThe plugin ships nothing that writes the trailer.\n"' references/commit-backup.md
