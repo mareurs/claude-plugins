@@ -32,6 +32,26 @@ export function scratchOpenCount({ root, binary, sessionId, codex, timeoutMs = 3
   return answer.entries.length;
 }
 
+// The number of open entries that OTHER sessions left in their scratch boxes, or null when the call fails:
+// no root, binary or session id, a refusal, a timeout, or an answer without a `scratch` array. One call,
+// `codescout box --project <root> --json`; its `scratch` field has one row per session whose box holds open
+// entries ({session, open, ...}). This session's own row is left out: its box has its own text.
+export function scratchEarlierCount({ root, binary, sessionId, codex, timeoutMs = 3000, env = process.env }) {
+  if (!root || !binary || !sessionId) return null;
+  const answer = codescoutJson(binary, ['box', '--project', root, '--json'], timeoutMs, scratchChildEnv(env, sessionId, codex));
+  if (answer?.shown !== true || !Array.isArray(answer.scratch)) return null;
+  return answer.scratch
+    .filter((row) => row && row.session !== sessionId)
+    .reduce((sum, row) => sum + (Number.isInteger(row.open) ? row.open : 0), 0);
+}
+
+// The line for a main session when earlier sessions left open entries. An instruction tied to a step of the
+// task, not a fact: the fact ("the next session sees them") moved 0 of 6 fresh sessions; this form is Result R.
+export function scratchEarlierLine(count) {
+  if (!count) return '';
+  return `Earlier sessions left ${entries(count).replace(' open', ' open scratch')} in this repository. Before you tell the operator what is still open, run \`codescout box\`: it lists them (todos, questions, rulings), and \`codescout box scratch --session <id> list\` shows one.`;
+}
+
 // The main session's text: the teaching line whenever the gate is open, and after a resume or a
 // compaction the count of the entries it left open.
 export function scratchSessionText(count, source) {
@@ -42,8 +62,6 @@ export function scratchSessionText(count, source) {
   return SCRATCH_SESSION_TEXT;
 }
 
-// The subagent's line: only when the parent's box holds open entries, so most subagents pay nothing. The hook
-// puts it FIRST in the payload (STEP 0): last in STEP 4 it moved 0 of 17 subagents, first it moved 11 of 12.
 // The subagent's line: only when the parent's box holds open entries, so most subagents pay nothing. The hook
 // puts it FIRST in the payload (STEP 0): last in STEP 4 it moved 0 of 17 subagents, first it moved 11 of 12.
 // The write sentence (stage C) is the graded string of Result C: close 6 of 6 against 0 of 6, add 1 of 6 against 0 of 6.

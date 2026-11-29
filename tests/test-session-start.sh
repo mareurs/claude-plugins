@@ -227,6 +227,10 @@ if [ "\$*" = "box --project $ROOT14 scratch list --json" ]; then
   if [ -f "$SF/exit" ]; then echo 'NOT DONE — no such verb'; exit "\$(cat "$SF/exit")"; fi
   cat "$SF/answer.json"; exit 0
 fi
+if [ "\$*" = "box --project $ROOT14 --json" ]; then
+  [ -f "$SF/root.json" ] || exit 101
+  cat "$SF/root.json"; exit 0
+fi
 exit 101
 EOF
 chmod +x "$T/sbin/codescout"
@@ -279,5 +283,29 @@ ss_run codex startup s-1 CLAUDE_CODE_SESSION_ID=y >/dev/null
 if [ "$(cat "$SF/env.log" 2>/dev/null)" = "|s-1" ]; then
   pass "scratch: under Codex the child gets only CODEX_SESSION_ID"
 else fail "scratch: under Codex the child gets only CODEX_SESSION_ID" "env.log: $(cat "$SF/env.log" 2>/dev/null)"; fi
+
+# Earlier sessions' open entries (Result R): the instruction line, before the teaching text, from the root view.
+rm -f "$SF/root.json"
+scratch_answer '{"shown":true,"key":"scratch","entries":[{},{}]}'
+printf '%s' '{"shown":true,"scratch":[{"session":"s-1","open":2,"action":"listed","expires":"2026-12-13"},{"session":"other-a","open":3,"action":"listed","expires":"2026-12-13"}]}' > "$SF/root.json"
+OUT=$(ss_run claude startup s-1)
+PRE="${OUT%%Scratch box:*}"
+if assert_context_contains "$OUT" 'Earlier sessions left 3 open scratch entries in this repository' \
+   && assert_context_contains "$OUT" 'run `codescout box`' && [[ "$PRE" == *"Earlier sessions left 3"* ]] \
+   && grep -qx "box --project $ROOT14 --json" "$SF/calls.log"; then
+  pass "scratch: other sessions' open entries give the instruction line first, from the root view (own row left out)"
+else fail "scratch: other sessions' open entries give the instruction line" "calls: $(cat "$SF/calls.log" 2>/dev/null)"; fi
+
+printf '%s' '{"shown":true,"scratch":[{"session":"s-1","open":2}]}' > "$SF/root.json"
+OUT=$(ss_run claude startup s-1)
+if ! assert_context_contains "$OUT" 'Earlier sessions left' && assert_context_contains "$OUT" 'Scratch box:'; then
+  pass "scratch: only this session's own entries give no earlier-sessions line"
+else fail "scratch: only own entries give no earlier-sessions line" "$OUT"; fi
+
+rm -f "$SF/root.json"
+OUT=$(ss_run claude startup s-1)
+if ! assert_context_contains "$OUT" 'Earlier sessions left' && assert_context_contains "$OUT" 'Scratch box:'; then
+  pass "scratch: a failing root view gives no earlier-sessions line; the teaching text stays"
+else fail "scratch: a failing root view gives no earlier-sessions line" "$OUT"; fi
 
 print_summary "session-start"
