@@ -3,8 +3,12 @@
 
 [[anchors]]
 path = ".codescout/system-prompt.md"
-hash = "58ca47014f75924c63f687d00dda0c886f08ac33591221333dc67280b149b964"
+hash = "8458537ecd47a62c60d64b0fdec4e7f88f844098e9a9c8670f7e8d87e1ab3241"
 
 [[anchors]]
 path = "CLAUDE.md"
-hash = "b5a2d77aad0f4bd4d3a33131dc95ea4f61d5cdb1e040d6dab5e6a01fbc71006f"
+hash = "0ccce0c4ab78d6845ae589de473daadbe082e44be0c99efeb953472b1df6491b"
+
+[[anchors]]
+path = "docs/superpowers/specs/2026-11-29-scratch-box-pointer-design.md"
+hash = "9e14bdd229594119165d1a02dc20f2a8d0463ea139b8467a382f2382b68b5561"
