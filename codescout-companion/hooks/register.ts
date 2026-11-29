@@ -136,7 +136,7 @@ async function describeAdvice($: any, tool: string): Promise<string | null> {
 
 // The codescout tools whose schema goes in the prompt list. Behind ToolSearch a subagent chose Bash
 // first whatever the description said; with the schema in the list it chose the codescout tool.
-const PIN = ['run_command', 'read_file', 'edit_file', 'create_file', 'grep', 'tree', 'symbols', 'edit_code']
+const PIN = ['run_command', 'read_file', 'edit_file', 'create_file', 'grep', 'tree', 'symbols', 'edit_code', 'memory']
 
 // May the schemas be placed in the prompt list? Not when block_reads is false, and not when that
 // cannot be read: placing them changes every request of the session.
