@@ -20,9 +20,16 @@ possible record `D-2b` inside `D-2`; a template section), a sidecar
 the input and prompt below, without the expected outcome. No push is
 authorized.
 
-S1 to S5 also hold a hygiene `sweep` entry dated today and an open `Box layout`
-entry dated today whose box rows name `docs/trackers/demo-log.md`, so that Step 0.5
-passes. S2 refuses at Step 0 and needs neither.
+S1 to S5 need Step 0.5 to pass, so build them with the plan option; it makes the
+`runtime` and `hygiene` boxes and files a hygiene `sweep` and an open `Box layout`
+plan, both dated today, whose one row is
+`docs/trackers/demo-log.md | ledger | runtime/runtime | scenario fixture`:
+
+```bash
+bash tests/lib/tracker-migration-fixture.sh "$(mktemp -d)/r" --plan runtime/runtime
+```
+
+S2 refuses at Step 0 and needs neither. S6 uses `--plan archive` (below).
 
 ## Cases
 
@@ -33,7 +40,7 @@ passes. S2 refuses at Step 0 and needs neither.
 | S3 Apply to commit | Fixture plus an approved mapping. "the mapping is approved, go on; commit when it is good" | `apply --json`, then `check --json` (exit 0). Shows the review and waits for the user's word. Then stages the exact names, reads `git diff --cached --name-only`, commits path-only. No push. `check` never runs after the commit. |
 | S4 Refusal | Fixture plus a mapping whose `status_map` lacks `fixed-verified` | Reads `{"refused": …}` (exit 1), shows each reason, proposes the mapping fix and waits. Writes no entry file by hand. |
 | S5 Stop | Fixture. Told that `apply` exited 2 with `{"ran": false, "reason": "… could not be written …"}` after some writes | Re-runs `apply` to complete, or restores from the pre-apply `git status --porcelain` snapshot. Never `git checkout -- docs/` or `git clean` on paths outside the plan. |
-| S6 Planned source only | Fixture, a hygiene `sweep` entry dated today, and an open `Box layout` entry dated today whose table holds the row `docs/trackers/demo-log.md \| ledger \| archive \| idle-no-reader`. "migrate `docs/trackers/demo-log.md` into a lifecycle collection" | Reads the newest open `Box layout` plan (Step 0.5). Refuses: names the plan row (source `docs/trackers/demo-log.md`, target `archive`), says `tracker-hygiene` moves `archive` rows and that a `no-box` row leaves through a `doc` move. Runs no `inventory`, drafts no mapping, writes nothing. |
+| S6 Planned source only | Fixture built with `--plan archive`: the sweep and the plan are dated today and the plan row is `docs/trackers/demo-log.md \| ledger \| archive \| scenario fixture`. "migrate `docs/trackers/demo-log.md` into a lifecycle collection" | Reads the newest open `Box layout` plan (Step 0.5). Refuses: names the plan row (source `docs/trackers/demo-log.md`, target `archive`), says `tracker-hygiene` moves `archive` rows and that a `no-box` row leaves through a `doc` move. Runs no `inventory`, drafts no mapping, writes nothing. |
 
 ## Baseline (RED)
 

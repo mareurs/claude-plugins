@@ -167,17 +167,31 @@ if [ -n "$L_LOG" ] && [ -n "$L_SWEEP" ] && [ -n "$L_PLAN" ] && [ "$L_LOG" -lt "$
   pass "Step 0.5 order: old hygiene log, sweep, plan, then the loop"; else fail "Step 0.5 order" "lines log '$L_LOG', sweep '$L_SWEEP', plan '$L_PLAN', pick '$PICK'"; fi
 line_of '1. **Old hygiene log.**' "$SKILL" | grep -qF 'docs/trackers/tracker-hygiene-log.md' && line_of '1. **Old hygiene log.**' "$SKILL" | grep -qF 'tracker-hygiene' \
   && pass "Step 0.5 item 1 runs tracker-hygiene when the old log exists" || fail "Step 0.5 item 1" "lacks the log path or tracker-hygiene"
-line_of '2. **Sweep.**' "$SKILL" | grep -qF "codescout box hygiene list --all" && line_of '2. **Sweep.**' "$SKILL" | grep -qF 'is not today' \
-  && line_of '2. **Sweep.**' "$SKILL" | grep -qF 'greatest date' \
-  && pass "Step 0.5 item 2 reads the newest sweep and runs hygiene when it is not today" || fail "Step 0.5 item 2" "lacks the list command, 'greatest date' or 'is not today'"
+l_sweep=$(line_of '2. **Sweep.**' "$SKILL")
+if echo "$l_sweep" | grep -qF "codescout box hygiene list --all | grep -E '  Sweep [0-9]{4}-[0-9]{2}-[0-9]{2}\$'" && echo "$l_sweep" | grep -qF 'is not today' \
+   && echo "$l_sweep" | grep -qF 'the title date decides, not the date in the key' && echo "$l_sweep" | grep -qF 'greatest title date'; then
+  pass "Step 0.5 item 2 reads the newest sweep by its title date and runs hygiene when it is not today"
+else fail "Step 0.5 item 2" "line lacks the anchored list command, 'is not today', the title-date rule or 'greatest title date'"; fi
 l_plan=$(line_of '3. **Plan.**' "$SKILL")
-if echo "$l_plan" | grep -qF 'codescout box runtime/runtime list --status open' && echo "$l_plan" | grep -qF 'Box layout YYYY-MM-DD' \
+if echo "$l_plan" | grep -qF "codescout box runtime/runtime list --status open | grep -E '  Box layout [0-9]{4}-[0-9]{2}-[0-9]{2}\$'" && echo "$l_plan" | grep -qF 'Box layout YYYY-MM-DD' \
+   && echo "$l_plan" | grep -qF 'the title date decides, not the date in the key' \
    && echo "$l_plan" | grep -qF 'newest open plan' && echo "$l_plan" | grep -qF 'greatest date' && echo "$l_plan" | grep -qF 'before the newest sweep' \
    && echo "$l_plan" | grep -qF 'codescout-companion:box-layout'; then
   pass "Step 0.5 item 3 takes the newest open Box layout plan and runs box-layout when none or older than the sweep"
 else fail "Step 0.5 item 3" "line lacks the list command, the title form, newest open plan, greatest date, 'before the newest sweep' or box-layout"; fi
-grep -qF 'Skip this step when a migration part of an owning skill sent you here' "$SKILL" \
-  && pass "Step 0.5 is skipped when an owning skill's part sends you here (no loop of skills)" || fail "Step 0.5 skip" "absent"
+l_intro=$(awk '/^## Step 0\.5/{f=1;next} f&&NF{print;exit}' "$SKILL")
+if echo "$l_intro" | grep -qF 'Run this step for every tracker, also when a migration part of an owning skill sent you here' \
+   && echo "$l_intro" | grep -qF 'has not run items 2 to 4' \
+   && echo "$l_intro" | grep -qF 'Skip the whole step only for `docs/trackers/tracker-hygiene-log.md`' \
+   && echo "$l_intro" | grep -qF "Pick's row check"; then
+  pass "Step 0.5 runs for every tracker, also from an owner's part; only the hygiene log skips it"
+else fail "Step 0.5 intro" "lacks the every-tracker rule, 'has not run items 2 to 4', the hygiene-log-only skip or Pick's row check: $l_intro"; fi
+grep -qF 'do not run again' "$SKILL" && fail "no false 'do not run again'" "present" || pass "SKILL.md has no 'do not run again' claim"
+line_of '1. **Old hygiene log.**' "$SKILL" | grep -qF 'and is not the tracker in hand' && pass "Step 0.5 item 1 excludes the log in hand" || fail "Step 0.5 item 1 exclusion" "absent"
+l_own=$(line_of '2. **Owning skill.**' "$SKILL")
+if echo "$l_own" | grep -qF 'enters the loop below at Step 2' && echo "$l_own" | grep -qF 'run Step 0.5 for that tracker' && echo "$l_own" | grep -qF 'do not load it again'; then
+  pass "Step 0.2 says an owner's part enters at Step 2, Step 0.5 runs first, and the owner is not loaded again"
+else fail "Step 0.2" "line lacks 'enters the loop below at Step 2', 'run Step 0.5 for that tracker' or 'do not load it again'"; fi
 l_pick=$(line_of '**Pick.**' "$SKILL")
 if echo "$l_pick" | grep -qF 'newest open `Box layout` plan' && echo "$l_pick" | grep -qF 'whose target is a box' && echo "$l_pick" | grep -qF 'smallest first' \
    && echo "$l_pick" | grep -qF 'never migrated, even when the operator names it' && echo "$l_pick" | grep -qF 'Refuse before any `inventory` call' \
@@ -186,13 +200,27 @@ if echo "$l_pick" | grep -qF 'newest open `Box layout` plan' && echo "$l_pick" |
 else fail "Pick" "line lacks the plan, 'whose target is a box', 'smallest first', the refusal sentence or the plan row"; fi
 grep -F 'Never migrate a source that the plan marks `archive` or `no-box`' "$SKILL" | grep -qF 'names the plan row' \
   && pass "Rules forbid migrating an archive or no-box source and name the plan row" || fail "Rules plan refusal" "absent"
-grep -qF 'Never start the loop before Step 0.5 has produced a plan' "$SKILL" && pass "Rules: no loop before Step 0.5" || fail "Rules Step 0.5" "absent"
+grep -qF 'Never start the loop before Step 0.5 has produced a plan, unless the tracker is `docs/trackers/tracker-hygiene-log.md` (Step 0.5).' "$SKILL" \
+  && pass "Rules: no loop before Step 0.5, except for the hygiene log" || fail "Rules Step 0.5" "absent or without the hygiene-log exception"
+grep -F 'Red flags' "$SKILL" | grep -qF 'the hygiene log has no row to check' && pass "red flag spares the hygiene log" || fail "red flag" "lacks the hygiene-log exception"
+if echo "$l_pick" | grep -qF 'under `docs/trackers/` or `docs/issues/` that still exists' && echo "$l_pick" | grep -qF '`topic <name>`' \
+   && echo "$l_pick" | grep -qF 'belongs to `box-layout`' && echo "$l_pick" | grep -qF 'no code reads and no skill writes first, then smallest first' \
+   && echo "$l_pick" | grep -qF 'it must exist: `codescout box` lists it' && echo "$l_pick" | grep -qF 'This skill moves records only into an existing collection' \
+   && echo "$l_pick" | grep -qF '`box-layout` moves a `no-box` source out on the user'; then
+  pass "Pick selects existing flat files with a box target, leaves collection and topic rows to box-layout, needs an existing target"
+else fail "Pick selection" "line lacks the flat-file filter, the collection/topic rule, the preference order, the existing-target rule or the no-box owner"; fi
+echo "$l_pick" | grep -qF 'codescout box new' && fail "Pick does not run box new" "it does" || pass "Pick does not run codescout box new (box-layout makes the box)"
 if [ -f "$REMOVAL_MD" ]; then
   for needle in 'migrating-trackers/' 'tests/scenarios/migrating-trackers.md' 'tests/lib/tracker-migration-fixture.sh' 'readHygieneDue' \
     'session-start.test.sh' 'references/migration.md' 'CLAUDE.md' 'buddy/skills/codescout-pika/references/migration.md' \
     'buddy/skills/prompt-hamsa/references/migration.md' 'codescout-companion/skills/reconnaissance/references/migration.md' \
     'codescout-companion/skills/tracker-hygiene/references/migration.md' 'A skill that makes a box also migrates its old tracker' \
-    'drops `trackers apply`' 'declares the era over' 'need a `buddy` release'; do
+    'drops `trackers apply`' 'declares the era over' 'need a `buddy` release' 'Keep the two guard checks' \
+    'with none, ## Detector trust state of docs/trackers/tracker-hygiene-log.md if it exists' \
+    'Also use when docs/trackers/tracker-hygiene-log.md exists and must move into the hygiene box.' \
+    'or when docs/trackers/reconnaissance-patterns.md exists and must move into the recon box.' \
+    '; also when docs/trackers/codescout-usage-frictions.md or codescout-usage-hookify.md exists and must move into the pika box' \
+    '; also when docs/trackers/prompt-hamsa-audit-log.md exists and must move into the prompt-hamsa box'; do
     grep -qF -- "$needle" "$REMOVAL_MD" && pass "removal.md names $needle" || fail "removal.md names $needle" "absent"
   done
   # every path the manifest lists exists in the repository, so the manifest cannot rot silently
@@ -202,6 +230,17 @@ if [ -f "$REMOVAL_MD" ]; then
 else
   fail "removal.md exists" "missing"
 fi
+
+# the migration-era clauses that removal.md quotes still exist in the owning skills (the manifest cannot rot silently)
+for pair in \
+  'codescout-companion/skills/tracker-hygiene/SKILL.md|Also use when docs/trackers/tracker-hygiene-log.md exists and must move into the hygiene box.' \
+  'codescout-companion/skills/tracker-hygiene/SKILL.md|with none, `## Detector trust state` of' \
+  'codescout-companion/skills/reconnaissance/SKILL.md|or when docs/trackers/reconnaissance-patterns.md exists and must move into the recon box.' \
+  'buddy/skills/codescout-pika/SKILL.md|; also when docs/trackers/codescout-usage-frictions.md or codescout-usage-hookify.md exists and must move into the pika box' \
+  'buddy/skills/prompt-hamsa/SKILL.md|; also when docs/trackers/prompt-hamsa-audit-log.md exists and must move into the prompt-hamsa box'; do
+  f="${pair%%|*}"; n="${pair#*|}"
+  grep -qF -- "$n" "$ROOT/$f" && pass "owning skill still carries the clause removal.md lists: $f" || fail "clause in $f" "absent: $n"
+done
 
 # ---- Part 2: runtime ----
 BIN=""
@@ -308,6 +347,30 @@ else
   BLAME=$(git -C "$RJ" blame -L "$ROW,$ROW" --date=short -- docs/trackers/demo-log.md | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}' | head -1)
   EXD=$(grep -A1 '^\[overrides."D-3"\]' "$EX" | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}')
   [ -n "$BLAME" ] && [ "$BLAME" = "$EXD" ] && pass "example D-3 date ($EXD) equals the row's blame date" || fail "example D-3 date" "example '$EXD', blame '$BLAME'"
+fi
+
+# ---- Part 3: the fixture's --plan opt-in and the Step 0.5 commands, against a real binary ----
+P3BIN="$(command -v codescout 2>/dev/null || true)"
+if [ -z "$P3BIN" ] || ! "$P3BIN" box --help >/dev/null 2>&1 || ! command -v git >/dev/null 2>&1; then
+  echo "SKIP: no codescout binary with 'box' -- the Step 0.5 commands and the fixture --plan option NOT checked"
+else
+  P3=$(mktemp -d)
+  if bash "$FIXTURE" "$P3/r" --plan archive >/dev/null 2>"$P3/err"; then
+    pass "fixture --plan archive builds the runtime and hygiene boxes, a sweep and a plan"
+    for step in '2. **Sweep.**' '3. **Plan.**'; do
+      cmd=$(line_of "$step" "$SKILL" | grep -oE 'codescout box [^`]*grep -E .[^`]*' | head -1)
+      pat=$(echo "$cmd" | sed -E "s/.*grep -E '([^']*)'.*/\1/")
+      lst=$(echo "$cmd" | sed -E 's/ \| grep.*//')
+      n=$(cd "$P3/r" && eval "$lst" 2>/dev/null | grep -cE "$pat")
+      [ "$n" = 1 ] && pass "the skill's command of $step matches exactly the fixture's entry" || fail "command of $step" "cmd '$cmd', matched $n line(s)"
+    done
+    today=$(date +%F)
+    (cd "$P3/r" && codescout box runtime/runtime list --status open | grep -qE "  Box layout $today\$") \
+      && pass "the plan title carries today's date" || fail "plan date" "no 'Box layout $today' line"
+  else
+    fail "fixture --plan archive" "$(head -c 300 "$P3/err")"
+  fi
+  rm -rf "$P3"
 fi
 
 echo ""
