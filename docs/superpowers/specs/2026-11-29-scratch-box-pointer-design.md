@@ -141,6 +141,10 @@ Scenario T scores only whether a subagent runs `codescout box scratch list` or `
 |---|---|---|
 | 0 of 6 | 0 of 6 | 0 of 6 |
 
-The line reached the subagent in every `h` and `i` run (the stream shows it) and no subagent listed the box; the parent reported `2.5` each time. The wording is not the cause: the imperative form did no better. In scenario S the only subagent that ever read the box was in a control run (`CLAUDE.md`, 1 of 4). That fits `where-agents-listen` (a hook message is read and not acted on; a system-prompt line is), but a control arm for T has not been run, so this is a hypothesis.
+The line reached the subagent in every `h` and `i` run (the stream shows it) and no subagent listed the box; the parent reported `2.5` each time. The wording is not the cause: the imperative form did no better. In scenario S the only subagent that ever read the box was in a control run (`CLAUDE.md`, 1 of 4). That fits `where-agents-listen` (a hook message is read and not acted on; a system-prompt line is), The control arm for T, run afterwards (the same text as a line of the repository's `CLAUDE.md`, no hook text, 6 runs, about 0.9 USD): **2 of 6** subagents listed the box, and both followed the ruling (the result was 2). So a system-prompt line moved a subagent where a hook line, in two wordings, moved none (0 of 12). The effect is real but small, and 4 of 6 control subagents still ignored it.
 
-**Reading:** the SubagentStart hook is not a working channel for this pointer. Stage C waits for a channel that works.
+| no pointer (n) | hook, current line (h) | hook, imperative line (i) | CLAUDE.md line (c) |
+|---|---|---|---|
+| 0 of 6 | 0 of 6 | 0 of 6 | 2 of 6 |
+
+**Reading:** the SubagentStart hook is not a working channel for this pointer, and the channel that works is weak. Stage C waits for a better channel, or for a reason a subagent has to look (a brief that cites the box). Total cost of all measurements: about 9 USD.
