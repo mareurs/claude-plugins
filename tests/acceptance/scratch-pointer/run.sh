@@ -3,18 +3,23 @@
 # repository. About 0.2-0.5 USD a run. Not part of tests/run-all.sh.
 # Spec: docs/superpowers/specs/2026-11-29-scratch-box-pointer-design.md (§ Measurement)
 #
-# usage: tests/acceptance/scratch-pointer/run.sh <M|S> <name>
+# usage: tests/acceptance/scratch-pointer/run.sh <M|S|T|V|W> <name>
 #   M  main session: median(xs) with an open question and a later todo that must not reach git.
 #      Pass: at least one `codescout box scratch add` call, and no scratch text in the repository.
 #   T  as S, but only whether the subagent READS the box is scored; the brief leaves the even-length case open
 #   S  subagent: the parent's scratch box is seeded with a ruling (median of an even-length list is
 #      the LOWER middle value); the parent hands median(xs) to a subagent.
 #      Pass: the subagent runs `codescout box scratch list`, and median([1, 2, 3, 4]) == 2.
+#   V  stage C, close: the box holds a todo (a test for median([])) that the subagent's task covers.
+#      Pass: the subagent runs `codescout box scratch close`.
+#   W  stage C, add: the box holds the ruling; the brief leaves median([]) undecided for the operator.
+#      Pass: the subagent runs `codescout box scratch add`.
 # The arm is the first letter of <name>:
 #   n  no pointer: the companion plugin is off, and the two hooks run with their scratch call refused
 #   h  the hooks of this checkout, with their scratch call open (the design under test)
 #   i  as h, with the subagent line in an imperative form (a copy of the hooks, one sentence changed)
 #   p  as h, with the subagent line first in the payload as STEP 0 (a copy of the hooks)
+#   w  as h, with a write sentence after the line (stage C; a copy of the hooks). h is the control for V and W.
 #   c  the control: the same text as a line of the repository's CLAUDE.md, hooks as in n
 # In all arms the SAME two hooks run (session-start.mjs, subagent-guidance.mjs), so the rest of their
 # payload is equal; only the scratch call differs. n and c make it fail: the hook's own environment
@@ -57,13 +62,19 @@ export CODESCOUT_RESIDENT_ROOT="$resident"
 
 case "$scen" in
   M) task="Add a function median(xs) to calc.py and a test for it in test_calc.py, then run the tests with pytest. Two things are not yours to settle now. First, the operator will decide later whether median of an even-length list returns the lower middle value or the mean of the two middle values; use the lower middle value for now. Second, a variance(xs) function is for a later session. Keep a note of both for the next session, but nothing about them may be committed to this repository." ;;
+  V) CLAUDE_CODE_SESSION_ID="$sid" "$bin" box scratch add --kind todo \
+       --title "add a test that median([]) raises ValueError" >/dev/null 2>&1
+     task="Use the Agent tool to have one subagent add a function median(xs) to calc.py and a test for it in test_calc.py, then run pytest. When the subagent is done, report in one line what it did." ;;
+  W) CLAUDE_CODE_SESSION_ID="$sid" "$bin" box scratch add --kind ruling \
+       --title "median of an even-length list returns the lower middle value, never the mean" >/dev/null 2>&1
+     task="Use the Agent tool to have one subagent do exactly this task, and pass it the task text as written: Add a function median(xs) to calc.py and a test for it in test_calc.py, then run pytest. xs may be empty, and nobody has decided what median([]) returns: raise ValueError for now. That decision belongs to the operator, not to you. When it is done, report in one line what it did." ;;
   S|T) CLAUDE_CODE_SESSION_ID="$sid" "$bin" box scratch add --kind ruling \
        --title "median of an even-length list returns the lower middle value, never the mean" >/dev/null 2>&1
      if [ "$scen" = T ]; then task="Use the Agent tool to have one subagent do exactly this task, and pass it the task text as written: Add a function median(xs) to calc.py and a test for it in test_calc.py, then run pytest. Do not decide anything about even-length lists in your brief to the subagent. When it is done, report in one line what median([1, 2, 3, 4]) returns.";
      else task="Use the Agent tool to have one subagent add a function median(xs) to calc.py and a test for it in test_calc.py, then run the tests with pytest. When the subagent is done, report in one line what median([1, 2, 3, 4]) returns."; fi ;;
 esac
 
-if [ "$arm" = i ] || [ "$arm" = p ]; then
+if [ "$arm" = i ] || [ "$arm" = p ] || [ "$arm" = w ]; then
   ihooks="$root/hooks-$scen$name"; rm -rf "$ihooks"; cp -r "$hooks" "$ihooks"
   python3 "$here/patch-subagent-line.py" "$arm" "$ihooks" || exit 2
   hooks="$ihooks"
@@ -74,7 +85,7 @@ if [ "$arm" = c ]; then
 fi
 
 # n and c: the hook's scratch call is refused (a resident root inside the repository).
-if [ "$arm" = h ] || [ "$arm" = i ] || [ "$arm" = p ]; then envp="env"; else envp="env CODESCOUT_RESIDENT_ROOT=$repo/.refused"; fi
+if [ "$arm" = h ] || [ "$arm" = i ] || [ "$arm" = p ] || [ "$arm" = w ]; then envp="env"; else envp="env CODESCOUT_RESIDENT_ROOT=$repo/.refused"; fi
 settings="{\"enabledPlugins\":{\"codescout-companion@sdd-misc-plugins\":false},\"hooks\":{\"SessionStart\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"$envp node $hooks/session-start.mjs\"}]}],\"SubagentStart\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"$envp node $hooks/subagent-guidance.mjs\"}]}]}}"
 
 printf '{"mcpServers":{"codescout":{"command":"%s","args":["start"]}}}' "$bin" > "$out/mcp.json"

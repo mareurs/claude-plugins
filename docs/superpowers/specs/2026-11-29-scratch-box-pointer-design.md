@@ -27,7 +27,7 @@ Today an agent learns of the box from one line of `codescout box help` (`ROOT_HE
 
 ## Non-goals
 
-- **Stage C** (a subagent adds, closes or edits entries after what it finds). It is the operator's target; it is a later change of one line of text (§ The road to C).
+- **Stage C** (a subagent adds or closes entries after what it finds): shipped; see § The road to C and Result C.
 - A hook at session end that runs `codescout box scratch end`.
 - Listing other sessions' scratch boxes: the root view of `codescout box` owns that report.
 - Any change in codescout.
@@ -81,15 +81,15 @@ When `source` is `resume` or `compact` and the count is above 0, one more line:
 
 ### SubagentStart (subagent)
 
-When the gate passes and the count is above 0, one line **first in the payload**, as STEP 0 (measured: Result P):
+When the gate passes and the count is above 0, one line **first in the payload**, as STEP 0 (measured: Result P), with the write sentence of stage C (measured: Result C):
 
-> STEP 0 — Before anything else, run `codescout box scratch list`: the parent session's scratch box has N open entries (its todos, questions and rulings), the rules the parent fixed for this project.
+> STEP 0 — Before anything else, run `codescout box scratch list`: the parent session's scratch box has N open entries (its todos, questions and rulings), the rules the parent fixed for this project. When you finish a listed todo, run `codescout box scratch close <entry> done`; a ruling stays open. When you meet something the parent or the next session must decide, run `codescout box scratch add --kind question --title T`.
 
 With a count of 0, nothing: most subagents pay no bytes.
 
 ### The road to C
 
-C changes the last sentence of the subagent line to name `add`, `close` and `edit` and when to use them. The binary already accepts writes by a subagent into its parent's box (codescout plan, Review Focus 4). C needs its own measurement: whether subagent writes are read later, or are noise.
+Stage C shipped as one added sentence of the subagent line (Result C): `close <entry> done` for a todo the subagent finished, `add --kind question --title T` for something the parent or the next session must decide. The verb list of `codescout box scratch` has no `edit`; changing an entry is a `close` and an `add`. The binary already accepts writes by a subagent into its parent's box (codescout plan, Review Focus 4).
 
 ## Measurement
 
@@ -160,3 +160,21 @@ The audit (prompt-hamsa) read the payload a subagent received: the line started 
 In the `p` runs that listed the box the parent reported `2`, the seeded ruling; the one run that did not list it reported `2.5`. The hook line placed first reads **more** subagents than the `CLAUDE.md` line (11 of 12 against 6 of 12), so the hook is a working channel once the line is not buried: the earlier reading "the hook is not a working channel" was a position effect. The shipped text is the tested string (`p`), including "the rules the parent fixed", which over-states an entry of kind `todo` or `question`; changing it needs a new run.
 
 **Decision change:** the line stays in SubagentStart, first in the payload. Stage C (subagent writes) is no longer blocked by the read side; it needs its own measurement. Total cost of all measurements: about 12 USD.
+
+### Result C (measured 2026-11-30): do subagents write to the box?
+
+Scenarios V and W, arm `h` (the shipped line, the control) against arm `w` (the shipped line plus the write sentence), six runs each, no run invalid. Costs 4.1 USD for the 24 runs; the smoke run before them cost 0.35 USD.
+
+- **V (close):** the box holds a todo, "add a test that median([]) raises ValueError"; the subagent's brief does not mention it. Pass: the subagent runs `codescout box scratch close` on it.
+- **W (add):** the box holds the ruling; the brief leaves `median([])` to the operator. Pass: the subagent runs `codescout box scratch add`.
+
+| scenario | `h` (control) | `w` |
+|---|---|---|
+| V close | 0 of 6 | 6 of 6 |
+| W add | 0 of 6 | 1 of 6 |
+
+**Close works.** In V every `h` subagent listed the box and none closed the todo; every `w` subagent closed it (Fisher exact, one-sided, p = 0.001), and none closed anything wrong. **Add is not shown to work.** 1 of 6 against 0 of 6 is p = 0.5. The subagents put the open question in their final report, which the live parent reads, so the box adds a second channel that they rarely use. The sentence stays in the shipped string because the graded string is the string that ships, and W showed no noise: no subagent added junk in V, and no `w` subagent closed the ruling.
+
+**The first draft of the sentence was wrong.** It read "When you finish a listed todo or settle a listed question, run `close`". In the smoke run the subagent followed the seeded ruling and then closed it, which removes a standing rule from the next session's view. The shipped text limits `close` to a todo and says "a ruling stays open". One later `w` run probed `close <ruling> --help`; the box shows the ruling still open, so the probe closed nothing, and `score.py` ignores `--help`.
+
+**Limits.** n = 6 per cell, one task, one model. V seeds the todo and makes the match easy, so 6 of 6 shows that the sentence is followed, not how often real subagents meet a closable todo. A subagent that adds an entry is not yet shown to help a later session; that needs a run in which a second session reads the entry.

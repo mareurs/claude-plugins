@@ -44,7 +44,10 @@ export function scratchSessionText(count, source) {
 
 // The subagent's line: only when the parent's box holds open entries, so most subagents pay nothing. The hook
 // puts it FIRST in the payload (STEP 0): last in STEP 4 it moved 0 of 17 subagents, first it moved 11 of 12.
+// The subagent's line: only when the parent's box holds open entries, so most subagents pay nothing. The hook
+// puts it FIRST in the payload (STEP 0): last in STEP 4 it moved 0 of 17 subagents, first it moved 11 of 12.
+// The write sentence (stage C) is the graded string of Result C: close 6 of 6 against 0 of 6, add 1 of 6 against 0 of 6.
 export function scratchSubagentLine(count) {
   if (!count) return '';
-  return `Before anything else, run \`codescout box scratch list\`: the parent session's scratch box has ${entries(count)} (its todos, questions and rulings), the rules the parent fixed for this project.`;
+  return `Before anything else, run \`codescout box scratch list\`: the parent session's scratch box has ${entries(count)} (its todos, questions and rulings), the rules the parent fixed for this project. When you finish a listed todo, run \`codescout box scratch close <entry> done\`; a ruling stays open. When you meet something the parent or the next session must decide, run \`codescout box scratch add --kind question --title T\`.`;
 }
