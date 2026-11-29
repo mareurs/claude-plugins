@@ -304,7 +304,7 @@ function factsOf($: any, cwd: string, io: any): () => Promise<Facts> {
       const pool: Array<{ name: string }> = await $.tool.list()
       if (!pool.some(t => String(t.name).startsWith('mcp__codescout__'))) return { HAS_CODESCOUT: 'false', BLOCK_READS: 'true' }
       const d = await detectFacts(cwd, io)
-      return { HAS_CODESCOUT: 'true', BLOCK_READS: d.BLOCK_READS }
+      return { HAS_CODESCOUT: 'true', BLOCK_READS: d.BLOCK_READS, TOOLS_LISTED: 'true' }
     })())
 }
 
@@ -661,14 +661,19 @@ export const register: Register = on => {
       const stdout = String(out.stdout ?? '')
       const stderr = String(out.stderr ?? '')
       const call = fmtCall('run_command', args)
+      // A REPL script's call (tool_use_id repl_<uuid>) reads `$` as text: it gets the command's own stdout.
+      const nested = String((e as { tool_use_id?: string }).tool_use_id ?? '').startsWith('repl_')
       if (out.exit_code !== 0) {
-        // Native Bash reports a non-zero exit as an error result.
-        return { deny: `[codescout-redirect] codescout ${call} exited ${out.exit_code}\n${stdout}${stderr}` }
+        // Native Bash reports a non-zero exit as an error result, "Exit code N" and then the output. A script's
+        // `$` reads that shape; the model's own call keeps the redirect's prefix and the call it ran.
+        return {
+          deny: nested
+            ? `Exit code ${out.exit_code}\n${stdout}${stderr}`
+            : `[codescout-redirect] codescout ${call} exited ${out.exit_code}\n${stdout}${stderr}`,
+        }
       }
       // stdout carries codescout's own reply, so the agent sees what run_command returns.
-      // A REPL script's call (tool_use_id repl_<uuid>) reads `$` as text: it gets the command's own stdout.
       // A buffered reply stays whole: its stdout is the head, and the script needs the output_id.
-      const nested = String((e as { tool_use_id?: string }).tool_use_id ?? '').startsWith('repl_')
       return {
         result: { stdout: nested && !out.output_id ? stdout : text, stderr: '', interrupted: false },
         context: [

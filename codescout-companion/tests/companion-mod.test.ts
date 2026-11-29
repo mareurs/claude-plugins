@@ -299,6 +299,20 @@ test('Bash: a non-zero exit is an error with the exit code', async ($, on) => {
   expect(r.deny).toContain('cannot access x')
 })
 
+// A REPL script's `$` reads a failed command from the native error shape, "Exit code N" and then the output.
+// The model's own call keeps the redirect's prefix and the call it ran.
+test('Bash: a REPL script call that exits non-zero is denied in the native shape; the model call keeps the prefix', async ($, on) => {
+  setup(on)
+  on('mcp.call', () => ok(JSON.stringify({ exit_code: 2, stdout: 'out\n', stderr: 'ls: cannot access x\n' })))
+
+  const nested: any = await $.tool.call({ tool: 'Bash', command: 'ls x', tool_use_id: 'repl_1' } as any)
+  const model: any = await $.tool.call({ tool: 'Bash', command: 'ls x', tool_use_id: 'toolu_1' } as any)
+
+  expect(nested.deny).toBe('Exit code 2\nout\nls: cannot access x\n')
+  expect(model.deny).toContain('codescout run_command(command="ls x"')
+  expect(model.deny).toContain('exited 2')
+})
+
 test('Bash: a buffered reply is shown as codescout sent it, and the note names the buffer', async ($, on) => {
   const reply = JSON.stringify({ exit_code: 0, output_id: '@cmd_abc', stdout: 'head of it', stderr: '' })
   setup(on)
