@@ -63,12 +63,12 @@ async function draw($: any, on: any, opts: { buddy?: string; maxRows?: number; c
 
 const plain = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, '')
 
-test('row one: model, branch, five-cell gauges, the profile, the cost last', async ($, on) => {
+test('row one: model, five-cell gauges, the profile, the cost last, no branch', async ($, on) => {
   const { seen, ran } = await draw($, on)
   const row = plain(seen.split('\n')[0] ?? '')
 
   expect(row).toContain('sonnet')
-  expect(row).toContain('⎇ master ✱1 ↑1')
+  expect(row).not.toContain('⎇')
   expect(row).toContain('ctx ▰▰▱▱▱ 34%')
   expect(row).toContain('5h ▰▱▱▱▱ 12% ↻2h10')
   expect(row.indexOf('work')).toBeGreaterThan(row.indexOf('5h'))
@@ -79,18 +79,18 @@ test('row one: model, branch, five-cell gauges, the profile, the cost last', asy
 })
 
 test('a detached HEAD reads detached, not HEAD', async ($, on) => {
-  const row = plain((await draw($, on, { status: '## HEAD (no branch)\n' })).seen.split('\n')[0] ?? '')
+  const rows = (await draw($, on, { status: '## HEAD (no branch)\n' })).seen.split('\n').map(plain)
 
-  expect(row).toContain('⎇ detached')
+  expect(rows[2]).toContain('⎇ detached')
 })
 
-test('buddy\'s parts each take a row of their own: buddies, cs: with the recon badge, skills:', async ($, on) => {
+test('buddy\'s parts each take a row of their own: buddies, cs: with the recon badge and the branch, skills:', async ($, on) => {
   const { seen } = await draw($, on)
   const rows = seen.split('\n').map(plain)
 
   expect(rows).toHaveLength(4)
   expect(rows[1]?.trim()).toBe('buddies: yeti')
-  expect(rows[2]?.trim()).toBe('cs: reconnaissance [recon]')
+  expect(rows[2]?.trim()).toBe('cs: reconnaissance [recon] ⎇ master ✱1 ↑1')
   expect(rows[3]?.trim()).toBe('skills: plugin-authoring')
 })
 
@@ -102,8 +102,11 @@ test('the rows past maxRows are left out, buddies first', async ($, on) => {
   expect(rows[2]).toContain('cs:')
 })
 
-test('no more rows when buddy has nothing', async ($, on) => {
-  expect((await draw($, on, { buddy: '{}' })).seen.split('\n')).toHaveLength(1)
+test('the branch alone gets a row when buddy has nothing', async ($, on) => {
+  const rows = (await draw($, on, { buddy: '{}' })).seen.split('\n').map(plain)
+
+  expect(rows).toHaveLength(2)
+  expect(rows[1]?.trim()).toBe('⎇ master ✱1 ↑1')
 })
 
 test('no more rows when the engine leaves one row', async ($, on) => {

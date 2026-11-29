@@ -2,24 +2,24 @@
 
 A Claude Code mod that draws the status line in code mode, where a `statusLine` command is not the way to draw it.
 
-The mod draws one row of figures, then one row for each thing the `buddy` plugin knows of the session. A row buddy has nothing for is left out, and so is any row past what the engine allows:
+The mod draws one row of figures, then one row for each thing the `buddy` plugin knows of the session, with the branch at the end of the `cs:` row. A row buddy has nothing for is left out, and so is any row past what the engine allows:
 
 ```
- sonnet │ ⎇ master ✱1 ↑1 │ ctx ▰▰▱▱▱ 34% │ 5h ▰▱▱▱▱ 12% ↻2h10 │ 7d ▰▰▱▱▱ 25% │ codemode │ $0.42
+ sonnet │ ctx ▰▰▱▱▱ 34% │ 5h ▰▱▱▱▱ 12% ↻2h10 │ 7d ▰▰▱▱▱ 25% │ codemode │ $0.42
  buddies: yeti
- cs: reconnaissance [recon]
+ cs: reconnaissance [recon] ⎇ master ✱1 ↑1
  skills: plugin-authoring
 ```
 
 | Part | Source |
 |---|---|
 | Model badge, first on the row | `$.session.model()`, as `/model` shows it. Never dropped on a narrow row. |
-| Branch (`detached` on a detached HEAD), `✱` changed paths, `↑` ahead, `↓` behind | `git status -b --porcelain` in the session folder |
+| Branch (`detached` on a detached HEAD), `✱` changed paths, `↑` ahead, `↓` behind, at the end of the `cs:` row beside the recon badge (a row of its own when buddy has nothing else) | `git status -b --porcelain` in the session folder |
 | `ctx`, `5h`, `7d` (five cells each), cost last | `$.session.usage()`: the figures of the engine's status line. A figure the engine does not have is left out. |
 | Profile badge | The folder name of the profile (`.claude` is `claude`, `.claude-codemode` is `codemode`), read from the path of the session transcript |
 | `buddies:`, `cs:` (the recon badge ends it), `skills:` | buddy's own code (`scripts/statusline.py` helpers), given the session id and folder |
 
-Gauges are green below 60%, yellow from 60% and red from 85%. On a narrow row `7d` goes first, then the `5h` reset, the profile, `ctx` and the branch.
+Gauges are green below 60%, yellow from 60% and red from 85%. On a narrow row `7d` goes first, then the `5h` reset, the profile and `ctx`.
 
 The figures are read once per turn (`session.start`, `turn.complete`), never while drawing.
 

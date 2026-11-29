@@ -167,17 +167,17 @@ function gauge(key: string, label: string, pct: number, tail = ''): Seg {
   }
 }
 
-// The first row: model, branch, the gauges, the profile, the cost last.
+// The branch with its marks (`✱` changed paths, `↑` ahead, `↓` behind): it sits beside the recon badge.
+function branchLabel(s: Snap): string {
+  if (!s.branch) return ''
+  const marks = `${s.dirty ? ` ✱${s.dirty}` : ''}${s.ahead ? ` ↑${s.ahead}` : ''}${s.behind ? ` ↓${s.behind}` : ''}`
+  return `${BOLD}${color(CYAN, `⎇ ${s.branch}`)}${marks ? color(s.dirty ? YELLOW : GREEN, marks) : ''}`
+}
+
+// The first row: model, the gauges, the profile, the cost last.
 function segments(s: Snap, now: number): Seg[] {
   const out: Seg[] = []
   if (s.model) out.push({ key: 'model', text: `${BADGE} ${s.model} ${RESET}` })
-  if (s.branch) {
-    const marks = `${s.dirty ? ` ✱${s.dirty}` : ''}${s.ahead ? ` ↑${s.ahead}` : ''}${s.behind ? ` ↓${s.behind}` : ''}`
-    out.push({
-      key: 'git',
-      text: `${BOLD}${color(CYAN, `⎇ ${s.branch}`)}${marks ? color(s.dirty ? YELLOW : GREEN, marks) : ''}`,
-    })
-  }
   if (s.ctx !== undefined) out.push(gauge('ctx', 'ctx', s.ctx))
   for (const w of s.limits) {
     out.push(gauge(w.kind, LABEL[w.kind] ?? w.kind, w.pct, w.kind === 'five_hour' ? `↻${until(w.resetsAt, now)}` : ''))
@@ -188,8 +188,9 @@ function segments(s: Snap, now: number): Seg[] {
 }
 
 // The rows under the first, one for each thing buddy has: `buddies: …`, `cs: …` (the recon badge
-// ends it, reconnaissance being a codescout skill), `skills: …`. A part buddy has not is left out.
-function buddyRows(b: Buddy): string[] {
+// and the branch end it, both being what a codescout session is working on), `skills: …`. A part there
+// is none of is left out; the branch alone still gets a row.
+function buddyRows(b: Buddy, branch: string): string[] {
   const part = (line: string) => {
     const at = line.indexOf(': ')
     return at < 0 ? line : `${DIM}${line.slice(0, at)}: ${RESET}${line.slice(at + 2)}`
@@ -197,14 +198,14 @@ function buddyRows(b: Buddy): string[] {
   const recon = b.recon ? `${E}${b.recon.includes('•') ? 95 : 35}m${b.recon}${RESET}` : ''
   const rows: string[] = []
   if (b.buddies) rows.push(`${DIM}buddies: ${RESET}${b.buddies}`)
-  const cs = [b.cs ? part(b.cs) : '', recon].filter(Boolean).join(' ')
+  const cs = [b.cs ? part(b.cs) : '', recon, branch].filter(Boolean).join(' ')
   if (cs) rows.push(cs)
   if (b.skills) rows.push(part(b.skills))
   return rows
 }
 
 // Least important segments go first when the row is narrow. The model badge is never dropped.
-const DROP = ['seven_day', 'spend_limit', 'five_hour', 'profile', 'ctx', 'git']
+const DROP = ['seven_day', 'spend_limit', 'five_hour', 'profile', 'ctx']
 const SEP = `${DIM} │ ${RESET}`
 
 function compose(s: Snap, now: number, cols: number, maxRows: number): string {
@@ -215,7 +216,7 @@ function compose(s: Snap, now: number, cols: number, maxRows: number): string {
     segs = segs.filter(x => x.key !== key)
   }
   const rows = [` ${segs.map(x => x.text).join(SEP)}`]
-  for (const row of buddyRows(s.buddy).slice(0, Math.max(0, maxRows - 1))) rows.push(` ${row}`)
+  for (const row of buddyRows(s.buddy, branchLabel(s)).slice(0, Math.max(0, maxRows - 1))) rows.push(` ${row}`)
   return rows.join('\n')
 }
 
