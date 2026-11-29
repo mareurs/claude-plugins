@@ -185,18 +185,20 @@ function segments(s: Snap, now: number): Seg[] {
   return out
 }
 
-// The second row, only when buddy has something: `cs: …`, `skills: …`, `buddies: …`, the recon badge.
-function buddyRow(b: Buddy): string {
+// The rows under the first, one for each thing buddy has: `buddies: …`, `cs: …` (the recon badge
+// ends it, reconnaissance being a codescout skill), `skills: …`. A part buddy has not is left out.
+function buddyRows(b: Buddy): string[] {
   const part = (line: string) => {
     const at = line.indexOf(': ')
     return at < 0 ? line : `${DIM}${line.slice(0, at)}: ${RESET}${line.slice(at + 2)}`
   }
-  const parts: string[] = []
-  if (b.buddies) parts.push(`${DIM}buddies: ${RESET}${b.buddies}`)
-  if (b.cs) parts.push(part(b.cs))
-  if (b.skills) parts.push(part(b.skills))
-  if (b.recon) parts.push(`${E}${b.recon.includes('•') ? 95 : 35}m${b.recon}${RESET}`)
-  return parts.join(`${DIM} │ ${RESET}`)
+  const recon = b.recon ? `${E}${b.recon.includes('•') ? 95 : 35}m${b.recon}${RESET}` : ''
+  const rows: string[] = []
+  if (b.buddies) rows.push(`${DIM}buddies: ${RESET}${b.buddies}`)
+  if (b.cs) rows.push(recon ? `${part(b.cs)} ${recon}` : part(b.cs))
+  else if (recon) rows.push(recon)
+  if (b.skills) rows.push(part(b.skills))
+  return rows
 }
 
 // Least important segments go first when the row is narrow. The model badge is never dropped.
@@ -211,8 +213,7 @@ function compose(s: Snap, now: number, cols: number, maxRows: number): string {
     segs = segs.filter(x => x.key !== key)
   }
   const rows = [` ${segs.map(x => x.text).join(SEP)}`]
-  const second = buddyRow(s.buddy)
-  if (second && maxRows >= 2) rows.push(` ${second}`)
+  for (const row of buddyRows(s.buddy).slice(0, Math.max(0, maxRows - 1))) rows.push(` ${row}`)
   return rows.join('\n')
 }
 

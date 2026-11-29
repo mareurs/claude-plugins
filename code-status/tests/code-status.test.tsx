@@ -78,22 +78,29 @@ test('row one: model, branch, five-cell gauges, the profile, the cost last', asy
   expect(ran[1]?.at(-4)).toBe('/home/u/.claude-work')
 })
 
-test('row two holds what buddy knows: buddies, cs:, skills:, the recon badge', async ($, on) => {
+test('buddy\'s parts each take a row of their own: buddies, cs: with the recon badge, skills:', async ($, on) => {
   const { seen } = await draw($, on)
   const rows = seen.split('\n').map(plain)
 
-  expect(rows).toHaveLength(2)
-  expect(rows[1]).toContain('buddies: yeti')
-  expect(rows[1]).toContain('cs: reconnaissance')
-  expect(rows[1]).toContain('skills: plugin-authoring')
-  expect(rows[1]).toContain('[recon]')
+  expect(rows).toHaveLength(4)
+  expect(rows[1]?.trim()).toBe('buddies: yeti')
+  expect(rows[2]?.trim()).toBe('cs: reconnaissance [recon]')
+  expect(rows[3]?.trim()).toBe('skills: plugin-authoring')
 })
 
-test('no second row when buddy has nothing', async ($, on) => {
+test('the rows past maxRows are left out, buddies first', async ($, on) => {
+  const rows = (await draw($, on, { maxRows: 3 })).seen.split('\n').map(plain)
+
+  expect(rows).toHaveLength(3)
+  expect(rows[1]).toContain('buddies:')
+  expect(rows[2]).toContain('cs:')
+})
+
+test('no more rows when buddy has nothing', async ($, on) => {
   expect((await draw($, on, { buddy: '{}' })).seen.split('\n')).toHaveLength(1)
 })
 
-test('no second row when the engine leaves one row', async ($, on) => {
+test('no more rows when the engine leaves one row', async ($, on) => {
   expect((await draw($, on, { maxRows: 1 })).seen.split('\n')).toHaveLength(1)
 })
 

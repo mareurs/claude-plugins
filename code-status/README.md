@@ -2,11 +2,13 @@
 
 A Claude Code mod that draws the status line in code mode, where a `statusLine` command is not the way to draw it.
 
-The mod draws two rows. The first holds the model, the branch, the gauges, the profile and the cost. The second holds what the `buddy` plugin knows of the session, and is left out when buddy has nothing:
+The mod draws one row of figures, then one row for each thing the `buddy` plugin knows of the session. A row buddy has nothing for is left out, and so is any row past what the engine allows:
 
 ```
  sonnet │ ⎇ master ✱1 ↑1 │ ctx ▰▰▱▱▱ 34% │ 5h ▰▱▱▱▱ 12% ↻2h10 │ 7d ▰▰▱▱▱ 25% │ codemode │ $0.42
- buddies: yeti │ cs: reconnaissance │ skills: plugin-authoring │ [recon]
+ buddies: yeti
+ cs: reconnaissance [recon]
+ skills: plugin-authoring
 ```
 
 | Part | Source |
@@ -15,7 +17,7 @@ The mod draws two rows. The first holds the model, the branch, the gauges, the p
 | Branch, `✱` changed paths, `↑` ahead, `↓` behind | `git status -b --porcelain` in the session folder |
 | `ctx`, `5h`, `7d` (five cells each), cost last | `$.session.usage()`: the figures of the engine's status line. A figure the engine does not have is left out. |
 | Profile badge | The folder name of the profile (`.claude` is `claude`, `.claude-codemode` is `codemode`), read from the path of the session transcript |
-| `buddies:`, `cs:`, `skills:`, recon badge | buddy's own code (`scripts/statusline.py` helpers), given the session id and folder |
+| `buddies:`, `cs:` (the recon badge ends it), `skills:` | buddy's own code (`scripts/statusline.py` helpers), given the session id and folder |
 
 Gauges are green below 60%, yellow from 60% and red from 85%. On a narrow row `7d` goes first, then the `5h` reset, the profile, `ctx` and the branch.
 
@@ -24,7 +26,7 @@ The figures are read once per turn (`session.start`, `turn.complete`), never whi
 ## Needs
 
 - A Claude Code build with hooks modules (`hooks/hooks.json` with `modules`). Measured on 2.1.332.
-- The `buddy` plugin from the same marketplace, installed in the same profile. Its hooks write the state that `buddies:`, `cs:`, `skills:` and the recon badge read. Without it the second row is left out.
+- The `buddy` plugin from the same marketplace, installed in the same profile. Its hooks write the state that `buddies:`, `cs:`, `skills:` and the recon badge read. Without it only the first row is drawn.
 - `python3`, `git` on the path.
 
 The mod finds buddy in `<profile>/plugins/cache/sdd-misc-plugins/buddy/<newest version>/`. It reads the profile folder from the path of the session transcript.
