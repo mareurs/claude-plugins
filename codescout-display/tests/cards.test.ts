@@ -56,10 +56,29 @@ test('stripControl removes ANSI sequences and control characters, keeps tab and 
   expect(stripControl('a\u001b[0m\u0000b\tc\nd')).toBe('ab\tc\nd')
 })
 
-test('replyOf: [], a string, and a block with no text give undefined', () => {
+test('replyOf: [], an empty string, null, and a block with no text give undefined', () => {
   expect(replyOf([])).toBeUndefined()
-  expect(replyOf('plain')).toBeUndefined()
+  expect(replyOf('')).toBeUndefined()
+  expect(replyOf(null)).toBeUndefined()
   expect(replyOf([{ type: 'text' }])).toBeUndefined()
+})
+
+// A call made inside a REPL script stores what the script received (probe, Claude Code 2.1.332).
+test('replyOf: a string is the reply, with no notes', () => {
+  expect(replyOf('9 matches in 2 files')).toEqual({ text: '9 matches in 2 files', notes: [] })
+})
+
+test('replyOf: a parsed JSON object is the reply as JSON text, with no notes', () => {
+  const r = replyOf({ exit_code: 0, stdout: 'ok' })
+
+  expect(JSON.parse(r?.text ?? '')).toEqual({ exit_code: 0, stdout: 'ok' })
+  expect(r?.notes).toEqual([])
+})
+
+test('replyOf: a nested run_command object builds a card', () => {
+  const card = buildCard('mcp__codescout__run_command', { command: 'echo hi' }, { exit_code: 0, stdout: 'hi\n' })
+
+  expect(card).toBeDefined()
 })
 
 test('replyOf: block 1 is a note', () => {

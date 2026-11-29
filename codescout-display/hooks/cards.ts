@@ -17,8 +17,18 @@ export function stripControl(s: string): string {
 export type Reply = { text: string; notes: string[] }
 
 // A codescout result is `[{ type: 'text', text }, ...]`. Block 0 is codescout's reply; the blocks
-// after it are notes that hooks added. Anything else is not a reply.
+// after it are notes that hooks added. A call made inside a REPL script stores what the script
+// received instead (measured in Claude Code 2.1.332): the reply text as a string, or the reply parsed
+// from JSON as an object. It carries no notes. Anything else is not a reply.
 export function replyOf(output: unknown): Reply | undefined {
+  if (typeof output === 'string') return output === '' ? undefined : { text: stripControl(output), notes: [] }
+  if (output !== null && typeof output === 'object' && !Array.isArray(output)) {
+    try {
+      return { text: stripControl(JSON.stringify(output, null, 2)), notes: [] }
+    } catch {
+      return undefined
+    }
+  }
   if (!Array.isArray(output)) return undefined
   const first = output[0] as { text?: unknown } | null | undefined
   if (typeof first?.text !== 'string') return undefined
