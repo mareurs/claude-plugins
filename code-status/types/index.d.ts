@@ -1,5 +1,8 @@
 export type Limit = { kind: string; pct: number; resetsAt?: string }
 
+// What the buddy plugin knows of the session; every part is absent when it has nothing.
+export type Buddy = { buddies?: string; cs?: string; skills?: string; recon?: string }
+
 export type Snap = {
   branch?: string
   ahead: number
@@ -9,9 +12,9 @@ export type Snap = {
   limits: Limit[]
   usd?: number
   isEstimate: boolean
-  pet: string
   model?: string
   profile?: string
+  buddy: Buddy
 }
 
 declare module 'claude-code' {

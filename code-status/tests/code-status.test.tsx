@@ -7,16 +7,21 @@ const STATUS = {
   props: { text: null, isManaged: false, isWorking: false, maxRows: 5, columns: 140 },
 } as const
 
-test('the status line draws the pet with the gauges on its first row', async ($, on) => {
+const BUDDY = '{"buddies":"yeti","cs":"cs: reconnaissance","skills":"skills: plugin-authoring","recon":"[recon]"}'
+
+// Draws the status line over a session whose engine answers as set below, and returns what the mod
+// handed to the engine as the text of the line, and the commands it ran.
+async function draw($: any, on: any, opts: { buddy?: string; maxRows?: number; columns?: number } = {}) {
   const store: Record<string, any> = {}
   const ran: string[][] = []
-  on('state.get', (_, e: any) => ({ value: store[JSON.stringify(e)] ?? { value: null, version: 0 } }))
-  on('state.set', (_, e: any) => {
+  on('state.get', (_: any, e: any) => ({ value: store[JSON.stringify(e)] ?? { value: null, version: 0 } }))
+  on('state.set', (_: any, e: any) => {
     store[JSON.stringify({ plugin: e.plugin, key: e.key })] = { value: e.value, version: 1 }
     return { value: { isSet: false, version: 1 } } as any
   })
   on('session.cwd', () => ({ value: '/work/repo' }))
   on('session.model', () => ({ value: 'sonnet' }))
+  // configRoot is absent: the profile folder comes from the transcript path
   on('session.info', () => ({ value: { transcriptPath: '/home/u/.claude-work/projects/p/abc-123.jsonl' } }))
   on('session.usage', () => ({
     value: {
@@ -26,76 +31,76 @@ test('the status line draws the pet with the gauges on its first row', async ($,
       cost: { usd: 0.42 },
     },
   }))
-  on('process.run', (_, e: any) => {
+  on('process.run', (_: any, e: any) => {
     ran.push(e.argv)
     return {
       value: {
         exitCode: 0,
         stderr: '',
-        stdout: e.argv[0] === 'git' ? '## master...origin/master [ahead 1]\n M a.ts\n' : '  ◈|◈|◈\n  /\\_/\\  Fox · flow\n (°‿°)>\n',
+        stdout: e.argv[0] === 'git' ? '## master...origin/master [ahead 1]\n M a.ts\n' : (opts.buddy ?? BUDDY),
       },
     } as any
   })
   on('clock.now', () => ({ value: Date.now() }))
   on('ui.status', () => ({ value: undefined }))
-  on('session.start', (_, e: any) => ({ cwd: e.cwd }))
-  let seen: string | null = null
-  on('ui.render', ($, e: any) => {
+  on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
+  let seen = ''
+  on('ui.render', ($: any, e: any) => {
     seen = e.props.text
     const { Text } = $.ui.resolve(e)
     return <Text>engine</Text>
   })
 
   await $.session.start({ cwd: '/work/repo', surface: 'terminal', isInteractive: true })
-  expect(ran.map(a => a[0])).toEqual(['git', 'sh'])
-  // the profile folder is read from <cfg>/projects/<project>/<session>.jsonl; configRoot is absent here
-  expect(ran[1]?.at(-1)).toBe('/home/u/.claude-work')
-
-  const ui = await $.ui.mount({ ...STATUS })
+  const ui = await $.ui.mount({
+    ...STATUS,
+    props: { ...STATUS.props, maxRows: opts.maxRows ?? 5, columns: opts.columns ?? 140 },
+  })
   await ui.find({ type: 'Text' })
-  expect(seen).toContain('Fox')
-  expect(seen).toContain('master')
-  expect(seen).toContain('34%')
-  expect(seen).toContain(' sonnet ')
-  expect(seen).toContain(' work ')
   await ui.unmount()
+  return { seen, ran }
+}
+
+const plain = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, '')
+
+test('row one: model, branch, five-cell gauges, the profile, the cost last', async ($, on) => {
+  const { seen, ran } = await draw($, on)
+  const row = plain(seen.split('\n')[0] ?? '')
+
+  expect(row).toContain('sonnet')
+  expect(row).toContain('⎇ master ✱1 ↑1')
+  expect(row).toContain('ctx ▰▰▱▱▱ 34%')
+  expect(row).toContain('5h ▰▱▱▱▱ 12% ↻2h10')
+  expect(row.indexOf('work')).toBeGreaterThan(row.indexOf('5h'))
+  expect(row.trimEnd().endsWith('$0.42')).toBe(true)
+  // the profile folder is read from <cfg>/projects/<project>/<session>.jsonl
+  expect(ran.map(a => a[0])).toEqual(['git', 'sh'])
+  expect(ran[1]?.at(-4)).toBe('/home/u/.claude-work')
 })
 
-test('a row past maxRows moves to the right of the first art row that has room', async ($, on) => {
-  const store: Record<string, any> = {}
-  on('state.get', (_, e: any) => ({ value: store[JSON.stringify(e)] ?? { value: null, version: 0 } }))
-  on('state.set', (_, e: any) => {
-    store[JSON.stringify({ plugin: e.plugin, key: e.key })] = { value: e.value, version: 1 }
-    return { value: { isSet: false, version: 1 } } as any
-  })
-  on('session.cwd', () => ({ value: '/work/repo' }))
-  on('session.model', () => ({ value: 'sonnet' }))
-  on('session.info', () => ({ value: { transcriptPath: '/home/u/.claude-work/projects/p/abc-123.jsonl' } }))
-  on('session.usage', () => ({ value: { startedAt: 0, context: { window: 200000, percent: 10 }, rateLimits: [] } }))
-  on('process.run', (_, e: any) => ({
-    value: {
-      exitCode: 0,
-      stderr: '',
-      stdout: e.argv[0] === 'git' ? '## master\n' : '  ≈|≈|≈\n  /\\_/\\  Fox · flow\n (°‿°)>\n  / \\ /  [recon]\n ~~ ~~\n         skills: plugin-authoring\n',
-    },
-  }) as any)
-  on('clock.now', () => ({ value: Date.now() }))
-  on('ui.status', () => ({ value: undefined }))
-  on('session.start', (_, e: any) => ({ cwd: e.cwd }))
-  let seen = ''
-  on('ui.render', ($, e: any) => {
-    seen = e.props.text
-    const { Text } = $.ui.resolve(e)
-    return <Text>engine</Text>
-  })
+test('row two holds what buddy knows: buddies, cs:, skills:, the recon badge', async ($, on) => {
+  const { seen } = await draw($, on)
+  const rows = seen.split('\n').map(plain)
 
-  await $.session.start({ cwd: '/work/repo', surface: 'terminal', isInteractive: true })
-  const ui = await $.ui.mount({ ...STATUS })
-  await ui.find({ type: 'Text' })
+  expect(rows).toHaveLength(2)
+  expect(rows[1]).toContain('buddies: yeti')
+  expect(rows[1]).toContain('cs: reconnaissance')
+  expect(rows[1]).toContain('skills: plugin-authoring')
+  expect(rows[1]).toContain('[recon]')
+})
 
-  const rows = seen.split('\n')
-  expect(rows).toHaveLength(5)
-  expect(rows[2]).toContain('skills: plugin-authoring')
-  expect(rows[0]).toContain('ctx')
-  await ui.unmount()
+test('no second row when buddy has nothing', async ($, on) => {
+  expect((await draw($, on, { buddy: '{}' })).seen.split('\n')).toHaveLength(1)
+})
+
+test('no second row when the engine leaves one row', async ($, on) => {
+  expect((await draw($, on, { maxRows: 1 })).seen.split('\n')).toHaveLength(1)
+})
+
+test('a narrow row drops the 7d and 5h resets and the profile first, never the model', async ($, on) => {
+  const row = plain((await draw($, on, { columns: 40 })).seen.split('\n')[0] ?? '')
+
+  expect(row).toContain('sonnet')
+  expect(row).not.toContain('work')
+  expect(row).not.toContain('↻')
 })

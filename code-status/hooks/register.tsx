@@ -1,15 +1,12 @@
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
-import type { Limit, Snap } from '../types'
+import type { Buddy, Limit, Snap } from '../types'
 
 const snapAtom = atom({ plugin: 'code-status', key: 'snap' } as const, null)
 
 const LABEL: Record<string, string> = { five_hour: '5h', seven_day: '7d', spend_limit: 'spend' }
-const BAR = 8
-
-// The width buddy lays its rows out for; the render hook keeps it current.
-let columns = 120
+const BAR = 5
 
 // ---- gathering: once per turn, never while drawing -------------------------------------------
 
@@ -25,10 +22,38 @@ function parseGit(out: string): Pick<Snap, 'branch' | 'ahead' | 'behind' | 'dirt
   return { branch, ahead, behind, dirty: Math.max(0, lines.length - 1) }
 }
 
-// buddy's own statusline renders the pet, the loaded specialists and the cs:/skills: lines from the
-// state its hooks write; it reads the session JSON Claude Code would give a statusLine command.
+// What the buddy plugin knows of this session, as its hooks wrote it: the loaded specialists, the
+// skill ledger (codescout skills apart) and the reconnaissance badge. The script is buddy's own
+// statusline code reused; it prints one JSON object, `{}` when anything fails.
+const BUDDY_PY = `
+import sys, json, re, time
+from pathlib import Path
+try:
+    root, sid, proj = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
+    sys.path.insert(0, str(root))
+    from scripts import statusline as sl
+    from scripts.state import load_state, default_state, session_state_path
+    from scripts.skill_ledger import loaded_skills
+    state = load_state(session_state_path(proj, sid)) if sid else default_state()
+    active = state.get("active_specialists", [])
+    spec = ""
+    if active:
+        try:
+            from scripts.specialist_labels import resolve_labels
+            pairs = resolve_labels(active, plugin_root=root, project_root=proj)
+        except Exception:
+            pairs = []
+        spec = sl._format_specialists(active, pairs)
+    cs, other = sl._partition_skills(loaded_skills(proj, sid))
+    badge = re.sub(r"\\x1b\\[[0-9;]*m", "", sl._render_recon_badge(proj, int(time.time()), session_id=sid) or "")
+    print(json.dumps({"buddies": spec, "cs": sl._format_skills(cs, label="cs"),
+                      "skills": sl._format_skills(other, label="skills"), "recon": badge}, ensure_ascii=False))
+except Exception:
+    print("{}")
+`
+
 const RUN_BUDDY =
-  'python3 "$(ls -d "$1"/plugins/cache/sdd-misc-plugins/buddy/*/ 2>/dev/null | sort -V | tail -1)scripts/statusline.py"'
+  'R=$(ls -d "$1"/plugins/cache/sdd-misc-plugins/buddy/*/ 2>/dev/null | sort -V | tail -1); python3 -c "$2" "${R%/}" "$3" "$4"'
 
 // The profile's config dir and the session id: the transcript lives in
 // <config dir>/projects/<project>/<session>.jsonl.
@@ -50,23 +75,19 @@ function profileOf(cfg: string): string | undefined {
   return dir === '.claude' ? 'claude' : dir.replace(/^\.claude-/, '')
 }
 
-async function pet($: any, cwd: string, ctx: number | undefined, cfg: string, sid: string): Promise<string> {
+async function buddy($: any, cwd: string, cfg: string, sid: string): Promise<Buddy> {
   try {
-    const input = JSON.stringify({
-      session_id: sid,
-      cwd,
-      workspace: { current_dir: cwd, project_dir: cwd },
-      context_window: { used_percentage: ctx ?? null },
-    })
-    const r = await $.process.run(['sh', '-c', RUN_BUDDY, 'sh', cfg], {
-      cwd,
-      env: { COLUMNS: String(columns) },
-      stdin: input,
-      timeoutMs: 5000,
-    })
-    return r.exitCode === 0 ? String(r.stdout ?? '').replace(/\s+$/, '') : ''
+    const r = await $.process.run(['sh', '-c', RUN_BUDDY, 'sh', cfg, BUDDY_PY, sid, cwd], { cwd, timeoutMs: 5000 })
+    if (r.exitCode !== 0) return {}
+    const o = JSON.parse(String(r.stdout ?? '{}').trim() || '{}')
+    return {
+      buddies: o.buddies || undefined,
+      cs: o.cs || undefined,
+      skills: o.skills || undefined,
+      recon: o.recon || undefined,
+    }
   } catch {
-    return ''
+    return {}
   }
 }
 
@@ -80,7 +101,7 @@ async function gather($: any): Promise<Snap> {
   } catch {}
 
   const { cfg, sid } = await where($)
-  const snap: Snap = { ...git, limits: [], isEstimate: false, pet: '', profile: profileOf(cfg) }
+  const snap: Snap = { ...git, limits: [], isEstimate: false, buddy: {}, profile: profileOf(cfg) }
   try {
     snap.model = String(await $.session.model()) || undefined
   } catch {}
@@ -93,7 +114,7 @@ async function gather($: any): Promise<Snap> {
       snap.isEstimate = cost.hasUnknownPrice === true
     }
   } catch {}
-  snap.pet = await pet($, cwd, snap.ctx, cfg, sid)
+  snap.buddy = await buddy($, cwd, cfg, sid)
   return snap
 }
 
@@ -110,8 +131,7 @@ const RESET = `${E}0m`
 const DIM = `${E}2m`
 const BOLD = `${E}1m`
 const color = (code: number, s: string) => `${E}38;5;${code}m${s}${RESET}`
-const MODEL_BADGE = `${E}48;5;53m${E}38;5;177m` // the statusline plugin's model badge
-const PROFILE_BADGE = `${E}48;5;53m${E}38;5;177m`
+const BADGE = `${E}48;5;53m${E}38;5;177m` // the statusline plugin's model and profile badge
 const GREEN = 77
 const YELLOW = 179
 const RED = 167
@@ -145,9 +165,10 @@ function gauge(key: string, label: string, pct: number, tail = ''): Seg {
   }
 }
 
+// The first row: model, branch, the gauges, the profile, the cost last.
 function segments(s: Snap, now: number): Seg[] {
   const out: Seg[] = []
-  if (s.model) out.push({ key: 'model', text: `${MODEL_BADGE} ${s.model} ${RESET}` })
+  if (s.model) out.push({ key: 'model', text: `${BADGE} ${s.model} ${RESET}` })
   if (s.branch) {
     const marks = `${s.dirty ? ` ✱${s.dirty}` : ''}${s.ahead ? ` ↑${s.ahead}` : ''}${s.behind ? ` ↓${s.behind}` : ''}`
     out.push({
@@ -159,37 +180,39 @@ function segments(s: Snap, now: number): Seg[] {
   for (const w of s.limits) {
     out.push(gauge(w.kind, LABEL[w.kind] ?? w.kind, w.pct, w.kind === 'five_hour' ? `↻${until(w.resetsAt, now)}` : ''))
   }
+  if (s.profile) out.push({ key: 'profile', text: `${BADGE} ${s.profile} ${RESET}` })
   if (s.usd !== undefined) out.push({ key: 'cost', text: color(ORANGE, `$${s.usd.toFixed(2)}${s.isEstimate ? '~' : ''}`) })
-  if (s.profile) out.push({ key: 'profile', text: `${PROFILE_BADGE} ${s.profile} ${RESET}` })
   return out
 }
 
-// Least important segments go first when the row is narrow.
-// The model badge is never dropped.
-const DROP = ['cost', 'seven_day', 'spend_limit', 'five_hour', 'ctx', 'git', 'profile']
+// The second row, only when buddy has something: `cs: …`, `skills: …`, `buddies: …`, the recon badge.
+function buddyRow(b: Buddy): string {
+  const part = (line: string) => {
+    const at = line.indexOf(': ')
+    return at < 0 ? line : `${DIM}${line.slice(0, at)}: ${RESET}${line.slice(at + 2)}`
+  }
+  const parts: string[] = []
+  if (b.buddies) parts.push(`${DIM}buddies: ${RESET}${b.buddies}`)
+  if (b.cs) parts.push(part(b.cs))
+  if (b.skills) parts.push(part(b.skills))
+  if (b.recon) parts.push(`${E}${b.recon.includes('•') ? 95 : 35}m${b.recon}${RESET}`)
+  return parts.join(`${DIM} │ ${RESET}`)
+}
+
+// Least important segments go first when the row is narrow. The model badge is never dropped.
+const DROP = ['seven_day', 'spend_limit', 'five_hour', 'profile', 'ctx', 'git']
 const SEP = `${DIM} │ ${RESET}`
 
-// buddy leaves the right of its first row (the pet's hat) empty: the gauges go there.
 function compose(s: Snap, now: number, cols: number, maxRows: number): string {
-  const rows = s.pet ? s.pet.split('\n') : ['']
-  const first = rows[0] ?? ''
-  const room = cols - visible(first) - 3
   let segs = segments(s, now)
   const width = () => segs.reduce((n, x) => n + visible(x.text), 0) + 3 * Math.max(0, segs.length - 1)
   for (const key of DROP) {
-    if (width() <= room) break
+    if (width() <= cols - 2) break
     segs = segs.filter(x => x.key !== key)
   }
-  if (width() > room) segs = []
-  rows[0] = segs.length ? `${first}   ${segs.map(x => x.text).join(SEP)}` : first
-
-  // The engine cuts the line at maxRows. A row past it (buddy's skills: line sits under the art) moves
-  // to the right of the first art row that has room, else it is dropped.
-  while (rows.length > Math.max(1, maxRows)) {
-    const extra = (rows.pop() ?? '').trim()
-    const at = rows.findIndex((r, i) => i > 0 && visible(r) <= 10)
-    if (extra && at > 0) rows[at] = `${rows[at]}${' '.repeat(Math.max(1, 11 - visible(rows[at] ?? '')))}${extra}`
-  }
+  const rows = [` ${segs.map(x => x.text).join(SEP)}`]
+  const second = buddyRow(s.buddy)
+  if (second && maxRows >= 2) rows.push(` ${second}`)
   return rows.join('\n')
 }
 
@@ -210,7 +233,6 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'StatusLine' }, async ($, e, next) => {
     try {
-      columns = e.props.columns
       const snap = await read($, snapAtom)
       if (!snap || e.props.isManaged || e.props.maxRows < 1) return next(e)
       const text = compose(snap, await $.clock.now(), e.props.columns, e.props.maxRows)

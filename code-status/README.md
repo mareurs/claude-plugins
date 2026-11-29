@@ -2,32 +2,29 @@
 
 A Claude Code mod that draws the status line in code mode, where a `statusLine` command is not the way to draw it.
 
-The mod runs the status line of the `buddy` plugin (`scripts/statusline.py`): the pet, its mood, the loaded specialists, and the `cs:` and `skills:` lines. It puts gauges on the first row of the pet, where buddy leaves the right side empty:
+The mod draws two rows. The first holds the model, the branch, the gauges, the profile and the cost. The second holds what the `buddy` plugin knows of the session, and is left out when buddy has nothing:
 
 ```
-  ≈|≈|≈   ⎇ master ✱1 ↑1 │ ctx ▰▰▰▱▱▱▱▱ 34% │ 5h ▰▱▱▱▱▱▱▱ 12% ↻2h10 │ 7d ▰▰▱▱▱▱▱▱ 25% │ $0.42
-  /\_/\  Fox · flow
- (°‿°)>  skills: plugin-authoring
-  / \ /  [recon]
- ~~ ~~
+ sonnet │ ⎇ master ✱1 ↑1 │ ctx ▰▰▱▱▱ 34% │ 5h ▰▱▱▱▱ 12% ↻2h10 │ 7d ▰▰▱▱▱ 25% │ codemode │ $0.42
+ buddies: yeti │ cs: reconnaissance │ skills: plugin-authoring │ [recon]
 ```
 
 | Part | Source |
 |---|---|
 | Model badge, first on the row | `$.session.model()`, as `/model` shows it. Never dropped on a narrow row. |
-| Profile badge, last on the row | The folder name of the profile (`.claude` is `claude`, `.claude-codemode` is `codemode`), read from the path of the session transcript |
 | Branch, `✱` changed paths, `↑` ahead, `↓` behind | `git status -b --porcelain` in the session folder |
-| `ctx`, `5h`, `7d`, cost | `$.session.usage()`: the figures of the engine's status line. A figure the engine does not have is left out. |
-| Pet, `cs:`, `skills:`, specialists | `buddy/scripts/statusline.py`, given the session JSON |
+| `ctx`, `5h`, `7d` (five cells each), cost last | `$.session.usage()`: the figures of the engine's status line. A figure the engine does not have is left out. |
+| Profile badge | The folder name of the profile (`.claude` is `claude`, `.claude-codemode` is `codemode`), read from the path of the session transcript |
+| `buddies:`, `cs:`, `skills:`, recon badge | buddy's own code (`scripts/statusline.py` helpers), given the session id and folder |
 
-Gauges are green below 60%, yellow from 60% and red from 85%. On a narrow row the cost goes first, then `7d`, the `5h` reset, `ctx` and the branch. The engine cuts the line at 5 rows: a row past that (buddy's `skills:`) moves to the right of the first art row that has room.
+Gauges are green below 60%, yellow from 60% and red from 85%. On a narrow row `7d` goes first, then the `5h` reset, the profile, `ctx` and the branch.
 
 The figures are read once per turn (`session.start`, `turn.complete`), never while drawing.
 
 ## Needs
 
 - A Claude Code build with hooks modules (`hooks/hooks.json` with `modules`). Measured on 2.1.332.
-- The `buddy` plugin from the same marketplace, installed in the same profile. Its hooks write the state that the pet, `cs:` and the specialists read. Without it the line shows the gauges only.
+- The `buddy` plugin from the same marketplace, installed in the same profile. Its hooks write the state that `buddies:`, `cs:`, `skills:` and the recon badge read. Without it the second row is left out.
 - `python3`, `git` on the path.
 
 The mod finds buddy in `<profile>/plugins/cache/sdd-misc-plugins/buddy/<newest version>/`. It reads the profile folder from the path of the session transcript.
