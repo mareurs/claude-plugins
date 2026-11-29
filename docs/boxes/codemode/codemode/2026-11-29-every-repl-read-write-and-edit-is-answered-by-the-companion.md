@@ -1,0 +1,18 @@
+---
+kind: entry
+status: open
+title: Every REPL Read, Write and Edit is answered by the companion redirect, a pending_ack acknowledged
+created: 2026-11-29
+entry_kind: decision
+log:
+- '2026-11-29 open created codescout:87b3af9e-1fe7-4321-a137-4e0f94c24bd0'
+status_since: 2026-11-29
+---
+
+**What:** codescout-companion's redirect (hooks/register.ts) now answers every native Read, Write and Edit that a REPL script makes (tool_use_id repl_<uuid>), on any path, committed 2026-11-29. The person decided "everything through the REPL passes without ack", replacing the first scope of /tmp/ and <profile>/dev-mods/. Read returns the file's own bytes ($.fs.read; offset and limit cut lines; a missing file is a refusal naming it; an exempt path, such as a config dir or an image, keeps the native tool). Write and Edit go through codescout create_file and edit_file; the redirect acknowledges a pending_ack (the folder is outside the project root) by calling the same tool with path=@ack_..., which writes the file and approves that folder until the project is next activated. codescout still refuses a protected path (~/.ssh): the error goes on to the guard. The model's own call is untouched.
+
+**Checked by:** 79 tests of codescout-companion (claude plugin test) pass, 11 of them new. Measured live before the widening: write(), edit(), file().text() on /tmp and tools.Read ranged worked; settings.json and a path with .. were denied; a create_file at a new folder under the profile gave pending_ack and the ack call wrote the file, and a later edit_file in that folder worked. The widened version is not yet measured live: it needs /reload-plugins.
+
+**Why it matters:** a script can use write(), edit() and file().text() without the guard in the way. The cost: a REPL write to a source file no longer meets the guard's edit_code advice (codescout create_file and edit_file still track it).
+
+**Not done:** Bash from a REPL (the redirect already gives it the raw stdout); a release (hooks are live from the working tree; the version is not bumped).
