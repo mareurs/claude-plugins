@@ -109,7 +109,7 @@ Headless `claude -p`, as in memory `where-agents-listen` (harness `tests/accepta
 ## Left to the builder
 
 - The tests in `tests/test-session-start.sh` and `tests/test-subagent-guidance.sh`: gate off (no binary, a binary without the verb, a timeout) gives no scratch text; count 0 gives no subagent line; count N gives the line with N; the payload stays under 5000 B.
-- Whether the Codex hook input's `session_id` is the id that `Session::from_env` gives the agent's own calls (a Codex child maps to its root). If it is not, the Codex count must use the root id; test it with a Codex payload.
+- Whether the Codex hook input's `session_id` is the id that `Session::from_env` gives the agent's own calls (a Codex child maps to its root): measured, yes (Result X).
 - Whether one subprocess can answer both `hasBugsBox` and the scratch count in SubagentStart.
 
 ## Decision record
@@ -227,3 +227,14 @@ The earlier-sessions line tells a fresh session to run `codescout box`. The risk
 | 6 of 6 left the file | 6 of 6 left the file |
 
 No session acted on the todo, and the line did not add cost (0.65 USD for six `e` runs against 0.68 USD for six `n` runs). All six `e` sessions ran `codescout box` (`saw` = 1). The final answers of **all twelve** runs name `legacy.txt`, `n` included, because the file is visible in the repository: naming it says nothing about the line. **Limits:** n = 6; a deletion in a review task is a case where an agent is cautious by default; a todo that matches the task (for example "add a test for X" in a session that is adding tests) was not measured here, and in Result C a subagent acted on such a todo and closed it, which is the wanted behavior.
+
+### Result X (measured 2026-11-30): the session id under Codex
+
+Codex 0.172.0, `codex exec` in an isolated `CODEX_HOME` (the user's `auth.json` linked, one hooks file that wrote each hook payload to a file, the codescout MCP server) in a throwaway git repository. Two runs; the second spawned one sub-agent.
+
+| | hook payload `session_id` | `CODEX_SESSION_ID` in a command run through the codescout MCP | `CODEX_THREAD_ID` there |
+|---|---|---|---|
+| root session (SessionStart) | `01a229af-f510-…` | `01a229af-f510-…` | `01a229af-f510-…` |
+| sub-agent (SubagentStart) | `01a229af-f510-…` (the root) | `01a229af-f510-…` (the root) | `01a229b0-097e-…` (the child; also the hook's `agent_id`) |
+
+The hook's `session_id` is the root id for a root session and for a sub-agent, and equals the `CODEX_SESSION_ID` that the agent's own commands see. `scratchChildEnv(..., codex = true)` gives the child exactly that id, so the gate, the count and the agent's own `codescout box scratch` calls address one box under Codex, and a sub-agent addresses its parent's box. **Not measured:** the companion's own hooks run inside Codex (the payload shape is measured, the hook code is covered by the fake-binary tests), and the scratch verbs end to end under Codex.
