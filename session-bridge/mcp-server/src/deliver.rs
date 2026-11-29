@@ -6,6 +6,7 @@ use crate::paths::short_profile;
 use crate::state::{EndpointState, Verdict};
 use crate::store::Notice;
 use std::collections::{HashMap, HashSet};
+use std::path::Path;
 
 /// Characters of a notice body in a nudge.
 const BODY_CHARS: usize = 600;
@@ -100,14 +101,28 @@ fn author_name<'a>(live: &'a [Endpoint], n: &Notice) -> Option<&'a str> {
         .and_then(|e| e.name.as_deref())
 }
 
+/// The messaging socket of the live endpoint that wrote `n`, if it has one.
+fn author_socket<'a>(live: &'a [Endpoint], n: &Notice) -> Option<&'a Path> {
+    live.iter()
+        .find(|e| e.profile == n.author_profile && e.pid == n.author_pid)
+        .and_then(|e| e.socket.as_deref())
+}
+
 /// The text for an addressed notice. The body is not cut: it is at most `HARD_BODY` characters,
 /// and the sender chose to write it for this one session. It stays untrusted, so every field goes
-/// through `clean` and the text ends with `AUTHORITY`. The reply hint names the author's session.
-pub fn render_direct(n: &Notice, name: Option<&str>) -> String {
+/// through `clean` and the text ends with `AUTHORITY`. The reply hint is `SendMessage` to the
+/// author's socket when the author is a live Claude Code session with one (it reaches an idle
+/// session at once), else `post_notice` to the author's session id.
+pub fn render_direct(n: &Notice, name: Option<&str>, socket: Option<&Path>) -> String {
     let (name, id) = author_name_and_id(n, name);
     let at = utc_clock(n.at_ms);
     let refs: Vec<String> = n.refs.iter().map(|r| clean(r)).collect();
-    let reply = if n.author_session.is_empty() {
+    let reply = if let Some(socket) = socket {
+        format!(
+            " To reply: SendMessage(to=\"uds:{}\").",
+            clean(&socket.to_string_lossy())
+        )
+    } else if n.author_session.is_empty() {
         String::new()
     } else {
         format!(
@@ -131,7 +146,7 @@ pub fn render_direct_all(roots: &Roots, items: &[Notice]) -> Option<String> {
     let live = discover(roots);
     let texts: Vec<String> = items
         .iter()
-        .map(|n| render_direct(n, author_name(&live, n)))
+        .map(|n| render_direct(n, author_name(&live, n), author_socket(&live, n)))
         .collect();
     Some(texts.join("\n\n"))
 }

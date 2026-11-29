@@ -894,6 +894,37 @@ fn a_plain_trigger_with_nothing_pending_starts_nothing_and_writes_nothing() {
 }
 
 #[test]
+fn the_reply_hint_is_send_message_to_the_socket_of_a_live_claude_author() {
+    let e = env();
+    let now = now_ms();
+    e.live_endpoint(KAT, 5, AUTHOR_SESSION, "alpha-worker");
+    e.post_to(now, "S", "ping from a peer", "please read");
+    let out = e.trigger_at(&e.plain(), now + 1).expect("delivered");
+    let socket = e.roots.socks.join("5.sock");
+    assert!(
+        out.contains(&format!(
+            "To reply: SendMessage(to=\"uds:{}\").",
+            socket.display()
+        )),
+        "{out}"
+    );
+    assert!(!out.contains("post_notice(to="), "{out}");
+}
+
+#[test]
+fn the_reply_hint_stays_post_notice_when_the_author_has_no_socket() {
+    let e = env();
+    let now = now_ms();
+    e.post_to(now, "S", "ping from a peer", "please read");
+    let out = e.trigger_at(&e.plain(), now + 1).expect("delivered");
+    assert!(
+        out.contains(&format!("To reply: post_notice(to=\"{AUTHOR_SESSION}\").")),
+        "{out}"
+    );
+    assert!(!out.contains("SendMessage"), "{out}");
+}
+
+#[test]
 fn a_direct_notice_is_delivered_without_a_worker_or_the_look_gate() {
     let e = env();
     let now = now_ms();
