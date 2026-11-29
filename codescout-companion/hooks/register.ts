@@ -36,6 +36,35 @@ const SERVER = 'codescout'
 // there, and a write elsewhere (outside the project root codescout waits for an approval) is untested
 // (docs/superpowers/specs/2026-11-24-codescout-redirect-mod-design.md). Elsewhere the guard decides.
 const SANDBOX_RE = /\/claude-plugins\/redirect-probe-sandbox\//
+// A REPL script (tool_use_id repl_<uuid>) reads and writes files through the native tools, and the guard would
+// refuse them. Its Read, Write and Edit are answered on /tmp/ and under <profile>/dev-mods/, nowhere else; the
+// model's own call, a path with .. and every other folder go to the guard. The profile is CLAUDE_CONFIG_DIR, else ~/.claude.
+function replScope(e: { tool_use_id?: string; file_path: string }, env: Env): boolean {
+  if (!String(e.tool_use_id ?? '').startsWith('repl_')) return false
+  const path = norm(e.file_path)
+  if (path.split('/').includes('..')) return false
+  return path.startsWith('/tmp/') || path.startsWith(`${norm(env.configDir || `${env.home}/.claude`)}/dev-mods/`)
+}
+
+// The file's own bytes, for a script: the whole text, or the lines of offset and limit.
+async function readRaw($: any, e: { file_path: string; offset?: number; limit?: number }) {
+  let text: string
+  try {
+    text = await $.fs.read(e.file_path)
+  } catch {
+    return { deny: `File does not exist or cannot be read: ${e.file_path}` }
+  }
+  const all = (text.endsWith('\n') ? text.slice(0, -1) : text).split('\n')
+  const ranged = e.offset !== undefined || e.limit !== undefined
+  const start = Math.max(1, e.offset ?? 1)
+  const part = ranged ? all.slice(start - 1, e.limit === undefined ? undefined : start - 1 + e.limit) : all
+  return {
+    result: {
+      type: 'text',
+      file: { filePath: e.file_path, content: ranged ? part.join('\n') : text, numLines: part.length, startLine: start, totalLines: all.length },
+    },
+  }
+}
 // One simple read-only command: no chaining, redirection, pipes or substitution. Sets `effect: 'read'`.
 const SAFE_BASH = /^(ls|pwd|echo|date|wc|git (status|log|diff|branch))(\s[^;&|<>`$\n]*)?$/
 
@@ -360,6 +389,7 @@ export const register: Register = on => {
   on('tool.call', { tool: 'Read' }, async ($, e, next) => {
     try {
       const g = await gate($, e)
+      if (g && replScope(e, g)) return (await readRaw($, e)) as any
       if (!g || exemptReason('Read', norm(e.file_path), g)) return next(e)
       const args: Record<string, unknown> = { path: e.file_path }
       if (e.offset !== undefined) args.offset = e.offset
@@ -476,7 +506,8 @@ export const register: Register = on => {
   // ---- Write -> codescout create_file (sandbox only) -------------------
   on('tool.call', { tool: 'Write' }, async ($, e, next) => {
     try {
-      if (!SANDBOX_RE.test(e.file_path) || !(await gate($, e))) return next(e)
+      const g = await gate($, e)
+      if (!g || !(SANDBOX_RE.test(e.file_path) || replScope(e, g))) return next(e)
       let original: string | null = null
       try {
         original = await $.fs.read(e.file_path)
@@ -513,7 +544,8 @@ export const register: Register = on => {
   // ---- Edit -> codescout edit_file (sandbox only) ----------------------
   on('tool.call', { tool: 'Edit' }, async ($, e, next) => {
     try {
-      if (!SANDBOX_RE.test(e.file_path) || !(await gate($, e))) return next(e)
+      const g = await gate($, e)
+      if (!g || !(SANDBOX_RE.test(e.file_path) || replScope(e, g))) return next(e)
       let original: string
       try {
         original = await $.fs.read(e.file_path)

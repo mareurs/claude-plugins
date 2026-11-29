@@ -356,6 +356,88 @@ test('Edit in the sandbox: the note shows edit_file with its parameters and the 
   expect(r.context[0]).toContain('"status":"ok"')
 })
 
+
+// ---- A REPL script's file calls: answered on /tmp/ and under <profile>/dev-mods/ ------------------
+
+test('Write from a REPL script under /tmp/ is answered by create_file; the model\'s own Write goes on', async ($, on) => {
+  const seen: string[] = []
+  setup(on)
+  on('mcp.call', (_, e) => {
+    seen.push(e.tool)
+    return ok(JSON.stringify({ status: 'ok' }))
+  })
+
+  const nested: any = await $.tool.call({ tool: 'Write', file_path: '/tmp/z/a.txt', content: 'x', tool_use_id: 'repl_1' } as any)
+  const model: any = await $.tool.call({ tool: 'Write', file_path: '/tmp/z/a.txt', content: 'x', tool_use_id: 'toolu_1' } as any)
+
+  expect(nested.result.type).toBe('create')
+  expect(seen).toEqual(['create_file'])
+  expect(model.deny).toBe(FALLTHROUGH)
+})
+
+test('Write from a REPL script outside /tmp/ and the profile dev-mods folder goes on', async ($, on) => {
+  setup(on)
+  on('mcp.call', () => ok('never'))
+
+  const src: any = await $.tool.call({ tool: 'Write', file_path: '/x/claude-plugins/src/a.rs', content: 'x', tool_use_id: 'repl_1' } as any)
+  const settings: any = await $.tool.call({ tool: 'Write', file_path: HOME + '/.claude/settings.json', content: '{}', tool_use_id: 'repl_2' } as any)
+  const dots: any = await $.tool.call({ tool: 'Write', file_path: '/tmp/../etc/x', content: 'x', tool_use_id: 'repl_3' } as any)
+
+  expect(src.deny).toBe(FALLTHROUGH)
+  expect(settings.deny).toBe(FALLTHROUGH)
+  expect(dots.deny).toBe(FALLTHROUGH)
+})
+
+test('Edit from a REPL script under the profile dev-mods folder is answered by edit_file', async ($, on) => {
+  const path = HOME + '/.claude/dev-mods/s1/m/hooks/register.ts'
+  setup(on, { files: { [path]: 'a\nb\n' } })
+  on('mcp.call', () => ok(JSON.stringify({ status: 'ok' })))
+
+  const r: any = await $.tool.call({ tool: 'Edit', file_path: path, old_string: 'b', new_string: 'B', tool_use_id: 'repl_1' } as any)
+
+  expect(r.result.originalFile).toBe('a\nb\n')
+  expect(r.context[0]).toContain('native Edit ran as codescout edit_file(')
+})
+
+test('dev-mods follows CLAUDE_CONFIG_DIR when it is set', async ($, on) => {
+  setup(on, { vars: { HOME, CLAUDE_CONFIG_DIR: '/prof/codemode' } })
+  on('mcp.call', () => ok(JSON.stringify({ status: 'ok' })))
+
+  const inProfile: any = await $.tool.call({ tool: 'Write', file_path: '/prof/codemode/dev-mods/s/m.ts', content: 'x', tool_use_id: 'repl_1' } as any)
+  const inHome: any = await $.tool.call({ tool: 'Write', file_path: HOME + '/.claude/dev-mods/s/m.ts', content: 'x', tool_use_id: 'repl_2' } as any)
+
+  expect(inProfile.result.type).toBe('create')
+  expect(inHome.deny).toBe(FALLTHROUGH)
+})
+
+test('Read from a REPL script under /tmp/ gives the file bytes, with no codescout call', async ($, on) => {
+  let calls = 0
+  setup(on, { files: { '/tmp/z/a.txt': 'alpha\nbeta\n' } })
+  on('mcp.call', () => {
+    calls++
+    return ok('never')
+  })
+
+  const whole: any = await $.tool.call({ tool: 'Read', file_path: '/tmp/z/a.txt', tool_use_id: 'repl_1' } as any)
+  const ranged: any = await $.tool.call({ tool: 'Read', file_path: '/tmp/z/a.txt', offset: 2, limit: 1, tool_use_id: 'repl_2' } as any)
+
+  expect(whole.result.file.content).toBe('alpha\nbeta\n')
+  expect(whole.result.file.totalLines).toBe(2)
+  expect(ranged.result.file.content).toBe('beta')
+  expect(ranged.result.file.startLine).toBe(2)
+  expect(calls).toBe(0)
+})
+
+test('Read of a missing file from a REPL script under /tmp/ is a refusal that names the file', async ($, on) => {
+  setup(on)
+  on('mcp.call', () => ok('never'))
+
+  const r: any = await $.tool.call({ tool: 'Read', file_path: '/tmp/z/none.txt', tool_use_id: 'repl_1' } as any)
+
+  expect(r.deny).toContain('/tmp/z/none.txt')
+  expect(r.deny).not.toBe(FALLTHROUGH)
+})
+
 // ---- tool.describe: the native tools' descriptions point at the codescout tool -----------------
 
 const ORIG = 'Native description.'
