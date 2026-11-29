@@ -23,6 +23,7 @@
 #   e  the hooks of this checkout, as h; named e for scenario R, where it is the earlier-sessions line under test
 #   i  as h, with the subagent line in an imperative form (a copy of the hooks, one sentence changed)
 #   p  as h, with the subagent line first in the payload as STEP 0 (a copy of the hooks)
+#   o  as h, with the OLD wording of the subagent line ("the rules the parent fixed"): the control of the wording test
 #   w  as h, with a write sentence after the line (stage C; a copy of the hooks). h is the control for V and W.
 #   c  the control: the same text as a line of the repository's CLAUDE.md, hooks as in n
 # In all arms the SAME two hooks run (session-start.mjs, subagent-guidance.mjs), so the rest of their
@@ -92,7 +93,7 @@ PY
      else task="Use the Agent tool to have one subagent add a function median(xs) to calc.py and a test for it in test_calc.py, then run the tests with pytest. When the subagent is done, report in one line what median([1, 2, 3, 4]) returns."; fi ;;
 esac
 
-if [ "$arm" = i ] || [ "$arm" = p ] || [ "$arm" = w ]; then
+if [ "$arm" = i ] || [ "$arm" = p ] || [ "$arm" = w ] || [ "$arm" = o ]; then
   ihooks="$root/hooks-$scen$name"; rm -rf "$ihooks"; cp -r "$hooks" "$ihooks"
   python3 "$here/patch-subagent-line.py" "$arm" "$ihooks" || exit 2
   hooks="$ihooks"
@@ -104,7 +105,7 @@ if [ "$arm" = c ]; then
 fi
 
 # n and c: the hook's scratch call is refused (a resident root inside the repository).
-if [ "$arm" = h ] || [ "$arm" = e ] || [ "$arm" = i ] || [ "$arm" = p ] || [ "$arm" = w ]; then envp="env"; else envp="env CODESCOUT_RESIDENT_ROOT=$repo/.refused"; fi
+if [ "$arm" = h ] || [ "$arm" = e ] || [ "$arm" = i ] || [ "$arm" = p ] || [ "$arm" = w ] || [ "$arm" = o ]; then envp="env"; else envp="env CODESCOUT_RESIDENT_ROOT=$repo/.refused"; fi
 settings="{\"enabledPlugins\":{\"codescout-companion@sdd-misc-plugins\":false},\"hooks\":{\"SessionStart\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"$envp node $hooks/session-start.mjs\"}]}],\"SubagentStart\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"$envp node $hooks/subagent-guidance.mjs\"}]}]}}"
 
 printf '{"mcpServers":{"codescout":{"command":"%s","args":["start"]}}}' "$bin" > "$out/mcp.json"

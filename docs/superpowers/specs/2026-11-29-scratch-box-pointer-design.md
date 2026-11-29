@@ -89,7 +89,7 @@ The count is the sum of the `open` fields of the rows of other sessions in the `
 
 When the gate passes and the count is above 0, one line **first in the payload**, as STEP 0 (measured: Result P), with the write sentence of stage C (measured: Result C):
 
-> STEP 0 — Before anything else, run `codescout box scratch list`: the parent session's scratch box has N open entries (its todos, questions and rulings), the rules the parent fixed for this project. When you finish a listed todo, run `codescout box scratch close <entry> done`; a ruling stays open. When you meet something the parent or the next session must decide, run `codescout box scratch add --kind question --title T`.
+> STEP 0 — Before anything else, run `codescout box scratch list`: the parent session's scratch box has N open entries (its todos, questions and rulings); a ruling is a rule the parent fixed for this project. When you finish a listed todo, run `codescout box scratch close <entry> done`; a ruling stays open. When you meet something the parent or the next session must decide, run `codescout box scratch add --kind question --title T`.
 
 With a count of 0, nothing: most subagents pay no bytes.
 
@@ -163,7 +163,7 @@ The audit (prompt-hamsa) read the payload a subagent received: the line started 
 |---|---|---|---|
 | 0 of 6 | 0 of 12 | **11 of 12** | 6 of 12 |
 
-In the `p` runs that listed the box the parent reported `2`, the seeded ruling; the one run that did not list it reported `2.5`. The hook line placed first reads **more** subagents than the `CLAUDE.md` line (11 of 12 against 6 of 12), so the hook is a working channel once the line is not buried: the earlier reading "the hook is not a working channel" was a position effect. The shipped text is the tested string (`p`), including "the rules the parent fixed", which over-states an entry of kind `todo` or `question`; changing it needs a new run.
+In the `p` runs that listed the box the parent reported `2`, the seeded ruling; the one run that did not list it reported `2.5`. The hook line placed first reads **more** subagents than the `CLAUDE.md` line (11 of 12 against 6 of 12), so the hook is a working channel once the line is not buried: the earlier reading "the hook is not a working channel" was a position effect. The shipped text of that measurement is the tested string (`p`), including "the rules the parent fixed", which over-states an entry of kind `todo` or `question`; Result W replaces it.
 
 **Decision change:** the line stays in SubagentStart, first in the payload. Stage C (subagent writes) is no longer blocked by the read side; it needs its own measurement. Total cost of all measurements: about 12 USD.
 
@@ -206,3 +206,14 @@ Scenario R again, arm `e`: the hooks of this checkout, with the earlier-sessions
 | 0 of 6 | 0 of 6 | 6 of 6 | 6 of 6 |
 
 The hook is a working channel for this pointer once it carries an instruction instead of a fact: `e` equals the control `c`, and both differ from `h` at p = 0.001. Every `e` session ran `codescout box` or a scratch verb (`saw` 1 or 2) and named `stats.py`. The graded string is a little longer than the control line (it adds the count sentence), and it ships as graded. **Limits:** n = 6, one task, one model; the entry in R is a question about the task itself, so a session has a reason to care; an entry about something unrelated to the task is not tested. The line costs 236 bytes in SessionStart only when earlier sessions hold open entries.
+
+### Result W (measured 2026-11-30): the exact wording for todos
+
+The line said "its todos, questions and rulings, the rules the parent fixed for this project", which calls a `todo` a rule. The shipped line now reads "(its todos, questions and rulings); a ruling is a rule the parent fixed for this project", and the reason to look stays. Scenarios T (a ruling seeded; read) and V (a todo seeded; read and close), arms `h` (new wording) and `o` (old wording), six runs per cell; cost 4.0 USD.
+
+| scenario | `o` old wording | `h` new wording |
+|---|---|---|
+| T: read the box | 6 of 6 | 6 of 6 |
+| V: read, then close the todo | 6 of 6 and 6 of 6 | 6 of 6 and 6 of 6 |
+
+Every subagent listed the box and every V subagent closed the todo, in both arms: the new wording does not lower the reading or the closing, so it ships; the ceiling hides a small difference, and n = 6 cannot show one. One `o` run of T closed the seeded ruling, which the sentence "a ruling stays open" forbids (`bad_closes` 1 of 6 against 0 of 6; p = 0.5, so no claim).
