@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: 'session-bridge: a notice posted from a Claude Code session names the bridge process as sender (copilot:<pid>), not the session'
+closed: 2026-11-29
 created: 2026-11-29
 entry_kind: bug
 log:
 - '2026-11-29 open created codescout:eac98f85-e112-4de3-a572-c77c448636b6'
+- '2026-11-29 open -> fixed codescout:eac98f85-e112-4de3-a572-c77c448636b6'
 status_since: 2026-11-29
 ---
 
@@ -18,3 +20,7 @@ status_since: 2026-11-29
 **Not checked:** whether a notice from a different session shows its real sender, and whether posting to oneself is the special case.
 
 **Repro:** in a Claude Code session, call `post_notice` with `to` set to that session's own id, then read the context of the next tool call.
+
+## Closed
+
+Fixed in 02d09ed4: a server started by Claude Code (CLAUDE_CODE_SESSION_ID set) no longer honours the Copilot caller marker, so the sender is the session name and the list_sessions row carries (you). Checked on screen: the receiver shows "Message from claude-plugins-d2".
