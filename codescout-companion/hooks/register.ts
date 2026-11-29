@@ -24,7 +24,7 @@ import { modIo, cmdUnsafe, clearTmpState } from './io-mod.mjs'
 //   Read, Grep, Glob - every call the guard would deny (exemptReason of guard-rules.mjs says which
 //                      calls it lets through: images, skill payloads, harness output, config dirs)
 //   Write, Edit      - only inside claude-plugins/redirect-probe-sandbox/
-//   Bash             - one simple read-only command (SAFE_BASH below)
+//   Bash             - every command except a background one (SAFE_BASH below only sets `effect`)
 //   Monitor          - a refusal that names the fix, when the pool holds run_command (monitorRefused)
 // The mod stands aside, and the next hook (the guard) decides, when:
 //   - block_reads is false in .claude/codescout-companion.json (or codescout-routing.json) and the
@@ -36,7 +36,7 @@ const SERVER = 'codescout'
 // there, and a write elsewhere (outside the project root codescout waits for an approval) is untested
 // (docs/superpowers/specs/2026-11-24-codescout-redirect-mod-design.md). Elsewhere the guard decides.
 const SANDBOX_RE = /\/claude-plugins\/redirect-probe-sandbox\//
-// One simple command: no chaining, redirection, pipes or substitution.
+// One simple read-only command: no chaining, redirection, pipes or substitution. Sets `effect: 'read'`.
 const SAFE_BASH = /^(ls|pwd|echo|date|wc|git (status|log|diff|branch))(\s[^;&|<>`$\n]*)?$/
 
 type Env = { home: string; configDir: string }
@@ -562,14 +562,14 @@ export const register: Register = on => {
     return next(e)
   })
 
-  // ---- Bash -> codescout run_command (read-only allowlist only) --------
+  // ---- Bash -> codescout run_command (every command; SAFE_BASH only picks `effect`) --------
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
     try {
-      if (e.run_in_background || !SAFE_BASH.test(e.command.trim()) || !(await gate($, e))) return next(e)
+      if (e.run_in_background || !(await gate($, e))) return next(e)
       const args: Record<string, unknown> = {
         command: e.command,
         timeout_secs: Math.ceil((e.timeout ?? 120000) / 1000),
-        effect: 'read',
+        effect: SAFE_BASH.test(e.command.trim()) ? 'read' : 'write',
       }
       const res = await $.mcp.call(SERVER, 'run_command', args)
       const text = textOf(res)

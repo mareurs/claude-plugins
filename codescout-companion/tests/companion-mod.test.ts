@@ -208,12 +208,44 @@ test('Bash: a simple read-only command shows codescout run_command and its own r
   on('mcp.call', () => ok(reply))
 
   const a: any = await $.tool.call({ tool: 'Bash', command: 'echo hello' })
-  const b: any = await $.tool.call({ tool: 'Bash', command: 'echo a && echo b' })
 
   expect(a.result).toEqual({ stdout: reply, stderr: '', interrupted: false })
   expect(a.context[0]).toContain('native Bash ran as codescout run_command(command="echo hello", timeout_secs=120, effect="read")')
   expect(a.context[0]).toContain('Bash is not used here')
-  expect(b.deny).toBe(FALLTHROUGH)
+})
+
+// Any other command (chaining, pipes, jq, make) is answered by run_command too; effect is telemetry only.
+for (const command of ['echo a && echo b', 'echo a; uname -sr', 'jq -r .version package.json', 'ls | wc -l', 'make']) {
+  test(`Bash: ${command} is answered by run_command with effect write`, async ($, on) => {
+    const seen: Array<Record<string, unknown>> = []
+    const reply = JSON.stringify({ exit_code: 0, stdout: 'x\n', stderr: '' })
+    setup(on)
+    on('mcp.call', (_, e) => {
+      seen.push({ tool: e.tool, ...e.args })
+      return ok(reply)
+    })
+
+    const r: any = await $.tool.call({ tool: 'Bash', command })
+
+    expect(seen).toEqual([{ tool: 'run_command', command, timeout_secs: 120, effect: 'write' }])
+    expect(r.result).toEqual({ stdout: reply, stderr: '', interrupted: false })
+  })
+}
+
+test('Bash: a background call, a pending_ack and a codescout error go on to the guard', async ($, on) => {
+  let reply: any = ok(JSON.stringify({ exit_code: 0, stdout: '', stderr: '' }))
+  setup(on)
+  on('mcp.call', () => reply)
+
+  const bg: any = await $.tool.call({ tool: 'Bash', command: 'make', run_in_background: true })
+  reply = ok(JSON.stringify({ pending_ack: '@ack_1', stdout: '' }))
+  const ack: any = await $.tool.call({ tool: 'Bash', command: 'rm -rf build' })
+  reply = { value: { content: [{ type: 'text', text: 'boom' }], isError: true } }
+  const err: any = await $.tool.call({ tool: 'Bash', command: 'make' })
+
+  expect(bg.deny).toBe(FALLTHROUGH)
+  expect(ack.deny).toBe(FALLTHROUGH)
+  expect(err.deny).toBe(FALLTHROUGH)
 })
 
 test('Bash: block_reads false puts the main agent back on the native tool', async ($, on) => {
@@ -895,7 +927,7 @@ const THROWING_TOOLS = [
   { tool: 'Edit', file_path: `${W}/solo/src/a.ts`, old_string: 'a', new_string: 'b' },
   { tool: 'mcp__codescout__read_file', path: 'src/a.ts' },
   { tool: 'Agent', description: 'd', prompt: 'p', subagent_type: 'general-purpose' },
-  // the redirect passes `make` on (not a read-only command), then the pre-tool and post groups
+  // no codescout in the pool: the redirect stands aside, then the pre-tool and post groups run
   { tool: 'Bash', command: 'make' },
 ]
 for (const c of THROWING_TOOLS) {
