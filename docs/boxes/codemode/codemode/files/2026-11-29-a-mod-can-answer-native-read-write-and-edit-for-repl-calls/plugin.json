@@ -1,0 +1,1 @@
+{ "name": "repl-files-probe", "version": "0.1.0", "description": "Probe: answers native Read, Write and Edit from a REPL script on scratchpad paths, with raw bytes." }
