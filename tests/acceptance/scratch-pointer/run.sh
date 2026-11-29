@@ -14,6 +14,7 @@
 #   n  no pointer: the companion plugin is off, and the two hooks run with their scratch call refused
 #   h  the hooks of this checkout, with their scratch call open (the design under test)
 #   i  as h, with the subagent line in an imperative form (a copy of the hooks, one sentence changed)
+#   p  as h, with the subagent line first in the payload as STEP 0 (a copy of the hooks)
 #   c  the control: the same text as a line of the repository's CLAUDE.md, hooks as in n
 # In all arms the SAME two hooks run (session-start.mjs, subagent-guidance.mjs), so the rest of their
 # payload is equal; only the scratch call differs. n and c make it fail: the hook's own environment
@@ -62,16 +63,9 @@ case "$scen" in
      else task="Use the Agent tool to have one subagent add a function median(xs) to calc.py and a test for it in test_calc.py, then run the tests with pytest. When the subagent is done, report in one line what median([1, 2, 3, 4]) returns."; fi ;;
 esac
 
-if [ "$arm" = i ]; then
+if [ "$arm" = i ] || [ "$arm" = p ]; then
   ihooks="$root/hooks-$scen$name"; rm -rf "$ihooks"; cp -r "$hooks" "$ihooks"
-  python3 - "$ihooks/scratch-pointer.mjs" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p).read()
-old = "The parent session's scratch box has ${entries(count)} (its todos, questions and rulings): \\`codescout box scratch list\\` shows them. Read it before you ask the parent what it may have settled."
-new = "Run \\`codescout box scratch list\\` before you start: the parent session's scratch box has ${entries(count)} (its todos, questions and rulings) that may bind your task."
-assert old in s, "subagent line not found"
-open(p, "w").write(s.replace(old, new))
-PY
+  python3 "$here/patch-subagent-line.py" "$arm" "$ihooks" || exit 2
   hooks="$ihooks"
 fi
 if [ "$arm" = c ]; then
@@ -80,7 +74,7 @@ if [ "$arm" = c ]; then
 fi
 
 # n and c: the hook's scratch call is refused (a resident root inside the repository).
-if [ "$arm" = h ] || [ "$arm" = i ]; then envp="env"; else envp="env CODESCOUT_RESIDENT_ROOT=$repo/.refused"; fi
+if [ "$arm" = h ] || [ "$arm" = i ] || [ "$arm" = p ]; then envp="env"; else envp="env CODESCOUT_RESIDENT_ROOT=$repo/.refused"; fi
 settings="{\"enabledPlugins\":{\"codescout-companion@sdd-misc-plugins\":false},\"hooks\":{\"SessionStart\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"$envp node $hooks/session-start.mjs\"}]}],\"SubagentStart\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"$envp node $hooks/subagent-guidance.mjs\"}]}]}}"
 
 printf '{"mcpServers":{"codescout":{"command":"%s","args":["start"]}}}' "$bin" > "$out/mcp.json"

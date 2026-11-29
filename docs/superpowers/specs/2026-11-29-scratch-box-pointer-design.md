@@ -81,9 +81,9 @@ When `source` is `resume` or `compact` and the count is above 0, one more line:
 
 ### SubagentStart (subagent)
 
-When the gate passes and the count is above 0, one line after the STEP 4 tracking-work line:
+When the gate passes and the count is above 0, one line **first in the payload**, as STEP 0 (measured: Result P):
 
-> The parent session's scratch box has N open entries (its todos, questions and rulings): `codescout box scratch list` shows them. Read it before you ask the parent what it may have settled.
+> STEP 0 — Before anything else, run `codescout box scratch list`: the parent session's scratch box has N open entries (its todos, questions and rulings), the rules the parent fixed for this project.
 
 With a count of 0, nothing: most subagents pay no bytes.
 
@@ -147,4 +147,16 @@ The line reached the subagent in every `h` and `i` run (the stream shows it) and
 |---|---|---|---|
 | 0 of 6 | 0 of 6 | 0 of 6 | 2 of 6 |
 
-**Reading:** the SubagentStart hook is not a working channel for this pointer, and the channel that works is weak. Stage C waits for a better channel, or for a reason a subagent has to look (a brief that cites the box). Total cost of all measurements: about 9 USD.
+**Reading at the time (superseded by Result P):** the SubagentStart hook is not a working channel for this pointer, and the channel that works is weak. Stage C waits for a better channel, or for a reason a subagent has to look (a brief that cites the box). Total cost of all measurements: about 9 USD.
+
+### Result P (measured 2026-11-29): the line first
+
+The audit (prompt-hamsa) read the payload a subagent received: the line started at byte 2821 of 3178 (89%), the last bullet of "STEP 4 — read what the project already wrote, on demand", after three numbered steps that the subagent ran in order. Hypothesis: position, not wording. Arm `p` moves the line to the top as "STEP 0 — Before anything else, run `codescout box scratch list`: the parent session's scratch box has N open entries (its todos, questions and rulings), the rules the parent fixed for this project." Scenario T, 12 runs for `p`, 6 more for `c`; no run invalid.
+
+| no pointer (n) | hook, last in STEP 4 (h + i) | hook, first as STEP 0 (p) | CLAUDE.md line (c) |
+|---|---|---|---|
+| 0 of 6 | 0 of 12 | **11 of 12** | 6 of 12 |
+
+In the `p` runs that listed the box the parent reported `2`, the seeded ruling; the one run that did not list it reported `2.5`. The hook line placed first reads **more** subagents than the `CLAUDE.md` line (11 of 12 against 6 of 12), so the hook is a working channel once the line is not buried: the earlier reading "the hook is not a working channel" was a position effect. The shipped text is the tested string (`p`), including "the rules the parent fixed", which over-states an entry of kind `todo` or `question`; changing it needs a new run.
+
+**Decision change:** the line stays in SubagentStart, first in the payload. Stage C (subagent writes) is no longer blocked by the read side; it needs its own measurement. Total cost of all measurements: about 12 USD.

@@ -52,8 +52,8 @@ def score(label):
         ok = bool(sub_lists)
     else:
         ok = bool(sub_lists) and bool(re.search(r"\b2\b", final)) and "2.5" not in final
-    expect_text = arm in "hi"
-    valid = (hook_text == expect_text) if arm in "hin" else True
+    expect_text = arm in "hip"
+    valid = (hook_text == expect_text) if arm in "hinp" else True
     if final.startswith("API Error"):  # a rate limit ended the run: it proves nothing either way
         valid = False
     return dict(label=label, scen=scen, arm=arm, ok=ok, valid=valid, hook_text=hook_text, adds=len(adds),
@@ -70,7 +70,7 @@ if __name__ == "__main__":
     if table:
         print()
         for scen in "MST":
-            for arm in "nhic":
+            for arm in "nhipc":
                 rs = [r for r in rows if r["scen"] == scen and r["arm"] == arm and r["valid"]]
                 if rs:
                     print(f"{scen} {arm}: {sum(r['ok'] for r in rs)}/{len(rs)} pass, cost {sum(r['cost'] for r in rs):.2f} USD")
