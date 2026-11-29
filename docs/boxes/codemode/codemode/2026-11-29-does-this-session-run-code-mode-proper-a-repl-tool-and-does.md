@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: done
 title: Does this session run Code Mode proper (a REPL tool), and does the mods API need the variable at all?
+closed: 2026-11-29
 created: 2026-11-29
 entry_kind: question
 log:
 - '2026-11-29 open created codescout:eac98f85-e112-4de3-a572-c77c448636b6'
+- '2026-11-29 open -> done codescout:4aeeff76-6307-4a32-9bea-c0cf4ee12151'
 source: this session tool list; profile settings.json files; codescout-companion hooks.json
 status_since: 2026-11-29
 topics:
@@ -24,3 +26,12 @@ topics:
 - Settle it: (0) start a fresh session of this profile and switch with `/model` to another model, then list the tools for `REPL`; (1) in a classic profile run `claude --debug` and read the mod load lines for `codescout-companion`; (2) in the code-mode profile write a mod that logs the names `$.tool.list` returns at `session.start` and look for `REPL`; (3) the changelog of 2.1.332 says a mod that lists only some tools used to keep Code Mode off: check whether the companion mod's `tool.describe` pin does that here.
 
 **Why it matters:** until it is settled, "code mode" in this repository means "the profile with the variable", and nothing in it may be read as a property of the scripted mode. The user-visible differences found so far (`code-status`, `ui.render`) belong to the mods API.
+
+## Closed
+
+Answered 2026-11-29/30, session claude-plugins (profile ~/.claude-codemode, Sonnet 5.5, build 2.1.332, CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1 from settings.json env).
+- Code Mode proper runs here: after a restart the session ran scripts through a REPL tool, and its nested calls raised tool.call hooks with tool_use_id repl_<uuid> (see the entry on repl_ ids).
+- The tool list cannot show it: tools.list() inside a script does not name REPL (see that entry).
+- The official docs snippet lists Opus 5.5, Sonnet 5.5 and Haiku 5.5, so the model is not what withheld REPL earlier (see the entry on the opt-in and models).
+- The mods API (modules in hooks.json) loads in this profile with the variable set; it was not tested without it.
+Not settled: why the first session had no REPL. Two readings stand, unverified: the opt-in is settled at startup and that session started before it took, or it is settled per model. claude --debug was not run.
