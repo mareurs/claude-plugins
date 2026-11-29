@@ -1,0 +1,18 @@
+---
+kind: entry
+status: open
+title: 'session-bridge: ask_session to a session of the albert profile fails with ''Not logged in'' in the fork'
+created: 2026-11-29
+entry_kind: bug
+log:
+- '2026-11-29 open created codescout:8c541498-0714-4837-82e3-307dbc08b5d7'
+status_since: 2026-11-29
+---
+
+**What happens:** on 2026-11-29 about 12:34 UTC, `ask_session(target="2911e011-9d05-4bdb-8c72-b2ced8de2249", model="sonnet")` from a stef-profile session returned `the fork reported an error: Not logged in · Please run /login`. The target is live and busy: `list_sessions` shows it as `albert:1946311 … name=codescout-78 status=busy`. The same call to a kat-profile session (`c9d44e71`) answered in 7.7 s. `post_notice(to=…)` to the albert session queued normally (notice 375).
+
+**Hypothesis, not verified:** the albert profile authenticates through the environment variable `CLAUDE_CODE_OAUTH_TOKEN` (read from `~/.claude-albert/oauth-token` by the shell function `claude-albert`, per the operator's CLAUDE.md), not through credentials stored in the profile directory. A fork that the bridge starts with the profile's `CLAUDE_CONFIG_DIR` but without that variable finds no login. Check how the ask fork builds its environment before you change anything.
+
+**Expected:** an ask to any live session of a configured profile works, or refuses with one line that names the cause (the profile has no stored login) and points to `post_notice(to=…)`.
+
+**Workaround:** `post_notice(to=<session>)`; the receiver answers in a later turn.
