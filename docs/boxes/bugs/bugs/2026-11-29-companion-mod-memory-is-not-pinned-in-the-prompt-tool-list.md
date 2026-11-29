@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: 'companion mod: memory is not pinned in the prompt tool list, so the first call SessionStart asks for needs a ToolSearch first'
+closed: 2026-11-29
 created: 2026-11-29
 entry_kind: bug
 log:
 - '2026-11-29 open created codescout:eac98f85-e112-4de3-a572-c77c448636b6'
+- '2026-11-29 open -> fixed codescout:eac98f85-e112-4de3-a572-c77c448636b6'
 status_since: 2026-11-29
 ---
 
@@ -22,3 +24,7 @@ In a Claude Code session with the companion mod (profile `~/.claude-codemode`, c
 ## Fix
 
 Add `memory` to `PIN` and to the mod's test. Weigh `workspace` too: the SessionStart bootstrap asks for `workspace(action="activate")` as the first codescout action.
+
+## Closed
+
+Fixed in a41ab690: `memory` is in `PIN` (hooks/register.ts) and in `PINNED` of tests/companion-mod.test.ts; `claude plugin test` 66/66. `workspace` stays deferred: one call per session, and every pinned schema costs bytes on each request.
