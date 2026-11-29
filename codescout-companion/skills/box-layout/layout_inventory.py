@@ -27,7 +27,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-HEADING = re.compile(r"^## [A-Za-z]+-\d+ — ")
+HEADING = re.compile(r"^#{2,4} [A-Za-z]+-\d+ — ")
 FENCE = re.compile(r"^(`{3,}|~{3,})(.*)$")
 SOURCE_DIRS = ("docs/trackers", "docs/issues")
 EXCLUDED_READER_PREFIXES = (

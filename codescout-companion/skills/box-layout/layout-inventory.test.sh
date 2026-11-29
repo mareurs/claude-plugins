@@ -32,6 +32,9 @@ printf '# Skill read\n\ntext\n' > "$R/docs/trackers/skill-read.md"
 printf '# Log\n\ntext\n' > "$R/docs/trackers/foo-session-log.md"
 printf '# Young\n\ntext\n' > "$R/docs/trackers/young.md"
 printf -- '---\nstatus: template\n---\n# Template\n' > "$R/docs/trackers/_TEMPLATE.md"
+printf '# P\n\n### U-1 — a\n\ntext\n\n#### U-2 — b\n\n#### U-N — template\n' > "$R/docs/trackers/h3-ledger.md"
+printf '# P\n\n##### U-1 — a\n\ntext\n' > "$R/docs/trackers/h5-doc.md"
+printf '# P\n\n```\n### U-1 — a\n```\n' > "$R/docs/trackers/fenced-doc.md"
 for n in migrating uninst ab dot nonascii-target g1 locked; do printf '# %s\n\ntext\n' "$n" > "$R/docs/trackers/$n.md"; done
 printf '# glob\n' > "$R/docs/trackers/g[1].md"   # never committed
 printf 'cab.md\nab.md-old\nx-ab.md\ndata.md\n' > "$R/src/tok.ts"
@@ -115,6 +118,11 @@ check $T/skill-read.md archive null
 check $T/foo-session-log.md shape '"session-log"'
 check $T/foo-session-log.md archive '"idle-no-reader"'
 check $T/young.md archive null
+check $T/h3-ledger.md shape '"ledger"'
+check $T/h3-ledger.md records 2
+check $T/h5-doc.md shape '"document"'
+check $T/h5-doc.md records null
+check $T/fenced-doc.md shape '"document"'
 check $T/_TEMPLATE.md status '"template"'
 check $T/_TEMPLATE.md days_idle 100
 check $T/_TEMPLATE.md readers '[]'

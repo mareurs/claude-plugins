@@ -12,8 +12,8 @@ Nothing is made, moved or filed before approval. Specs, plans, ADRs and memories
 ## Inputs
 
 - Flat sources: the `*.md` files directly in `docs/trackers/` and `docs/issues/` (not `archive/`).
-- Boxes: `codescout box --json` (each collection with `address`, `dir`, `hot`, `summary`; `candidates`; `memory_topics`) and `codescout box check`.
-- Templates: `codescout box new` lists the binary's (`constitution`, `issues`, `runtime`, `worklog`). The skills ship more as folders: `<skill dir>/recon-box`, `hygiene-box`, `pika-box`.
+- Boxes: `codescout box --json` (each collection with `address`, `dir`, `hot`, `lifecycle`, `summary`; `candidates`; `memory_topics`) and `codescout box check`.
+- Templates: `codescout box new` lists the binary's (`constitution`, `issues`, `runtime`, `worklog`). The skills ship more as folders: the `recon-box` folder of skill `codescout-companion:reconnaissance`, the `hygiene-box` folder of `codescout-companion:tracker-hygiene`, the `pika-box` folder of the `buddy` skill `codescout-pika`.
 - Memory topic names, only to spot a topic that behaves like a ledger.
 
 ## 1. Survey
@@ -29,6 +29,8 @@ codescout box new
 
 `layout_inventory.py` prints one row per source: `path`, `shape` (`ledger`, `session-log`, `bug-file`, `document`), `records`, `statuses`, `status`, `last_touch`, `days_idle`, `readers`, `archive`. It also counts the installed skills of the profile as readers.
 
+A row with status `template` is never a plan row. A row with `last_touch` `untracked` is not a plan row: commit it first, or leave it out of the plan (`codescout trackers apply` reads sources at HEAD).
+
 Then `memory(action="list")` for the topic names, and for each collection `codescout box <address> list` and its readme.
 
 ## 2. Findings
@@ -38,14 +40,16 @@ Each finding becomes at most one plan row. Report only the findings that fire.
 | Finding | Detect | Proposed row |
 |---|---|---|
 | homeless records | a script row with shape `ledger`, `session-log` or `bug-file`, `archive` null, and no box that takes its records | `target`: an existing `<box>/<collection>`, or `new:<template> <box>/<collection>` with a named template |
-| unused box | a collection whose `codescout box <address> list` shows no live entry and whose newest commit (`git log -1 --format=%cs -- <dir>`) is older than 60 days | `target` `archive`: retire it (the `exit_when` of its readme), or keep it and say why |
+| unused box | a collection whose `lifecycle` is not `ledger` (a ledger never ends), whose `codescout box <address> list` shows no live entry and whose newest commit (`git log -1 --format=%cs -- <dir>`) is older than 60 days | `target` `archive`: retire it (the `exit_when` of its readme), or keep it and say why |
 | misused box | a collection whose live entries fit another collection's `summary` better than their own | refile into the better box, or widen the `summary` in the readme |
 | redundant boxes | two collections with overlapping `summary` and `entry_kinds` | merge into one collection |
 | box candidate | `codescout box check` prints `box candidates` | `new:<template> <box>/<collection>`, or reject it (section 4) |
-| no-box source | a script row with shape `document` (a snapshot or a policy) and `archive` null | `no-box`: move it out as a report or a convention with the `doc` tool's `move` action (arguments `id` and `new_rel_path`, a path relative to the repo root); never make a box of it |
+| no-box source | a script row with shape `document` (a snapshot or a policy) and `archive` null | `no-box`: move it out as a report or a convention with the `doc` tool's `move` action (arguments `id` and `new_rel_path`, a path relative to the repo root) into the folder the operator names at the gate (a conventions or reports folder of the project); never make a box of it |
 | ledger in memory | a memory topic that holds dated, status-bearing items | tell the operator; no row, no move |
 
-Precedence: a script row with `archive` set (`idle-no-reader` or `terminal-status`) gets target `archive`, also when its shape is `document`; its reason is the `archive` value. The archive move itself belongs to the tracker hygiene sweep. `no-box` is the plan's own verdict for a source that fits no box; the script never prints it.
+The `bug-file` rows of one folder whose `archive` is null make ONE plan row: `source` the folder (`docs/issues/`), shape `bug-file`, the reason with the count of files.
+
+Precedence: a script row with `archive` set (`idle-no-reader` or `terminal-status`) gets target `archive`, also when its shape is `document`, unless the operator gives it another target at the gate; its reason is the `archive` value. The archive move itself belongs to the tracker hygiene sweep. `no-box` is the plan's own verdict for a source that fits no box; the script never prints it.
 
 A `new:` row for a box candidate adds the line `**Grown from:** [[runtime-runtime]]` to the new readme. The topic's open entries move with `codescout box <from> promote <entry> --to <box>/<collection>`, one call per entry.
 
@@ -58,7 +62,7 @@ One table, one row per source or box. Columns, exactly:
 |---|---|---|---|
 ```
 
-- `source`: the repo path of a flat file, a collection address, or `topic <name>` for a box candidate.
+- `source`: the repo path of a flat file or of a bug folder, a collection address, or `topic <name>` for a box candidate.
 - `shape`: the script's shape, or `collection` or `topic`.
 - `target`: one of
   - `<box>/<collection>` (an existing collection takes the records),
@@ -71,8 +75,9 @@ The plan lists only approved rows. A rejected or deferred row is not filed.
 
 ## 4. Gate
 
-Show the whole plan on one screen. The operator answers per row: approve, reject or defer.
+Show the whole plan on one screen. The operator answers per row: approve, approve with another target, reject or defer.
 
+- Another target replaces the proposed one in the filed row: a row the script marks `archive` that the operator keeps gets `no-box` or a box target.
 - A deferred row stays out; the next run proposes it again.
 - A rejected box candidate is filed as a decision with the field `not_a_box` (section 5), so that `codescout box check` stops listing it.
 
@@ -122,13 +127,13 @@ Execute the rows of the filed plan, row by row. Show each result and stop at a r
 - `archive` row whose source is a flat file: not executed here; the tracker hygiene sweep archives it.
 - `archive` row whose source is a collection address: `codescout box <box>/<collection> end`. It refuses a ledger and a collection with an open entry; then tell the operator, no move.
 - Merge or refile: `codescout box <from> promote <entry> --to <box>/<collection>` for each open entry (`--kind <kind>` as above). It refuses a closed entry, the same collection as target, and a source whose readme lacks the line `promoted: terminal`; then tell the operator, no move. After a merge, `end` the source when it is a stream with no open entry left. A `summary` widened in a readme is the operator's edit.
-- The move of a flat file's records into an existing collection is not done by this skill. It makes sure the target collection exists.
+- The move of a flat file's or a bug folder's records into an existing collection is not done by this skill. It makes sure the target collection exists.
 
 A row that no run can finish (a flat file whose target is an existing collection, or a retire that was refused) stays in the open plan until it is done.
 
 ## 7. Close the plan
 
-A row counts as executed when its source is done: a flat file is gone from its folder (moved or archived) and, for a box target, the target collection holds its entries; a collection address is retired or merged; a `topic <name>` row has its open entries promoted into the new box. When every row of the plan entry is executed, close it, then run the git line that `close` prints:
+A row counts as executed when its source is done: a flat file is gone from its folder (moved or archived), a bug folder holds no bug file but its template, and, for a box target, the target collection holds its entries; a collection address is retired or merged; a `topic <name>` row has its open entries promoted into the new box. When every row of the plan entry is executed, close it, then run the git line that `close` prints:
 
 ```bash
 codescout box runtime/runtime close <entry key> done --text reason - <<< "all rows executed"

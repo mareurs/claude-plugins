@@ -51,6 +51,15 @@ has 'layout_inventory.py <repo> --json' "survey runs layout_inventory.py with --
 has 'codescout box --json' "survey reads codescout box --json"
 has 'codescout box check' "survey reads codescout box check"
 has 'The survey writes nothing to the project tree' "survey states what it writes"
+has 'A row with status `template` is never a plan row.' "a template row is never a plan row"
+hasline "an untracked row is not a plan row" '`last_touch` `untracked` is not a plan row' 'commit it first, or leave it out of the plan'
+hasline "the live bug files of one folder are one plan row" 'The `bug-file` rows of one folder whose `archive` is null make ONE plan row' '`source` the folder' 'shape `bug-file`' 'count of files'
+for t in 'the `recon-box` folder of skill `codescout-companion:reconnaissance`' 'the `hygiene-box` folder of `codescout-companion:tracker-hygiene`' 'the `pika-box` folder of the `buddy` skill `codescout-pika`'; do
+  has "$t" "template folder named by its owner skill: ${t%% folder*}"
+done
+grep -qF '<skill dir>/recon-box' "$SKILL" && fail "no <skill dir>/recon-box" "it resolves to box-layout/recon-box" || pass "no <skill dir>/recon-box"
+hasline "unused box skips a ledger" '| unused box |' '`lifecycle` is not `ledger`'
+hasline "no-box destination is asked at the gate" '`no-box`: move it out' 'into the folder the operator names at the gate'
 
 # findings, each as a table row that carries its detect and proposal cells
 for finding in 'homeless records' 'unused box' 'misused box' 'redundant boxes' 'box candidate' 'no-box source' 'ledger in memory'; do
@@ -71,7 +80,9 @@ has '  - `no-box` (not a record ledger).' "target form: no-box"
 has 'The plan lists only approved rows. A rejected or deferred row is not filed.' "plan lists approved rows only"
 
 # gate
-has 'The operator answers per row: approve, reject or defer.' "gate: approve, reject or defer"
+has 'The operator answers per row: approve, approve with another target, reject or defer.' "gate: approve, another target, reject or defer"
+hasline "gate: another target replaces an archive proposal" 'Another target replaces the proposed one in the filed row' 'marks `archive` that the operator keeps gets `no-box` or a box target'
+hasline "precedence: the gate may override archive" 'Precedence' 'unless the operator gives it another target at the gate'
 has 'Each of its three steps is its own approval. When the operator declines, nothing is filed and the run stops.' "bootstrap: per-step approval, decline stops"
 hasline "bootstrap diff guard" 'git diff -- .gitignore' 'never commit them'
 IGN=$(grep -nF 'Run `git diff -- .gitignore`' "$SKILL" | head -1 | cut -d: -f1)
@@ -121,7 +132,7 @@ hasline "execute: archive row on a collection address is retired by end" '- `arc
 hasline "execute: merge or refile by promote, real refusals" '- Merge or refile:' 'codescout box <from> promote <entry> --to <box>/<collection>' 'a closed entry, the same collection as target' 'lacks the line `promoted: terminal`' 'end` the source when it is a stream with no open entry left'
 if grep -qF 'same box' "$SKILL"; then fail "no same-box refusal claim" "SKILL.md says 'same box' (a promote into another collection of the same box works)"; else pass "no same-box refusal claim"; fi
 if grep -F 'codescout box promote <entry>' "$SKILL" >/dev/null; then fail "one spelling of promote" "found 'codescout box promote <entry>'"; else pass "one spelling of promote"; fi
-has "- The move of a flat file's records into an existing collection is not done by this skill. It makes sure the target collection exists." "execute: records move into an existing collection is not done here"
+has "- The move of a flat file's or a bug folder's records into an existing collection is not done by this skill. It makes sure the target collection exists." "execute: records move into an existing collection is not done here"
 has 'A row that no run can finish (a flat file whose target is an existing collection, or a retire that was refused) stays in the open plan until it is done.' "execute: an unfinishable row stays in the open plan"
 E=$(grep -nF '## 6. Execute the approved rows' "$SKILL" | head -1 | cut -d: -f1)
 F=$(grep -nF 'codescout box runtime/runtime add --kind decision --title "Box layout YYYY-MM-DD"' "$SKILL" | head -1 | cut -d: -f1)
