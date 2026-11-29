@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: 'session-bridge: ask_session to a session of the albert profile fails with ''Not logged in'' in the fork'
+closed: 2026-11-29
 created: 2026-11-29
 entry_kind: bug
 log:
 - '2026-11-29 open created codescout:8c541498-0714-4837-82e3-307dbc08b5d7'
+- '2026-11-29 open -> fixed codescout:anonymous'
 status_since: 2026-11-29
 ---
 
@@ -18,3 +20,14 @@ status_since: 2026-11-29
 **Expected:** an ask to any live session of a configured profile works, or refuses with one line that names the cause (the profile has no stored login) and points to `post_notice(to=…)`.
 
 **Workaround:** `post_notice(to=<session>)`; the receiver answers in a later turn.
+
+## Fix provenance
+
+- **SHA:** e5e80be111b63817fef32800c32b366ac357fdf8 (master)
+- **patch-id:** 5971d3a1d45f525f8d926e8a27fb6ad7f3388c2f
+
+## Closed
+
+The live Albert process launched with `CLAUDE_CODE_OAUTH_TOKEN` and `ANTHROPIC_BASE_URL`. Its profile settings supplied only the base URL. The fork scrubbed inherited authentication and then read only the profile settings, so it skipped the target's token.
+
+`session-bridge/mcp-server/src/endpoints.rs:115` now verifies the target config directory, session ID and Linux process start time before supplying launch variables. The ask copies only the authentication allowlist, with profile settings taking precedence. The regression at `session-bridge/mcp-server/tests/claude_auth.rs:28` failed before the change and passed after it. The full Rust suite and Clippy passed. An MCP smoke test against the live Albert target confirmed that the installed binary omitted the token and the rebuilt binary forwarded both target values to a local probe. No provider request was made.
