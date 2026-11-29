@@ -23,4 +23,6 @@ status_since: 2026-11-29
 
 **Tests added:** none yet.
 
-**Resume:** pick (a)/(b); write the guard's test in `codescout-companion/hooks/pre-tool-guard.test.sh` style first.
+**Decision (2026-11-29, operator):** do (a) and (b). (c) is not chosen.
+
+**Resume:** build (a) and (b) together. Write the guard's test first, in `codescout-companion/hooks/pre-tool-guard.test.sh` style: an `rm` of `.superpowers/sdd/<plan>` is refused while `progress.md` there has no committed copy, and allowed once the archive is committed. Then add (b), the archive step at the SDD finish. The archive layout is the one the overseer used: `docs/sdd/<plan>/` with `progress.md`, `task-N-brief.md` and `task-N-report.md`, and no `review-*.diff`.
