@@ -119,3 +119,46 @@ test('a toast that fails does not change the hook context or run the lower hooks
   expect(result.additionalContext).toEqual([NOTICE])
   expect(calls).toBe(1)
 })
+
+test('a notice in tool.call context shows one toast and the context is unchanged (the route a team organization leaves open)', async ($, on) => {
+  const toasts: Toast[] = []
+  on('ui.toast', (_, e) => {
+    toasts.push(e)
+    return { value: undefined }
+  })
+  on('tool.call', () => ({ result: { ok: true }, context: [NOTICE] }) as never)
+
+  const result: any = await $.tool.call({ tool: 'Bash', command: 'ls' } as any)
+
+  expect(result.context).toEqual([NOTICE])
+  expect(toasts).toEqual([{ text: 'notice from main:0078a446: build done. All green.', timeoutMs: 8000 }])
+})
+
+test('a notice in prompt.submit context shows one toast and the context is unchanged', async ($, on) => {
+  const toasts: Toast[] = []
+  on('ui.toast', (_, e) => {
+    toasts.push(e)
+    return { value: undefined }
+  })
+  on('prompt.submit', (_, e) => ({ text: e.text, context: [NOTICE] }))
+
+  const result: any = await $.prompt.submit({ text: 'hello' } as any)
+
+  expect(result.context).toEqual([NOTICE])
+  expect(toasts.length).toBe(1)
+})
+
+test('a notice seen by the classic route and the tool.call route of one call shows one toast', async ($, on) => {
+  const toasts: Toast[] = []
+  on('ui.toast', (_, e) => {
+    toasts.push(e)
+    return { value: undefined }
+  })
+  on('classic.PostToolUse', () => ({ additionalContext: [NOTICE] }))
+  on('tool.call', () => ({ result: { ok: true }, context: [NOTICE] }) as never)
+
+  await $.classic.PostToolUse({ tool_name: 'Bash', tool_input: {}, tool_response: {}, tool_use_id: 'tu_9' })
+  await $.tool.call({ tool: 'Bash', command: 'ls' } as any)
+
+  expect(toasts.length).toBe(1)
+})

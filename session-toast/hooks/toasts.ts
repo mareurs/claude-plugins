@@ -57,3 +57,22 @@ export function noticeToasts(entry: string): string[] {
   }
   return lines
 }
+
+// A notice can be seen on two routes of one call (the classic hook and the native event above it), so an
+// entry whose toasts were returned in the last SEEN_MS is not returned again. Module state: it starts over
+// when the module reloads, which at worst shows one toast twice.
+export const SEEN_MS = 10_000
+const seen = new Map<string, number>()
+
+// The toast lines for entries not shown a moment ago.
+export function freshToasts(entries: readonly string[] | undefined, now: number = Date.now()): string[] {
+  for (const [entry, at] of seen) if (now - at > SEEN_MS) seen.delete(entry)
+  const lines: string[] = []
+  for (const entry of entries ?? []) {
+    if (seen.has(entry)) continue
+    const found = noticeToasts(entry)
+    if (found.length > 0) seen.set(entry, now)
+    lines.push(...found)
+  }
+  return lines
+}

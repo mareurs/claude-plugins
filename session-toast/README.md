@@ -31,6 +31,7 @@ Then send a message from another session, for example with `SendMessage`, or run
 ## Limits
 
 - A notice appears when the session-bridge hook delivers it: at the next prompt or tool call. An idle session shows no toast for it until then. A peer message shows at once.
+- A notice is read on `tool.call` and `prompt.submit` as well as on the classic hooks, because a team organization's default policy bypasses `classic.*` for a user-level mod. A notice seen on both routes shows once.
 - A message for a subagent shows no toast.
 - A notice in a shape the parser does not know shows as `notice: <text>`.
 - Only a peer message (`origin.kind: 'peer'`) is handled. A coordinator hand-off or a relay event is not.
