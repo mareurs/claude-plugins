@@ -86,10 +86,18 @@ test('row one: model, branch, five-cell gauges, the profile, the cost last', asy
   expect(ran[2]?.at(-4)).toBe('/home/u/.claude-work')
 })
 
-test('a linked worktree is named after its folder, next to the branch', async ($, on) => {
-  const row = plain((await draw($, on, { worktree: true })).seen.split('\n')[0] ?? '')
+test('a linked worktree is named after its folder, at the end of the cs: row beside the recon badge', async ($, on) => {
+  const rows = (await draw($, on, { worktree: true })).seen.split('\n').map(plain)
 
-  expect(row).toContain('⎇ master ✱1 ↑1 ⌂ fix-x')
+  expect(rows[0]).not.toContain('⌂')
+  expect(rows[2]?.trim()).toBe('cs: reconnaissance [recon] ⌂ fix-x')
+})
+
+test('a linked worktree with nothing else from buddy still gets a row', async ($, on) => {
+  const rows = (await draw($, on, { worktree: true, buddy: '{}' })).seen.split('\n').map(plain)
+
+  expect(rows).toHaveLength(2)
+  expect(rows[1]?.trim()).toBe('⌂ fix-x')
 })
 
 test('a detached HEAD reads detached, not HEAD', async ($, on) => {

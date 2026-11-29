@@ -190,9 +190,7 @@ function segments(s: Snap, now: number): Seg[] {
     const marks = `${s.dirty ? ` ✱${s.dirty}` : ''}${s.ahead ? ` ↑${s.ahead}` : ''}${s.behind ? ` ↓${s.behind}` : ''}`
     out.push({
       key: 'git',
-      text:
-        `${BOLD}${color(CYAN, `⎇ ${s.branch}`)}${marks ? color(s.dirty ? YELLOW : GREEN, marks) : ''}` +
-        (s.worktree ? ` ${color(PURPLE, `⌂ ${s.worktree}`)}` : ''),
+      text: `${BOLD}${color(CYAN, `⎇ ${s.branch}`)}${marks ? color(s.dirty ? YELLOW : GREEN, marks) : ''}`,
     })
   }
   if (s.ctx !== undefined) out.push(gauge('ctx', 'ctx', s.ctx))
@@ -205,17 +203,19 @@ function segments(s: Snap, now: number): Seg[] {
 }
 
 // The rows under the first, one for each thing buddy has: `buddies: …`, `cs: …` (the recon badge
-// ends it, reconnaissance being a codescout skill), `skills: …`. A part buddy has not is left out.
-function buddyRows(b: Buddy): string[] {
+// and the linked worktree end it, both being what a codescout session is working in), `skills: …`.
+// A part there is none of is left out; the worktree alone still gets a row.
+function buddyRows(b: Buddy, worktree?: string): string[] {
   const part = (line: string) => {
     const at = line.indexOf(': ')
     return at < 0 ? line : `${DIM}${line.slice(0, at)}: ${RESET}${line.slice(at + 2)}`
   }
   const recon = b.recon ? `${E}${b.recon.includes('•') ? 95 : 35}m${b.recon}${RESET}` : ''
+  const tree = worktree ? color(PURPLE, `⌂ ${worktree}`) : ''
   const rows: string[] = []
   if (b.buddies) rows.push(`${DIM}buddies: ${RESET}${b.buddies}`)
-  if (b.cs) rows.push(recon ? `${part(b.cs)} ${recon}` : part(b.cs))
-  else if (recon) rows.push(recon)
+  const cs = [b.cs ? part(b.cs) : '', recon, tree].filter(Boolean).join(' ')
+  if (cs) rows.push(cs)
   if (b.skills) rows.push(part(b.skills))
   return rows
 }
@@ -232,7 +232,7 @@ function compose(s: Snap, now: number, cols: number, maxRows: number): string {
     segs = segs.filter(x => x.key !== key)
   }
   const rows = [` ${segs.map(x => x.text).join(SEP)}`]
-  for (const row of buddyRows(s.buddy).slice(0, Math.max(0, maxRows - 1))) rows.push(` ${row}`)
+  for (const row of buddyRows(s.buddy, s.worktree).slice(0, Math.max(0, maxRows - 1))) rows.push(` ${row}`)
   return rows.join('\n')
 }
 
