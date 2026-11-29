@@ -1,9 +1,10 @@
 # Move the old Pika trackers into the pika box
 
-Read this only when `docs/trackers/codescout-usage-frictions.md` or `docs/trackers/codescout-usage-hookify.md` exists in the repository. The `U-N` records become `friction` entries and the `H-N` records become `hookify` entries of the pika box. Run the loop of skill `codescout-companion:migrating-trackers` once per tracker: frictions first, then hookify (an `H-N` cites `U-N`).
+Read this only when `docs/trackers/codescout-usage-frictions.md` or `docs/trackers/codescout-usage-hookify.md` exists in the repository. The `U-N` records become `friction` entries and the `H-N` records become `hookify` entries of the pika box. Run the loop of `codescout-companion:migrating-trackers` from Step 2 for this tracker, once per tracker: frictions first, then hookify (an `H-N` cites `U-N`).
 
 ## Order
 
+0. **Layout plan.** Before step 1, load `codescout-companion:migrating-trackers` and run its Step 0.5 (hygiene sweep and box-layout plan). Stop when this tracker's plan row is `archive` or `no-box`: the migration skill refuses it, naming the row; make no box. When the plan row's target is a box and that box exists already (box-layout made it for a `new:` row), skip step 3 and go on.
 1. **Ignore line.** If `.gitignore` lacks `/.codescout/derived.db*`, add it and commit that file alone, before `box new`.
 2. **Worktree.** Test in a worktree that is not under the system temp directory (core refuses one there). A shared checkout may hold other sessions' work, and `cutover export` rewrites hundreds of files.
 3. **Box.** If `codescout box` does not list `pika`, run `codescout box new <skill dir>/pika-box pika --title "Codescout usage"` and the two commit lines it prints. `<skill dir>` is the "Base directory for this skill" path.
