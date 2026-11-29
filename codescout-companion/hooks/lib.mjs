@@ -140,10 +140,12 @@ export function detectFor(cwd) {
 // any failure: no binary, a timeout, a non-zero exit, output that is not JSON. A caller that
 // needs the answer to decide something treats null as "not known" and falls back, because a
 // hook never fails the session.
-export function codescoutJson(binary, args, timeoutMs = 3000) {
+export function codescoutJson(binary, args, timeoutMs = 3000, env = undefined) {
   if (!binary) return null;
   try {
-    const r = spawnSync(binary, args, { encoding: 'utf8', timeout: timeoutMs, stdio: ['ignore', 'pipe', 'ignore'] });
+    const opts = { encoding: 'utf8', timeout: timeoutMs, stdio: ['ignore', 'pipe', 'ignore'] };
+    if (env) opts.env = env;
+    const r = spawnSync(binary, args, opts);
     if (r.status !== 0 || typeof r.stdout !== 'string') return null;
     return JSON.parse(r.stdout);
   } catch {

@@ -211,4 +211,73 @@ else
   fail "reconnaissance: recon-loaded marker dropped" "marker absent at $T/t13/.buddy/$SID_T13/recon-loaded; .buddy contents: $(ls -la "$T/t13/.buddy" 2>/dev/null)"
 fi
 
+# --- Test 14: the scratch box pointer (docs/superpowers/specs/2026-11-29-scratch-box-pointer-design.md).
+# A fake codescout first on PATH answers the one scratch call; any other call exits 101 (the hot view
+# and the reindex fail open on it). It logs the two session variables the child received.
+make_git_repo "$T/t14"
+write_ce_mcp_json "$T/t14"
+make_ce_dir "$T/t14"
+ROOT14=$(cd "$T/t14" && git rev-parse --show-toplevel)
+SF="$T/scratchfake"; mkdir -p "$SF" "$T/sbin"
+cat > "$T/sbin/codescout" <<EOF
+#!/bin/bash
+echo "\$*" >> "$SF/calls.log"
+if [ "\$*" = "box --project $ROOT14 scratch list --json" ]; then
+  echo "\${CLAUDE_CODE_SESSION_ID-}|\${CODEX_SESSION_ID-}" >> "$SF/env.log"
+  if [ -f "$SF/exit" ]; then echo 'NOT DONE — no such verb'; exit "\$(cat "$SF/exit")"; fi
+  cat "$SF/answer.json"; exit 0
+fi
+exit 101
+EOF
+chmod +x "$T/sbin/codescout"
+# ss_run <host> <source> <session id or empty> [VAR=value ...]
+ss_run() {
+  local host="$1" src="$2" sid="$3" input; shift 3
+  if [ -n "$sid" ]; then input=$(printf '{"cwd":"%s","session_id":"%s","source":"%s"}' "$T/t14" "$sid" "$src")
+  else input=$(printf '{"cwd":"%s","source":"%s"}' "$T/t14" "$src"); fi
+  printf '%s' "$input" | env PATH="$T/sbin:$PATH" "$@" "$T/bin/$host" node "$HOOK" 2>/dev/null
+}
+scratch_answer() { rm -f "$SF/exit" "$SF/calls.log" "$SF/env.log"; printf '%s' "$1" > "$SF/answer.json"; }
+
+scratch_answer '{"shown":true,"key":"scratch","entries":[]}'
+OUT=$(ss_run claude startup s-1)
+if assert_context_contains "$OUT" 'codescout box scratch add --kind todo|question|ruling|note' && ! assert_context_contains "$OUT" 'open entr'; then
+  pass "scratch: an empty own box at startup gives the teaching text and no count"
+else fail "scratch: an empty own box at startup gives the teaching text" "$OUT"; fi
+
+scratch_answer '{"shown":true,"key":"scratch","entries":[{},{}]}'
+OUT=$(ss_run claude compact s-1)
+if assert_context_contains "$OUT" "This session's scratch box has 2 open entries"; then
+  pass "scratch: a compaction with 2 open entries names the count"
+else fail "scratch: a compaction with 2 open entries names the count" "$OUT"; fi
+
+OUT=$(ss_run claude startup s-1)
+if assert_context_contains "$OUT" 'Scratch box:' && ! assert_context_contains "$OUT" 'open entries'; then
+  pass "scratch: a startup with open entries gives no count line"
+else fail "scratch: a startup with open entries gives no count line" "$OUT"; fi
+
+scratch_answer '{"shown":true,"key":"scratch","entries":[]}'; printf '2' > "$SF/exit"
+OUT=$(ss_run claude startup s-1)
+if ! assert_context_contains "$OUT" 'Scratch box:' && assert_context_contains "$OUT" 'CODESCOUT RULES'; then
+  pass "scratch: a refusal (no verb) gives no scratch text; the rules block is still there"
+else fail "scratch: a refusal gives no scratch text" "$OUT"; fi
+
+scratch_answer '{"shown":true,"key":"scratch","entries":[]}'
+OUT=$(ss_run claude startup '')
+if ! assert_context_contains "$OUT" 'Scratch box:' && ! grep -q ' scratch ' "$SF/calls.log" 2>/dev/null; then
+  pass "scratch: no session id gives no call and no text"
+else fail "scratch: no session id gives no call and no text" "calls: $(cat "$SF/calls.log" 2>/dev/null)"; fi
+
+scratch_answer '{"shown":true,"key":"scratch","entries":[]}'
+ss_run claude startup s-1 CODEX_SESSION_ID=x >/dev/null
+if [ "$(cat "$SF/env.log" 2>/dev/null)" = "s-1|" ]; then
+  pass "scratch: under Claude Code the child gets only CLAUDE_CODE_SESSION_ID"
+else fail "scratch: under Claude Code the child gets only CLAUDE_CODE_SESSION_ID" "env.log: $(cat "$SF/env.log" 2>/dev/null)"; fi
+
+scratch_answer '{"shown":true,"key":"scratch","entries":[]}'
+ss_run codex startup s-1 CLAUDE_CODE_SESSION_ID=y >/dev/null
+if [ "$(cat "$SF/env.log" 2>/dev/null)" = "|s-1" ]; then
+  pass "scratch: under Codex the child gets only CODEX_SESSION_ID"
+else fail "scratch: under Codex the child gets only CODEX_SESSION_ID" "env.log: $(cat "$SF/env.log" 2>/dev/null)"; fi
+
 print_summary "session-start"
