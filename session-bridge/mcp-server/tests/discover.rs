@@ -61,3 +61,47 @@ fn copilot_inline_discovery_lists_and_calls_tools() {
         "{text}"
     );
 }
+
+/// A server that Claude Code started has `CLAUDE_CODE_SESSION_ID`; the Copilot marker that the
+/// stdio loop adds after `server/discover` must not turn it into the caller `copilot:<pid>`.
+#[test]
+fn a_claude_code_server_is_not_taken_for_the_copilot_host() {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_session-bridge"))
+        .arg("serve")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .env(
+            "CLAUDE_CODE_SESSION_ID",
+            "00000000-0000-0000-0000-00000000dead",
+        )
+        .env("CLAUDECODE", "1")
+        .env("CODEX_HOME", "/nonexistent")
+        .env_remove("CODEX_THREAD_ID")
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    let mut stdout = BufReader::new(child.stdout.take().unwrap());
+    let mut responses: Vec<serde_json::Value> = Vec::new();
+    for line in [
+        r#"{"jsonrpc":"2.0","id":0,"method":"server/discover"}"#,
+        r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_sessions","arguments":{"all":false}}}"#,
+    ] {
+        writeln!(stdin, "{line}").unwrap();
+        stdin.flush().unwrap();
+        let mut response = String::new();
+        stdout.read_line(&mut response).unwrap();
+        responses.push(serde_json::from_str(&response).unwrap());
+    }
+    drop(stdin);
+    child.wait().unwrap();
+    let text = responses[1]["result"]["content"][0]["text"]
+        .as_str()
+        .unwrap();
+    // With the Copilot identity the caller is in no row and nothing is reported missing. A real
+    // identity is either found (a `(you)` row, when a Claude process holds this run) or reported.
+    assert!(
+        text.contains("(you)") || text.contains("Caller identity unavailable"),
+        "{text}"
+    );
+}

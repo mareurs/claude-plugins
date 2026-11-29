@@ -29,6 +29,11 @@ fn agent_host_caller(meta: &serde_json::Value) -> Option<Session> {
     {
         return None;
     }
+    // A server started by Claude Code knows its own session: the marker must not replace that
+    // identity with a Copilot one (the sender of a notice would read `copilot:<pid>`).
+    if std::env::var_os("CLAUDE_CODE_SESSION_ID").is_some() {
+        return None;
+    }
     let home = std::env::var_os("HOME").map(PathBuf::from)?;
     let pid = std::process::id();
     Some(Session::Claude(Endpoint {
