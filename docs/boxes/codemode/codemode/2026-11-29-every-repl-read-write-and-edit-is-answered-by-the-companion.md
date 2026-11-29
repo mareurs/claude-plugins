@@ -19,3 +19,8 @@ status_since: 2026-11-29
 
 
 **Update (same day): logging.** The person wants the log: a REPL Read now runs through codescout run_command (cat for the whole file, sed -n 'S,Ep' for a range, wc -l for the total), so codescout records it; Write and Edit already go through create_file and edit_file, which it records too. A reply that is buffered (too long inline), a pending_ack or an error is read again with $.fs.read so the script still gets every byte; that fallback is not logged by codescout. Write and Edit are not moved to run_command: content and a replace would need a shell script with quoting in the log; say so if the log should hold them as commands. 81 tests pass; not yet measured live (needs /reload-plugins).
+
+
+**Measured live (same day, after /reload-plugins, build 2.1.332):** from one script, write(), edit(), file().text() and tools.Read (ranged, with the true total) worked on /tmp, on a new folder under the profile dev-mods (create_file answered with a pending_ack and the redirect acknowledged it), on a repository path and on the profile's settings-named file; a missing file came back as a refusal naming it; a write to ~/.ssh/ was refused by codescout and then by the guard, and no file was created. usage.db (tool_calls) holds each call: run_command rows for 'cat -- ...', "sed -n '2,2p' -- ..." and 'wc -l < ...' with effect read, and create_file rows (the ack as its own row, path=@ack_...). The test files were removed.
+
+**Cost to remember:** a script can now write any path outside codescout's protected list, the profile's settings.json included. That is the decision, and it is why the log matters.
