@@ -7,8 +7,8 @@ hash = "8458537ecd47a62c60d64b0fdec4e7f88f844098e9a9c8670f7e8d87e1ab3241"
 
 [[anchors]]
 path = "CLAUDE.md"
-hash = "0ccce0c4ab78d6845ae589de473daadbe082e44be0c99efeb953472b1df6491b"
+hash = "db238b08da6dd79f535546675eb0e8ae84949efce48ae0cb59d232e6ec33a632"
 
 [[anchors]]
 path = "docs/superpowers/specs/2026-11-29-scratch-box-pointer-design.md"
-hash = "9e14bdd229594119165d1a02dc20f2a8d0463ea139b8467a382f2382b68b5561"
+hash = "0eab1ac6873428c5baf2cacebd52fcf8b4e9d61b8aba1c3ffcc5ee454983e288"
