@@ -6,7 +6,7 @@ tags:
 - passover
 topic: codemode-profile-session
 time_scope: dated:2026-11-29
-branch: master
+branch: main
 origin_session_id: eac98f85-e112-4de3-a572-c77c448636b6
 ---
 
@@ -14,30 +14,38 @@ origin_session_id: eac98f85-e112-4de3-a572-c77c448636b6
 
 ## State
 
-The session `claude-plugins-d2` (profile `~/.claude-codemode`, Sonnet 5.5) built the `code-status` plugin and reworked `session-bridge`. `session-bridge` 0.5.0 is released **locally** (commit `08dc0758`, caches seeded in all 6 profiles and Codex, nothing pushed). `code-status` 0.1.0 is **not** released through `release.sh` yet. The box `codemode` (new template `knowledge`, 5 entries) holds what was verified about Code Mode. One question is open: the profile has `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1` and both opt-in flags accepted, yet that session had no `REPL` tool. The user restarts in a fresh session to test it (`/model` told them a new session is needed).
+The session `claude-plugins-d2` (profile `~/.claude-codemode`, Sonnet 5.5) built the `code-status` plugin and reworked `session-bridge`. `session-bridge` 0.5.0 is released **locally** (commit `08dc0758`, nothing pushed). `code-status` 0.1.0 is **not** released through `release.sh`. The box `codemode` holds what was verified about Code Mode.
+
+Updated 2026-11-30 by session `4aeeff76` (`claude-plugins-b9`, same profile):
+- The open question is closed: Code Mode proper runs here (a `REPL` tool exists on Sonnet 5.5 with the variable set). `tools.list()` inside a script does not name `REPL`, so the tool list cannot show it. `claude -p` does not start it from the profile settings. The cause of the missing `REPL` in the first session is not settled (box `codemode`, the entries of 2026-11-29).
+- `researcher` works: one report was fetched through a Haiku subagent.
+- The companion redirect now answers every Bash call, and a REPL script's Read, Write and Edit on any path (commits `4c961637`, `74030e9c` and, by session `87b3af9e`, `ede0f7ef`, `8c64e32e`). A script's `$` reads text; it cannot see a failed command's exit code or stderr (bug filed in the bugs box).
+- The branch `master` is gone: it was merged into `main` and deleted on 2026-11-30 at the owner's request. Nothing is pushed and the owner asked that nobody push.
+- `release.sh` is on hold: the owner said new commits are coming.
 
 ## Next actions
 
-1. Read this doc, then **VERIFY**: `git status -sb`, `git log --oneline -8`, `jq -r .version session-bridge/.claude-plugin/plugin.json` (expect 0.5.0), `./scripts/check-profile-parity.sh` (expect OK). Peers commit to this checkout, so HEAD has moved.
-2. **Settle the open question** (box `codemode`, entry "Does this session run Code Mode proper…"): in the new session, is there a `REPL` tool (`ToolSearch` query `select:REPL`, or read the tool list)? The profile default model is Sonnet 5.5 (the last `/model` saved it). If no `REPL`: switch with `/model` to Opus 5.5 and look again. Then run `claude --debug` once and grep the log for "Code Mode". File the result: `codescout box codemode add --kind fact …` and close the question with `close <entry> done`.
-3. Try `researcher`: the server was added to `~/.claude-codemode/.claude.json` and `mcp__researcher__*` to its `permissions.allow`; the tool `mcp__researcher__research` was in the list, no call made. One `research("test", mode="quick")` shows whether the keys work.
-4. Release `code-status`: `NO_PUSH=1 ./scripts/release.sh code-status 0.2.0` with a clean tree (about 10 minutes; do not edit the repo while it runs). The roster in `.env` now lists `~/.claude-codemode`, so its cache gets seeded.
-5. Ask the user before: any `git push`; closing the friction `2026-11-29-session-bridge-an-addressed-notice-reaches-only-the-model-s` (the user now sees the notice: `92f1e5e9`, released in 0.5.0; it is not our entry).
+1. Read this doc, then **VERIFY**: `git status -sb`, `git log --oneline -8` (the branch is `main`), `./scripts/check-profile-parity.sh`. On 2026-11-30 it reported `STALE: codescout-companion in Codex at 1.24.0` (cache differs at `hooks/lib.mjs`); `codescout-companion` 1.25.0 was released locally since, so re-run it before acting on that line. Peers commit to this checkout, so HEAD moves.
+2. Release `code-status` only when the owner lifts the hold: `NO_PUSH=1 ./scripts/release.sh code-status 0.2.0` with a clean tree (about 10 minutes; do not edit the repo while it runs). The roster in `.env` lists `~/.claude-codemode`. Do not push.
+3. Open leads, box `codemode`: the question with the unverified third-party claims (2.1.323, 2.1.327, an `ask` rule for `REPL`, hooks on `REPL`): read the official pages whole, then test in a throwaway profile.
+4. Not done: a rule for agents about a script's `$` (text, `@cmd_*` handles, `run_command` direct for the exit code), to put in `tool.describe` or `prompt.compose`. Test it first with a fresh subagent.
+5. Ask the user before: any `git push`; closing the friction `2026-11-29-session-bridge-an-addressed-notice-reaches-only-the-model-s` (it is not our entry).
 
 ## Working state
 
-- Branch master, last head seen `5d24293e`, tree clean at last check. No upstream is configured; nothing was pushed.
-- No uncommitted work of this session.
-- Backups of profile files, in the session scratchpad `/tmp/claude-1000/-home-marius-work-claude-claude-plugins/eac98f85-e112-4de3-a572-c77c448636b6/scratchpad/`: `codemode-installed_plugins.before.json`, `stef-installed_plugins.before.json`, `codemode-claude.json.before`, `codemode-settings.json.before`.
-- Peers alive in this repo: `claude-plugins-57` (albert), `claude-plugins-d6` (kat). A peer just committed `fix(codescout-display): draw cards for calls made inside a REPL script` (`92a035e6`): someone else is working with REPL scripts.
+- Branch `main` (`master` was merged into it and deleted), no uncommitted work of this session. `main` tracks `origin/main` and is about 500 commits ahead of it; nothing is pushed.
+- Backups of profile files, in the session scratchpad of `eac98f85` (`/tmp/claude-1000/-home-marius-work-claude-claude-plugins/eac98f85-e112-4de3-a572-c77c448636b6/scratchpad/`; a reboot may clear it): `codemode-installed_plugins.before.json`, `stef-installed_plugins.before.json`, `codemode-claude.json.before`, `codemode-settings.json.before`. In `~/.claude-codemode/` itself: `settings.json.bak-20261129` and `settings.json.bak-20261129-plugindirs`.
+- Peers alive in this repo on 2026-11-30: `claude-plugins-1c` (`87b3af9e`, REPL file calls, auto-update design) and `claude-plugins-0c` (`8c541498`, the scratch pointer).
 - After a `session-bridge` update every session needs `/mcp` reconnect (or a cold restart) before it uses the new `serve`.
+- `CLAUDE_CODE_PLUGIN_DIRS` was tried and removed from `~/.claude-codemode/settings.json`: the engine then writes an untracked `codescout-companion/tsconfig.json` into the repo, and no reload followed an edit. An installed plugin whose marketplace is a folder is read from that folder; `/reload-plugins` re-reads it.
 
 ## Anti-goals
 
 - Do not remove the `statusline` plugin: it is installed in `~/.claude`, `~/.claude-sdd`, `~/.claude-kat`. It is marked superseded in README and marketplace instead.
 - Do not write the raw `cc-socks` protocol into the bridge. `SendMessage(to="uds:<path>")` with the `uds=` of a `list_sessions` row is the way to reach an idle Claude Code session; the skill test pins that `ListAgents` and `cc-socks` stay out of the skill.
 - Do not run `release.sh` while the parity check fails, and do not touch the `sdd` pins of `~/.claude-stef` again (repointed to 3.0.3 on 2026-11-29, backup above).
-- Do not read "code mode" as Code Mode proper (scripts and `REPL`) until the open question is settled: what was observed (`code-status`, `ui.render`, `sec-default`) belongs to the mods API.
+- Keep "code mode" (the profile) apart from Code Mode proper (scripts and `REPL`): `code-status`, `ui.render` and `sec-default` belong to the mods API.
+- Do not commit `codescout-companion/tsconfig.json`: the engine writes it into a plugin folder it loads.
 
 ## Open threads
 
