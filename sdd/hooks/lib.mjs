@@ -84,7 +84,8 @@ export function isCodescoutTool(input, toolNames) {
     toolName === name ||
     toolName.endsWith(`__${name}`) ||
     toolName === `codescout_${name}` ||
-    toolName === `codescout/${name}`,
+    toolName === `codescout/${name}` ||
+    toolName === `codescout-${name}`,
   );
 }
 
