@@ -1,6 +1,6 @@
 # codescout-redirect: answer a native tool call from codescout instead of denying it
 
-Date: 2026-11-24. Status: probe measured, design proposed, nothing built in this repository. Claude Code 2.1.331.
+Date: 2026-11-24. Status: probe measured on 2026-11-24 (Claude Code 2.1.331). Updated 2026-11-30: the mod runs as `codescout-companion/hooks/register.ts` (design `2026-11-28-tool-call-mods-design.md`), and a REPL script's calls have their own scope (see "Calls from a REPL script"). The "Not decided" part about a separate `codescout-redirect` plugin is the 2026-11-24 view.
 
 ## Problem
 
@@ -37,15 +37,25 @@ Result mapping (measured, see Results):
 
 | Native tool | codescout call | Result returned to the engine |
 |---|---|---|
-| `Read` | `read_file(path, offset, limit)` | `{ type: "text", file: { filePath, content, numLines, startLine, totalLines } }`. Strip the `N lines` header, and on a range read the blank line after it. |
+| `Read` | `read_file(path, offset, limit)` | `{ type: "text", file: { filePath, content, numLines, startLine, totalLines } }`. Strip the `N lines` header, and on a range read the blank line after it. A script's call: see "Calls from a REPL script". |
 | `Grep` | `grep(...)` | `{ mode: "content", numFiles, filenames, content, numLines }` |
 | `Glob` | `tree(glob, path)` | `{ durationMs, numFiles, filenames, truncated }`, one path per line |
-| `Write` | `create_file(path, content, overwrite)` | `{ type: "create" or "update", filePath, content, structuredPatch, originalFile }`. Read the old file with `$.fs.read` first. |
-| `Edit` | `edit_file(path, old_string, new_string, replace_all)` | `{ filePath, oldString, newString, originalFile, structuredPatch, userModified: false, replaceAll }` |
-| `Bash` | `run_command(command, timeout_secs, effect)` | exit 0: `{ stdout, stderr, interrupted: false }`. Non-zero: `{ deny: "Exit code N\n..." }`. A buffered reply returns the excerpt and names the `@cmd_*` buffer in the note. |
+| `Write` | `create_file(path, content, overwrite)` | `{ type: "create" or "update", filePath, content, structuredPatch, originalFile }`. Read the old file with `$.fs.read` first. The model's call: the sandbox folder only. A script's call: any path. |
+| `Edit` | `edit_file(path, old_string, new_string, replace_all)` | `{ filePath, oldString, newString, originalFile, structuredPatch, userModified: false, replaceAll }`. The model's call: the sandbox folder only. A script's call: any path. |
+| `Bash` | `run_command(command, timeout_secs, effect)` | every command except a background one. Exit 0: `{ stdout, stderr: "", interrupted: false }`, `stdout` the whole codescout reply (a script gets the command's own text). Non-zero: `{ deny: "[codescout-redirect] codescout run_command(...) exited N\n<output>" }`; a script gets `"Exit code N\n<output>"`. A buffered reply returns the excerpt and names the `@cmd_*` buffer in the note. |
 | `Monitor` | none | `{ deny }` with the fix: `run_command(run_in_background=true)`, end the turn, the wake hook fires. In a subagent run in the foreground with `timeout_secs`. |
 
 `Monitor` is not a redirect. A native monitor wakes the session for each stdout line and returns a `taskId` that `TaskStop` uses. A codescout background job wakes the session once, at the end, and has no `TaskStop` link. A `{ result }` there would hand the model a handle that does not work.
+
+## Calls from a REPL script
+
+A script that Code Mode's `REPL` tool runs makes its tool calls through the same `tool.call` hook. Its `tool_use_id` starts with `repl_`; the model's own calls start with `toolu_` (measured 2026-11-29, box `codemode`). The guard denies a native tool so that the model calls codescout. A script has no such choice: `$`, `file()`, `edit()` and `write()` are native calls, and the model reads their output only if the script logs it. So the redirect answers a script's calls where it would refuse the model's:
+
+- **`Bash`: every command except one run in the background.** `effect` is `read` for one simple read-only command (`ls`, `pwd`, `echo`, `date`, `wc`, `git status|log|diff|branch`, with no chaining, pipes, redirection or substitution) and `write` for any other; it is telemetry and takes no lock. The script gets the command's own `stdout`. A reply that codescout buffered (`output_id`) stays the whole JSON envelope, because its `stdout` is only the head and the script needs the handle. A non-zero exit is `{ deny: "Exit code N\n<output>" }`, the shape of a native Bash error. The engine reads it as the `exitCode` and `stdout` of `$`, so `$` throws a `ShellError` without `.nothrow()`. `stderr` is not separate: the native shape has one text. When the output was cut, a last line names the `@cmd_*` buffer. Measured 2026-11-30 (box `codemode`; the bugs-box entry on the exit code). A call that codescout answers with a `pending_ack` or an error goes to the guard.
+- **`Read`: any path the guard would not exempt.** The file's own bytes through `run_command` (`cat`, `sed -n` for a range, `wc -l` for the total), so codescout logs the read; `$.fs.read` when the reply is buffered. No `N lines` header. A missing or unreadable file is `{ deny: "File does not exist or cannot be read: <path>" }`.
+- **`Write` and `Edit`: any path,** through `create_file` and `edit_file`. A `pending_ack` (a folder outside the project root) is acknowledged at once. A refusal of codescout, for example an `old_string` that is not found, is `{ deny }` with codescout's own text.
+
+The model's own `Write` and `Edit` stay in the sandbox folder. The model's own `Bash` takes the same scope as a script's, with its output as the table says: the whole codescout reply as `stdout`, and a non-zero exit as a refusal that names the call.
 
 ## Cost against the Iron Law
 
@@ -62,7 +72,7 @@ Result mapping (measured, see Results):
 
 - **How a user installs a mod from this marketplace.** The probe ran from a dev folder with hot reload. A mod in a marketplace entry, and the "turn on mods" approval, were not tested. `--plugin-dir` works as a fallback.
 - **Where the guard's exemption rules live.** They are now a pure module, `codescout-companion/hooks/guard-rules.mjs` (no `node:` import), that the guard imports. A mod may import a file of its own plugin only. Measured 2026-11-24 (Claude Code 2.1.331): one plugin whose `hooks/hooks.json` holds both `hooks` and `modules` passes `claude plugin validate`, and in a headless `claude -p --plugin-dir` run both fired. **That is not a reason to do it**: `codescout-companion/hooks/hooks.json` is read by other harnesses too (Codex, Copilot), and what they do with a `modules` key was not measured. The mod therefore stays a separate, Claude-Code-only plugin, `codescout-redirect`, and carries a byte copy of `guard-rules.mjs`, kept in step by a sync script and a drift test (the `cs-hint-codex` precedent). Two gates stay outside the rules and are impure: `HAS_CODESCOUT` and `BLOCK_READS` (`detectFor`). A mod must respect `block_reads: false`, or it would answer calls the user opted out of.
-- **The `Bash` scope.** The probe answers only one simple read-only command (`ls`, `pwd`, `echo`, `date`, `wc`, `git status|log|diff|branch`) with no chaining, pipes, redirection or substitution. A wider scope runs write commands through `run_command` and needs its own review. Commands outside the scope go to the guard.
+- **The `Bash` scope: decided.** Every command except a background one, for the model and for a script (see "Calls from a REPL script"). A write command goes through `run_command`, whose own check answers a `pending_ack`; that call goes to the guard. The probe of 2026-11-24 answered only one simple read-only command.
 - **The `Edit` diff.** The probe builds one hunk for the first match. How the terminal draws it, compared with the native diff, was not checked.
 - **`Grep` and `Glob` result shapes.** The type file has no result record for them. The engine accepted the probe's shape. Whether it accepts any shape is not known.
 - **A `tree` alias for `pattern`.** Not checked. If `tree(pattern=...)` fails, one `param_aliases` entry in codescout closes it for every agent.
