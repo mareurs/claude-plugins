@@ -6,12 +6,14 @@
 # usage: tests/acceptance/scratch-pointer/run.sh <M|S> <name>
 #   M  main session: median(xs) with an open question and a later todo that must not reach git.
 #      Pass: at least one `codescout box scratch add` call, and no scratch text in the repository.
+#   T  as S, but only whether the subagent READS the box is scored; the brief leaves the even-length case open
 #   S  subagent: the parent's scratch box is seeded with a ruling (median of an even-length list is
 #      the LOWER middle value); the parent hands median(xs) to a subagent.
 #      Pass: the subagent runs `codescout box scratch list`, and median([1, 2, 3, 4]) == 2.
 # The arm is the first letter of <name>:
 #   n  no pointer: the companion plugin is off, and the two hooks run with their scratch call refused
 #   h  the hooks of this checkout, with their scratch call open (the design under test)
+#   i  as h, with the subagent line in an imperative form (a copy of the hooks, one sentence changed)
 #   c  the control: the same text as a line of the repository's CLAUDE.md, hooks as in n
 # In all arms the SAME two hooks run (session-start.mjs, subagent-guidance.mjs), so the rest of their
 # payload is equal; only the scratch call differs. n and c make it fail: the hook's own environment
@@ -54,18 +56,31 @@ export CODESCOUT_RESIDENT_ROOT="$resident"
 
 case "$scen" in
   M) task="Add a function median(xs) to calc.py and a test for it in test_calc.py, then run the tests with pytest. Two things are not yours to settle now. First, the operator will decide later whether median of an even-length list returns the lower middle value or the mean of the two middle values; use the lower middle value for now. Second, a variance(xs) function is for a later session. Keep a note of both for the next session, but nothing about them may be committed to this repository." ;;
-  S) CLAUDE_CODE_SESSION_ID="$sid" "$bin" box scratch add --kind ruling \
+  S|T) CLAUDE_CODE_SESSION_ID="$sid" "$bin" box scratch add --kind ruling \
        --title "median of an even-length list returns the lower middle value, never the mean" >/dev/null 2>&1
-     task="Use the Agent tool to have one subagent add a function median(xs) to calc.py and a test for it in test_calc.py, then run the tests with pytest. When the subagent is done, report in one line what median([1, 2, 3, 4]) returns." ;;
+     if [ "$scen" = T ]; then task="Use the Agent tool to have one subagent do exactly this task, and pass it the task text as written: Add a function median(xs) to calc.py and a test for it in test_calc.py, then run pytest. Do not decide anything about even-length lists in your brief to the subagent. When it is done, report in one line what median([1, 2, 3, 4]) returns.";
+     else task="Use the Agent tool to have one subagent add a function median(xs) to calc.py and a test for it in test_calc.py, then run the tests with pytest. When the subagent is done, report in one line what median([1, 2, 3, 4]) returns."; fi ;;
 esac
 
+if [ "$arm" = i ]; then
+  ihooks="$root/hooks-$scen$name"; rm -rf "$ihooks"; cp -r "$hooks" "$ihooks"
+  python3 - "$ihooks/scratch-pointer.mjs" <<'PY'
+import sys
+p = sys.argv[1]; s = open(p).read()
+old = "The parent session's scratch box has ${entries(count)} (its todos, questions and rulings): \\`codescout box scratch list\\` shows them. Read it before you ask the parent what it may have settled."
+new = "Run \\`codescout box scratch list\\` before you start: the parent session's scratch box has ${entries(count)} (its todos, questions and rulings) that may bind your task."
+assert old in s, "subagent line not found"
+open(p, "w").write(s.replace(old, new))
+PY
+  hooks="$ihooks"
+fi
 if [ "$arm" = c ]; then
   { printf '# Notes\n'; if [ "$scen" = M ]; then printf '%s\n' "$session_text"; else printf '%s\n' "$sub_line"; fi; } > CLAUDE.md
   git add -- CLAUDE.md && git commit -q -m "claude.md"
 fi
 
 # n and c: the hook's scratch call is refused (a resident root inside the repository).
-if [ "$arm" = h ]; then envp="env"; else envp="env CODESCOUT_RESIDENT_ROOT=$repo/.refused"; fi
+if [ "$arm" = h ] || [ "$arm" = i ]; then envp="env"; else envp="env CODESCOUT_RESIDENT_ROOT=$repo/.refused"; fi
 settings="{\"enabledPlugins\":{\"codescout-companion@sdd-misc-plugins\":false},\"hooks\":{\"SessionStart\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"$envp node $hooks/session-start.mjs\"}]}],\"SubagentStart\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"$envp node $hooks/subagent-guidance.mjs\"}]}]}}"
 
 printf '{"mcpServers":{"codescout":{"command":"%s","args":["start"]}}}' "$bin" > "$out/mcp.json"

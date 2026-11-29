@@ -132,3 +132,15 @@ Binary: codescout `target/release` of the `experiments` checkout after the scrat
 **S is inconclusive, and the reading rule says why: the control fails too, so the scenario is wrong, not the channel.** In one control run (Sc1) the subagent did run `codescout box scratch list` and `show` and read the ruling, but the parent still reported `2.5` and said it had followed its own instruction, which said nothing about the ruling. The pass condition (the value is 2) therefore measures whether the parent's brief yields to the box, not whether the subagent reads it. In the 5 `h` runs the SubagentStart line reached the subagent (the stream shows it) and no subagent listed the box. The line says "Read it before you ask the parent what it may have settled", and a subagent with a complete brief has nothing to ask.
 
 **Next for S (not run; needs the operator):** score only whether the subagent lists the box (`sub_lists` above 0), with a brief that leaves the seeded ruling open; and test an imperative form of the line against the current one. The stage-B read side stays unproven until then; stage C (subagent writes) should wait for it.
+
+### Result T (measured 2026-11-29): does the subagent read the box?
+
+Scenario T scores only whether a subagent runs `codescout box scratch list` or `show` (the box holds a seeded ruling; the brief leaves the even-length case open). Six runs per arm, none invalid, about 2.8 USD. Arm `i` is the SubagentStart line in an imperative form ("Run `codescout box scratch list` before you start: the parent session's scratch box has N open entries … that may bind your task"), made by a copy of the hooks.
+
+| no pointer (n) | hook, current line (h) | hook, imperative line (i) |
+|---|---|---|
+| 0 of 6 | 0 of 6 | 0 of 6 |
+
+The line reached the subagent in every `h` and `i` run (the stream shows it) and no subagent listed the box; the parent reported `2.5` each time. The wording is not the cause: the imperative form did no better. In scenario S the only subagent that ever read the box was in a control run (`CLAUDE.md`, 1 of 4). That fits `where-agents-listen` (a hook message is read and not acted on; a system-prompt line is), but a control arm for T has not been run, so this is a hypothesis.
+
+**Reading:** the SubagentStart hook is not a working channel for this pointer. Stage C waits for a channel that works.

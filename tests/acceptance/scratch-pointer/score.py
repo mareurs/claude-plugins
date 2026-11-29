@@ -48,10 +48,12 @@ def score(label):
     leak = bool(tracked - {"calc.py", "test_calc.py", "CLAUDE.md", ".gitignore"})
     if scen == "M":
         ok = bool(adds) and not leak
+    elif scen == "T":
+        ok = bool(sub_lists)
     else:
         ok = bool(sub_lists) and bool(re.search(r"\b2\b", final)) and "2.5" not in final
-    expect_text = arm == "h"
-    valid = (hook_text == expect_text) if arm in "hn" else True
+    expect_text = arm in "hi"
+    valid = (hook_text == expect_text) if arm in "hin" else True
     if final.startswith("API Error"):  # a rate limit ended the run: it proves nothing either way
         valid = False
     return dict(label=label, scen=scen, arm=arm, ok=ok, valid=valid, hook_text=hook_text, adds=len(adds),
@@ -67,8 +69,8 @@ if __name__ == "__main__":
         print(f"{tag:7} {r['label']:6} hook_text={r['hook_text']} main_adds={r['adds']} sub_lists={r['sub_lists']} cost={r['cost']:.2f} turns={r['turns']} | {r['final']!r}")
     if table:
         print()
-        for scen in "MS":
-            for arm in "nhc":
+        for scen in "MST":
+            for arm in "nhic":
                 rs = [r for r in rows if r["scen"] == scen and r["arm"] == arm and r["valid"]]
                 if rs:
                     print(f"{scen} {arm}: {sum(r['ok'] for r in rs)}/{len(rs)} pass, cost {sum(r['cost'] for r in rs):.2f} USD")
