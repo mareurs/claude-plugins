@@ -11,7 +11,7 @@ const BUDDY = '{"buddies":"yeti","cs":"cs: reconnaissance","skills":"skills: plu
 
 // Draws the status line over a session whose engine answers as set below, and returns what the mod
 // handed to the engine as the text of the line, and the commands it ran.
-async function draw($: any, on: any, opts: { buddy?: string; maxRows?: number; columns?: number; status?: string } = {}) {
+async function draw($: any, on: any, opts: { buddy?: string; maxRows?: number; columns?: number; status?: string; working?: boolean } = {}) {
   const store: Record<string, any> = {}
   const ran: string[][] = []
   on('state.get', (_: any, e: any) => ({ value: store[JSON.stringify(e)] ?? { value: null, version: 0 } }))
@@ -25,8 +25,8 @@ async function draw($: any, on: any, opts: { buddy?: string; maxRows?: number; c
   on('session.info', () => ({ value: { transcriptPath: '/home/u/.claude-work/projects/p/abc-123.jsonl' } }))
   on('session.usage', () => ({
     value: {
-      startedAt: 0,
-      context: { window: 200000, percent: 34 },
+      startedAt: Date.now() - 8_040_000,
+      context: { window: 200000, tokens: 68000, percent: 34 },
       rateLimits: [{ kind: 'five_hour', percentUsed: 12, resetsAt: new Date(Date.now() + 7800000).toISOString() }],
       cost: { usd: 0.42 },
     },
@@ -54,7 +54,7 @@ async function draw($: any, on: any, opts: { buddy?: string; maxRows?: number; c
   await $.session.start({ cwd: '/work/repo', surface: 'terminal', isInteractive: true })
   const ui = await $.ui.mount({
     ...STATUS,
-    props: { ...STATUS.props, maxRows: opts.maxRows ?? 5, columns: opts.columns ?? 140 },
+    props: { ...STATUS.props, maxRows: opts.maxRows ?? 5, columns: opts.columns ?? 140, isWorking: opts.working ?? false },
   })
   await ui.find({ type: 'Text' })
   await ui.unmount()
@@ -70,13 +70,23 @@ test('row one: model, five-cell gauges, the profile, the cost last, no branch', 
   expect(row).toContain(' Sonnet 5.5 ')
   expect(row).not.toContain('claude-sonnet')
   expect(row).not.toContain('⎇')
-  expect(row).toContain('ctx ▰▰▱▱▱ 34%')
+  expect(row).toContain('ctx ▰▰▱▱▱ 34% 68k/200k')
+  expect(row).toContain('⏱ 2h14')
+  expect(row.indexOf('⏱')).toBeLessThan(row.indexOf('work'))
+  expect(row).not.toContain('●')
   expect(row).toContain('5h ▰▱▱▱▱ 12% ↻2h10')
   expect(row.indexOf('work')).toBeGreaterThan(row.indexOf('5h'))
   expect(row.trimEnd().endsWith('$0.42')).toBe(true)
   // the profile folder is read from <cfg>/projects/<project>/<session>.jsonl
   expect(ran.map(a => a[0])).toEqual(['git', 'sh'])
   expect(ran[1]?.at(-4)).toBe('/home/u/.claude-work')
+})
+
+test('a yellow dot leads the first row while a turn runs', async ($, on) => {
+  const row = plain((await draw($, on, { working: true })).seen.split('\n')[0] ?? '')
+
+  expect(row.startsWith(' ● ')).toBe(true)
+  expect(row).toContain('Sonnet 5.5')
 })
 
 test('a detached HEAD reads detached, not HEAD', async ($, on) => {
@@ -114,10 +124,11 @@ test('no more rows when the engine leaves one row', async ($, on) => {
   expect((await draw($, on, { maxRows: 1 })).seen.split('\n')).toHaveLength(1)
 })
 
-test('a narrow row drops the 7d and 5h resets and the profile first, never the model', async ($, on) => {
+test('a narrow row drops 7d, the time, the 5h reset and the profile first, never the model', async ($, on) => {
   const row = plain((await draw($, on, { columns: 40 })).seen.split('\n')[0] ?? '')
 
   expect(row).toContain('Sonnet 5.5')
   expect(row).not.toContain('work')
   expect(row).not.toContain('↻')
+  expect(row).not.toContain('⏱')
 })

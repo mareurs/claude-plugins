@@ -5,7 +5,7 @@ A Claude Code mod that draws the status line in code mode, where a `statusLine` 
 The mod draws one row of figures, then one row for each thing the `buddy` plugin knows of the session, with the branch at the end of the `cs:` row. A row buddy has nothing for is left out, and so is any row past what the engine allows:
 
 ```
- sonnet │ ctx ▰▰▱▱▱ 34% │ 5h ▰▱▱▱▱ 12% ↻2h10 │ 7d ▰▰▱▱▱ 25% │ codemode │ $0.42
+ ● Sonnet 5.5 │ ctx ▰▰▱▱▱ 34% 68k/200k │ 5h ▰▱▱▱▱ 12% ↻2h10 │ 7d ▰▰▱▱▱ 25% │ ⏱ 2h14 │ codemode │ $0.42
  buddies: yeti
  cs: reconnaissance [recon] ⎇ master ✱1 ↑1
  skills: plugin-authoring
@@ -15,11 +15,14 @@ The mod draws one row of figures, then one row for each thing the `buddy` plugin
 |---|---|
 | Model badge, first on the row | `$.session.model()`, as a name: `claude-sonnet-5-5` is `Sonnet 5.5`, `claude-3-5-sonnet-20241022` is `Sonnet 3.5`, a `[1m]` suffix is `(1M)`. A name it does not know is shown as it came. Never dropped on a narrow row. |
 | Branch (`detached` on a detached HEAD), `✱` changed paths, `↑` ahead, `↓` behind, at the end of the `cs:` row beside the recon badge (a row of its own when buddy has nothing else) | `git status -b --porcelain` in the session folder |
-| `ctx`, `5h`, `7d` (five cells each), cost last | `$.session.usage()`: the figures of the engine's status line. A figure the engine does not have is left out. |
+| `ctx` (with the tokens used and the window, `68k/200k`), `5h` (with its reset), `7d`, five cells each | `$.session.usage()`: the figures of the engine's status line. A figure the engine does not have is left out. |
+| `⏱ 2h14`, the time the session has run | `startedAt` of `$.session.usage()` |
+| `●` before the model, while a turn runs | `isWorking` of the status line |
+| Cost, last on the row | `cost` of `$.session.usage()`; `~` when a model has no known price |
 | Profile badge | The folder name of the profile (`.claude` is `claude`, `.claude-codemode` is `codemode`), read from the path of the session transcript |
 | `buddies:`, `cs:` (the recon badge ends it), `skills:` | buddy's own code (`scripts/statusline.py` helpers), given the session id and folder |
 
-Gauges are green below 60%, yellow from 60% and red from 85%. On a narrow row `7d` goes first, then the `5h` reset, the profile and `ctx`.
+Gauges are green below 60%, yellow from 60% and red from 85%. On a narrow row `7d` goes first, then the time, the `5h` reset, the profile and `ctx`.
 
 The figures are read once per turn (`session.start`, `turn.complete`), never while drawing.
 

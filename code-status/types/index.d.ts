@@ -9,6 +9,11 @@ export type Snap = {
   behind: number
   dirty: number
   ctx?: number
+  // Input tokens of the last response, the model's context window, and when the session began
+  // (`$.clock.now()` milliseconds).
+  tokens?: number
+  window?: number
+  startedAt?: number
   limits: Limit[]
   usd?: number
   isEstimate: boolean

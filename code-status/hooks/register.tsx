@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
 import type { Buddy, Limit, Snap } from '../types'
+import { fmtDuration, fmtTokens } from './format'
 import { prettyModel } from './model'
 
 const snapAtom = atom({ plugin: 'code-status', key: 'snap' } as const, null)
@@ -109,8 +110,11 @@ async function gather($: any): Promise<Snap> {
     snap.model = prettyModel(String(await $.session.model())) || undefined
   } catch {}
   try {
-    const { context, rateLimits, cost } = await $.session.usage()
+    const { context, rateLimits, cost, startedAt } = await $.session.usage()
     snap.ctx = context.percent
+    snap.tokens = context.tokens
+    snap.window = context.window
+    snap.startedAt = startedAt
     snap.limits = rateLimits.map((w: any): Limit => ({ kind: w.kind, pct: w.percentUsed, resetsAt: w.resetsAt }))
     if (cost) {
       snap.usd = cost.usd
@@ -175,14 +179,18 @@ function branchLabel(s: Snap): string {
   return `${BOLD}${color(CYAN, `⎇ ${s.branch}`)}${marks ? color(s.dirty ? YELLOW : GREEN, marks) : ''}`
 }
 
-// The first row: model, the gauges, the profile, the cost last.
+// The first row: model, the gauges, the time the session has run, the profile, the cost last.
 function segments(s: Snap, now: number): Seg[] {
   const out: Seg[] = []
   if (s.model) out.push({ key: 'model', text: `${BADGE} ${s.model} ${RESET}` })
-  if (s.ctx !== undefined) out.push(gauge('ctx', 'ctx', s.ctx))
+  if (s.ctx !== undefined) {
+    const used = s.tokens !== undefined && s.window ? `${fmtTokens(s.tokens)}/${fmtTokens(s.window)}` : ''
+    out.push(gauge('ctx', 'ctx', s.ctx, used))
+  }
   for (const w of s.limits) {
     out.push(gauge(w.kind, LABEL[w.kind] ?? w.kind, w.pct, w.kind === 'five_hour' ? `↻${until(w.resetsAt, now)}` : ''))
   }
+  if (s.startedAt !== undefined) out.push({ key: 'time', text: `${DIM}⏱ ${fmtDuration(now - s.startedAt)}${RESET}` })
   if (s.profile) out.push({ key: 'profile', text: `${BADGE} ${s.profile} ${RESET}` })
   if (s.usd !== undefined) out.push({ key: 'cost', text: color(ORANGE, `$${s.usd.toFixed(2)}${s.isEstimate ? '~' : ''}`) })
   return out
@@ -206,17 +214,19 @@ function buddyRows(b: Buddy, branch: string): string[] {
 }
 
 // Least important segments go first when the row is narrow. The model badge is never dropped.
-const DROP = ['seven_day', 'spend_limit', 'five_hour', 'profile', 'ctx']
+const DROP = ['seven_day', 'spend_limit', 'time', 'five_hour', 'profile', 'ctx']
 const SEP = `${DIM} │ ${RESET}`
 
-function compose(s: Snap, now: number, cols: number, maxRows: number): string {
+// While a turn runs a yellow dot leads the first row.
+function compose(s: Snap, now: number, cols: number, maxRows: number, isWorking = false): string {
   let segs = segments(s, now)
-  const width = () => segs.reduce((n, x) => n + visible(x.text), 0) + 3 * Math.max(0, segs.length - 1)
+  const lead = isWorking ? `${color(YELLOW, '●')} ` : ''
+  const width = () => segs.reduce((n, x) => n + visible(x.text), 0) + 3 * Math.max(0, segs.length - 1) + visible(lead)
   for (const key of DROP) {
     if (width() <= cols - 2) break
     segs = segs.filter(x => x.key !== key)
   }
-  const rows = [` ${segs.map(x => x.text).join(SEP)}`]
+  const rows = [` ${lead}${segs.map(x => x.text).join(SEP)}`]
   for (const row of buddyRows(s.buddy, branchLabel(s)).slice(0, Math.max(0, maxRows - 1))) rows.push(` ${row}`)
   return rows.join('\n')
 }
@@ -240,7 +250,7 @@ export const register: Register = on => {
     try {
       const snap = await read($, snapAtom)
       if (!snap || e.props.isManaged || e.props.maxRows < 1) return next(e)
-      const text = compose(snap, await $.clock.now(), e.props.columns, e.props.maxRows)
+      const text = compose(snap, await $.clock.now(), e.props.columns, e.props.maxRows, e.props.isWorking)
       return next({ ...e, props: { ...e.props, text } })
     } catch {
       return next(e)
