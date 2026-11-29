@@ -176,6 +176,22 @@ test('Grep: any non-exempt path is answered, native names mapped; a config dir g
   expect(b.deny).toBe(FALLTHROUGH)
 })
 
+test('Grep files_with_matches: filenames and numFiles come from the codescout file list', async ($, on) => {
+  setup(on)
+  on('mcp.call', () =>
+    ok('4 matches in 3 files\nHidden paths at the search root were not searched: .buddy/.\n      2  hooks/core/pre-tool.mjs\n      1  hooks/core/pre-tool.test.mjs\n      1  hooks/register.ts\n'),
+  )
+
+  const r: any = await $.tool.call({ tool: 'Grep', pattern: 'x', path: '/anywhere/src', output_mode: 'files_with_matches' } as any)
+  const c: any = await $.tool.call({ tool: 'Grep', pattern: 'x', path: '/anywhere/src' } as any)
+
+  expect(r.result.filenames).toEqual(['hooks/core/pre-tool.mjs', 'hooks/core/pre-tool.test.mjs', 'hooks/register.ts'])
+  expect(r.result.numFiles).toBe(3)
+  expect(r.result.mode).toBe('files_with_matches')
+  expect(r.result.content).toContain('4 matches in 3 files')
+  expect(c.result.filenames).toEqual([]) // content mode: no list
+})
+
 test('Grep with no path is answered', async ($, on) => {
   setup(on)
   on('mcp.call', () => ok('1 match'))

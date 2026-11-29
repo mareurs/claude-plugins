@@ -491,11 +491,14 @@ export const register: Register = on => {
         return next(e)
       }
       const text = textOf(res)
+      // files mode lists `<count>  <path>` per file; the native result carries them as `filenames`
+      const listed = a.output_mode === 'files_with_matches'
+      const filenames = listed ? text.split('\n').flatMap(l => l.match(/^\s*\d+\s{2}(\S.*)$/)?.[1] ?? []) : []
       return {
         result: {
-          mode: 'content',
-          numFiles: 0,
-          filenames: [],
+          mode: listed ? 'files_with_matches' : 'content',
+          numFiles: filenames.length,
+          filenames,
           content: text,
           numLines: text.split('\n').length,
         },
