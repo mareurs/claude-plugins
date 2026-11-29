@@ -147,7 +147,7 @@ In a git worktree of eduplanner-ui (outside the system temp directory), after th
 ## Open questions for the operator
 
 1. **A stale tracker that an owning skill migrates** (`reconnaissance-patterns`, `codescout-usage-frictions` in eduplanner-ui). **Decided 2026-11-29: archive.** D3 treats an owned tracker like any other. Its open entries go through the same gate, and the owner's box is made at the skill's first write. The owner's migration part runs only for an owned tracker that is still live after the sweep (in eduplanner-ui, `tracker-hygiene-log.md`, touched 2026-11-05).
-2. **The eduplanner-ui trial and the derived index.** `box new runtime` and the catalog repair need the line `/.codescout/derived.db*` in `.gitignore`, which is dirty in Mirela's checkout, and `.gitignore:73` ignores all of `.codescout/`, so a worktree starts with no memories. May the trial commit that line in its worktree branch? (Pending.)
+2. **The eduplanner-ui trial and the derived index.** `box new runtime` and the catalog repair need the line `/.codescout/derived.db*` in `.gitignore`, which is dirty in Mirela's checkout, and `.gitignore:73` ignores all of `.codescout/`, so a worktree starts with no memories. May the trial commit that line in its worktree branch? **Decided 2026-11-29: yes**, in the worktree branch of the trial only.
 
 ## Calls made by the author (check these)
 
