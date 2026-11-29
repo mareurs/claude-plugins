@@ -554,7 +554,7 @@ async function readBreaker(sessionId, io) {
 /**
  * The PreToolUse routing guard: deny a native Bash, Grep, Glob, Read, Edit or Write call that a codescout
  * tool answers better, or say why the guard stands down. Pure over `io`: no process, file or clock of
- * its own. `facts` is `{ HAS_CODESCOUT, BLOCK_READS }` of detectFacts, or a function returning it
+ * its own. `facts` is `{ HAS_CODESCOUT, BLOCK_READS, TOOLS_LISTED? }` of detectFacts (the mod adds `TOOLS_LISTED: 'true'`), or a function returning it
  * (detection reads config files; it runs only when no Bash guard has already refused).
  * @param {object} input the hook payload
  * @param {object} io the Io port (core/io.mjs)
@@ -645,7 +645,10 @@ export async function preToolGuard(input, io, facts) {
     const firstForStrike = await claimWindow(await marker(`${toolName}\t${cwd}`), io);
     const strikes = firstForStrike ? await bumpBreaker(sessionId, probes, io) : await readBreaker(sessionId, io);
 
-    if (strikes > BREAKER_THRESHOLD) {
+    // The host lists codescout's tools (the Claude Code mod reads its tool list): the server is up, so
+    // no count of unanswered redirects can mean a dead server, and the guard never stands down.
+    const listed = d.TOOLS_LISTED === 'true';
+    if (!listed && strikes > BREAKER_THRESHOLD) {
       // Stand down: let the call through normal permissions (this is advisory
       // context, NOT an auto-approval — the user's own Bash/Edit prompt still
       // applies) and say why, so neither the model nor the user has to guess.
@@ -664,7 +667,7 @@ export async function preToolGuard(input, io, facts) {
     }
 
     let full = reason + ESCAPE_FOOTER;
-    if (strikes === BREAKER_THRESHOLD) {
+    if (!listed && strikes === BREAKER_THRESHOLD) {
       full +=
         `\n\n[!] ${strikes} redirects in a row and none of the tools they name has ` +
         `answered. If they are unavailable, this guard stands down on the next call ` +

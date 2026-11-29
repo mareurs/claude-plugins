@@ -243,3 +243,28 @@ test('three parallel denials over modIo with slow fs calls: exactly one full rea
   const got = await Promise.all([1, 2, 3].map(() => preToolGuard(rd(`${root}/p`), io, facts)));
   assert.equal(got.filter((g) => !/^BLOCKED \(see previous message\)/.test(g.deny)).length, 1);
 });
+
+test('the stand-down never opens while the host lists codescout tools: five strikes, then a Write is still denied', async () => {
+  const root = mkRoot();
+  buildWorld(root, PROJ);
+  const io = worldIo(root, { CS_COMPANION_HOST_ARMED: '1' });
+  const facts = { HAS_CODESCOUT: 'true', BLOCK_READS: 'true', TOOLS_LISTED: 'true' };
+  for (let n = 1; n <= 5; n++) {
+    const input = rd(`${root}/t${n}`, { session_id: 's-listed' });
+    assert.ok((await preToolGuard(input, io, facts)).deny, `strike ${n} denies`);
+  }
+  const w = { cwd: `${root}/t6`, tool_name: 'Write', tool_input: { file_path: `${root}/t6/x.txt`, content: 'x' }, session_id: 's-listed' };
+  const got = await preToolGuard(w, io, facts);
+  assert.ok(got.deny, 'a Write stays denied');
+  assert.doesNotMatch(got.deny, /stands down on the next call/);
+});
+
+test('without the host list the stand-down still opens (a host that cannot list tools)', async () => {
+  const root = mkRoot();
+  buildWorld(root, PROJ);
+  const io = worldIo(root, { CS_COMPANION_HOST_ARMED: '1' });
+  const facts = { HAS_CODESCOUT: 'true', BLOCK_READS: 'true' };
+  let got;
+  for (let n = 1; n <= 4; n++) got = await preToolGuard(rd(`${root}/u${n}`, { session_id: 's-unlisted' }), io, facts);
+  assert.match(got.context ?? '', /stood its guard down/);
+});

@@ -668,7 +668,10 @@ export const register: Register = on => {
         // `$` reads that shape; the model's own call keeps the redirect's prefix and the call it ran.
         return {
           deny: nested
-            ? `Exit code ${out.exit_code}\n${stdout}${stderr}`
+            ? `Exit code ${out.exit_code}\n${stdout}${stderr}` +
+              (out.output_id
+                ? `\n[output cut: the full text is buffered as ${out.output_id}; query it with tools.mcp__codescout__run_command({command: 'grep PAT ${out.output_id}'})]`
+                : '')
             : `[codescout-redirect] codescout ${call} exited ${out.exit_code}\n${stdout}${stderr}`,
         }
       }

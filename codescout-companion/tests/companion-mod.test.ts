@@ -313,6 +313,18 @@ test('Bash: a REPL script call that exits non-zero is denied in the native shape
   expect(model.deny).toContain('exited 2')
 })
 
+// A failed command with a long output: codescout sends an excerpt and a buffer id. The script gets the id too,
+// or it could not ask for the rest.
+test('Bash: a REPL script call that exits non-zero with a buffered output is told the handle', async ($, on) => {
+  setup(on)
+  on('mcp.call', () => ok(JSON.stringify({ exit_code: 3, output_id: '@cmd_abc', stdout: 'head of it', stderr: '' })))
+
+  const nested: any = await $.tool.call({ tool: 'Bash', command: 'make test', tool_use_id: 'repl_1' } as any)
+
+  expect(nested.deny.startsWith('Exit code 3\nhead of it')).toBe(true)
+  expect(nested.deny).toContain("tools.mcp__codescout__run_command({command: 'grep PAT @cmd_abc'})")
+})
+
 test('Bash: a buffered reply is shown as codescout sent it, and the note names the buffer', async ($, on) => {
   const reply = JSON.stringify({ exit_code: 0, output_id: '@cmd_abc', stdout: 'head of it', stderr: '' })
   setup(on)
@@ -893,14 +905,14 @@ test('post group: a codescout answer clears the breaker the pre-tool group wrote
   const read: any = await $.tool.call({ tool: 'Read', file_path: `${W}/solo/src/a.rs` })
   expect(grep.deny).toBeDefined()
   expect(glob.deny).toBeDefined()
-  expect(read.deny).toContain('3 redirects in a row')
+  expect(read.deny).toBeDefined()
+  expect(read.deny).not.toContain('redirects in a row') // the mod lists the tools, so the guard never announces a stand-down
 
   const answered: any = await $.tool.call({ tool: 'mcp__codescout__read_file', path: 'src/a.rs' } as any)
   expect(answered.deny).toBeUndefined()
 
   const bash: any = await $.tool.call({ tool: 'Bash', command: 'cat src/a.rs' } as any)
   expect(bash.deny).toBeDefined()
-  expect(bash.deny).not.toContain('redirects in a row')
   expect(Object.keys(w.files).filter(k => k.startsWith(`${DATA}/tmp`))).toEqual([])
   expect(w.runs.filter(a => a[0] === 'rm')).toEqual([])
   expect(w.calls.length).toBe(1)
@@ -1004,10 +1016,10 @@ test('two groups: the inner group (edit, the constitution rule) refuses an Edit 
   expect(w.runs.some(a => a[0] === CS_BIN)).toBe(true)
 })
 
-test('two groups: with no deny, both contexts reach the result (the outer collects the inner)', async ($, on) => {
+test('two groups: after three strikes the pre-tool guard still refuses a native source Edit, with no stand-down', async ($, on) => {
   const w = world(on, { env: ENV, files: { [`${W}/solo/.git/HEAD`]: 'ref' }, run: DIRTY })
   // the breaker past its threshold: three refused native calls of three tools count three strikes, and
-  // the pre-tool guard stands down for the Edit (the fourth) with a context
+  // the pre-tool guard still does not stand down for the Edit (the fourth): the mod lists codescout's tools
   for (const c of [
     { tool: 'Grep', pattern: 'x', path: `${W}/solo/src` },
     { tool: 'Glob', pattern: '**/*.rs', path: `${W}/solo` },
@@ -1016,12 +1028,9 @@ test('two groups: with no deny, both contexts reach the result (the outer collec
 
   const r: any = await $.tool.call({ tool: 'Edit', file_path: `${W}/solo/src/a.ts`, old_string: 'a', new_string: 'b' })
 
-  expect(r.deny).toBeUndefined()
-  expect(r.result).toEqual({ ok: true })
-  expect(r.context.length).toBe(2)
-  expect(r.context.join('\n')).toContain('stood its guard down')
-  expect(r.context.join('\n')).toContain('has uncommitted changes')
-  expect(w.calls.length).toBe(1)
+  expect(r.deny).toContain('edit_code')
+  expect(r.deny).not.toContain('stood its guard down')
+  expect(w.calls.length).toBe(0)
 })
 
 // ---- fail open ---------------------------------------------------------------------------------------
