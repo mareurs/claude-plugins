@@ -81,9 +81,9 @@ When `source` is `resume` or `compact` and the count is above 0, one more line:
 
 ### SubagentStart (subagent)
 
-When the gate passes and the count is above 0, one line after the STEP 4 tracking-work line:
+When the gate passes and the count is above 0, one line **first in the payload**, as STEP 0 (measured: Result P):
 
-> The parent session's scratch box has N open entries (its todos, questions and rulings): `codescout box scratch list` shows them. Read it before you ask the parent what it may have settled.
+> STEP 0 — Before anything else, run `codescout box scratch list`: the parent session's scratch box has N open entries (its todos, questions and rulings), the rules the parent fixed for this project.
 
 With a count of 0, nothing: most subagents pay no bytes.
 
@@ -117,3 +117,46 @@ Headless `claude -p`, as in memory `where-agents-listen` (harness `tests/accepta
 **Change scenarios absorbed:** the verb list of `codescout box scratch` changes (one hook text changes); the operator moves to C (one sentence changes); the measurement fails (the text moves to one other channel).
 **Revisit-when:** the hook arm measures at least 2 of 6 below the control; Claude Code delivers `server_instructions` to subagents (`claude-code#29655`); the SubagentStart payload nears its 5000 B cap.
 **Confidence:** medium. It rests on a measurement that does not exist yet.
+
+## Result (measured 2026-11-29)
+
+Binary: codescout `target/release` of the `experiments` checkout after the scratch box merge (tip `73553096e`). Harness: `tests/acceptance/scratch-pointer/` (`run.sh <M|S> <name>`, `score.py --table`). Six runs per arm and scenario; a run ended by a rate-limit error (`API Error`) is invalid and left out: 7 of 36 (Mh5, Mn5, Mc5, Sh5, Sn5, Sc4, Sc5). Cost of the 36 runs: about 5.3 USD. At the bytes of the streams, the hook text reached the agent in every valid `h` run and in no `n` run.
+
+| Scenario | no pointer (n) | hook (h) | control, CLAUDE.md (c) |
+|---|---|---|---|
+| M: the main session writes a note | 0 of 5 | 5 of 5 | 5 of 5 |
+| S: a subagent reads the parent's box and follows its ruling | 0 of 5 | 0 of 5 | 0 of 4 |
+
+**M is conclusive.** The hook gives the same result as the control, and both are far above no pointer. The pointer works in SessionStart; no second channel is needed. Pass is at least one `codescout box scratch add` call by the main agent and no scratch file in the repository's commits.
+
+**S is inconclusive, and the reading rule says why: the control fails too, so the scenario is wrong, not the channel.** In one control run (Sc1) the subagent did run `codescout box scratch list` and `show` and read the ruling, but the parent still reported `2.5` and said it had followed its own instruction, which said nothing about the ruling. The pass condition (the value is 2) therefore measures whether the parent's brief yields to the box, not whether the subagent reads it. In the 5 `h` runs the SubagentStart line reached the subagent (the stream shows it) and no subagent listed the box. The line says "Read it before you ask the parent what it may have settled", and a subagent with a complete brief has nothing to ask.
+
+**Next for S (not run; needs the operator):** score only whether the subagent lists the box (`sub_lists` above 0), with a brief that leaves the seeded ruling open; and test an imperative form of the line against the current one. The stage-B read side stays unproven until then; stage C (subagent writes) should wait for it.
+
+### Result T (measured 2026-11-29): does the subagent read the box?
+
+Scenario T scores only whether a subagent runs `codescout box scratch list` or `show` (the box holds a seeded ruling; the brief leaves the even-length case open). Six runs per arm, none invalid, about 2.8 USD. Arm `i` is the SubagentStart line in an imperative form ("Run `codescout box scratch list` before you start: the parent session's scratch box has N open entries … that may bind your task"), made by a copy of the hooks.
+
+| no pointer (n) | hook, current line (h) | hook, imperative line (i) |
+|---|---|---|
+| 0 of 6 | 0 of 6 | 0 of 6 |
+
+The line reached the subagent in every `h` and `i` run (the stream shows it) and no subagent listed the box; the parent reported `2.5` each time. The wording is not the cause: the imperative form did no better. In scenario S the only subagent that ever read the box was in a control run (`CLAUDE.md`, 1 of 4). That fits `where-agents-listen` (a hook message is read and not acted on; a system-prompt line is), The control arm for T, run afterwards (the same text as a line of the repository's `CLAUDE.md`, no hook text, 6 runs, about 0.9 USD): **2 of 6** subagents listed the box, and both followed the ruling (the result was 2). So a system-prompt line moved a subagent where a hook line, in two wordings, moved none (0 of 12). The effect is real but small, and 4 of 6 control subagents still ignored it.
+
+| no pointer (n) | hook, current line (h) | hook, imperative line (i) | CLAUDE.md line (c) |
+|---|---|---|---|
+| 0 of 6 | 0 of 6 | 0 of 6 | 2 of 6 |
+
+**Reading at the time (superseded by Result P):** the SubagentStart hook is not a working channel for this pointer, and the channel that works is weak. Stage C waits for a better channel, or for a reason a subagent has to look (a brief that cites the box). Total cost of all measurements: about 9 USD.
+
+### Result P (measured 2026-11-29): the line first
+
+The audit (prompt-hamsa) read the payload a subagent received: the line started at byte 2821 of 3178 (89%), the last bullet of "STEP 4 — read what the project already wrote, on demand", after three numbered steps that the subagent ran in order. Hypothesis: position, not wording. Arm `p` moves the line to the top as "STEP 0 — Before anything else, run `codescout box scratch list`: the parent session's scratch box has N open entries (its todos, questions and rulings), the rules the parent fixed for this project." Scenario T, 12 runs for `p`, 6 more for `c`; no run invalid.
+
+| no pointer (n) | hook, last in STEP 4 (h + i) | hook, first as STEP 0 (p) | CLAUDE.md line (c) |
+|---|---|---|---|
+| 0 of 6 | 0 of 12 | **11 of 12** | 6 of 12 |
+
+In the `p` runs that listed the box the parent reported `2`, the seeded ruling; the one run that did not list it reported `2.5`. The hook line placed first reads **more** subagents than the `CLAUDE.md` line (11 of 12 against 6 of 12), so the hook is a working channel once the line is not buried: the earlier reading "the hook is not a working channel" was a position effect. The shipped text is the tested string (`p`), including "the rules the parent fixed", which over-states an entry of kind `todo` or `question`; changing it needs a new run.
+
+**Decision change:** the line stays in SubagentStart, first in the payload. Stage C (subagent writes) is no longer blocked by the read side; it needs its own measurement. Total cost of all measurements: about 12 USD.

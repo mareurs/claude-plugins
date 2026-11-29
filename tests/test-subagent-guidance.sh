@@ -172,11 +172,11 @@ ctx_of() { printf '%s' "$1" | jq -r '.hookSpecificOutput.additionalContext' 2>/d
 
 printf '%s' '{"shown":true,"key":"scratch","entries":[{},{},{}]}' > "$SF/answer.json"; rm -f "$SF/env.log"
 OUTS=$(HOOK_PATH="$SCR_PATH" run_hook "$T/scrproj" "general-purpose")
-CTX=$(ctx_of "$OUTS"); BEFORE_TRACK=${CTX%%Tracking work*}; BEFORE_LINE=${CTX%%parent session\'s scratch box*}; BEFORE_VERIFY=${CTX%%Verify at the bytes*}
-if assert_context_contains "$OUTS" "The parent session's scratch box has 3 open entries" \
-  && [ ${#BEFORE_TRACK} -lt ${#BEFORE_LINE} ] && [ ${#BEFORE_LINE} -lt ${#BEFORE_VERIFY} ]; then
-  pass "scratch: 3 open entries give the line, after Tracking work and before Verify at the bytes"
-else fail "scratch: 3 open entries give the line in STEP 4" "$OUTS"; fi
+CTX=$(ctx_of "$OUTS"); BEFORE_LINE=${CTX%%parent session\'s scratch box*}; BEFORE_STEP1=${CTX%%STEP 1*}
+if assert_context_contains "$OUTS" "STEP 0 — Before anything else, run \`codescout box scratch list\`: the parent session's scratch box has 3 open entries" \
+  && [ ${#BEFORE_LINE} -lt ${#BEFORE_STEP1} ]; then
+  pass "scratch: 3 open entries give the line first, as STEP 0, before STEP 1 (measured 2026-11-29: 11 of 12 subagents read the box; last in STEP 4, 0 of 17)"
+else fail "scratch: 3 open entries give the line as STEP 0" "$OUTS"; fi
 if [ "$(cat "$SF/env.log" 2>/dev/null)" = "s1|" ]; then
   pass "scratch: the child gets the hook's session id as CLAUDE_CODE_SESSION_ID only"
 else fail "scratch: the child gets the hook's session id" "env.log: $(cat "$SF/env.log" 2>/dev/null)"; fi

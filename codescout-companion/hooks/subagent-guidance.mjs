@@ -142,13 +142,15 @@ if (d.HAS_CS_SYSTEM_PROMPT === 'true') {
 msg += `
 • Tracking work (bugs, decisions, notes): run \`codescout box\` for the boxes of this project and \`codescout box find "<words>"\` before you file.`;
 
-// The parent's scratch box, only when it holds open entries: a subagent shares its parent's session id.
+// The parent's scratch box, only when it holds open entries: a subagent shares its parent's session id. The line
+// goes first (STEP 0): a subagent runs the numbered steps in order, and a line in STEP 4 was not read.
 // Spec: docs/superpowers/specs/2026-11-29-scratch-box-pointer-design.md
 const scratchLine = scratchSubagentLine(
   scratchOpenCount({ root, binary, sessionId: input.session_id || '', codex: isCodexHost() }),
 );
-if (scratchLine) msg += `
-• ${scratchLine}`;
+if (scratchLine) msg = `STEP 0 — ${scratchLine}
+
+` + msg;
 
 msg += `
 

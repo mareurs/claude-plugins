@@ -42,8 +42,9 @@ export function scratchSessionText(count, source) {
   return SCRATCH_SESSION_TEXT;
 }
 
-// The subagent's line: only when the parent's box holds open entries, so most subagents pay nothing.
+// The subagent's line: only when the parent's box holds open entries, so most subagents pay nothing. The hook
+// puts it FIRST in the payload (STEP 0): last in STEP 4 it moved 0 of 17 subagents, first it moved 11 of 12.
 export function scratchSubagentLine(count) {
   if (!count) return '';
-  return `The parent session's scratch box has ${entries(count)} (its todos, questions and rulings): \`codescout box scratch list\` shows them. Read it before you ask the parent what it may have settled.`;
+  return `Before anything else, run \`codescout box scratch list\`: the parent session's scratch box has ${entries(count)} (its todos, questions and rulings), the rules the parent fixed for this project.`;
 }

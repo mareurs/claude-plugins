@@ -109,7 +109,7 @@ const tests = {
     assert.equal(scratchSubagentLine(0), '');
     assert.equal(
       scratchSubagentLine(2),
-      "The parent session's scratch box has 2 open entries (its todos, questions and rulings): `codescout box scratch list` shows them. Read it before you ask the parent what it may have settled.",
+      "Before anything else, run `codescout box scratch list`: the parent session's scratch box has 2 open entries (its todos, questions and rulings), the rules the parent fixed for this project.",
     );
     assert.ok(scratchSubagentLine(1).includes('has 1 open entry ('));
   },
