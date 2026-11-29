@@ -61,6 +61,6 @@ Loop guard: the bump commit changes only version files and the README, all in `p
 
 ## Open
 
-- The published branch: the workflow and the README say `main`; the local checkout is on `master`. Confirm which one users receive.
+- The published branch is `main` (`origin/HEAD`). Measured 2026-11-29: the local checkout is on `master`, which has no upstream configured, is 492 commits ahead of `origin/main` and 0 behind, and the last commit on `origin/main` is the buddy 0.12.2 bump. So a user of the GitHub marketplace has none of the work since, and the final `git push` of `release.sh` has no upstream to push to. Decide how `master` reaches `main` (push `master:main`, or work on `main`) before CI bumps anything.
 - Whether the bot or a person signs the bump commit (`release.sh` writes a Co-Authored-By line today).
 - Windows hooks: the bump runs on Linux only; `cross-platform-hooks.yml` stays the cross-OS gate.
