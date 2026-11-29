@@ -71,7 +71,13 @@ has 'Consumers read the newest open `Box layout` entry.' "consumers read the new
 hasline "older open plan: supersede closes it as superseded" 'An older open plan' 'close the old one in one call' '`superseded`'
 has 'codescout box runtime/runtime supersede <old key>... --title "Box layout YYYY-MM-DD"' "supersede line for an older plan"
 hasline "same-day plan: add refuses, edit the rows" "A plan titled with today's date is open" '`add` refuses a second one' 'codescout box runtime/runtime edit <key> --old'
-hasline "same-day closed plan: reopen call" "If today's plan is closed" 'reopen call'
+hasline "same-day closed plan: reopen call carries status open" "If today's plan is closed" 'reopen call' '"patch":{"status":"open"}' 'run it as printed'
+hasline "no-box move: doc move action with id and new_rel_path, no executed doc() call" '`no-box`: move it out' "the \`doc\` tool's \`move\` action" '`id` and `new_rel_path`'
+if grep -qE 'doc\(action="move"' "$SKILL"; then
+  fail "no bare doc(action=\"move\") call" "tests/test-skill-call-legality.sh would execute it against its fixture"
+else
+  pass "no doc(action=\"move\") call spelled out (the legality test would execute it)"
+fi
 
 # not_a_box: nested under fields, topics value is the candidate's topic
 has '{"fields":{"not_a_box":"<topic>","topics":["<topic>"]}}' "not_a_box nested under fields, topics value is <topic>"
@@ -83,7 +89,7 @@ fi
 hasline "not_a_box topic is the candidate's own" 'the topics value is the candidate' 'own topic'
 
 # executed and close
-has 'A row counts as executed when its source file is gone from the flat folder (moved or archived) and, for a box target, the target collection holds its entries.' "executed definition"
+hasline "executed: flat file, collection address and topic rows" 'A row counts as executed when its source is done' 'a flat file is gone from its folder' 'the target collection holds its entries' 'a collection address is retired or merged' 'a `topic <name>` row has its open entries promoted'
 hasline "close step: close then the printed git line" 'When every row of the plan entry is executed, close it' 'run the git line that `close` prints'
 has 'codescout box runtime/runtime close <entry key> done --text reason -' "close line"
 

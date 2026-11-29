@@ -42,7 +42,7 @@ Each finding becomes at most one plan row. Report only the findings that fire.
 | misused box | a collection whose live entries fit another collection's `summary` better than their own | refile into the better box, or widen the `summary` in the readme |
 | redundant boxes | two collections with overlapping `summary` and `entry_kinds` | merge into one collection |
 | box candidate | `codescout box check` prints `box candidates` | `new:<template> <box>/<collection>`, or reject it (section 4) |
-| no-box source | a script row with shape `document` (a snapshot or a policy) and `archive` null | `no-box`: move it out as a report or a convention with `doc(action="move")`; never make a box of it |
+| no-box source | a script row with shape `document` (a snapshot or a policy) and `archive` null | `no-box`: move it out as a report or a convention with the `doc` tool's `move` action (arguments `id` and `new_rel_path`, a path relative to the repo root); never make a box of it |
 | ledger in memory | a memory topic that holds dated, status-bearing items | tell the operator; no row, no move |
 
 Precedence: a script row with `archive` set (`idle-no-reader` or `terminal-status`) gets target `archive`, also when its shape is `document`; its reason is the `archive` value. The archive move itself belongs to the tracker hygiene sweep. `no-box` is the plan's own verdict for a source that fits no box; the script never prints it.
@@ -104,7 +104,7 @@ codescout box runtime/runtime supersede <old key>... --title "Box layout YYYY-MM
   --text body - '{"fields":{"topics":["box-layout"]}}' < plan.md
 ```
 
-- A plan titled with today's date is open: `add` refuses a second one. Change its rows with `codescout box runtime/runtime edit <key> --old '<old row>' --new '<new row>'` (one occurrence per call), then run the git line it prints. If today's plan is closed, `add` refuses and prints a reopen call (`codescout call doc ...`); run it, then edit.
+- A plan titled with today's date is open: `add` refuses a second one. Change its rows with `codescout box runtime/runtime edit <key> --old '<old row>' --new '<new row>'` (one occurrence per call), then run the git line it prints. If today's plan is closed, `add` refuses and prints a reopen call (`codescout call doc '{"action":"update","id":"<id>","patch":{"status":"open"}}'`); run it as printed, then edit.
 
 A rejected box candidate is a separate `decision`. `not_a_box` and `topics` go under `fields`, and the topics value is the candidate's own topic, so that the entry never makes another topic a candidate:
 
@@ -113,7 +113,7 @@ codescout box runtime/runtime add --kind decision --title "Not a box: <topic>" \
   --text body - '{"fields":{"not_a_box":"<topic>","topics":["<topic>"]}}' <<< "Rejected YYYY-MM-DD: <reason>"
 ```
 
-A row counts as executed when its source file is gone from the flat folder (moved or archived) and, for a box target, the target collection holds its entries. When every row of the plan entry is executed, close it, then run the git line that `close` prints:
+A row counts as executed when its source is done: a flat file is gone from its folder (moved or archived) and, for a box target, the target collection holds its entries; a collection address is retired or merged; a `topic <name>` row has its open entries promoted into the new box. When every row of the plan entry is executed, close it, then run the git line that `close` prints:
 
 ```bash
 codescout box runtime/runtime close <entry key> done --text reason - <<< "all rows executed"
