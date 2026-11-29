@@ -5,17 +5,23 @@ The buddy must never break user flow.
 """
 import json
 import os
+import re
 import shutil
+import stat
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 STATE_VERSION = 1
 
+# Only the UUID directories used by Claude Code and Codex are in scope.
+_SESSION_DIR_NAME = re.compile(r"[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}", re.ASCII | re.IGNORECASE)
+_SESSION_RETENTION_SECONDS = 30 * 24 * 60 * 60
+
 # Whether this platform can report a process's start time for PID-reuse
-# detection. POSIX has `ps -o lstart=`; Windows has no `ps` and no stdlib
-# start-time API (short of ctypes/psutil, which we decline — buddy stays
-# dependency-free). Where unsupported, the by-ppid index keys on PPID alone.
+# detection. POSIX has `ps -o lstart=`. On Windows the by-ppid index keys
+# on PPID alone, and session directory GC checks whether the PID has exited.
 _START_TIME_SUPPORTED = os.name != "nt"
 
 
@@ -413,6 +419,93 @@ def gc_ppid_index(project_root, keep_ppid: int) -> None:
         current = pid_started_at(pid) or ""
         if not current or current != stored:
             shutil.rmtree(entry, ignore_errors=True)
+
+
+def _windows_pid_exists(pid: int) -> bool:
+    """Keep the mapping unless Windows can confirm the process has exited."""
+    try:
+        import _winapi
+    except ImportError:
+        return True
+
+    try:
+        handle = _winapi.OpenProcess(_winapi.SYNCHRONIZE, False, pid)
+    except OSError as exc:
+        # ERROR_INVALID_PARAMETER means there is no process for this PID.
+        return getattr(exc, "winerror", None) != 87
+    try:
+        return _winapi.WaitForSingleObject(handle, 0) != _winapi.WAIT_OBJECT_0
+    finally:
+        _winapi.CloseHandle(handle)
+
+
+def _session_dir_expired(path: Path, cutoff: float) -> bool:
+    """Only prune old, flat session state. Appends can leave the dir mtime unchanged."""
+    try:
+        metadata = path.lstat()
+        if not stat.S_ISDIR(metadata.st_mode) or path.is_junction() or metadata.st_mtime >= cutoff:
+            return False
+        for child in path.iterdir():
+            metadata = child.lstat()
+            if not stat.S_ISREG(metadata.st_mode) or metadata.st_mtime >= cutoff:
+                return False
+    except OSError:
+        return False
+    return True
+
+
+def prune_session_dirs(project_root: Path, keep_sid: str) -> None:
+    """Expire inactive UUID session dirs after 30 days in a Git working tree.
+
+    Run after gc_ppid_index and the SessionStart state reads. The surviving POSIX
+    mappings protect live sessions even if they have been idle past the cutoff.
+    """
+    buddy_dir = project_root / ".buddy"
+    cutoff = time.time() - _SESSION_RETENTION_SECONDS
+    try:
+        if buddy_dir.is_symlink() or buddy_dir.is_junction():
+            return
+        expired = {
+            path.name: path for path in buddy_dir.iterdir()
+            if path.name != keep_sid
+            and _SESSION_DIR_NAME.fullmatch(path.name)
+            and _session_dir_expired(path, cutoff)
+        }
+        if not expired:
+            return
+
+        # Git can track state even when .buddy is ignored. Check the index once,
+        # and skip cleanup if it cannot be read.
+        tracked = subprocess.run(
+            ["git", "ls-files", "--cached", "-z", "--", ".buddy/"],
+            cwd=project_root, capture_output=True, check=True, timeout=2,
+        ).stdout
+        tracked_dirs = {
+            os.fsdecode(path.split(b"/", 2)[1]).lower()
+            for path in tracked.split(b"\0") if path.startswith(b".buddy/")
+        }
+        for sid in tuple(expired):
+            if sid.lower() in tracked_dirs:
+                expired.pop(sid)
+        if not expired:
+            return
+
+        by_ppid = buddy_dir / "by-ppid"
+        for entry in by_ppid.iterdir():
+            if not entry.name.isascii() or not entry.name.isdecimal():
+                continue
+            try:
+                sid = (entry / "session_id").read_text().strip()
+            except FileNotFoundError:
+                continue
+            if sid in expired and (_START_TIME_SUPPORTED or _windows_pid_exists(int(entry.name))):
+                expired.pop(sid)
+
+        for path in expired.values():
+            if _session_dir_expired(path, cutoff):
+                shutil.rmtree(path, ignore_errors=True)
+    except (OSError, subprocess.SubprocessError, UnicodeError):
+        return
 
 
 def remove_ppid_entry(project_root, ppid: int) -> None:

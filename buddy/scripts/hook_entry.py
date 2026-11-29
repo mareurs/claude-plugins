@@ -141,6 +141,8 @@ def run_session_start(event: dict, plugin_root: Path, ppid: int) -> int:
         )
     except Exception:
         pass
+    if not event.get("agent_id"):
+        state.prune_session_dirs(project_root, keep_sid=sid)
     return 0
 
 
