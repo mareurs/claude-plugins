@@ -45,6 +45,7 @@ Read a memory topic with `memory(action="read", topic=…)`.
 |---|---|
 | Local release profiles and workstation notes | `.env` and `CLAUDE.local.md` |
 | Why a hook edit is live and a skill edit is not; the measurement behind the table | `plugin-load-channels` |
+| How Claude Code versions and auto-updates a git-hosted plugin (version rules, `autoUpdate`, release channels) | `plugin-versioning-updates` |
 | The SessionStart or SubagentStart payload: what it holds and why it is capped | `agent-dispatch-hooks` |
 | Write, resume or archive a passover | `session-passover` |
 | Writing a skill whose mechanics differ by harness or OS | `conventions` |
