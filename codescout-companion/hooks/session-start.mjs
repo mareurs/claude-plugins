@@ -16,6 +16,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { readInput, detectFor, git, emit, isClaudeProcess, isCodexProcess, isCodexHost, skillToolAbsentFromArgv, stampSlotIfStale, isSlotOfAnotherCodexThread, resolveCodescoutBinary } from './lib.mjs';
 import { fileURLToPath } from 'node:url';
 import { hotViewBlock } from './hot-view.mjs';
+import { scratchOpenCount, scratchSessionText } from './scratch-pointer.mjs';
 
 const input = readInput();
 if (!input) process.exit(0);
@@ -460,6 +461,20 @@ if (inWorktree) {
   msg += `WORKTREE SESSION: You are inside a git worktree at: ${wtRoot}
 → Call workspace(action="activate", path="${wtRoot}") before using any codescout write tools.
 → Memory writes go directly to the main project via symlink and can be committed there.
+
+`;
+}
+
+// Scratch box pointer: the teaching text while the binary has `codescout box scratch`, and after a
+// resume or a compaction the count of this session's open entries. A short block, so it goes before
+// the rules and the hot view stays last. Spec: docs/superpowers/specs/2026-11-29-scratch-box-pointer-design.md
+if (sessionId) {
+  const scratchRoot = git(cwd, ['rev-parse', '--show-toplevel']);
+  const scratchText = scratchSessionText(
+    scratchOpenCount({ root: scratchRoot, binary: resolveCodescoutBinary(cwd), sessionId, codex: isCodexHost() }),
+    source,
+  );
+  if (scratchText) msg += `${scratchText}
 
 `;
 }
