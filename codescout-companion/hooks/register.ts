@@ -37,13 +37,16 @@ const SERVER = 'codescout'
 // (docs/superpowers/specs/2026-11-24-codescout-redirect-mod-design.md). Elsewhere the guard decides.
 const SANDBOX_RE = /\/claude-plugins\/redirect-probe-sandbox\//
 // A REPL script (tool_use_id repl_<uuid>) reads and writes files through the native tools, and the guard would
-// refuse them. Its Read, Write and Edit are answered on /tmp/ and under <profile>/dev-mods/, nowhere else; the
-// model's own call, a path with .. and every other folder go to the guard. The profile is CLAUDE_CONFIG_DIR, else ~/.claude.
-function replScope(e: { tool_use_id?: string; file_path: string }, env: Env): boolean {
-  if (!String(e.tool_use_id ?? '').startsWith('repl_')) return false
-  const path = norm(e.file_path)
-  if (path.split('/').includes('..')) return false
-  return path.startsWith('/tmp/') || path.startsWith(`${norm(env.configDir || `${env.home}/.claude`)}/dev-mods/`)
+// refuse them. Its Read, Write and Edit are answered on any path: Read with the file's own bytes, Write and Edit
+// through codescout, and a pending_ack (a folder outside the project root) is acknowledged at once. codescout
+// still refuses a protected path (~/.ssh): its error goes on to the guard. The model's own call is not touched.
+const isRepl = (e: { tool_use_id?: string }) => String(e.tool_use_id ?? '').startsWith('repl_')
+
+// The codescout call; for a script, the pending_ack it answers with is acknowledged: the call again, with the ack as path.
+async function callAcked($: any, tool: string, args: Record<string, unknown>, ack: boolean) {
+  const res = await $.mcp.call(SERVER, tool, args)
+  const id = ack ? textOf(res).match(/"pending_ack"\s*:\s*"(@ack_[0-9a-f]+)"/)?.[1] : undefined
+  return id ? await $.mcp.call(SERVER, tool, { path: id }) : res
 }
 
 // The file's own bytes, for a script: the whole text, or the lines of offset and limit.
@@ -389,7 +392,7 @@ export const register: Register = on => {
   on('tool.call', { tool: 'Read' }, async ($, e, next) => {
     try {
       const g = await gate($, e)
-      if (g && replScope(e, g)) return (await readRaw($, e)) as any
+      if (g && isRepl(e) && !exemptReason('Read', norm(e.file_path), g)) return (await readRaw($, e)) as any
       if (!g || exemptReason('Read', norm(e.file_path), g)) return next(e)
       const args: Record<string, unknown> = { path: e.file_path }
       if (e.offset !== undefined) args.offset = e.offset
@@ -507,7 +510,7 @@ export const register: Register = on => {
   on('tool.call', { tool: 'Write' }, async ($, e, next) => {
     try {
       const g = await gate($, e)
-      if (!g || !(SANDBOX_RE.test(e.file_path) || replScope(e, g))) return next(e)
+      if (!g || !(SANDBOX_RE.test(e.file_path) || isRepl(e))) return next(e)
       let original: string | null = null
       try {
         original = await $.fs.read(e.file_path)
@@ -519,7 +522,7 @@ export const register: Register = on => {
         args.overwrite = true
         args.force = true
       }
-      const res = await $.mcp.call(SERVER, 'create_file', args)
+      const res = await callAcked($, 'create_file', args, isRepl(e))
       const text = textOf(res)
       if (res.isError || /pending_ack|"error"/.test(text)) {
         return next(e)
@@ -545,7 +548,7 @@ export const register: Register = on => {
   on('tool.call', { tool: 'Edit' }, async ($, e, next) => {
     try {
       const g = await gate($, e)
-      if (!g || !(SANDBOX_RE.test(e.file_path) || replScope(e, g))) return next(e)
+      if (!g || !(SANDBOX_RE.test(e.file_path) || isRepl(e))) return next(e)
       let original: string
       try {
         original = await $.fs.read(e.file_path)
@@ -558,7 +561,7 @@ export const register: Register = on => {
         new_string: e.new_string,
         replace_all: !!e.replace_all,
       }
-      const res = await $.mcp.call(SERVER, 'edit_file', args)
+      const res = await callAcked($, 'edit_file', args, isRepl(e))
       const text = textOf(res)
       if (res.isError || /pending_ack|"error"/.test(text)) {
         return next(e)
