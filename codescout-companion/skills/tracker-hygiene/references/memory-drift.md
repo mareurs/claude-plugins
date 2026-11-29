@@ -17,7 +17,7 @@ Read this when D13 runs (every sweep): what it reads, the five rules, and the fi
 |---|---|---|---|
 | (a) anchor drift | the topic is in `memory_staleness.stale` with `changed_files` | read those files against the topic's claim: `reviewed` when it still holds, else edit | medium |
 | (b) dead reference | the topic is in `stale` with `deleted_files`, or audit-doc-refs has a `high` finding in its file | edit the topic: repoint or drop the reference. A path relative to a plugin root (`.claude-plugin/plugin.json`) resolves there, not at the repository root: reject it with that reason | medium |
-| (c) idle research | a `research/*` topic whose last commit is 45 days old or more and that no other tracked file names | delete, or keep with a reason | low |
+| (c) idle research | a `research/*` topic (tracked memories only) whose last commit is 45 days old or more and that no other tracked file names | delete, or keep with a reason | low |
 | (d) overlap | two topics on one subject (by name or first heading) | flag only: merge by editing one and deleting the other, on the operator's word | low |
 | (e) ledger in memory | a topic holds dated, status-bearing items | tell the operator to run the `box-layout` skill; nothing moves in this sweep | low |
 
@@ -29,5 +29,7 @@ Read this when D13 runs (every sweep): what it reads, the five rules, and the fi
 - **delete**: the `memory` tool's `delete` action. Propose it only for a `research/*` topic, and never as the default answer.
 
 Commit the changed files under `.codescout/memories/` (the topic file and its `.anchors.toml`) by exact name, in the sweep commit.
+
+**Untracked memories.** In a repository whose memories git does not track (it ignores `.codescout/`, so `git ls-files .codescout/memories` prints nothing), rule (c) does not run, because it needs the git history, and a memory fix commits nothing.
 
 **Evidence.** On claude-plugins (24 topics), the status read gave 8 stale, 2 fresh and 14 untracked topics, and audit-doc-refs gave 9 `high` findings in 24 files, 3 of them paths relative to a plugin root that resolve there.

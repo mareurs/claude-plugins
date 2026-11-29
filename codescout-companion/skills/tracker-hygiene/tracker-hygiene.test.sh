@@ -56,6 +56,16 @@ the archive batch is outside trust graduation|outside trust graduation
 a real open entry goes to the bugs box first|codescout box bugs add
 a bug-file template never moves|`status: template` is never moved
 D13 points at its reference|references/memory-drift.md
+the archive gate's default answer is archive|Per file: **archive** (the default), **reject** (one-line reason), **defer**
+the per-entry answer is real or stale, for an approved file only|For a file approved for archive, each open entry is **real** or **stale**
+a real entry is filed before its file moves|each `real` entry is filed in the bug home before its file moves
+a rejected or deferred file files nothing|A rejected or deferred file has neither.
+Phase 5 moves a file only after its real entries are filed|Each waits until that file's `real` entries are filed.
+Phase 5 sends a D8 move through step 5c only|a D8 move only its step 5c
+D3 and D10 split the rows, D2 keeps archived files|D3 takes the rows that are not `session-log`, D10 the `session-log` rows; a live file already
+the catalog cross-check excludes docs/issues/|Exclude `docs/issues/` from this cross-check
+no fallback names an all-individual table|else the starting table of the
+Phase 4 gives the d10_extract.py call|python3 <skill dir>/d10_extract.py <log.md>
 NEEDLES
 
 row() { grep -E "^\| \*\*$1\*\* \|" "$SKILL"; }
@@ -66,16 +76,30 @@ row_has D3 'idle-no-reader' "D3 fires on idle-no-reader rows"
 row_has D3 '| medium |' "D3 confidence is medium"
 row_has D8 'terminal-status' "D8 is in the table and fires on terminal-status rows"
 row_has D8 'docs/issues/archive/' "D8 moves to docs/issues/archive/"
+row_has D8 'with its status and name unchanged, so only step 5c' "D8 keeps the status and name of a bug file"
 row_has D10 '21 days' "D10 keeps the 21-day rule"
 row_has D10 'the operator picks' "D10 distills only a log the operator picks"
-row_has D13 'memory' "D13 is in the table"
+row_has D13 '| memory-drift |' "D13 is in the table under its name"
+row_has D13 '`references/memory-drift.md`' "the D13 row names its reference"
+
+# One spelling of the skill directory placeholder in SKILL.md and the references.
+if grep -lF '<skill-dir>' "$SKILL" "$SCRIPT_DIR"/references/*.md >/dev/null 2>&1; then
+  fail "one spelling: <skill dir>" "$(grep -lF '<skill-dir>' "$SKILL" "$SCRIPT_DIR"/references/*.md | head -1)"
+else pass "one spelling: <skill dir>"; fi
+
+grep -qF 'a `defer` in the archive gate' "$SCRIPT_DIR/references/d10-distill.md" \
+  && pass "d10-distill step 1 names the archive gate's defer" \
+  || fail "d10-distill step 1 names the archive gate's defer" "missing"
+grep -qF 'D3-style question' "$SCRIPT_DIR/references/d10-distill.md" \
+  && fail "d10-distill no longer calls step 1 a D3-style question" "found" \
+  || pass "d10-distill no longer calls step 1 a D3-style question"
 
 grep -nE 'D8[^|]*v2|v2[^|]*D8|bug-file discipline is v2' "$SKILL" >/dev/null \
   && fail "SKILL.md no longer lists D8 as v2" "$(grep -nE 'D8[^|]*v2|v2[^|]*D8|bug-file discipline is v2' "$SKILL" | head -1)" \
   || pass "SKILL.md no longer lists D8 as v2"
 
 MD="$SCRIPT_DIR/references/memory-drift.md"
-for needle in 'memory_staleness' 'audit-doc-refs' '--no-emit-tracker' 'reviewed' 'box-layout' 'research/'; do
+for needle in 'memory_staleness' 'audit-doc-refs' '--no-emit-tracker' 'reviewed' 'box-layout' 'research/' 'rule (c) does not run'; do
   grep -qF -- "$needle" "$MD" 2>/dev/null && pass "memory-drift.md names $needle" \
     || fail "memory-drift.md names $needle" "missing"
 done

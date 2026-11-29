@@ -4,15 +4,15 @@ Read this when D10 fires on a session log: the full distill-then-archive sequenc
 
 **D10 distill-then-archive — the session-log decay policy.** A session log's value
 inverts once its work stream wraps: unpromoted content is index noise, and its
-per-file F-1/W-1 numbering pollutes citation resolution. When D10 fires, walk this
-sequence — each mutation is its own Phase-4 gate. The script
-`d10_extract.py` sits next to this file (`<skill-dir>` is the "Base directory for this
+per-file F-1/W-1 numbering pollutes citation resolution. When the operator picks a log to
+distill, walk this sequence — each mutation is its own Phase-4 gate. The script
+`d10_extract.py` sits in the skill directory (`<skill dir>` is the "Base directory for this
 skill" path printed when the skill loaded).
 
 1. **Owner first.** Confirm with the owner that the work stream is actually wrapped
-   (D3-style question — an idle-but-planned stream gets `defer`, which resurfaces next
+   (a `defer` in the archive gate: an idle-but-planned stream gets `defer`, which resurfaces next
    sweep). Steps 2 to 5 spend work that a `defer` throws away.
-2. **Extract once.** Run `python3 <skill-dir>/d10_extract.py <log.md>`. It prints one row
+2. **Extract once.** Run `python3 <skill dir>/d10_extract.py <log.md>`. It prints one row
    per real F-N / W-N entry: id, line, status token, status tail, and `Promote-when`
    (`-` when the entry has none), then the count and high-water mark of each kind.
    Template headings and fenced examples are skipped, so the count matches the entries.
