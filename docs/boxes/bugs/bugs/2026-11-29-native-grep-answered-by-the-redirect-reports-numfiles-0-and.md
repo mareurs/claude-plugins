@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: Native Grep answered by the redirect reports numFiles 0 and no filenames for files_with_matches
+closed: 2026-11-29
 created: 2026-11-29
 entry_kind: bug
 log:
 - '2026-11-29 open created codescout:87b3af9e-1fe7-4321-a137-4e0f94c24bd0'
+- '2026-11-29 open -> fixed codescout:87b3af9e-1fe7-4321-a137-4e0f94c24bd0'
 status_since: 2026-11-29
 ---
 
@@ -24,3 +26,7 @@ status_since: 2026-11-29
 **Tests added:** the regression test and its `path:line`, or why there is none.
 
 **Resume:** the next concrete action.
+
+## Closed
+
+Fixed in aa5e060e; checked live after /reload-plugins: files_with_matches returned numFiles 3 and the three filenames.
