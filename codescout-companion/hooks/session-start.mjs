@@ -15,8 +15,8 @@ import { homedir } from 'node:os';
 import { spawn, execFileSync } from 'node:child_process';
 import { readInput, detectFor, git, emit, isClaudeProcess, isCodexProcess, isCodexHost, skillToolAbsentFromArgv, stampSlotIfStale, isSlotOfAnotherCodexThread, resolveCodescoutBinary } from './lib.mjs';
 import { fileURLToPath } from 'node:url';
-import { hotViewBlock } from './hot-view.mjs';
-import { scratchEarlierCount, scratchEarlierLine, scratchOpenCount, scratchSessionText } from './scratch-pointer.mjs';
+import { fetchRootView, hotViewBlock } from './hot-view.mjs';
+import { scratchChildEnv, scratchEarlierCount, scratchEarlierLine, scratchOpenCount, scratchSessionText } from './scratch-pointer.mjs';
 
 const input = readInput();
 if (!input) process.exit(0);
@@ -424,9 +424,21 @@ ${driftFiles.map((f) => `  ${f}`).join('\n')}
 // whatever follows it would be lost. The short, fixed blocks (connectivity, worktree, rules) go
 // before it.
 let hotViewText = '';
+// The root view (`codescout box --project <root> --json`) feeds the hot view and the scratch pointer's count of
+// earlier sessions' entries: one call, asked on first use, and its answer handed to both.
+let rootViewAnswer;
+let rootViewAsked = false;
+const rootViewOnce = (root, binary) => {
+  if (!rootViewAsked) {
+    rootViewAsked = true;
+    rootViewAnswer = fetchRootView(root, binary, undefined, sessionId ? scratchChildEnv(process.env, sessionId, isCodexHost()) : undefined);
+  }
+  return rootViewAnswer;
+};
 if (hotView && source !== 'resume') {
   const hvRoot = git(cwd, ['rev-parse', '--show-toplevel']);
-  if (hvRoot) hotViewText = hotViewBlock({ root: hvRoot, binary: resolveCodescoutBinary(cwd) || '' });
+  const hvBinary = resolveCodescoutBinary(cwd) || '';
+  if (hvRoot) hotViewText = hotViewBlock({ root: hvRoot, binary: hvBinary, answer: hvBinary ? rootViewOnce(hvRoot, hvBinary) : undefined });
 }
 
 // Connectivity note.
@@ -474,7 +486,9 @@ if (sessionId) {
   const scratchRoot = git(cwd, ['rev-parse', '--show-toplevel']);
   const scratchBinary = resolveCodescoutBinary(cwd);
   const scratchCodex = isCodexHost();
-  const earlierLine = scratchEarlierLine(scratchEarlierCount({ root: scratchRoot, binary: scratchBinary, sessionId, codex: scratchCodex }));
+  const earlierLine = scratchEarlierLine(
+    scratchEarlierCount({ root: scratchRoot, binary: scratchBinary, sessionId, codex: scratchCodex, answer: scratchRoot && scratchBinary ? rootViewOnce(scratchRoot, scratchBinary) : undefined }),
+  );
   if (earlierLine) msg += `${earlierLine}
 
 `;

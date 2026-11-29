@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync, chmodSync, existsSync, readFileSync, rmSync
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
-import { findHotCollections, hotViewBlock, MAX_BYTES } from './hot-view.mjs';
+import { fetchRootView, findHotCollections, hotViewBlock, MAX_BYTES } from './hot-view.mjs';
 
 const HEADER = 'HOT VIEW (codescout hot-view; this hook shows collections whose readme declares hot_cap):';
 
@@ -58,6 +58,29 @@ const calls = (dir) => (existsSync(join(dir, 'calls.log')) ? readFileSync(join(d
 const hotViewCalls = (dir) => calls(dir).filter((l) => l.startsWith('hot-view '));
 
 const tests = {
+  a_given_root_view_answer_means_no_root_view_call() {
+    const root = mkRoot();
+    const bin = fakeBinary(root); // box.json is absent: a call for the root view would fail with exit 2
+    const answer = { collections: [col('quality/bugs')] };
+    assert.deepEqual(findHotCollections(root, bin, 3000, answer), ['quality/bugs']);
+    const block = hotViewBlock({ root, binary: bin, answer });
+    assert.match(block, /hot view: bugs /);
+    assert.deepEqual(calls(root).filter((l) => l.startsWith('box ')), []);
+    assert.equal(hotViewCalls(root).length, 1);
+  },
+  a_null_root_view_answer_selects_nothing_and_makes_no_call() {
+    const root = mkRoot();
+    boxAnswers(root, [col('busy')]);
+    assert.deepEqual(findHotCollections(root, fakeBinary(root), 3000, null), []);
+    assert.equal(hotViewBlock({ root, binary: fakeBinary(root), answer: null }), '');
+    assert.deepEqual(calls(root), []);
+  },
+  fetchRootView_makes_the_one_call_and_returns_the_parsed_answer() {
+    const root = mkRoot();
+    boxAnswers(root, [col('busy')]);
+    assert.deepEqual(fetchRootView(root, fakeBinary(root)), { collections: [col('busy')] });
+    assert.deepEqual(calls(root), [`box --project ${root} --json`]);
+  },
   no_hot_cap_anywhere_gives_empty_block() {
     const root = mkRoot();
     boxAnswers(root, [col('a', null)]);

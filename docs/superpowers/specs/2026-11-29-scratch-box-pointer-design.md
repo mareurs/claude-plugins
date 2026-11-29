@@ -83,7 +83,7 @@ Before the teaching text, when other sessions left open entries (Result E):
 
 > Earlier sessions left N open scratch entries in this repository. Before you tell the operator what is still open, run `codescout box`: it lists them (todos, questions, rulings), and `codescout box scratch --session <id> list` shows one.
 
-The count is the sum of the `open` fields of the rows of other sessions in the `scratch` field of `codescout box --project <root> --json` (`scratchEarlierCount`). On any failure there is no line. The hot view makes the same call, so SessionStart runs the root view twice (about 0.18 s each); one shared call needs `findHotCollections` to take an answer, and is left for later.
+The count is the sum of the `open` fields of the rows of other sessions in the `scratch` field of `codescout box --project <root> --json` (`scratchEarlierCount`). On any failure there is no line. The hot view reads the same answer: SessionStart asks the root view once (`fetchRootView` in `hot-view.mjs`, on first use) and hands it to `hotViewBlock` and to `scratchEarlierCount` as `answer`. A call that failed is `null` and gives neither text.
 
 ### SubagentStart (subagent)
 
