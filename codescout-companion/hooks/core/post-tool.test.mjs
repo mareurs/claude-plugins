@@ -57,6 +57,11 @@ test('LIVENESS_TOOL: the names of the matcher, on any server', () => {
   }
   assert.ok(!LIVENESS_TOOL.test('mcp__codescout__zzz'));
   assert.ok(!LIVENESS_TOOL.test('mcp__codescout__symbols_x'));
+  // the spellings VS Code and Codex report
+  assert.ok(LIVENESS_TOOL.test('codescout-run_command'));
+  assert.ok(LIVENESS_TOOL.test('codescout/read_file'));
+  assert.ok(!LIVENESS_TOOL.test('codescout-zzz'));
+  assert.ok(!LIVENESS_TOOL.test('other-run_command'));
 });
 
 // The breaker file has one writer (preToolGuard) and one eraser (postTool): both name it through
@@ -84,6 +89,22 @@ test('the breaker written by preToolGuard (3 strikes) is cleared by postTool on 
   const input = rd(4);
   assert.ok((await preToolGuard(input, io, () => detectFacts(norm(input.cwd), io))).deny);
   assert.equal(readFileSync(breaker, 'utf8'), '1\tread_file');
+});
+
+test('the breaker is cleared by the VS Code spelling of a probe tool (codescout-<tool>)', async () => {
+  const root = mkRoot();
+  buildHooksWorld(root, sub([{ git: 'proj' }, { file: 'proj/.mcp.json', content: MCP }], root));
+  const io = worldIo(root, { CS_COMPANION_HOST_ARMED: '1', CLAUDE_CODE_SESSION_ID: 's-vsc' });
+  const rd = (n) => ({ cwd: `${root}/b${n}`, tool_name: 'Read', tool_input: { file_path: `${root}/b${n}/a.rs` }, session_id: 's-vsc' });
+  for (const n of [1, 2, 3]) {
+    const input = rd(n);
+    assert.ok((await preToolGuard(input, io, () => detectFacts(norm(input.cwd), io))).deny, `strike ${n}`);
+  }
+  const breaker = join(root, 'tmp', `cs-redirect-${sha('s-vsc', 12)}`);
+  await postTool(call('codescout-symbols', { session_id: 's-vsc' }), io, noFacts);
+  assert.equal(existsSync(breaker), true, 'a tool that is not a recorded probe keeps it');
+  await postTool(call('codescout-read_file', { session_id: 's-vsc' }), io, noFacts);
+  assert.equal(existsSync(breaker), false, 'a probe tool answering clears it');
 });
 
 test('postTool gates every check on its own tool', async () => {

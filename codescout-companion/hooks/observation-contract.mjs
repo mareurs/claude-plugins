@@ -59,7 +59,7 @@ export function normalizeHookObservation(payload,event,workspace){
    const context=normalized.context;
    const eventKind=event==='PreToolUse'?'hook-pre':event==='PostToolUse'?'hook-post':['SessionStart','SessionEnd','Stop','SubagentStart','SubagentStop','PreCompact','PostCompact','Interrupt'].includes(event)?'lifecycle':null;
    if(!eventKind)return diagnostic('unsupported-event');
-   const rawTool=typeof payload.tool_name==='string'?payload.tool_name.replace(/^mcp__codescout__/,''):null;
+   const rawTool=typeof payload.tool_name==='string'?payload.tool_name.replace(/^(mcp__codescout__|codescout[-/_])/,''):null;
    const tool=TOOLS.includes(rawTool)?rawTool:null;
    const diagnostics=rawTool&&!tool?['unsupported-tool']:[];
    const fingerprints=[];

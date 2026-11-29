@@ -10,6 +10,7 @@ assert.equal(inputPath({ tool_input: { filePath: 'src/lib.rs' } }), 'src/lib.rs'
 assert.ok(isCodescoutTool({ tool_name: 'mcp__codescout__edit_code' }, ['edit_code']));
 assert.ok(isCodescoutTool({ tool_name: 'codescout_edit_code' }, ['edit_code']));
 assert.ok(isCodescoutTool({ tool_name: 'codescout/edit_code' }, ['edit_code']));
+assert.ok(isCodescoutTool({ tool_name: 'codescout-edit_code' }, ['edit_code']));
 assert.ok(!isCodescoutTool({ tool_name: 'other_edit_code' }, ['edit_code']));
 assert.ok(isWriteOperation({ tool_name: 'replace_string_in_file' }));
 assert.ok(isWriteOperation({ tool_name: 'codescout_edit_file' }));

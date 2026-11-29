@@ -31,7 +31,7 @@ function main() {
   const input = readInput();
   if (!input) return;
   if (markerSet('codescout-companion-scribe-nudge-off')) return;
-  if (input.tool_name !== 'Bash' && input.tool_name !== 'mcp__codescout__run_command') return;
+  if (input.tool_name !== 'Bash' && !/^(mcp__codescout__|codescout[-/_])run_command$/.test(input.tool_name || '')) return;
   if (input.agent_id) return;
   const command = input.tool_input && input.tool_input.command;
   const variant = process.env.CS_SCRIBE_VARIANT || 'a';

@@ -481,7 +481,7 @@ export async function editGuards(input, io, facts) {
     const text = await guarded(() => dirtyCheckContext(input, io));
     if (text) advice.push(text);
   }
-  if (toolName === 'mcp__codescout__edit_code') {
+  if (isCodescoutTool(input, ['edit_code'])) {
     // `facts` may be a function: detection reads the big config files, so only edit_code asks.
     const text = await guarded(async () => preEditHintContext(input, typeof facts === 'function' ? await facts() : facts, io));
     if (text) advice.push(text);

@@ -33,8 +33,12 @@ const evalFacts = async (facts) => (typeof facts === 'function' ? facts() : fact
 // ---------------------------------------------------------------------------
 
 // The tool names whose answer counts as proof of life (the matcher of the hook entry, as a test).
-// Any MCP server that exposes one of them counts; the entry's matcher in hooks.json must cover this list.
-export const LIVENESS_TOOL = /^mcp__.*__(symbols|run_command|read_file|create_file|grep|semantic_search|search_by_description|edit_code|edit_file|tree|references|call_graph|symbol_at|workspace|doc|memory|index|onboarding|librarian)$/;
+// Any MCP server that exposes one of them counts (`mcp__<server>__<tool>`, or the `codescout-<tool>` /
+// `codescout/<tool>` / `codescout_<tool>` form VS Code and Codex report); the entry's matcher in hooks.json must cover this list.
+export const LIVENESS_TOOL = /^(?:mcp__.*__|codescout[-/_])(symbols|run_command|read_file|create_file|grep|semantic_search|search_by_description|edit_code|edit_file|tree|references|call_graph|symbol_at|workspace|doc|memory|index|onboarding|librarian)$/;
+
+// The logical tool name behind any host's spelling of a codescout tool name.
+const logicalToolName = (name) => String(name || '').replace(/^codescout[-/_]/, '').split('__').pop();
 
 /**
  * Proof of life for the codescout tool surface: clear pre-tool-guard's redirect circuit breaker
@@ -56,7 +60,7 @@ export const LIVENESS_TOOL = /^mcp__.*__(symbols|run_command|read_file|create_fi
  */
 export async function proofOfLife(input, io) {
   if (!input) return;
-  const answered = String(input.tool_name || '').split('__').pop();
+  const answered = logicalToolName(input.tool_name);
 
   // The same file preToolGuard writes: both name it through breakerFile(sessionId, io).
   const f = await breakerFile(input.session_id || '', io);
@@ -399,7 +403,7 @@ export async function postTool(input, io, facts) {
   }
   // The hooks.json matcher of this check is `mcp__.*__workspace`; the script's own gate (kept for the
   // entry) also takes the old `activate_project` name, which the matcher never routed.
-  if (/^mcp__.*__workspace$/.test(tool)) {
+  if (/^(?:mcp__.*__|codescout[-/_])workspace$/.test(tool)) {
     try {
       say(await activateProjectContext(input, io));
     } catch {
