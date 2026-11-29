@@ -232,6 +232,23 @@ for (const command of ['echo a && echo b', 'echo a; uname -sr', 'jq -r .version 
   })
 }
 
+// A call made by a REPL script (tool_use_id repl_<uuid>) gets the command's own stdout, so `$` reads text.
+// A buffered reply stays the whole envelope: its stdout is only the head, and the script needs output_id.
+test('Bash: a REPL script call gets the raw stdout; a buffered reply keeps the envelope', async ($, on) => {
+  let reply = JSON.stringify({ exit_code: 0, stdout: 'hello\n', stderr: '' })
+  setup(on)
+  on('mcp.call', () => ok(reply))
+
+  const nested: any = await $.tool.call({ tool: 'Bash', command: 'echo hello', tool_use_id: 'repl_1' } as any)
+  const model: any = await $.tool.call({ tool: 'Bash', command: 'echo hello', tool_use_id: 'toolu_1' } as any)
+  reply = JSON.stringify({ exit_code: 0, output_id: '@cmd_abc', stdout: 'head of it', stderr: '' })
+  const buffered: any = await $.tool.call({ tool: 'Bash', command: 'git log', tool_use_id: 'repl_2' } as any)
+
+  expect(nested.result.stdout).toBe('hello\n')
+  expect(model.result.stdout).toBe(JSON.stringify({ exit_code: 0, stdout: 'hello\n', stderr: '' }))
+  expect(buffered.result.stdout).toBe(reply)
+})
+
 test('Bash: a background call, a pending_ack and a codescout error go on to the guard', async ($, on) => {
   let reply: any = ok(JSON.stringify({ exit_code: 0, stdout: '', stderr: '' }))
   setup(on)

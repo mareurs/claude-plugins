@@ -590,8 +590,11 @@ export const register: Register = on => {
         return { deny: `[codescout-redirect] codescout ${call} exited ${out.exit_code}\n${stdout}${stderr}` }
       }
       // stdout carries codescout's own reply, so the agent sees what run_command returns.
+      // A REPL script's call (tool_use_id repl_<uuid>) reads `$` as text: it gets the command's own stdout.
+      // A buffered reply stays whole: its stdout is the head, and the script needs the output_id.
+      const nested = String((e as { tool_use_id?: string }).tool_use_id ?? '').startsWith('repl_')
       return {
-        result: { stdout: text, stderr: '', interrupted: false },
+        result: { stdout: nested && !out.output_id ? stdout : text, stderr: '', interrupted: false },
         context: [
           note('Bash', call) +
             (out.output_id
