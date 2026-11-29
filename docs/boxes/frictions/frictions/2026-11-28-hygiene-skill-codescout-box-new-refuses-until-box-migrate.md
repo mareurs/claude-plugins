@@ -24,4 +24,4 @@ tool: codescout box new
 
 ## Closed
 
-Fixed in 473f4676: skills/tracker-hygiene/references/migration.md now carries this snag; tests pin it in migrating-trackers.test.sh.
+Fixed in 473f4676: references/migration.md step 3 of the hygiene skill carries the box migrate route (dry run, show, then --apply; never make the collection by another route). Phase 1 of the hygiene SKILL.md is not edited: a permanent skill must not carry migration-era text.

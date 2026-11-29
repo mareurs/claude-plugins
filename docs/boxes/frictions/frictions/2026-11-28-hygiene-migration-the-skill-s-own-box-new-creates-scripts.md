@@ -26,4 +26,4 @@ tool: codescout trackers check
 
 ## Closed
 
-Fixed in 473f4676: skills/tracker-hygiene/references/migration.md now carries this snag; tests pin it in migrating-trackers.test.sh.
+Fixed in the binary by codescout d17625de5 (trackers check skips a box scripts/ folder); verified on codescout 0.15.0: apply, then check, is clean with the committed scripts/. The hygiene and reconnaissance migration parts carry one conditional line for an older binary (0c0ef35f; first worded as an unconditional snag in 473f4676, which was wrong for the current binary).
