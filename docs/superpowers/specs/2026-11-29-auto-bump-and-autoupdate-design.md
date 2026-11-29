@@ -1,6 +1,6 @@
 # Automatic version bump and auto-update for the marketplace (design, draft)
 
-Date: 2026-11-29. Status: draft; nothing here runs yet except `scripts/plan-bumps.sh` (read-only).
+Date: 2026-11-29. Status: draft. Implemented: `scripts/plan-bumps.sh` (read-only), `scripts/bump-version.sh` and `scripts/sync-profiles.sh` (the split of `release.sh`). Not added: the CI workflow.
 Facts about Claude Code versions and `autoUpdate`: memory `plugin-versioning-updates`.
 
 **Decision:** keep an explicit `version` in each `plugin.json`, bump it from CI on merge to `main` for the plugins whose folder changed, and turn `autoUpdate` on for users in the README's settings snippet.
@@ -24,9 +24,9 @@ Facts about Claude Code versions and `autoUpdate`: memory `plugin-versioning-upd
 
 ## The split
 
-1. `scripts/bump-version.sh <plugin> <version>` (new): steps 1 to 3 of `release.sh`: the version in `plugin.json`, `.codex-plugin/plugin.json`, `package.json`, the README table row, `check-versions.sh`, one commit `chore: bump <plugin> to <version>`. No profile touched.
-2. `release.sh` calls it, then runs its local half (cache, records, Codex, parity). Behaviour on a workstation does not change.
-3. After a pull of a CI bump, a workstation runs the local half only (`scripts/sync-profiles.sh`, to extract from `release.sh` steps 4 to 6.5).
+1. `scripts/bump-version.sh <plugin> <X.Y.Z>` (done): steps 1 to 3 of `release.sh`: the version in `plugin.json`, `.codex-plugin/plugin.json`, `package.json`, the README table row, `check-versions.sh`, one commit `chore: bump <plugin> to <version>`. No profile touched.
+2. `release.sh` calls it (done), then runs its local half (cache, records, Codex, parity). Behaviour on a workstation does not change.
+3. After a pull of a CI bump, a workstation runs the local half only (`scripts/sync-profiles.sh <plugin> <version>`, done: `release.sh` steps 4 to 6.5).
 4. `session-bridge` stays manual: its version carries a binary (`scripts/build.sh`); the planner lists it and CI skips it.
 
 ## The rule (scripts/plan-bumps.sh, running)

@@ -23,6 +23,8 @@
 #                    before any bump (scripts/lib-plugin-build.sh)
 #   0.9. re-check  — README.md and the version files are still clean (the tests took minutes;
 #                    a peer's edit in between would be staged whole at step 3)
+#   Steps 1 to 3 are scripts/bump-version.sh (the publish half, CI can run it alone); steps 4 to 6.5
+#   are scripts/sync-profiles.sh (the local half, for this machine's profiles).
 #   1. version     — bump <plugin>/.claude-plugin/plugin.json (and .codex-plugin/plugin.json when the
 #                    plugin has one) + README.md table
 #   2. consistency — scripts/check-versions.sh
@@ -105,58 +107,15 @@ for f in README.md "$PLUGIN_JSON" "$PACKAGE_JSON" "$CODEX_JSON"; do
   fi
 done
 
-# 1. bump version sources ------------------------------------------------------
-tmp="$(mktemp)"; jq --arg v "$VERSION" '.version = $v' "$PLUGIN_JSON" > "$tmp" && mv "$tmp" "$PLUGIN_JSON"
-if [ -f "$PACKAGE_JSON" ]; then
-  tmp="$(mktemp)"; jq --arg v "$VERSION" '.version = $v' "$PACKAGE_JSON" > "$tmp" && mv "$tmp" "$PACKAGE_JSON"
-fi
-if [ -f "$CODEX_JSON" ]; then
-  tmp="$(mktemp)"; jq --arg v "$VERSION" '.version = $v' "$CODEX_JSON" > "$tmp" && mv "$tmp" "$CODEX_JSON"
-fi
-# README version-table row:  | **[<plugin>](./<plugin>/)** | <ver> | <desc> |
-sed -i -E "s#(\*\*\[$PLUGIN\]\(\./$PLUGIN/\)\*\* [|] )[^ |]+( [|])#\1$VERSION\2#" README.md
+# 1. bump version sources, check them, commit ---------------------------------
+#    scripts/bump-version.sh is the publish half: the version files, the README row,
+#    check-versions.sh, one commit. CI can run it alone. It refuses an uncommitted README.md
+#    or version file, and a version that is not X.Y.Z.
+./scripts/bump-version.sh "$PLUGIN" "$VERSION"
 
-# The README sed changes one row. More changed lines than that is not this release's edit.
-n="$(git diff --numstat -- README.md | awk '{print $1 + $2}')"
-if [ "${n:-0}" -gt 2 ]; then
-  echo "✗ README.md has ${n} changed lines after the bump; this release changes one row. Check git diff README.md."; exit 1
-fi
-
-# 2. consistency gate (also catches a mis-fired README sed) --------------------
-./scripts/check-versions.sh
-
-# 3. commit the bump -----------------------------------------------------------
-git add "$PLUGIN_JSON" README.md
-[ -f "$PACKAGE_JSON" ] && git add "$PACKAGE_JSON"
-[ -f "$CODEX_JSON" ] && git add "$CODEX_JSON"
-# A plugin crate's Cargo.toml/Cargo.lock were bumped by the build step (step 0.5).
-for f in "$PLUGIN/mcp-server/Cargo.toml" "$PLUGIN/mcp-server/Cargo.lock"; do
-  [ -f "$f" ] && git add "$f"
-done
-git commit -m "chore: bump $PLUGIN to $VERSION" \
-           -m "Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>"
-
-# 4. seed the versioned cache in all profiles ----------------------------------
-./scripts/bump-cache.sh "$PLUGIN" "$VERSION"
-
-# 4.5. sync to GitHub Copilot's separate marketplace/cache (soft-skips if this
-#      machine has no Copilot install, or this plugin isn't registered there) --
-./scripts/sync-copilot.sh "$PLUGIN" "$VERSION"
-
-# 4.6. sync to Codex: re-add the plugin and renew the hook approvals the add cancels ----
-#      (soft-skips if this machine has no Codex or the plugin is not installed there).
-python3 ./scripts/sync-codex.py "$PLUGIN" "$VERSION" --all-profiles || {
-  echo "✗ Codex sync failed — NOT pushing. Fix the Codex side (see the lines above), then re-run."; exit 1; }
-
-# 5 + 6. repoint version + installPath in the install record of every profile that has
-#        the plugin, then sanity-check (cache dir exists; installPath owns its profile).
-#        Profiles without the plugin are skipped, never given it (F-15).
-MARKETPLACE="$MARKETPLACE" ./scripts/repoint-install-records.sh "$PLUGIN" "$VERSION"
-
-# 6.5. profile parity — EVERY array element, not just [0] ----------------------
-# Check every scope in the install records and verify marketplace registrations.
-./scripts/check-profile-parity.sh "$PLUGIN" || {
-  echo "✗ profile parity failed — NOT pushing. Fix the records above, then re-run."; exit 1; }
+# 4 to 6.5. the local half: caches, Copilot, Codex, install records, parity ----
+#    scripts/sync-profiles.sh. After a pull that brought a bump commit, run it on its own.
+MARKETPLACE="$MARKETPLACE" ./scripts/sync-profiles.sh "$PLUGIN" "$VERSION"
 
 # 7. push ----------------------------------------------------------------------
 if [ "${NO_PUSH:-0}" = "1" ]; then echo "▶ NO_PUSH=1 — committed locally, not pushed"; else git push; fi

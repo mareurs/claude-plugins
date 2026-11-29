@@ -20,6 +20,8 @@ make_clone() {
   rm -rf "$H/repo"
   git clone -q --no-hardlinks "$ROOT" "$H/repo" || return 1
   cp "$ROOT/scripts/release.sh" "$H/repo/scripts/release.sh"
+  cp "$ROOT/scripts/bump-version.sh" "$ROOT/scripts/sync-profiles.sh" "$H/repo/scripts/"
+  git -C "$H/repo" add scripts/bump-version.sh scripts/sync-profiles.sh
   git -C "$H/repo" config user.email t@example.com; git -C "$H/repo" config user.name t
   git -C "$H/repo" commit -qam "test: the release.sh under test" 2>/dev/null || true
 }
