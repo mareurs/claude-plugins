@@ -9,7 +9,7 @@ Decide which boxes a project keeps and where each body of records belongs. The r
 
 Nothing is made, moved or filed before approval. Specs, plans, ADRs and memories are never moved by this skill, and `docs/superpowers/` and `docs/plans/` are never surveyed.
 
-## Inputs (read only)
+## Inputs
 
 - Flat sources: the `*.md` files directly in `docs/trackers/` and `docs/issues/` (not `archive/`).
 - Boxes: `codescout box --json` (each collection with `address`, `dir`, `hot`, `summary`; `candidates`; `memory_topics`) and `codescout box check`.
@@ -18,7 +18,7 @@ Nothing is made, moved or filed before approval. Specs, plans, ADRs and memories
 
 ## 1. Survey
 
-Run these, read the output, and ask the operator nothing yet.
+The survey writes nothing to the project tree. The binary may create its own `.codescout/` skeleton. Run these, read the output, and ask the operator nothing yet.
 
 ```bash
 python3 <skill dir>/layout_inventory.py <repo> --json
@@ -41,11 +41,13 @@ Each finding becomes at most one plan row. Report only the findings that fire.
 | unused box | a collection whose `codescout box <address> list` shows no live entry and whose newest commit (`git log -1 --format=%cs -- <dir>`) is older than 60 days | `target` `archive`: retire it (the `exit_when` of its readme), or keep it and say why |
 | misused box | a collection whose live entries fit another collection's `summary` better than their own | refile into the better box, or widen the `summary` in the readme |
 | redundant boxes | two collections with overlapping `summary` and `entry_kinds` | merge into one collection |
-| box candidate | `codescout box check` prints `box candidates` | `new:<template> <box>/<collection>` (add the line `**Grown from:** [[runtime-runtime]]` to its readme), or reject it (section 4) |
-| no-box source | a script row with shape `document` (a snapshot or a policy) | `no-box`: move it out as a report or a convention with `doc(action="move")`; never make a box of it |
+| box candidate | `codescout box check` prints `box candidates` | `new:<template> <box>/<collection>`, or reject it (section 4) |
+| no-box source | a script row with shape `document` (a snapshot or a policy) and `archive` null | `no-box`: move it out as a report or a convention with `doc(action="move")`; never make a box of it |
 | ledger in memory | a memory topic that holds dated, status-bearing items | tell the operator; no row, no move |
 
-A script row with `archive` set (`idle-no-reader` or `terminal-status`) is an `archive` row: its reason is the `archive` value. The archive move itself belongs to the tracker hygiene sweep; the plan only records it.
+Precedence: a script row with `archive` set (`idle-no-reader` or `terminal-status`) gets target `archive`, also when its shape is `document`; its reason is the `archive` value. The archive move itself belongs to the tracker hygiene sweep. `no-box` is the plan's own verdict for a source that fits no box; the script never prints it.
+
+A `new:` row for a box candidate adds the line `**Grown from:** [[runtime-runtime]]` to the new readme. The topic's open entries move with `codescout box promote <entry> --to <box>/<collection>`, one call per entry.
 
 ## 3. The plan
 
@@ -65,44 +67,56 @@ One table, one row per source or box. Columns, exactly:
   - `no-box` (not a record ledger).
 - `reason`: one line, with the finding name and the evidence (`days_idle`, record count, the candidate count).
 
+The plan lists only approved rows. A rejected or deferred row is not filed.
+
 ## 4. Gate
 
 Show the whole plan on one screen. The operator answers per row: approve, reject or defer.
 
-- An approved row goes into the plan entry.
-- A deferred row stays out and the next run proposes it again.
-- A rejected row stays out. A rejected box candidate is filed as a decision with the field `not_a_box` (below), so that `codescout box check` stops listing it.
+- A deferred row stays out; the next run proposes it again.
+- A rejected box candidate is filed as a decision with the field `not_a_box` (section 5), so that `codescout box check` stops listing it.
 
-When the repository has no `runtime` collection, say so on the first line of the screen and ask for the bootstrap. After the answer:
+When the repository has no `runtime` collection, say so on the first line of the screen and ask for the bootstrap. Each of its three steps is its own approval. When the operator declines, nothing is filed and the run stops.
 
-1. Make sure `.gitignore` holds the line `/.codescout/derived.db*`. Without it the next call prints `NOT DONE`. Commit that line first.
+1. Run `git diff -- .gitignore`. When it holds changes other than the line `/.codescout/derived.db*`, stop and tell the operator; never commit them. Otherwise make sure the file holds that line (without it the next call prints `NOT DONE`) and commit it.
 2. `codescout box new runtime --title Runtime`
 3. Commit the paths it prints, by exact name.
 
-Each of the three is its own step.
-
 ## 5. File the plan
 
-One entry in `runtime/runtime`, kind `decision`, status `open`, title `Box layout YYYY-MM-DD` (today), body the approved table. The JSON gives the entry its topic, which `codescout box check` requires.
+One entry in `runtime/runtime`, kind `decision`, status `open`, title `Box layout YYYY-MM-DD` (today), body the approved table. The JSON gives the entry its topic, which `codescout box check` requires. Consumers read the newest open `Box layout` entry.
+
+First list the open plans: `codescout box runtime/runtime list`, lines titled `Box layout`.
+
+- No open plan: add.
 
 ```bash
 codescout box runtime/runtime add --kind decision --title "Box layout YYYY-MM-DD" \
   --text body - '{"fields":{"topics":["box-layout"]}}' < plan.md
 ```
 
-The command files the entry, commits it and prints its key.
+  `add` commits the entry and prints its key.
 
-A rejected box candidate is a separate `decision`. `not_a_box` and `topics` go under `fields`; the topic is the candidate's:
+- An older open plan: file the new plan and close the old one in one call; the old entry ends `superseded`. Run the git line it prints.
+
+```bash
+codescout box runtime/runtime supersede <old key>... --title "Box layout YYYY-MM-DD" \
+  --text body - '{"fields":{"topics":["box-layout"]}}' < plan.md
+```
+
+- A plan titled with today's date is open: `add` refuses a second one. Change its rows with `codescout box runtime/runtime edit <key> --old '<old row>' --new '<new row>'` (one occurrence per call), then run the git line it prints. If today's plan is closed, `add` refuses and prints a reopen call (`codescout call doc ...`); run it, then edit.
+
+A rejected box candidate is a separate `decision`. `not_a_box` and `topics` go under `fields`, and the topics value is the candidate's own topic, so that the entry never makes another topic a candidate:
 
 ```bash
 codescout box runtime/runtime add --kind decision --title "Not a box: <topic>" \
-  --text body - '{"fields":{"not_a_box":"<topic>","topics":["layout"]}}' <<< "Rejected YYYY-MM-DD: <reason>"
+  --text body - '{"fields":{"not_a_box":"<topic>","topics":["<topic>"]}}' <<< "Rejected YYYY-MM-DD: <reason>"
 ```
 
-When every row of a plan entry is executed or rejected, close it:
+A row counts as executed when its source file is gone from the flat folder (moved or archived) and, for a box target, the target collection holds its entries. When every row of the plan entry is executed, close it, then run the git line that `close` prints:
 
 ```bash
-codescout box runtime/runtime close <entry key> done --text reason - <<< "all rows executed or rejected"
+codescout box runtime/runtime close <entry key> done --text reason - <<< "all rows executed"
 ```
 
 Then run `codescout box check`; it must print no findings for the plan entry.
@@ -111,5 +125,5 @@ Then run `codescout box check`; it must print no findings for the plan entry.
 
 - Read the output of every call before the next one. A claim about a box needs the line you read.
 - The plan names a template only if `codescout box new` or a skill folder lists it.
-- A source that the script marks `archive` or `no-box` is never migrated into a box.
+- A source that the plan marks `archive` or `no-box` is never migrated into a box.
 - Commit only the paths a command prints, by exact name.

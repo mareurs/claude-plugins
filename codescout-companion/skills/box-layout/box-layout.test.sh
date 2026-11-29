@@ -1,12 +1,21 @@
 #!/usr/bin/env bash
 # Colocated structural test for the box-layout skill. PHRASE-MATCHING: it proves the text names what
-# it must (the survey calls, the findings, the plan contract), not that an agent follows it.
+# it must (the survey calls, the findings, the plan contract and lifecycle), not that an agent
+# follows it. The command lines are proven against the binary by hand (task report).
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKILL="$SCRIPT_DIR/SKILL.md"
 PASS=0; FAIL=0
 pass() { echo "PASS: $1"; PASS=$((PASS+1)); }
 fail() { echo "FAIL: $1 -- $2"; FAIL=$((FAIL+1)); }
+has() { grep -qF -- "$1" "$SKILL" && pass "$2" || fail "$2" "absent: $1"; }
+# hasline NEEDLE... : one line holds every needle
+hasline() {
+  local label="$1"; shift
+  local l; l=$(cat "$SKILL")
+  while [ $# -gt 0 ]; do l=$(printf '%s\n' "$l" | grep -F -- "$1" || true); shift; done
+  [ -n "$l" ] && pass "$label" || fail "$label" "no single line holds all needles"
+}
 
 if [ ! -f "$SKILL" ]; then
   fail "skill exists" "no $SKILL"
@@ -19,42 +28,74 @@ echo "$FM" | grep -Eq '^description: *"?Use when' && pass "description starts wi
 SIZE=$(wc -c < "$SKILL")
 [ "$SIZE" -lt 12288 ] && pass "SKILL.md is $SIZE bytes (< 12288)" || fail "size" "$SIZE bytes"
 
-for needle in 'layout_inventory.py' 'codescout box --json' 'codescout box check' 'not_a_box' 'runtime/runtime' \
-  'decision' 'Box layout YYYY-MM-DD' 'source | shape | target | reason' \
-  'codescout box new runtime --title Runtime' '/.codescout/derived.db*'; do
-  grep -qF -- "$needle" "$SKILL" && pass "names $needle" || fail "names $needle" "absent"
-done
+# survey calls
+has 'layout_inventory.py <repo> --json' "survey runs layout_inventory.py with --json"
+has 'codescout box --json' "survey reads codescout box --json"
+has 'codescout box check' "survey reads codescout box check"
+has 'The survey writes nothing to the project tree' "survey states what it writes"
 
+# findings, each as a table row that carries its detect and proposal cells
 for finding in 'homeless records' 'unused box' 'misused box' 'redundant boxes' 'box candidate' 'no-box source' 'ledger in memory'; do
-  grep -qF -- "$finding" "$SKILL" && pass "names finding: $finding" || fail "names finding: $finding" "absent"
+  grep -qE "^\| $finding \|[^|]+\|[^|]+\|$" "$SKILL" && pass "finding row: $finding" || fail "finding row: $finding" "no 3-cell table row"
 done
+hasline "unused box row holds the 60-day threshold" '| unused box |' 'older than 60 days'
+hasline "precedence: archive set beats shape document" 'Precedence' '`archive` set' 'also when its shape is `document`'
+hasline "no-box is the plan's verdict, not a script value" '`no-box` is the plan' 'the script never prints it'
+hasline "candidate topic entries move with promote" 'codescout box promote <entry> --to <box>/<collection>'
 
-# the target forms of the plan contract
-for form in '<box>/<collection>' 'new:<template>' 'archive' 'no-box'; do
-  grep -qF -- "$form" "$SKILL" && pass "names target form: $form" || fail "names target form: $form" "absent"
-done
+# the plan contract
+has 'source | shape | target | reason' "plan columns"
+has 'Box layout YYYY-MM-DD' "plan title"
+has '  - `<box>/<collection>` (an existing collection takes the records),' "target form: existing collection"
+has '  - `new:<template> <box>/<collection>` (make it from that template),' "target form: new:<template>"
+has '  - `archive` (retire or archive whole),' "target form: archive"
+has '  - `no-box` (not a record ledger).' "target form: no-box"
+has 'The plan lists only approved rows. A rejected or deferred row is not filed.' "plan lists approved rows only"
 
-# the gate offers all three answers
-grep -qF 'approve' "$SKILL" && grep -qF 'reject' "$SKILL" && grep -qF 'defer' "$SKILL" \
-  && pass "gate names approve, reject and defer" || fail "gate" "approve, reject or defer absent"
+# gate
+has 'The operator answers per row: approve, reject or defer.' "gate: approve, reject or defer"
+has 'Each of its three steps is its own approval. When the operator declines, nothing is filed and the run stops.' "bootstrap: per-step approval, decline stops"
+hasline "bootstrap diff guard" 'git diff -- .gitignore' 'never commit them'
+IGN=$(grep -nF 'Run `git diff -- .gitignore`' "$SKILL" | head -1 | cut -d: -f1)
+NEW=$(grep -nF 'codescout box new runtime --title Runtime' "$SKILL" | head -1 | cut -d: -f1)
+if [ -n "$IGN" ] && [ -n "$NEW" ] && [ "$IGN" -lt "$NEW" ]; then
+  pass "the ignore step ($IGN) comes before box new runtime ($NEW)"
+else
+  fail "bootstrap order" "ignore step '${IGN:-none}', box new line '${NEW:-none}'"
+fi
+has '/.codescout/derived.db*' "bootstrap names the ignore line"
 
-# a path or skill that must not be named, except on a line that says it is never touched
+# filing: the plan add carries topics; lifecycle
+has "--text body - '{\"fields\":{\"topics\":[\"box-layout\"]}}' < plan.md" "plan add carries the box-layout topic under fields"
+has 'Consumers read the newest open `Box layout` entry.' "consumers read the newest open plan"
+hasline "older open plan: supersede closes it as superseded" 'An older open plan' 'close the old one in one call' '`superseded`'
+has 'codescout box runtime/runtime supersede <old key>... --title "Box layout YYYY-MM-DD"' "supersede line for an older plan"
+hasline "same-day plan: add refuses, edit the rows" "A plan titled with today's date is open" '`add` refuses a second one' 'codescout box runtime/runtime edit <key> --old'
+hasline "same-day closed plan: reopen call" "If today's plan is closed" 'reopen call'
+
+# not_a_box: nested under fields, topics value is the candidate's topic
+has '{"fields":{"not_a_box":"<topic>","topics":["<topic>"]}}' "not_a_box nested under fields, topics value is <topic>"
+if grep -F '"not_a_box"' "$SKILL" | grep -qF '"topics":["layout"]'; then
+  fail "not_a_box topics value is not a fixed word" "a fixed topic word follows not_a_box"
+else
+  pass "not_a_box topics value is not a fixed word"
+fi
+hasline "not_a_box topic is the candidate's own" 'the topics value is the candidate' 'own topic'
+
+# executed and close
+has 'A row counts as executed when its source file is gone from the flat folder (moved or archived) and, for a box target, the target collection holds its entries.' "executed definition"
+hasline "close step: close then the printed git line" 'When every row of the plan entry is executed, close it' 'run the git line that `close` prints'
+has 'codescout box runtime/runtime close <entry key> done --text reason -' "close line"
+
+# the rules and banned names (word-bounded never/not exempts a prohibition line)
+has 'A source that the plan marks `archive` or `no-box` is never migrated into a box.' "rule: plan marks archive or no-box"
 for banned in 'migrating-trackers' 'docs/superpowers' 'docs/plans'; do
-  bad=$(grep -nF -- "$banned" "$SKILL" | grep -viE 'never|not' || true)
+  bad=$(grep -nF -- "$banned" "$SKILL" | grep -vE '\bnever\b|\bnot\b' || true)
   [ -z "$bad" ] && pass "names $banned only in a prohibition" || fail "names $banned" "$bad"
 done
 for banned in 'git add -A' 'git push'; do
   grep -qF -- "$banned" "$SKILL" && fail "does not name $banned" "found in SKILL.md" || pass "does not name $banned"
 done
-
-# the bootstrap order: the ignore line comes before the box new line
-IGN=$(grep -nF '/.codescout/derived.db*' "$SKILL" | head -1 | cut -d: -f1)
-NEW=$(grep -nF 'codescout box new runtime --title Runtime' "$SKILL" | head -1 | cut -d: -f1)
-if [ -n "$IGN" ] && [ -n "$NEW" ] && [ "$IGN" -le "$NEW" ]; then
-  pass "the ignore line ($IGN) comes before box new runtime ($NEW)"
-else
-  fail "bootstrap order" "ignore line '${IGN:-none}', box new line '${NEW:-none}'"
-fi
 
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
