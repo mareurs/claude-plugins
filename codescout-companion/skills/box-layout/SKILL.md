@@ -47,7 +47,7 @@ Each finding becomes at most one plan row. Report only the findings that fire.
 
 Precedence: a script row with `archive` set (`idle-no-reader` or `terminal-status`) gets target `archive`, also when its shape is `document`; its reason is the `archive` value. The archive move itself belongs to the tracker hygiene sweep. `no-box` is the plan's own verdict for a source that fits no box; the script never prints it.
 
-A `new:` row for a box candidate adds the line `**Grown from:** [[runtime-runtime]]` to the new readme. The topic's open entries move with `codescout box promote <entry> --to <box>/<collection>`, one call per entry.
+A `new:` row for a box candidate adds the line `**Grown from:** [[runtime-runtime]]` to the new readme. The topic's open entries move with `codescout box <from> promote <entry> --to <box>/<collection>`, one call per entry.
 
 ## 3. The plan
 
@@ -115,14 +115,16 @@ codescout box runtime/runtime add --kind decision --title "Not a box: <topic>" \
 
 ## 6. Execute the approved rows
 
-The gate approved each row. Execute row by row, show each result, and stop at a refusal. A deferred row is not executed. Every command below commits nothing; run the git line it prints, by exact name.
+Execute the rows of the filed plan, row by row. Show each result and stop at a refusal. A rejected or deferred row is not executed. A command that prints a git line commits nothing: run that line, by exact name.
 
-- `new:<template> <box>/<collection>`: `codescout box new <template> <box>/<collection> --title "<title>"`. For a skill-folder template, `<template>` is its folder path. Commit the printed paths; the `.gitignore` check of the bootstrap applies when the command touches that file. For a box candidate, then add the `**Grown from:**` line and move each open entry of the topic: `codescout box <from> promote <entry> --to <box>/<collection>` (add `--kind <kind>` when the target declares several kinds).
-- `no-box`: the `doc` tool's `move` action, as the findings table says.
-- Retire a collection: `codescout box <box>/<collection> end`. It refuses a ledger, a collection with an open entry and a box of several collections; then tell the operator, no move.
-- Merge or refile: `codescout box <from> promote <entry> --to <box>/<collection>`, one call per entry. It refuses a target in the same box; then tell the operator, no move. A `summary` widened in a readme is the operator's edit.
-- `archive` rows are not executed here: the tracker hygiene sweep archives them.
+- `new:<template> <box>/<collection>`: `codescout box new <template> <box>/<collection> --title "<title>"`. For a skill-folder template, `<template>` is its folder path. When it prints `NOT DONE` about the `.gitignore` line, commit that line first (the bootstrap check) and repeat. For a box candidate, add the `**Grown from:**` line to the new readme before the commit. Then commit the paths `box new` printed, the readme among them. Then move each open entry of the topic: `codescout box <from> promote <entry> --to <box>/<collection>`, and add `--kind <kind>` when the target declares several kinds.
+- `no-box`: the `doc` tool's `move` action, as the findings table says. Its `id` is the document key (the `find` action on the path returns it), never a path. It prints no git line: commit the paths of `stage_together`.
+- `archive` row whose source is a flat file: not executed here; the tracker hygiene sweep archives it.
+- `archive` row whose source is a collection address: `codescout box <box>/<collection> end`. It refuses a ledger and a collection with an open entry; then tell the operator, no move.
+- Merge or refile: `codescout box <from> promote <entry> --to <box>/<collection>` for each open entry (`--kind <kind>` as above). It refuses a closed entry, the same collection as target, and a source whose readme lacks the line `promoted: terminal`; then tell the operator, no move. After a merge, `end` the source when it is a stream with no open entry left. A `summary` widened in a readme is the operator's edit.
 - The move of a flat file's records into an existing collection is not done by this skill. It makes sure the target collection exists.
+
+A row that no run can finish (a flat file whose target is an existing collection, or a retire that was refused) stays in the open plan until it is done.
 
 ## 7. Close the plan
 

@@ -59,7 +59,7 @@ done
 hasline "unused box row holds the 60-day threshold" '| unused box |' 'older than 60 days'
 hasline "precedence: archive set beats shape document" 'Precedence' '`archive` set' 'also when its shape is `document`'
 hasline "no-box is the plan's verdict, not a script value" '`no-box` is the plan' 'the script never prints it'
-hasline "candidate topic entries move with promote" 'codescout box promote <entry> --to <box>/<collection>'
+hasline "candidate topic entries move with promote" 'codescout box <from> promote <entry> --to <box>/<collection>' 'one call per entry'
 
 # the plan contract
 has 'source | shape | target | reason' "plan columns"
@@ -108,15 +108,21 @@ hasline "not_a_box topic is the candidate's own" 'the topics value is the candid
 
 # execute the approved rows
 has '## 6. Execute the approved rows' "execute step exists"
-has 'Execute row by row, show each result, and stop at a refusal. A deferred row is not executed.' "execute: row by row, stop at a refusal, deferred row is not executed"
+has 'Execute the rows of the filed plan, row by row. Show each result and stop at a refusal. A rejected or deferred row is not executed.' "execute: filed plan, row by row, stop at a refusal, rejected or deferred row not executed"
+has 'A command that prints a git line commits nothing: run that line, by exact name.' "execute: run the printed git line"
 has '- `new:<template> <box>/<collection>`: `codescout box new <template> <box>/<collection> --title "<title>"`.' "execute: new: row runs codescout box new with a title"
-hasline "execute: skill-folder template is a folder path, box new prints paths to commit" 'For a skill-folder template' 'its folder path' 'Commit the printed paths'
-hasline "execute: box candidate promotes each open entry, --kind when several kinds" 'move each open entry of the topic' 'codescout box <from> promote <entry> --to <box>/<collection>' '--kind <kind>'
-hasline "execute: no-box row uses the doc move action in prose" '- `no-box`:' "the \`doc\` tool's \`move\` action"
-hasline "execute: retire is box end, refusals tell the operator" 'Retire a collection' 'codescout box <box>/<collection> end' 'tell the operator, no move'
-hasline "execute: merge or refile by promote, same-box refusal" 'Merge or refile' 'promote <entry> --to <box>/<collection>' 'a target in the same box'
-has '- `archive` rows are not executed here: the tracker hygiene sweep archives them.' "execute: archive rows are not executed here"
+hasline "execute: skill-folder template is a folder path" 'For a skill-folder template' 'its folder path'
+hasline "execute: NOT DONE about .gitignore means commit that line first" 'prints `NOT DONE` about the `.gitignore` line' 'commit that line first'
+hasline "execute: Grown from line is added before the commit of the printed paths, readme among them" 'add the `**Grown from:**` line to the new readme before the commit' 'Then commit the paths `box new` printed, the readme among them.'
+hasline "execute: box candidate promotes each open entry, --kind when several kinds" 'Then move each open entry of the topic' 'codescout box <from> promote <entry> --to <box>/<collection>' '--kind <kind>'
+hasline "execute: no-box row uses the doc move action in prose, id is a key, commit stage_together" '- `no-box`:' "the \`doc\` tool's \`move\` action" 'never a path' 'commit the paths of `stage_together`'
+has '- `archive` row whose source is a flat file: not executed here; the tracker hygiene sweep archives it.' "execute: flat-file archive rows are not executed here"
+hasline "execute: archive row on a collection address is retired by end" '- `archive` row whose source is a collection address:' 'codescout box <box>/<collection> end' 'a ledger and a collection with an open entry' 'tell the operator, no move'
+hasline "execute: merge or refile by promote, real refusals" '- Merge or refile:' 'codescout box <from> promote <entry> --to <box>/<collection>' 'a closed entry, the same collection as target' 'lacks the line `promoted: terminal`' 'end` the source when it is a stream with no open entry left'
+if grep -qF 'same box' "$SKILL"; then fail "no same-box refusal claim" "SKILL.md says 'same box' (a promote into another collection of the same box works)"; else pass "no same-box refusal claim"; fi
+if grep -F 'codescout box promote <entry>' "$SKILL" >/dev/null; then fail "one spelling of promote" "found 'codescout box promote <entry>'"; else pass "one spelling of promote"; fi
 has "- The move of a flat file's records into an existing collection is not done by this skill. It makes sure the target collection exists." "execute: records move into an existing collection is not done here"
+has 'A row that no run can finish (a flat file whose target is an existing collection, or a retire that was refused) stays in the open plan until it is done.' "execute: an unfinishable row stays in the open plan"
 E=$(grep -nF '## 6. Execute the approved rows' "$SKILL" | head -1 | cut -d: -f1)
 F=$(grep -nF 'codescout box runtime/runtime add --kind decision --title "Box layout YYYY-MM-DD"' "$SKILL" | head -1 | cut -d: -f1)
 C=$(grep -nF 'When every row of the plan entry is executed, close it' "$SKILL" | head -1 | cut -d: -f1)
