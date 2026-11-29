@@ -1010,8 +1010,15 @@ test('sweep: Windows deletes at most 50 expired paths, oldest first, and finishe
     },
   })
 
-  expect(await startSession($, on)).toBe(true)
-  expect(await startSession($, on)).toBe(true)
+  // `on` may register a handler only before the first `$` call, so register once and start twice.
+  let reached = 0
+  on('session.start', () => {
+    reached++
+    return { cwd: '/proj' }
+  })
+  await $.session.start({ cwd: '/proj', surface: null, isInteractive: false })
+  await $.session.start({ cwd: '/proj', surface: null, isInteractive: false })
+  expect(reached).toBe(2)
 
   expect(w.runs[0]).toEqual([
     'cmd', '/c', 'del', '/q',
