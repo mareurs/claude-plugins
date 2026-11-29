@@ -113,6 +113,19 @@ codescout box runtime/runtime add --kind decision --title "Not a box: <topic>" \
   --text body - '{"fields":{"not_a_box":"<topic>","topics":["<topic>"]}}' <<< "Rejected YYYY-MM-DD: <reason>"
 ```
 
+## 6. Execute the approved rows
+
+The gate approved each row. Execute row by row, show each result, and stop at a refusal. A deferred row is not executed. Every command below commits nothing; run the git line it prints, by exact name.
+
+- `new:<template> <box>/<collection>`: `codescout box new <template> <box>/<collection> --title "<title>"`. For a skill-folder template, `<template>` is its folder path. Commit the printed paths; the `.gitignore` check of the bootstrap applies when the command touches that file. For a box candidate, then add the `**Grown from:**` line and move each open entry of the topic: `codescout box <from> promote <entry> --to <box>/<collection>` (add `--kind <kind>` when the target declares several kinds).
+- `no-box`: the `doc` tool's `move` action, as the findings table says.
+- Retire a collection: `codescout box <box>/<collection> end`. It refuses a ledger, a collection with an open entry and a box of several collections; then tell the operator, no move.
+- Merge or refile: `codescout box <from> promote <entry> --to <box>/<collection>`, one call per entry. It refuses a target in the same box; then tell the operator, no move. A `summary` widened in a readme is the operator's edit.
+- `archive` rows are not executed here: the tracker hygiene sweep archives them.
+- The move of a flat file's records into an existing collection is not done by this skill. It makes sure the target collection exists.
+
+## 7. Close the plan
+
 A row counts as executed when its source is done: a flat file is gone from its folder (moved or archived) and, for a box target, the target collection holds its entries; a collection address is retired or merged; a `topic <name>` row has its open entries promoted into the new box. When every row of the plan entry is executed, close it, then run the git line that `close` prints:
 
 ```bash

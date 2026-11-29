@@ -106,6 +106,26 @@ else
 fi
 hasline "not_a_box topic is the candidate's own" 'the topics value is the candidate' 'own topic'
 
+# execute the approved rows
+has '## 6. Execute the approved rows' "execute step exists"
+has 'Execute row by row, show each result, and stop at a refusal. A deferred row is not executed.' "execute: row by row, stop at a refusal, deferred row is not executed"
+has '- `new:<template> <box>/<collection>`: `codescout box new <template> <box>/<collection> --title "<title>"`.' "execute: new: row runs codescout box new with a title"
+hasline "execute: skill-folder template is a folder path, box new prints paths to commit" 'For a skill-folder template' 'its folder path' 'Commit the printed paths'
+hasline "execute: box candidate promotes each open entry, --kind when several kinds" 'move each open entry of the topic' 'codescout box <from> promote <entry> --to <box>/<collection>' '--kind <kind>'
+hasline "execute: no-box row uses the doc move action in prose" '- `no-box`:' "the \`doc\` tool's \`move\` action"
+hasline "execute: retire is box end, refusals tell the operator" 'Retire a collection' 'codescout box <box>/<collection> end' 'tell the operator, no move'
+hasline "execute: merge or refile by promote, same-box refusal" 'Merge or refile' 'promote <entry> --to <box>/<collection>' 'a target in the same box'
+has '- `archive` rows are not executed here: the tracker hygiene sweep archives them.' "execute: archive rows are not executed here"
+has "- The move of a flat file's records into an existing collection is not done by this skill. It makes sure the target collection exists." "execute: records move into an existing collection is not done here"
+E=$(grep -nF '## 6. Execute the approved rows' "$SKILL" | head -1 | cut -d: -f1)
+F=$(grep -nF 'codescout box runtime/runtime add --kind decision --title "Box layout YYYY-MM-DD"' "$SKILL" | head -1 | cut -d: -f1)
+C=$(grep -nF 'When every row of the plan entry is executed, close it' "$SKILL" | head -1 | cut -d: -f1)
+if [ -n "$E" ] && [ -n "$F" ] && [ -n "$C" ] && [ "$F" -lt "$E" ] && [ "$E" -lt "$C" ]; then
+  pass "execute step ($E) sits between filing the plan ($F) and the close rule ($C)"
+else
+  fail "execute step position" "file '${F:-none}', execute '${E:-none}', close '${C:-none}'"
+fi
+
 # executed and close
 hasline "executed: flat file, collection address and topic rows" 'A row counts as executed when its source is done' 'a flat file is gone from its folder' 'the target collection holds its entries' 'a collection address is retired or merged' 'a `topic <name>` row has its open entries promoted'
 hasline "close step: close then the printed git line" 'When every row of the plan entry is executed, close it' 'run the git line that `close` prints'
