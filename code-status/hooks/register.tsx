@@ -93,31 +93,17 @@ async function buddy($: any, cwd: string, cfg: string, sid: string): Promise<Bud
   }
 }
 
-// The folder name of a linked worktree, else undefined: in a linked worktree `--git-dir` is
-// <common dir>/worktrees/<name>, so it differs from `--git-common-dir`.
-function parseWorktree(out: string): string | undefined {
-  const [gitDir, commonDir, top] = out.split('\n')
-  if (!gitDir || !commonDir || !top || gitDir === commonDir) return undefined
-  return top.split('/').pop() || undefined
-}
-
 async function gather($: any): Promise<Snap> {
   let cwd = ''
   let git: Pick<Snap, 'branch' | 'ahead' | 'behind' | 'dirty'> = { ahead: 0, behind: 0, dirty: 0 }
-  let worktree: string | undefined
   try {
     cwd = await $.session.cwd()
     const r = await $.process.run(['git', 'status', '-b', '--porcelain'], { cwd })
     if (r.exitCode === 0) git = parseGit(String(r.stdout ?? ''))
-    const w = await $.process.run(
-      ['git', 'rev-parse', '--path-format=absolute', '--git-dir', '--git-common-dir', '--show-toplevel'],
-      { cwd },
-    )
-    if (w.exitCode === 0) worktree = parseWorktree(String(w.stdout ?? ''))
   } catch {}
 
   const { cfg, sid } = await where($)
-  const snap: Snap = { ...git, worktree, limits: [], isEstimate: false, buddy: {}, profile: profileOf(cfg) }
+  const snap: Snap = { ...git, limits: [], isEstimate: false, buddy: {}, profile: profileOf(cfg) }
   try {
     snap.model = String(await $.session.model()) || undefined
   } catch {}
@@ -153,7 +139,6 @@ const YELLOW = 179
 const RED = 167
 const CYAN = 80
 const ORANGE = 173
-const PURPLE = 141
 
 const tone = (pct: number) => (pct >= 85 ? RED : pct >= 60 ? YELLOW : GREEN)
 const visible = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, '').length
@@ -203,18 +188,16 @@ function segments(s: Snap, now: number): Seg[] {
 }
 
 // The rows under the first, one for each thing buddy has: `buddies: …`, `cs: …` (the recon badge
-// and the linked worktree end it, both being what a codescout session is working in), `skills: …`.
-// A part there is none of is left out; the worktree alone still gets a row.
-function buddyRows(b: Buddy, worktree?: string): string[] {
+// ends it, reconnaissance being a codescout skill), `skills: …`. A part buddy has not is left out.
+function buddyRows(b: Buddy): string[] {
   const part = (line: string) => {
     const at = line.indexOf(': ')
     return at < 0 ? line : `${DIM}${line.slice(0, at)}: ${RESET}${line.slice(at + 2)}`
   }
   const recon = b.recon ? `${E}${b.recon.includes('•') ? 95 : 35}m${b.recon}${RESET}` : ''
-  const tree = worktree ? color(PURPLE, `⌂ ${worktree}`) : ''
   const rows: string[] = []
   if (b.buddies) rows.push(`${DIM}buddies: ${RESET}${b.buddies}`)
-  const cs = [b.cs ? part(b.cs) : '', recon, tree].filter(Boolean).join(' ')
+  const cs = [b.cs ? part(b.cs) : '', recon].filter(Boolean).join(' ')
   if (cs) rows.push(cs)
   if (b.skills) rows.push(part(b.skills))
   return rows
@@ -232,7 +215,7 @@ function compose(s: Snap, now: number, cols: number, maxRows: number): string {
     segs = segs.filter(x => x.key !== key)
   }
   const rows = [` ${segs.map(x => x.text).join(SEP)}`]
-  for (const row of buddyRows(s.buddy, s.worktree).slice(0, Math.max(0, maxRows - 1))) rows.push(` ${row}`)
+  for (const row of buddyRows(s.buddy).slice(0, Math.max(0, maxRows - 1))) rows.push(` ${row}`)
   return rows.join('\n')
 }
 

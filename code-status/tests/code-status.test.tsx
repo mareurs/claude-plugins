@@ -11,7 +11,7 @@ const BUDDY = '{"buddies":"yeti","cs":"cs: reconnaissance","skills":"skills: plu
 
 // Draws the status line over a session whose engine answers as set below, and returns what the mod
 // handed to the engine as the text of the line, and the commands it ran.
-async function draw($: any, on: any, opts: { buddy?: string; maxRows?: number; columns?: number; worktree?: boolean; status?: string } = {}) {
+async function draw($: any, on: any, opts: { buddy?: string; maxRows?: number; columns?: number; status?: string } = {}) {
   const store: Record<string, any> = {}
   const ran: string[][] = []
   on('state.get', (_: any, e: any) => ({ value: store[JSON.stringify(e)] ?? { value: null, version: 0 } }))
@@ -37,14 +37,7 @@ async function draw($: any, on: any, opts: { buddy?: string; maxRows?: number; c
       value: {
         exitCode: 0,
         stderr: '',
-        stdout:
-          e.argv[1] === 'rev-parse'
-            ? opts.worktree
-              ? '/r/.git/worktrees/fix-x\n/r/.git\n/r.worktrees/fix-x\n'
-              : '/r/.git\n/r/.git\n/r\n'
-            : e.argv[0] === 'git'
-              ? (opts.status ?? '## master...origin/master [ahead 1]\n M a.ts\n')
-              : (opts.buddy ?? BUDDY),
+        stdout: e.argv[0] === 'git' ? (opts.status ?? '## master...origin/master [ahead 1]\n M a.ts\n') : (opts.buddy ?? BUDDY),
       },
     } as any
   })
@@ -81,23 +74,8 @@ test('row one: model, branch, five-cell gauges, the profile, the cost last', asy
   expect(row.indexOf('work')).toBeGreaterThan(row.indexOf('5h'))
   expect(row.trimEnd().endsWith('$0.42')).toBe(true)
   // the profile folder is read from <cfg>/projects/<project>/<session>.jsonl
-  expect(ran.map(a => a[0])).toEqual(['git', 'git', 'sh'])
-  expect(row).not.toContain('⌂')
-  expect(ran[2]?.at(-4)).toBe('/home/u/.claude-work')
-})
-
-test('a linked worktree is named after its folder, at the end of the cs: row beside the recon badge', async ($, on) => {
-  const rows = (await draw($, on, { worktree: true })).seen.split('\n').map(plain)
-
-  expect(rows[0]).not.toContain('⌂')
-  expect(rows[2]?.trim()).toBe('cs: reconnaissance [recon] ⌂ fix-x')
-})
-
-test('a linked worktree with nothing else from buddy still gets a row', async ($, on) => {
-  const rows = (await draw($, on, { worktree: true, buddy: '{}' })).seen.split('\n').map(plain)
-
-  expect(rows).toHaveLength(2)
-  expect(rows[1]?.trim()).toBe('⌂ fix-x')
+  expect(ran.map(a => a[0])).toEqual(['git', 'sh'])
+  expect(ran[1]?.at(-4)).toBe('/home/u/.claude-work')
 })
 
 test('a detached HEAD reads detached, not HEAD', async ($, on) => {

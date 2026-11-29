@@ -5,8 +5,6 @@ export type Buddy = { buddies?: string; cs?: string; skills?: string; recon?: st
 
 export type Snap = {
   branch?: string
-  // The folder name of the linked worktree the session stands in; absent in the main checkout.
-  worktree?: string
   ahead: number
   behind: number
   dirty: number
