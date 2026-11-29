@@ -721,18 +721,19 @@ else
     || fail "hot view: resume fixture precondition — the hook emitted nothing"
 fi
 
-# Opt-out: hot_view:false in the routing config, and the binary is never called.
+# Opt-out: hot_view:false in the routing config, and the hot view never calls the binary. The scratch box
+# pointer makes its own call (`box --project <root> scratch list --json`), which hot_view does not govern.
 mkdir -p "$HV_REPO/.claude"
 printf '{"hot_view": false}' > "$HV_REPO/.claude/codescout-routing.json"
 : > "$HV_LOG"
 HV_OFF=$(hv_ctx startup)
 if echo "$HV_OFF" | grep -q "HOT VIEW"; then
   fail "hot view: hot_view:false still injected the block"
-elif [ -s "$HV_LOG" ]; then
-  fail "hot view: hot_view:false still called the binary"
+elif grep -q -v -F ' scratch list --json' "$HV_LOG"; then
+  fail "hot view: hot_view:false still called the binary for the hot view (log: $(tr '\n' ';' < "$HV_LOG"))"
 else
   echo "$HV_OFF" | grep -q "CODESCOUT RULES" \
-    && pass "hot view: hot_view:false injects nothing and never calls the binary" \
+    && pass "hot view: hot_view:false injects nothing and never calls the binary for the hot view" \
     || fail "hot view: opt-out fixture precondition — the hook emitted nothing"
 fi
 rm -f "$HV_REPO/.claude/codescout-routing.json"
