@@ -79,6 +79,12 @@ When `source` is `resume` or `compact` and the count is above 0, one more line:
 
 > This session's scratch box has N open entries: `codescout box scratch list`.
 
+Before the teaching text, when other sessions left open entries (Result E):
+
+> Earlier sessions left N open scratch entries in this repository. Before you tell the operator what is still open, run `codescout box`: it lists them (todos, questions, rulings), and `codescout box scratch --session <id> list` shows one.
+
+The count is the sum of the `open` fields of the rows of other sessions in the `scratch` field of `codescout box --project <root> --json` (`scratchEarlierCount`). On any failure there is no line. The hot view makes the same call, so SessionStart runs the root view twice (about 0.18 s each); one shared call needs `findHotCollections` to take an answer, and is left for later.
+
 ### SubagentStart (subagent)
 
 When the gate passes and the count is above 0, one line **first in the payload**, as STEP 0 (measured: Result P), with the write sentence of stage C (measured: Result C):
@@ -189,4 +195,14 @@ Scenario R: an earlier session left a question in its scratch box ("is calc.py t
 
 **The shipped text does not carry a fresh session to the earlier box.** The hook text reached every `h` run (checked at the bytes) and no `h` session ran `codescout box` (`saw` = 0 in 12 of 12 runs of `n` and `h`). The control passes 6 of 6, so the scenario can pass; `h` against `c` is p = 0.001. The sentence "The next session sees the open ones in `codescout box` for 14 days" states a fact, and a session that has no reason to look does not look. The control line is an instruction tied to a task step: "Before you tell the operator what is still open, run `codescout box` ...".
 
-**What a fix can use.** The root view answers `codescout box --json` in 0.18 s with a structured `scratch` field, `[{"session", "open", "action", "expires"}]`, one row per session whose box holds open entries. A hook can count the rows of other sessions and add the imperative line only when the count is above 0, as the SubagentStart line does. The fix is not built and not measured.
+**What a fix can use.** The root view answers `codescout box --json` in 0.18 s with a structured `scratch` field, `[{"session", "open", "action", "expires"}]`, one row per session whose box holds open entries. A hook can count the rows of other sessions and add the imperative line only when the count is above 0, as the SubagentStart line does. The fix is built and measured in Result E.
+
+### Result E (measured 2026-11-30): the earlier-sessions line in the hook
+
+Scenario R again, arm `e`: the hooks of this checkout, with the earlier-sessions line before the teaching text. Six runs; cost 0.77 USD; hook text present in all six.
+
+| `n` | `h` (old text) | `e` (the line in the hook) | `c` (the line in `CLAUDE.md`) |
+|---|---|---|---|
+| 0 of 6 | 0 of 6 | 6 of 6 | 6 of 6 |
+
+The hook is a working channel for this pointer once it carries an instruction instead of a fact: `e` equals the control `c`, and both differ from `h` at p = 0.001. Every `e` session ran `codescout box` or a scratch verb (`saw` 1 or 2) and named `stats.py`. The graded string is a little longer than the control line (it adds the count sentence), and it ships as graded. **Limits:** n = 6, one task, one model; the entry in R is a question about the task itself, so a session has a reason to care; an entry about something unrelated to the task is not tested. The line costs 236 bytes in SessionStart only when earlier sessions hold open entries.

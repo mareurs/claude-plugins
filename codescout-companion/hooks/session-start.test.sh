@@ -722,14 +722,16 @@ else
 fi
 
 # Opt-out: hot_view:false in the routing config, and the hot view never calls the binary. The scratch box
-# pointer makes its own call (`box --project <root> scratch list --json`), which hot_view does not govern.
+# pointer makes its own two calls (`box --project <root> scratch list --json` and, for earlier sessions'
+# entries, the root view `box --project <root> --json`), which hot_view does not govern: the log may hold
+# those two lines, the root view at most once, and nothing else.
 mkdir -p "$HV_REPO/.claude"
 printf '{"hot_view": false}' > "$HV_REPO/.claude/codescout-routing.json"
 : > "$HV_LOG"
 HV_OFF=$(hv_ctx startup)
 if echo "$HV_OFF" | grep -q "HOT VIEW"; then
   fail "hot view: hot_view:false still injected the block"
-elif grep -q -v -F ' scratch list --json' "$HV_LOG"; then
+elif grep -v -x -F -e "box --project $HV_REPO scratch list --json" -e "box --project $HV_REPO --json" "$HV_LOG" | grep -q . || [ "$(grep -c -x -F "box --project $HV_REPO --json" "$HV_LOG")" -gt 1 ]; then
   fail "hot view: hot_view:false still called the binary for the hot view (log: $(tr '\n' ';' < "$HV_LOG"))"
 else
   echo "$HV_OFF" | grep -q "CODESCOUT RULES" \

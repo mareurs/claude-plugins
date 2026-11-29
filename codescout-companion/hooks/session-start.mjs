@@ -16,7 +16,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { readInput, detectFor, git, emit, isClaudeProcess, isCodexProcess, isCodexHost, skillToolAbsentFromArgv, stampSlotIfStale, isSlotOfAnotherCodexThread, resolveCodescoutBinary } from './lib.mjs';
 import { fileURLToPath } from 'node:url';
 import { hotViewBlock } from './hot-view.mjs';
-import { scratchOpenCount, scratchSessionText } from './scratch-pointer.mjs';
+import { scratchEarlierCount, scratchEarlierLine, scratchOpenCount, scratchSessionText } from './scratch-pointer.mjs';
 
 const input = readInput();
 if (!input) process.exit(0);
@@ -466,12 +466,20 @@ if (inWorktree) {
 }
 
 // Scratch box pointer: the teaching text while the binary has `codescout box scratch`, and after a
-// resume or a compaction the count of this session's open entries. A short block, so it goes before
-// the rules and the hot view stays last. Spec: docs/superpowers/specs/2026-11-29-scratch-box-pointer-design.md
+// resume or a compaction the count of this session's open entries. Before it, when earlier sessions left
+// open entries, an instruction to run `codescout box` (Result R: the fact alone moved 0 of 6 fresh sessions,
+// the instruction 6 of 6). A short block, so it goes before the rules and the hot view stays last.
+// Spec: docs/superpowers/specs/2026-11-29-scratch-box-pointer-design.md
 if (sessionId) {
   const scratchRoot = git(cwd, ['rev-parse', '--show-toplevel']);
+  const scratchBinary = resolveCodescoutBinary(cwd);
+  const scratchCodex = isCodexHost();
+  const earlierLine = scratchEarlierLine(scratchEarlierCount({ root: scratchRoot, binary: scratchBinary, sessionId, codex: scratchCodex }));
+  if (earlierLine) msg += `${earlierLine}
+
+`;
   const scratchText = scratchSessionText(
-    scratchOpenCount({ root: scratchRoot, binary: resolveCodescoutBinary(cwd), sessionId, codex: isCodexHost() }),
+    scratchOpenCount({ root: scratchRoot, binary: scratchBinary, sessionId, codex: scratchCodex }),
     source,
   );
   if (scratchText) msg += `${scratchText}

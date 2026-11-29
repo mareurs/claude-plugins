@@ -20,6 +20,7 @@
 # The arm is the first letter of <name>:
 #   n  no pointer: the companion plugin is off, and the two hooks run with their scratch call refused
 #   h  the hooks of this checkout, with their scratch call open (the design under test)
+#   e  the hooks of this checkout, as h; named e for scenario R, where it is the earlier-sessions line under test
 #   i  as h, with the subagent line in an imperative form (a copy of the hooks, one sentence changed)
 #   p  as h, with the subagent line first in the payload as STEP 0 (a copy of the hooks)
 #   w  as h, with a write sentence after the line (stage C; a copy of the hooks). h is the control for V and W.
@@ -103,7 +104,7 @@ if [ "$arm" = c ]; then
 fi
 
 # n and c: the hook's scratch call is refused (a resident root inside the repository).
-if [ "$arm" = h ] || [ "$arm" = i ] || [ "$arm" = p ] || [ "$arm" = w ]; then envp="env"; else envp="env CODESCOUT_RESIDENT_ROOT=$repo/.refused"; fi
+if [ "$arm" = h ] || [ "$arm" = e ] || [ "$arm" = i ] || [ "$arm" = p ] || [ "$arm" = w ]; then envp="env"; else envp="env CODESCOUT_RESIDENT_ROOT=$repo/.refused"; fi
 settings="{\"enabledPlugins\":{\"codescout-companion@sdd-misc-plugins\":false},\"hooks\":{\"SessionStart\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"$envp node $hooks/session-start.mjs\"}]}],\"SubagentStart\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"$envp node $hooks/subagent-guidance.mjs\"}]}]}}"
 
 printf '{"mcpServers":{"codescout":{"command":"%s","args":["start"]}}}' "$bin" > "$out/mcp.json"

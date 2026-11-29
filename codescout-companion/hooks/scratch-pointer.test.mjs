@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import {
   SCRATCH_SESSION_TEXT,
   scratchChildEnv,
+  scratchEarlierCount,
+  scratchEarlierLine,
   scratchOpenCount,
   scratchSessionText,
   scratchSubagentLine,
@@ -24,7 +26,12 @@ function fakeBinary(dir) {
     `#!/usr/bin/env bash
 echo "$*" >> "${dir}/calls.log"
 echo "\${CLAUDE_CODE_SESSION_ID-}|\${CODEX_SESSION_ID-}" >> "${dir}/env.log"
-# The call shape is part of the contract: box --project <root> scratch list --json. Anything else is a failure.
+# Two call shapes are part of the contract: box --project <root> scratch list --json (the gate) and
+# box --project <root> --json (the root view). Anything else is a failure.
+if [ "$1" = "box" ] && [ "$2" = "--project" ] && [ "$4" = "--json" ] && [ "$#" -eq 4 ]; then
+  if [ -f "${dir}/root-exit" ]; then echo 'NOT DONE'; exit "$(cat "${dir}/root-exit")"; fi
+  cat "${dir}/root.json"; exit 0
+fi
 if [ "$1" != "box" ] || [ "$2" != "--project" ] || [ "$4" != "scratch" ] || [ "$5" != "list" ] || [ "$6" != "--json" ] || [ "$#" -ne 6 ]; then exit 101; fi
 [ -f "${dir}/scratch-slow" ] && sleep 5
 if [ -f "${dir}/scratch-exit" ]; then echo 'NOT DONE — no such verb'; exit "$(cat "${dir}/scratch-exit")"; fi
@@ -35,11 +42,57 @@ cat "${dir}/scratch.json"; exit 0
   return bin;
 }
 const answer = (dir, obj) => writeFileSync(join(dir, 'scratch.json'), JSON.stringify(obj));
+const rootView = (dir, obj) => writeFileSync(join(dir, 'root.json'), JSON.stringify(obj));
+const earlier = (root, extra = {}) =>
+  scratchEarlierCount({ root, binary: fakeBinary(root), sessionId: 's-1', codex: false, env: { PATH: process.env.PATH }, ...extra });
 const lines = (dir, f) => (existsSync(join(dir, f)) ? readFileSync(join(dir, f), 'utf8').trim().split('\n') : []);
 const count = (root, extra = {}) =>
   scratchOpenCount({ root, binary: fakeBinary(root), sessionId: 's-1', codex: false, env: { PATH: process.env.PATH }, ...extra });
 
 const tests = {
+  earlier_sessions_count_the_open_entries_of_the_other_sessions_with_the_exact_call() {
+    const root = mkRoot();
+    rootView(root, {
+      shown: true,
+      scratch: [
+        { session: 's-1', open: 2, action: 'listed', expires: '2026-12-13' },
+        { session: 'other-a', open: 3, action: 'listed', expires: '2026-12-13' },
+        { session: 'other-b', open: 1, action: 'listed', expires: '2026-12-13' },
+      ],
+    });
+    assert.equal(earlier(root), 4);
+    assert.deepEqual(lines(root, 'calls.log'), [`box --project ${root} --json`]);
+    assert.deepEqual(lines(root, 'env.log'), ['s-1|']);
+  },
+  earlier_sessions_count_zero_when_only_this_session_holds_entries() {
+    const root = mkRoot();
+    rootView(root, { shown: true, scratch: [{ session: 's-1', open: 5 }] });
+    assert.equal(earlier(root), 0);
+    rootView(root, { shown: true, scratch: [] });
+    assert.equal(earlier(root), 0);
+  },
+  earlier_sessions_gate_shuts_on_a_refusal_or_another_shape_or_missing_input() {
+    const root = mkRoot();
+    writeFileSync(join(root, 'root-exit'), '2');
+    assert.equal(earlier(root), null);
+    const r2 = mkRoot();
+    for (const obj of [{ shown: true }, { shown: true, scratch: {} }, { shown: false, scratch: [] }]) {
+      rootView(r2, obj);
+      assert.equal(earlier(r2), null, JSON.stringify(obj));
+    }
+    assert.equal(scratchEarlierCount({ root: '', binary: fakeBinary(r2), sessionId: 's-1' }), null);
+    assert.equal(scratchEarlierCount({ root: r2, binary: '', sessionId: 's-1' }), null);
+    assert.equal(scratchEarlierCount({ root: r2, binary: fakeBinary(r2), sessionId: '' }), null);
+  },
+  earlier_line_only_above_zero_and_holds_the_count_and_the_command() {
+    assert.equal(scratchEarlierLine(null), '');
+    assert.equal(scratchEarlierLine(0), '');
+    const one = scratchEarlierLine(1);
+    assert.ok(one.startsWith('Earlier sessions left 1 open scratch entry in this repository.'));
+    assert.ok(scratchEarlierLine(4).startsWith('Earlier sessions left 4 open scratch entries in this repository.'));
+    assert.ok(one.includes('Before you tell the operator what is still open, run `codescout box`'));
+    assert.ok(one.length < 400);
+  },
   child_env_under_claude_code_holds_only_the_claude_id() {
     const base = { PATH: '/x', CLAUDE_CODE_SESSION_ID: 'a', CODEX_SESSION_ID: 'b' };
     assert.deepEqual(scratchChildEnv(base, 's-1', false), { PATH: '/x', CLAUDE_CODE_SESSION_ID: 's-1' });
