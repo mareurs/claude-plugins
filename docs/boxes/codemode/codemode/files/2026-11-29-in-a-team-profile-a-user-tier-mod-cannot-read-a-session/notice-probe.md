@@ -4,4 +4,4 @@
 
 **Result:** no open event carries a command hook's context, so session-toast cannot read a notice in a team profile. The toast route for a peer message (session.receive, native) was not tested here: no native peer message was sent.
 
-**Open:** session-bridge's own hook output sets a top-level systemMessage ("Message from <name>: <title>", deliver.rs user_text_direct), which Claude Code shows on screen without any mod. Whether it showed in this run was not confirmed by the user at write time.
+**Open:** session-bridge's own hook output sets a top-level systemMessage ("Message from <name>: <title>", deliver.rs user_text_direct), which Claude Code shows on screen without any mod. On 2026-11-30 the user watched the screen for notice "toast probe 3" (delivered at a prompt) and saw neither that line nor a toast, so in this team profile the notice is invisible to the user. A mod cannot read it either: session-bridge's MCP tools are list, ask_session, send_message and post_notice, with no inbox read, and its store is SQLite. A visible notice needs a session-bridge change (an inbox tool or a state file a mod can read).
