@@ -133,7 +133,7 @@ A row that no run can finish (a flat file whose target is an existing collection
 
 ## 7. Close the plan
 
-A row counts as executed when its source is done: a flat file is gone from its folder (moved or archived), a bug folder holds no bug file but its template, and, for a box target, the target collection holds its entries; a collection address is retired or merged; a `topic <name>` row has its open entries promoted into the new box. When every row of the plan entry is executed, close it, then run the git line that `close` prints:
+A row counts as executed when its source is done: a flat file is gone from its folder (moved or archived), a bug folder holds no bug file, and, for a box target, the target collection holds its entries; a collection address is retired or merged; a `topic <name>` row has its open entries promoted into the new box. When every row of the plan entry is executed, close it, then run the git line that `close` prints:
 
 ```bash
 codescout box runtime/runtime close <entry key> done --text reason - <<< "all rows executed"

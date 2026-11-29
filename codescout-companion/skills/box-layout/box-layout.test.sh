@@ -54,6 +54,8 @@ has 'The survey writes nothing to the project tree' "survey states what it write
 has 'A row with status `template` is never a plan row.' "a template row is never a plan row"
 hasline "an untracked row is not a plan row" '`last_touch` `untracked` is not a plan row' 'commit it first, or leave it out of the plan'
 hasline "the live bug files of one folder are one plan row" 'The `bug-file` rows of one folder whose `archive` is null make ONE plan row' '`source` the folder' 'shape `bug-file`' 'count of files'
+hasline "a bug folder row is executed when it holds no bug file" 'A row counts as executed' 'a bug folder holds no bug file, and,'
+grep -qF 'but its template' "$SKILL" && fail "no template kept in a migrated bug folder" "found 'but its template'" || pass "no template kept in a migrated bug folder"
 for t in 'the `recon-box` folder of skill `codescout-companion:reconnaissance`' 'the `hygiene-box` folder of `codescout-companion:tracker-hygiene`' 'the `pika-box` folder of the `buddy` skill `codescout-pika`'; do
   has "$t" "template folder named by its owner skill: ${t%% folder*}"
 done
