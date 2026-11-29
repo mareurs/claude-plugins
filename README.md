@@ -44,6 +44,23 @@ opencode service restart                   # the background service caches plugi
 
 Whether Claude Code creates a record for each new worktree path, and whether it prunes records of deleted paths, is not documented; the habits above do not depend on either.
 
+### Staying current (Claude Code)
+
+A plugin whose version string does not change is never refreshed, and a marketplace that is not an official one does not update by itself. Turn auto-update on for this marketplace, once per project in `.claude/settings.json` (or per user in `~/.claude/settings.json`):
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "sdd-misc-plugins": {
+      "source": { "source": "github", "repo": "mareurs/claude-plugins" },
+      "autoUpdate": true
+    }
+  }
+}
+```
+
+Or open `/plugin`, choose **Marketplaces**, select `sdd-misc-plugins` and turn auto-update on. Claude Code checks once after your first message of a session, after a random delay of up to 10 minutes; run `/reload-plugins` to use what it fetched. By hand: `/plugin marketplace update sdd-misc-plugins`. Source: [Claude Code docs](https://code.claude.com/docs/en/plugins/host-marketplace.md) ("Keep users up to date"); the placement of `autoUpdate` on the entry follows that page's wording and has not been tried here.
+
 ## Available Plugins
 
 | Plugin | Version | Description |
