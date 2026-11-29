@@ -18,3 +18,5 @@ The manifest split suite fails after the Codex command hooks gain aliases for VS
 **Cause:** Commit `582b875f` added VS Code alias alternatives to the Codex command-hook manifest. `tests/lib/hook-coverage.mjs:71` expands those alternatives and checks them against Claude Code's `register.ts` along with the Claude tool names.
 
 **Expected:** The check verifies every Claude tool name against the correct Claude mod group and permits the VS Code-only alternatives in the Codex manifest.
+
+**Related test failure from the same change:** On the same clean export of `8fd6eb48`, `node --test sdd/hooks/lib.test.mjs` fails `copy parity with codescout-companion > isCodescoutTool`. Commit `582b875f` adds the `codescout-<tool>` spelling to the companion version of `isCodescoutTool` while the SDD version still ends at `codescout/<tool>`. Both failures also occur in `bash tests/run-all.sh`.
