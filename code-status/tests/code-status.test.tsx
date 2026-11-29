@@ -20,7 +20,7 @@ async function draw($: any, on: any, opts: { buddy?: string; maxRows?: number; c
     return { value: { isSet: false, version: 1 } } as any
   })
   on('session.cwd', () => ({ value: '/work/repo' }))
-  on('session.model', () => ({ value: 'sonnet' }))
+  on('session.model', () => ({ value: 'claude-sonnet-5-5' }))
   // configRoot is absent: the profile folder comes from the transcript path
   on('session.info', () => ({ value: { transcriptPath: '/home/u/.claude-work/projects/p/abc-123.jsonl' } }))
   on('session.usage', () => ({
@@ -67,7 +67,8 @@ test('row one: model, five-cell gauges, the profile, the cost last, no branch', 
   const { seen, ran } = await draw($, on)
   const row = plain(seen.split('\n')[0] ?? '')
 
-  expect(row).toContain('sonnet')
+  expect(row).toContain(' Sonnet 5.5 ')
+  expect(row).not.toContain('claude-sonnet')
   expect(row).not.toContain('⎇')
   expect(row).toContain('ctx ▰▰▱▱▱ 34%')
   expect(row).toContain('5h ▰▱▱▱▱ 12% ↻2h10')
@@ -116,7 +117,7 @@ test('no more rows when the engine leaves one row', async ($, on) => {
 test('a narrow row drops the 7d and 5h resets and the profile first, never the model', async ($, on) => {
   const row = plain((await draw($, on, { columns: 40 })).seen.split('\n')[0] ?? '')
 
-  expect(row).toContain('sonnet')
+  expect(row).toContain('Sonnet 5.5')
   expect(row).not.toContain('work')
   expect(row).not.toContain('↻')
 })

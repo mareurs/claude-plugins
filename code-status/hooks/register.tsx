@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
 import type { Buddy, Limit, Snap } from '../types'
+import { prettyModel } from './model'
 
 const snapAtom = atom({ plugin: 'code-status', key: 'snap' } as const, null)
 
@@ -105,7 +106,7 @@ async function gather($: any): Promise<Snap> {
   const { cfg, sid } = await where($)
   const snap: Snap = { ...git, limits: [], isEstimate: false, buddy: {}, profile: profileOf(cfg) }
   try {
-    snap.model = String(await $.session.model()) || undefined
+    snap.model = prettyModel(String(await $.session.model())) || undefined
   } catch {}
   try {
     const { context, rateLimits, cost } = await $.session.usage()

@@ -13,7 +13,7 @@ The mod draws one row of figures, then one row for each thing the `buddy` plugin
 
 | Part | Source |
 |---|---|
-| Model badge, first on the row | `$.session.model()`, as `/model` shows it. Never dropped on a narrow row. |
+| Model badge, first on the row | `$.session.model()`, as a name: `claude-sonnet-5-5` is `Sonnet 5.5`, `claude-3-5-sonnet-20241022` is `Sonnet 3.5`, a `[1m]` suffix is `(1M)`. A name it does not know is shown as it came. Never dropped on a narrow row. |
 | Branch (`detached` on a detached HEAD), `✱` changed paths, `↑` ahead, `↓` behind, at the end of the `cs:` row beside the recon badge (a row of its own when buddy has nothing else) | `git status -b --porcelain` in the session folder |
 | `ctx`, `5h`, `7d` (five cells each), cost last | `$.session.usage()`: the figures of the engine's status line. A figure the engine does not have is left out. |
 | Profile badge | The folder name of the profile (`.claude` is `claude`, `.claude-codemode` is `codemode`), read from the path of the session transcript |
