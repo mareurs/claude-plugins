@@ -14,7 +14,8 @@ The mod draws one row of figures, then one row for each thing the `buddy` plugin
 | Part | Source |
 |---|---|
 | Model badge, first on the row | `$.session.model()`, as `/model` shows it. Never dropped on a narrow row. |
-| Branch, `✱` changed paths, `↑` ahead, `↓` behind | `git status -b --porcelain` in the session folder |
+| Branch (`detached` on a detached HEAD), `✱` changed paths, `↑` ahead, `↓` behind | `git status -b --porcelain` in the session folder |
+| `⌂ <folder>` after the branch, only in a linked worktree | `git rev-parse --git-dir --git-common-dir --show-toplevel`: the two dirs differ in a linked worktree, and the folder is the top level's name |
 | `ctx`, `5h`, `7d` (five cells each), cost last | `$.session.usage()`: the figures of the engine's status line. A figure the engine does not have is left out. |
 | Profile badge | The folder name of the profile (`.claude` is `claude`, `.claude-codemode` is `codemode`), read from the path of the session transcript |
 | `buddies:`, `cs:` (the recon badge ends it), `skills:` | buddy's own code (`scripts/statusline.py` helpers), given the session id and folder |

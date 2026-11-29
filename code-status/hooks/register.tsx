@@ -16,7 +16,9 @@ function parseGit(out: string): Pick<Snap, 'branch' | 'ahead' | 'behind' | 'dirt
   const lines = out.split('\n').filter(Boolean)
   const first = lines[0] ?? ''
   const head = first.startsWith('## ') ? first.slice(3) : ''
-  const branch = head.replace(/^No commits yet on /, '').split('...')[0]?.split(' ')[0] || undefined
+  const branch = head.startsWith('HEAD (no branch)')
+    ? 'detached'
+    : head.replace(/^No commits yet on /, '').split('...')[0]?.split(' ')[0] || undefined
   const ahead = Number(/ahead (\d+)/.exec(head)?.[1] ?? 0)
   const behind = Number(/behind (\d+)/.exec(head)?.[1] ?? 0)
   return { branch, ahead, behind, dirty: Math.max(0, lines.length - 1) }
@@ -91,17 +93,31 @@ async function buddy($: any, cwd: string, cfg: string, sid: string): Promise<Bud
   }
 }
 
+// The folder name of a linked worktree, else undefined: in a linked worktree `--git-dir` is
+// <common dir>/worktrees/<name>, so it differs from `--git-common-dir`.
+function parseWorktree(out: string): string | undefined {
+  const [gitDir, commonDir, top] = out.split('\n')
+  if (!gitDir || !commonDir || !top || gitDir === commonDir) return undefined
+  return top.split('/').pop() || undefined
+}
+
 async function gather($: any): Promise<Snap> {
   let cwd = ''
   let git: Pick<Snap, 'branch' | 'ahead' | 'behind' | 'dirty'> = { ahead: 0, behind: 0, dirty: 0 }
+  let worktree: string | undefined
   try {
     cwd = await $.session.cwd()
     const r = await $.process.run(['git', 'status', '-b', '--porcelain'], { cwd })
     if (r.exitCode === 0) git = parseGit(String(r.stdout ?? ''))
+    const w = await $.process.run(
+      ['git', 'rev-parse', '--path-format=absolute', '--git-dir', '--git-common-dir', '--show-toplevel'],
+      { cwd },
+    )
+    if (w.exitCode === 0) worktree = parseWorktree(String(w.stdout ?? ''))
   } catch {}
 
   const { cfg, sid } = await where($)
-  const snap: Snap = { ...git, limits: [], isEstimate: false, buddy: {}, profile: profileOf(cfg) }
+  const snap: Snap = { ...git, worktree, limits: [], isEstimate: false, buddy: {}, profile: profileOf(cfg) }
   try {
     snap.model = String(await $.session.model()) || undefined
   } catch {}
@@ -137,6 +153,7 @@ const YELLOW = 179
 const RED = 167
 const CYAN = 80
 const ORANGE = 173
+const PURPLE = 141
 
 const tone = (pct: number) => (pct >= 85 ? RED : pct >= 60 ? YELLOW : GREEN)
 const visible = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, '').length
@@ -173,7 +190,9 @@ function segments(s: Snap, now: number): Seg[] {
     const marks = `${s.dirty ? ` ✱${s.dirty}` : ''}${s.ahead ? ` ↑${s.ahead}` : ''}${s.behind ? ` ↓${s.behind}` : ''}`
     out.push({
       key: 'git',
-      text: `${BOLD}${color(CYAN, `⎇ ${s.branch}`)}${marks ? color(s.dirty ? YELLOW : GREEN, marks) : ''}`,
+      text:
+        `${BOLD}${color(CYAN, `⎇ ${s.branch}`)}${marks ? color(s.dirty ? YELLOW : GREEN, marks) : ''}` +
+        (s.worktree ? ` ${color(PURPLE, `⌂ ${s.worktree}`)}` : ''),
     })
   }
   if (s.ctx !== undefined) out.push(gauge('ctx', 'ctx', s.ctx))

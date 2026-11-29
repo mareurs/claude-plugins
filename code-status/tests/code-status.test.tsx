@@ -11,7 +11,7 @@ const BUDDY = '{"buddies":"yeti","cs":"cs: reconnaissance","skills":"skills: plu
 
 // Draws the status line over a session whose engine answers as set below, and returns what the mod
 // handed to the engine as the text of the line, and the commands it ran.
-async function draw($: any, on: any, opts: { buddy?: string; maxRows?: number; columns?: number } = {}) {
+async function draw($: any, on: any, opts: { buddy?: string; maxRows?: number; columns?: number; worktree?: boolean; status?: string } = {}) {
   const store: Record<string, any> = {}
   const ran: string[][] = []
   on('state.get', (_: any, e: any) => ({ value: store[JSON.stringify(e)] ?? { value: null, version: 0 } }))
@@ -37,7 +37,14 @@ async function draw($: any, on: any, opts: { buddy?: string; maxRows?: number; c
       value: {
         exitCode: 0,
         stderr: '',
-        stdout: e.argv[0] === 'git' ? '## master...origin/master [ahead 1]\n M a.ts\n' : (opts.buddy ?? BUDDY),
+        stdout:
+          e.argv[1] === 'rev-parse'
+            ? opts.worktree
+              ? '/r/.git/worktrees/fix-x\n/r/.git\n/r.worktrees/fix-x\n'
+              : '/r/.git\n/r/.git\n/r\n'
+            : e.argv[0] === 'git'
+              ? (opts.status ?? '## master...origin/master [ahead 1]\n M a.ts\n')
+              : (opts.buddy ?? BUDDY),
       },
     } as any
   })
@@ -74,8 +81,21 @@ test('row one: model, branch, five-cell gauges, the profile, the cost last', asy
   expect(row.indexOf('work')).toBeGreaterThan(row.indexOf('5h'))
   expect(row.trimEnd().endsWith('$0.42')).toBe(true)
   // the profile folder is read from <cfg>/projects/<project>/<session>.jsonl
-  expect(ran.map(a => a[0])).toEqual(['git', 'sh'])
-  expect(ran[1]?.at(-4)).toBe('/home/u/.claude-work')
+  expect(ran.map(a => a[0])).toEqual(['git', 'git', 'sh'])
+  expect(row).not.toContain('⌂')
+  expect(ran[2]?.at(-4)).toBe('/home/u/.claude-work')
+})
+
+test('a linked worktree is named after its folder, next to the branch', async ($, on) => {
+  const row = plain((await draw($, on, { worktree: true })).seen.split('\n')[0] ?? '')
+
+  expect(row).toContain('⎇ master ✱1 ↑1 ⌂ fix-x')
+})
+
+test('a detached HEAD reads detached, not HEAD', async ($, on) => {
+  const row = plain((await draw($, on, { status: '## HEAD (no branch)\n' })).seen.split('\n')[0] ?? '')
+
+  expect(row).toContain('⎇ detached')
 })
 
 test('buddy\'s parts each take a row of their own: buddies, cs: with the recon badge, skills:', async ($, on) => {
