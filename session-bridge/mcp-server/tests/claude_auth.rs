@@ -25,6 +25,26 @@ fn missing_target_settings_never_inherit_caller_auth() {
 }
 
 #[test]
+fn ask_uses_the_target_sessions_launch_auth() {
+    run_case("launch");
+}
+
+#[test]
+fn ask_prefers_target_settings_for_an_explicit_auth_value() {
+    run_case("launch-settings");
+}
+
+#[test]
+fn ask_ignores_launch_auth_from_a_different_session() {
+    run_case("wrong-session");
+}
+
+#[test]
+fn ask_ignores_launch_auth_from_a_reused_pid() {
+    run_case("wrong-start");
+}
+
+#[test]
 fn malformed_target_settings_fail_before_spawning() {
     run_case("malformed");
 }
@@ -74,6 +94,11 @@ fn profile_auth_child() {
             .to_string(),
         )
         .unwrap(),
+        "launch-settings" => std::fs::write(
+            config.join("settings.json"),
+            r#"{"env":{"CLAUDE_CODE_OAUTH_TOKEN":"settings-oauth"}}"#,
+        )
+        .unwrap(),
         "nonstring" => std::fs::write(
             config.join("settings.json"),
             serde_json::json!({"env":{"CLAUDE_CODE_OAUTH_TOKEN":17}}).to_string(),
@@ -94,10 +119,75 @@ PY
 "#).unwrap();
     use std::os::unix::fs::PermissionsExt;
     std::fs::set_permissions(&probe, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let mut launched = None;
+    let pid = match case.as_str() {
+        "launch" | "launch-settings" | "wrong-session" | "wrong-start" => {
+            // Give the ask a real Linux process with the same launch environment shape as Claude.
+            let child = rt.block_on(async {
+                use std::process::Stdio;
+                use tokio::io::AsyncReadExt;
+
+                let mut child = tokio::process::Command::new("/bin/sh")
+                    .args(["-c", "printf ready; read -r ignored"])
+                    .env_clear()
+                    .env("CLAUDE_CONFIG_DIR", &config)
+                    .env("CLAUDE_CODE_OAUTH_TOKEN", "launch-oauth")
+                    .env("ANTHROPIC_BASE_URL", "https://launch.invalid")
+                    .env("ANTHROPIC_CUSTOM_HEADERS", "must-not-load")
+                    .env("SB_AUTH_UNRELATED", "must-not-load")
+                    .stdin(Stdio::piped())
+                    .stdout(Stdio::piped())
+                    .kill_on_drop(true)
+                    .spawn()
+                    .unwrap();
+                // Linux may return from spawn before /proc has the new environment.
+                let mut ready = [0; 5];
+                tokio::time::timeout(
+                    Duration::from_secs(5),
+                    child.stdout.as_mut().unwrap().read_exact(&mut ready),
+                )
+                .await
+                .unwrap()
+                .unwrap();
+                assert_eq!(&ready, b"ready");
+                child
+            });
+            let pid = child.id().unwrap();
+            let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap();
+            let ticks = stat
+                .rsplit_once(')')
+                .unwrap()
+                .1
+                .split_whitespace()
+                .nth(19)
+                .unwrap();
+            let session_id = if case == "wrong-session" {
+                "another-session"
+            } else {
+                "fixture-session"
+            };
+            let proc_start = if case == "wrong-start" { "0" } else { ticks };
+            std::fs::create_dir(config.join("sessions")).unwrap();
+            std::fs::write(
+                config.join("sessions").join(format!("{pid}.json")),
+                serde_json::json!({
+                    "pid": pid,
+                    "sessionId": session_id,
+                    "procStart": proc_start,
+                })
+                .to_string(),
+            )
+            .unwrap();
+            launched = Some(child);
+            pid
+        }
+        _ => 42,
+    };
     let target = Endpoint {
         profile: "target-profile".into(),
         config_dir: config.clone(),
-        pid: 42,
+        pid,
         session_id: "fixture-session".into(),
         name: None,
         kind: None,
@@ -105,7 +195,6 @@ PY
         launch_cwd: tmp.path().to_owned(),
         repo: None,
     };
-    let rt = tokio::runtime::Runtime::new().unwrap();
     let state = tmp.path().join("state");
     let r = rt.block_on(ask_with_bound(
         probe.to_str().unwrap(),
@@ -117,6 +206,12 @@ PY
         &state,
         None,
     ));
+    if let Some(mut child) = launched {
+        rt.block_on(child.kill()).unwrap();
+        r.unwrap();
+        assert_observed(&config, &case);
+        return;
+    }
     if matches!(case.as_str(), "malformed" | "nonstring") {
         assert!(
             r.is_err(),
@@ -189,6 +284,11 @@ fn assert_observed(config: &Path, case: &str) {
             ("target", "ANTHROPIC_API_KEY") => serde_json::json!("target-api-key"),
             ("target", "ANTHROPIC_AUTH_TOKEN") => serde_json::json!("target-auth-token"),
             ("target", "CLAUDE_CODE_OAUTH_TOKEN") => serde_json::json!("target-oauth"),
+            ("launch", "CLAUDE_CODE_OAUTH_TOKEN") => serde_json::json!("launch-oauth"),
+            ("launch-settings", "CLAUDE_CODE_OAUTH_TOKEN") => serde_json::json!("settings-oauth"),
+            ("launch" | "launch-settings", "ANTHROPIC_BASE_URL") => {
+                serde_json::json!("https://launch.invalid")
+            }
             ("target", "ANTHROPIC_BASE_URL") => serde_json::json!("https://target.invalid"),
             _ => serde_json::Value::Null,
         };

@@ -209,13 +209,16 @@ An ask is `claude -p --resume <target session> --fork-session --no-session-persi
 Read,Grep,Glob`, started with the **target's** `CLAUDE_CONFIG_DIR`. The fork reads and cannot
 write, and the **target's profile pays**, whichever profile asks.
 
-Child settings sources stay disabled so hooks, MCP servers and credential helper commands do
-not load. The bridge clears the caller's authentication environment, then carries only
+The bridge clears inherited authentication before starting a child. It loads only
 `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN` and
-`ANTHROPIC_BASE_URL` from the **target's** `<CLAUDE_CONFIG_DIR>/settings.json` `env` map.
-The Claude CLI still reads the target's stored login. The notice filter uses the same boundary.
-Other settings and project-local auth values are not loaded; malformed target settings fail
-before a child starts (the filter delivers the notices unfiltered).
+`ANTHROPIC_BASE_URL` from the target profile's `settings.json` `env` map. An ask also fills
+missing keys from the target session's launch environment when the Linux process matches the
+profile directory, session ID and registered process start time. This supports profiles launched
+with an OAuth token in the environment. The Claude CLI can also use the target's stored login.
+
+Child settings sources stay disabled, keeping hooks, MCP servers, credential helper commands
+and project-local auth values out of both child processes. Malformed target settings stop an
+ask before it starts. The notice filter delivers its notices unfiltered in that case.
 
 Each asking endpoint may spend 2.0 USD per UTC day. The bound is keyed by `<short profile>:<pid>`,
 so a restarted session (a new pid) starts again from zero. An ask is refused once the spend has

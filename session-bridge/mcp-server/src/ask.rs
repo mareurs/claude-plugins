@@ -28,8 +28,12 @@ const ENV_REMOVED: [&str; 4] = [
     "CLAUDECODE",
 ];
 /// Settings sources stay disabled in children so hooks, helpers and MCP cannot load.
-/// Carry only the target user's explicit auth values; never the caller's credentials.
-pub(crate) fn configure_target_auth(cmd: &mut Command, config_dir: &Path) -> Result<()> {
+/// Allowlisted launch values fill in keys the target's profile settings do not supply.
+pub(crate) fn configure_target_auth(
+    cmd: &mut Command,
+    config_dir: &Path,
+    launch_env: &[(String, String)],
+) -> Result<()> {
     const TARGET_ENV: [&str; 4] = [
         "ANTHROPIC_API_KEY",
         "ANTHROPIC_AUTH_TOKEN",
@@ -44,6 +48,11 @@ pub(crate) fn configure_target_auth(cmd: &mut Command, config_dir: &Path) -> Res
         "ANTHROPIC_CUSTOM_HEADERS",
     ]) {
         cmd.env_remove(key);
+    }
+    for key in TARGET_ENV {
+        if let Some(value) = crate::endpoints::env_get(launch_env, key) {
+            cmd.env(key, value);
+        }
     }
     let bytes = match std::fs::read(config_dir.join("settings.json")) {
         Ok(bytes) => bytes,
@@ -464,7 +473,8 @@ pub async fn ask_with_bound(
     for v in ENV_REMOVED {
         cmd.env_remove(v);
     }
-    configure_target_auth(&mut cmd, &target.config_dir)?;
+    let launch_env = crate::endpoints::target_launch_env(target).unwrap_or_default();
+    configure_target_auth(&mut cmd, &target.config_dir, &launch_env)?;
     let mut child = cmd.spawn().map_err(|e| match e.kind() {
         std::io::ErrorKind::NotFound => BridgeError::ClaudeCliMissing,
         _ => BridgeError::Io(e),

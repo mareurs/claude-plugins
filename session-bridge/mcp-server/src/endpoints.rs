@@ -80,6 +80,7 @@ impl Endpoint {
 struct Registration {
     pid: Option<u32>,
     session_id: String,
+    proc_start: Option<serde_json::Value>,
     cwd: Option<String>,
     kind: Option<String>,
     status: Option<String>,
@@ -99,8 +100,31 @@ fn read_environ(roots: &Roots, pid: u32) -> Option<Vec<(String, String)>> {
     )
 }
 
-fn env_get<'a>(env: &'a [(String, String)], key: &str) -> Option<&'a str> {
+pub(crate) fn env_get<'a>(env: &'a [(String, String)], key: &str) -> Option<&'a str> {
     env.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str())
+}
+
+fn claude_config_dir(env: &[(String, String)]) -> Option<PathBuf> {
+    match env_get(env, "CLAUDE_CONFIG_DIR").filter(|s| !s.is_empty()) {
+        Some(dir) => Some(PathBuf::from(dir)),
+        None => Some(Path::new(env_get(env, "HOME").filter(|s| !s.is_empty())?).join(".claude")),
+    }
+}
+
+/// Read launch variables only while the target still matches its Linux process registration.
+pub(crate) fn target_launch_env(target: &Endpoint) -> Option<Vec<(String, String)>> {
+    let roots = Roots::system();
+    let start = process_start_ticks(&roots, target.pid)?;
+    let env = read_environ(&roots, target.pid)?;
+    if claude_config_dir(&env)? != target.config_dir {
+        return None;
+    }
+    let reg = read_registration(&target.config_dir, target.pid)?;
+    let registered_start: i64 = reg.proc_start?.as_str()?.parse().ok()?;
+    if reg.session_id != target.session_id || registered_start != start {
+        return None;
+    }
+    (process_start_ticks(&roots, target.pid) == Some(start)).then_some(env)
 }
 
 /// The one parser of `<config>/sessions/<pid>.json`. `None` when the file is absent,
@@ -133,10 +157,7 @@ pub fn pid_alive(roots: &Roots, pid: u32) -> bool {
 /// field (2) may hold spaces and parentheses. `None` when a file is unreadable or a field
 /// does not parse.
 pub fn process_start_ms(roots: &Roots, pid: u32) -> Option<i64> {
-    let stat = std::fs::read_to_string(roots.proc_root.join(pid.to_string()).join("stat")).ok()?;
-    let rest = stat.get(stat.rfind(')')? + 1..)?;
-    // `rest` starts at field 3 (state), so field 22 is the 20th token.
-    let ticks: i64 = rest.split_whitespace().nth(22 - 3)?.parse().ok()?;
+    let ticks = process_start_ticks(roots, pid)?;
     let sys = std::fs::read_to_string(roots.proc_root.join("stat")).ok()?;
     let btime: i64 = sys
         .lines()
@@ -149,6 +170,13 @@ pub fn process_start_ms(roots: &Roots, pid: u32) -> Option<i64> {
         .checked_add(ticks.checked_mul(1000)? / CLK_TCK)
 }
 
+fn process_start_ticks(roots: &Roots, pid: u32) -> Option<i64> {
+    let stat = std::fs::read_to_string(roots.proc_root.join(pid.to_string()).join("stat")).ok()?;
+    // Count from field 3, after the last ')' in the process name field.
+    let rest = stat.get(stat.rfind(')')? + 1..)?;
+    rest.split_whitespace().nth(22 - 3)?.parse().ok()
+}
+
 fn endpoint_for(roots: &Roots, pid: u32) -> Option<Endpoint> {
     if !pid_alive(roots, pid) {
         return None;
@@ -157,10 +185,7 @@ fn endpoint_for(roots: &Roots, pid: u32) -> Option<Endpoint> {
     if env_get(&env, "SESSION_BRIDGE_CHILD") == Some("1") {
         return None;
     }
-    let config_dir = match env_get(&env, "CLAUDE_CONFIG_DIR").filter(|s| !s.is_empty()) {
-        Some(c) => PathBuf::from(c),
-        None => Path::new(env_get(&env, "HOME").filter(|s| !s.is_empty())?).join(".claude"),
-    };
+    let config_dir = claude_config_dir(&env)?;
     let reg = read_registration(&config_dir, pid)?;
     let launch_cwd = std::fs::read_link(roots.proc_root.join(pid.to_string()).join("cwd"))
         .ok()
