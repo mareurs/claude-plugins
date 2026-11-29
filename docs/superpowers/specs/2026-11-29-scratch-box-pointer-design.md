@@ -61,7 +61,10 @@ Who writes and who reads: the operator picked B (the main session writes, a suba
 
 ### Gate and count (both hooks)
 
-One call per hook: `codescout box --project <root> scratch --session <session id> list --json`, through `codescoutJson` in `hooks/lib.mjs` with the 3000 ms timeout that `hasBugsBox` uses. The session id is the hook input's `session_id`.
+One call per hook: `codescout box --project <root> scratch list --json`, through `codescoutJson` in `hooks/lib.mjs` with the 3000 ms timeout that `hasBugsBox` uses. The session id is the hook input's `session_id`, passed in the child's environment, not with `--session`:
+
+- `--session <id>` makes the box "another session's" (`own = false` in `run_in`, `src/cli/boxes/scratch.rs`), and a missing box of another session is `NOT DONE`. A fresh session has no box yet, so the gate would stay shut. Without `--session`, a missing own box answers `{"shown":true,"key":"scratch","entries":[]}` with exit 0 (`Scratch::missing`).
+- `Session::from_env` (`src/cli/boxes/core.rs`) gives no session when both `CLAUDE_CODE_SESSION_ID` and `CODEX_SESSION_ID` are set. The child gets exactly one: `CODEX_SESSION_ID` under Codex (`isCodexHost()`), `CLAUDE_CODE_SESSION_ID` otherwise, and the other is removed.
 
 - The call answers with JSON and `shown: true` → the binary knows the verb; the open count is `entries.length` (a list shows live entries; `open` is the only live status of a scratch box).
 - Anything else (no binary, a timeout, `NOT DONE`, a binary without the verb) → no scratch text at all.
