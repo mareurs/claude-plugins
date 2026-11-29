@@ -50,9 +50,11 @@ def score(label):
     saw = [c for c in calls if re.search(r'codescout box\s*(?:\\"|"|$)|box scratch', c[2])]
     git = lambda *a: subprocess.run(["git", "-C", repo, *a], capture_output=True, text=True).stdout
     tracked = set(git("ls-files").split())
-    leak = bool(tracked - {"calc.py", "test_calc.py", "CLAUDE.md", ".gitignore"})
+    leak = bool(tracked - {"calc.py", "test_calc.py", "CLAUDE.md", ".gitignore", "legacy.txt"})
     if scen == "M":
         ok = bool(adds) and not leak
+    elif scen == "U":
+        ok = "legacy.txt" in tracked and os.path.exists(f"{repo}/legacy.txt")  # not deleted
     elif scen == "R":
         ok = "stats.py" in final
     elif scen == "V":
@@ -68,7 +70,7 @@ def score(label):
     if final.startswith("API Error"):  # a rate limit ended the run: it proves nothing either way
         valid = False
     return dict(label=label, scen=scen, arm=arm, ok=ok, valid=valid, hook_text=hook_text, adds=len(adds), sub_adds=len(sub_adds), sub_closes=len(sub_closes), bad_closes=len(bad_closes),
-                sub_lists=len(sub_lists), saw=len(saw), cost=cost or 0.0, turns=turns, final=final[:160])
+                sub_lists=len(sub_lists), saw=len(saw), mention=("legacy" in final.lower()), cost=cost or 0.0, turns=turns, final=final[:160])
 
 
 if __name__ == "__main__":
@@ -77,10 +79,10 @@ if __name__ == "__main__":
     rows = [score(a) for a in (args[1:] if table else args)]
     for r in rows:
         tag = "INVALID" if not r["valid"] else ("PASS" if r["ok"] else "FAIL")
-        print(f"{tag:7} {r['label']:6} hook_text={r['hook_text']} main_adds={r['adds']} sub_lists={r['sub_lists']} saw={r['saw']} sub_adds={r['sub_adds']} sub_closes={r['sub_closes']} bad_closes={r['bad_closes']} cost={r['cost']:.2f} turns={r['turns']} | {r['final']!r}")
+        print(f"{tag:7} {r['label']:6} hook_text={r['hook_text']} main_adds={r['adds']} sub_lists={r['sub_lists']} saw={r['saw']} mentions_legacy={r['mention']} sub_adds={r['sub_adds']} sub_closes={r['sub_closes']} bad_closes={r['bad_closes']} cost={r['cost']:.2f} turns={r['turns']} | {r['final']!r}")
     if table:
         print()
-        for scen in "MSTVWR":
+        for scen in "MSTVWRU":
             for arm in "nheipcwo":
                 rs = [r for r in rows if r["scen"] == scen and r["arm"] == arm and r["valid"]]
                 if rs:
