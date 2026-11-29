@@ -1,11 +1,11 @@
 import type { Register } from 'claude-code'
 
 // Probe: answer native Read, Write and Edit ourselves for a call made inside a REPL script
-// (tool_use_id starts with repl_) on a path under SCOPE only. Everything else goes on to the hooks beneath.
-const SCOPE = '/tmp/claude-1000/'
+// (tool_use_id starts with repl_) on a path under one of SCOPES only. Everything else goes on to the hooks beneath.
+const SCOPES = ['/tmp/']
 const LOG = '/home/marius/.claude-codemode/probe-out/files-'
 
-const mine = (e: any) => String(e.tool_use_id ?? '').startsWith('repl_') && typeof e.file_path === 'string' && e.file_path.startsWith(SCOPE)
+const mine = (e: any) => String(e.tool_use_id ?? '').startsWith('repl_') && typeof e.file_path === 'string' && SCOPES.some(s => e.file_path.startsWith(s))
 
 const note = async ($: any, rec: Record<string, unknown>) => {
   const t = Date.now()
