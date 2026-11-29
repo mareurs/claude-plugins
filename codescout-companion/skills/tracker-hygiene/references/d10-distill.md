@@ -51,7 +51,8 @@ skill" path printed when the skill loaded).
    grep for both.
 5. **Archive through the catalog, in three steps — not two.** Use
    `archive-cadence-policy` § 3 (amended, ratified 2026-08-17), with the
-   stem-citation exception below to its whole-file timestamp rule:
+   stem-citation exception below to its whole-file timestamp rule. For D3, which skips step 1,
+   "the day the stream was declared wrapped in step 1" below is the date of the sweep:
    a. `doc(update, patch={status:"archived"})` — or a `supersedes` **edge**
       instead, when a successor replaced it (see `references/supersedes.md`);
    b. Choose the archive name, then `doc(move, new_rel_path=...)`:
@@ -78,7 +79,8 @@ skill" path printed when the skill loaded).
       without a timestamp. Check it exists before creating one, or the namespace
       forks into ambiguous tokens.)
    c. **Repoint citations of the old path AND the old 16-hex id — and, if the name
-      changed, the old file stem (`<old-stem>:TOKEN`) — in the same commit**.
+      changed, the old file stem (`<old-stem>:TOKEN`) — in the same commit**. For a D8 move,
+      read `docs/issues/archive/` in place of `docs/trackers/archive/**` in this step.
       Verify with `git grep -F '<old path>'` (no hit outside `docs/trackers/archive/**`)
       beside the control `git grep -F '<new path>'` (must hit): `audit_doc_refs` reports a
       moved path cited under `docs/trackers/**` at `Med`, so `--fail-on high` passes with
@@ -100,6 +102,6 @@ skill" path printed when the skill loaded).
       record falsifies the evidence that the surface existed. Then stat every path your own
       edit names, because a repair can add a dangling one.
 
-Evidence base: TMR-6 in codescout's `docs/trackers/tracker-management-redesign.md`
+Evidence base: TMR-6 in codescout's tracker-management redesign ledger
 (2026-07-17 survey: session logs were the dominant zombie-active class in all three
 surveyed repos; 6/13 codescout session logs untouched 4–5 weeks yet `active`).

@@ -11,7 +11,7 @@ Read this when a sweep cannot run every detector: missing convention docs, no li
 - **Interrupted sweep** → safe by construction: nothing applies ungated, the box entry is the
   last write, findings recompute next sweep.
 - **Foreign-project sweep (target ≠ session home)** → the catalog detectors (D4, D9) run through
-  the `doc` tool (its `list_stale` action included), which queries only the ACTIVE project and
+  the `doc` tool (its `list_stale` action, on a binary that has it), which queries only the ACTIVE project and
   takes **no** `workspace=` param. So you MUST
   `workspace(action="activate", path=<target>, read_only=false)` before Phase 2, and confirm the
   response shows `read_only: false`: a read-only activation blocks Phase 5 apply and the box

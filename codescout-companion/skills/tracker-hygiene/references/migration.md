@@ -5,7 +5,7 @@ Read this only when `docs/trackers/tracker-hygiene-log.md` exists in the reposit
 ## Order
 
 0. **Layout plan.** The migration skill skips its Step 0.5 for this tracker; go straight to step 1.
-1. **Ignore line.** If `.gitignore` lacks `/.codescout/derived.db*`, add it and commit that file alone, before `box new`.
+1. **Ignore line.** If `.gitignore` lacks `/.codescout/derived.db*`, run `git diff -- .gitignore` first: when it holds other changes, stop and tell the operator. Otherwise add the line and commit that file alone, before `box new`.
 2. **Worktree.** Test in a worktree that is not under the system temp directory. `cutover export` rewrites many files in a large repository.
 3. **Box.** If `codescout box` does not list `hygiene`, run `codescout box new <skill dir>/hygiene-box hygiene --title "Tracker hygiene sweeps"` and the two commit lines it prints. `<skill dir>` is the "Base directory for this skill" path. When `codescout box` answers `NOT DONE … box migrate`, run the dry run `codescout box migrate`, show it to the user, and on the user's word run it with `--apply`; never make the collection by another route, it would lose the template (the readme, the `next_sweep_due` field, the verb `check`). If the collection exists already (made from `worklog`, in the `runtime` box in some repositories), the mapping `[target]` names it with `existing = true`; copy `<skill dir>/hygiene-box/scripts/` into it, so that `codescout box hygiene check` runs the verb.
 4. **Inventory and mapping.** Draft the mapping below, show the one screen, wait for the user.

@@ -6,7 +6,7 @@
 
 ---
 
-These two entries are adapted from `codescout/docs/trackers/bug-fix-session-log.md`. Pattern your new entries on them, not on the bare template.
+These two entries are adapted from codescout's bug-fix session log. Pattern your new entries on them, not on the bare template.
 
 **Friction exemplar — a pre-dispatch scout that caught test-shape drift:**
 

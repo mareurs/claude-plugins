@@ -110,6 +110,66 @@ grep -qF 'Archive batch' "$TPL" && pass "the sweep template has an Archive batch
 grep -qF '| path | reason | decision | open entries filed |' "$TPL" && pass "the Archive batch table has its columns" \
   || fail "the Archive batch table has its columns" "missing header"
 
+# Phase 1: the .gitignore guard comes before the `box new` block (a dirty .gitignore is never committed).
+GUARD=$(grep -nF 'make the box now. First run `git diff -- .gitignore`:' "$SKILL" | head -1 | cut -d: -f1)
+BOXNEW=$(grep -nF 'codescout box new <skill dir>/hygiene-box hygiene' "$SKILL" | head -1 | cut -d: -f1)
+if [ -n "$GUARD" ] && [ -n "$BOXNEW" ] && [ "$GUARD" -lt "$BOXNEW" ]; then
+  pass "Phase 1: the .gitignore guard ($GUARD) comes before box new ($BOXNEW)"
+else
+  fail "Phase 1 guard order" "guard '${GUARD:-none}', box new '${BOXNEW:-none}'"
+fi
+grep -qF 'when it holds changes other than the line `/.codescout/derived.db*`, stop and tell the operator.' "$SKILL" \
+  && pass "Phase 1: other .gitignore changes stop the run" || fail "Phase 1: other .gitignore changes stop the run" "missing"
+grep -qF 'run `git diff -- .gitignore` first: when it holds other changes, stop and tell the operator.' "$SCRIPT_DIR/references/migration.md" \
+  && pass "migration.md: the ignore step has the same guard" || fail "migration.md: the ignore step has the same guard" "missing"
+
+# D9: no spelled-out list_stale call (the action is absent on some binaries); the not-run record instead.
+if grep -nF 'doc(action="list_stale"' "$SKILL" "$SCRIPT_DIR"/references/*.md >/dev/null; then
+  fail "no doc(action=\"list_stale\") call" "$(grep -nF 'doc(action="list_stale"' "$SKILL" "$SCRIPT_DIR"/references/*.md | head -1)"
+else pass "no doc(action=\"list_stale\") call"; fi
+grep -qF 'callable all the same' "$SKILL" && fail "no claim that list_stale is callable" "found" || pass "no claim that list_stale is callable"
+while IFS='|' read -r file what needle; do
+  grep -qF -- "$needle" "$SCRIPT_DIR/$file" && pass "$file: $what" || fail "$file: $what" "missing: $needle"
+done <<'NEEDLES'
+SKILL.md|D9 runs only where the doc tool lists list_stale|D9 runs only on a binary whose `doc` tool lists the action
+SKILL.md|a missing list_stale is recorded|`D9: not run (no list_stale)` in the sweep entry and go on.
+SKILL.md|link and augment are reached from a shell|The `doc` actions `link` and `augment` are missing from the MCP tool list
+SKILL.md|a D8 bug file skips the open-entry call|A D8 bug file has no open
+references/catalog-repair.md|the null-age tell stays|Treat a `list_stale` hit with a null age
+references/d9-refresh.md|D9 defers by default|default to defer
+references/d10-distill.md|a D8 move repairs citations against docs/issues/archive/|For a D8 move,
+references/d10-distill.md|the D8 archive folder replaces the tracker archive folder|read `docs/issues/archive/` in place of `docs/trackers/archive/**` in this step.
+references/d10-distill.md|D3 dates the archive name by the sweep|For D3, which skips step 1,
+NEEDLES
+
+# A skill line that cites another repository's flat tracker by its basename makes the survey count
+# it as a reader of the user's tracker of the same name. Run the survey against the skills of this
+# checkout: these idle trackers have no reader and are archived.
+ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
+TMPR="$(mktemp -d "${TMPDIR:-/tmp}/hygiene-readers-XXXXXX")"
+mkdir -p "$TMPR/repo/docs/trackers" "$TMPR/profile/plugins"
+python3 -I - "$ROOT" "$TMPR/profile/plugins/installed_plugins.json" <<'PY'
+import glob, json, os, sys
+root, out = sys.argv[1], sys.argv[2]
+plugins = {os.path.basename(d) + "@t": [{"installPath": d}] for d in
+           (os.path.dirname(os.path.dirname(p)) for p in sorted(glob.glob(root + "/*/.claude-plugin/plugin.json")))
+           if os.path.isdir(d + "/skills")}
+json.dump({"version": 2, "plugins": plugins}, open(out, "w"))
+PY
+CITED="reconnaissance-patterns bug-fix-session-log tracker-management-redesign session-log"
+for n in $CITED; do printf '# %s\n\ntext\n' "$n" > "$TMPR/repo/docs/trackers/$n.md"; done
+(
+  cd "$TMPR/repo" && git init -q . && git add docs \
+    && W="$(date -u -d '100 days ago' +%Y-%m-%dT12:00:00Z)" \
+    && GIT_AUTHOR_DATE="$W" GIT_COMMITTER_DATE="$W" git -c user.email=t@t -c user.name=t commit -qm c
+)
+RJ="$(python3 "$SCRIPT_DIR/../box-layout/layout_inventory.py" "$TMPR/repo" --profile-dir "$TMPR/profile" --json 2>&1)"
+for n in $CITED; do
+  got="$(printf '%s' "$RJ" | python3 -I -c 'import json,sys; r={x["path"]:x for x in json.load(sys.stdin)}["docs/trackers/"+sys.argv[1]+".md"]; print(json.dumps([r["readers"], r["archive"]]))' "$n" 2>&1)"
+  [ "$got" = '[[], "idle-no-reader"]' ] && pass "no skill line reads a user's $n.md" || fail "no skill line reads a user's $n.md" "$got"
+done
+rm -rf "$TMPR"
+
 SIZE=$(wc -c < "$SKILL")
 [ "$SIZE" -le 15360 ] && pass "SKILL.md is at most 15360 bytes ($SIZE)" \
   || fail "SKILL.md is at most 15360 bytes" "$SIZE bytes"

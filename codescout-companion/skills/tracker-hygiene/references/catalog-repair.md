@@ -17,7 +17,7 @@ Read this when the Precondition check fires (why the sweep is invalid on an unbu
 Two reasons, both measured on codescout 2026-08-28 after pulling 437 commits onto a
 laptop that had never built the project.
 
-**1. D9's signal is inverted, not merely noisy.** `doc(action="list_stale")`
+**1. D9's signal is inverted, not merely noisy.** The `doc` tool's `list_stale` action
 enumerates only artifacts that *have* an augmentation. Mid-repair, with 19 trackers
 carrying none at all, it returned exactly **two** — the two that had just been
 correctly restored, each with `last_refreshed_at: null`, `refresh_count: 0`,

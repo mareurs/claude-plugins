@@ -44,9 +44,9 @@ leaves the lesson absent.
    The durable anchor is the promoted text citing its own entry id — *"(`codescout:R-1` + `codescout:R-7`.)"* — which survives every rewrite,
    so verification is a `grep` for the id.
 
-Evidence base: **HY-11** in codescout's `docs/trackers/tracker-hygiene-log.md` — the spec,
+Evidence base: **HY-11** in codescout's hygiene log — the spec,
 the three verdicts, and why the graph route is unavailable (edges are artifact-grain,
 promotions are entry-grain). Prerequisite shipped alongside: a `**Promoted-to:**` field in
-the wins block of `docs/templates/session-log.md`, because a detector cannot check a pointer
+the wins block of codescout's session-log template, because a detector cannot check a pointer
 that was never written. Also `docs/issues/2026-08-19-no-check-detects-a-fired-unharvested-promote-when.md`
 (re-opened at n=2) and `prompt-surface-compaction-session-log:F-9`.
