@@ -54,6 +54,14 @@ WAKE=$(jq -c '[.hooks.PostToolUse[]? | select(.matcher == "mcp__codescout__run_c
 if [[ "$WAKE" == "[true]" ]]; then pass "wake-on-job-end stays a command hook on mcp__codescout__run_command with asyncRewake"
 else fail "wake-on-job-end stays a command hook on mcp__codescout__run_command with asyncRewake" "got: $WAKE"; fi
 
+# The Stop hook can hold for 1,780 seconds while a Copilot job is pending.
+for manifest in "$CODEX_HOOKS" "$LIVE_HOOKS"; do
+  file="${manifest##*/}"
+  STOP_TIMEOUTS=$(jq -c '[.hooks.Stop[]?.hooks[]? | select(.command | endswith("/wake-vs-agent-stop.mjs")) | .timeout]' "$manifest")
+  if [[ "$STOP_TIMEOUTS" == '[1800]' ]]; then pass "$file gives wake-vs-agent-stop 1800 seconds"
+  else fail "$file gives wake-vs-agent-stop 1800 seconds" "got: $STOP_TIMEOUTS"; fi
+done
+
 # Every command entry of the live file is also in the Codex file with the same event, matcher and command.
 TRIPLES='[.hooks | to_entries[] | .key as $e | .value[] | (.matcher // "") as $m | .hooks[] | {e: $e, m: $m, c: .command}]'
 MISSING=$(jq -n -r --slurpfile live "$LIVE_HOOKS" --slurpfile codex "$CODEX_HOOKS" "

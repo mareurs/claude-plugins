@@ -63,7 +63,7 @@ async function main() {
   const maps = sessionMaps(input.session_id);
   if (maps.length === 0) return;
 
-  // Stays below the hook's own timeoutSec in hooks.json, which kills the hold fail-open.
+  // Stays below the hook timeout in the manifest, which kills the hold fail-open.
   const timeoutMs = Math.min(HOLD_CAP_MS, Number(process.env.COPILOT_WAKE_STOP_TIMEOUT_MS) > 0
     ? Number(process.env.COPILOT_WAKE_STOP_TIMEOUT_MS)
     : HOLD_CAP_MS);

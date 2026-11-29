@@ -83,7 +83,7 @@
           {
             "type": "command",
             "command": "node ${CLAUDE_PLUGIN_ROOT}/hooks/wake-vs-agent-stop.mjs",
-            "timeoutSec": 1800
+            "timeout": 1800
           },
           {
             "type": "command",
