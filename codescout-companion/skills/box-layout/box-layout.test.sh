@@ -25,6 +25,24 @@ fi
 FM=$(awk 'NR==1&&$0=="---"{f=1;next} f&&$0=="---"{exit} f{print}' "$SKILL")
 echo "$FM" | grep -qx 'name: box-layout' && pass "frontmatter name" || fail "frontmatter name" "missing"
 echo "$FM" | grep -Eq '^description: *"?Use when' && pass "description starts with 'Use when'" || fail "description" "does not start with 'Use when'"
+# the frontmatter parses as YAML (a bare ": " in a plain description does not): same method as tests/test-skill-frontmatter-yaml.sh
+if python3 -I -c 'import yaml' 2>/dev/null; then
+  YV=$(python3 -I - "$SKILL" <<'PY'
+import sys, yaml
+lines = open(sys.argv[1], encoding="utf-8").read().split("\n")
+end = next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), None)
+try:
+    d = yaml.safe_load("\n".join(lines[1:end]))
+except yaml.YAMLError as e:
+    print("invalid YAML: " + str(e).replace("\n", " | ")); sys.exit()
+ok = isinstance(d, dict) and all(isinstance(d.get(k), str) and d[k].strip() for k in ("name", "description")) and d["description"].startswith("Use when")
+print("OK" if ok else "not a mapping with name and a 'Use when' description")
+PY
+)
+  [ "$YV" = "OK" ] && pass "frontmatter parses as YAML with name and description" || fail "frontmatter YAML" "$YV"
+else
+  fail "PyYAML importable" "python3 cannot import yaml; install PyYAML (this check never skips)"
+fi
 SIZE=$(wc -c < "$SKILL")
 [ "$SIZE" -lt 12288 ] && pass "SKILL.md is $SIZE bytes (< 12288)" || fail "size" "$SIZE bytes"
 
