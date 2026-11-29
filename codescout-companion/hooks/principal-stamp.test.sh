@@ -140,7 +140,7 @@ check "alt-server-stamped-via-env" "s/a" \
 # key, so a typo costs the whole feature and reds nothing at runtime.
 #
 # TWO checks, because they fail in different places and only one of them runs in CI.
-HOOK_KEY=$(grep -o "const KEY = '[^']*'" "$HOOK" | sed "s/.*'\(.*\)'/\1/")
+HOOK_KEY=$(grep -o "const KEY = '[^']*'" "$(dirname "$HOOK")/core/edit-guards.mjs" | sed "s/.*'\(.*\)'/\1/")
 
 # (a) Pinned literal. Unconditional, so it runs in CI, where no codescout checkout
 #     exists. Catches HOOK-SIDE drift only -- editing this literal to match a hook typo

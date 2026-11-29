@@ -3,3 +3,5 @@
 .codescout/usage.db
 .codescout/usage.db-wal
 .codescout/usage.db-shm
+# The mod's temp dir when the plugin data folder cannot be had (hooks/io-mod.mjs)
+.tmp/

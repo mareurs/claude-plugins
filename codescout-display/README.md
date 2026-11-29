@@ -87,4 +87,4 @@ Check the mod with `claude plugin validate codescout-display` and `claude plugin
 - A `run_command` that fails shows its exit code and the start of `stderr` as one line.
 - A folded diff shows up to 40 lines from each side.
 - Opening a card shows up to 20,000 characters of a result or command.
-- It does not change what the model reads and it does not mark a call that `codescout-redirect` answered.
+- It does not change what the model reads and it does not mark a call that the companion's redirect answered.

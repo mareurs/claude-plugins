@@ -14,3 +14,5 @@ powershell -ExecutionPolicy Bypass -File scripts\mod-probe\run.ps1   # Windows
 ```
 
 The summary is printed and saved to `scripts/mod-probe/run/summary.txt`, beside the debug log.
+
+It also loads `scripts/mod-probe-b` (a second mod with one `tool.call` hook) to record the hook order of two plugins (`PROBE_DIRS="b a"` swaps the `--plugin-dir` order), dispatches one subagent to record whether its calls reach `tool.call`, rewrites that `Agent` prompt with a marker, and times `$.vcs.status` against `git status`. The order of both mods' hooks goes to `scripts/mod-probe/run/order.txt`.

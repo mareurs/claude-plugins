@@ -2,7 +2,7 @@
 
 Companion plugin for [codescout](https://github.com/mareurs/codescout) MCP server.
 
-Routes Claude Code, VS Code/Copilot, and Pi agents to use codescout's
+Routes Claude Code, Codex, and Pi agents to use codescout's
 symbol-aware tools instead of falling back to native source inspection. The
 portable skills live in `skills/`; host-specific routing lives in the hook and
 Pi adapters. Auto-detects codescout from `.mcp.json`, `~/.claude/.claude.json`,
@@ -54,22 +54,8 @@ Or add to project `.claude/settings.json`:
 
 ### VS Code and GitHub Copilot
 
-VS Code recognizes this package's Claude plugin format directly, including its
-skills, commands, and hooks. Enable agent plugins and register a local checkout
-in user `settings.json`:
-
-```jsonc
-{
-  "chat.plugins.enabled": true,
-  "chat.pluginLocations": {
-    "/path/to/claude-plugins/codescout-companion": true
-  }
-}
-```
-
-Keep the `codescout` MCP server registered in VS Code `mcp.json`. VS Code
-currently ignores Claude hook matchers, so the hooks filter the host tool names
-and camelCase input paths themselves.
+GitHub Copilot is not supported for the companion's tool hooks. Its skills and
+commands remain plain files that VS Code can read.
 
 ### Pi
 
@@ -121,22 +107,29 @@ Create `.claude/codescout-companion.json` (or `codescout-routing.json`) in your 
 
 ## Hooks
 
-**This table is a selection, not an inventory — 9 of the 20 registrations in
-`hooks/hooks.json`.** Derive the real figure rather than trusting this sentence:
+**This table is a selection, not an inventory.** Three files wire the hooks:
+
+- `hooks/codex-hooks.json` holds the 20 command hooks Codex runs (`.codex-plugin/plugin.json` points at it).
+- `hooks/register.ts` is the Claude Code mod: it runs the tool hooks (`PreToolUse` and `PostToolUse` rows) on `tool.call`, with no process per call.
+- `hooks/hooks.json` is what Claude Code reads: `modules` (the mod) plus the command hooks of the other events and wake-on-job-end.
+
+Derive the real figures rather than trusting this sentence:
 
 ```bash
-jq '[.hooks[][].hooks[]] | length' codescout-companion/hooks/hooks.json
+jq '[.hooks[][].hooks[]] | length' codescout-companion/hooks/codex-hooks.json   # Codex command hooks
+jq '{commands: ([.hooks[][].hooks[]] | length), modules}' codescout-companion/hooks/hooks.json   # Claude Code command hooks, mod
 ```
 
-`hooks.json` is the only authority on what is wired. A hook absent from the rows
-below is not thereby inactive.
+A hook absent from the rows below is not thereby inactive. Rows that say a hook
+"runs inside `pre-edit-guards.mjs`" or `cs-post-tool.mjs` describe Codex; in Claude
+Code the same checks run in the mod.
 
 | Event | Hook | Purpose |
 |---|---|---|
 | `SessionStart` | `session-start.mjs` | Tool guide + memory hints + onboarding nudge |
 | `SubagentStart` | `subagent-guidance.mjs` | Compact guidance for all subagents |
 | `PreToolUse` (Grep/Glob/Read/Bash) | `pre-tool-guard.mjs` | Hard-block Read/Edit/Write/Grep/Glob/Bash on source files (path-agnostic), redirect to codescout. Native Bash escalation continues through host approval; binary images/PDF and skill payloads also have read exemptions. |
-| `PreToolUse` (`mcp__codescout__.*`) | `principal-stamp.mjs` (runs inside `pre-edit-guards.mjs`) | Stamp the calling principal (`session_id/agent_id`) into codescout tool arguments, so the server can tell a subagent's call from its parent's — the one thing the MCP wire cannot carry. Silent for parent calls, by design. Silent in auto mode too, because a rewritten input voids auto mode's review there and the call is refused. Emits **no** `permissionDecision`. |
+| `PreToolUse` (`mcp__codescout__.*`) | `principal-stamp.mjs` (runs inside `pre-edit-guards.mjs`) | Stamp the calling principal (`session_id/agent_id`) into codescout tool arguments, so the server can tell a subagent's call from its parent's — the one thing the MCP wire cannot carry. Silent for parent calls, by design. Silent in auto mode too, because a rewritten input voids auto mode's review there and the call is refused. Emits **no** `permissionDecision`. In Claude Code it does nothing: the mod (`register.ts`) passes the permission mode as auto, since its tool-call envelope carries none, so the stamp runs in Codex only. |
 | `PostToolUse` (`mcp__codescout__.*`) | `cs-verified-relocate.mjs` (runs inside `cs-post-tool.mjs`, with `cs-liveness.mjs`) | Move a server-verified `advice` out of a codescout result into `[cs-verified]` hook context. Fail-open, 5 s timeout. Released in 1.21.0; see the section below. |
 | `PostToolUse` (EnterWorktree) | `worktree-activate.mjs` | Symlink .codescout/ and inject workspace guidance |
 | `PreToolUse` (Edit/Write/edit_code/edit_file/create_file) | `constitution-guard.mjs` (runs inside `pre-edit-guards.mjs`) | Deny-once-per-epoch enforcement of path-scoped "constitution" tracker rules — shells into `codescout constitution-check --path` |
@@ -383,7 +376,8 @@ exploration workflows.
 
 `principal-stamp.mjs` writes an argument key (`dev.codescout.mcp/agentId`) that
 only a codescout server carrying `session_key::principal_from_arguments` reads
-and strips. The two halves ship from different repos and update independently, so
+and strips. It runs in Codex only: in Claude Code the mod passes the permission
+mode as auto, so the stamp does nothing there. The two halves ship from different repos and update independently, so
 the pairing matters:
 
 - **New hook, old server** — safe. The key reaches the tool's argument parsing,

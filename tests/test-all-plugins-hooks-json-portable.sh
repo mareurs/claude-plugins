@@ -8,7 +8,7 @@
 # any args into one command string. See
 # docs/issues/archive/2026-09-12-codex-plugin-runner-drops-buddy-hook-args.md.
 #
-# codescout-companion/hooks/hooks.json has its own dedicated registration test
+# codescout-companion/hooks/codex-hooks.json has its own dedicated registration test
 # (tests/test-hooks-json-registration.sh) with matcher-specific assertions;
 # this one is the project-wide sweep so a NEW plugin, or a regression in an
 # EXISTING one, is caught without needing its own copy of this check.
@@ -49,7 +49,7 @@ printf '%s' '{"hooks":5}' > "$FIX/unreadable.json"
   || fail "a hooks key of the wrong shape does not read as clean" "the predicate returned []"
 rm -rf "$FIX"
 
-echo "── every hooks.json in the repo ──"
+echo "── every hooks.json and codex-hooks.json in the repo ──"
 FOUND=0
 while IFS= read -r -d '' f; do
   FOUND=$((FOUND + 1))
@@ -67,7 +67,16 @@ while IFS= read -r -d '' f; do
   else
     fail "$rel: no hook uses a separate args array" "$ARGS_HOOKS"
   fi
-done < <(find "$REPO_ROOT" -path '*/hooks/hooks.json' -not -path '*/node_modules/*' -print0 | sort -z)
+done < <(find "$REPO_ROOT" \( -path '*/hooks/hooks.json' -o -path '*/hooks/codex-hooks.json' \) -not -path '*/node_modules/*' -print0 | sort -z)
+
+# The sweep must reach the Codex hooks file of the companion: it is the file Codex runs, and Codex
+# ignores a separate args array.
+if [ ! -f "$REPO_ROOT/codescout-companion/hooks/codex-hooks.json" ] \
+   || ! find "$REPO_ROOT" -path '*/hooks/codex-hooks.json' -not -path '*/node_modules/*' | grep -q codescout-companion; then
+  fail "the sweep covers codescout-companion/hooks/codex-hooks.json" "file missing or not discovered"
+else
+  pass "the sweep covers codescout-companion/hooks/codex-hooks.json"
+fi
 
 # LOAD-BEARING, same reasoning as run-all.sh's own nullglob guard: a `find`
 # that silently matched nothing would report "0 passed, 0 failed" as if every

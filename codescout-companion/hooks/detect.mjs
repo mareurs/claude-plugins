@@ -10,8 +10,10 @@ import { readFileSync, statSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const SOURCE_EXT_PATTERN =
-  '\\.(kt|kts|java|ts|tsx|js|jsx|py|go|rs|cs|rb|scala|swift|cpp|c|h|hpp|sh|bash)$';
+import { SOURCE_EXT_PATTERN } from './core/source-ext.mjs';
+
+// The constant lives in core/source-ext.mjs (a pure module); importers of detect.mjs keep this export.
+export { SOURCE_EXT_PATTERN };
 const SERVER_NAME_RE = /codescout/;
 
 function isFile(p) {

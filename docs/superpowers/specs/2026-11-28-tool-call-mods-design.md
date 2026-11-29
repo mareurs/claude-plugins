@@ -147,3 +147,84 @@ So the redirect's hooks become the first registrations of the companion's `regis
 - The mod API is early access; a release can change `tool.call`. The parity tests and `claude plugin validate` in `run-all.sh` catch a change at our next run, not at the user's.
 - An organization policy stricter than the one measured could bypass `tool.call` too. The guards are then off, and the mod-not-loaded warning says so (Anti-goals).
 - Every Codex user approves the hooks again once, because the hooks file path changes (Constraints, 7).
+
+## Phase 0 results
+
+### Task 0.2: Codex manifest order
+
+Result: PASS. Codex 0.172.0 prefers `.codex-plugin/plugin.json` and loads only the hooks file it names; the design assumption holds.
+
+Ran: a probe plugin (`.claude-plugin/` and `.codex-plugin/` manifests, `hooks/hooks.json` with a `modules` key, `hooks/codex-hooks.json` with a different command) in a local marketplace under a scratch `CODEX_HOME`, then `hooks/list` through `AppServer` from `scripts/sync-codex.py`, with and without `.codex-plugin/`.
+
+- With `.codex-plugin/` (its `hooks` field is `./hooks/codex-hooks.json`): exactly one hook is listed, the `codex-hooks.json` command. Key: `<plugin>@<marketplace>:hooks/codex-hooks.json:pre_tool_use:0:0`. `warnings` and `errors` are both empty; the `modules` file is never read.
+- Without `.codex-plugin/` (fallback to `.claude-plugin/`, default `hooks/hooks.json`): no hook is listed and a warning appears: `failed to parse plugin hooks config .../hooks/hooks.json: unknown field `modules`, expected `description` or `hooks` at line 1 column 113`. This confirms why the split manifests are needed.
+
+### Task 0.3: `tool.call` in subagents, `Agent` rewrite, `$.vcs.status`, plugin order
+
+Result: all four questions answered; the design assumptions hold. One shape note: a `tool.call` event carries the tool arguments flat on `e` (`e.prompt`, `e.description`, `e.tool`, `e.tool_use_id`), not under `e.input`; a rewrite is `next({ ...e, prompt: ... })`.
+
+Ran: `scripts/mod-probe` and `scripts/mod-probe-b` (one `tool.call` hook) loaded together with `claude -p ... --plugin-dir` for each, Haiku, Linux, Claude Code 2.1.332 (the probe asks the model to read a file, run two Bash commands and dispatch one subagent).
+
+- **(a) Subagent calls reach `tool.call`: yes.** The subagent's own calls arrive with `e.agentId` set (a `read_file` and its `SubagentHandback`); main-loop calls have no `agentId`. The `Agent` call itself arrives on the main loop.
+- **(b) An `Agent` rewrite reaches the subagent: yes.** The mod appended `\n[probe-marker]` to `e.prompt`; the `Agent` tool result in the stream shows the prompt with the marker as its last line, and the subagent's handback echoed `[probe-marker]`.
+- **(c) `$.vcs.status` cost: median about 42 ms** (runs: 52.9, 42.1, 43.6, 40.1, 40.0 ms; the second run 41.5 to 52 ms, median 42.7) against `$.process.run(['git','status','--porcelain'])` at about 15.5 ms. The debug log shows, inside each `vcs.status`, one `process.run` event and about 21 `fs.list` events from the engine (no `$.process.run (mod-probe)` line, so no pid or command is logged; that the process is `git` is inferred from the answer, not read from a log line). So `$.vcs.status` is slower than a direct `git status` and not a no-process path; use `.git` file reads where the hot path must not spawn.
+- **(d) Hook order of two plugins: `--plugin-dir` order.** With `--plugin-dir mod-probe --plugin-dir mod-probe-b`, mod-probe's hook saw every call first (about 5 to 18 ms before mod-probe-b). With the dirs swapped, mod-probe-b saw every call first. The order is the same for main-loop and subagent calls. It is not alphabetical (the swap reversed it).
+- **Side finding: `$.fs.write` outside the plugin root is not refused.** Both mods appended to a shared file under the checkout (`scripts/mod-probe/run/order.txt`); the write created missing parent directories, so a wrong `cwd` silently creates a stray tree.
+- The `tool.call` event is a main-loop event under this account's policy as measured in 0.1: `classic.*` and `prompt.compose` stay bypassed.
+
+Command: `bash scripts/mod-probe/run.sh` (`PROBE_DIRS="b a"` swaps the order). Raw output: `scripts/mod-probe/run/` (not committed).
+
+### Hot-path processes
+
+Task 6 (`codescout-companion/hooks/core/hot-path.test.mjs`). Each payload ran through `editGuards`, `preToolGuard`, `agentHooks` and `postTool`, and the test pins the exact counts in two worlds:
+
+- **nodeIo** (the Codex and command-hook world): only `io.run` starts a process, counted with a counting `Io`. The first table.
+- **modIo** (the Claude Code mod world, over a fake `$` on a fake linux platform): `io.symlink` is `ln -s` and `io.remove` of a path outside `io.tmp` is `rm -rf`, so they start processes too, counted at `$.process.run`. The mod has no `io.rename` and no pid, so the liveness stamp writes nothing. The second table. A Windows mod runs `cmd /c mklink` and `cmd /c del` instead; not asserted.
+
+The VDI cost is the sum over the processes: `git` 401 ms (the probe's `git status`), any other binary 201 ms (the empty-shell floor, an estimate).
+
+| Payload | Tool | Processes started (nodeIo) | The process (argv[0..1]) | VDI cost (estimate) |
+|---|---|---|---|---|
+| Edit of a source file, repo without a constitution | Edit | 1 | `git status` (dirty check) | 401 ms |
+| Edit of a source file, repo with a constitution | Edit | 2 | `codescout constitution-check`, `git status` | 602 ms |
+| Edit of a source file outside any repository | Edit | 1 | `git status` (fails, warns nothing) | 401 ms |
+| Write in a linked worktree | Write | 1 | `git status` | 401 ms |
+| edit_file of a subagent in a linked worktree before `workspace()` (denied) | `mcp__codescout__edit_file` | 1 | `git status` (runs beside the deny) | 401 ms |
+| Read of a source file (denied) | Read | 0 | none | 0 |
+| Read of an exempt path (image) | Read | 0 | none | 0 |
+| `ls` | Bash | 0 | none | 0 |
+| `git worktree add x`, repo with one or with two worktrees | Bash | 0 | none (not a guarded verb) | 0 |
+| `git commit -m x`, repo with one worktree | Bash | 1 | `git -C` (`worktree list --porcelain`) | 401 ms |
+| `git commit -m x`, repo with two worktrees | Bash | 2 | `git -C` (`worktree list --porcelain`, then `worktree list`) | 802 ms |
+| Agent dispatch | Agent | 0 | none | 0 |
+| codescout `read_file` (PostToolUse), no breaker file | `mcp__codescout__read_file` | 0 | none | 0 |
+| `EnterWorktree`, response names the worktree | EnterWorktree | 0 | none | 0 |
+| `EnterWorktree`, response names none | EnterWorktree | 1 | `git -C` (`worktree list --porcelain`) | 401 ms |
+| `workspace()` activating a pending worktree | `mcp__codescout__workspace` | 0 | none | 0 |
+| codescout call that clears a breaker file | `mcp__codescout__read_file` | 0 | none | 0 |
+
+#### Under the mod (modIo)
+
+The mod's temp state is in memory: every path under `io.tmp` (the 3-second window markers and the redirect breaker) is held in a map of the mod process, shared by every hook of the session, and never reaches the disk or a process. So a breaker clear starts no process (its `rm -rf` is gone), and nothing accumulates in the persistent data folder.
+
+Every payload above counts the same under modIo (the same argv), except the four rows below, where a file operation of the core outside `io.tmp` becomes a process. None is on the per-call path of an ordinary tool: Read (denied and exempt), Bash `ls`, Agent, `read_file` without a breaker file and a plain Edit start exactly what the first table shows, which is 0 except the dirty check's `git status` and the constitution binary.
+
+| Payload | Tool | Processes started (modIo) | The processes (argv[0..1]) | VDI cost (estimate) |
+|---|---|---|---|---|
+| `EnterWorktree` naming the worktree, a `.codescout` above it | EnterWorktree | 1 | `ln -s` (the `.codescout` link) | 201 ms |
+| `EnterWorktree` naming the worktree, no `.codescout` anywhere | EnterWorktree | 2 | `rm -rf` (the probe of `ensureDir`), `ln -s` | 402 ms |
+| `EnterWorktree` naming none | EnterWorktree | 2 | `git -C` (`worktree list --porcelain`), `ln -s` | 602 ms |
+| `workspace()` activating a pending worktree | `mcp__codescout__workspace` | 1 | `rm -rf` (the pending marker) | 201 ms |
+
+A codescout call that clears a breaker file starts 0 processes under the mod, as under nodeIo (the breaker is in memory).
+
+An `EnterWorktree` under the mod starts at least one more process than under nodeIo (the symlink); it is a rare event, not the per-call path.
+
+Measured on Linux with a counting Io; VDI costs are the probe's medians, not re-measured per payload.
+
+Findings for the operator (they differ from the plan's expectation):
+
+- **The dirty check's `git status` is a process on every first edit of a path, in both worlds.** Each Edit/Write in a git repo costs about 0.4 s on the VDI, once per path per session (the marker already caches per path; a repeat edit starts none, from the code). Options: accept; cache per path and session (already so: the cost is once per path per session); or avoid `git status` by reading `.git` state directly (only if a later measurement proves it equivalent). `$.vcs.status` measured about 42 ms (Phase 0, finding c) and is slower than a direct process, so it is not an option. No decision here.
+- **A repo-less path also starts it.** The plan expected none; `dirtyCheckContext` runs `git status` whenever the path is new to the session, and the process fails and warns nothing.
+- **`git worktree add` starts no process.** The plan expected 1 to 2. The worktree guard fires on `git commit|push|reset --hard|rebase|merge|checkout -b`; those start 1 process (one worktree) or 2 (two or more).
+- **`EnterWorktree` starts 0 processes under nodeIo when the response names the worktree** (1 otherwise); under the mod it starts 1 to 2 (see the second table).

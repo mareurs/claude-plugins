@@ -30,7 +30,7 @@ sdd/                             -- SDD plugin (stable)
   hooks/, commands/, skills/     -- plugin content
 codescout-companion/               -- companion plugin for codescout MCP server
   .claude-plugin/plugin.json     -- version source of truth
-  hooks/                         -- tool routing, guidance injection, auto-indexing
+  hooks/                         -- register.ts (Claude Code mod: tool hooks + redirect), core/ (pure cores, no node: import), codex-hooks.json (Codex), hooks.json (Claude Code: modules + other events)
   docs/plans/                    -- design and implementation docs
 cs-hint-codex/                     -- Codex-only [cs-hint] hook; root must stay 5 files (§ cs-hint-codex)
 hint-echo/                         -- Claude Code mod: shows hook additionalContext to the user
@@ -81,7 +81,7 @@ Update this plugin whenever codescout adds features that affect exploration work
 **What it does:**
 - **SessionStart** (main agent): injects **pointers**, not content: memory-topic names (`CS_MEMORY_NAMES`) and a read-nudge. Design: `docs/superpowers/specs/2026-05-19-injection-budget-design.md`. Detail: memory `agent-dispatch-hooks`.
 - **SubagentStart** (`subagent-guidance.mjs`): sends a **pointer** of about 3.4 KB: load the codescout tools with one `ToolSearch` call, enter the project, pick the tool by intent, read `.codescout/system-prompt.md` by path. Subagents do not receive codescout's `server_instructions` (`claude-code#29655`), so this hook is the only channel before their first tool call. **The payload size must not depend on any user file**: Claude Code cuts a hook payload of about 10 KB or more to a 2 KB preview, and `tests/test-subagent-guidance.sh` pins the cap (5000 B). Detail and measurement: memory `agent-dispatch-hooks`.
-- PreToolUse routes native Read/Grep/Glob/Bash/Edit to Codescout where the guard applies. On Linux, a Codex Bash hook payload without per-call `sandbox_permissions` gets routing advice so Codex can handle execution and native approval.
+- Tool hooks: in Claude Code the mod `hooks/register.ts` runs them (the redirect answers a native call from codescout; the guards deny the rest), over pure cores in `hooks/core/` that must not import `node:`; Codex runs the command hooks of `hooks/codex-hooks.json`. PreToolUse routes native Read/Grep/Glob/Bash/Edit to Codescout where the guard applies. On Linux, a Codex Bash hook payload without per-call `sandbox_permissions` gets routing advice so Codex can handle execution and native approval.
 - Auto-reindexing: checks index staleness at session start, triggers `codescout index` in background
 - Drift warnings: surfaces high-drift files and stale docs/memories
 - **Export feedback** (skill `export-feedback`): writes every box as one redacted Markdown file that a colleague sends to the maintainers. It reads boxes through the codescout CLI, never through folder paths or SQL, so it covers any box. Privacy (default on; the file `codescout-companion-privacy-off` in the profile directory = raw) changes the export only, never recording. Redaction is a blacklist: a new leak class needs a regex and a case in `export-feedback.test.sh`. Design: `docs/superpowers/specs/2026-11-24-export-feedback-design.md`.

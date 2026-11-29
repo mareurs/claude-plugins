@@ -357,7 +357,7 @@ export function guideRearmFile(dir, pid, agentId) {
 // Which server pid(s), among the ones this machine has published rendezvous
 // slots for, belong to OUR OWN process tree — i.e. were spawned by the same
 // Claude Code session this hook is running for. Mirrors
-// `refreshLivenessStamp`'s own ppid-in-ancestry match, which is the
+// the liveness stamp's own ppid-in-ancestry match (refreshLivenessStamp in core/lib-core.mjs), which is the
 // established way this codebase already answers "which running server is
 // mine" without a dispatch-time identity the MCP protocol does not carry.
 export function resolveOwnServerPids(rvDir) {
@@ -553,84 +553,6 @@ export function agentIdOrComplain(input, hookName) {
     );
   }
   return agentId;
-}
-
-// ── Rendezvous liveness stamp ────────────────────────────────────────────────
-//
-// INSTRUMENTATION ONLY. Nothing in codescout gates on this yet, deliberately.
-//
-// The server's `/clear`-detection gate latches open on the first SessionStart
-// stamp and never closes, so a companion that goes quiet mid-process leaves a
-// conversation change invisible. The obvious remedy — expire the gate when
-// `hook_at` gets old — was refuted by measurement: the companion stamps ONLY on
-// SessionStart, so `hook_at` records "when did this conversation last start or
-// resume", not "is the hook still answering". Measured 2026-08-27 across four
-// healthy stamped slots, `hook_at` predated its own server's start by 5.9-10.0
-// hours in every case (an `/mcp` reconnect inherits the predecessor's stamp), so
-// no threshold on it can separate a dead hook from a long conversation.
-//
-// This creates the missing quantity and gates nothing on it. After it has been
-// deployed a while, `hook_at` age becomes time-since-last-proof-of-life, and the
-// frequency question ("does a hook ever actually go quiet?") becomes answerable
-// with data instead of argument.
-//
-// codescout:docs/issues/2026-08-19-rendezvous-gate-latches-open-when-the-hook-goes-quiet.md
-const LIVENESS_THROTTLE_MS = 60_000;
-
-/// Refresh `hook_at` on rendezvous slots owned by our own process ancestry.
-///
-/// Two invariants make this a no-op for behaviour, and both are load-bearing:
-///
-/// 1. **Never opens the gate.** A slot with `hook_at: null` is skipped. The
-///    server reads any non-null `hook_at` as "a companion is present"
-///    (`Rendezvous::poll` sets `active = true` on it), so stamping an unstamped
-///    slot would flip a session from the blunt-clear path to the surgical one —
-///    a real behaviour change. Measured 2026-08-27: 3 of 7 live slots were
-///    unstamped, so that is not a hypothetical population. Opening the gate
-///    stays SessionStart's job.
-/// 2. **Never writes `session`.** Doing so would make a `/clear` visible without
-///    a SessionStart, which would FIX the latch bug rather than measure it —
-///    out of scope until the frequency data says it is worth the change.
-///
-/// Throttled to one write per minute per slot: the server's `poll()` skips
-/// read+parse on an unchanged mtime, so an unthrottled stamp would turn a
-/// metadata-only check into a parse on every tool call. A repeated stamp of the
-/// same session is already silent server-side
-/// (`poll_ignores_a_stamp_repeating_the_session_we_already_have`), which is what
-/// makes the extra writes safe.
-export function refreshLivenessStamp(sessionId, now = Date.now()) {
-  try {
-    const home = process.env.HOME || process.env.USERPROFILE || homedir();
-    const xdgStateHome = process.env.XDG_STATE_HOME;
-    const stateHome = xdgStateHome && isAbsolute(xdgStateHome)
-      ? xdgStateHome
-      : join(home, '.local', 'state');
-    const rvDir = join(stateHome, 'codescout', 'servers');
-    if (!existsSync(rvDir)) return;
-    const ancestry = ownAncestry();
-    for (const name of readdirSync(rvDir)) {
-      if (!name.endsWith('.json')) continue;
-      const f = join(rvDir, name);
-      try {
-        const e = JSON.parse(readFileSync(f, 'utf8'));
-        if (!ancestry.has(e.ppid)) continue;
-        if (!e.hook_at) continue;            // invariant 1 — never open the gate
-        const age = now - Date.parse(e.hook_at);
-        if (age >= 0 && age < LIVENESS_THROTTLE_MS) continue;
-        if (isSlotOfAnotherCodexThread(e, sessionId, ancestry)) continue;
-        e.hook_at = new Date(now).toISOString();
-        // Atomic: stage beside the target, then rename. A bare write let the
-        // server's poll land mid-write and read truncated JSON.
-        const tmp = `${f}.tmp`;
-        writeFileSync(tmp, JSON.stringify(e));
-        renameSync(tmp, f);
-      } catch {
-        /* skip unreadable, unparseable, or concurrently-removed slots */
-      }
-    }
-  } catch {
-    /* best-effort — never let the rendezvous break a hook */
-  }
 }
 
 // Our own pid chain, capped at 10 hops: a corrupt or cyclic chain must not spin

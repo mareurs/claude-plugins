@@ -30,6 +30,19 @@ for plugin_json in "$REPO_ROOT"/*/.claude-plugin/plugin.json; do
     echo "OK: ${plugin_name} ${plugin_version}"
   fi
 
+  # A plugin that ships a Codex manifest (<plugin>/.codex-plugin/plugin.json) carries the same version:
+  # Codex reads that file in place of .claude-plugin/plugin.json. release.sh writes both.
+  codex_json="$plugin_dir/.codex-plugin/plugin.json"
+  if [ -f "$codex_json" ]; then
+    codex_version="$(jq -r '.version' "$codex_json")"
+    if [ "$codex_version" != "$plugin_version" ]; then
+      echo "MISMATCH: ${plugin_name} .codex-plugin/plugin.json=${codex_version}, .claude-plugin/plugin.json=${plugin_version}"
+      errors=$((errors + 1))
+    else
+      echo "OK: ${plugin_name} .codex-plugin/plugin.json ${codex_version}"
+    fi
+  fi
+
   # A plugin that ships a Rust crate (<plugin>/mcp-server) prints the crate version from its
   # binary, so Cargo.toml must equal plugin.json. release.sh writes it before the build.
   cargo_toml="$plugin_dir/mcp-server/Cargo.toml"

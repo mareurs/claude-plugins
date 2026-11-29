@@ -4,7 +4,7 @@
 
 | Term | Definition |
 |---|---|
-| hook | Executable triggered by a Claude Code event (SessionStart, PreToolUse, PostToolUse, …). **All 27 wired codescout-companion hook commands (26 distinct `.mjs` scripts) are node** — verified 2026-11-23 from `hooks.json`: every `command` starts with `node`. The `*.test.sh` files are bash test drivers, not hooks |
+| hook | Executable triggered by a Claude Code event (SessionStart, PreToolUse, PostToolUse, …). **All 20 command hooks of codescout-companion's `hooks/codex-hooks.json` (19 distinct `.mjs` scripts) are node** — verified 2026-11-28: every `command` starts with `node`; in Claude Code the mod `hooks/register.ts` replaces the tool-event ones. The `*.test.sh` files are bash test drivers, not hooks |
 | `hookSpecificOutput` | JSON key in hook stdout used to inject context or deny tools |
 | `additionalContext` | Injects guidance text into the active Claude session |
 | `permissionDecision: "deny"` | Hard-blocks a tool call; reason shown to Claude |

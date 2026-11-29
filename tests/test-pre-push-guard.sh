@@ -36,10 +36,11 @@ trap 'rm -rf "$T"' EXIT
 # `:(glob)` matters: in a plain git pathspec `*` also matches `/`, so
 # '*/.claude-plugin/plugin.json' matches a manifest at ANY depth, such as the
 # effort-toggle mod's effort-steering/spikes/toggle/mod/.claude-plugin/plugin.json.
+# --diff-filter=AM: a commit that only deletes a manifest (a retired plugin) is no bump: the plugin is gone.
 # BUMP_PLUGINS below keeps only `<plugin>/.claude-plugin/plugin.json` (one level),
 # so a nested manifest as the newest match left it empty and failed discovery
 # on 2026-10-19, though nothing about the guard had changed.
-BUMP_SHA=$(git -C "$REPO_ROOT" log -1 --format=%H -- ':(glob)*/.claude-plugin/plugin.json')
+BUMP_SHA=$(git -C "$REPO_ROOT" log -1 --diff-filter=AM --format=%H -- ':(glob)*/.claude-plugin/plugin.json')
 BUMP_PARENT=$(git -C "$REPO_ROOT" rev-parse "${BUMP_SHA}^")
 # A range with no plugin.json in it. The newest commit under tests/ is NOT enough:
 # a plugin rename (7a8cf6c, claude-statusline -> statusline) touches tests/ AND a
@@ -73,7 +74,7 @@ fi
 # green to red on nothing but which plugin was released last, and it would have
 # gone green again on the next codescout-companion bump with nothing fixed.
 # docs/issues/archive/2026-09-01-pre-push-guard-test-drifts-a-different-plugin-than-the-guard-checks.md
-BUMP_PLUGINS=$(git -C "$REPO_ROOT" diff --name-only "$BUMP_PARENT" "$BUMP_SHA" \
+BUMP_PLUGINS=$(git -C "$REPO_ROOT" diff --name-only --diff-filter=AM "$BUMP_PARENT" "$BUMP_SHA" \
   | grep -E '^[^/]+/\.claude-plugin/plugin\.json$' | cut -d/ -f1 | sort -u)
 
 if [ -z "$BUMP_PLUGINS" ]; then

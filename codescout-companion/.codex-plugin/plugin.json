@@ -1,0 +1,17 @@
+{
+  "name": "codescout-companion",
+  "description": "Companion plugin for codescout MCP server. Injects the project system-prompt into subagents, warns on Read/Grep/Glob misuse, auto-reindexes stale projects, and surfaces drift warnings.",
+  "version": "1.23.15",
+  "author": {
+    "name": "Marius"
+  },
+  "license": "MIT",
+  "keywords": [
+    "codescout",
+    "hooks",
+    "mcp",
+    "semantic",
+    "infrastructure"
+  ],
+  "hooks": "./hooks/codex-hooks.json"
+}

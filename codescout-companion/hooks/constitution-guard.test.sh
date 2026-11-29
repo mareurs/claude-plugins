@@ -19,6 +19,10 @@ export PATH="$STUB_DIR:$PATH"
 PROJECT=$(mktemp -d)
 trap 'rm -rf "$STUB_DIR" "$PROJECT"' EXIT
 mkdir -p "$PROJECT/.git"
+# The guard starts the binary only when the project has a constitution (a collection folder
+# docs/boxes/<box>/constitution/ with a readme.md, the rule source of `codescout constitution-check`).
+mkdir -p "$PROJECT/docs/boxes/constitution/constitution"
+echo x > "$PROJECT/docs/boxes/constitution/constitution/readme.md"
 
 assert() {
   local label="$1" input="$2" expected_decision="$3"

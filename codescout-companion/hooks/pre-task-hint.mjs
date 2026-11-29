@@ -1,22 +1,24 @@
 // PreToolUse hook on Agent — emit a reconnaissance pointer on the first Agent
 // dispatch this session (dedup via .buddy/<sid>/hint-emitted-recon).
-// Port of pre-task-hint.sh.
-import { readInput, detectFor, emitSkillHint } from './lib.mjs';
+// Port of pre-task-hint.sh. The decision lives in core/agent-hooks.mjs (`preTaskHintContext`), which a
+// Claude Code mod calls too; this entry reads stdin and prints the answer: nothing when codescout is
+// absent, `{}` when the hint was shown already, else the hint as context.
+import { readInput, emit, contextPreToolUse } from './lib.mjs';
+import { nodeIo } from './io-node.mjs';
+import { detectFacts } from './core/lib-core.mjs';
+import { preTaskHintContext } from './core/agent-hooks.mjs';
 
 const input = readInput();
 if (!input) process.exit(0);
 
-const cwd = input.cwd || '';
-const sessionId = input.session_id || '';
-
-if (detectFor(cwd).HAS_CODESCOUT === 'false') process.exit(0);
-
-emitSkillHint(
-  cwd,
-  sessionId,
-  'recon',
-  "First Agent dispatch this session. Reconnaissance recommended before subagent work — call Skill('codescout-companion:reconnaissance') for the full method unless this seam has already been scouted. " +
-    "Brief rule: name codescout tools (symbols, read_file, grep, run_command, create_file, edit_file) in every brief. " +
-    "A brief that allows only 'Read and Write' sends the subagent into blocked native calls, and native Write, Edit and Bash may be denied in your profile.",
-);
+// Fail open: a hook that throws must exit 0 with no output.
+try {
+  const io = nodeIo();
+  const cwd = input.cwd || '';
+  const hint = await preTaskHintContext(input, io, () => detectFacts(cwd || process.cwd(), io));
+  if (typeof hint === 'string') contextPreToolUse(hint);
+  else if (hint === null) emit({});
+} catch {
+  /* fail open */
+}
 process.exit(0);

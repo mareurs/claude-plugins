@@ -1,0 +1,1085 @@
+import { expect, mock, test } from 'claude-code/testing'
+import { FIXTURES } from './fixtures.generated'
+
+// Nothing sits beneath the plugin: each `on` here stands for codescout (`mcp.call`), for the host
+// (`session.cwd`, `process.run`, `fs.read`) or for the engine and the guard (`tool.call`).
+// The beneath `tool.call` answers with a deny, so a call the mod passes on shows as FALLTHROUGH.
+
+const FALLTHROUGH = 'beneath'
+const HOME = '/home/u'
+const ok = (text: string) => ({ value: { content: [{ type: 'text', text }], isError: false } })
+
+type Opts = {
+  cwd?: string
+  // the text of .claude/codescout-companion.json; null = file absent
+  config?: string | null
+  // the text of .claude/codescout-routing.json; null = file absent
+  routing?: string | null
+  // false = HOME and USERPROFILE are unset: the redirect stands aside
+  env?: boolean
+  // the variables $.env.get answers (in place of HOME alone)
+  vars?: Record<string, string>
+  // text of any other file the mod reads (the old content of a Write or Edit target)
+  files?: Record<string, string>
+}
+
+function setup(on: any, o: Opts = {}) {
+  // every process the mod starts: the redirect starts none
+  const runs: string[][] = []
+  on('session.cwd', () => {
+    if (o.cwd === 'throw') throw new Error('no cwd')
+    return { value: o.cwd ?? '/proj' }
+  })
+  mock.env(on, o.env === false ? {} : (o.vars ?? { HOME }))
+  on('process.run', (_: unknown, e: { argv: readonly string[] }) => {
+    runs.push([...e.argv])
+    return { value: { exitCode: 1, stdout: '', stderr: 'no process expected' } }
+  })
+  on('fs.read', (_: unknown, e: { path: string }) => {
+    const text = e.path.endsWith('/.claude/codescout-companion.json')
+      ? o.config
+      : e.path.endsWith('/.claude/codescout-routing.json')
+        ? o.routing
+        : (o.files ?? {})[e.path]
+    if (text === undefined || text === null) throw new Error('ENOENT')
+    return { value: text }
+  })
+  on('tool.call', () => ({ deny: FALLTHROUGH }))
+  return { runs }
+}
+
+test('Read of any non-exempt file is answered by read_file, header stripped, real total kept', async ($, on) => {
+  const seen: Array<Record<string, unknown>> = []
+  setup(on)
+  on('mcp.call', (_, e) => {
+    seen.push({ tool: e.tool, ...e.args })
+    return ok('444 lines\n\nalpha\nbeta\ngamma')
+  })
+
+  const r: any = await $.tool.call({ tool: 'Read', file_path: '/x/notes.txt', offset: 1, limit: 3 })
+
+  expect(seen).toEqual([{ tool: 'read_file', path: '/x/notes.txt', offset: 1, limit: 3 }])
+  expect(r.result.file.content).toBe('alpha\nbeta\ngamma')
+  expect(r.result.file.numLines).toBe(3)
+  expect(r.result.file.totalLines).toBe(444)
+  expect(r.context[0]).toContain('native Read ran as codescout read_file(path="/x/notes.txt", offset=1, limit=3)')
+  expect(r.context[0]).toContain('Call it directly')
+})
+
+test('Read of an exempt path goes on: config dir, image, skill payload, harness output', async ($, on) => {
+  setup(on)
+  on('mcp.call', () => ok('never'))
+
+  for (const p of ['/home/u/.claude/settings.json', '/x/a.png', '/x/skills/foo/SKILL.md', '/t/tool-results/a']) {
+    const r: any = await $.tool.call({ tool: 'Read', file_path: p })
+    expect(r.deny, p).toBe(FALLTHROUGH)
+  }
+})
+
+test('block_reads false: the main agent goes on, a subagent is answered', async ($, on) => {
+  setup(on, { config: '{"block_reads": false}' })
+  on('mcp.call', () => ok('3 lines\nx'))
+
+  const main: any = await $.tool.call({ tool: 'Read', file_path: '/x/a.rs' })
+  const sub: any = await $.tool.call({ tool: 'Read', file_path: '/x/a.rs', agentId: 'agent-1' } as any)
+
+  expect(main.deny).toBe(FALLTHROUGH)
+  expect(sub.result.file.content).toBe('x')
+})
+
+test('block_reads "false" as a string, and the routing file, both opt the main agent out', async ($, on) => {
+  setup(on, { config: null, routing: '{"block_reads": "false"}' })
+  on('mcp.call', () => ok('1 lines\n\nx'))
+
+  const r: any = await $.tool.call({ tool: 'Read', file_path: '/x/a.rs' })
+
+  expect(r.deny).toBe(FALLTHROUGH)
+})
+
+test('a config file that is not JSON leaves the redirect on', async ($, on) => {
+  setup(on, { config: 'not json' })
+  on('mcp.call', () => ok('1 lines\nx'))
+
+  const r: any = await $.tool.call({ tool: 'Read', file_path: '/x/a.rs' })
+
+  expect(r.result.file.content).toBe('x')
+})
+
+test('when HOME cannot be read the mod does not redirect: the guard decides', async ($, on) => {
+  const { runs } = setup(on, { env: false })
+  on('mcp.call', () => ok('never'))
+
+  const r: any = await $.tool.call({ tool: 'Read', file_path: '/x/a.rs' })
+  const again: any = await $.tool.call({ tool: 'Read', file_path: '/x/a.rs' })
+
+  expect(r.deny).toBe(FALLTHROUGH)
+  expect(again.deny).toBe(FALLTHROUGH)
+  expect(runs).toEqual([])
+})
+
+test('a redirected call starts no process: HOME comes from $.env.get', async ($, on) => {
+  const { runs } = setup(on)
+  on('mcp.call', () => ok('1 lines\nx'))
+
+  const r: any = await $.tool.call({ tool: 'Read', file_path: '/x/a.rs' })
+  const again: any = await $.tool.call({ tool: 'Read', file_path: '/x/b.rs' })
+
+  expect(r.result.file.content).toBe('x')
+  expect(again.result.file.content).toBe('x')
+  expect(runs).toEqual([])
+})
+
+test('the home is HOME, else USERPROFILE; CLAUDE_CONFIG_DIR is exempt as a config dir', async ($, on) => {
+  setup(on, { vars: { USERPROFILE: 'C:\\Users\\u', CLAUDE_CONFIG_DIR: '/cfgdir' } })
+  on('mcp.call', () => ok('1 lines\nx'))
+
+  const home: any = await $.tool.call({ tool: 'Read', file_path: 'C:\\Users\\u\\.claude\\settings.json' })
+  const cfg: any = await $.tool.call({ tool: 'Read', file_path: '/cfgdir/settings.json' })
+  const src: any = await $.tool.call({ tool: 'Read', file_path: '/x/a.rs' })
+
+  expect(home.deny).toBe(FALLTHROUGH)
+  expect(cfg.deny).toBe(FALLTHROUGH)
+  expect(src.result.file.content).toBe('x')
+})
+
+test('a codescout error falls through to the next hook', async ($, on) => {
+  setup(on)
+  on('mcp.call', () => ({ value: { content: [{ type: 'text', text: 'boom' }], isError: true } }))
+
+  const r: any = await $.tool.call({ tool: 'Read', file_path: '/x/a.rs' })
+
+  expect(r.deny).toBe(FALLTHROUGH)
+})
+
+test('Grep: any non-exempt path is answered, native names mapped; a config dir goes on', async ($, on) => {
+  const seen: Array<Record<string, unknown>> = []
+  setup(on)
+  on('mcp.call', (_, e) => {
+    seen.push({ tool: e.tool, ...e.args })
+    return ok('2 matches')
+  })
+
+  const a: any = await $.tool.call({
+    tool: 'Grep',
+    pattern: 'foo',
+    path: '/anywhere/src',
+    '-i': true,
+    head_limit: 5,
+  } as any)
+  const b: any = await $.tool.call({ tool: 'Grep', pattern: 'foo', path: '/home/u/.claude/plugins' } as any)
+
+  expect(seen).toEqual([
+    { tool: 'grep', pattern: 'foo', path: '/anywhere/src', ignore_case: true, limit: 5 },
+  ])
+  expect(a.result.content).toBe('2 matches')
+  expect(a.context[0]).toContain('native Grep ran as codescout grep(pattern="foo", path="/anywhere/src", ignore_case=true, limit=5)')
+  expect(b.deny).toBe(FALLTHROUGH)
+})
+
+test('Grep with no path is answered', async ($, on) => {
+  setup(on)
+  on('mcp.call', () => ok('1 match'))
+
+  const r: any = await $.tool.call({ tool: 'Grep', pattern: 'foo' } as any)
+
+  expect(r.result.content).toBe('1 match')
+})
+
+test('Glob: answered with the paths from tree; a config-dir pattern goes on', async ($, on) => {
+  const seen: Array<Record<string, unknown>> = []
+  setup(on)
+  on('mcp.call', (_, e) => {
+    seen.push({ tool: e.tool, ...e.args })
+    return ok('/x/a.rs\n/x/b.rs\n')
+  })
+
+  const a: any = await $.tool.call({ tool: 'Glob', pattern: '**/*.rs' } as any)
+  const b: any = await $.tool.call({ tool: 'Glob', pattern: '/home/u/.claude-kat/**/*.json' } as any)
+
+  expect(seen).toEqual([{ tool: 'tree', glob: '**/*.rs' }])
+  expect(a.result.filenames).toEqual(['/x/a.rs', '/x/b.rs'])
+  expect(a.context[0]).toContain('native Glob ran as codescout tree(glob="**/*.rs")')
+  expect(b.deny).toBe(FALLTHROUGH)
+})
+
+test('Bash: a simple read-only command shows codescout run_command and its own reply', async ($, on) => {
+  const reply = JSON.stringify({ exit_code: 0, stdout: 'hello\n', stderr: '' })
+  setup(on)
+  on('mcp.call', () => ok(reply))
+
+  const a: any = await $.tool.call({ tool: 'Bash', command: 'echo hello' })
+  const b: any = await $.tool.call({ tool: 'Bash', command: 'echo a && echo b' })
+
+  expect(a.result).toEqual({ stdout: reply, stderr: '', interrupted: false })
+  expect(a.context[0]).toContain('native Bash ran as codescout run_command(command="echo hello", timeout_secs=120, effect="read")')
+  expect(a.context[0]).toContain('Bash is not used here')
+  expect(b.deny).toBe(FALLTHROUGH)
+})
+
+test('Bash: block_reads false puts the main agent back on the native tool', async ($, on) => {
+  setup(on, { config: '{"block_reads": false}' })
+  on('mcp.call', () => ok(JSON.stringify({ exit_code: 0, stdout: 'hello\n', stderr: '' })))
+
+  const r: any = await $.tool.call({ tool: 'Bash', command: 'echo hello' })
+
+  expect(r.deny).toBe(FALLTHROUGH)
+})
+
+test('Bash: codescout adds a guide block on its first call; the reply is parsed from the first block and both are shown', async ($, on) => {
+  const reply = JSON.stringify({ exit_code: 0, stdout: 'hello\n', stderr: '' })
+  const guide = '<!-- auto-injected guide -->'
+  setup(on)
+  on('mcp.call', () => ({
+    value: { content: [{ type: 'text', text: reply }, { type: 'text', text: guide }], isError: false },
+  }))
+
+  const r: any = await $.tool.call({ tool: 'Bash', command: 'echo hello' })
+
+  expect(r.result.stdout).toBe(`${reply}\n${guide}`)
+  expect(r.context[0]).toContain('native Bash ran as codescout run_command')
+})
+
+test('Bash: a non-zero exit is an error with the exit code', async ($, on) => {
+  setup(on)
+  on('mcp.call', () => ok(JSON.stringify({ exit_code: 2, stdout: '', stderr: 'ls: cannot access x\n' })))
+
+  const r: any = await $.tool.call({ tool: 'Bash', command: 'ls x' })
+
+  expect(r.deny).toContain('codescout run_command(command="ls x"')
+  expect(r.deny).toContain('exited 2')
+  expect(r.deny).toContain('cannot access x')
+})
+
+test('Bash: a buffered reply is shown as codescout sent it, and the note names the buffer', async ($, on) => {
+  const reply = JSON.stringify({ exit_code: 0, output_id: '@cmd_abc', stdout: 'head of it', stderr: '' })
+  setup(on)
+  on('mcp.call', () => ok(reply))
+
+  const r: any = await $.tool.call({ tool: 'Bash', command: 'git log' })
+
+  expect(r.result.stdout).toBe(reply)
+  expect(r.context[0]).toContain('@cmd_abc')
+})
+
+test('Write outside the sandbox goes on', async ($, on) => {
+  setup(on)
+  on('mcp.call', () => ok('never'))
+
+  const r: any = await $.tool.call({ tool: 'Write', file_path: '/x/claude-plugins/src/a.rs', content: 'x' })
+
+  expect(r.deny).toBe(FALLTHROUGH)
+})
+
+test('Write in the sandbox: the note shows create_file with its parameters, long content clipped', async ($, on) => {
+  const seen: Array<Record<string, unknown>> = []
+  setup(on)
+  on('mcp.call', (_, e) => {
+    seen.push({ tool: e.tool, ...e.args })
+    return ok(JSON.stringify({ status: 'ok' }))
+  })
+
+  const long = 'y'.repeat(500)
+  const r: any = await $.tool.call({
+    tool: 'Write',
+    file_path: '/x/claude-plugins/redirect-probe-sandbox/p.txt',
+    content: long,
+  })
+
+  expect(seen[0]?.tool).toBe('create_file')
+  expect(r.result.type).toBe('create')
+  expect(r.result.originalFile).toBeNull()
+  expect(r.context[0]).toContain('native Write ran as codescout create_file(path="/x/claude-plugins/redirect-probe-sandbox/p.txt"')
+  expect(r.context[0]).toContain('(500 chars)')
+  expect(r.context[0]).not.toContain(long)
+  expect(r.context[0]).toContain('"status":"ok"')
+})
+
+test('Edit in the sandbox: the note shows edit_file with its parameters and the reply', async ($, on) => {
+  const path = '/x/claude-plugins/redirect-probe-sandbox/p.txt'
+  setup(on, { files: { [path]: 'alpha\nbeta\n' } })
+  on('mcp.call', () => ok(JSON.stringify({ status: 'ok' })))
+
+  const r: any = await $.tool.call({ tool: 'Edit', file_path: path, old_string: 'beta', new_string: 'BETA' })
+
+  expect(r.result.originalFile).toBe('alpha\nbeta\n')
+  expect(r.result.structuredPatch[0].oldStart).toBe(2)
+  expect(r.context[0]).toContain('native Edit ran as codescout edit_file(path="' + path + '", old_string="beta", new_string="BETA", replace_all=false)')
+  expect(r.context[0]).toContain('"status":"ok"')
+})
+
+// ---- tool.describe: the native tools' descriptions point at the codescout tool -----------------
+
+const ORIG = 'Native description.'
+const SIG: Record<string, [string, string]> = {
+  Bash: ['run_command', 'run_command(command=...)'],
+  Read: ['read_file', 'read_file(path=...)'],
+  Grep: ['grep', 'grep(pattern=...)'],
+  Glob: ['tree', 'tree(glob=...)'],
+  Edit: ['edit_file', 'edit_file(path, old_string, new_string)'],
+  Write: ['create_file', 'create_file(path, content)'],
+}
+const ALL_POOL = ['run_command', 'read_file', 'grep', 'tree', 'edit_file', 'create_file'].map(n => `mcp__codescout__${n}`)
+
+function describeSetup(on: any, o: Opts & { pool?: string[] | 'throw'; engine?: string | Record<string, string> } = {}) {
+  setup(on, o)
+  on('tool.list', () => {
+    if (o.pool === 'throw') throw new Error('no list')
+    return { value: (o.pool ?? ALL_POOL).map(name => ({ name, description: '', mcp: true })) }
+  })
+  // the engine's own answer: the tool waits behind ToolSearch
+  on('tool.describe', (_: any, e: any) => ({ description: typeof o.engine === 'object' ? o.engine[e.tool] : (o.engine ?? ORIG), isDeferred: true }))
+}
+
+const describe_ = ($: any, tool: string) =>
+  $.tool.describe({ tool, description: ORIG, provider: { plugin: 'engine', tier: 'core' } })
+
+test('describe: each native tool gets the codescout call and the loading step in front, its own text kept', async ($, on) => {
+  describeSetup(on)
+
+  for (const [tool, [name, sig]] of Object.entries(SIG)) {
+    const r: any = await describe_($, tool)
+    expect(r.description, tool).toContain(`IN THIS PROJECT call the codescout tool ${sig} instead of this one`)
+    expect(r.description, tool).toContain(`select:mcp__codescout__${name}`)
+    expect(r.description.endsWith(`\n\n${ORIG}`), tool).toBe(true)
+  }
+})
+
+// The text the hook prefixes for a native tool, as a world with that pool gives it.
+const adviceFor = (tool: string) => {
+  const [name, sig] = SIG[tool]
+  return `IN THIS PROJECT call the codescout tool ${sig} instead of this one. If it is not in your tool list, load it with ToolSearch (query "select:mcp__codescout__${name}"). This native tool is only a fallback.\n\n`
+}
+
+test('describe: a description that already starts with the advice is returned unchanged, for every native tool', async ($, on) => {
+  const advised: Record<string, string> = {}
+  for (const tool of Object.keys(SIG)) advised[tool] = adviceFor(tool) + ORIG
+  describeSetup(on, { engine: advised })
+
+  for (const tool of Object.keys(SIG)) {
+    const r: any = await describe_($, tool)
+    expect(r.description, tool).toBe(advised[tool])
+    expect(r.description.split('IN THIS PROJECT call the codescout tool').length - 1, tool).toBe(1)
+  }
+})
+
+test('describe: a description without the advice gets exactly one prefix', async ($, on) => {
+  describeSetup(on)
+
+  const r: any = await describe_($, 'Bash')
+
+  expect(r.description.split('IN THIS PROJECT call the codescout tool').length - 1).toBe(1)
+  expect(r.description.startsWith('IN THIS PROJECT call the codescout tool')).toBe(true)
+})
+
+test('describe: a tool without a hook is left alone', async ($, on) => {
+  describeSetup(on)
+
+  const r: any = await describe_($, 'WebFetch')
+
+  expect(r.description).toBe(ORIG)
+})
+
+test('describe: block_reads false leaves the description alone', async ($, on) => {
+  describeSetup(on, { config: '{"block_reads": false}' })
+
+  const r: any = await describe_($, 'Bash')
+
+  expect(r.description).toBe(ORIG)
+})
+
+test('describe: no codescout tool in the pool, no advice', async ($, on) => {
+  describeSetup(on, { pool: ['WebFetch'] })
+
+  const r: any = await describe_($, 'Bash')
+
+  expect(r.description).toBe(ORIG)
+})
+
+test('describe: the advice names a tool the pool has; another codescout tool is not enough', async ($, on) => {
+  describeSetup(on, { pool: ['mcp__codescout__symbols'] })
+
+  const r: any = await describe_($, 'Bash')
+
+  expect(r.description).toBe(ORIG)
+})
+
+test('describe: a pool that cannot be read leaves the description alone', async ($, on) => {
+  describeSetup(on, { pool: 'throw' })
+
+  const r: any = await describe_($, 'Bash')
+
+  expect(r.description).toBe(ORIG)
+})
+
+// ---- tool.describe: the codescout tools sit in the prompt list, not behind ToolSearch --------------
+// Measured 2026-11-24 (subagents, Haiku and Sonnet, n=3): behind ToolSearch a subagent chose Bash first
+// 3 of 3 whatever the description said; with the schemas in the list it chose run_command 5 of 6.
+
+const PINNED = ['run_command', 'read_file', 'edit_file', 'create_file', 'grep', 'tree', 'symbols', 'edit_code']
+
+test('pin: each listed codescout tool is taken out from behind ToolSearch, its text kept', async ($, on) => {
+  describeSetup(on)
+
+  for (const n of PINNED) {
+    const r: any = await describe_($, `mcp__codescout__${n}`)
+    expect(r.isDeferred, n).toBe(false)
+    expect(r.description, n).toBe(ORIG)
+  }
+})
+
+test('pin: a codescout tool that is not listed stays where the engine put it', async ($, on) => {
+  describeSetup(on)
+
+  const r: any = await describe_($, 'mcp__codescout__index')
+
+  expect(r.isDeferred).toBe(true)
+})
+
+test('pin: block_reads false leaves the placement alone', async ($, on) => {
+  describeSetup(on, { config: '{"block_reads": false}' })
+
+  const r: any = await describe_($, 'mcp__codescout__run_command')
+
+  expect(r.isDeferred).toBe(true)
+})
+
+test('pin: a working directory that cannot be read leaves the placement alone', async ($, on) => {
+  describeSetup(on, { cwd: 'throw' })
+
+  const r: any = await describe_($, 'mcp__codescout__run_command')
+
+  expect(r.isDeferred).toBe(true)
+})
+
+// =====================================================================================================
+// The tool guards beneath the redirect (hooks/core/*.mjs over modIo). Everything above this line is the
+// redirect's own suite. Its
+// setup answers no `session.info` and no `tool.list`, so modIo cannot start and every guard hook hands
+// the call on (fail open).
+//
+// The world below answers every noun modIo and the cores read: the environment (`mock.env`), the
+// session, the tool pool, a file system in memory, and the processes (`git status`, the codescout
+// binary, `rm -rf`). Expected texts come from the shared core fixtures
+// (tests/fixtures.generated.ts, generated from hooks/core/fixtures/*.json).
+// =====================================================================================================
+
+const W = '/w'
+const sub = (v: unknown) => JSON.parse(JSON.stringify(v).split('{ROOT}').join(W))
+const POOL = ['mcp__codescout__read_file', 'mcp__codescout__symbols', 'mcp__codescout__edit_code', 'mcp__codescout__run_command']
+// The plugin's data folder, as $.process.hookEnv names it: the mod's temp dir is <it>/tmp, held in the
+// mod's memory (window markers, the redirect breaker): no path under it reaches this world.
+const DATA = '/data/companion'
+
+type World = {
+  // a function answers each ask, and may throw
+  cwd?: string | (() => string)
+  sid?: string | (() => string)
+  env?: Record<string, string>
+  // path -> text; a directory is any path that a key lies under
+  files?: Record<string, string>
+  pool?: string[] | 'throw'
+  // the answer of any other process, or null for "not stubbed" (exit 1)
+  run?: (argv: readonly string[]) => { exitCode: number; stdout: string } | null
+  // the engine beneath every plugin; 'throw' = the tool itself throws
+  beneath?: ((e: any) => any) | 'throw'
+  // true = every file write fails
+  writeFails?: boolean
+  // the entries `$.fs.list` gives for a directory (else derived from `files`); 'throw' = it fails
+  list?: Record<string, Array<{ name: string; kind: string; size: number; mtimeMs: number }>> | 'throw'
+  // the session's platform as SessionInfo spells it (default 'linux')
+  platform?: string
+}
+
+function world(on: any, w: World = {}) {
+  const files: Record<string, string> = { ...(w.files ?? {}) }
+  const runs: string[][] = []
+  const calls: any[] = []
+  const isDir = (p: string) => Object.keys(files).some(k => k.startsWith(`${p}/`))
+  const stat = (p: string) => {
+    if (p in files) return { kind: 'file', size: (files[p] ?? '').length, mtimeMs: 0, isLink: false }
+    if (isDir(p)) return { kind: 'dir', size: 0, mtimeMs: 0, isLink: false }
+    return null
+  }
+  if (w.env !== undefined) mock.env(on, w.env)
+  const ask = (v: string | (() => string) | undefined, d: string) => (typeof v === 'function' ? v() : (v ?? d))
+  on('session.cwd', () => ({ value: ask(w.cwd, `${W}/solo`) }))
+  on('session.id', () => ({ value: ask(w.sid, 's1') }))
+  on('session.info', () => ({ value: { platform: w.platform ?? 'linux', transcriptPath: '' } }))
+  on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_DATA: DATA } }))
+  on('tool.list', () => {
+    if (w.pool === 'throw') throw new Error('no list')
+    return { value: (w.pool ?? POOL).map(name => ({ name, description: '', mcp: name.startsWith('mcp__') })) }
+  })
+  on('fs.read', (_: unknown, e: { path: string }) => {
+    if (!(e.path in files)) throw new Error(`ENOENT ${e.path}`)
+    return { value: files[e.path] }
+  })
+  on('fs.write', (_: unknown, e: { path: string; text: string }) => {
+    if (w.writeFails) throw new Error('read-only')
+    files[e.path] = e.text
+    return { value: undefined }
+  })
+  on('fs.exists', (_: unknown, e: { path: string }) => ({ value: stat(e.path) !== null }))
+  on('fs.stat', (_: unknown, e: { path: string; resolve: boolean }) => {
+    const s = stat(e.path)
+    if (!s) throw new Error(`ENOENT ${e.path}`)
+    return { value: e.resolve ? { ...s, realPath: e.path } : s }
+  })
+  on('fs.list', (_: unknown, e: { path: string }) => {
+    if (w.list === 'throw') throw new Error(`EACCES ${e.path}`)
+    if (w.list && e.path in w.list) return { value: w.list[e.path] }
+    const names = new Set<string>()
+    for (const k of Object.keys(files)) if (k.startsWith(`${e.path}/`)) names.add(k.slice(e.path.length + 1).split('/')[0] ?? '')
+    if (!names.size) throw new Error(`ENOENT ${e.path}`)
+    return { value: [...names].map(name => ({ name, kind: 'file', size: 0, mtimeMs: 0 })) }
+  })
+  on('process.run', (_: unknown, e: { argv: readonly string[] }) => {
+    const argv = [...e.argv]
+    runs.push(argv)
+    const done = (exitCode: number, stdout = '', stderr = '') =>
+      ({ value: { exitCode, stdout, stderr, isStdoutTruncated: false, isStderrTruncated: false } })
+    if (argv[0] === 'rm') {
+      // rm -rf -- <path>, rm -f -- <path>...
+      for (const p of argv.slice(argv.indexOf('--') + 1)) delete files[p]
+      return done(0)
+    }
+    const r = w.run ? w.run(argv) : null
+    return r ? done(r.exitCode, r.stdout) : done(1, '', 'not stubbed')
+  })
+  on('tool.call', (_: unknown, e: any) => {
+    calls.push(e)
+    if (w.beneath === 'throw') throw new Error('the tool blew up')
+    return w.beneath ? w.beneath(e) : { result: { ok: true } }
+  })
+  return { files, runs, calls }
+}
+
+// A fixture's setup list as files of the world: a repository, a linked worktree, a file, a
+// constitution, the environment.
+function fromSetup(setup: any[]) {
+  const files: Record<string, string> = {}
+  const env: Record<string, string> = {}
+  for (const s of sub(setup)) {
+    if (s.git) files[`${s.git}/.git/HEAD`] = 'ref: refs/heads/main\n'
+    else if (s.worktree) {
+      const name = s.worktree.split('/').pop()
+      files[`${s.worktree}/.git`] = `gitdir: ${W}/${s.of}/.git/worktrees/${name}\n`
+      files[`${s.of}/.git/worktrees/${name}/HEAD`] = 'ref: refs/heads/feature\n'
+      files[`${s.of}/.git/worktrees/${name}/commondir`] = '../..\n'
+    } else if (s.file) files[s.file] = s.content
+    else if (s.constitution) files[`${s.constitution}/docs/boxes/constitution/constitution/readme.md`] = '---\nkind: collection\n---\n'
+    else if (s.env) Object.assign(env, s.env)
+  }
+  // a fixture's {ROOT} paths start with /w; the world's files are absolute
+  const abs: Record<string, string> = {}
+  for (const [k, v] of Object.entries(files)) abs[k.startsWith('/') ? k : `${W}/${k}`] = v
+  return { files: abs, env }
+}
+
+const ENV = { HOME: `${W}/home`, CLAUDE_CONFIG_DIR: `${W}/cfg`, PATH: `${W}/bin` }
+const CS_BIN = `${W}/bin/codescout`
+
+test('edit group: a codescout write in a pending linked worktree is denied with the text editGuards gives', async ($, on) => {
+  const c = FIXTURES.worktreeDeny
+  const { files, env } = fromSetup(c.setup)
+  const w = world(on, { cwd: sub(c.input.cwd), sid: c.input.session_id, env: { ...ENV, ...env }, files })
+
+  const r: any = await $.tool.call({ tool: c.input.tool_name, ...c.input.tool_input } as any)
+
+  expect(r.deny).toBe(sub(c.expected.deny))
+  expect(w.calls.length).toBe(0)
+})
+
+// The mod knows no permission mode and counts it as auto: principal-stamp is dormant (a rewrite of a
+// codescout call in auto mode voids the server's review, and the call and every retry are refused).
+
+test('edit group: auto mode stamps nothing (the shared fixture)', async ($, on) => {
+  const c = FIXTURES.autoStamp
+  const { files, env } = fromSetup(c.setup)
+  const w = world(on, { cwd: sub(c.input.cwd), sid: c.input.session_id, env: { ...ENV, ...env }, files })
+
+  const r: any = await $.tool.call({ tool: c.input.tool_name, ...c.input.tool_input, agentId: c.input.agent_id } as any)
+
+  expect(c.expected).toEqual({})
+  expect(r.deny).toBeUndefined()
+  expect(w.calls.length).toBe(1)
+  expect(Object.keys(w.calls[0]).some(k => k.startsWith('dev.codescout.mcp/'))).toBe(false)
+  expect(w.calls[0].path).toBe(c.input.tool_input.path)
+})
+
+test('edit group: the mod never rewrites the input of a subagent codescout call (the stamp case, no mode given)', async ($, on) => {
+  const c = FIXTURES.stamp
+  const { files, env } = fromSetup(c.setup)
+  const w = world(on, { cwd: sub(c.input.cwd), sid: c.input.session_id, env: { ...ENV, ...env }, files })
+
+  const r: any = await $.tool.call({ tool: c.input.tool_name, ...c.input.tool_input, agentId: c.input.agent_id } as any)
+
+  // the core stamps this payload when it carries no permission_mode (Codex); the mod passes one
+  expect(Object.keys(c.expected.updatedInput)).toContain('dev.codescout.mcp/agentId')
+  expect(r.deny).toBeUndefined()
+  expect(w.calls.length).toBe(1)
+  const { tool, agentId, tool_use_id, ...args } = w.calls[0]
+  expect(args).toEqual(c.input.tool_input)
+})
+
+test('agent group: a prompt naming a foreign repository is rewritten: next({ ...e, ...updatedInput })', async ($, on) => {
+  const w = world(on, {
+    cwd: '/home/me/proj',
+    env: ENV,
+    files: {
+      '/home/me/proj/.git/HEAD': 'ref',
+      '/home/other/repo/.git/HEAD': 'ref',
+      '/home/other/repo/src/a.rs': 'fn a() {}',
+    },
+  })
+
+  const r: any = await $.tool.call({ tool: 'Agent', description: 'd', prompt: 'Read /home/other/repo/src/a.rs', subagent_type: 'Explore' } as any)
+
+  expect(r.deny).toBeUndefined()
+  expect(w.calls.length).toBe(1)
+  expect(w.calls[0].prompt.startsWith('[[cs-explore-bootstrap]]')).toBe(true)
+  expect(w.calls[0].prompt).toContain('FOREIGN project at /home/other/repo')
+  expect(w.calls[0].prompt.endsWith('--- original task ---\nRead /home/other/repo/src/a.rs')).toBe(true)
+  expect(w.calls[0].description).toBe('d')
+})
+
+test('post group: a codescout read_file moves its verified advice to context', async ($, on) => {
+  const c = FIXTURES.relocate
+  const blocks = c.input.tool_response
+  const guide = { type: 'text', text: '<!-- auto-injected guide -->' }
+  // as core answers an MCP tool: the content blocks as `result`, the joined text, and its ref
+  const w = world(on, {
+    cwd: '/tmp',
+    sid: c.input.session_id,
+    // the variable as the session started: the mod must answer it from $.session.id() at call time
+    env: { ...ENV, CLAUDE_CODE_SESSION_ID: 'stale-at-start' },
+    beneath: () => ({ ref: 7, result: [...blocks, guide], text: 'joined', isReadOnly: true }),
+  })
+
+  const r: any = await $.tool.call({ tool: 'mcp__codescout__read_file', path: 'src/lib.rs' } as any)
+
+  // the relocation's gate needs hook_event_name 'PostToolUse', mcp_server.name 'codescout' and an
+  // array tool_response: it acted, so postTool got all three
+  expect(r.context).toEqual([c.expected.additionalContext])
+  expect(r.result).toEqual([...c.expected.updatedToolOutput, guide])
+  expect(r.ref).toBeUndefined()
+  expect(r.text).toBeUndefined()
+  expect(w.calls.length).toBe(1)
+})
+
+// The breaker: three refused native calls (three tools, one strike each) bring it to the threshold; a
+// codescout read_file (a tool the last refusal names) clears it in the post group. The pre-tool group
+// wrote it and the post group cleared it through the same in-memory temp state: the next refusal counts
+// 1, not 4 (4 would stand the guard down). No file, no process.
+test('post group: a codescout answer clears the breaker the pre-tool group wrote, in memory', async ($, on) => {
+  // no HOME: the redirect stands aside and the guards decide
+  const w = world(on, {
+    env: { CLAUDE_CONFIG_DIR: `${W}/cfg`, PATH: `${W}/bin` },
+    files: { [`${W}/solo/.git/HEAD`]: 'ref' },
+    beneath: () => ({ result: [{ type: 'text', text: 'ok' }] }),
+  })
+
+  const grep: any = await $.tool.call({ tool: 'Grep', pattern: 'x', path: `${W}/solo/src` } as any)
+  const glob: any = await $.tool.call({ tool: 'Glob', pattern: '**/*.rs', path: `${W}/solo` } as any)
+  const read: any = await $.tool.call({ tool: 'Read', file_path: `${W}/solo/src/a.rs` })
+  expect(grep.deny).toBeDefined()
+  expect(glob.deny).toBeDefined()
+  expect(read.deny).toContain('3 redirects in a row')
+
+  const answered: any = await $.tool.call({ tool: 'mcp__codescout__read_file', path: 'src/a.rs' } as any)
+  expect(answered.deny).toBeUndefined()
+
+  const bash: any = await $.tool.call({ tool: 'Bash', command: 'cat src/a.rs' } as any)
+  expect(bash.deny).toBeDefined()
+  expect(bash.deny).not.toContain('redirects in a row')
+  expect(Object.keys(w.files).filter(k => k.startsWith(`${DATA}/tmp`))).toEqual([])
+  expect(w.runs.filter(a => a[0] === 'rm')).toEqual([])
+  expect(w.calls.length).toBe(1)
+})
+
+test('post group: a result without blocks is read as one text block; the server comes from the tool name', async ($, on) => {
+  const c = FIXTURES.relocate
+  const text = c.input.tool_response[0].text
+  world(on, { cwd: '/tmp', sid: c.input.session_id, env: ENV, beneath: () => ({ ref: 1, result: undefined, text }) })
+
+  const a: any = await $.tool.call({ tool: 'mcp__codescout__read_file', path: 'a' } as any)
+  const other: any = await $.tool.call({ tool: 'mcp__other__read_file', path: 'a' } as any)
+  const nested: any = await $.tool.call({ tool: 'mcp__codescout__x__read_file', path: 'a' } as any)
+
+  expect(a.result).toEqual(c.expected.updatedToolOutput)
+  expect(a.context).toEqual([c.expected.additionalContext])
+  expect(other.context).toBeUndefined()
+  expect(other.ref).toBe(1)
+  expect(nested.context).toBeUndefined()
+})
+
+test('pre-tool group: block_reads false lets the main agent read, a subagent (agentId) is still refused', async ($, on) => {
+  const w = world(on, {
+    env: ENV,
+    files: { [`${W}/solo/.git/HEAD`]: 'ref', [`${W}/solo/.claude/codescout-companion.json`]: '{"block_reads": false}' },
+  })
+
+  const main: any = await $.tool.call({ tool: 'Read', file_path: `${W}/solo/src/a.rs` })
+  const sub_: any = await $.tool.call({ tool: 'Read', file_path: `${W}/solo/src/a.rs`, agentId: 'a1' } as any)
+
+  expect(main.deny).toBeUndefined()
+  expect(main.result).toEqual({ ok: true })
+  expect(sub_.deny).toContain('symbols')
+  expect(w.calls.length).toBe(1)
+})
+
+test('order: the redirect answers a native Read before the guard sees it', async ($, on) => {
+  const w = world(on, { env: ENV, files: { [`${W}/solo/.git/HEAD`]: 'ref' } })
+  on('mcp.call', () => ok('1 lines\nalpha'))
+
+  const r: any = await $.tool.call({ tool: 'Read', file_path: `${W}/solo/src/a.rs` })
+
+  expect(r.deny).toBeUndefined()
+  expect(r.result.file.content).toBe('alpha')
+  expect(w.calls.length).toBe(0)
+})
+
+test('agent group: the first dispatch gets the reconnaissance pointer as context, and runs', async ($, on) => {
+  const w = world(on, { env: ENV, files: { [`${W}/solo/.git/HEAD`]: 'ref' } })
+
+  const r: any = await $.tool.call({ tool: 'Agent', description: 'd', prompt: 'look around', subagent_type: 'general-purpose' } as any)
+
+  expect(r.deny).toBeUndefined()
+  expect(r.context.join('\n')).toContain('First Agent dispatch this session')
+  expect(w.calls.length).toBe(1)
+  expect(w.calls[0].prompt).toBe('look around')
+})
+
+// ---- a tool in two groups: Edit is in the pre-tool group (outer) and the edit group (inner) ----------
+
+const DIRTY = (argv: readonly string[]) =>
+  argv[0] === 'git' && argv[1] === 'status' ? { exitCode: 0, stdout: ' M src/a.ts\n' } : null
+const dirtyMarkers = (files: Record<string, string>) => Object.keys(files).filter(k => k.includes('/.buddy/') && k.includes('/edited-'))
+
+test('two groups: the outer group (pre-tool) refuses a native Edit before the edit group claims its dirty-check marker', async ($, on) => {
+  const w = world(on, { env: ENV, files: { [`${W}/solo/.git/HEAD`]: 'ref' }, run: DIRTY })
+
+  const r: any = await $.tool.call({ tool: 'Edit', file_path: `${W}/solo/src/a.ts`, old_string: 'a', new_string: 'b' })
+
+  expect(r.deny).toContain('edit_code')
+  expect(w.calls.length).toBe(0)
+  // the edit group never ran: no once-per-path marker, no git status
+  expect(dirtyMarkers(w.files)).toEqual([])
+  expect(w.runs.some(a => a[0] === 'git')).toBe(false)
+
+  // so the retry through edit_code still gets the dirty-file advice
+  const retry: any = await $.tool.call({ tool: 'mcp__codescout__edit_code', path: 'src/a.ts', symbol: 'f', body: 'x' } as any)
+
+  expect(retry.deny).toBeUndefined()
+  expect(retry.context.join('\n')).toContain('`src/a.ts` has uncommitted changes')
+  expect(dirtyMarkers(w.files).length).toBe(1)
+  expect(w.calls.length).toBe(1)
+})
+
+test('two groups: the inner group (edit, the constitution rule) refuses an Edit the pre-tool guard lets pass', async ($, on) => {
+  const c = FIXTURES.constitution
+  const { files, env } = fromSetup(c.setup)
+  const w = world(on, {
+    cwd: sub(c.input.cwd),
+    sid: c.input.session_id,
+    env: ENV,
+    // block_reads false: the pre-tool guard stands aside for the main agent
+    files: { ...files, [CS_BIN]: '', [`${sub(c.input.cwd)}/.claude/codescout-companion.json`]: '{"block_reads": false}' },
+    run: argv => (argv[0] === CS_BIN && argv[1] === 'constitution-check' ? { exitCode: 0, stdout: env.CS_STUB_RESPONSE ?? '' } : DIRTY(argv)),
+  })
+
+  const r: any = await $.tool.call({ tool: 'Edit', file_path: c.input.tool_input.path, old_string: 'a', new_string: 'b' })
+
+  expect(r.deny).toBe(c.expected.deny)
+  expect(w.calls.length).toBe(0)
+  expect(w.runs.some(a => a[0] === CS_BIN)).toBe(true)
+})
+
+test('two groups: with no deny, both contexts reach the result (the outer collects the inner)', async ($, on) => {
+  const w = world(on, { env: ENV, files: { [`${W}/solo/.git/HEAD`]: 'ref' }, run: DIRTY })
+  // the breaker past its threshold: three refused native calls of three tools count three strikes, and
+  // the pre-tool guard stands down for the Edit (the fourth) with a context
+  for (const c of [
+    { tool: 'Grep', pattern: 'x', path: `${W}/solo/src` },
+    { tool: 'Glob', pattern: '**/*.rs', path: `${W}/solo` },
+    { tool: 'Read', file_path: `${W}/solo/src/a.rs` },
+  ]) expect(((await $.tool.call(c as any)) as any).deny).toBeDefined()
+
+  const r: any = await $.tool.call({ tool: 'Edit', file_path: `${W}/solo/src/a.ts`, old_string: 'a', new_string: 'b' })
+
+  expect(r.deny).toBeUndefined()
+  expect(r.result).toEqual({ ok: true })
+  expect(r.context.length).toBe(2)
+  expect(r.context.join('\n')).toContain('stood its guard down')
+  expect(r.context.join('\n')).toContain('has uncommitted changes')
+  expect(w.calls.length).toBe(1)
+})
+
+// ---- fail open ---------------------------------------------------------------------------------------
+
+test('a guard that throws hands the call on: modIo cannot read the environment', async ($, on) => {
+  const w = world(on, { files: { [`${W}/solo/.git/HEAD`]: 'ref' }, run: DIRTY })
+  on('env.get', () => {
+    throw new Error('env refused')
+  })
+
+  const edit: any = await $.tool.call({ tool: 'Edit', file_path: `${W}/solo/src/a.ts`, old_string: 'a', new_string: 'b' })
+  const agent: any = await $.tool.call({ tool: 'Agent', description: 'd', prompt: 'p', subagent_type: 'general-purpose' } as any)
+  const mcp: any = await $.tool.call({ tool: 'mcp__codescout__read_file', path: 'a' } as any)
+
+  for (const r of [edit, agent, mcp]) {
+    expect(r.deny).toBeUndefined()
+    expect(r.result).toEqual({ ok: true })
+  }
+  // each call reached the tool exactly once: a hook that failed did not run it twice
+  expect(w.calls.length).toBe(3)
+})
+
+test('a guard that throws hands the call on: the tool pool cannot be read', async ($, on) => {
+  const w = world(on, { env: ENV, pool: 'throw', files: { [`${W}/solo/.git/HEAD`]: 'ref' } })
+
+  const r: any = await $.tool.call({ tool: 'Edit', file_path: `${W}/solo/src/a.ts`, old_string: 'a', new_string: 'b' })
+
+  expect(r.deny).toBeUndefined()
+  expect(r.result).toEqual({ ok: true })
+  expect(w.calls.length).toBe(1)
+})
+
+// A hook that throws is skipped, and with it every hook of this plugin beneath it, `.catch` or not
+// (measured under `claude plugin test`). Each hook therefore hands the call on from its own body.
+
+test('a group that fails does not disable the groups beneath it: the edit group still gives its advice', async ($, on) => {
+  let n = 0
+  // the first hook to ask (the pre-tool group, outermost of the guards) fails; the next one is answered
+  const sid = () => {
+    if (n++ === 0) throw new Error('first ask fails')
+    return 's1'
+  }
+  const w = world(on, { sid, env: ENV, files: { [`${W}/solo/.git/HEAD`]: 'ref' }, run: DIRTY })
+
+  const r: any = await $.tool.call({ tool: 'Edit', file_path: `${W}/solo/src/a.ts`, old_string: 'a', new_string: 'b' })
+
+  expect(r.deny).toBeUndefined()
+  expect((r.context ?? []).join('\n')).toContain('has uncommitted changes')
+  expect(w.calls.length).toBe(1)
+})
+
+test('a redirect hook that fails lets the guards decide', async ($, on) => {
+  let n = 0
+  // the redirect's gate asks first and fails; the guard's own ask is answered
+  const cwd = () => {
+    if (n++ === 0) throw new Error('first ask fails')
+    return `${W}/solo`
+  }
+  const w = world(on, { cwd, env: ENV, files: { [`${W}/solo/.git/HEAD`]: 'ref' } })
+  on('mcp.call', () => ok('1 lines\nalpha'))
+
+  const r: any = await $.tool.call({ tool: 'Read', file_path: `${W}/solo/src/a.rs` })
+
+  expect(r.deny).toContain('symbols')
+  expect(w.calls.length).toBe(0)
+})
+
+// ---- the tool runs once: a tool that throws is never run a second time by a hook's catch ----------
+
+const settle = async (p: Promise<unknown>) => {
+  try {
+    return await p
+  } catch (x) {
+    return { thrown: String(x) }
+  }
+}
+
+// no codescout in the pool: the pre-tool guard passes the native calls on to the tool
+const THROWING_TOOLS = [
+  { tool: 'Edit', file_path: `${W}/solo/src/a.ts`, old_string: 'a', new_string: 'b' },
+  { tool: 'mcp__codescout__read_file', path: 'src/a.ts' },
+  { tool: 'Agent', description: 'd', prompt: 'p', subagent_type: 'general-purpose' },
+  // the redirect passes `make` on (not a read-only command), then the pre-tool and post groups
+  { tool: 'Bash', command: 'make' },
+]
+for (const c of THROWING_TOOLS) {
+  test(`a tool that throws runs exactly once: ${c.tool}`, async ($, on) => {
+    const w = world(on, { env: ENV, pool: [], files: { [`${W}/solo/.git/HEAD`]: 'ref' }, run: DIRTY, beneath: 'throw' })
+
+    await settle($.tool.call(c as any))
+
+    expect(w.calls.length).toBe(1)
+  })
+}
+
+// ---- the mod says it is alive: the marker the UserPromptSubmit command hook looks for --------------
+// <data folder>/mod-alive/<session id>, written at session.start and at every prompt.submit (a /clear
+// gives a new session id and no new session.start).
+
+const ALIVE = `${DATA}/mod-alive`
+
+test('session.start writes the alive marker of the current session', async ($, on) => {
+  const w = world(on, { sid: 'sA' })
+  on('session.start', () => ({ cwd: '/proj' }))
+  await $.session.start({ cwd: '/proj', surface: null, isInteractive: false })
+  expect(Object.keys(w.files).filter(k => k.startsWith(ALIVE))).toEqual([`${ALIVE}/sA`])
+})
+
+test('prompt.submit writes the marker, and a /clear-style new session id gets its own', async ($, on) => {
+  let sid = 'sA'
+  const w = world(on, { sid: () => sid })
+  on('prompt.submit', (_: unknown, e: any) => ({ text: e.text }))
+  await $.prompt.submit({ text: 'hello' })
+  sid = 'sB'
+  await $.prompt.submit({ text: 'again' })
+  expect(Object.keys(w.files).filter(k => k.startsWith(ALIVE)).sort()).toEqual([`${ALIVE}/sA`, `${ALIVE}/sB`])
+})
+
+test('the marker is written before the hooks beneath run (the settings hooks run beneath prompt.submit)', async ($, on) => {
+  const w = world(on, { sid: 'sA' })
+  let seen: boolean | null = null
+  on('prompt.submit', () => {
+    seen = `${ALIVE}/sA` in w.files
+    return { text: 'hello' }
+  })
+  await $.prompt.submit({ text: 'hello' })
+  expect(seen).toBe(true)
+})
+
+test('a marker that cannot be written does not stop the prompt', async ($, on) => {
+  world(on, { sid: 'sA', writeFails: true })
+  let reached = false
+  on('prompt.submit', () => {
+    reached = true
+    return { text: 'hello' }
+  })
+  await $.prompt.submit({ text: 'hello' })
+  expect(reached).toBe(true)
+})
+
+// ---- the sweep of old alive markers at session.start ----------------------------------------------------
+// Markers older than 7 days are removed in one process; none that old, no process at all.
+
+const DAY = 24 * 60 * 60 * 1000
+const entry = (name: string, ageMs: number, kind = 'file') => ({ name, kind, size: 1, mtimeMs: kind === 'file' ? Date.now() - ageMs : 0 })
+const startSession = async ($: any, on: any) => {
+  let reached = false
+  on('session.start', () => {
+    reached = true
+    return { cwd: '/proj' }
+  })
+  await $.session.start({ cwd: '/proj', surface: null, isInteractive: false })
+  return reached
+}
+
+test('sweep: no marker older than 7 days, no process', async ($, on) => {
+  const w = world(on, { sid: 'sA', list: { [ALIVE]: [entry('sA', 0), entry('old', 6 * DAY), entry('old.warned', 6 * DAY)] } })
+
+  expect(await startSession($, on)).toBe(true)
+
+  expect(w.runs).toEqual([])
+  expect(`${ALIVE}/sA` in w.files).toBe(true)
+})
+
+test('sweep: the expired markers, and only those, go in one process', async ($, on) => {
+  const w = world(on, {
+    sid: 'sA',
+    list: { [ALIVE]: [entry('sA', 0), entry('x1', 8 * DAY), entry('x1.warned', 8 * DAY), entry('young', 2 * DAY), entry('d', 30 * DAY, 'dir')] },
+  })
+
+  expect(await startSession($, on)).toBe(true)
+
+  expect(w.runs).toEqual([['rm', '-f', '--', `${ALIVE}/x1`, `${ALIVE}/x1.warned`]])
+})
+
+test('sweep: on Windows one del, and a path that cmd would parse again is left alone', async ($, on) => {
+  const w = world(on, { sid: 'sA', platform: 'windows', list: { [ALIVE]: [entry('x1', 8 * DAY), entry('a&b', 8 * DAY)] } })
+
+  expect(await startSession($, on)).toBe(true)
+
+  expect(w.runs).toEqual([['cmd', '/c', 'del', '/q', '\\data\\companion\\mod-alive\\x1']])
+})
+
+test('sweep: Windows deletes at most 50 expired paths, oldest first, and finishes the rest next time', async ($, on) => {
+  const expired = Array.from({ length: 55 }, (_, i) => entry(`old-${String(i).padStart(2, '0')}`, (55 - i + 7) * DAY))
+  const list = { [ALIVE]: expired }
+  const w = world(on, {
+    sid: 'sA',
+    platform: 'windows',
+    list,
+    run: argv => {
+      const deleted = new Set(argv.slice(4).map(path => path.split('\\').at(-1)))
+      list[ALIVE] = list[ALIVE].filter(item => !deleted.has(item.name))
+      return { exitCode: 0, stdout: '' }
+    },
+  })
+
+  expect(await startSession($, on)).toBe(true)
+  expect(await startSession($, on)).toBe(true)
+
+  expect(w.runs[0]).toEqual([
+    'cmd', '/c', 'del', '/q',
+    ...Array.from({ length: 50 }, (_, i) => `\\data\\companion\\mod-alive\\old-${String(i).padStart(2, '0')}`),
+  ])
+  expect(w.runs[1]).toEqual([
+    'cmd', '/c', 'del', '/q',
+    ...Array.from({ length: 5 }, (_, i) => `\\data\\companion\\mod-alive\\old-${String(i + 50).padStart(2, '0')}`),
+  ])
+})
+
+test('sweep: a folder that cannot be listed starts nothing and the session starts', async ($, on) => {
+  const w = world(on, { sid: 'sA', list: 'throw' })
+
+  expect(await startSession($, on)).toBe(true)
+
+  expect(w.runs).toEqual([])
+  expect(`${ALIVE}/sA` in w.files).toBe(true)
+})
+
+// ---- Monitor: refused only where run_command can take its place ----------------------------------------
+// The refusal points at run_command(run_in_background=true): it is given when the pool holds
+// mcp__codescout__run_command and block_reads is not false (a subagent is refused as the redirect
+// treats it, whatever block_reads says). Otherwise the call goes on to the tool.
+
+const MONITOR_DENY =
+  'Monitor is not used here. For a long job call run_command(command, run_in_background=true), then end your turn: ' +
+  'the codescout-companion hook wakes the session when the job ends. Do not poll. In a subagent, where no wake ' +
+  'arrives, run the command in the foreground with timeout_secs.'
+const MONITOR = { tool: 'Monitor', command: 'tail -f x', description: 'd', timeout_ms: 1000 }
+
+test('Monitor is refused with the fix when the pool holds run_command and block_reads is not false', async ($, on) => {
+  const w = world(on)
+
+  const r: any = await $.tool.call(MONITOR as any)
+
+  expect(r.deny).toBe(MONITOR_DENY)
+  expect(w.calls.length).toBe(0)
+})
+
+test('Monitor goes on to the tool when the pool has no run_command', async ($, on) => {
+  const w = world(on, { pool: ['mcp__codescout__read_file', 'mcp__codescout__symbols'] })
+
+  const r: any = await $.tool.call(MONITOR as any)
+
+  expect(r.deny).toBeUndefined()
+  expect(r.result).toEqual({ ok: true })
+  expect(w.calls.length).toBe(1)
+})
+
+test('Monitor: block_reads false lets the main agent use it, a subagent is still refused', async ($, on) => {
+  const w = world(on, { files: { [`${W}/solo/.claude/codescout-companion.json`]: '{"block_reads": false}' } })
+
+  const main: any = await $.tool.call(MONITOR as any)
+  const sub_: any = await $.tool.call({ ...MONITOR, agentId: 'a1' } as any)
+
+  expect(main.deny).toBeUndefined()
+  expect(main.result).toEqual({ ok: true })
+  expect(sub_.deny).toBe(MONITOR_DENY)
+  expect(w.calls.length).toBe(1)
+})
+
+test('Monitor goes on to the tool when the pool cannot be read', async ($, on) => {
+  const w = world(on, { pool: 'throw' })
+
+  const r: any = await $.tool.call(MONITOR as any)
+
+  expect(r.deny).toBeUndefined()
+  expect(r.result).toEqual({ ok: true })
+  expect(w.calls.length).toBe(1)
+})

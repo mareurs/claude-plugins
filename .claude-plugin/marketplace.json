@@ -97,17 +97,6 @@
       "category": "infrastructure"
     },
     {
-      "name": "codescout-redirect",
-      "source": "./codescout-redirect",
-      "description": "Claude Code mod: answers a native Read, Grep, Glob, Write, Edit or Bash call from codescout, with a one-line note, instead of denying it.",
-      "author": {
-        "name": "Marius"
-      },
-      "license": "MIT",
-      "keywords": ["codescout", "mod", "hooks", "redirect"],
-      "category": "infrastructure"
-    },
-    {
       "name": "codescout-display",
       "source": "./codescout-display",
       "description": "Claude Code mod: draws each codescout tool call as one compact card in verbose mode, with a colored diff for edits and a fold for long results.",

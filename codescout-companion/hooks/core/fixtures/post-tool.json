@@ -1,0 +1,2774 @@
+{
+ "cases": [
+  {
+   "name": "zero-hint",
+   "event": "PostToolUse",
+   "setup": [
+    {
+     "git": "proj"
+    },
+    {
+     "mkdir": "proj/sub"
+    }
+   ],
+   "env": {},
+   "steps": [
+    {
+     "input": {
+      "tool_name": "Bash",
+      "cwd": "{ROOT}/proj",
+      "session_id": "z1",
+      "tool_input": {
+       "command": "grep 'after being named in this instance' docs/x.md"
+      },
+      "tool_response": {
+       "stdout": ""
+      }
+     },
+     "hooks_run": [
+      "suspicious-zero-hint"
+     ],
+     "outputs": [
+      {
+       "hook": "suspicious-zero-hint",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"[cs-hint] That zero came from a line-oriented search with a multi-word phrase — it cannot match if the text wraps across a newline.\\n\\n`grep`, `awk` and `sed` match LINE BY LINE, so this result is as much about the\\nSELECTOR as about the corpus: \\\"not present\\\" and \\\"could not be expressed\\\" look identical.\\n\\nRun a control before concluding the text is absent — a strictly broader selector over\\nthe same corpus:\\n\\n    grep -c '<shortest distinctive token>' <same path>\\n\\nTwo predicates disagreeing localises the fault: a non-zero control means the pattern is\\nwrong, a zero control means the path or corpus is. Measured twice on 2026-09-09 in two\\nsessions an hour apart — in both, the wrong diagnosis was plausible enough to stop the\\nsearch, and what ended it was opening the artifact rather than refining the selector.\"}}"
+      }
+     ],
+     "files": {
+      "proj/.buddy": "<dir>",
+      "proj/.buddy/z1": "<dir>",
+      "proj/.buddy/z1/zero-hint-32485caecaefd1d7": ""
+     }
+    },
+    {
+     "input": {
+      "tool_name": "Bash",
+      "cwd": "{ROOT}/proj",
+      "session_id": "z1",
+      "tool_input": {
+       "command": "grep 'after being named in this instance' docs/x.md"
+      },
+      "tool_response": {
+       "stdout": ""
+      }
+     },
+     "hooks_run": [
+      "suspicious-zero-hint"
+     ],
+     "outputs": [
+      {
+       "hook": "suspicious-zero-hint",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    },
+    {
+     "input": {
+      "tool_name": "Bash",
+      "cwd": "{ROOT}/proj",
+      "session_id": "z1",
+      "tool_input": {
+       "command": "grep 'some other wrapped phrase' docs/y.md"
+      },
+      "tool_response": {
+       "stdout": ""
+      }
+     },
+     "hooks_run": [
+      "suspicious-zero-hint"
+     ],
+     "outputs": [
+      {
+       "hook": "suspicious-zero-hint",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"[cs-hint] That zero came from a line-oriented search with a multi-word phrase — it cannot match if the text wraps across a newline.\\n\\n`grep`, `awk` and `sed` match LINE BY LINE, so this result is as much about the\\nSELECTOR as about the corpus: \\\"not present\\\" and \\\"could not be expressed\\\" look identical.\\n\\nRun a control before concluding the text is absent — a strictly broader selector over\\nthe same corpus:\\n\\n    grep -c '<shortest distinctive token>' <same path>\\n\\nTwo predicates disagreeing localises the fault: a non-zero control means the pattern is\\nwrong, a zero control means the path or corpus is. Measured twice on 2026-09-09 in two\\nsessions an hour apart — in both, the wrong diagnosis was plausible enough to stop the\\nsearch, and what ended it was opening the artifact rather than refining the selector.\"}}"
+      }
+     ],
+     "files": {
+      "proj/.buddy/z1/zero-hint-175314f7a761774b": ""
+     }
+    },
+    {
+     "input": {
+      "tool_name": "Bash",
+      "cwd": "{ROOT}/proj",
+      "session_id": "z1",
+      "tool_input": {
+       "command": "awk '/^## IC-18/,/^## IC-19/' docs/trackers/issue-clusters.md"
+      },
+      "tool_response": ""
+     },
+     "hooks_run": [
+      "suspicious-zero-hint"
+     ],
+     "outputs": [
+      {
+       "hook": "suspicious-zero-hint",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"[cs-hint] That zero came from a line-oriented search with a range expression — each endpoint must be a line of its own.\\n\\n`grep`, `awk` and `sed` match LINE BY LINE, so this result is as much about the\\nSELECTOR as about the corpus: \\\"not present\\\" and \\\"could not be expressed\\\" look identical.\\n\\nRun a control before concluding the text is absent — a strictly broader selector over\\nthe same corpus:\\n\\n    grep -c '<shortest distinctive token>' <same path>\\n\\nTwo predicates disagreeing localises the fault: a non-zero control means the pattern is\\nwrong, a zero control means the path or corpus is. Measured twice on 2026-09-09 in two\\nsessions an hour apart — in both, the wrong diagnosis was plausible enough to stop the\\nsearch, and what ended it was opening the artifact rather than refining the selector.\"}}"
+      }
+     ],
+     "files": {
+      "proj/.buddy/z1/zero-hint-e7e23ac7e4f0df2b": ""
+     }
+    },
+    {
+     "input": {
+      "tool_name": "Bash",
+      "cwd": "{ROOT}/proj",
+      "session_id": "z1",
+      "tool_input": {
+       "command": "grep 'singletoken' docs/x.md"
+      },
+      "tool_response": {
+       "stdout": ""
+      }
+     },
+     "hooks_run": [
+      "suspicious-zero-hint"
+     ],
+     "outputs": [
+      {
+       "hook": "suspicious-zero-hint",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    },
+    {
+     "input": {
+      "tool_name": "Bash",
+      "cwd": "{ROOT}/proj",
+      "session_id": "z1",
+      "tool_input": {
+       "command": "grep 'a long phrase here' docs/x.md"
+      },
+      "tool_response": {
+       "stdout": "docs/x.md:12:a long phrase here"
+      }
+     },
+     "hooks_run": [
+      "suspicious-zero-hint"
+     ],
+     "outputs": [
+      {
+       "hook": "suspicious-zero-hint",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    },
+    {
+     "input": {
+      "tool_name": "Bash",
+      "cwd": "{ROOT}/proj",
+      "session_id": "z1",
+      "tool_input": {
+       "command": "echo 'a long phrase here'"
+      },
+      "tool_response": {
+       "stdout": ""
+      }
+     },
+     "hooks_run": [
+      "suspicious-zero-hint"
+     ],
+     "outputs": [
+      {
+       "hook": "suspicious-zero-hint",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    },
+    {
+     "input": {
+      "tool_name": "Bash",
+      "cwd": "{ROOT}/proj",
+      "session_id": "z1",
+      "tool_input": {
+       "command": "grep -r IC-18"
+      },
+      "tool_response": {
+       "stdout": ""
+      }
+     },
+     "hooks_run": [
+      "suspicious-zero-hint"
+     ],
+     "outputs": [
+      {
+       "hook": "suspicious-zero-hint",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    },
+    {
+     "input": {
+      "tool_name": "Bash",
+      "cwd": "{ROOT}/proj",
+      "session_id": "z1",
+      "tool_input": {
+       "command": "grep \"double quoted phrase\" f"
+      },
+      "tool_response": {
+       "stdout": ""
+      }
+     },
+     "hooks_run": [
+      "suspicious-zero-hint"
+     ],
+     "outputs": [
+      {
+       "hook": "suspicious-zero-hint",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"[cs-hint] That zero came from a line-oriented search with a multi-word phrase — it cannot match if the text wraps across a newline.\\n\\n`grep`, `awk` and `sed` match LINE BY LINE, so this result is as much about the\\nSELECTOR as about the corpus: \\\"not present\\\" and \\\"could not be expressed\\\" look identical.\\n\\nRun a control before concluding the text is absent — a strictly broader selector over\\nthe same corpus:\\n\\n    grep -c '<shortest distinctive token>' <same path>\\n\\nTwo predicates disagreeing localises the fault: a non-zero control means the pattern is\\nwrong, a zero control means the path or corpus is. Measured twice on 2026-09-09 in two\\nsessions an hour apart — in both, the wrong diagnosis was plausible enough to stop the\\nsearch, and what ended it was opening the artifact rather than refining the selector.\"}}"
+      }
+     ],
+     "files": {
+      "proj/.buddy/z1/zero-hint-fabaaf6702d13f9d": ""
+     }
+    },
+    {
+     "input": {
+      "tool_name": "Bash",
+      "cwd": "{ROOT}/proj",
+      "session_id": "z1",
+      "tool_input": {
+       "command": "grep 'phrase via output key' f"
+      },
+      "tool_response": {
+       "output": ""
+      }
+     },
+     "hooks_run": [
+      "suspicious-zero-hint"
+     ],
+     "outputs": [
+      {
+       "hook": "suspicious-zero-hint",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"[cs-hint] That zero came from a line-oriented search with a multi-word phrase — it cannot match if the text wraps across a newline.\\n\\n`grep`, `awk` and `sed` match LINE BY LINE, so this result is as much about the\\nSELECTOR as about the corpus: \\\"not present\\\" and \\\"could not be expressed\\\" look identical.\\n\\nRun a control before concluding the text is absent — a strictly broader selector over\\nthe same corpus:\\n\\n    grep -c '<shortest distinctive token>' <same path>\\n\\nTwo predicates disagreeing localises the fault: a non-zero control means the pattern is\\nwrong, a zero control means the path or corpus is. Measured twice on 2026-09-09 in two\\nsessions an hour apart — in both, the wrong diagnosis was plausible enough to stop the\\nsearch, and what ended it was opening the artifact rather than refining the selector.\"}}"
+      }
+     ],
+     "files": {
+      "proj/.buddy/z1/zero-hint-08e8d0fb1e6bec64": ""
+     }
+    },
+    {
+     "input": {
+      "tool_name": "Bash",
+      "cwd": "{ROOT}/proj",
+      "session_id": "z1",
+      "tool_input": {
+       "command": "grep 'phrase whitespace output' f"
+      },
+      "tool_response": {
+       "stdout": "  \n"
+      }
+     },
+     "hooks_run": [
+      "suspicious-zero-hint"
+     ],
+     "outputs": [
+      {
+       "hook": "suspicious-zero-hint",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"[cs-hint] That zero came from a line-oriented search with a multi-word phrase — it cannot match if the text wraps across a newline.\\n\\n`grep`, `awk` and `sed` match LINE BY LINE, so this result is as much about the\\nSELECTOR as about the corpus: \\\"not present\\\" and \\\"could not be expressed\\\" look identical.\\n\\nRun a control before concluding the text is absent — a strictly broader selector over\\nthe same corpus:\\n\\n    grep -c '<shortest distinctive token>' <same path>\\n\\nTwo predicates disagreeing localises the fault: a non-zero control means the pattern is\\nwrong, a zero control means the path or corpus is. Measured twice on 2026-09-09 in two\\nsessions an hour apart — in both, the wrong diagnosis was plausible enough to stop the\\nsearch, and what ended it was opening the artifact rather than refining the selector.\"}}"
+      }
+     ],
+     "files": {
+      "proj/.buddy/z1/zero-hint-0c6f24ee2e6f9fef": ""
+     }
+    },
+    {
+     "input": {
+      "tool_name": "Bash",
+      "cwd": "{ROOT}/proj",
+      "session_id": "z1",
+      "tool_input": {
+       "command": "grep 'phrase no response' f"
+      }
+     },
+     "hooks_run": [
+      "suspicious-zero-hint"
+     ],
+     "outputs": [
+      {
+       "hook": "suspicious-zero-hint",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    },
+    {
+     "input": {
+      "tool_name": "Bash",
+      "cwd": "{ROOT}/proj",
+      "session_id": "z1",
+      "tool_input": {
+       "command": "grep 'phrase null response' f"
+      },
+      "tool_response": null
+     },
+     "hooks_run": [
+      "suspicious-zero-hint"
+     ],
+     "outputs": [
+      {
+       "hook": "suspicious-zero-hint",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    },
+    {
+     "input": {
+      "tool_name": "Bash",
+      "cwd": "{ROOT}/proj",
+      "session_id": "z1",
+      "tool_input": {
+       "command": "grep 'phrase empty object' f"
+      },
+      "tool_response": {}
+     },
+     "hooks_run": [
+      "suspicious-zero-hint"
+     ],
+     "outputs": [
+      {
+       "hook": "suspicious-zero-hint",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    },
+    {
+     "input": {
+      "tool_name": "Bash",
+      "cwd": "{ROOT}/proj",
+      "session_id": "z1",
+      "tool_input": {
+       "command": "grep 'phrase number' f"
+      },
+      "tool_response": 3
+     },
+     "hooks_run": [
+      "suspicious-zero-hint"
+     ],
+     "outputs": [
+      {
+       "hook": "suspicious-zero-hint",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    },
+    {
+     "input": {
+      "tool_name": "Bash",
+      "cwd": "{ROOT}/proj",
+      "session_id": "z1",
+      "tool_input": {
+       "command": "grep 'phrase stderr only' f"
+      },
+      "tool_response": {
+       "stdout": "",
+       "stderr": "x"
+      }
+     },
+     "hooks_run": [
+      "suspicious-zero-hint"
+     ],
+     "outputs": [
+      {
+       "hook": "suspicious-zero-hint",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"[cs-hint] That zero came from a line-oriented search with a multi-word phrase — it cannot match if the text wraps across a newline.\\n\\n`grep`, `awk` and `sed` match LINE BY LINE, so this result is as much about the\\nSELECTOR as about the corpus: \\\"not present\\\" and \\\"could not be expressed\\\" look identical.\\n\\nRun a control before concluding the text is absent — a strictly broader selector over\\nthe same corpus:\\n\\n    grep -c '<shortest distinctive token>' <same path>\\n\\nTwo predicates disagreeing localises the fault: a non-zero control means the pattern is\\nwrong, a zero control means the path or corpus is. Measured twice on 2026-09-09 in two\\nsessions an hour apart — in both, the wrong diagnosis was plausible enough to stop the\\nsearch, and what ended it was opening the artifact rather than refining the selector.\"}}"
+      }
+     ],
+     "files": {
+      "proj/.buddy/z1/zero-hint-ff74a35f2ef38ecb": ""
+     }
+    },
+    {
+     "input": {
+      "tool_name": "Bash",
+      "cwd": "{ROOT}/proj",
+      "session_id": "z1",
+      "tool_input": {
+       "command": ""
+      },
+      "tool_response": {
+       "stdout": ""
+      }
+     },
+     "hooks_run": [
+      "suspicious-zero-hint"
+     ],
+     "outputs": [
+      {
+       "hook": "suspicious-zero-hint",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    },
+    {
+     "input": {
+      "tool_name": "Bash",
+      "cwd": "{ROOT}/proj",
+      "session_id": "z1",
+      "tool_input": {
+       "command": "cat f | grep 'piped phrase here'"
+      },
+      "tool_response": {
+       "stdout": ""
+      }
+     },
+     "hooks_run": [
+      "suspicious-zero-hint"
+     ],
+     "outputs": [
+      {
+       "hook": "suspicious-zero-hint",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"[cs-hint] That zero came from a line-oriented search with a multi-word phrase — it cannot match if the text wraps across a newline.\\n\\n`grep`, `awk` and `sed` match LINE BY LINE, so this result is as much about the\\nSELECTOR as about the corpus: \\\"not present\\\" and \\\"could not be expressed\\\" look identical.\\n\\nRun a control before concluding the text is absent — a strictly broader selector over\\nthe same corpus:\\n\\n    grep -c '<shortest distinctive token>' <same path>\\n\\nTwo predicates disagreeing localises the fault: a non-zero control means the pattern is\\nwrong, a zero control means the path or corpus is. Measured twice on 2026-09-09 in two\\nsessions an hour apart — in both, the wrong diagnosis was plausible enough to stop the\\nsearch, and what ended it was opening the artifact rather than refining the selector.\"}}"
+      }
+     ],
+     "files": {
+      "proj/.buddy/z1/zero-hint-3c9ce8b8ec2cfbed": ""
+     }
+    },
+    {
+     "input": {
+      "tool_name": "Bash",
+      "cwd": "{ROOT}/proj",
+      "session_id": "z1",
+      "tool_input": {
+       "command": "rg 'ripgrep phrase' src"
+      },
+      "tool_response": {
+       "stdout": ""
+      }
+     },
+     "hooks_run": [
+      "suspicious-zero-hint"
+     ],
+     "outputs": [
+      {
+       "hook": "suspicious-zero-hint",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"[cs-hint] That zero came from a line-oriented search with a multi-word phrase — it cannot match if the text wraps across a newline.\\n\\n`grep`, `awk` and `sed` match LINE BY LINE, so this result is as much about the\\nSELECTOR as about the corpus: \\\"not present\\\" and \\\"could not be expressed\\\" look identical.\\n\\nRun a control before concluding the text is absent — a strictly broader selector over\\nthe same corpus:\\n\\n    grep -c '<shortest distinctive token>' <same path>\\n\\nTwo predicates disagreeing localises the fault: a non-zero control means the pattern is\\nwrong, a zero control means the path or corpus is. Measured twice on 2026-09-09 in two\\nsessions an hour apart — in both, the wrong diagnosis was plausible enough to stop the\\nsearch, and what ended it was opening the artifact rather than refining the selector.\"}}"
+      }
+     ],
+     "files": {
+      "proj/.buddy/z1/zero-hint-3715fc98a129c521": ""
+     }
+    },
+    {
+     "input": {
+      "tool_name": "Bash",
+      "cwd": "{ROOT}/proj",
+      "session_id": "z1",
+      "tool_input": {
+       "command": "sed -n '/start/,/end/p' f"
+      },
+      "tool_response": {
+       "stdout": ""
+      }
+     },
+     "hooks_run": [
+      "suspicious-zero-hint"
+     ],
+     "outputs": [
+      {
+       "hook": "suspicious-zero-hint",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"[cs-hint] That zero came from a line-oriented search with a range expression — each endpoint must be a line of its own.\\n\\n`grep`, `awk` and `sed` match LINE BY LINE, so this result is as much about the\\nSELECTOR as about the corpus: \\\"not present\\\" and \\\"could not be expressed\\\" look identical.\\n\\nRun a control before concluding the text is absent — a strictly broader selector over\\nthe same corpus:\\n\\n    grep -c '<shortest distinctive token>' <same path>\\n\\nTwo predicates disagreeing localises the fault: a non-zero control means the pattern is\\nwrong, a zero control means the path or corpus is. Measured twice on 2026-09-09 in two\\nsessions an hour apart — in both, the wrong diagnosis was plausible enough to stop the\\nsearch, and what ended it was opening the artifact rather than refining the selector.\"}}"
+      }
+     ],
+     "files": {
+      "proj/.buddy/z1/zero-hint-dd365cd0ecd33ea3": ""
+     }
+    },
+    {
+     "input": {
+      "tool_name": "Bash",
+      "cwd": "{ROOT}/proj",
+      "session_id": "z1",
+      "tool_input": {
+       "command": "sed 's/a b/c/' f"
+      },
+      "tool_response": {
+       "stdout": ""
+      }
+     },
+     "hooks_run": [
+      "suspicious-zero-hint"
+     ],
+     "outputs": [
+      {
+       "hook": "suspicious-zero-hint",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"[cs-hint] That zero came from a line-oriented search with a multi-word phrase — it cannot match if the text wraps across a newline.\\n\\n`grep`, `awk` and `sed` match LINE BY LINE, so this result is as much about the\\nSELECTOR as about the corpus: \\\"not present\\\" and \\\"could not be expressed\\\" look identical.\\n\\nRun a control before concluding the text is absent — a strictly broader selector over\\nthe same corpus:\\n\\n    grep -c '<shortest distinctive token>' <same path>\\n\\nTwo predicates disagreeing localises the fault: a non-zero control means the pattern is\\nwrong, a zero control means the path or corpus is. Measured twice on 2026-09-09 in two\\nsessions an hour apart — in both, the wrong diagnosis was plausible enough to stop the\\nsearch, and what ended it was opening the artifact rather than refining the selector.\"}}"
+      }
+     ],
+     "files": {
+      "proj/.buddy/z1/zero-hint-d1bfa2e6dceffbd8": ""
+     }
+    },
+    {
+     "input": {
+      "tool_name": "Bash",
+      "cwd": "{ROOT}/proj/sub",
+      "session_id": "z1",
+      "tool_input": {
+       "command": "grep 'nested cwd phrase' f"
+      },
+      "tool_response": {
+       "stdout": ""
+      }
+     },
+     "hooks_run": [
+      "suspicious-zero-hint"
+     ],
+     "outputs": [
+      {
+       "hook": "suspicious-zero-hint",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"[cs-hint] That zero came from a line-oriented search with a multi-word phrase — it cannot match if the text wraps across a newline.\\n\\n`grep`, `awk` and `sed` match LINE BY LINE, so this result is as much about the\\nSELECTOR as about the corpus: \\\"not present\\\" and \\\"could not be expressed\\\" look identical.\\n\\nRun a control before concluding the text is absent — a strictly broader selector over\\nthe same corpus:\\n\\n    grep -c '<shortest distinctive token>' <same path>\\n\\nTwo predicates disagreeing localises the fault: a non-zero control means the pattern is\\nwrong, a zero control means the path or corpus is. Measured twice on 2026-09-09 in two\\nsessions an hour apart — in both, the wrong diagnosis was plausible enough to stop the\\nsearch, and what ended it was opening the artifact rather than refining the selector.\"}}"
+      }
+     ],
+     "files": {
+      "proj/.buddy/z1/zero-hint-f034266ca973cabd": ""
+     }
+    },
+    {
+     "input": {
+      "tool_name": "Bash",
+      "cwd": "{ROOT}/proj",
+      "tool_input": {
+       "command": "grep 'no session phrase' f"
+      },
+      "tool_response": {
+       "stdout": ""
+      }
+     },
+     "hooks_run": [
+      "suspicious-zero-hint"
+     ],
+     "outputs": [
+      {
+       "hook": "suspicious-zero-hint",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"[cs-hint] That zero came from a line-oriented search with a multi-word phrase — it cannot match if the text wraps across a newline.\\n\\n`grep`, `awk` and `sed` match LINE BY LINE, so this result is as much about the\\nSELECTOR as about the corpus: \\\"not present\\\" and \\\"could not be expressed\\\" look identical.\\n\\nRun a control before concluding the text is absent — a strictly broader selector over\\nthe same corpus:\\n\\n    grep -c '<shortest distinctive token>' <same path>\\n\\nTwo predicates disagreeing localises the fault: a non-zero control means the pattern is\\nwrong, a zero control means the path or corpus is. Measured twice on 2026-09-09 in two\\nsessions an hour apart — in both, the wrong diagnosis was plausible enough to stop the\\nsearch, and what ended it was opening the artifact rather than refining the selector.\"}}"
+      }
+     ],
+     "files": {
+      "proj/.buddy/no-session": "<dir>",
+      "proj/.buddy/no-session/zero-hint-ca2007a4cba870bf": ""
+     }
+    },
+    {
+     "input": {
+      "tool_name": "Bash",
+      "session_id": "z1",
+      "tool_input": {
+       "command": "grep 'no cwd phrase' f"
+      },
+      "tool_response": {
+       "stdout": ""
+      }
+     },
+     "skipCore": true,
+     "hooks_run": [
+      "suspicious-zero-hint"
+     ],
+     "outputs": [
+      {
+       "hook": "suspicious-zero-hint",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"[cs-hint] That zero came from a line-oriented search with a multi-word phrase — it cannot match if the text wraps across a newline.\\n\\n`grep`, `awk` and `sed` match LINE BY LINE, so this result is as much about the\\nSELECTOR as about the corpus: \\\"not present\\\" and \\\"could not be expressed\\\" look identical.\\n\\nRun a control before concluding the text is absent — a strictly broader selector over\\nthe same corpus:\\n\\n    grep -c '<shortest distinctive token>' <same path>\\n\\nTwo predicates disagreeing localises the fault: a non-zero control means the pattern is\\nwrong, a zero control means the path or corpus is. Measured twice on 2026-09-09 in two\\nsessions an hour apart — in both, the wrong diagnosis was plausible enough to stop the\\nsearch, and what ended it was opening the artifact rather than refining the selector.\"}}"
+      }
+     ],
+     "files": {
+      ".buddy": "<dir>",
+      ".buddy/z1": "<dir>",
+      ".buddy/z1/zero-hint-55a319dc849efe0d": ""
+     }
+    },
+    {
+     "input": {
+      "tool_name": "Bash",
+      "cwd": "{ROOT}/proj",
+      "session_id": "z1",
+      "tool_input": {
+       "command": "grep 'ünïcode phrase' f"
+      },
+      "tool_response": {
+       "stdout": ""
+      }
+     },
+     "hooks_run": [
+      "suspicious-zero-hint"
+     ],
+     "outputs": [
+      {
+       "hook": "suspicious-zero-hint",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"[cs-hint] That zero came from a line-oriented search with a multi-word phrase — it cannot match if the text wraps across a newline.\\n\\n`grep`, `awk` and `sed` match LINE BY LINE, so this result is as much about the\\nSELECTOR as about the corpus: \\\"not present\\\" and \\\"could not be expressed\\\" look identical.\\n\\nRun a control before concluding the text is absent — a strictly broader selector over\\nthe same corpus:\\n\\n    grep -c '<shortest distinctive token>' <same path>\\n\\nTwo predicates disagreeing localises the fault: a non-zero control means the pattern is\\nwrong, a zero control means the path or corpus is. Measured twice on 2026-09-09 in two\\nsessions an hour apart — in both, the wrong diagnosis was plausible enough to stop the\\nsearch, and what ended it was opening the artifact rather than refining the selector.\"}}"
+      }
+     ],
+     "files": {
+      "proj/.buddy/z1/zero-hint-0d5a2962814d8a5c": ""
+     }
+    },
+    {
+     "input": {
+      "tool_name": "Read",
+      "cwd": "{ROOT}/proj",
+      "session_id": "z1",
+      "tool_input": {
+       "command": "grep 'x y' f"
+      },
+      "tool_response": {
+       "stdout": ""
+      }
+     },
+     "hooks_run": [],
+     "outputs": [],
+     "files": {}
+    }
+   ]
+  },
+  {
+   "name": "worktree-activate: response path",
+   "event": "PostToolUse",
+   "setup": [
+    {
+     "git": "main"
+    },
+    {
+     "file": "main/.mcp.json",
+     "content": "{\"mcpServers\":{\"codescout\":{\"command\":\"/usr/local/bin/codescout\"}}}"
+    },
+    {
+     "mkdir": "main/.codescout"
+    },
+    {
+     "mkdir": "main/sub"
+    },
+    {
+     "file": "main/sub/.mcp.json",
+     "content": "{\"mcpServers\":{\"codescout\":{\"command\":\"/usr/local/bin/codescout\"}}}"
+    },
+    {
+     "worktree": "wt1",
+     "of": "main"
+    },
+    {
+     "worktree": "wt2",
+     "of": "main"
+    }
+   ],
+   "env": {},
+   "steps": [
+    {
+     "input": {
+      "tool_name": "EnterWorktree",
+      "cwd": "{ROOT}/main",
+      "session_id": "w1",
+      "tool_input": {},
+      "tool_response": {
+       "worktree_path": "{ROOT}/wt1"
+      }
+     },
+     "hooks_run": [
+      "worktree-activate"
+     ],
+     "outputs": [
+      {
+       "hook": "worktree-activate",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"WORKTREE DETECTED: codescout must switch to the worktree.\\nCall workspace(action=\\\"activate\\\", path=\\\"{ROOT}/wt1\\\") NOW as your next action.\\nMCP write tools (edit_code, edit_file, create_file) are BLOCKED\\nuntil workspace is called — they would otherwise silently write to the wrong repo.\\nAfter workspace() succeeds, call index(action=\\\"build\\\") in the worktree to build\\nits per-worktree delta index — only files that differ from main get embedded.\\nSkip it and search_by_description returns a not-yet-indexed hint instead of results.\"}}"
+      }
+     ],
+     "files": {
+      "cfg/codescout-active": "<dir>",
+      "cfg/codescout-active/w1": "{ROOT}/wt1",
+      "wt1/.codescout": "-> {ROOT}/main/.codescout",
+      "wt1/.cs-worktree-pending": ""
+     }
+    },
+    {
+     "input": {
+      "tool_name": "EnterWorktree",
+      "cwd": "{ROOT}/main",
+      "session_id": "w2",
+      "tool_input": {},
+      "tool_response": {
+       "path": "{ROOT}/wt2"
+      }
+     },
+     "hooks_run": [
+      "worktree-activate"
+     ],
+     "outputs": [
+      {
+       "hook": "worktree-activate",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"WORKTREE DETECTED: codescout must switch to the worktree.\\nCall workspace(action=\\\"activate\\\", path=\\\"{ROOT}/wt2\\\") NOW as your next action.\\nMCP write tools (edit_code, edit_file, create_file) are BLOCKED\\nuntil workspace is called — they would otherwise silently write to the wrong repo.\\nAfter workspace() succeeds, call index(action=\\\"build\\\") in the worktree to build\\nits per-worktree delta index — only files that differ from main get embedded.\\nSkip it and search_by_description returns a not-yet-indexed hint instead of results.\"}}"
+      }
+     ],
+     "files": {
+      "cfg/codescout-active/w2": "{ROOT}/wt2",
+      "wt2/.codescout": "-> {ROOT}/main/.codescout",
+      "wt2/.cs-worktree-pending": ""
+     }
+    },
+    {
+     "input": {
+      "tool_name": "EnterWorktree",
+      "cwd": "{ROOT}/main",
+      "tool_input": {},
+      "tool_response": {
+       "worktree_path": "{ROOT}/wt1"
+      }
+     },
+     "hooks_run": [
+      "worktree-activate"
+     ],
+     "outputs": [
+      {
+       "hook": "worktree-activate",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"WORKTREE DETECTED: codescout must switch to the worktree.\\nCall workspace(action=\\\"activate\\\", path=\\\"{ROOT}/wt1\\\") NOW as your next action.\\nMCP write tools (edit_code, edit_file, create_file) are BLOCKED\\nuntil workspace is called — they would otherwise silently write to the wrong repo.\\nAfter workspace() succeeds, call index(action=\\\"build\\\") in the worktree to build\\nits per-worktree delta index — only files that differ from main get embedded.\\nSkip it and search_by_description returns a not-yet-indexed hint instead of results.\"}}"
+      }
+     ],
+     "files": {}
+    },
+    {
+     "input": {
+      "tool_name": "EnterWorktree",
+      "cwd": "{ROOT}/main/sub",
+      "session_id": "w1",
+      "tool_input": {},
+      "tool_response": {
+       "worktree_path": "{ROOT}/wt1"
+      }
+     },
+     "hooks_run": [
+      "worktree-activate"
+     ],
+     "outputs": [
+      {
+       "hook": "worktree-activate",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"WORKTREE DETECTED: codescout must switch to the worktree.\\nCall workspace(action=\\\"activate\\\", path=\\\"{ROOT}/wt1\\\") NOW as your next action.\\nMCP write tools (edit_code, edit_file, create_file) are BLOCKED\\nuntil workspace is called — they would otherwise silently write to the wrong repo.\\nAfter workspace() succeeds, call index(action=\\\"build\\\") in the worktree to build\\nits per-worktree delta index — only files that differ from main get embedded.\\nSkip it and search_by_description returns a not-yet-indexed hint instead of results.\"}}"
+      }
+     ],
+     "files": {}
+    },
+    {
+     "input": {
+      "tool_name": "EnterWorktree",
+      "cwd": "{ROOT}/main",
+      "session_id": "w1",
+      "tool_input": {},
+      "tool_response": {
+       "worktree_path": "{ROOT}/does-not-exist"
+      }
+     },
+     "hooks_run": [
+      "worktree-activate"
+     ],
+     "outputs": [
+      {
+       "hook": "worktree-activate",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    },
+    {
+     "input": {
+      "tool_name": "EnterWorktree",
+      "cwd": "{ROOT}/main",
+      "session_id": "w1",
+      "tool_input": {},
+      "tool_response": {
+       "worktree_path": "{ROOT}/main/.mcp.json"
+      }
+     },
+     "hooks_run": [
+      "worktree-activate"
+     ],
+     "outputs": [
+      {
+       "hook": "worktree-activate",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    }
+   ]
+  },
+  {
+   "name": "worktree-activate: fallback by modification time",
+   "event": "PostToolUse",
+   "setup": [
+    {
+     "git": "main"
+    },
+    {
+     "file": "main/.mcp.json",
+     "content": "{\"mcpServers\":{\"codescout\":{\"command\":\"/usr/local/bin/codescout\"}}}"
+    },
+    {
+     "mkdir": "main/.codescout"
+    },
+    {
+     "mkdir": "main/sub"
+    },
+    {
+     "file": "main/sub/.mcp.json",
+     "content": "{\"mcpServers\":{\"codescout\":{\"command\":\"/usr/local/bin/codescout\"}}}"
+    },
+    {
+     "worktree": "wt1",
+     "of": "main"
+    },
+    {
+     "worktree": "wt2",
+     "of": "main"
+    },
+    {
+     "age": {
+      "path": "wt1",
+      "seconds": 100
+     }
+    },
+    {
+     "age": {
+      "path": "wt2",
+      "seconds": 10
+     }
+    }
+   ],
+   "env": {},
+   "steps": [
+    {
+     "input": {
+      "tool_name": "EnterWorktree",
+      "cwd": "{ROOT}/main",
+      "session_id": "w1",
+      "tool_input": {},
+      "tool_response": {}
+     },
+     "hooks_run": [
+      "worktree-activate"
+     ],
+     "outputs": [
+      {
+       "hook": "worktree-activate",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"WORKTREE DETECTED: codescout must switch to the worktree.\\nCall workspace(action=\\\"activate\\\", path=\\\"{ROOT}/wt2\\\") NOW as your next action.\\nMCP write tools (edit_code, edit_file, create_file) are BLOCKED\\nuntil workspace is called — they would otherwise silently write to the wrong repo.\\nAfter workspace() succeeds, call index(action=\\\"build\\\") in the worktree to build\\nits per-worktree delta index — only files that differ from main get embedded.\\nSkip it and search_by_description returns a not-yet-indexed hint instead of results.\"}}"
+      }
+     ],
+     "files": {
+      "cfg/codescout-active": "<dir>",
+      "cfg/codescout-active/w1": "{ROOT}/wt2",
+      "wt2/.codescout": "-> {ROOT}/main/.codescout",
+      "wt2/.cs-worktree-pending": ""
+     }
+    },
+    {
+     "input": {
+      "tool_name": "EnterWorktree",
+      "cwd": "{ROOT}/main",
+      "session_id": "w3",
+      "tool_input": {},
+      "tool_response": "plain string response"
+     },
+     "hooks_run": [
+      "worktree-activate"
+     ],
+     "outputs": [
+      {
+       "hook": "worktree-activate",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"WORKTREE DETECTED: codescout must switch to the worktree.\\nCall workspace(action=\\\"activate\\\", path=\\\"{ROOT}/wt2\\\") NOW as your next action.\\nMCP write tools (edit_code, edit_file, create_file) are BLOCKED\\nuntil workspace is called — they would otherwise silently write to the wrong repo.\\nAfter workspace() succeeds, call index(action=\\\"build\\\") in the worktree to build\\nits per-worktree delta index — only files that differ from main get embedded.\\nSkip it and search_by_description returns a not-yet-indexed hint instead of results.\"}}"
+      }
+     ],
+     "files": {
+      "cfg/codescout-active/w3": "{ROOT}/wt2"
+     }
+    },
+    {
+     "input": {
+      "tool_name": "EnterWorktree",
+      "cwd": "{ROOT}/main",
+      "session_id": "w4",
+      "tool_input": {}
+     },
+     "hooks_run": [
+      "worktree-activate"
+     ],
+     "outputs": [
+      {
+       "hook": "worktree-activate",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"WORKTREE DETECTED: codescout must switch to the worktree.\\nCall workspace(action=\\\"activate\\\", path=\\\"{ROOT}/wt2\\\") NOW as your next action.\\nMCP write tools (edit_code, edit_file, create_file) are BLOCKED\\nuntil workspace is called — they would otherwise silently write to the wrong repo.\\nAfter workspace() succeeds, call index(action=\\\"build\\\") in the worktree to build\\nits per-worktree delta index — only files that differ from main get embedded.\\nSkip it and search_by_description returns a not-yet-indexed hint instead of results.\"}}"
+      }
+     ],
+     "files": {
+      "cfg/codescout-active/w4": "{ROOT}/wt2"
+     }
+    }
+   ]
+  },
+  {
+   "name": "worktree-activate: older worktree listed last",
+   "event": "PostToolUse",
+   "setup": [
+    {
+     "git": "main"
+    },
+    {
+     "file": "main/.mcp.json",
+     "content": "{\"mcpServers\":{\"codescout\":{\"command\":\"/usr/local/bin/codescout\"}}}"
+    },
+    {
+     "mkdir": "main/.codescout"
+    },
+    {
+     "mkdir": "main/sub"
+    },
+    {
+     "file": "main/sub/.mcp.json",
+     "content": "{\"mcpServers\":{\"codescout\":{\"command\":\"/usr/local/bin/codescout\"}}}"
+    },
+    {
+     "worktree": "wt1",
+     "of": "main"
+    },
+    {
+     "worktree": "wt2",
+     "of": "main"
+    },
+    {
+     "age": {
+      "path": "wt2",
+      "seconds": 100
+     }
+    },
+    {
+     "age": {
+      "path": "wt1",
+      "seconds": 10
+     }
+    }
+   ],
+   "env": {},
+   "steps": [
+    {
+     "input": {
+      "tool_name": "EnterWorktree",
+      "cwd": "{ROOT}/main",
+      "session_id": "w1",
+      "tool_input": {},
+      "tool_response": {}
+     },
+     "hooks_run": [
+      "worktree-activate"
+     ],
+     "outputs": [
+      {
+       "hook": "worktree-activate",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"WORKTREE DETECTED: codescout must switch to the worktree.\\nCall workspace(action=\\\"activate\\\", path=\\\"{ROOT}/wt1\\\") NOW as your next action.\\nMCP write tools (edit_code, edit_file, create_file) are BLOCKED\\nuntil workspace is called — they would otherwise silently write to the wrong repo.\\nAfter workspace() succeeds, call index(action=\\\"build\\\") in the worktree to build\\nits per-worktree delta index — only files that differ from main get embedded.\\nSkip it and search_by_description returns a not-yet-indexed hint instead of results.\"}}"
+      }
+     ],
+     "files": {
+      "cfg/codescout-active": "<dir>",
+      "cfg/codescout-active/w1": "{ROOT}/wt1",
+      "wt1/.codescout": "-> {ROOT}/main/.codescout",
+      "wt1/.cs-worktree-pending": ""
+     }
+    }
+   ]
+  },
+  {
+   "name": "worktree-activate: no linked worktree",
+   "event": "PostToolUse",
+   "setup": [
+    {
+     "git": "main"
+    },
+    {
+     "file": "main/.mcp.json",
+     "content": "{\"mcpServers\":{\"codescout\":{\"command\":\"/usr/local/bin/codescout\"}}}"
+    }
+   ],
+   "env": {},
+   "steps": [
+    {
+     "input": {
+      "tool_name": "EnterWorktree",
+      "cwd": "{ROOT}/main",
+      "session_id": "w1",
+      "tool_input": {},
+      "tool_response": {}
+     },
+     "hooks_run": [
+      "worktree-activate"
+     ],
+     "outputs": [
+      {
+       "hook": "worktree-activate",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    },
+    {
+     "input": {
+      "tool_name": "EnterWorktree",
+      "cwd": "{ROOT}/main",
+      "session_id": "w1",
+      "tool_input": {}
+     },
+     "hooks_run": [
+      "worktree-activate"
+     ],
+     "outputs": [
+      {
+       "hook": "worktree-activate",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    }
+   ]
+  },
+  {
+   "name": "worktree-activate: no codescout",
+   "event": "PostToolUse",
+   "setup": [
+    {
+     "git": "main"
+    },
+    {
+     "worktree": "wt1",
+     "of": "main"
+    }
+   ],
+   "env": {},
+   "steps": [
+    {
+     "input": {
+      "tool_name": "EnterWorktree",
+      "cwd": "{ROOT}/main",
+      "session_id": "w1",
+      "tool_input": {},
+      "tool_response": {
+       "worktree_path": "{ROOT}/wt1"
+      }
+     },
+     "hooks_run": [
+      "worktree-activate"
+     ],
+     "outputs": [
+      {
+       "hook": "worktree-activate",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    }
+   ]
+  },
+  {
+   "name": "worktree-activate: an existing destination stays",
+   "event": "PostToolUse",
+   "setup": [
+    {
+     "git": "main"
+    },
+    {
+     "file": "main/.mcp.json",
+     "content": "{\"mcpServers\":{\"codescout\":{\"command\":\"/usr/local/bin/codescout\"}}}"
+    },
+    {
+     "mkdir": "main/.codescout"
+    },
+    {
+     "mkdir": "main/sub"
+    },
+    {
+     "file": "main/sub/.mcp.json",
+     "content": "{\"mcpServers\":{\"codescout\":{\"command\":\"/usr/local/bin/codescout\"}}}"
+    },
+    {
+     "worktree": "wt1",
+     "of": "main"
+    },
+    {
+     "worktree": "wt2",
+     "of": "main"
+    },
+    {
+     "mkdir": "wt1/.codescout"
+    }
+   ],
+   "env": {},
+   "steps": [
+    {
+     "input": {
+      "tool_name": "EnterWorktree",
+      "cwd": "{ROOT}/main",
+      "session_id": "w1",
+      "tool_input": {},
+      "tool_response": {
+       "worktree_path": "{ROOT}/wt1"
+      }
+     },
+     "hooks_run": [
+      "worktree-activate"
+     ],
+     "outputs": [
+      {
+       "hook": "worktree-activate",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"WORKTREE DETECTED: codescout must switch to the worktree.\\nCall workspace(action=\\\"activate\\\", path=\\\"{ROOT}/wt1\\\") NOW as your next action.\\nMCP write tools (edit_code, edit_file, create_file) are BLOCKED\\nuntil workspace is called — they would otherwise silently write to the wrong repo.\\nAfter workspace() succeeds, call index(action=\\\"build\\\") in the worktree to build\\nits per-worktree delta index — only files that differ from main get embedded.\\nSkip it and search_by_description returns a not-yet-indexed hint instead of results.\"}}"
+      }
+     ],
+     "files": {
+      "cfg/codescout-active": "<dir>",
+      "cfg/codescout-active/w1": "{ROOT}/wt1",
+      "wt1/.cs-worktree-pending": ""
+     }
+    }
+   ]
+  },
+  {
+   "name": "worktree-activate: other tool",
+   "event": "PostToolUse",
+   "setup": [
+    {
+     "git": "main"
+    },
+    {
+     "file": "main/.mcp.json",
+     "content": "{\"mcpServers\":{\"codescout\":{\"command\":\"/usr/local/bin/codescout\"}}}"
+    },
+    {
+     "mkdir": "main/.codescout"
+    },
+    {
+     "mkdir": "main/sub"
+    },
+    {
+     "file": "main/sub/.mcp.json",
+     "content": "{\"mcpServers\":{\"codescout\":{\"command\":\"/usr/local/bin/codescout\"}}}"
+    },
+    {
+     "worktree": "wt1",
+     "of": "main"
+    },
+    {
+     "worktree": "wt2",
+     "of": "main"
+    }
+   ],
+   "env": {},
+   "steps": [
+    {
+     "input": {
+      "tool_name": "ExitWorktree",
+      "cwd": "{ROOT}/main",
+      "session_id": "w1",
+      "tool_input": {},
+      "tool_response": {
+       "worktree_path": "{ROOT}/wt1"
+      }
+     },
+     "hooks": [
+      "worktree-activate"
+     ],
+     "skipCore": true,
+     "hooks_run": [
+      "worktree-activate"
+     ],
+     "outputs": [
+      {
+       "hook": "worktree-activate",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    }
+   ]
+  },
+  {
+   "name": "cs-activate-project",
+   "event": "PostToolUse",
+   "setup": [
+    {
+     "git": "main"
+    },
+    {
+     "worktree": "wt",
+     "of": "main"
+    },
+    {
+     "mkdir": "plainDir"
+    }
+   ],
+   "env": {},
+   "steps": [
+    {
+     "input": {
+      "tool_name": "mcp__codescout__list_symbols",
+      "session_id": "a1",
+      "cwd": "{ROOT}/main",
+      "tool_input": {
+       "path": "{ROOT}/wt"
+      },
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     },
+     "hooks_run": [
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-post-tool",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    },
+    {
+     "input": {
+      "tool_name": "mcp__codescout__workspace",
+      "session_id": "a1",
+      "cwd": "{ROOT}/main",
+      "tool_input": {
+       "path": "{ROOT}/wt"
+      },
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     },
+     "hooks_run": [
+      "cs-activate-project",
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-activate-project",
+       "stdout": ""
+      },
+      {
+       "hook": "cs-post-tool",
+       "stdout": ""
+      }
+     ],
+     "files": {
+      "cfg/codescout-active": "<dir>",
+      "cfg/codescout-active/a1": "{ROOT}/wt"
+     }
+    },
+    {
+     "input": {
+      "tool_name": "mcp__codescout__workspace",
+      "session_id": "a1",
+      "cwd": "{ROOT}/main",
+      "tool_input": {
+       "path": "{ROOT}/main"
+      },
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     },
+     "hooks_run": [
+      "cs-activate-project",
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-activate-project",
+       "stdout": ""
+      },
+      {
+       "hook": "cs-post-tool",
+       "stdout": ""
+      }
+     ],
+     "files": {
+      "cfg/codescout-active/a1": "{ROOT}/main"
+     }
+    },
+    {
+     "input": {
+      "tool_name": "mcp__codescout__workspace",
+      "session_id": "a1",
+      "cwd": "{ROOT}/main",
+      "tool_input": {
+       "path": "{ROOT}/wt"
+      },
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     },
+     "hooks_run": [
+      "cs-activate-project",
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-activate-project",
+       "stdout": ""
+      },
+      {
+       "hook": "cs-post-tool",
+       "stdout": ""
+      }
+     ],
+     "files": {
+      "cfg/codescout-active/a1": "{ROOT}/wt"
+     }
+    },
+    {
+     "input": {
+      "tool_name": "mcp__other__workspace",
+      "session_id": "a1",
+      "cwd": "{ROOT}/main",
+      "tool_input": {
+       "path": "{ROOT}/wt"
+      },
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     },
+     "hooks_run": [
+      "cs-activate-project",
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-activate-project",
+       "stdout": ""
+      },
+      {
+       "hook": "cs-post-tool",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    },
+    {
+     "input": {
+      "tool_name": "mcp__codescout__workspace",
+      "session_id": "a6",
+      "cwd": "{ROOT}/main",
+      "tool_input": {
+       "path": "{ROOT}/wt//"
+      },
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     },
+     "hooks_run": [
+      "cs-activate-project",
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-activate-project",
+       "stdout": ""
+      },
+      {
+       "hook": "cs-post-tool",
+       "stdout": ""
+      }
+     ],
+     "files": {
+      "cfg/codescout-active/a6": "{ROOT}/wt"
+     }
+    },
+    {
+     "input": {
+      "tool_name": "mcp__codescout__workspace",
+      "session_id": "a7",
+      "cwd": "{ROOT}/main",
+      "tool_input": {
+       "path": "{ROOT}/not-a-dir"
+      },
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     },
+     "hooks_run": [
+      "cs-activate-project",
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-activate-project",
+       "stdout": ""
+      },
+      {
+       "hook": "cs-post-tool",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    },
+    {
+     "input": {
+      "tool_name": "mcp__codescout__workspace",
+      "cwd": "{ROOT}/main",
+      "tool_input": {
+       "path": "{ROOT}/plainDir"
+      },
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     },
+     "hooks_run": [
+      "cs-activate-project",
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-activate-project",
+       "stdout": ""
+      },
+      {
+       "hook": "cs-post-tool",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    },
+    {
+     "input": {
+      "tool_name": "mcp__codescout__workspace",
+      "session_id": "a1",
+      "cwd": "{ROOT}/main",
+      "tool_input": {},
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     },
+     "hooks_run": [
+      "cs-activate-project",
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-activate-project",
+       "stdout": ""
+      },
+      {
+       "hook": "cs-post-tool",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    },
+    {
+     "input": {
+      "tool_name": "mcp__codescout__workspace",
+      "session_id": "a1",
+      "cwd": "{ROOT}/main",
+      "tool_input": {
+       "path": ""
+      },
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     },
+     "hooks_run": [
+      "cs-activate-project",
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-activate-project",
+       "stdout": ""
+      },
+      {
+       "hook": "cs-post-tool",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    },
+    {
+     "input": {
+      "tool_name": "mcp__codescout__workspace",
+      "session_id": "a11",
+      "cwd": "{ROOT}/main",
+      "tool_input": {
+       "path": "{ROOT}/plainDir"
+      },
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     },
+     "hooks_run": [
+      "cs-activate-project",
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-activate-project",
+       "stdout": ""
+      },
+      {
+       "hook": "cs-post-tool",
+       "stdout": ""
+      }
+     ],
+     "files": {
+      "cfg/codescout-active/a11": "{ROOT}/plainDir"
+     }
+    },
+    {
+     "input": {
+      "tool_name": "mcp__codescout__activate_project",
+      "session_id": "a12",
+      "cwd": "{ROOT}/main",
+      "tool_input": {
+       "path": "{ROOT}/plainDir"
+      },
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     },
+     "hooks": [
+      "cs-activate-project"
+     ],
+     "hooks_run": [
+      "cs-activate-project"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-activate-project",
+       "stdout": ""
+      }
+     ],
+     "files": {
+      "cfg/codescout-active/a12": "{ROOT}/plainDir"
+     },
+     "skipCore": true
+    }
+   ]
+  },
+  {
+   "name": "cs-activate-project: pending marker confirmed and removed",
+   "event": "PostToolUse",
+   "setup": [
+    {
+     "git": "main"
+    },
+    {
+     "worktree": "wt",
+     "of": "main"
+    },
+    {
+     "mkdir": "plainDir"
+    },
+    {
+     "file": "wt/.cs-worktree-pending",
+     "content": ""
+    },
+    {
+     "file": "plainDir/.cs-worktree-pending",
+     "content": ""
+    }
+   ],
+   "env": {},
+   "steps": [
+    {
+     "input": {
+      "tool_name": "mcp__codescout__workspace",
+      "session_id": "a1",
+      "cwd": "{ROOT}/main",
+      "tool_input": {
+       "path": "{ROOT}/wt"
+      },
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     },
+     "hooks_run": [
+      "cs-activate-project",
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-activate-project",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"✓ codescout switched to: {ROOT}/wt\\nWrite tools (edit_code, edit_file, create_file) are now unblocked for this worktree.\"}}"
+      },
+      {
+       "hook": "cs-post-tool",
+       "stdout": ""
+      }
+     ],
+     "files": {
+      "cfg/codescout-active": "<dir>",
+      "cfg/codescout-active/a1": "{ROOT}/wt",
+      "wt/.cs-worktree-pending": null
+     }
+    },
+    {
+     "input": {
+      "tool_name": "mcp__codescout__workspace",
+      "session_id": "a1",
+      "cwd": "{ROOT}/main",
+      "tool_input": {
+       "path": "{ROOT}/wt"
+      },
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     },
+     "hooks_run": [
+      "cs-activate-project",
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-activate-project",
+       "stdout": ""
+      },
+      {
+       "hook": "cs-post-tool",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    },
+    {
+     "input": {
+      "tool_name": "mcp__codescout__activate_project",
+      "session_id": "a1",
+      "cwd": "{ROOT}/main",
+      "tool_input": {
+       "path": "{ROOT}/plainDir"
+      },
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     },
+     "hooks": [
+      "cs-activate-project"
+     ],
+     "hooks_run": [
+      "cs-activate-project"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-activate-project",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"✓ codescout switched to: {ROOT}/plainDir\\nWrite tools (edit_code, edit_file, create_file) are now unblocked for this worktree.\"}}"
+      }
+     ],
+     "files": {
+      "cfg/codescout-active/a1": "{ROOT}/plainDir",
+      "plainDir/.cs-worktree-pending": null
+     },
+     "skipCore": true
+    }
+   ]
+  },
+  {
+   "name": "liveness: which tools clear the breaker",
+   "event": "PostToolUse",
+   "setup": [
+    {
+     "breaker": {
+      "session": "sess-0001",
+      "content": "2"
+     }
+    }
+   ],
+   "env": {
+    "CLAUDE_CODE_SESSION_ID": "sess-0001"
+   },
+   "steps": [
+    {
+     "input": {
+      "hook_event_name": "PostToolUse",
+      "tool_name": "mcp__codescout__symbols",
+      "session_id": "sess-0001",
+      "cwd": "/tmp",
+      "tool_input": {},
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     },
+     "hooks_run": [
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-post-tool",
+       "stdout": ""
+      }
+     ],
+     "files": {
+      "tmp/cs-redirect-70e4ea6b2d85": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "liveness: same tool name on another server",
+   "event": "PostToolUse",
+   "setup": [
+    {
+     "breaker": {
+      "session": "sess-0001",
+      "content": "2"
+     }
+    }
+   ],
+   "env": {
+    "CLAUDE_CODE_SESSION_ID": "sess-0001"
+   },
+   "steps": [
+    {
+     "input": {
+      "hook_event_name": "PostToolUse",
+      "tool_name": "mcp__other__symbols",
+      "session_id": "sess-0001",
+      "cwd": "/tmp",
+      "tool_input": {},
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     },
+     "hooks_run": [
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-post-tool",
+       "stdout": ""
+      }
+     ],
+     "files": {
+      "tmp/cs-redirect-70e4ea6b2d85": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "liveness: a codescout tool outside the list",
+   "event": "PostToolUse",
+   "setup": [
+    {
+     "breaker": {
+      "session": "sess-0001",
+      "content": "2"
+     }
+    }
+   ],
+   "env": {
+    "CLAUDE_CODE_SESSION_ID": "sess-0001"
+   },
+   "steps": [
+    {
+     "input": {
+      "hook_event_name": "PostToolUse",
+      "tool_name": "mcp__codescout__zzz_not_in_list",
+      "session_id": "sess-0001",
+      "cwd": "/tmp",
+      "tool_input": {},
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     },
+     "hooks_run": [
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-post-tool",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    },
+    {
+     "input": {
+      "hook_event_name": "PostToolUse",
+      "tool_name": "symbols",
+      "session_id": "sess-0001",
+      "cwd": "/tmp",
+      "tool_input": {},
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     },
+     "hooks_run": [],
+     "outputs": [],
+     "files": {}
+    },
+    {
+     "input": {
+      "hook_event_name": "PostToolUse",
+      "tool_name": "",
+      "session_id": "sess-0001",
+      "cwd": "/tmp",
+      "tool_input": {},
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     },
+     "hooks_run": [],
+     "outputs": [],
+     "files": {}
+    },
+    {
+     "input": {
+      "hook_event_name": "PostToolUse",
+      "session_id": "sess-0001",
+      "cwd": "/tmp",
+      "tool_input": {},
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     },
+     "hooks_run": [],
+     "outputs": [],
+     "files": {}
+    }
+   ]
+  },
+  {
+   "name": "liveness: no session id",
+   "event": "PostToolUse",
+   "setup": [
+    {
+     "breaker": {
+      "session": "sess-0001",
+      "content": "2"
+     }
+    }
+   ],
+   "env": {
+    "CLAUDE_CODE_SESSION_ID": "sess-0001"
+   },
+   "steps": [
+    {
+     "input": {
+      "hook_event_name": "PostToolUse",
+      "tool_name": "mcp__codescout__symbols",
+      "cwd": "/tmp",
+      "tool_input": {},
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     },
+     "hooks_run": [
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-post-tool",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    }
+   ]
+  },
+  {
+   "name": "liveness: probe list names another tool: kept",
+   "event": "PostToolUse",
+   "setup": [
+    {
+     "breaker": {
+      "session": "sess-0001",
+      "content": "3\tread_file"
+     }
+    }
+   ],
+   "env": {
+    "CLAUDE_CODE_SESSION_ID": "sess-0001"
+   },
+   "steps": [
+    {
+     "input": {
+      "hook_event_name": "PostToolUse",
+      "tool_name": "mcp__codescout__symbols",
+      "session_id": "sess-0001",
+      "cwd": "/tmp",
+      "tool_input": {},
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     },
+     "hooks_run": [
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-post-tool",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    }
+   ]
+  },
+  {
+   "name": "liveness: probe list names this tool: cleared",
+   "event": "PostToolUse",
+   "setup": [
+    {
+     "breaker": {
+      "session": "sess-0001",
+      "content": "3\tread_file"
+     }
+    }
+   ],
+   "env": {
+    "CLAUDE_CODE_SESSION_ID": "sess-0001"
+   },
+   "steps": [
+    {
+     "input": {
+      "hook_event_name": "PostToolUse",
+      "tool_name": "mcp__codescout__read_file",
+      "session_id": "sess-0001",
+      "cwd": "/tmp",
+      "tool_input": {},
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     },
+     "hooks_run": [
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-post-tool",
+       "stdout": ""
+      }
+     ],
+     "files": {
+      "tmp/cs-redirect-70e4ea6b2d85": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "liveness: two probes, one answers: cleared",
+   "event": "PostToolUse",
+   "setup": [
+    {
+     "breaker": {
+      "session": "sess-0001",
+      "content": "3\tread_file,grep"
+     }
+    }
+   ],
+   "env": {
+    "CLAUDE_CODE_SESSION_ID": "sess-0001"
+   },
+   "steps": [
+    {
+     "input": {
+      "hook_event_name": "PostToolUse",
+      "tool_name": "mcp__codescout__grep",
+      "session_id": "sess-0001",
+      "cwd": "/tmp",
+      "tool_input": {},
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     },
+     "hooks_run": [
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-post-tool",
+       "stdout": ""
+      }
+     ],
+     "files": {
+      "tmp/cs-redirect-70e4ea6b2d85": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "liveness: bare counter: cleared",
+   "event": "PostToolUse",
+   "setup": [
+    {
+     "breaker": {
+      "session": "sess-0001",
+      "content": "2"
+     }
+    }
+   ],
+   "env": {
+    "CLAUDE_CODE_SESSION_ID": "sess-0001"
+   },
+   "steps": [
+    {
+     "input": {
+      "hook_event_name": "PostToolUse",
+      "tool_name": "mcp__codescout__doc",
+      "session_id": "sess-0001",
+      "cwd": "/tmp",
+      "tool_input": {},
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     },
+     "hooks_run": [
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-post-tool",
+       "stdout": ""
+      }
+     ],
+     "files": {
+      "tmp/cs-redirect-70e4ea6b2d85": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "liveness: empty probe field: cleared",
+   "event": "PostToolUse",
+   "setup": [
+    {
+     "breaker": {
+      "session": "sess-0001",
+      "content": "3\t"
+     }
+    }
+   ],
+   "env": {
+    "CLAUDE_CODE_SESSION_ID": "sess-0001"
+   },
+   "steps": [
+    {
+     "input": {
+      "hook_event_name": "PostToolUse",
+      "tool_name": "mcp__codescout__doc",
+      "session_id": "sess-0001",
+      "cwd": "/tmp",
+      "tool_input": {},
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     },
+     "hooks_run": [
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-post-tool",
+       "stdout": ""
+      }
+     ],
+     "files": {
+      "tmp/cs-redirect-70e4ea6b2d85": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "liveness: rendezvous stamp",
+   "event": "PostToolUse",
+   "setup": [
+    {
+     "slot": "mine",
+     "ppid": "self",
+     "hook_at": "2026-01-01T00:00:00.000Z",
+     "session": "sess-0001"
+    },
+    {
+     "slot": "unstamped",
+     "ppid": "self",
+     "hook_at": null
+    },
+    {
+     "slot": "fresh",
+     "ppid": "self",
+     "hook_at": "__NOW__"
+    },
+    {
+     "slot": "foreign",
+     "ppid": 1,
+     "hook_at": "2026-01-01T00:00:00.000Z",
+     "session": "conv-B"
+    }
+   ],
+   "env": {
+    "CLAUDE_CODE_SESSION_ID": "sess-0001"
+   },
+   "steps": [
+    {
+     "input": {
+      "hook_event_name": "PostToolUse",
+      "tool_name": "mcp__codescout__symbols",
+      "session_id": "sess-0001",
+      "cwd": "/tmp",
+      "tool_input": {},
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     },
+     "hooks_run": [
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-post-tool",
+       "stdout": ""
+      }
+     ],
+     "files": {
+      "state/codescout/servers/mine.json": "{\"pid\":999999,\"ppid\":\"self\",\"started_at\":\"2026-01-01T00:00:00Z\",\"cwd\":\"/tmp\",\"session\":\"sess-0001\",\"hook_at\":\"<now>\"}"
+     }
+    },
+    {
+     "input": {
+      "hook_event_name": "PostToolUse",
+      "tool_name": "mcp__codescout__zzz_not_in_list",
+      "session_id": "sess-0001",
+      "cwd": "/tmp",
+      "tool_input": {},
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     },
+     "hooks_run": [
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-post-tool",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    }
+   ]
+  },
+  {
+   "name": "relocate: verified advice",
+   "event": "PostToolUse",
+   "setup": [
+    {
+     "breaker": {
+      "session": "sess-0001",
+      "content": "2"
+     }
+    }
+   ],
+   "env": {
+    "CLAUDE_CODE_SESSION_ID": "sess-0001"
+   },
+   "steps": [
+    {
+     "input": {
+      "hook_event_name": "PostToolUse",
+      "tool_name": "mcp__codescout__edit_code",
+      "session_id": "sess-0001",
+      "cwd": "/tmp",
+      "tool_input": {},
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "{\"status\":\"ok\",\"replaced_lines\":\"10-12\",\"advice\":{\"text\":\"verify callers: references(symbol=f, path=src/lib.rs)\",\"verified\":true}}"
+       }
+      ],
+      "mcp_server": {
+       "name": "codescout",
+       "source": "dynamic"
+      }
+     },
+     "hooks_run": [
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-post-tool",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"updatedToolOutput\":[{\"type\":\"text\",\"text\":\"{\\\"status\\\":\\\"ok\\\",\\\"replaced_lines\\\":\\\"10-12\\\"}\"}],\"additionalContext\":\"[cs-verified] verify callers: references(symbol=f, path=src/lib.rs)\"}}"
+      }
+     ],
+     "files": {
+      "tmp/cs-redirect-70e4ea6b2d85": null
+     }
+    },
+    {
+     "input": {
+      "hook_event_name": "PostToolUse",
+      "tool_name": "mcp__codescout__edit_code",
+      "session_id": "sess-0001",
+      "cwd": "/tmp",
+      "tool_input": {},
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "{\n  \"status\": \"ok\",\n  \"advice\": {\n    \"text\": \"verify callers: references(symbol=f, path=src/lib.rs)\",\n    \"verified\": true\n  }\n}"
+       }
+      ],
+      "mcp_server": {
+       "name": "codescout",
+       "source": "dynamic"
+      }
+     },
+     "hooks_run": [
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-post-tool",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"updatedToolOutput\":[{\"type\":\"text\",\"text\":\"{\\n  \\\"status\\\": \\\"ok\\\"\\n}\"}],\"additionalContext\":\"[cs-verified] verify callers: references(symbol=f, path=src/lib.rs)\"}}"
+      }
+     ],
+     "files": {}
+    },
+    {
+     "input": {
+      "hook_event_name": "PostToolUse",
+      "tool_name": "mcp__codescout__not_in_liveness_list",
+      "session_id": "sess-0001",
+      "cwd": "/tmp",
+      "tool_input": {},
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "{\"status\":\"ok\",\"replaced_lines\":\"10-12\",\"advice\":{\"text\":\"verify callers: references(symbol=f, path=src/lib.rs)\",\"verified\":true}}"
+       }
+      ],
+      "mcp_server": {
+       "name": "codescout",
+       "source": "dynamic"
+      }
+     },
+     "hooks_run": [
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-post-tool",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"updatedToolOutput\":[{\"type\":\"text\",\"text\":\"{\\\"status\\\":\\\"ok\\\",\\\"replaced_lines\\\":\\\"10-12\\\"}\"}],\"additionalContext\":\"[cs-verified] verify callers: references(symbol=f, path=src/lib.rs)\"}}"
+      }
+     ],
+     "files": {}
+    },
+    {
+     "input": {
+      "hook_event_name": "PostToolUse",
+      "tool_name": "mcp__codescout__edit_code",
+      "session_id": "sess-0001",
+      "cwd": "/tmp",
+      "tool_input": {},
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "{\"status\":\"ok\",\"advice\":{\"text\":\"verify callers: references(symbol=f, path=src/lib.rs)\",\"verified\":false}}"
+       }
+      ],
+      "mcp_server": {
+       "name": "codescout",
+       "source": "dynamic"
+      }
+     },
+     "hooks_run": [
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-post-tool",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    },
+    {
+     "input": {
+      "hook_event_name": "PostToolUse",
+      "tool_name": "mcp__codescout__edit_code",
+      "session_id": "sess-0001",
+      "cwd": "/tmp",
+      "tool_input": {},
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "not json"
+       }
+      ],
+      "mcp_server": {
+       "name": "codescout",
+       "source": "dynamic"
+      }
+     },
+     "hooks_run": [
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-post-tool",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    },
+    {
+     "input": {
+      "hook_event_name": "PostToolUse",
+      "tool_name": "mcp__codescout__edit_code",
+      "session_id": "sess-0001",
+      "cwd": "/tmp",
+      "tool_input": {},
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "{\"status\":\"ok\",\"replaced_lines\":\"10-12\",\"advice\":{\"text\":\"verify callers: references(symbol=f, path=src/lib.rs)\",\"verified\":true}}"
+       }
+      ],
+      "mcp_server": {
+       "name": "other"
+      }
+     },
+     "hooks_run": [
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-post-tool",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    },
+    {
+     "input": {
+      "hook_event_name": "PostToolUse",
+      "tool_name": "mcp__other__edit_code",
+      "session_id": "sess-0001",
+      "cwd": "/tmp",
+      "tool_input": {},
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "{\"status\":\"ok\",\"replaced_lines\":\"10-12\",\"advice\":{\"text\":\"verify callers: references(symbol=f, path=src/lib.rs)\",\"verified\":true}}"
+       }
+      ],
+      "mcp_server": {
+       "name": "other"
+      }
+     },
+     "hooks_run": [
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-post-tool",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    },
+    {
+     "input": {
+      "hook_event_name": "PostToolUseFailure",
+      "tool_name": "mcp__codescout__edit_code",
+      "session_id": "sess-0001",
+      "cwd": "/tmp",
+      "tool_input": {},
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "{\"status\":\"ok\",\"replaced_lines\":\"10-12\",\"advice\":{\"text\":\"verify callers: references(symbol=f, path=src/lib.rs)\",\"verified\":true}}"
+       }
+      ],
+      "mcp_server": {
+       "name": "codescout",
+       "source": "dynamic"
+      }
+     },
+     "hooks_run": [
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-post-tool",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    },
+    {
+     "input": {
+      "hook_event_name": "PostToolUse",
+      "tool_name": "mcp__codescout__edit_code",
+      "session_id": "sess-0001",
+      "cwd": "/tmp",
+      "tool_input": {},
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "{\"status\":\"ok\",\"replaced_lines\":\"10-12\",\"advice\":{\"text\":\"verify callers: references(symbol=f, path=src/lib.rs)\",\"verified\":true}}"
+       },
+       {
+        "type": "image",
+        "source": "x"
+       }
+      ],
+      "mcp_server": {
+       "name": "codescout",
+       "source": "dynamic"
+      }
+     },
+     "hooks_run": [
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-post-tool",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"updatedToolOutput\":[{\"type\":\"text\",\"text\":\"{\\\"status\\\":\\\"ok\\\",\\\"replaced_lines\\\":\\\"10-12\\\"}\"},{\"type\":\"image\",\"source\":\"x\"}],\"additionalContext\":\"[cs-verified] verify callers: references(symbol=f, path=src/lib.rs)\"}}"
+      }
+     ],
+     "files": {}
+    },
+    {
+     "input": {
+      "hook_event_name": "PostToolUse",
+      "tool_name": "mcp__codescout__edit_code",
+      "session_id": "sess-0001",
+      "cwd": "/tmp",
+      "tool_input": {},
+      "tool_response": {
+       "not": "an array"
+      },
+      "mcp_server": {
+       "name": "codescout",
+       "source": "dynamic"
+      }
+     },
+     "hooks_run": [
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-post-tool",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    }
+   ]
+  },
+  {
+   "name": "relocate: the host session variable must equal the session id",
+   "event": "PostToolUse",
+   "setup": [],
+   "env": {},
+   "steps": [
+    {
+     "input": {
+      "hook_event_name": "PostToolUse",
+      "tool_name": "mcp__codescout__edit_code",
+      "session_id": "sess-0001",
+      "cwd": "/tmp",
+      "tool_input": {},
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "{\"status\":\"ok\",\"replaced_lines\":\"10-12\",\"advice\":{\"text\":\"verify callers: references(symbol=f, path=src/lib.rs)\",\"verified\":true}}"
+       }
+      ],
+      "mcp_server": {
+       "name": "codescout",
+       "source": "dynamic"
+      }
+     },
+     "hooks_run": [
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-post-tool",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    },
+    {
+     "input": {
+      "hook_event_name": "PostToolUse",
+      "tool_name": "mcp__codescout__edit_code",
+      "session_id": "sess-0001",
+      "cwd": "/tmp",
+      "tool_input": {},
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "{\"status\":\"ok\",\"replaced_lines\":\"10-12\",\"advice\":{\"text\":\"verify callers: references(symbol=f, path=src/lib.rs)\",\"verified\":true}}"
+       }
+      ],
+      "mcp_server": {
+       "name": "codescout",
+       "source": "dynamic"
+      }
+     },
+     "env": {
+      "CLAUDE_CODE_SESSION_ID": "other-session"
+     },
+     "hooks_run": [
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-post-tool",
+       "stdout": ""
+      }
+     ],
+     "files": {}
+    },
+    {
+     "input": {
+      "hook_event_name": "PostToolUse",
+      "tool_name": "mcp__codescout__edit_code",
+      "session_id": "sess-0001",
+      "cwd": "/tmp",
+      "tool_input": {},
+      "tool_response": [
+       {
+        "type": "text",
+        "text": "{\"status\":\"ok\",\"replaced_lines\":\"10-12\",\"advice\":{\"text\":\"verify callers: references(symbol=f, path=src/lib.rs)\",\"verified\":true}}"
+       }
+      ],
+      "mcp_server": {
+       "name": "codescout",
+       "source": "dynamic"
+      }
+     },
+     "env": {
+      "CLAUDE_CODE_SESSION_ID": "sess-0001"
+     },
+     "hooks_run": [
+      "cs-post-tool"
+     ],
+     "outputs": [
+      {
+       "hook": "cs-post-tool",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"updatedToolOutput\":[{\"type\":\"text\",\"text\":\"{\\\"status\\\":\\\"ok\\\",\\\"replaced_lines\\\":\\\"10-12\\\"}\"}],\"additionalContext\":\"[cs-verified] verify callers: references(symbol=f, path=src/lib.rs)\"}}"
+      }
+     ],
+     "files": {}
+    }
+   ]
+  },
+  {
+   "name": "worktree-activate: an empty .git between cwd and the repo root",
+   "event": "PostToolUse",
+   "setup": [
+    {
+     "git": "main"
+    },
+    {
+     "file": "main/.mcp.json",
+     "content": "{\"mcpServers\":{\"codescout\":{\"command\":\"/usr/local/bin/codescout\"}}}"
+    },
+    {
+     "mkdir": "main/.codescout"
+    },
+    {
+     "mkdir": "main/sub"
+    },
+    {
+     "file": "main/sub/.mcp.json",
+     "content": "{\"mcpServers\":{\"codescout\":{\"command\":\"/usr/local/bin/codescout\"}}}"
+    },
+    {
+     "worktree": "wt1",
+     "of": "main"
+    },
+    {
+     "worktree": "wt2",
+     "of": "main"
+    },
+    {
+     "mkdir": "main/sub/.git"
+    },
+    {
+     "age": {
+      "path": "wt1",
+      "seconds": 100
+     }
+    },
+    {
+     "age": {
+      "path": "wt2",
+      "seconds": 10
+     }
+    }
+   ],
+   "env": {},
+   "steps": [
+    {
+     "input": {
+      "tool_name": "EnterWorktree",
+      "cwd": "{ROOT}/main/sub",
+      "session_id": "w1",
+      "tool_input": {},
+      "tool_response": {}
+     },
+     "hooks_run": [
+      "worktree-activate"
+     ],
+     "outputs": [
+      {
+       "hook": "worktree-activate",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"WORKTREE DETECTED: codescout must switch to the worktree.\\nCall workspace(action=\\\"activate\\\", path=\\\"{ROOT}/wt2\\\") NOW as your next action.\\nMCP write tools (edit_code, edit_file, create_file) are BLOCKED\\nuntil workspace is called — they would otherwise silently write to the wrong repo.\\nAfter workspace() succeeds, call index(action=\\\"build\\\") in the worktree to build\\nits per-worktree delta index — only files that differ from main get embedded.\\nSkip it and search_by_description returns a not-yet-indexed hint instead of results.\"}}"
+      }
+     ],
+     "files": {
+      "cfg/codescout-active": "<dir>",
+      "cfg/codescout-active/w1": "{ROOT}/wt2",
+      "wt2/.codescout": "-> {ROOT}/main/.codescout",
+      "wt2/.cs-worktree-pending": ""
+     }
+    }
+   ]
+  },
+  {
+   "name": "worktree-activate: an empty .git between cwd and the root, only the main worktree and one linked",
+   "event": "PostToolUse",
+   "setup": [
+    {
+     "git": "main"
+    },
+    {
+     "file": "main/sub/.mcp.json",
+     "content": "{\"mcpServers\":{\"codescout\":{\"command\":\"/usr/local/bin/codescout\"}}}"
+    },
+    {
+     "mkdir": "main/.codescout"
+    },
+    {
+     "mkdir": "main/sub/.git"
+    },
+    {
+     "worktree": "wt1",
+     "of": "main"
+    }
+   ],
+   "env": {},
+   "steps": [
+    {
+     "input": {
+      "tool_name": "EnterWorktree",
+      "cwd": "{ROOT}/main/sub",
+      "session_id": "w1",
+      "tool_input": {},
+      "tool_response": {}
+     },
+     "hooks_run": [
+      "worktree-activate"
+     ],
+     "outputs": [
+      {
+       "hook": "worktree-activate",
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"WORKTREE DETECTED: codescout must switch to the worktree.\\nCall workspace(action=\\\"activate\\\", path=\\\"{ROOT}/wt1\\\") NOW as your next action.\\nMCP write tools (edit_code, edit_file, create_file) are BLOCKED\\nuntil workspace is called — they would otherwise silently write to the wrong repo.\\nAfter workspace() succeeds, call index(action=\\\"build\\\") in the worktree to build\\nits per-worktree delta index — only files that differ from main get embedded.\\nSkip it and search_by_description returns a not-yet-indexed hint instead of results.\"}}"
+      }
+     ],
+     "files": {
+      "cfg/codescout-active": "<dir>",
+      "cfg/codescout-active/w1": "{ROOT}/wt1",
+      "wt1/.codescout": "-> {ROOT}/main/.codescout",
+      "wt1/.cs-worktree-pending": ""
+     }
+    }
+   ]
+  }
+ ]
+}

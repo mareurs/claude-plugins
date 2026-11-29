@@ -30,6 +30,11 @@ SOLO="$TMP/solo"
 make_git_repo "$SOLO"
 echo "uncommitted" > "$SOLO/dirty.txt"
 echo "uncommitted" > "$WT/dirty.txt"
+# The constitution check starts the binary only in a project that has a constitution.
+for d in "$SOLO" "$WT"; do
+  mkdir -p "$d/docs/boxes/constitution/constitution"
+  echo x > "$d/docs/boxes/constitution/constitution/readme.md"
+done
 
 # call <tool> <cwd> <session> <path> [agent_id]
 call() {
@@ -104,18 +109,20 @@ else
   fail "all four answers join into one document" "$OUT"
 fi
 
-# 8. Fail open: a check that cannot load is skipped and the others still speak.
+# 8. Fail open: a check that cannot answer (the binary crashes) is skipped and the others still
+# speak. A check that throws is skipped the same way (core/edit-guards.test.mjs).
 COPY="$TMP/hooks-copy"
-cp -r "$HOOK_DIR" "$COPY"
-rm "$COPY/constitution-guard.mjs"
-OUT=$(jq -n --arg c "$WT" '{tool_name:"mcp__codescout__edit_file", cwd:$c, session_id:"s-open", tool_input:{path:"dirty.txt"}, agent_id:"agent-3"}' | node "$COPY/pre-edit-guards.mjs" 2>/dev/null)
+mkdir -p "$COPY/bin"
+printf '#!/bin/bash\nexit 1\n' > "$COPY/bin/codescout"
+chmod +x "$COPY/bin/codescout"
+OUT=$(jq -n --arg c "$WT" '{tool_name:"mcp__codescout__edit_file", cwd:$c, session_id:"s-open", tool_input:{path:"dirty.txt"}, agent_id:"agent-3"}' | PATH="$COPY/bin:$PATH" node "$HOOK" 2>/dev/null)
 RC=$?
 R=$(field "$OUT" '.hookSpecificOutput.permissionDecisionReason')
 if [[ "$RC" == "0" && "$R" == *"WORKTREE WRITE BLOCKED"* && "$R" != *RULE_TEXT_MARKER* \
    && "$(field "$OUT" '.hookSpecificOutput.updatedInput["dev.codescout.mcp/agentId"]')" == "s-open/agent-3" ]]; then
-  pass "a missing check fails open; the other checks still answer"
+  pass "a failing check fails open; the other checks still answer"
 else
-  fail "a missing check fails open; the other checks still answer" "rc=$RC out=$OUT"
+  fail "a failing check fails open; the other checks still answer" "rc=$RC out=$OUT"
 fi
 
 # 8b. edit_code draws the recon hint once per session, joined with the other answers.
