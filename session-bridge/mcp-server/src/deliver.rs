@@ -136,6 +136,40 @@ pub fn render_direct_all(roots: &Roots, items: &[Notice]) -> Option<String> {
     Some(texts.join("\n\n"))
 }
 
+/// What the user sees for an addressed notice: `Message from <name>: <title>`, and under it the
+/// body. The model reads the whole text of `render_direct`; the screen gets the same title and
+/// body, cleaned like the model text, the body cut to `BODY_CHARS` and ended with `…` when cut.
+/// A notice with no body is the first line alone.
+pub fn user_text_direct(n: &Notice, name: Option<&str>) -> String {
+    let (name, _) = author_name_and_id(n, name);
+    let head = format!("Message from {name}: {}", clean(&n.title));
+    let body = clean(&n.body);
+    let body = body.trim();
+    if body.is_empty() {
+        return head;
+    }
+    let body = if body.chars().count() > BODY_CHARS {
+        format!("{}…", cut(body, BODY_CHARS - 1))
+    } else {
+        body.to_string()
+    };
+    format!("{head}\n{body}")
+}
+
+/// The user texts of the addressed notices in `items`, a blank line between two; `None` for no
+/// items.
+pub fn user_texts_direct(roots: &Roots, items: &[Notice]) -> Option<String> {
+    if items.is_empty() {
+        return None;
+    }
+    let live = discover(roots);
+    let texts: Vec<String> = items
+        .iter()
+        .map(|n| user_text_direct(n, author_name(&live, n)))
+        .collect();
+    Some(texts.join("\n\n"))
+}
+
 /// The seqs of the relevant verdicts in `s` that are not delivered yet: the notices a
 /// trigger must fetch before it can deliver.
 pub fn undelivered_relevant(s: &EndpointState) -> Vec<i64> {

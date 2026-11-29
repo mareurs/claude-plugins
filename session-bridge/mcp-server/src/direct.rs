@@ -6,7 +6,7 @@
 //! nothing and the next trigger tries again.
 
 use crate::cursor::{advance_direct, get_direct};
-use crate::deliver::render_direct_all;
+use crate::deliver::{render_direct_all, user_texts_direct};
 use crate::diag;
 use crate::endpoints::Roots;
 use crate::paths::is_safe_component;
@@ -27,6 +27,18 @@ pub fn take(
     state: &Path,
     store: &Store,
 ) -> Option<String> {
+    take_with_line(ids, me, roots, state, store).0
+}
+
+/// `take`, and with the text for the model the text for the user (`user_texts_direct`: title and body):
+/// both `None` when nothing was addressed, both from the same notices.
+pub fn take_with_line(
+    ids: &[&str],
+    me: (&str, u32),
+    roots: &Roots,
+    state: &Path,
+    store: &Store,
+) -> (Option<String>, Option<String>) {
     let mut seen: Vec<&str> = Vec::new();
     let mut items: Vec<Notice> = Vec::new();
     for id in ids.iter().copied() {
@@ -62,5 +74,8 @@ pub fn take(
         }
     }
     items.sort_by_key(|n| n.seq);
-    render_direct_all(roots, &items)
+    (
+        render_direct_all(roots, &items),
+        user_texts_direct(roots, &items),
+    )
 }

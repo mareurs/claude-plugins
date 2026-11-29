@@ -1,6 +1,8 @@
 use session_bridge_mcp::cursor::{get, set};
 use session_bridge_mcp::endpoints::{process_start_ms, repo_of, Roots};
-use session_bridge_mcp::hook::{emit, render_start_view, session_start, HookInput};
+use session_bridge_mcp::hook::{
+    emit, emit_with_message, render_start_view, session_start, HookInput,
+};
 use session_bridge_mcp::state::{endpoint_path, load_or_default};
 use session_bridge_mcp::store::{NewNotice, Origin, Store};
 use std::path::{Path, PathBuf};
@@ -477,6 +479,27 @@ fn render_and_emit_shapes() {
         !emit("SessionStart", "a\nb").contains('\n'),
         "one compact line"
     );
+}
+
+#[test]
+fn emit_with_message_adds_the_line_for_the_user_beside_the_context() {
+    let v: serde_json::Value = serde_json::from_str(&emit_with_message(
+        "UserPromptSubmit",
+        "for the model",
+        Some("Message from a peer: ping"),
+    ))
+    .unwrap();
+    assert_eq!(v["systemMessage"], "Message from a peer: ping");
+    assert_eq!(
+        v["hookSpecificOutput"]["additionalContext"],
+        "for the model"
+    );
+    // no message, no `systemMessage` key: the output is what `emit` gives
+    assert_eq!(
+        emit_with_message("SessionStart", "x", None),
+        emit("SessionStart", "x")
+    );
+    assert!(!emit("SessionStart", "x").contains("systemMessage"));
 }
 
 #[test]

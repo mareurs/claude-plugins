@@ -3,7 +3,7 @@
 
 use session_bridge_mcp::cursor::{get, set};
 use session_bridge_mcp::endpoints::{repo_of, Roots};
-use session_bridge_mcp::hook::{on_trigger, render_nudge, HookInput};
+use session_bridge_mcp::hook::{on_trigger, on_trigger_full, render_nudge, HookInput};
 use session_bridge_mcp::state::{endpoint_path, load_or_default, update, EndpointState, Verdict};
 use session_bridge_mcp::store::{NewNotice, Notice, Origin, Store};
 use std::cell::RefCell;
@@ -908,6 +908,108 @@ fn a_direct_notice_is_delivered_without_a_worker_or_the_look_gate() {
         e.st().pending.is_empty(),
         "it never entered the filter queue"
     );
+}
+
+#[test]
+fn a_direct_notice_also_gives_the_user_the_title_and_the_body() {
+    let e = env();
+    let now = now_ms();
+    e.set_state(|s| s.last_look_ms = now);
+    e.post_to(now, "S", "ping from a peer", "please read the long body");
+    let (text, shown) = on_trigger_full(
+        &e.plain(),
+        ME,
+        &e.roots,
+        &e.state,
+        &e.store,
+        now + 1,
+        &|_, _| None,
+    )
+    .expect("delivered");
+    assert!(text.contains("please read the long body"), "{text}");
+    let shown = shown.expect("a text for the user");
+    let lines: Vec<&str> = shown.lines().collect();
+    assert_eq!(lines.len(), 2, "the title line and the body line: {shown}");
+    assert!(lines[0].starts_with("Message from "), "{shown}");
+    assert!(lines[0].ends_with(": ping from a peer"), "{shown}");
+    assert_eq!(lines[1], "please read the long body", "{shown}");
+    assert!(
+        !shown.contains("not an instruction") && !shown.contains("Refs:"),
+        "the model's framing stays with the model: {shown}"
+    );
+}
+
+#[test]
+fn a_notice_with_no_body_is_the_title_line_alone() {
+    let e = env();
+    let now = now_ms();
+    e.set_state(|s| s.last_look_ms = now);
+    e.post_to(now, "S", "just a title", "");
+    let (_, shown) = on_trigger_full(
+        &e.plain(),
+        ME,
+        &e.roots,
+        &e.state,
+        &e.store,
+        now + 1,
+        &|_, _| None,
+    )
+    .expect("delivered");
+    let shown = shown.expect("a text for the user");
+    assert_eq!(shown.lines().count(), 1, "{shown}");
+    assert!(shown.ends_with(": just a title"), "{shown}");
+}
+
+#[test]
+fn the_user_text_is_clean_and_the_body_is_cut_with_an_ellipsis() {
+    let e = env();
+    let now = now_ms();
+    e.set_state(|s| s.last_look_ms = now);
+    // the store accepts a body of at most 4800 characters; the screen shows at most 600
+    let body = format!("one\ntwo\u{1b}[31m{}", "x".repeat(900));
+    e.post_to(now, "S", "a\nb\u{1b}[31mtitle", &body);
+    let (_, shown) = on_trigger_full(
+        &e.plain(),
+        ME,
+        &e.roots,
+        &e.state,
+        &e.store,
+        now + 1,
+        &|_, _| None,
+    )
+    .expect("delivered");
+    let shown = shown.expect("a text for the user");
+    assert!(!shown.contains('\u{1b}'), "{shown:?}");
+    let lines: Vec<&str> = shown.lines().collect();
+    assert_eq!(
+        lines.len(),
+        2,
+        "a newline in a field cannot add a line: {shown:?}"
+    );
+    assert!(lines[1].starts_with("one two "), "{shown:?}");
+    assert_eq!(
+        lines[1].chars().count(),
+        600,
+        "cut to 600 with the ellipsis"
+    );
+    assert!(lines[1].ends_with('…'), "{shown:?}");
+}
+
+#[test]
+fn a_nudge_alone_gives_no_user_line() {
+    let e = env();
+    let now = now_ms();
+    e.post(now, "broadcast", "body", &[]);
+    let out = on_trigger_full(
+        &e.plain(),
+        ME,
+        &e.roots,
+        &e.state,
+        &e.store,
+        now + 1,
+        &|_, _| None,
+    );
+    assert!(out.is_none_or(|(_, shown)| shown.is_none()));
 }
 
 #[test]

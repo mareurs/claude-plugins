@@ -7,6 +7,7 @@ use crate::deliver::{
 };
 use crate::diag;
 use crate::direct::take as take_direct;
+use crate::direct::take_with_line;
 use crate::endpoints::{pid_alive, process_start_ms, repo_of, Roots};
 use crate::events;
 use crate::paths::{is_safe_component, short_profile};
@@ -79,10 +80,19 @@ pub fn render_start_view(notices: &[Notice]) -> Option<String> {
 
 /// The hook output Claude Code expects, as one compact JSON line.
 pub fn emit(event: &str, context: &str) -> String {
-    serde_json::json!({
+    emit_with_message(event, context, None)
+}
+
+/// `emit`, and with a `message` a top-level `systemMessage`: the text Claude Code shows the
+/// user, while `context` goes to the model alone.
+pub fn emit_with_message(event: &str, context: &str, message: Option<&str>) -> String {
+    let mut out = serde_json::json!({
         "hookSpecificOutput": { "hookEventName": event, "additionalContext": context }
-    })
-    .to_string()
+    });
+    if let Some(message) = message {
+        out["systemMessage"] = serde_json::Value::from(message);
+    }
+    out.to_string()
 }
 
 /// Wall-clock milliseconds since the Unix epoch; 0 before it.
@@ -269,6 +279,21 @@ pub fn on_trigger(
     now_ms: i64,
     spawn: &dyn Fn(&str, u32) -> Option<u32>,
 ) -> Option<String> {
+    on_trigger_full(input, me, roots, state, store, now_ms, spawn).map(|(text, _)| text)
+}
+
+/// `on_trigger`, and with its text the text for the user: `Message from <name>: <title>` and the
+/// body, for each addressed notice it delivered (see `user_texts_direct`), `None` when it
+/// delivered none. The text goes to the model alone; Claude Code shows the user text on the screen.
+pub fn on_trigger_full(
+    input: &HookInput,
+    me: (&str, u32),
+    roots: &Roots,
+    state: &Path,
+    store: &Store,
+    now_ms: i64,
+    spawn: &dyn Fn(&str, u32) -> Option<u32>,
+) -> Option<(String, Option<String>)> {
     if input.agent_id.is_some() {
         return None;
     }
@@ -284,7 +309,7 @@ pub fn on_trigger(
     if !st.session_id.is_empty() && st.session_id != input.session_id {
         ids.push(st.session_id.as_str());
     }
-    let direct = take_direct(&ids, me, roots, state, store);
+    let (direct, line) = take_with_line(&ids, me, roots, state, store);
 
     // Step 1, read side: the notices of the relevant verdicts to deliver. A failed read
     // marks nothing, so those verdicts wait for the next trigger.
@@ -322,7 +347,7 @@ pub fn on_trigger(
         && !worker_live
         && (!st.pending.is_empty() || !new_seqs.is_empty() || scan_wanted);
     if !(identity_changed || has_undelivered(&st) || due || may_spawn) {
-        return direct;
+        return direct.map(|text| (text, line));
     }
 
     let mut items = vec![];
@@ -357,7 +382,7 @@ pub fn on_trigger(
     if let Err(e) = written {
         // Nothing was marked delivered and the cursor stays: the next trigger retries.
         diag::note(&format!("trigger: endpoint state: {e}"));
-        return direct;
+        return direct.map(|text| (text, line));
     }
     // The cursor moves only after its notices are safely in `pending`.
     if let Some(p) = &page {
@@ -377,7 +402,7 @@ pub fn on_trigger(
         ));
     }
     log_delivered(state, me, now_ms, &items, gap.is_some());
-    (!parts.is_empty()).then(|| parts.join("\n\n"))
+    (!parts.is_empty()).then(|| (parts.join("\n\n"), line))
 }
 /// One `delivered` line in the event log per item this trigger shows: a nudge (`nudge`, or
 /// `unfiltered` for a fail-open one) and the gap line. Nothing when nothing is shown.

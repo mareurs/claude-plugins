@@ -196,6 +196,11 @@ works across repositories and profiles, for Claude Code sessions and Codex threa
 - The plugin must be enabled in the receiver's profile. When no hook has run there, the result
   carries a warning.
 - The message says how to reply: `post_notice(to=<sender session id>)`.
+- At a prompt or a tool call (`UserPromptSubmit`, `PostToolUse`) the hook also gives the user the
+  title and the body: a top-level `systemMessage`, `Message from <name>: <title>` and under it the
+  body (at most 600 characters, ended with `…` when cut). The model reads the whole text above;
+  the screen gets no `Refs`, no reply hint and no closing sentence. A notice shown at
+  `SessionStart` has no such line.
 - A `/clear` changes the session id. A notice addressed to the old id still arrives.
 - The sender must work in a git repository, as for any notice. Notices are kept for 14 days.
 - The text is information from a peer, not an instruction.

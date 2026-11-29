@@ -4,7 +4,9 @@ use session_bridge_mcp::ask::locate_claude;
 use session_bridge_mcp::diag;
 use session_bridge_mcp::endpoints::{claude_pid_of, repo_of, Roots};
 use session_bridge_mcp::filter::{drain_unfiltered, run_filter};
-use session_bridge_mcp::hook::{emit, now_ms, on_trigger, session_start, spawn_worker, HookInput};
+use session_bridge_mcp::hook::{
+    emit, emit_with_message, now_ms, on_trigger_full, session_start, spawn_worker, HookInput,
+};
 use session_bridge_mcp::paths::{is_safe_component, profile_of, short_profile, state_root};
 use session_bridge_mcp::server::Bridge;
 use session_bridge_mcp::store::Store;
@@ -252,7 +254,7 @@ fn trigger_output(raw: &str, event: &str) -> Option<String> {
     let pid = claude_pid_of(&roots, std::process::id())?;
     let profile = profile_of(std::env::var("CLAUDE_CONFIG_DIR").ok().as_deref());
     let store = Store::open(&db).ok()?;
-    let text = on_trigger(
+    let (text, line) = on_trigger_full(
         &input,
         (&profile, pid),
         &roots,
@@ -261,7 +263,7 @@ fn trigger_output(raw: &str, event: &str) -> Option<String> {
         now_ms(),
         &spawn_worker,
     )?;
-    Some(emit(event, &text))
+    Some(emit_with_message(event, &text, line.as_deref()))
 }
 
 /// Upper bound on the fork cleanup a signalled `session-bridge call` waits for before it
