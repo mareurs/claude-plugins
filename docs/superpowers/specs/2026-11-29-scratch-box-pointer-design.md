@@ -1,0 +1,116 @@
+---
+kind: spec
+status: draft
+title: 'Scratch box pointer: teach main sessions and subagents to use codescout box scratch'
+tags:
+- scratch
+- session-start
+- subagent-start
+- codescout-companion
+---
+
+# Scratch box pointer
+
+## Intent
+
+codescout gives each agent session a scratch box outside git: `codescout box scratch add|list|show|close|promote|end` (codescout branch `feat/scratch-box-20261129`, plan `docs/superpowers/plans/2026-11-29-scratch-box.md` in the codescout repo). The session-log trackers that it replaces went stale because sessions wrote them and nobody read them. A box that no agent knows about fails the same way.
+
+Today an agent learns of the box from one line of `codescout box help` (`ROOT_HELP`, `src/cli/boxes/core.rs` in the codescout branch). The core card does not name it, by design (test `the_root_help_names_the_scratch_verbs_and_the_card_does_not_grow`). A pointer inside tool output changed behaviour in 0 of 6 runs; the same pointer in `CLAUDE.md` or `.codescout/system-prompt.md` did in 6 of 6 (memory `where-agents-listen`). The codescout plan leaves this part to claude-plugins: "Teaching agents to use the box (system prompt, SubagentStart text in claude-plugins): after this ships, measured."
+
+## Goals
+
+- **Stage B (this design):** the main session writes the box; a subagent reads its parent's box.
+- The main session learns, before its first step, what goes in the box and how it differs from the harness scratchpad directory.
+- After a resume or a compaction, the main session learns that its box holds open entries.
+- A subagent learns that its parent's box holds open entries, only when it does.
+- A measurement says whether the hook channel works, against a control that is known to work.
+
+## Non-goals
+
+- **Stage C** (a subagent adds, closes or edits entries after what it finds). It is the operator's target; it is a later change of one line of text (§ The road to C).
+- A hook at session end that runs `codescout box scratch end`.
+- Listing other sessions' scratch boxes: the root view of `codescout box` owns that report.
+- Any change in codescout.
+
+## Anti-goals
+
+- A payload whose size depends on what a user wrote: no entry title, body or key in any hook text.
+- A pointer that names `codescout box scratch` when the installed binary has no such verb.
+- A second channel for the same pointer. If the measured channel fails, the pointer moves; it is not copied.
+
+## Constraints
+
+- `CLAUDE.md` § IRON LAW — build for the agent; agent-facing text states the current situation only.
+- SubagentStart payload: about 3.4 KB today; `tests/test-subagent-guidance.sh` caps it at 5000 B.
+- Both `hooks/hooks.json` (Claude Code) and `hooks/codex-hooks.json` (Codex) run `session-start.mjs` and `subagent-guidance.mjs`.
+- Hooks always exit 0 and fail silent.
+- A hook edit is live from the working tree at once (`CLAUDE.md` § Plugin Install Path), so the gate below, not the merge order, keeps the text away from a binary without the verb.
+- A subagent shares its parent's session id, so it reads and writes its parent's box with no flag (codescout spec test 7).
+
+## Approaches
+
+The subagent line has one channel: SubagentStart is the only text a subagent gets before its first call (memory `agent-dispatch-hooks`). The choice was for the main session's line.
+
+1. **A line in the companion's SessionStart hook.** One owner for both pointers, every repository, and the only channel that can say "your box has open entries" at a resume or a compaction. Not measured. **Picked** (operator, 2026-11-29), with the measurement below deciding.
+2. **A line in codescout `server_instructions`** (`src/prompts/source.md`, cap 1900 characters). Reaches the main agent of any harness, but moves the work into codescout and spends a tight cap; one earlier test of the channel gave 0 of 6 on another scenario.
+3. **A line in each repository's `CLAUDE.md` or `.codescout/system-prompt.md`.** The only measured channel (6 of 6), but one copy per repository: the drift that the scratch box exists to stop.
+
+Who writes and who reads: the operator picked B (the main session writes, a subagent reads) to start, with C as the target.
+
+## Design
+
+### Gate and count (both hooks)
+
+One call per hook: `codescout box --project <root> scratch --session <session id> list --json`, through `codescoutJson` in `hooks/lib.mjs` with the 3000 ms timeout that `hasBugsBox` uses. The session id is the hook input's `session_id`.
+
+- The call answers with JSON and `shown: true` → the binary knows the verb; the open count is `entries.length` (a list shows live entries; `open` is the only live status of a scratch box).
+- Anything else (no binary, a timeout, `NOT DONE`, a binary without the verb) → no scratch text at all.
+
+### SessionStart (main session)
+
+When the gate passes, on every `source`:
+
+> Scratch box: a note this session needs later and git must not hold (a todo, a question, a ruling) goes in `codescout box scratch add --kind todo|question|ruling|note --title T`. The next session sees the open ones in `codescout box` for 14 days; `codescout box scratch promote <entry> --to <box>/<collection>` moves one that lasts. The harness scratchpad directory is for files.
+
+When `source` is `resume` or `compact` and the count is above 0, one more line:
+
+> This session's scratch box has N open entries: `codescout box scratch list`.
+
+### SubagentStart (subagent)
+
+When the gate passes and the count is above 0, one line after the STEP 4 tracking-work line:
+
+> The parent session's scratch box has N open entries (its todos, questions and rulings): `codescout box scratch list` shows them. Read it before you ask the parent what it may have settled.
+
+With a count of 0, nothing: most subagents pay no bytes.
+
+### The road to C
+
+C changes the last sentence of the subagent line to name `add`, `close` and `edit` and when to use them. The binary already accepts writes by a subagent into its parent's box (codescout plan, Review Focus 4). C needs its own measurement: whether subagent writes are read later, or are noise.
+
+## Measurement
+
+Headless `claude -p`, as in memory `where-agents-listen` (harness `tests/acceptance/scribe-fork/` in branch `scribe-hook`, unmerged). Six runs per arm.
+
+- **Arms:** no pointer; the hook (this design); the control, the SessionStart text as a line in the run repository's `CLAUDE.md` with no hook text.
+- **Main scenario:** a task that meets a question it cannot settle and a todo for later. Pass: the agent writes at least one scratch entry and none of it reaches git.
+- **Subagent scenario:** the parent's box is seeded with a ruling that the subagent's task meets. Pass: the subagent runs `codescout box scratch list` and follows the ruling.
+- **Reading the result:** if the control fails too, the scenario is wrong, not the channel. If the hook arm is at least 2 runs below the control, the pointer moves to channel 3 or 2 (a new decision), and the hook text goes.
+
+## Left to the builder
+
+- The tests in `tests/test-session-start.sh` and `tests/test-subagent-guidance.sh`: gate off (no binary, a binary without the verb, a timeout) gives no scratch text; count 0 gives no subagent line; count N gives the line with N; the payload stays under 5000 B.
+- Whether the Codex hook input's `session_id` is the id that `Session::from_env` gives the agent's own calls (a Codex child maps to its root). If it is not, the Codex count must use the root id; test it with a Codex payload.
+- Whether one subprocess can answer both `hasBugsBox` and the scratch count in SubagentStart.
+
+## Decision record
+
+**Decision:** the companion's SessionStart and SubagentStart hooks carry the scratch box pointer; the subagent line appears only when the parent's box has open entries, and the text appears only when the binary has the verb.
+**Context:** the box ships in codescout without teaching; tool-output pointers measured at 0 of 6; subagents get no `server_instructions`; the payload must not depend on user files.
+**Alternatives considered:** codescout `server_instructions` (moves work into codescout, tight cap, weak earlier result); per-repository `CLAUDE.md` (measured, but one copy per repository drifts); an unconditional subagent line (every subagent pays for an empty box).
+**Consequences:**
+  - now easier: one owner for both pointers; the resume and compaction reminder; stage C is a text change.
+  - now harder: one more subprocess per SubagentStart (up to 3000 ms on a hung binary); the hook channel is unmeasured until the runs exist.
+**Change scenarios absorbed:** the verb list of `codescout box scratch` changes (one hook text changes); the operator moves to C (one sentence changes); the measurement fails (the text moves to one other channel).
+**Revisit-when:** the hook arm measures at least 2 of 6 below the control; Claude Code delivers `server_instructions` to subagents (`claude-code#29655`); the SubagentStart payload nears its 5000 B cap.
+**Confidence:** medium. It rests on a measurement that does not exist yet.
