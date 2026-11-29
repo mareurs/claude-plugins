@@ -16,8 +16,10 @@ mkdir -p "$R/docs/trackers/archive" "$R/docs/issues" "$R/docs/superpowers/specs"
 printf '#!/bin/sh\nexit 1\n' > "$STUB/codescout"; chmod +x "$STUB/codescout"
 export PATH="$STUB:$PATH"
 
-SK="$P/plugins/cache/m/p/1.0/skills"
-mkdir -p "$SK/s/references" "$SK/t"
+SK="$P/plugins/cache/m/p/1.0/skills"; SKOLD="$P/plugins/cache/m/p/0.9/skills"
+mkdir -p "$SK/s/references" "$SK/t" "$SKOLD/u"
+# Only version 1.0 is installed; 0.9 is a stale cache entry.
+printf '{"version":2,"plugins":{"p@m":[{"scope":"user","installPath":"%s"}]}}\n' "$P/plugins/cache/m/p/1.0" > "$P/plugins/installed_plugins.json"
 
 ledger() { printf -- '---\nstatus: %s\n---\n# T\n\n## X-1 — a\n\ntext\n\n## X-2 — b\n\ntext\n' "$1"; }
 ledger active > "$R/docs/trackers/old-ledger.md"
@@ -29,6 +31,12 @@ printf '# Owned\n\ntext\n' > "$R/docs/trackers/owned.md"
 printf '# Skill read\n\ntext\n' > "$R/docs/trackers/skill-read.md"
 printf '# Log\n\ntext\n' > "$R/docs/trackers/foo-session-log.md"
 printf '# Young\n\ntext\n' > "$R/docs/trackers/young.md"
+printf -- '---\nstatus: template\n---\n# Template\n' > "$R/docs/trackers/_TEMPLATE.md"
+for n in migrating uninst ab dot nonascii-target g1 locked; do printf '# %s\n\ntext\n' "$n" > "$R/docs/trackers/$n.md"; done
+printf '# glob\n' > "$R/docs/trackers/g[1].md"   # never committed
+printf 'cab.md\nab.md-old\nx-ab.md\ndata.md\n' > "$R/src/tok.ts"
+printf 'see dot.md.\n' > "$R/src/dot.ts"
+printf 'nonascii-target.md\n' > "$R/docs/trackers/archive/ä.md"
 printf '# Old archived\n' > "$R/docs/trackers/archive/x.md"
 printf 'See docs/trackers/cited-from-archive.md\n' >> "$R/docs/trackers/archive/x.md"
 printf '# Index\n\ndocs/trackers/cited-from-archive.md\n' > "$R/docs/trackers/INDEX.md"
@@ -42,7 +50,8 @@ printf -- '---\nstatus: "Closed"\n---\n# q\n' > "$R/docs/issues/q.md"
 
 printf 'owned.md is migrated here\n' > "$SK/s/references/migration.md"
 printf -- '---\nname: s\ndescription: Use when owned.md exists\n---\n# S\n' > "$SK/s/SKILL.md"
-printf -- '---\nname: t\ndescription: Use for t\n---\n# T\n\nRead skill-read.md first.\n' > "$SK/t/SKILL.md"
+printf -- '---\nname: t\ndescription: Use for t\n---\n# T\n\nRead skill-read.md first.\nIf docs/trackers/migrating.md exists, read references/migration.md\nsee data.md\n' > "$SK/t/SKILL.md"
+printf -- '---\nname: u\ndescription: Use for u\n---\n# U\n\nRead uninst.md first.\n' > "$SKOLD/u/SKILL.md"
 
 cd "$R" && git init -q . && git config user.email t@t && git config user.name t
 commit_at() { # days_ago, paths...
@@ -54,9 +63,14 @@ commit_at() { # days_ago, paths...
 commit_at 100 docs/trackers/old-ledger.md docs/trackers/no-status.md docs/trackers/read-by-code.md \
   docs/trackers/cited-from-archive.md docs/trackers/owned.md docs/trackers/skill-read.md \
   docs/trackers/archive/x.md docs/trackers/INDEX.md docs/superpowers/specs/s.md src/app.ts \
-  docs/issues/a.md docs/issues/b.md docs/issues/c.md docs/issues/t.md docs/issues/q.md
+  docs/issues/a.md docs/issues/b.md docs/issues/c.md docs/issues/t.md docs/issues/q.md \
+  docs/trackers/_TEMPLATE.md docs/trackers/migrating.md docs/trackers/uninst.md docs/trackers/ab.md \
+  docs/trackers/dot.md docs/trackers/nonascii-target.md docs/trackers/g1.md docs/trackers/locked.md \
+  src/tok.ts src/dot.ts docs/trackers/archive/ä.md
 commit_at 30 docs/trackers/foo-session-log.md docs/trackers/young.md
 cd "$TMP"
+IS_ROOT=0; [ "$(id -u)" = 0 ] && IS_ROOT=1
+[ "$IS_ROOT" = 0 ] && chmod 000 "$R/docs/trackers/locked.md"
 
 JSON="$(python3 "$X" "$R" --profile-dir "$P" --json 2>&1)"; RC=$?
 [ "$RC" = 0 ] && pass "exit 0 on a readable repo" || fail "exit code" "$RC $JSON"
@@ -101,6 +115,25 @@ check $T/skill-read.md archive null
 check $T/foo-session-log.md shape '"session-log"'
 check $T/foo-session-log.md archive '"idle-no-reader"'
 check $T/young.md archive null
+check $T/_TEMPLATE.md status '"template"'
+check $T/_TEMPLATE.md days_idle 100
+check $T/_TEMPLATE.md readers '[]'
+check $T/_TEMPLATE.md archive null
+check $T/migrating.md readers '[]'
+check $T/migrating.md archive '"idle-no-reader"'
+check $T/uninst.md readers '[]'
+check $T/uninst.md archive '"idle-no-reader"'
+check $T/ab.md readers '[]'
+check $T/ab.md archive '"idle-no-reader"'
+check $T/dot.md readers '["src/dot.ts"]'
+check $T/nonascii-target.md readers '[]'
+check $T/nonascii-target.md archive '"idle-no-reader"'
+check "$T/g[1].md" last_touch '"untracked"'
+check $T/g1.md last_touch "\"$(date -u -d '100 days ago' +%Y-%m-%d)\""
+if [ "$IS_ROOT" = 0 ]; then
+  check $T/locked.md path MISSING
+  pass "an unreadable source is skipped and the run still exits 0"
+fi
 check docs/issues/a.md shape '"bug-file"'
 check docs/issues/a.md records null
 check docs/issues/a.md statuses '{"fixed": 1}'
@@ -119,6 +152,41 @@ HDR="$(printf 'path\tshape\trecords\tstatuses\tstatus\tlast_touch\tdays_idle\tre
 echo "$TSV" | grep -q "^$T/read-by-code.md	" && pass "TSV has a row" || fail "TSV row" "$TSV"
 
 python3 "$X" >/dev/null 2>&1; [ "$?" = 2 ] && pass "no argument exits 2" || fail "no argument" "not 2"
+
+# Fallback: with no usable install record the whole plugin cache is scanned.
+OLDSKILL='["skill:plugins/cache/m/p/0.9/skills/u/SKILL.md"]'
+P2="$TMP/p2"; cp -r "$P" "$P2"; rm "$P2/plugins/installed_plugins.json"
+JSON="$(python3 "$X" "$R" --profile-dir "$P2" --json 2>&1)"
+check $T/uninst.md readers "$OLDSKILL"
+check $T/uninst.md archive null
+check $T/skill-read.md readers '["skill:plugins/cache/m/p/1.0/skills/t/SKILL.md"]'
+check $T/migrating.md readers '[]'
+P3="$TMP/p3"; cp -r "$P2" "$P3"; echo '{bad' > "$P3/plugins/installed_plugins.json"
+JSON="$(python3 "$X" "$R" --profile-dir "$P3" --json 2>&1)"
+check $T/uninst.md readers "$OLDSKILL"
+
+# A relative installPath is read against the profile dir.
+P4="$TMP/p4"; cp -r "$P2" "$P4"
+printf '{"version":2,"plugins":{"p@m":[{"installPath":"plugins/cache/m/p/1.0"}]}}\n' > "$P4/plugins/installed_plugins.json"
+JSON="$(python3 "$X" "$R" --profile-dir "$P4" --json 2>&1)"
+check $T/skill-read.md readers '["skill:plugins/cache/m/p/1.0/skills/t/SKILL.md"]'
+check $T/uninst.md readers '[]'
+
+# A skill file that cannot be read gives no archive verdict.
+if [ "$IS_ROOT" = 0 ]; then
+  chmod 000 "$P4/plugins/cache/m/p/1.0/skills/t/SKILL.md"
+  JSON="$(python3 "$X" "$R" --profile-dir "$P4" --json 2>&1)"
+  check $T/old-ledger.md archive null
+  check $T/old-ledger.md records 2
+fi
+
+# A failed repo search gives no archive verdict; readers stay what succeeded (skills).
+GITFAIL="$TMP/gitfail"; mkdir -p "$GITFAIL"; REALGIT="$(command -v git)"
+printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = grep ] && exit 2; done\nexec %s "$@"\n' "$REALGIT" > "$GITFAIL/git"; chmod +x "$GITFAIL/git"
+JSON="$(PATH="$GITFAIL:$PATH" python3 "$X" "$R" --profile-dir "$P" --json 2>&1)"
+check $T/old-ledger.md archive null
+check $T/skill-read.md readers '["skill:plugins/cache/m/p/1.0/skills/t/SKILL.md"]'
+check docs/issues/a.md archive '"terminal-status"'
 
 # A codescout that answers: records and statuses come from its JSON.
 cat > "$STUB/codescout" <<'SH'

@@ -91,8 +91,16 @@ def run(cmd, cwd=None):
         return None
 
 
+GIT = ["git", "--literal-pathspecs", "-c", "core.quotePath=false"]
+
+
+def token_re(base):
+    """The basename as a whole token: not glued to a longer name on either side."""
+    return re.compile(r"(?<![\w.-])" + re.escape(base) + r"(?![\w-])")
+
+
 def last_touch(repo, rel):
-    r = run(["git", "-C", repo, "log", "-1", "--format=%cs", "--", rel])
+    r = run(GIT + ["-C", repo, "log", "-1", "--format=%cs", "--", rel])
     date = r.stdout.strip() if r and r.returncode == 0 else ""
     return date if re.fullmatch(r"\d{4}-\d{2}-\d{2}", date) else "untracked"
 
@@ -121,40 +129,80 @@ def codescout_records(repo, rel):
 
 
 def repo_readers(repo, rel):
+    """(sorted reader paths, ok). ok is False when the search itself failed."""
     base = posixpath.basename(rel)
-    r = run(["git", "-C", repo, "grep", "-l", "-I", "-F", "--", base])
+    r = run(GIT + ["-C", repo, "grep", "-n", "-I", "-F", "-z", "-e", base])
     if not r or r.returncode not in (0, 1):
-        return []
+        return [], False
     own_dir = posixpath.dirname(rel)
-    out = []
-    for hit in r.stdout.split("\n"):
-        hit = hit.strip()
-        if (not hit or hit == rel or posixpath.dirname(hit) == own_dir
-                or hit.startswith(EXCLUDED_READER_PREFIXES)):
+    tok = token_re(base)
+    out = set()
+    for rec in r.stdout.split("\n"):
+        parts = rec.split("\0", 2)
+        if len(parts) < 3:
             continue
-        out.append(hit)
-    return sorted(out)
+        hit, text = parts[0], parts[2]
+        if (hit == rel or posixpath.dirname(hit) == own_dir
+                or hit.startswith(EXCLUDED_READER_PREFIXES) or not tok.search(text)):
+            continue
+        out.add(hit)
+    return sorted(out), True
+
+
+def installed_skill_roots(profile_dir):
+    """Skill folders of the installed plugin versions, or None when the record is unusable."""
+    try:
+        with open(os.path.join(profile_dir, "plugins", "installed_plugins.json"),
+                  encoding="utf-8", errors="replace") as f:
+            plugins = json.load(f)["plugins"]
+        roots = []
+        for records in plugins.values():
+            for rec in records if isinstance(records, list) else [records]:
+                path = rec["installPath"]
+                roots.append(os.path.join(profile_dir, path, "skills"))
+        return roots
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
 
 
 def load_skill_files(profile_dir):
-    """[(path relative to DIR, lines without the frontmatter description)] for profile skills."""
-    out = []
-    root = os.path.join(profile_dir, "plugins", "cache")
-    for dirpath, _dirs, files in os.walk(root):
-        for name in files:
-            full = os.path.join(dirpath, name)
-            posix = full.replace(os.sep, "/")
-            if not name.endswith(".md") or "/skills/" not in posix:
-                continue
-            if name == "migration.md" and os.path.basename(dirpath) == "references":
-                continue
-            try:
-                with open(full, encoding="utf-8", errors="replace") as f:
-                    lines = f.read().split("\n")
-            except OSError:
-                continue
-            out.append((os.path.relpath(full, profile_dir).replace(os.sep, "/"), strip_description(lines)))
-    return out
+    """([(path relative to DIR, lines)], ok) for the skills of the profile.
+
+    Scans the installed plugin versions; falls back to the whole plugin cache when the
+    install record is missing or unparsable. ok is False when a file could not be read.
+    """
+    out, ok = [], True
+    roots = installed_skill_roots(profile_dir)
+    if roots is None:
+        roots = [os.path.join(profile_dir, "plugins", "cache")]
+        need_skills_dir = True
+    else:
+        need_skills_dir = False
+
+    def fail(_err):
+        nonlocal ok
+        ok = False
+
+    for root in roots:
+        if not os.path.isdir(root):
+            continue
+        for dirpath, _dirs, files in os.walk(root, onerror=fail):
+            for name in files:
+                full = os.path.join(dirpath, name)
+                posix = full.replace(os.sep, "/")
+                if not name.endswith(".md") or (need_skills_dir and "/skills/" not in posix):
+                    continue
+                if name == "migration.md" and os.path.basename(dirpath) == "references":
+                    continue
+                try:
+                    with open(full, encoding="utf-8", errors="replace") as f:
+                        lines = f.read().split("\n")
+                except OSError:
+                    ok = False
+                    continue
+                out.append((os.path.relpath(full, profile_dir).replace(os.sep, "/"),
+                            strip_description(lines)))
+    return out, ok
 
 
 def strip_description(lines):
@@ -178,19 +226,24 @@ def strip_description(lines):
 
 
 def skill_readers(skill_files, rel):
-    base = posixpath.basename(rel)
-    return sorted("skill:" + p for p, lines in skill_files if any(base in ln for ln in lines))
+    """Skill files that name the basename on a line that is not a migration pointer."""
+    tok = token_re(posixpath.basename(rel))
+    return sorted("skill:" + p for p, lines in skill_files
+                  if any(tok.search(ln) and "references/migration.md" not in ln for ln in lines))
 
 
 def survey(repo, profile_dir, stale_days, log_days):
-    skill_files = load_skill_files(profile_dir)
+    skill_files, skills_ok = load_skill_files(profile_dir)
     rows = []
     for d in SOURCE_DIRS:
         for p in sorted(Path(repo, d).glob("*.md")):
             if not p.is_file():
                 continue
             rel = f"{d}/{p.name}"
-            text = p.read_text(encoding="utf-8", errors="replace")
+            try:
+                text = p.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
             status = frontmatter_status(text)
             headings = count_entries(text)
             if d == "docs/issues":
@@ -210,13 +263,14 @@ def survey(repo, profile_dir, stale_days, log_days):
                 records, statuses = got if got else (headings, {})
             touched = last_touch(repo, rel)
             idle = days_idle(touched)
-            readers = repo_readers(repo, rel) + skill_readers(skill_files, rel)
+            repo_hits, repo_ok = repo_readers(repo, rel)
+            readers = repo_hits + skill_readers(skill_files, rel)
             stok = first_token(status)
             archive = None
             if shape == "bug-file":
                 if stok in TERMINAL:
                     archive = "terminal-status"
-            elif (not readers and touched != "untracked" and stok != "template"
+            elif (repo_ok and skills_ok and not readers and touched != "untracked" and stok != "template"
                   and idle >= (log_days if shape == "session-log" else stale_days)):
                 archive = "idle-no-reader"
             rows.append({"path": rel, "shape": shape, "records": records, "statuses": statuses,
