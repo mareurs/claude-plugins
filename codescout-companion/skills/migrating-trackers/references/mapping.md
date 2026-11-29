@@ -55,7 +55,7 @@ Pre-class `mentions.code` before you ask: a file under `tests/` or `fixtures/` g
 
 ## A bug folder
 
-A plan row whose source is a bug folder moves in one loop with the `files` kind: `codescout trackers inventory docs/issues --kind files --json --project <repo>`. Each `*.md` directly in the folder is one source with one record (`archive/` stays); a file with `status: template` is one too, so Pick refuses such a folder.
+A plan row whose source is a bug folder moves in one loop with the `files` kind: `codescout trackers inventory docs/issues --kind files --json --project <repo>`. Each `*.md` directly in the folder is one source with one record (`archive/` stays); a file with `status: template` is one too, so Pick refuses such a folder until the operator takes the template out: on their word, `git rm` it and commit it by name; the bugs box readme serves as the template after the move.
 
 The mapping names the folder without a trailing slash, and the target is the existing bugs collection:
 
@@ -81,7 +81,7 @@ closed = "2026-05-23"
 ```
 <!-- bug-folder-mapping:end -->
 
-The frontmatter of every file is dropped; its values are in `dropped_frontmatter`:
+The frontmatter of every file is dropped; its values are in `dropped_frontmatter` (see the caveat above: a binary that reports `[]` gives no status, and a terminal file lands as `open`):
 
 ```text
 jq '.sources[] | {path, fm: [.dropped_frontmatter[] | select(.key == "status" or .key == "opened" or .key == "closed")]}' @cmd_xxxx

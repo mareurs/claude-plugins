@@ -198,6 +198,14 @@ if echo "$l_pick1" | grep -qF 'A bug folder row (source a folder, shape `bug-fil
    && echo "$l_pick1" | grep -qF '§ A bug folder' && echo "$l_pick1" | grep -qF 'holds a file with `status: template`, refuse the row before `inventory`'; then
   pass "Pick: a bug folder row is one loop by mapping.md, refused while it holds a template"
 else fail "Pick bug folder" "line lacks the one-loop rule, the mapping.md pointer or the template refusal"; fi
+if echo "$l_pick1" | grep -qF 'ask the operator to take the template out of the folder: on their word, `git rm` it and commit it by name' \
+   && echo "$l_pick1" | grep -qF 'then run the row again'; then
+  pass "Pick names the way forward for a template: git rm on the operator's word, commit by name, run again"
+else fail "Pick template way forward" "absent"; fi
+grep -qF 'so Pick refuses such a folder until the operator takes the template out: on their word, `git rm` it and commit it by name' "$MAPPING_MD" \
+  && pass "mapping.md names the template way forward" || fail "mapping.md template way forward" "absent"
+grep -qF 'see the caveat above: a binary that reports `[]` gives no status, and a terminal file lands as `open`' "$MAPPING_MD" \
+  && pass "mapping.md bug folder points at the dropped_frontmatter caveat" || fail "mapping.md caveat pointer" "absent"
 grep -F 'For no row, stop; run `box-layout` only when the plan predates the source.' "$SKILL" | grep -qF 'The plan row wins' \
   && pass "excuse table: no row stops" || fail "excuse table no row" "absent"
 grep -qF '`--kind files` for a bug folder' "$SKILL" && pass "Step 2 names --kind files for a bug folder" || fail "Step 2 --kind files" "absent"
@@ -481,6 +489,11 @@ else
   AT=$("$P3BIN" trackers apply "$BM" --project "$B" --no-old-catalog --json 2>/dev/null); trc=$?
   [ "$trc" -ne 0 ] && echo "$AT" | grep -qF '_template' \
     && pass "control: a template file in the folder is taken as a record (apply refuses its key)" || fail "template control" "exit $trc: $(echo "$AT" | head -c 300)"
+  # The way forward Pick names: the template leaves the folder by a commit, then the row runs again.
+  (cd "$B" && git checkout -q -- . && git clean -qfd docs/boxes && git rm -q docs/issues/_TEMPLATE.md && git commit -qm rm-tpl -- docs/issues/_TEMPLATE.md) >/dev/null 2>&1
+  AR=$("$P3BIN" trackers apply "$BM" --project "$B" --no-old-catalog --json 2>/dev/null); rrc=$?
+  [ "$rrc" -eq 0 ] && "$P3BIN" trackers check "$BM" --project "$B" --json >/dev/null 2>&1 \
+    && pass "after git rm of the template and a commit, the row applies and checks clean" || fail "template removed, rerun" "exit $rrc: $(echo "$AR" | head -c 300)"
   rm -rf "$P4"
 fi
 
