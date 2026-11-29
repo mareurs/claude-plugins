@@ -1,7 +1,7 @@
 ---
 id: cc97050feea829a8
 kind: tracker
-status: active
+status: archived
 title: Session bridge Codex session log
 tags:
 - session-bridge
@@ -14,6 +14,9 @@ entry_prefix:
 snapshot_anchor: '| ID | Date | Severity | Category | Status | Title |'
 entry_high_water_F: 12
 entry_high_water_W: 1
+archived_on: 2026-11-29
+archived_at: 2026-11-29
+archive_reason: "Finished: 0 open entries, plan done, design approved, idle 9 days."
 ---
 
 # Session bridge Codex session log

@@ -1,10 +1,13 @@
 ---
 kind: tracker
-status: active
+status: archived
 entry_high_water_F: 21
 entry_prefix:
 - F
 - W
+archived_on: 2026-11-29
+archived_at: 2026-11-29
+archive_reason: "Idle 48 days; its one open entry F-4 is promoted to bugs entry 2026-11-29-read-only-agent-types-explore-plan-keep-the-codescout-write."
 ---
 # Session Log — Guard Hardening (pre-tool-guard cross-repo escapes)
 
@@ -38,7 +41,7 @@ entry_prefix:
 | F-1 | 2026-05-21 | med | architectural | fixed-verified | Cross-repo escape lives in md/Bash branches, not is_in_workspace |
 | F-2 | 2026-08-27 | med | stale-memory | fixed-verified | 3 advertised memory surfaces say boolean `block_reads: false` is ignored — both forms work |
 | F-3 | 2026-08-28 | med | release-pipeline | fixed-verified | The `block_reads` opt-out turned the guard suite red (21/55) — suite hardcoded both live repos as dispatch CWDs. Hermetic escape hatch; 58/58 with the opt-out live |
-| F-4 | 2026-09-02 | med | architectural | open | Read-only agent types (Explore/Plan) retain all four codescout write tools; native Edit/Write stripped, MCP writers not. Read-only property rests on model compliance — enforcement untested |
+| F-4 | 2026-09-02 | med | architectural | promoted | Read-only agent types (Explore/Plan) retain all four codescout write tools; native Edit/Write stripped, MCP writers not. Read-only property rests on model compliance — enforcement untested |
 | F-5 | 2026-10-10 | med | architectural | fixed-verified | Paired source repair installed; native accept/decline and ordinary routing verified |
 | F-6 | 2026-10-10 | med | architectural | mitigated | Native context and MCP writer recovery pass; complete code-mode wrapper inventory remains unestablished, so ordinary owned formatting retains UNKNOWN and unchanged bytes |
 | F-7 | 2026-10-10 | med | architectural | fixed-verified | Gate mode documentation exceeded CLAUDE.md's resident byte budget; move detail behind its pointer, retain the unchanged cap |
@@ -390,7 +393,9 @@ The harness's exclusion list for these agent types covers the **native** write t
 
 **Severity:** med — no incident observed, and this is upstream-harness shaped rather than a defect in this plugin. Rated med rather than low because the failure mode is silent (a read-only-labelled agent mutating a foreign repo leaves no signal at dispatch time) and because callers reasonably read "read-only agent" as enforced.
 
-**Status:** open
+**Status:** promoted
+
+**Promoted to:** [[2026-11-29-read-only-agent-types-explore-plan-keep-the-codescout-write]]
 
 **Valid:** conditional — an `Explore`-type dispatch is observed either completing or being refused an `mcp__codescout__*` write
 

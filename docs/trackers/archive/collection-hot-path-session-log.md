@@ -1,5 +1,5 @@
 ---
-status: active
+status: archived
 title: Session Log — collection hot path (hot-view hook, Plan L-E)
 tags:
 - session-log
@@ -9,6 +9,9 @@ entry_high_water_W: 1
 entry_prefix:
 - F
 - W
+archived_on: 2026-11-29
+archived_at: 2026-11-29
+archive_reason: "Work stream finished; F-6 closed fixed-verified (hot-view.test.mjs passes), F-4 promoted to frictions entry 2026-11-29-hot-view-hook-the-contract-does-not-say-whether-to-inject-an. Hygiene entry 2026-11-25-hy-5-two-open-entries-of-collection-hot-path-session-log-are is about these rows and stays open for the operator."
 ---
 # Session Log — collection hot path (hot-view hook, Plan L-E)
 
@@ -103,9 +106,9 @@ entry_prefix:
 | F-1 | 2026-11-15 | med | substrate | fixed-verified | **The installed codescout 0.15.0 has no `hot-view`** — the hook will be dormant until a release |
 | F-2 | 2026-11-15 | high | coupling | fixed-verified | **No collection exists yet, and L-E must write `hot_cap`** — else the hook shows nothing after the migration too |
 | F-3 | 2026-11-15 | med | plan-drift | mitigated | **My discovery glob covered `ledgers/` only** — collections also live in `streams/` and `temp/` |
-| F-4 | 2026-11-15 | low | contract-gap | mitigated | **The contract does not say what to do with a view of 0 hot entries** — inject, drop, or summarise |
+| F-4 | 2026-11-15 | low | contract-gap | promoted | **The contract does not say what to do with a view of 0 hot entries** — inject, drop, or summarise |
 | F-5 | 2026-11-15 | high | plan-drift | fixed-verified | **`CS_BINARY` is the MCP launch command, not the binary** — the hook ran `bash hot-view …`; now uses `resolveCodescoutBinary` |
-| F-6 | 2026-11-15 | med | contract-gap | open | **A "quiet" view can hide a problems line** — fixed in the hook; Plan L-E must check new collections load clean |
+| F-6 | 2026-11-15 | med | contract-gap | fixed-verified | **A "quiet" view can hide a problems line** — fixed in the hook; Plan L-E must check new collections load clean |
 
 ## Wins Index
 
@@ -330,7 +333,8 @@ Codified so the Index column means the same thing across sessions.
 ## F-4 — The hook contract does not say what to do with an exit-0 view that has 0 hot entries
 
 **Valid:** dated 2026-11-15
-**Status:** open
+**Status:** promoted
+**Promoted to:** [[2026-11-29-hot-view-hook-the-contract-does-not-say-whether-to-inject-an]] (frictions box, 2026-11-29)
 
 **Observed:** `codescout hot-view` exits 0 for a collection with no hot entries. It prints a header such as `hot view: l (docs/trackers/ledgers/l): 0 of 0 hot, 0 live. Scope: …` (test `an_empty_collection_prints_zero_hot_and_exits_0` in `src/cli/hot_view.rs`, integration branch). The contract covers only "shown" and "not shown". It does not say whether a hook should inject a view that lists nothing.
 
@@ -369,7 +373,8 @@ Codified so the Index column means the same thing across sessions.
 ## F-6 — A quiet view can carry a problems line, so "quiet" must mean the header alone
 
 **Valid:** dated 2026-11-15
-**Status:** open
+**Status:** fixed-verified
+**Verified 2026-11-29:** `node codescout-companion/hooks/hot-view.test.mjs` exits 0 and prints `PASS: quiet_view_with_problems_is_shown_verbatim` (test at `hot-view.test.mjs:147`, commit 2274d3d1). The "Still open, for Plan L-E" paragraph below is a decision for that plan, not checked here.
 
 **Observed:** F-4 asked what to do with a view of 0 hot entries. My answer (a "quiet" line) was wrong in one case. The real `render_markdown` prints the header, then entry lines, then `(N more hot entries hidden …)`, then `(N live entries cannot be judged …)`. The CLI adds `(N problems found while reading this folder; an entry file with a problem is not listed. Run the doctor for detail.)`. A collection whose entries all fail to parse has `0 of 0 hot` in the header AND a problems line. The first hook version kept only the header, so such a collection read as `quiet (0 hot)`. That is a bare zero, which the spec's Anti-goals and ADR `2026-08-27-negative-results-name-their-scope` forbid.
 

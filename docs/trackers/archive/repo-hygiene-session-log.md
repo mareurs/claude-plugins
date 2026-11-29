@@ -1,7 +1,7 @@
 ---
 id: '62d9ee55d29ea312'
 kind: tracker
-status: draft
+status: archived
 title: Session Log — Repo Hygiene
 tags:
 - session-log
@@ -12,6 +12,9 @@ entry_prefix:
 - W
 entry_high_water_W: 3
 entry_high_water_F: 8
+archived_on: 2026-11-29
+archived_at: 2026-11-29
+archive_reason: "F-2 closed fixed-verified (codescout 2af9e5b76). Open for the operator: F-7 (codescout) - native stdio did not transport issued callback receipts; it belongs in the codescout repository and is not filed here."
 ---
 
 # Session Log — Repo Hygiene
@@ -68,7 +71,7 @@ entry_high_water_F: 8
 
 | ID | Date | Severity | Category | Status | Title |
 |----|------|---------:|----------|--------|-------|
-| F-2 | 2026-08-21 | low | codescout-tool | open | codescout's session-log template's own example Index/Wins-Index row burns the id it displays |
+| F-2 | 2026-08-21 | low | codescout-tool | fixed-verified | codescout's session-log template's own example Index/Wins-Index row burns the id it displays |
 | F-3 | 2026-11-07 | med | hook-output | fixed-verified | Subagent hook exits before stdout drains |
 | F-4 | 2026-11-07 | med | test-coverage | fixed-verified | A passing runtime suite can hide omission of a whole tool family |
 | F-5 | 2026-11-07 | med | test-coverage | fixed-verified | Native provenance gap filtering must pin reason and locator independently |
@@ -269,7 +272,9 @@ The specific commits and doctor-scan count are true as of this session; re-verif
 
 **Severity:** low — no data loss, no broken citation, just an off-by-one-looking numbering gap on every tracker bootstrapped from this template, which could confuse a future reader auditing "why does this ledger skip W-1" without this entry to explain it.
 
-**Status:** open
+**Status:** fixed-verified
+
+**Verified 2026-11-29:** codescout commit 2af9e5b76 (2026-08-21, "session-log.md's own example rows no longer burn F-1/W-1"); `docs/templates/session-log.md:94` and `:100` now ship `F-<n>` / `W-<n>`.
 
 **Valid:** invariant
 
