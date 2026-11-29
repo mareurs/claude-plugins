@@ -33,7 +33,7 @@ Facts about Claude Code versions and `autoUpdate`: memory `plugin-versioning-upd
 
 A plugin needs a bump when a commit since its last `chore: bump <plugin> to <v>` touched a file of its folder other than its version files, and the commit is not `docs`, `test` or `chore`. Major for `type!:` or `BREAKING CHANGE`, minor for `feat`, else patch. Merge commits do not count. Measured on this repository the day it was written: 5 of 11 plugins had pending commits, 6 had none.
 
-## CI sketch (not added to .github/workflows)
+## CI job (`.github/workflows/auto-bump.yml`, added 2026-11-30, never run on GitHub yet)
 
 ```yaml
 name: bump

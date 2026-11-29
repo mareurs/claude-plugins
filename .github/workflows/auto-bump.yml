@@ -1,0 +1,64 @@
+name: auto-bump
+
+# The publish half of a release (docs/superpowers/specs/2026-11-29-auto-bump-and-autoupdate-design.md):
+# on a merge to main, run the default tests, then bump every plugin that has releasable commits
+# since its last bump (scripts/plan-bumps.sh) and push the bump commits. The local half (profiles,
+# caches) stays with scripts/sync-profiles.sh. session-bridge carries a binary and stays manual.
+#
+# Loop guard: a bump commit changes only version files and the README, all in paths-ignore, and a
+# push made with GITHUB_TOKEN starts no workflow. Branch protection on main must let the bot push.
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
+      - '**/.claude-plugin/plugin.json'
+      - '**/.codex-plugin/plugin.json'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-bump
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install PyYAML
+        run: pip install --quiet pyyaml
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install companion runtime dependencies
+        run: npm ci --prefix codescout-companion --ignore-scripts --omit=optional
+
+      - name: Tests (default tier)
+        run: ./tests/run-all.sh
+
+      - name: Plan and apply the bumps
+        env:
+          BUMP_COAUTHOR: ''
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          scripts/plan-bumps.sh
+          scripts/plan-bumps.sh --json \
+            | jq -r '.[] | select(.commits>0 and .plugin!="session-bridge") | "\(.plugin) \(.next|split(" ")[0])"' \
+            | while read -r plugin version; do scripts/bump-version.sh "$plugin" "$version"; done
+          if [ "$(git rev-parse HEAD)" != "${{ github.sha }}" ]; then git push; else echo 'nothing to bump'; fi
