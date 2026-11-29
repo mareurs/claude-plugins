@@ -31,7 +31,7 @@ lifetime = "stream"
 existing = true
 ```
 
-- `[status_map]`: one line per raw word of the inventory. `open` and `proposal filed below` → `open`. A word that says fixed or closed (`fixed-verified…`) → `done`. A word that says promoted → `promoted`, and the entry then needs a `**Promoted to:**` line. A `done` entry whose text states no date needs `[overrides."HY-N"] closed = "YYYY-MM-DD"`: the `created` date, or the date the text names, never the day of the migration (the planner writes that day otherwise).
+- `[status_map]`: one line per raw word of the inventory. `open` and `proposal filed below` → `open`. A word that says fixed or closed (`fixed-verified…`) → `done`. A word that says promoted → `promoted`, and the entry then needs a `**Promoted to:**` line. A `done` entry needs `[overrides."HY-N"] closed = "YYYY-MM-DD"`: the planner derives `closed` from the commit date of the record's last change (the migration day when the log was last committed that day), and a date in the record text is not read. Set the `created` date, or the date the text names, never the day of the migration.
 - `[[sections]]`: one block per section the inventory lists that is not an `HY-N` record: the title, `## Detector trust state`, each `## Sweep <date>` with its `###` parts, and the template. Take every `start` from the inventory.
 - `[code_mentions]`: a comment that cites an `HY-N` is `comment`; a patch or fixture file is `fixture`; code that parses the log is `reader` and blocks the move.
 
@@ -43,7 +43,8 @@ existing = true
 
 ## Known snags
 
-- `trackers check` blocks on the box's own `scripts/` ("the plan writes no entry there"), because step 3 copies the verb into the collection folder. Show the item to the user; the box itself is sound (`codescout box hygiene check`).
+- A binary older than codescout `d17625de5` makes `trackers check` block on the box's own `scripts/` ("the plan writes no entry there"): show the item; the box is sound (`codescout box hygiene check`).
+- `apply` refuses with "has an uncommitted change, and this plan does not write or delete it" while the box's `scripts/` is uncommitted: commit the paths `box new` printed before `apply`.
 - `trackers apply` refuses a sidecar without a mapping entry. Put `sidecar = "retire"` at the top of the mapping.
 - After `cutover export`, restore every changed file outside `docs/` that code reads (it turns `[x](path)` into `[[x]]`), run the suites that name them, and commit the `docs/` files by exact names.
 - A repository with its own commit guards can refuse the export (codescout refuses the Index of `issue-clusters.md` and renamed bug files without `## Class fit`). Restore those files; do not use `--no-verify`.

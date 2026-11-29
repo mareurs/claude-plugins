@@ -266,6 +266,9 @@ for f in codescout-companion/skills/tracker-hygiene/references/migration.md code
   P="$ROOT/$f"
   grep -qF -- 'migrating-trackers` from Step 2' "$P" && pass "$f enters the loop at Step 2" || fail "$f loop entry" "no 'from Step 2' after migrating-trackers"
   S0=$(grep -m1 -E '^0\. ' "$P")
+  L0=$(grep -n -m1 -E '^0\. ' "$P" | cut -d: -f1); L1=$(grep -n -m1 -E '^1\. ' "$P" | cut -d: -f1)
+  { [ -n "$L0" ] && [ -n "$L1" ] && [ "$L0" -lt "$L1" ]; } \
+    && pass "$f step 0 comes before step 1" || fail "$f step order" "step 0 at line '$L0', step 1 at line '$L1'"
   case "$f" in
     codescout-companion/skills/tracker-hygiene/*)
       echo "$S0" | grep -qF 'skips its Step 0.5 for this tracker; go straight to step 1' \
@@ -277,8 +280,15 @@ for f in codescout-companion/skills/tracker-hygiene/references/migration.md code
   esac
 done
 H="$ROOT/codescout-companion/skills/tracker-hygiene/references/migration.md"
-for needle in 'NOT DONE … box migrate' 'never make the collection by another route' 'blocks on the box'"'"'s own `scripts/`' '] closed = "YYYY-MM-DD"' '`**Promoted to:**` line'; do
+for needle in 'NOT DONE … box migrate' 'never make the collection by another route' '] closed = "YYYY-MM-DD"' '`**Promoted to:**` line' 'the planner derives `closed` from the commit date of the record'"'"'s last change' 'has an uncommitted change, and this plan does not write or delete it'; do
   grep -qF -- "$needle" "$H" && pass "hygiene migration part carries: $needle" || fail "hygiene migration part" "absent: $needle"
+done
+# the scripts/ snag is conditional on a binary older than d17625de5 and is no longer stated as always true
+for f in codescout-companion/skills/tracker-hygiene/references/migration.md codescout-companion/skills/reconnaissance/references/migration.md; do
+  grep -qF -- 'A binary older than codescout `d17625de5` makes `trackers check` block on' "$ROOT/$f" \
+    && pass "$f names the binary that needs the scripts/ snag" || fail "$f scripts/ snag" "no 'A binary older than codescout d17625de5' bullet"
+  grep -qE '^- `trackers check` blocks on' "$ROOT/$f" \
+    && fail "$f scripts/ snag" "the unconditional sentence remains" || pass "$f has no unconditional scripts/ sentence"
 done
 
 # ---- Part 2: runtime ----
