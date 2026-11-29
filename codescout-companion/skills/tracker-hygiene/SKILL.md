@@ -57,7 +57,7 @@ index), and emit a finding recommending a conventions bootstrap.
 
 If `codescout box` does not list `hygiene`, make the box now. First run `git diff -- .gitignore`:
 when it holds changes other than the line `/.codescout/derived.db*`, stop and tell the operator.
-Otherwise make sure `.gitignore` holds that line and commit that file by name. Then:
+Otherwise make sure `.gitignore` holds that line and commit it by name when it changed. Then:
 
 ```bash
 codescout box new <skill dir>/hygiene-box hygiene --title "Tracker hygiene sweeps"
@@ -108,7 +108,7 @@ both sides: *"declared X; observed Y"*.
 | **D3** | stale-active | A tracker row with `archive` `idle-no-reader`: no git touch in N days, no live reader | archive whole, under the name rule of `references/d10-distill.md` step 5; joins the archive batch | medium |
 | **D4** | frontmatter-catalog-mismatch | Catalog row disagrees with file frontmatter, or file has no catalog row / no `kind:` | reconcile via `doc(update)`; `librarian(action="reindex")` for orphans (a checkout whose rows are not kept makes none: read `summary.not_run`). No `kind:` line while the catalog row holds the right kind is no finding: a ledger refuses that edit | high |
 | **D5** | canonical-conflict | Two live trackers claim one topic (tag/topic overlap + index cluster), or a child restates its canonical's status | judgment call — merge, link, or bless the fork | low |
-| **D8** | bug-file discipline | An inventory row of a bug file with `archive` `terminal-status` (`fixed`, `closed`, `wontfix` and kin) | joins the archive batch; moves to `docs/issues/archive/` with its status and name unchanged, so only step 5c (citation repair) of `references/d10-distill.md` applies. A bug file with `status: template` is never moved | high |
+| **D8** | bug-file discipline | An inventory row of a bug file with `archive` `terminal-status` (`fixed`, `closed`, `wontfix` and kin) | joins the archive batch; moves to `docs/issues/archive/` with its status and name unchanged, so only step 5c (citation repair) of `references/d10-distill.md` applies. A bug file with `status: template` is never archived | high |
 | **D9** | augmentation-stale | The `doc` tool's `list_stale` action returns the artifact (Phase 2) | refresh **only if mechanical**, else defer to the owner (`references/d9-refresh.md`); never fabricate | medium |
 | **D10** | session-log-decay | A `session-log` row idle 21 days with no reader (`archive` `idle-no-reader`), or one D12 fires on. A commit that only repoints citations or records a sweep is not a touch: add such a log by hand | joins the archive batch, archived whole; distill-then-archive (`references/d10-distill.md`) only for a log the operator picks there | medium; low for a distill |
 | **D11** | promotion-pointer drift | An **active** entry claims a promoted status that does not hold at the target: no `Promoted-to:`, a destination heading absent, or a destination text that no longer carries the claim | **repoint** / **absorbed** / **retire**; never a blanket relink, never a `Status:` downgrade (`references/d11-promotion.md`) | high for "heading absent"; **low by design** otherwise |

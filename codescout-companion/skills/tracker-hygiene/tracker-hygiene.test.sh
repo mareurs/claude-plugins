@@ -54,7 +54,7 @@ Phase 2 relays each box's own check|codescout box <key> check
 Phase 4 names the archive batch|archive batch
 the archive batch is outside trust graduation|outside trust graduation
 a real open entry goes to the bugs box first|codescout box bugs add
-a bug-file template never moves|`status: template` is never moved
+a bug-file template is never archived|`status: template` is never archived
 D13 points at its reference|references/memory-drift.md
 the archive gate's default answer is archive|Per file: **archive** (the default), **reject** (one-line reason), **defer**
 the per-entry answer is real or stale, for an approved file only|For a file approved for archive, each open entry is **real** or **stale**
@@ -120,6 +120,10 @@ else
 fi
 grep -qF 'when it holds changes other than the line `/.codescout/derived.db*`, stop and tell the operator.' "$SKILL" \
   && pass "Phase 1: other .gitignore changes stop the run" || fail "Phase 1: other .gitignore changes stop the run" "missing"
+grep -qF 'holds that line and commit it by name when it changed.' "$SKILL" && ! grep -qF 'commit that file by name' "$SKILL" \
+  && pass "Phase 1 commits .gitignore only when it changed" || fail "Phase 1 commits .gitignore only when it changed" "missing, or the unconditional commit remains"
+grep -qF '`D9: not run (no list_stale)`' "$SCRIPT_DIR/references/tracker-hygiene-log-template.md" \
+  && pass "the sweep template has the D9 not-run slot" || fail "the sweep template has the D9 not-run slot" "missing"
 grep -qF 'run `git diff -- .gitignore` first: when it holds other changes, stop and tell the operator.' "$SCRIPT_DIR/references/migration.md" \
   && pass "migration.md: the ignore step has the same guard" || fail "migration.md: the ignore step has the same guard" "missing"
 

@@ -65,6 +65,8 @@ Manual flow — no automated cross-project aggregation. The skill is the canonic
 | D12 oversized-tracker | 0 | 0 | 0 | 0 |
 | D13 memory-drift | 0 | 0 | 0 | 0 |
 
+**D9:** <its counts in the table, or `D9: not run (no list_stale)` when the binary's `doc` tool lacks that action>
+
 **Archive batch** (D3, D8, D10; decision `archive`, `reject: <reason>`, `defer` or `distill`; open entries filed: the bug keys or files, or `none`):
 
 | path | reason | decision | open entries filed |
