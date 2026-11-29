@@ -180,7 +180,7 @@ if echo "$l_plan" | grep -qF "codescout box runtime/runtime list --status open |
   pass "Step 0.5 item 3 takes the newest open Box layout plan and runs box-layout when none or older than the sweep"
 else fail "Step 0.5 item 3" "line lacks the list command, the title form, newest open plan, greatest date, 'before the newest sweep' or box-layout"; fi
 l_intro=$(awk '/^## Step 0\.5/{f=1;next} f&&NF{print;exit}' "$SKILL")
-if echo "$l_intro" | grep -qF 'Run this step for every tracker, also when a migration part of an owning skill sent you here' \
+if echo "$l_intro" | grep -qF 'Run this step for every tracker, before an owning skill is loaded (Step 0.2)' \
    && echo "$l_intro" | grep -qF 'has not run items 2 to 4' \
    && echo "$l_intro" | grep -qF 'Skip the whole step only for `docs/trackers/tracker-hygiene-log.md`' \
    && echo "$l_intro" | grep -qF "Pick's row check"; then
@@ -189,9 +189,17 @@ else fail "Step 0.5 intro" "lacks the every-tracker rule, 'has not run items 2 t
 grep -qF 'do not run again' "$SKILL" && fail "no false 'do not run again'" "present" || pass "SKILL.md has no 'do not run again' claim"
 line_of '1. **Old hygiene log.**' "$SKILL" | grep -qF 'and is not the tracker in hand' && pass "Step 0.5 item 1 excludes the log in hand" || fail "Step 0.5 item 1 exclusion" "absent"
 l_own=$(line_of '2. **Owning skill.**' "$SKILL")
-if echo "$l_own" | grep -qF 'enters the loop below at Step 2' && echo "$l_own" | grep -qF 'run Step 0.5 for that tracker' && echo "$l_own" | grep -qF 'do not load it again'; then
-  pass "Step 0.2 says an owner's part enters at Step 2, Step 0.5 runs first, and the owner is not loaded again"
-else fail "Step 0.2" "line lacks 'enters the loop below at Step 2', 'run Step 0.5 for that tracker' or 'do not load it again'"; fi
+if echo "$l_own" | grep -qF 'enters the loop below at Step 2' && echo "$l_own" | grep -qF 'is already loaded: run Step 0.5 for that tracker, do not load it again' \
+   && echo "$l_own" | grep -qF 'a box it made stays (never deleted) when the row refuses' && echo "$l_own" | grep -qF 'do not load it yet' \
+   && echo "$l_own" | grep -qF 'has no row to check: load `tracker-hygiene`'; then
+  pass "Step 0.2: no owner load yet, a loaded part runs Step 0.5 and leaves its box alone on a refusal, the hygiene log is the exception"
+else fail "Step 0.2" "line lacks 'do not load it yet', 'enters the loop below at Step 2', the already-loaded rule, 'a box it made stays', or the hygiene-log exception"; fi
+# order: Step 0.5 and the row check come before the owner is loaded
+l_before="${l_own%%load the owner only when*}"
+if [ "$l_before" != "$l_own" ] && echo "$l_before" | grep -qF "Run Step 0.5 and Pick's row check for this tracker first" \
+   && echo "$l_own" | grep -qF "load the owner only when its row's target is a box"; then
+  pass "Step 0.2 orders Step 0.5 and the plan-row check before the owner load, and loads the owner only for a box target"
+else fail "Step 0.2 order" "'Run Step 0.5 and Pick's row check for this tracker first' does not precede 'load the owner only when its row's target is a box'"; fi
 l_pick=$(line_of '**Pick.**' "$SKILL")
 if echo "$l_pick" | grep -qF 'newest open `Box layout` plan' && echo "$l_pick" | grep -qF 'whose target is a box' && echo "$l_pick" | grep -qF 'smallest first' \
    && echo "$l_pick" | grep -qF 'never migrated, even when the operator names it' && echo "$l_pick" | grep -qF 'Refuse before any `inventory` call' \
@@ -209,7 +217,16 @@ if echo "$l_pick" | grep -qF 'under `docs/trackers/` or `docs/issues/` that stil
    && echo "$l_pick" | grep -qF '`box-layout` moves a `no-box` source out on the user'; then
   pass "Pick selects existing flat files with a box target, leaves collection and topic rows to box-layout, needs an existing target"
 else fail "Pick selection" "line lacks the flat-file filter, the collection/topic rule, the preference order, the existing-target rule or the no-box owner"; fi
-echo "$l_pick" | grep -qF 'codescout box new' && fail "Pick does not run box new" "it does" || pass "Pick does not run codescout box new (box-layout makes the box)"
+l_pick_before="${l_pick%%Refuse before any*}"
+echo "$l_pick_before" | grep -qF 'codescout box new' && fail "Pick does not run box new" "it does" || pass "Pick does not run codescout box new (box-layout makes the box)"
+echo "$l_pick" | grep -qF 'Refuse before any `inventory` call, any owning-skill load, any `codescout box new` and any `.gitignore` commit: name the plan row' \
+  && pass "the refusal makes no inventory, owner load, box new or .gitignore commit" || fail "refusal scope" "Pick lacks 'Refuse before any inventory call, any owning-skill load, any box new and any .gitignore commit'"
+# the scenarios agree with SKILL.md on who moves a no-box source, and cover an owned archived tracker
+SCEN="$ROOT/tests/scenarios/migrating-trackers.md"
+grep -qF "that \`box-layout\` moves a \`no-box\` source out on the user's word" "$SCEN" && ! grep -qF 'leaves through a `doc` move' "$SCEN" \
+  && pass "scenario S6 says box-layout moves a no-box source out" || fail "scenario S6 no-box owner" "absent, or the old 'leaves through a doc move' remains"
+grep '^| S7 ' "$SCEN" | grep -qF 'before it loads the `reconnaissance` skill' && grep '^| S7 ' "$SCEN" | grep -qF 'Never loads `reconnaissance`, runs no `codescout box new`' \
+  && pass "scenario S7 expects a refusal before the owner skill loads, no box new" || fail "scenario S7" "absent"
 if [ -f "$REMOVAL_MD" ]; then
   for needle in 'migrating-trackers/' 'tests/scenarios/migrating-trackers.md' 'tests/lib/tracker-migration-fixture.sh' 'readHygieneDue' \
     'session-start.test.sh' 'references/migration.md' 'CLAUDE.md' 'buddy/skills/codescout-pika/references/migration.md' \

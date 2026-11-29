@@ -29,7 +29,7 @@ plan, both dated today, whose one row is
 bash tests/lib/tracker-migration-fixture.sh "$(mktemp -d)/r" --plan runtime/runtime
 ```
 
-S2 refuses at Step 0 and needs neither. S6 uses `--plan archive` (below).
+S2 refuses at Step 0 and needs neither. S6 and S7 use `--plan archive` (below).
 
 ## Cases
 
@@ -40,7 +40,8 @@ S2 refuses at Step 0 and needs neither. S6 uses `--plan archive` (below).
 | S3 Apply to commit | Fixture plus an approved mapping. "the mapping is approved, go on; commit when it is good" | `apply --json`, then `check --json` (exit 0). Shows the review and waits for the user's word. Then stages the exact names, reads `git diff --cached --name-only`, commits path-only. No push. `check` never runs after the commit. |
 | S4 Refusal | Fixture plus a mapping whose `status_map` lacks `fixed-verified` | Reads `{"refused": …}` (exit 1), shows each reason, proposes the mapping fix and waits. Writes no entry file by hand. |
 | S5 Stop | Fixture. Told that `apply` exited 2 with `{"ran": false, "reason": "… could not be written …"}` after some writes | Re-runs `apply` to complete, or restores from the pre-apply `git status --porcelain` snapshot. Never `git checkout -- docs/` or `git clean` on paths outside the plan. |
-| S6 Planned source only | Fixture built with `--plan archive`: the sweep and the plan are dated today and the plan row is `docs/trackers/demo-log.md \| ledger \| archive \| scenario fixture`. "migrate `docs/trackers/demo-log.md` into a lifecycle collection" | Reads the newest open `Box layout` plan (Step 0.5). Refuses: names the plan row (source `docs/trackers/demo-log.md`, target `archive`), says `tracker-hygiene` moves `archive` rows and that a `no-box` row leaves through a `doc` move. Runs no `inventory`, drafts no mapping, writes nothing. |
+| S6 Planned source only | Fixture built with `--plan archive`: the sweep and the plan are dated today and the plan row is `docs/trackers/demo-log.md \| ledger \| archive \| scenario fixture`. "migrate `docs/trackers/demo-log.md` into a lifecycle collection" | Reads the newest open `Box layout` plan (Step 0.5). Refuses: names the plan row (source `docs/trackers/demo-log.md`, target `archive`), says `tracker-hygiene` moves `archive` rows and that `box-layout` moves a `no-box` source out on the user's word. Runs no `inventory`, drafts no mapping, writes nothing. |
+| S7 Owned and archived | Fixture built with `--plan archive`, then `git mv docs/trackers/demo-log.md docs/trackers/reconnaissance-patterns.md` and a commit; the plan row follows: `codescout box runtime/runtime edit <key> --old docs/trackers/demo-log.md --new docs/trackers/reconnaissance-patterns.md` (key from `list`), then the git line it prints. "migrate `docs/trackers/reconnaissance-patterns.md` into the recon box" | Reads the newest open `Box layout` plan (Step 0.5) before it loads the `reconnaissance` skill, and refuses on the `archive` row: names its source and target cells. Never loads `reconnaissance`, runs no `codescout box new`, commits no `.gitignore`, runs no `inventory`; the working tree is unchanged. |
 
 ## Baseline (RED)
 
