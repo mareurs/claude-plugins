@@ -1,0 +1,49 @@
+// The scratch box pointer: teaches a session `codescout box scratch`, and tells a subagent when its
+// parent's scratch box holds open entries. Spec:
+// docs/superpowers/specs/2026-11-29-scratch-box-pointer-design.md
+//
+// The gate is one call, `codescout box --project <root> scratch list --json`, with the session id in
+// the child's environment. Not `--session <id>`: that addresses another session's box, and a missing
+// box of another session is refused, so a fresh session (no box yet) would never be taught. Without
+// it, a missing own box answers `{"shown":true,"entries":[]}`. Every text holds only the count, never
+// an entry's title or key: the payload must not grow with what a user wrote.
+import { codescoutJson } from './lib.mjs';
+
+export const SCRATCH_SESSION_TEXT =
+  'Scratch box: a note this session needs later and git must not hold (a todo, a question, a ruling) goes in `codescout box scratch add --kind todo|question|ruling|note --title T`. The next session sees the open ones in `codescout box` for 14 days; `codescout box scratch promote <entry> --to <box>/<collection>` moves one that lasts. The harness scratchpad directory is for files.';
+
+const entries = (n) => `${n} open ${n === 1 ? 'entry' : 'entries'}`;
+
+// codescout's Session::from_env gives no session when both variables are set, so the child gets one.
+export function scratchChildEnv(baseEnv, sessionId, codex) {
+  const env = { ...baseEnv };
+  delete env.CLAUDE_CODE_SESSION_ID;
+  delete env.CODEX_SESSION_ID;
+  env[codex ? 'CODEX_SESSION_ID' : 'CLAUDE_CODE_SESSION_ID'] = sessionId;
+  return env;
+}
+
+// The number of open entries in the session's scratch box, or null when the gate is shut: no root,
+// binary or session id, a binary without the verb, a refusal, a timeout, or an answer of another shape.
+export function scratchOpenCount({ root, binary, sessionId, codex, timeoutMs = 3000, env = process.env }) {
+  if (!root || !binary || !sessionId) return null;
+  const answer = codescoutJson(binary, ['box', '--project', root, 'scratch', 'list', '--json'], timeoutMs, scratchChildEnv(env, sessionId, codex));
+  if (answer?.shown !== true || !Array.isArray(answer.entries)) return null;
+  return answer.entries.length;
+}
+
+// The main session's text: the teaching line whenever the gate is open, and after a resume or a
+// compaction the count of the entries it left open.
+export function scratchSessionText(count, source) {
+  if (count === null || count === undefined) return '';
+  if (count > 0 && (source === 'resume' || source === 'compact')) {
+    return `${SCRATCH_SESSION_TEXT}\nThis session's scratch box has ${entries(count)}: \`codescout box scratch list\`.`;
+  }
+  return SCRATCH_SESSION_TEXT;
+}
+
+// The subagent's line: only when the parent's box holds open entries, so most subagents pay nothing.
+export function scratchSubagentLine(count) {
+  if (!count) return '';
+  return `The parent session's scratch box has ${entries(count)} (its todos, questions and rulings): \`codescout box scratch list\` shows them. Read it before you ask the parent what it may have settled.`;
+}

@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync, chmodSync, existsSync, readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import {
+  SCRATCH_SESSION_TEXT,
+  scratchChildEnv,
+  scratchOpenCount,
+  scratchSessionText,
+  scratchSubagentLine,
+} from './scratch-pointer.mjs';
+
+const roots = [];
+function mkRoot() {
+  const r = mkdtempSync(join(tmpdir(), 'scratch-pointer-test-'));
+  roots.push(r);
+  return r;
+}
+// A fake `codescout`: logs its arguments and the two session variables, answers from files in `dir`.
+function fakeBinary(dir) {
+  const bin = join(dir, 'fake-codescout');
+  writeFileSync(
+    bin,
+    `#!/usr/bin/env bash
+echo "$*" >> "${dir}/calls.log"
+echo "\${CLAUDE_CODE_SESSION_ID-}|\${CODEX_SESSION_ID-}" >> "${dir}/env.log"
+# The call shape is part of the contract: box --project <root> scratch list --json. Anything else is a failure.
+if [ "$1" != "box" ] || [ "$2" != "--project" ] || [ "$4" != "scratch" ] || [ "$5" != "list" ] || [ "$6" != "--json" ] || [ "$#" -ne 6 ]; then exit 101; fi
+[ -f "${dir}/scratch-slow" ] && sleep 5
+if [ -f "${dir}/scratch-exit" ]; then echo 'NOT DONE — no such verb'; exit "$(cat "${dir}/scratch-exit")"; fi
+cat "${dir}/scratch.json"; exit 0
+`,
+  );
+  chmodSync(bin, 0o755);
+  return bin;
+}
+const answer = (dir, obj) => writeFileSync(join(dir, 'scratch.json'), JSON.stringify(obj));
+const lines = (dir, f) => (existsSync(join(dir, f)) ? readFileSync(join(dir, f), 'utf8').trim().split('\n') : []);
+const count = (root, extra = {}) =>
+  scratchOpenCount({ root, binary: fakeBinary(root), sessionId: 's-1', codex: false, env: { PATH: process.env.PATH }, ...extra });
+
+const tests = {
+  child_env_under_claude_code_holds_only_the_claude_id() {
+    const base = { PATH: '/x', CLAUDE_CODE_SESSION_ID: 'a', CODEX_SESSION_ID: 'b' };
+    assert.deepEqual(scratchChildEnv(base, 's-1', false), { PATH: '/x', CLAUDE_CODE_SESSION_ID: 's-1' });
+    assert.deepEqual(base, { PATH: '/x', CLAUDE_CODE_SESSION_ID: 'a', CODEX_SESSION_ID: 'b' });
+  },
+  child_env_under_codex_holds_only_the_codex_id() {
+    assert.deepEqual(scratchChildEnv({ PATH: '/x', CLAUDE_CODE_SESSION_ID: 'a' }, 's-1', true), { PATH: '/x', CODEX_SESSION_ID: 's-1' });
+  },
+  two_open_entries_count_two_with_the_exact_call() {
+    const root = mkRoot();
+    answer(root, { shown: true, key: 'scratch', entries: [{}, {}] });
+    assert.equal(count(root, { env: { PATH: process.env.PATH, CODEX_SESSION_ID: 'stale' } }), 2);
+    assert.deepEqual(lines(root, 'calls.log'), [`box --project ${root} scratch list --json`]);
+    assert.deepEqual(lines(root, 'env.log'), ['s-1|']);
+  },
+  an_empty_own_box_counts_zero() {
+    const root = mkRoot();
+    answer(root, { shown: true, key: 'scratch', entries: [] });
+    assert.equal(count(root), 0);
+  },
+  a_refusal_shuts_the_gate() {
+    const root = mkRoot();
+    writeFileSync(join(root, 'scratch-exit'), '2');
+    assert.equal(count(root), null);
+  },
+  shown_without_an_entries_array_shuts_the_gate() {
+    for (const obj of [{ shown: true }, { shown: true, entries: {} }, { shown: false, entries: [] }]) {
+      const root = mkRoot();
+      answer(root, obj);
+      assert.equal(count(root), null, JSON.stringify(obj));
+    }
+  },
+  a_hung_binary_shuts_the_gate_within_the_timeout() {
+    const root = mkRoot();
+    answer(root, { shown: true, entries: [] });
+    writeFileSync(join(root, 'scratch-slow'), '');
+    const t0 = Date.now();
+    assert.equal(count(root, { timeoutMs: 300 }), null);
+    assert.ok(Date.now() - t0 < 2000, `took ${Date.now() - t0} ms`);
+  },
+  no_session_id_spawns_nothing() {
+    const root = mkRoot();
+    answer(root, { shown: true, entries: [] });
+    assert.equal(count(root, { sessionId: '' }), null);
+    assert.deepEqual(lines(root, 'calls.log'), []);
+  },
+  no_binary_shuts_the_gate() {
+    const root = mkRoot();
+    assert.equal(count(root, { binary: null }), null);
+    assert.equal(count(root, { binary: '/nonexistent/codescout' }), null);
+  },
+  session_text_follows_the_count_and_the_source() {
+    assert.equal(scratchSessionText(null, 'startup'), '');
+    assert.equal(scratchSessionText(0, 'startup'), SCRATCH_SESSION_TEXT);
+    assert.equal(scratchSessionText(3, 'startup'), SCRATCH_SESSION_TEXT);
+    assert.equal(scratchSessionText(0, 'compact'), SCRATCH_SESSION_TEXT);
+    assert.equal(
+      scratchSessionText(3, 'resume'),
+      SCRATCH_SESSION_TEXT + "\nThis session's scratch box has 3 open entries: `codescout box scratch list`.",
+    );
+    assert.ok(scratchSessionText(1, 'compact').endsWith("This session's scratch box has 1 open entry: `codescout box scratch list`."));
+    assert.ok(SCRATCH_SESSION_TEXT.startsWith('Scratch box: a note this session needs later and git must not hold'));
+    assert.ok(SCRATCH_SESSION_TEXT.endsWith('The harness scratchpad directory is for files.'));
+  },
+  subagent_line_only_above_zero() {
+    assert.equal(scratchSubagentLine(null), '');
+    assert.equal(scratchSubagentLine(0), '');
+    assert.equal(
+      scratchSubagentLine(2),
+      "The parent session's scratch box has 2 open entries (its todos, questions and rulings): `codescout box scratch list` shows them. Read it before you ask the parent what it may have settled.",
+    );
+    assert.ok(scratchSubagentLine(1).includes('has 1 open entry ('));
+  },
+};
+
+let failed = 0;
+for (const [name, fn] of Object.entries(tests)) {
+  try {
+    fn();
+    console.log('PASS: ' + name);
+  } catch (e) {
+    failed++;
+    console.log('FAIL: ' + name + '\n' + e.message);
+  }
+}
+for (const r of roots) rmSync(r, { recursive: true, force: true });
+process.exit(failed ? 1 : 0);
