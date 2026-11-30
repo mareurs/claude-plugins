@@ -12,14 +12,16 @@
 // (c) `import { registerBoxTool } from './box-tool.ts'` in register.ts: loads: the hooks module compiles and runs
 //     with it, `claude plugin test` and `claude plugin validate` pass; no .mjs fallback is needed.
 //     A second session.start hook without a matcher is refused, so register.ts's session.start calls
-//     startBoxTool($) and registerBoxTool(on) adds only the tool.run hook.
-// (a) skipped: the name the tool gets inside the companion is checked by the controller in a live session.
+//     startBoxTool($) and registerBoxTool(on) adds the tool.run hook and the agent.spawn hook (the brief).
+// (a) The name is mcp__codescout-companion__box (tool.register returns the full name; startBoxTool compares it).
+// The tool is registered only in Code Mode: the pool holds `REPL` and a codescout tool.
 //
 // Shape of `codescout box --json` (recon): root view `.collections[]` rows hold key, box, address;
 // `find` gives {shown, hits:[{key,status,title,path,line,match}]}; `list` gives {shown,
 // entries:[{key,status,title,kind,path,archived,tags}]}; an unknown box gives {shown:false, not_shown}.
 
-export const TOOL_NAME = 'mcp__cbox__box'
+// The host names a registered tool mcp__<plugin>__<name>; the hyphen means a script must index `tools` with brackets.
+export const TOOL_NAME = 'mcp__codescout-companion__box'
 
 export type BoxInput = { query?: string; box?: string; status?: string; topic?: string; limit?: number }
 
@@ -112,7 +114,21 @@ async function runBox($: any, args: string[]): Promise<any> {
     throw new Error(String(r.stdout || r.stderr || `codescout box exited ${r.exitCode}`))
   }
   if (out && out.shown === false) throw new Error(String(out.not_shown ?? 'codescout box showed nothing'))
+  if (out && out.done === false) throw new Error(String(out.not_done ?? 'codescout box did not run'))
   return out
+}
+
+// `box` goes into the key slot of `codescout box`, where a core verb (add, close, ...) acts on the root
+// ledger. Only a key, box or address of the root view is passed on. The root view is read once per session.
+let rootViewCache: any[] | undefined
+async function collectionsOf($: any): Promise<any[]> {
+  if (!rootViewCache) rootViewCache = (await runBox($, [])).collections ?? []
+  return rootViewCache!
+}
+const addressOf = (c: any): string => (typeof c === 'string' ? c : (c.address ?? c.key))
+const hiddenOf = (o: any): number => {
+  const h = o?.hidden ?? o?.not_searched
+  return h ? (Number(h.terminal) || 0) + (Number(h.archived) || 0) : 0
 }
 
 export async function boxSearch($: any, input: BoxInput): Promise<string> {
@@ -121,8 +137,16 @@ export async function boxSearch($: any, input: BoxInput): Promise<string> {
     const all = status !== undefined && status !== '' ? ['--all'] : []
     const limit = input.limit && input.limit > 0 ? input.limit : DEFAULT_LIMIT
     let recs: Rec[] = []
+    let hidden = 0
+    const failed: string[] = []
+    if (input.box) {
+      const cols = await collectionsOf($)
+      const known = input.box.startsWith('-') ? false : cols.some((c: any) => [c?.key, c?.box, c?.address, c].includes(input.box))
+      if (!known) return failure(`"${input.box}" is not a box or collection of this repository; call with no box to search all`)
+    }
     if (input.query) {
       const out = await runBox($, [...(input.box ? [input.box] : []), 'find', input.query, ...all])
+      hidden += hiddenOf(out)
       recs = (out.hits ?? []).map((h: any) => ({
         box: boxOfPath(String(h.path ?? '')) ?? h.box ?? input.box ?? '',
         key: h.key,
@@ -135,17 +159,18 @@ export async function boxSearch($: any, input: BoxInput): Promise<string> {
     } else {
       let keys: string[] = input.box ? [input.box] : []
       if (!keys.length) {
-        const root = await runBox($, [])
-        keys = (root.collections ?? []).map((c: any) => (typeof c === 'string' ? c : (c.address ?? c.key))).filter(Boolean)
+        keys = (await collectionsOf($)).map(addressOf).filter(Boolean)
       }
       let firstError: string | undefined
       for (const k of keys) {
         try {
           const out = await runBox($, [k, 'list', ...all])
+          hidden += hiddenOf(out)
           for (const en of out.entries ?? [])
             recs.push({ box: boxOfPath(String(en.path ?? '')) ?? k, key: en.key, status: en.status, title: en.title, kind: en.kind, path: en.path })
         } catch (err) {
           firstError ??= String((err as Error)?.message ?? err)
+          failed.push(k)
         }
       }
       if (!recs.length && firstError) return failure(firstError)
@@ -156,7 +181,8 @@ export async function boxSearch($: any, input: BoxInput): Promise<string> {
 
     const root = await projectRoot($)
     // With a topic, every candidate (up to the pool) is read; without one, only the entries shown are.
-    const pool = recs.slice(0, input.topic ? POOL_MAX : READ_MAX)
+    const readN = input.topic ? POOL_MAX : Math.min(Math.max(limit, READ_MAX), POOL_MAX)
+    const pool = recs.slice(0, readN)
     await Promise.all(
       pool.map(async r => {
         try {
@@ -174,7 +200,13 @@ export async function boxSearch($: any, input: BoxInput): Promise<string> {
     for (const r of pool) if (r.lead === undefined) unreadable++
     const kept = input.topic ? pool.filter(r => (r.topics ?? []).includes(input.topic!)) : recs
     const out = kept.slice(0, limit)
-    const note = pool.length && unreadable === pool.length ? { error: 'entry files unreadable' } : {}
+    const cut = recs.length > pool.length && (input.topic || limit > pool.length)
+    const note = {
+      ...(hidden > 0 && !status ? { hidden } : {}),
+      ...(failed.length ? { failed } : {}),
+      ...(cut ? { cut: `read ${pool.length} of ${recs.length}; name a box` } : {}),
+      ...(pool.length && unreadable === pool.length ? { error: 'entry files unreadable' } : {}),
+    }
     return JSON.stringify({ total: kept.length, shown: out.length, entries: out, ...note })
   } catch (err) {
     return failure(String((err as Error)?.message ?? err))
@@ -186,13 +218,15 @@ export async function boxSearch($: any, input: BoxInput): Promise<string> {
 export async function startBoxTool($: any): Promise<void> {
   boxRegistered = false
   rootCache = undefined
+  binCache = undefined
+  rootViewCache = undefined
   try {
     const pool = (await $.tool.list()) as Array<{ name: string }>
-    if (!pool.some(t => t.name.startsWith('mcp__codescout__'))) return
-    await $.tool.register({
+    if (!pool.some(t => t.name.startsWith('mcp__codescout__')) || !pool.some(t => t.name === 'REPL')) return
+    const reg = await $.tool.register({
       name: 'box',
       description:
-        'Use this for the entries of the repository boxes (bugs, facts, decisions, frictions): one call finds or lists them and returns a JSON string, so JSON.parse it: {total, shown, entries:[{box,key,status,title,kind,created,topics,path,match,lead}]}. lead is the first 300 characters of the entry body, so you rarely need to read the file. Arguments: query (text to find in titles and bodies, all live boxes unless box is set), box (a box or collection key such as "bugs" or "codemode/codemode"), status (default: live entries only; "all" adds closed ones), topic (keep entries that carry this topic or tag), limit (default 20).',
+        'Use this for the entries of the repository boxes (bugs, facts, decisions, frictions): one call finds or lists them and returns a JSON string, so JSON.parse it: {total, shown, entries:[{box,key,status,title,kind,created,topics,path,match,lead}], hidden?, error?}. hidden is the number of closed or archived entries left out; error says why a call found nothing. lead is the first 300 characters of the entry body, so you rarely need to read the file. Arguments: query (text to find in titles and bodies, all live boxes unless box is set), box (a box or collection key such as "bugs" or "codemode/codemode"), status (default: live entries only; "all" adds closed ones), topic (keep entries that carry this topic or tag), limit (default 20).',
       inputSchema: {
         type: 'object',
         properties: {
@@ -205,7 +239,7 @@ export async function startBoxTool($: any): Promise<void> {
       },
       isDeferred: false,
     })
-    boxRegistered = true
+    boxRegistered = reg?.tool === TOOL_NAME
   } catch {
     /* no tool: the session goes on without it */
   }
@@ -213,15 +247,15 @@ export async function startBoxTool($: any): Promise<void> {
 
 // The brief a subagent gets on agent.spawn: name, call shape, result shape, when to use it and when not.
 export const BOX_BRIEF =
-  `The box tool: in a REPL script call JSON.parse(await tools.${TOOL_NAME}({query, box, status, topic, limit})); ` +
-  'it returns {total, shown, entries:[{box,key,status,title,kind,created,topics,path,match,lead}]}. ' +
+  `The box tool: in a REPL script call JSON.parse(await tools['${TOOL_NAME}']({query, box, status, topic, limit})); ` +
+  'it returns {total, shown, entries:[{box,key,status,title,kind,created,topics,path,match,lead}], hidden?, error?}. ' +
   'Use it for the fields of box entries (status, created, topics, title); use grep to count text in files.'
 
 export function registerBoxTool(on: any): void {
   boxRegistered = false
 
   on('agent.spawn', async ($: any, e: any, next: any) =>
-    next(boxRegistered && !String(e.prompt).includes(BOX_BRIEF) ? { ...e, prompt: `${e.prompt}\n\n${BOX_BRIEF}` } : e),
+    next(boxRegistered && !e.resume && !String(e.prompt).includes(BOX_BRIEF) ? { ...e, prompt: `${e.prompt}\n\n${BOX_BRIEF}` } : e),
   ).catch(($: any, e: any, next: any) => next(e))
 
   on('tool.run', { tool: TOOL_NAME }, async ($: any, e: any) => {

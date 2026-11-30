@@ -1468,8 +1468,11 @@ const entryFile = (o: { created?: string; topics?: string[]; body?: string; crlf
 }
 const boxWorld = (on: any, cli: Record<string, unknown>, files: Record<string, string> = {}, pool?: string[], opt: { cwd?: string; root?: string } = {}) => {
   const cmds: string[] = []
+  const BOXTOOLS = [...POOL, 'REPL']
+  const defaultRoot = !('box --json' in cli)
+  const rootView = { shown: true, collections: ['bugs', 'nope', 'a', 'b'].map(k => ({ key: k, box: k, address: `${k}/${k}` })).concat([{ key: 'bugs', box: 'bugs', address: 'bugs' }]) }
   const w = world(on, {
-    pool,
+    pool: pool ?? BOXTOOLS,
     files,
     cwd: opt.cwd,
     run: argv => {
@@ -1482,6 +1485,7 @@ const boxWorld = (on: any, cli: Record<string, unknown>, files: Record<string, s
       const given = at >= 0 ? rest.splice(at, 2)[1] : undefined
       if (given !== (opt.root ?? opt.cwd ?? `${W}/solo`)) return { exitCode: 1, stdout: `wrong --project ${given}` }
       const key = rest.join(' ')
+      if (defaultRoot && key === 'box --json') return { exitCode: 0, stdout: JSON.stringify(rootView) }
       cmds.push(key)
       return key in cli ? { exitCode: 0, stdout: JSON.stringify(cli[key]) } : { exitCode: 1, stdout: 'unknown command' }
     },
@@ -1499,7 +1503,7 @@ test('box tool: session.start registers the tool when codescout is in the pool',
   const regs: any[] = []
   on('tool.register', (_: unknown, e: any) => {
     regs.push(e)
-    return { value: { tool: `mcp__x__${e.name}` } }
+    return { value: { tool: TOOL_NAME } }
   })
   on('session.start', () => ({ cwd: '/proj' }))
   await $.session.start({ cwd: '/proj', surface: null, isInteractive: false })
@@ -1512,7 +1516,7 @@ test('box tool: no codescout in the pool, nothing is registered', async ($, on) 
   const regs: any[] = []
   on('tool.register', (_: unknown, e: any) => {
     regs.push(e)
-    return { value: { tool: 'x' } }
+    return { value: { tool: TOOL_NAME } }
   })
   on('session.start', () => ({ cwd: '/proj' }))
   await $.session.start({ cwd: '/proj', surface: null, isInteractive: false })
@@ -1628,12 +1632,12 @@ test('box tool: every read of a non-empty pool fails: the answer carries an erro
 test('box tool: a second session.start with no codescout in the pool registers nothing', async ($, on) => {
   // The flag isBoxRegistered() lives in the module instance of the plugin, which a test cannot reach;
   // the registration through the tool.register mock is what shows here.
-  const pool = ['mcp__codescout__symbols']
+  const pool = ['mcp__codescout__symbols', 'REPL']
   boxWorld(on, {}, {}, pool)
   const regs: any[] = []
   on('tool.register', (_: unknown, e: any) => {
     regs.push(e)
-    return { value: { tool: 'x' } }
+    return { value: { tool: TOOL_NAME } }
   })
   on('session.start', () => ({ cwd: '/proj' }))
   await $.session.start({ cwd: '/proj', surface: null, isInteractive: false })
@@ -1644,9 +1648,9 @@ test('box tool: a second session.start with no codescout in the pool registers n
 
 // ---- the box brief: agent.spawn carries the call shape to a subagent --------------------------------
 
-const spawnWorld = (on: any, pool?: string[]) => {
+const spawnWorld = (on: any, pool?: string[], regName: string = TOOL_NAME) => {
   boxWorld(on, {}, {}, pool)
-  on('tool.register', () => ({ value: { tool: 'x' } }))
+  on('tool.register', () => ({ value: { tool: regName } }))
   on('session.start', () => ({ cwd: '/proj' }))
   const seen: any[] = []
   on('agent.spawn', (_: unknown, e: any) => {
@@ -1683,7 +1687,7 @@ test('box brief: a prompt that holds the brief gets it once', async ($, on) => {
 })
 
 test('box brief: a second session.start with no codescout in the pool leaves the prompt unchanged', async ($, on) => {
-  const pool = ['mcp__codescout__symbols']
+  const pool = ['mcp__codescout__symbols', 'REPL']
   const seen = spawnWorld(on, pool)
   await start($)
   await spawn($, 'one')
@@ -1696,6 +1700,112 @@ test('box brief: a second session.start with no codescout in the pool leaves the
 
 test('box brief: BOX_BRIEF is at most 400 characters and names the tool, its call shape, and grep', () => {
   expect(BOX_BRIEF.length).toBeLessThanOrEqual(400)
-  expect(BOX_BRIEF).toContain(`tools.${TOOL_NAME}`)
-  for (const k of ['query', 'box', 'status', 'topic', 'limit', 'JSON.parse', 'total', 'entries', 'grep']) expect(BOX_BRIEF).toContain(k)
+  expect(BOX_BRIEF).toContain(`tools['${TOOL_NAME}']`)
+  for (const k of ['query', 'box', 'status', 'topic', 'limit', 'JSON.parse', 'total', 'entries', 'hidden', 'error', 'grep']) expect(BOX_BRIEF).toContain(k)
+})
+
+// ---- fix wave: name, Code Mode gate, hidden, cuts, not_done, read-only box, resume -----------------
+
+test('box tool: the real name is mcp__codescout-companion__box', () => {
+  expect(TOOL_NAME).toBe('mcp__codescout-companion__box')
+})
+
+test('box tool: a registered name other than TOOL_NAME leaves the prompt unchanged', async ($, on) => {
+  const seen = spawnWorld(on, undefined, 'mcp__other__box')
+  await start($)
+  await spawn($, 'Do the work.')
+  expect(seen[0].prompt).toBe('Do the work.')
+})
+
+test('box tool: codescout and REPL in the pool registers the tool', async ($, on) => {
+  boxWorld(on, {}, {}, ['mcp__codescout__symbols', 'REPL'])
+  const regs: any[] = []
+  on('tool.register', (_: unknown, e: any) => (regs.push(e), { value: { tool: TOOL_NAME } }))
+  on('session.start', () => ({ cwd: '/proj' }))
+  await start($)
+  expect(regs.length).toBe(1)
+})
+
+test('box tool: codescout without REPL (no Code Mode): nothing registered, the prompt unchanged', async ($, on) => {
+  const seen = spawnWorld(on, ['mcp__codescout__symbols'])
+  await start($)
+  await spawn($, 'Do the work.')
+  expect(seen[0].prompt).toBe('Do the work.')
+})
+
+test('box tool: hidden counts the closed entries a default list (terminal + archived) and find (not_searched) leave out', async ($, on) => {
+  boxWorld(on, {
+    'box bugs list --json': { shown: true, entries: [ent('a')], hidden: { terminal: 3, archived: 1 } },
+    'box bugs find x --json': { shown: true, hits: [hit('a')], not_searched: { terminal: 5, archived: 2 } },
+    'box bugs list --all --json': { shown: true, entries: [ent('a')], hidden: { terminal: 0, archived: 0 } },
+  })
+  expect(boxOut(await $.tool.call(BOXCALL({ box: 'bugs' }))).hidden).toBe(4)
+  expect(boxOut(await $.tool.call(BOXCALL({ box: 'bugs', query: 'x' }))).hidden).toBe(7)
+  expect(boxOut(await $.tool.call(BOXCALL({ box: 'bugs', status: 'all' }))).hidden).toBeUndefined()
+})
+
+test('box tool: hidden is omitted when nothing is hidden', async ($, on) => {
+  boxWorld(on, { 'box bugs list --json': { shown: true, entries: [ent('a')], hidden: { terminal: 0, archived: 0 } } })
+  expect(boxOut(await $.tool.call(BOXCALL({ box: 'bugs' }))).hidden).toBeUndefined()
+})
+
+test('box tool: 250 entries with a topic: the answer says how many were read (cut)', async ($, on) => {
+  const entries = Array.from({ length: 250 }, (_, i) => ent(`e${i}`))
+  const files: Record<string, string> = {}
+  for (const e of entries) files[abs(e.path)] = entryFile({ topics: ['t'] })
+  boxWorld(on, { 'box bugs list --json': { shown: true, entries } }, files)
+  const o = boxOut(await $.tool.call(BOXCALL({ box: 'bugs', topic: 't' })))
+  expect(o.cut).toBe('read 200 of 250; name a box')
+})
+
+test('box tool: limit 100 reads 100 entries, every one has a lead, no cut', async ($, on) => {
+  const entries = Array.from({ length: 150 }, (_, i) => ent(`e${i}`))
+  const files: Record<string, string> = {}
+  for (const e of entries) files[abs(e.path)] = entryFile({})
+  boxWorld(on, { 'box bugs list --json': { shown: true, entries } }, files)
+  const o = boxOut(await $.tool.call(BOXCALL({ box: 'bugs', limit: 100 })))
+  expect(o.entries.length).toBe(100)
+  expect(o.entries.every((e: any) => typeof e.lead === 'string')).toBe(true)
+  expect(o.cut).toBeUndefined()
+})
+
+test('box tool: {done:false, not_done:"…"} from the CLI becomes the error field', async ($, on) => {
+  boxWorld(on, { 'box bugs find x --json': { done: false, not_done: '`find` needs a text' } })
+  const o = boxOut(await $.tool.call(BOXCALL({ box: 'bugs', query: 'x' })))
+  expect(o).toEqual({ total: 0, shown: 0, entries: [], error: '`find` needs a text' })
+})
+
+test('box tool: a box that is not in the root view is refused and no codescout verb runs (box:"add")', async ($, on) => {
+  const w = boxWorld(on, {})
+  for (const b of ['add', '-h', 'close']) {
+    const o = boxOut(await $.tool.call(BOXCALL({ box: b })))
+    expect(typeof o.error).toBe('string')
+    expect(o.entries).toEqual([])
+  }
+  expect(w.cmds).toEqual([])
+})
+
+test('box tool: box:"bugs" (a key of the root view) works', async ($, on) => {
+  const w = boxWorld(on, { 'box bugs list --json': { shown: true, entries: [ent('a')] } })
+  const o = boxOut(await $.tool.call(BOXCALL({ box: 'bugs' })))
+  expect(o.total).toBe(1)
+  expect(w.cmds).toEqual(['box bugs list --json'])
+})
+
+test('box tool: one box of several fails: its address is named in failed, the others are returned', async ($, on) => {
+  boxWorld(on, {
+    'box --json': { shown: true, collections: [{ key: 'a', box: 'a', address: 'a/a' }, { key: 'b', box: 'b', address: 'b/b' }] },
+    'box a/a list --json': { shown: true, entries: [ent('x', 'open', 'docs/boxes/a/a/x.md')] },
+    'box b/b list --json': { shown: false, not_shown: 'broken' },
+  })
+  const o = boxOut(await $.tool.call(BOXCALL({})))
+  expect(o.total).toBe(1)
+  expect(o.failed).toEqual(['b/b'])
+})
+
+test('box brief: a resumed spawn is passed through unchanged', async ($, on) => {
+  const seen = spawnWorld(on)
+  await start($)
+  await $.agent.spawn({ prompt: 'again', description: 'd', subagentType: 'general-purpose', resume: { agentId: 'a1' } } as any)
+  expect(seen[0].prompt).toBe('again')
 })
