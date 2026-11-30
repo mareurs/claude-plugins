@@ -6,6 +6,8 @@ import { fmtDuration, fmtTokens } from './format'
 import { prettyModel } from './model'
 
 const snapAtom = atom({ plugin: 'code-status', key: 'snap' } as const, null)
+// The effort the last request carried: only `turn.step` knows it, so it lives apart from the snap.
+const effortAtom = atom({ plugin: 'code-status', key: 'effort' } as const, null)
 
 const LABEL: Record<string, string> = { five_hour: '5h', seven_day: '7d', spend_limit: 'spend' }
 const BAR = 5
@@ -182,7 +184,7 @@ function branchLabel(s: Snap): string {
 // The first row: model, the gauges, the time the session has run, the profile, the cost last.
 function segments(s: Snap, now: number): Seg[] {
   const out: Seg[] = []
-  if (s.model) out.push({ key: 'model', text: `${BADGE} ${s.model} ${RESET}` })
+  if (s.model) out.push({ key: 'model', text: `${BADGE} ${s.model}${s.effort ? ` (${s.effort})` : ''} ${RESET}` })
   if (s.ctx !== undefined) {
     const used = s.tokens !== undefined && s.window ? `${fmtTokens(s.tokens)}/${fmtTokens(s.window)}` : ''
     out.push(gauge('ctx', 'ctx', s.ctx, used))
@@ -239,6 +241,15 @@ export const register: Register = on => {
     return next(e)
   }).catch(($, e, next) => next(e))
 
+  // The effort rides on every request; written only when it changes, so a step does not redraw.
+  on('turn.step', async function* ($, e, next) {
+    try {
+      const level = e.effort === undefined ? null : String(e.effort)
+      if ((await read($, effortAtom)) !== level) await update($, effortAtom, () => level)
+    } catch {}
+    return yield* next(e)
+  })
+
   on('turn.complete', async ($, e, next) => {
     try {
       await refresh($)
@@ -250,7 +261,13 @@ export const register: Register = on => {
     try {
       const snap = await read($, snapAtom)
       if (!snap || e.props.isManaged || e.props.maxRows < 1) return next(e)
-      const text = compose(snap, await $.clock.now(), e.props.columns, e.props.maxRows, e.props.isWorking)
+      // The model is read live: /model changes it between turns, when no refresh runs.
+      let model = snap.model
+      try {
+        model = prettyModel(String(await $.session.model())) || model
+      } catch {}
+      const effort = (await read($, effortAtom)) ?? undefined
+      const text = compose({ ...snap, model, effort }, await $.clock.now(), e.props.columns, e.props.maxRows, e.props.isWorking)
       return next({ ...e, props: { ...e.props, text } })
     } catch {
       return next(e)

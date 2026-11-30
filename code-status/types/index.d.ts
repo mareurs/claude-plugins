@@ -18,12 +18,14 @@ export type Snap = {
   usd?: number
   isEstimate: boolean
   model?: string
+  // The effort level of the last request, shown beside the model; absent on a model without one.
+  effort?: string
   profile?: string
   buddy: Buddy
 }
 
 declare module 'claude-code' {
   interface PluginState {
-    'code-status': { snap: Snap | null }
+    'code-status': { snap: Snap | null; effort: string | null }
   }
 }
