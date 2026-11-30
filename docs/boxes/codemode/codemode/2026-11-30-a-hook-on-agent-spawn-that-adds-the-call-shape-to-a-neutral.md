@@ -40,4 +40,13 @@ Fourth arm of the box-tool series (entries 2026-11-30-a-box-tool-of-a-mod-named-
 - **Correctness on B2 is lower with the tool.** Control answered 4 in 10 of 10 runs (files with the topic and a date before 2026-11-30). With the tool the answer was 4 in 13 of 30 runs (cbx, cbp, cbq): the tool lists live entries only, hides one closed entry, and does not say so. One Haiku cbq run answered 2. One Haiku cbq run on B3 answered 4 (truth 5). The runs that checked with grep found the closed entry and paid for it.
 - A change the result calls for: the default of `status` should be every entry (a question about "entries" means all of them), with the `status` field in each record and `status: "open"` for the questions that say open; or, at least, a one-line count of what the default hid. The cost of the fix is a longer default list, capped by `limit`. Not tested yet.
 
-Not tested: the main agent, the tool unnamed, n above 5, the fix above. Transcripts under subagents/ of session f86f7e50-b848-4a75-b974-11862c9f400e (descriptions "cbx", "cbp", "cbq", "cbc" then "B<n> <h|s><i>").
+**With the default fixed (every entry, status in each record), same day, n=5, hook before the task, B2 and B3 only.**
+
+| task | Haiku control | Haiku fixed | Sonnet control | Sonnet fixed |
+|---|---|---|---|---|
+| B2 | 223K (5.0 req) | 139K (3.4), 5 of 5 correct | 309K (7.0) | 190K (4.6), 5 of 5 correct |
+| B3 | 229K (5.4) | 115K (2.8), 5 of 5 correct | 195K (4.6) | 136K (3.4), 5 of 5 correct |
+
+All 20 answers equal the truth (B2: 4, B3: 5), against 13 of 30 correct on B2 before the fix; the cost is 30 to 50% under the control of the same hour. The control costs of this table are those of the earlier wave of the same hour, not a new control.
+
+Not tested: the main agent, the tool unnamed, n above 5. Transcripts under subagents/ of session f86f7e50-b848-4a75-b974-11862c9f400e (descriptions "cbx", "cbp", "cbq", "cbc" then "B<n> <h|s><i>").

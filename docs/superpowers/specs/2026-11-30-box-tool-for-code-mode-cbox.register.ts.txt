@@ -24,13 +24,13 @@ export const register: Register = (on, options) => {
     await $.tool.register({
       name: 'box',
       description:
-        'Use this for the entries of the repository boxes (bugs, facts, decisions, frictions): one call finds or lists them and returns a JSON string, so JSON.parse it: {total, shown, entries:[{box,key,status,title,kind,created,topics,path,match,lead}]}. lead is the first 300 characters of the entry body, so you rarely need to read the file. Arguments: query (text to find in titles and bodies, all live boxes unless box is set), box (a box or collection key such as "bugs" or "codemode/codemode"), status (default: live entries only; "all" adds closed ones), topic (keep entries that carry this topic or tag), limit (default 20).',
+        'Use this for the entries of the repository boxes (bugs, facts, decisions, frictions): one call finds or lists them and returns a JSON string, so JSON.parse it: {total, shown, entries:[{box,key,status,title,kind,created,topics,path,match,lead}]}. lead is the first 300 characters of the entry body, so you rarely need to read the file. Arguments: query (text to find in titles and bodies, all live boxes unless box is set), box (a box or collection key such as "bugs" or "codemode/codemode"), status (default: every entry, closed ones included; each record carries its status; pass e.g. "open" to keep only those), topic (keep entries that carry this topic or tag), limit (default 20).',
       inputSchema: {
         type: 'object',
         properties: {
           query: { type: 'string', description: 'text to find in titles and bodies' },
           box: { type: 'string', description: 'box or collection key; with no query, lists that box' },
-          status: { type: 'string', description: 'a status to keep (open, closed, ...) or "all"' },
+          status: { type: 'string', description: 'a status to keep (open, done, ...); default every entry' },
           topic: { type: 'string', description: 'keep entries with this topic or tag' },
           limit: { type: 'integer', description: 'most entries to return (default 20)' },
         },
@@ -58,7 +58,7 @@ export const register: Register = (on, options) => {
     const limit = input.limit ?? 20
     let recs: Rec[] = []
     if (input.query) {
-      const out = await run([...(input.box ? [input.box] : []), 'find', input.query])
+      const out = await run([...(input.box ? [input.box] : []), 'find', input.query, '--all'])
       recs = (out.hits ?? []).map((h: any) => ({ box: h.box ?? input.box ?? '', key: h.key, status: h.status, title: h.title, path: h.path, line: h.line, match: String(h.match ?? '').slice(0, 200) }))
     } else {
       let keys: string[] = input.box ? [input.box] : []
@@ -67,7 +67,7 @@ export const register: Register = (on, options) => {
         keys = (root.collections ?? []).map((c: any) => (typeof c === 'string' ? c : c.key ?? c.address)).filter(Boolean)
       }
       for (const k of keys) {
-        const out = await run([k, 'list', ...(input.status === 'all' ? ['--all'] : [])])
+        const out = await run([k, 'list', '--all'])
         for (const en of out.entries ?? []) recs.push({ box: k, key: en.key, status: en.status, title: en.title, kind: en.kind, path: en.path })
       }
     }
