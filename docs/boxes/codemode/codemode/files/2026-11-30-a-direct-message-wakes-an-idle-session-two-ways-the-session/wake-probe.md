@@ -9,3 +9,5 @@
 **Not measured:** whether the screen showed a toast (session-toast, session.receive) or the plain inbox line; what a team-profile user sees for post_notice (nothing, see the entry on notices in a team profile).
 
 **Why agents rarely use post_notice(to):** its description said "at its next prompt or tool call", which reads as not urgent; the wake is opt-in by a file no profile had; the immediate route (SendMessage with a uds address) lives in the coordinating-sessions skill. The description now names the wake (commit d72ffe24).
+
+**Update 2026-11-30, later:** the real mod (session-bridge hooks/dm.ts, commit e1904d7b) answers post_notice(to) with a native SendMessage when the target is a Claude Code session with a socket. Measured with claude-plugins-b9: the result read "Sent to claude-plugins-b9 (codemode:3441025) by SendMessage", b9 woke and answered within seconds, and the user saw the toast (session-toast, session.receive) on b9's screen. So one tool, post_notice(to), now wakes, shows a toast and works in a team profile. Open: the native route has no wake plafond (the bridge allows one wake a minute and 10 an hour); two agents answering each other can loop.
