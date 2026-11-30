@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 import { FIXTURES } from './fixtures.generated'
-import { TOOL_NAME } from '../hooks/box-tool'
+import { BOX_BRIEF, TOOL_NAME } from '../hooks/box-tool'
 
 // Nothing sits beneath the plugin: each `on` here stands for codescout (`mcp.call`), for the host
 // (`session.cwd`, `process.run`, `fs.read`) or for the engine and the guard (`tool.call`).
@@ -1640,4 +1640,62 @@ test('box tool: a second session.start with no codescout in the pool registers n
   pool.splice(0, pool.length, 'Read')
   await $.session.start({ cwd: '/proj', surface: null, isInteractive: false })
   expect(regs.length).toBe(1)
+})
+
+// ---- the box brief: agent.spawn carries the call shape to a subagent --------------------------------
+
+const spawnWorld = (on: any, pool?: string[]) => {
+  boxWorld(on, {}, {}, pool)
+  on('tool.register', () => ({ value: { tool: 'x' } }))
+  on('session.start', () => ({ cwd: '/proj' }))
+  const seen: any[] = []
+  on('agent.spawn', (_: unknown, e: any) => {
+    seen.push(e)
+    return { model: 'm', agentId: 'a1' }
+  })
+  return seen
+}
+const start = ($: any) => $.session.start({ cwd: '/proj', surface: null, isInteractive: false })
+const spawn = ($: any, prompt: string) => $.agent.spawn({ prompt, description: 'd', subagentType: 'general-purpose' })
+
+test('box brief: agent.spawn appends BOX_BRIEF to the prompt when the tool is registered', async ($, on) => {
+  const seen = spawnWorld(on)
+  await start($)
+  await spawn($, 'Do the work.')
+  expect(seen.length).toBe(1)
+  expect(seen[0].prompt.startsWith('Do the work.')).toBe(true)
+  expect(seen[0].prompt.endsWith(BOX_BRIEF)).toBe(true)
+})
+
+test('box brief: no tool registered, the prompt is unchanged', async ($, on) => {
+  const seen = spawnWorld(on, ['Read', 'Bash'])
+  await start($)
+  await spawn($, 'Do the work.')
+  expect(seen[0].prompt).toBe('Do the work.')
+})
+
+test('box brief: a prompt that holds the brief gets it once', async ($, on) => {
+  const seen = spawnWorld(on)
+  await start($)
+  const p = `Do the work.\n\n${BOX_BRIEF}`
+  await spawn($, p)
+  expect(seen[0].prompt).toBe(p)
+})
+
+test('box brief: a second session.start with no codescout in the pool leaves the prompt unchanged', async ($, on) => {
+  const pool = ['mcp__codescout__symbols']
+  const seen = spawnWorld(on, pool)
+  await start($)
+  await spawn($, 'one')
+  expect(seen[0].prompt.endsWith(BOX_BRIEF)).toBe(true)
+  pool.splice(0, pool.length, 'Read')
+  await start($)
+  await spawn($, 'two')
+  expect(seen[1].prompt).toBe('two')
+})
+
+test('box brief: BOX_BRIEF is at most 400 characters and names the tool, its call shape, and grep', () => {
+  expect(BOX_BRIEF.length).toBeLessThanOrEqual(400)
+  expect(BOX_BRIEF).toContain(`tools.${TOOL_NAME}`)
+  for (const k of ['query', 'box', 'status', 'topic', 'limit', 'JSON.parse', 'total', 'entries', 'grep']) expect(BOX_BRIEF).toContain(k)
 })

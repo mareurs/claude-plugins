@@ -211,8 +211,18 @@ export async function startBoxTool($: any): Promise<void> {
   }
 }
 
+// The brief a subagent gets on agent.spawn: name, call shape, result shape, when to use it and when not.
+export const BOX_BRIEF =
+  `The box tool: in a REPL script call JSON.parse(await tools.${TOOL_NAME}({query, box, status, topic, limit})); ` +
+  'it returns {total, shown, entries:[{box,key,status,title,kind,created,topics,path,match,lead}]}. ' +
+  'Use it for the fields of box entries (status, created, topics, title); use grep to count text in files.'
+
 export function registerBoxTool(on: any): void {
   boxRegistered = false
+
+  on('agent.spawn', async ($: any, e: any, next: any) =>
+    next(boxRegistered && !String(e.prompt).includes(BOX_BRIEF) ? { ...e, prompt: `${e.prompt}\n\n${BOX_BRIEF}` } : e),
+  ).catch(($: any, e: any, next: any) => next(e))
 
   on('tool.run', { tool: TOOL_NAME }, async ($: any, e: any) => {
     return { result: await boxSearch($, e as BoxInput) }
