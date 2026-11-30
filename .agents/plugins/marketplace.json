@@ -1,0 +1,25 @@
+{
+  "name": "sdd-misc-plugins",
+  "plugins": [
+    {
+      "name": "sdd",
+      "source": { "source": "local", "path": "./sdd" }
+    },
+    {
+      "name": "codescout-companion",
+      "source": { "source": "local", "path": "./codescout-companion" }
+    },
+    {
+      "name": "buddy",
+      "source": { "source": "local", "path": "./buddy" }
+    },
+    {
+      "name": "session-bridge",
+      "source": { "source": "local", "path": "./session-bridge" }
+    },
+    {
+      "name": "legible",
+      "source": { "source": "local", "path": "./legible" }
+    }
+  ]
+}

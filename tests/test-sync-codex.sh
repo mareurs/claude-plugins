@@ -66,10 +66,13 @@ fi
 
 # --- real codex, scratch home and local marketplace ---
 MARKET_ROOT="$H/market"
-mkdir -p "$MARKET_ROOT/.claude-plugin"
-# The retired one-hook bundle is available only in this test marketplace.
-jq --arg plugin "$PLUGIN" '.plugins += [{name: $plugin, source: ("./" + $plugin), description: "Codex sync fixture"}]' \
-  "$ROOT/.claude-plugin/marketplace.json" > "$MARKET_ROOT/.claude-plugin/marketplace.json"
+mkdir -p "$MARKET_ROOT/.agents/plugins" "$MARKET_ROOT/.claude-plugin"
+# The Codex catalog takes precedence over the Claude Code catalog.
+jq --arg plugin "$PLUGIN" '
+  .plugins += [{name: $plugin, source: ("./" + $plugin), description: "Codex sync fixture"}]
+  | .plugins |= map(.source = {source: "local", path: .source})
+' "$ROOT/.claude-plugin/marketplace.json" > "$MARKET_ROOT/.agents/plugins/marketplace.json"
+jq '.plugins = []' "$ROOT/.claude-plugin/marketplace.json" > "$MARKET_ROOT/.claude-plugin/marketplace.json"
 cp -R "$FIXTURE" "$MARKET_ROOT/"
 SOURCE="$MARKET_ROOT/$PLUGIN"
 mkdir "$SOURCE/commands"

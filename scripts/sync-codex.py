@@ -169,20 +169,26 @@ def packaged_marketplace(config: dict, plugin: str) -> Iterator[tuple[str | None
         raise RuntimeError(f"local marketplace {MARKETPLACE} has no source path")
 
     root = Path(source)
-    catalog = root / ".claude-plugin" / "marketplace.json"
+    catalog = root / ".agents" / "plugins" / "marketplace.json"
+    if not catalog.is_file():
+        catalog = root / ".claude-plugin" / "marketplace.json"
     if plugin not in {"buddy", "codescout-companion"} or not catalog.is_file():
         yield source, ()
         return
 
     entries = json.loads(catalog.read_text()).get("plugins", [])
-    if not any(entry.get("name") == plugin and entry.get("source") == f"./{plugin}" for entry in entries):
+    relative_source = f"./{plugin}"
+    local_source = {"source": "local", "path": relative_source}
+    if not any(entry.get("name") == plugin and entry.get("source") in (relative_source, local_source)
+               for entry in entries):
         yield source, ()
         return
 
     with tempfile.TemporaryDirectory(prefix="codex-package-") as scratch:
         stage = Path(scratch)
-        (stage / ".claude-plugin").mkdir()
-        shutil.copy2(catalog, stage / ".claude-plugin" / "marketplace.json")
+        staged_catalog = stage / catalog.relative_to(root)
+        staged_catalog.parent.mkdir(parents=True)
+        shutil.copy2(catalog, staged_catalog)
         subprocess.run(
             ["bash", "-e", "-c", 'source "$1"\ncopy_plugin_tree "$2" "$3"', "copy-plugin",
              str(REPO / "scripts" / "lib-copy-plugin.sh"), str(root / plugin), str(stage / plugin)],

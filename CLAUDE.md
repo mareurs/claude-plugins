@@ -24,7 +24,8 @@ A line earns residency here only if a session that never opens another doc would
 ## Structure
 
 ```
-.claude-plugin/marketplace.json  -- marketplace catalog (NO version fields here)
+.claude-plugin/marketplace.json  -- Claude Code catalog (NO version fields here)
+.agents/plugins/marketplace.json -- Codex catalog (NO version fields here)
 sdd/                             -- SDD plugin (stable)
   .claude-plugin/plugin.json     -- version source of truth
   hooks/, commands/, skills/     -- plugin content
