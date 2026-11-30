@@ -14,7 +14,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SYNC="$ROOT/scripts/sync-codex.py"
 PLUGIN=cs-hint-codex
 MKT=sdd-misc-plugins
-VER="$(jq -r '.version' "$ROOT/$PLUGIN/.claude-plugin/plugin.json")"
+FIXTURE="$ROOT/tests/fixtures/$PLUGIN"
+VER="$(jq -r '.version' "$FIXTURE/.claude-plugin/plugin.json")"
 H="$(mktemp -d)"
 trap 'rm -rf "$H"' EXIT
 
@@ -69,7 +70,7 @@ mkdir -p "$MARKET_ROOT/.claude-plugin"
 # The retired one-hook bundle is available only in this test marketplace.
 jq --arg plugin "$PLUGIN" '.plugins += [{name: $plugin, source: ("./" + $plugin), description: "Codex sync fixture"}]' \
   "$ROOT/.claude-plugin/marketplace.json" > "$MARKET_ROOT/.claude-plugin/marketplace.json"
-cp -R "$ROOT/$PLUGIN" "$MARKET_ROOT/"
+cp -R "$FIXTURE" "$MARKET_ROOT/"
 SOURCE="$MARKET_ROOT/$PLUGIN"
 mkdir "$SOURCE/commands"
 cat > "$SOURCE/commands/demo.md" <<'COMMAND'

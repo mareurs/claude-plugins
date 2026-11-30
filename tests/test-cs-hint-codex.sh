@@ -8,7 +8,7 @@
 # See docs/superpowers/specs/2026-11-09-cs-hint-codex-bundle-design.md.
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-B="$ROOT/cs-hint-codex"
+B="$ROOT/tests/fixtures/cs-hint-codex"
 HOOK="$B/hooks/cs_hint.py"
 PASS=0; FAIL=0
 ok()  { echo "  PASS: $1"; PASS=$((PASS+1)); }

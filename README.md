@@ -25,6 +25,8 @@ codex mcp add codescout -- codescout start
 
 Codex never runs a plugin hook before you approve it, and installing the plugin does not approve it. The interactive `codex` asks at its next start ("Hooks need review"): choose "Review hooks" and press `t` to trust all, or choose "Trust all and continue". The same screen opens later with `/hooks` (Codex documents it; not tried here). Non-interactive runs (`codex exec`, an app-server client) show no prompt and run no unapproved hook. The advisories go to the model, not to your screen. The approval holds until the plugin's own files change, so a new version of the plugin asks for it again.
 
+Codex lists the shared marketplace catalog. `code-status`, `codescout-display`, `hint-echo`, and `session-toast` use Claude Code hook modules that Codex 0.172.0 rejects. `statusline` uses Claude Code's `statusLine` integration. Codex loads the `legible:explain` skill, while the `Explanatory STE` output style uses Claude Code's `/output-style`.
+
 If you installed the retired `cs-hint-codex` plugin, enable and approve Buddy's `PostToolUse` hook in `/hooks`, then run `codex plugin remove cs-hint-codex@sdd-misc-plugins` and restart Codex.
 
 OpenCode (v2), from a clone of this repo. The installer links the plugins into `~/.config/opencode/` and never edits `opencode.json`; it prints the codescout MCP block to add yourself.

@@ -32,7 +32,7 @@ codescout-companion/               -- companion plugin for codescout MCP server
   .claude-plugin/plugin.json     -- version source of truth
   hooks/                         -- register.ts (Claude Code mod: tool hooks + redirect), core/ (pure cores, no node: import), codex-hooks.json (Codex), hooks.json (Claude Code: modules + other events)
   docs/plans/                    -- design and implementation docs
-cs-hint-codex/                     -- retired Codex hook bundle, retained as a test fixture
+tests/fixtures/cs-hint-codex/       -- retired Codex hook bundle used by the sync tests
 hint-echo/                         -- Claude Code mod: shows hook additionalContext to the user
 scripts/check-versions.sh       -- version consistency validator
 ```
