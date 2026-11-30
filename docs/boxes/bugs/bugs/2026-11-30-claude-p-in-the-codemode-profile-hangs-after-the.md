@@ -24,3 +24,9 @@ status_since: 2026-11-30
 **Tests added:** the regression test and its `path:line`, or why there is none.
 
 **Resume:** the next concrete action.
+
+**Observed (2026-11-30, build 2.1.332):** `CLAUDE_CONFIG_DIR=~/.claude-codemode claude -p "<prompt>" --model haiku --strict-mcp-config --mcp-config <file> --allowedTools <one MCP tool>` ran from codescout run_command four times (stdout json, stream-json, with `< /dev/null`, with --debug-file); each was killed by `timeout` at 75 to 180 s. stream-json held only 12 `system` events (SessionStart hook_started and hook_response). The debug log shows the MCP server connected in 134 ms, the hooks finished at 00:30:52.65, then nothing but `[fs.watch probe] verdict: delivers` and idle polling until the timeout; no API request was sent, and shutdown logged `runHeadless: no result message returned from query`.
+
+**Contrast:** on 2026-11-29/30 a plain `claude -p "Reply with the word ok." --model haiku` in the same profile answered (box codemode fact on claude -p). The difference (the MCP flags, --allowedTools, the cwd in a scratchpad, or something else) is not isolated.
+
+**Next step:** rerun the plain command from the same cwd; then add one flag at a time.
