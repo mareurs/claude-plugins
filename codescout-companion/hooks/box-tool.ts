@@ -161,18 +161,14 @@ async function collectionsOf($: any): Promise<any[]> {
   return rootViewCache!
 }
 const addressOf = (c: any): string => (typeof c === 'string' ? c : (c.address ?? c.key))
-const hiddenOf = (o: any): number => {
-  const h = o?.hidden ?? o?.not_searched
-  return h ? (Number(h.terminal) || 0) + (Number(h.archived) || 0) : 0
-}
 
 export async function boxSearch($: any, input: BoxInput): Promise<string> {
   try {
     const status = input.status
-    const all = status !== undefined && status !== '' ? ['--all'] : []
+    // every entry, closed and archived too: each record carries its status (the CLI hides nothing then)
+    const all = ['--all']
     const limit = input.limit && input.limit > 0 ? input.limit : DEFAULT_LIMIT
     let recs: Rec[] = []
-    let hidden = 0
     const failed: string[] = []
     if (input.box) {
       const cols = await collectionsOf($)
@@ -181,7 +177,6 @@ export async function boxSearch($: any, input: BoxInput): Promise<string> {
     }
     if (input.query) {
       const out = await runBox($, [...(input.box ? [input.box] : []), 'find', input.query, ...all])
-      hidden += hiddenOf(out)
       recs = (out.hits ?? []).map((h: any) => ({
         box: boxOfPath(String(h.path ?? '')) ?? h.box ?? input.box ?? '',
         key: h.key,
@@ -200,9 +195,8 @@ export async function boxSearch($: any, input: BoxInput): Promise<string> {
       for (const k of keys) {
         try {
           const out = await runBox($, [k, 'list', ...all])
-          // a box key with several collections answers {collections:[{key, entries, hidden}]}
+          // a box key with several collections answers {collections:[{key, entries, ...}]}
           const parts: any[] = Array.isArray(out.collections) ? out.collections : [out]
-          for (const part of parts) hidden += hiddenOf(part)
           for (const en of parts.flatMap((part: any) => part.entries ?? []))
             recs.push({ box: boxOfPath(String(en.path ?? '')) ?? k, key: en.key, status: en.status, title: en.title, kind: en.kind, path: en.path })
         } catch (err) {
@@ -239,7 +233,6 @@ export async function boxSearch($: any, input: BoxInput): Promise<string> {
     const out = kept.slice(0, limit)
     const cut = recs.length > pool.length && (input.topic || limit > pool.length)
     const note = {
-      ...(hidden > 0 && !status ? { hidden } : {}),
       ...(failed.length ? { failed } : {}),
       ...(cut ? { cut: `read ${pool.length} of ${recs.length}; ${input.box ? 'narrow with query or status' : 'name a box'}` } : {}),
       ...(pool.length && unreadable === pool.length ? { error: 'entry files unreadable' } : {}),
@@ -265,13 +258,13 @@ export async function startBoxTool($: any): Promise<void> {
     const reg = await $.tool.register({
       name: 'box',
       description:
-        'Use this for the entries of the repository boxes (bugs, facts, decisions, frictions): one call finds or lists them and returns a JSON string, so JSON.parse it: {total, shown, entries:[{box,key,status,title,kind,created,topics,path,match,lead}], hidden?, cut?, failed?, error?}. hidden is the number of closed or archived entries left out; cut says how many entries were read; failed lists boxes that did not answer; error says why a call found nothing. lead is the first 300 characters of the entry body, so you rarely need to read the file. Arguments: query (a phrase to find in titles and bodies, the words must be adjacent; all live boxes unless box is set), box (a box or collection key such as "bugs" or "codemode/codemode"), status (default: live entries only; "all" adds closed ones), topic (keep entries that carry this topic or tag), limit (default 20).',
+        'Use this for the entries of the repository boxes (bugs, facts, decisions, frictions): one call finds or lists them and returns a JSON string, so JSON.parse it: {total, shown, entries:[{box,key,status,title,kind,created,topics,path,match,lead}], cut?, failed?, error?}. cut says how many entries were read; failed lists boxes that did not answer; error says why a call found nothing. lead is the first 300 characters of the entry body, so you rarely need to read the file. Arguments: query (a phrase to find in titles and bodies, the words must be adjacent; all live boxes unless box is set), box (a box or collection key such as "bugs" or "codemode/codemode"), status (default: every entry, each record carries its status; give a status to keep only that one), topic (keep entries that carry this topic or tag), limit (default 20).',
       inputSchema: {
         type: 'object',
         properties: {
           query: { type: 'string', description: 'phrase to find in titles and bodies (the words must be adjacent)' },
           box: { type: 'string', description: 'box or collection key; with no query, lists that box' },
-          status: { type: 'string', description: 'a status of that box (e.g. open, fixed, done) or "all"' },
+          status: { type: 'string', description: 'keep only entries with this status (e.g. open, fixed, done); default: every entry' },
           topic: { type: 'string', description: 'keep entries with this topic or tag' },
           limit: { type: 'integer', description: 'most entries to return (default 20)' },
         },
@@ -287,7 +280,7 @@ export async function startBoxTool($: any): Promise<void> {
 // The brief a subagent gets on agent.spawn: name, call shape, result shape, when to use it and when not.
 export const BOX_BRIEF =
   `The box tool: in a REPL script call JSON.parse(await tools['${TOOL_NAME}']({query, box, status, topic, limit})); ` +
-  'it returns {total, shown, entries:[{box,key,status,title,kind,created,topics,path,match,lead}], hidden?, cut?, failed?, error?}. ' +
+  'it returns {total, shown, entries:[{box,key,status,title,kind,created,topics,path,match,lead}], cut?, failed?, error?}. ' +
   'Use it for the fields of box entries (status, created, topics, title); use grep to count text in files.'
 
 export function registerBoxTool(on: any): void {

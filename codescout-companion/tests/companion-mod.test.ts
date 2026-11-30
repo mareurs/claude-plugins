@@ -1533,34 +1533,42 @@ test('box tool: no codescout in the pool, nothing is registered', async ($, on) 
 
 test('box tool: query + box runs "box <key> find <query>" and returns records with created, topics and lead read from the entry files', async ($, on) => {
   const p = 'docs/boxes/bugs/bugs/a.md'
-  const w = boxWorld(on, { 'box bugs find fix --json': { shown: true, hits: [hit('a')] } }, {
+  const w = boxWorld(on, { 'box bugs find fix --all --json': { shown: true, hits: [hit('a')] } }, {
     [abs(p)]: entryFile({ created: '2026-11-30', topics: ['hooks', 'mod'], body: 'x'.repeat(500) }),
   })
   const o = boxOut(await $.tool.call(BOXCALL({ query: 'fix', box: 'bugs' })))
-  expect(w.cmds).toEqual(['box bugs find fix --json'])
+  expect(w.cmds).toEqual(['box bugs find fix --all --json'])
   expect(o.total).toBe(1)
   expect(o.shown).toBe(1)
   expect(o.entries[0]).toMatchObject({ box: 'bugs', key: 'a', status: 'open', created: '2026-11-30', topics: ['hooks', 'mod'], match: 'm a' })
   expect(o.entries[0].lead.length).toBeLessThanOrEqual(300)
 })
 
-test('box tool: no query lists the collection; status "all" passes --all; the default keeps only live entries', async ($, on) => {
+test('box tool: no status passes --all to list and find: a closed entry is returned with its status; status "all" is the same', async ($, on) => {
   const w = boxWorld(on, {
-    'box bugs list --json': { shown: true, entries: [ent('a')] },
     'box bugs list --all --json': { shown: true, entries: [ent('a'), ent('b', 'fixed')] },
+    'box bugs find x --all --json': { shown: true, hits: [hit('a'), hit('b', 'fixed')] },
   })
-  const live = boxOut(await $.tool.call(BOXCALL({ box: 'bugs' })))
+  const list = boxOut(await $.tool.call(BOXCALL({ box: 'bugs' })))
   const all = boxOut(await $.tool.call(BOXCALL({ box: 'bugs', status: 'all' })))
-  expect(live.entries.map((e: any) => e.key)).toEqual(['a'])
-  expect(all.entries.map((e: any) => e.key)).toEqual(['a', 'b'])
-  expect(w.cmds).toEqual(['box bugs list --json', 'box bugs list --all --json'])
+  const found = boxOut(await $.tool.call(BOXCALL({ box: 'bugs', query: 'x' })))
+  expect(list.entries.map((e: any) => `${e.key}:${e.status}`)).toEqual(['a:open', 'b:fixed'])
+  expect(all.entries).toEqual(list.entries)
+  expect(found.entries.map((e: any) => e.status)).toEqual(['open', 'fixed'])
+  expect(w.cmds).toEqual(['box bugs list --all --json', 'box bugs list --all --json', 'box bugs find x --all --json'])
+})
+
+test('box tool: status "open" keeps only the open entries', async ($, on) => {
+  boxWorld(on, { 'box bugs list --all --json': { shown: true, entries: [ent('a'), ent('b', 'fixed')] } })
+  const o = boxOut(await $.tool.call(BOXCALL({ box: 'bugs', status: 'open' })))
+  expect(o.entries.map((e: any) => e.key)).toEqual(['a'])
 })
 
 test('box tool: topic filters every candidate, not the first 80', async ($, on) => {
   const entries = Array.from({ length: 100 }, (_, i) => ent(`e${i}`))
   const files: Record<string, string> = {}
   for (const e of entries) files[abs(e.path)] = entryFile({ topics: e.key === 'e89' ? ['wanted'] : ['other'] })
-  boxWorld(on, { 'box bugs list --json': { shown: true, entries } }, files)
+  boxWorld(on, { 'box bugs list --all --json': { shown: true, entries } }, files)
   const o = boxOut(await $.tool.call(BOXCALL({ box: 'bugs', topic: 'wanted' })))
   expect(o.total).toBe(1)
   expect(o.entries[0].key).toBe('e89')
@@ -1577,7 +1585,7 @@ test('box tool: an unknown box returns an error field, not a throw', async ($, o
 test('box tool: CRLF frontmatter and a missing topics field do not throw', async ($, on) => {
   const e1 = ent('a')
   const e2 = ent('b')
-  boxWorld(on, { 'box bugs list --json': { shown: true, entries: [e1, e2] } }, {
+  boxWorld(on, { 'box bugs list --all --json': { shown: true, entries: [e1, e2] } }, {
     [abs(e1.path)]: entryFile({ created: '2026-11-30', topics: ['t'], crlf: true }),
     [abs(e2.path)]: entryFile({}),
   })
@@ -1592,11 +1600,11 @@ test('box tool: CRLF frontmatter and a missing topics field do not throw', async
 test('box tool: the collections of the root view are addressed by address (claude-mod/scratchpad), never by the bare key', async ($, on) => {
   const w = boxWorld(on, {
     'box --json': { shown: true, collections: [{ key: 'bugs', box: 'bugs', address: 'bugs/bugs' }, { key: 'scratchpad', box: 'claude-mod', address: 'claude-mod/scratchpad' }] },
-    'box bugs/bugs list --json': { shown: true, entries: [ent('a')] },
-    'box claude-mod/scratchpad list --json': { shown: true, entries: [ent('s', 'open', 'docs/boxes/claude-mod/scratchpad/s.md')] },
+    'box bugs/bugs list --all --json': { shown: true, entries: [ent('a')] },
+    'box claude-mod/scratchpad list --all --json': { shown: true, entries: [ent('s', 'open', 'docs/boxes/claude-mod/scratchpad/s.md')] },
   })
   const o = boxOut(await $.tool.call(BOXCALL({})))
-  expect(w.cmds).toEqual(['box --json', 'box bugs/bugs list --json', 'box claude-mod/scratchpad list --json'])
+  expect(w.cmds).toEqual(['box --json', 'box bugs/bugs list --all --json', 'box claude-mod/scratchpad list --all --json'])
   expect(o.entries.map((e: any) => `${e.box}:${e.key}`)).toEqual(['bugs:a', 'claude-mod:s'])
 })
 
@@ -1608,20 +1616,20 @@ test('box tool: status "all" with a query passes --all to find, so a closed entr
 })
 
 test('box tool: with no box key, each record\'s box is read from its path (docs/boxes/<box>/<collection>/…)', async ($, on) => {
-  boxWorld(on, { 'box find fix --json': { shown: true, hits: [hit('a', 'open', 'docs/boxes/claude-mod/scratchpad/a.md'), hit('b', 'open', 'docs/boxes/bugs/bugs/b.md')] } })
+  boxWorld(on, { 'box find fix --all --json': { shown: true, hits: [hit('a', 'open', 'docs/boxes/claude-mod/scratchpad/a.md'), hit('b', 'open', 'docs/boxes/bugs/bugs/b.md')] } })
   const o = boxOut(await $.tool.call(BOXCALL({ query: 'fix' })))
   expect(o.entries.map((e: any) => e.box)).toEqual(['claude-mod', 'bugs'])
 })
 
 test('box tool: {shown:false, not_shown:"…"} from the CLI becomes {total:0, shown:0, entries:[], error:<not_shown>}', async ($, on) => {
-  boxWorld(on, { 'box nope list --json': { shown: false, not_shown: 'no box nope' } })
+  boxWorld(on, { 'box nope list --all --json': { shown: false, not_shown: 'no box nope' } })
   const o = boxOut(await $.tool.call(BOXCALL({ box: 'nope' })))
   expect(o).toEqual({ total: 0, shown: 0, entries: [], error: 'no box nope' })
 })
 
 test('box tool: the session cwd is a subdirectory and the CLI paths are root-relative: reads hit <root>/docs/boxes/...', async ($, on) => {
   const e1 = ent('a')
-  boxWorld(on, { 'box bugs list --json': { shown: true, entries: [e1] } }, {
+  boxWorld(on, { 'box bugs list --all --json': { shown: true, entries: [e1] } }, {
     [`${W}/repo/${e1.path}`]: entryFile({ created: '2026-11-30', topics: ['t'] }),
   }, undefined, { cwd: `${W}/repo/codescout-companion`, root: `${W}/repo` })
   const o = boxOut(await $.tool.call(BOXCALL({ box: 'bugs', topic: 't' })))
@@ -1631,7 +1639,7 @@ test('box tool: the session cwd is a subdirectory and the CLI paths are root-rel
 })
 
 test('box tool: every read of a non-empty pool fails: the answer carries an error field', async ($, on) => {
-  boxWorld(on, { 'box bugs list --json': { shown: true, entries: [ent('a')] } })
+  boxWorld(on, { 'box bugs list --all --json': { shown: true, entries: [ent('a')] } })
   const o = boxOut(await $.tool.call(BOXCALL({ box: 'bugs' })))
   expect(o.total).toBe(1)
   expect(o.error).toBe('entry files unreadable')
@@ -1709,7 +1717,7 @@ test('box brief: a second session.start with no codescout in the pool leaves the
 test('box brief: BOX_BRIEF is at most 400 characters and names the tool, its call shape, and grep', () => {
   expect(BOX_BRIEF.length).toBeLessThanOrEqual(400)
   expect(BOX_BRIEF).toContain(`tools['${TOOL_NAME}']`)
-  for (const k of ['query', 'box', 'status', 'topic', 'limit', 'JSON.parse', 'total', 'entries', 'hidden', 'error', 'grep']) expect(BOX_BRIEF).toContain(k)
+  for (const k of ['query', 'box', 'status', 'topic', 'limit', 'JSON.parse', 'total', 'entries', 'cut', 'failed', 'error', 'grep']) expect(BOX_BRIEF).toContain(k)
 })
 
 // ---- fix wave: name, Code Mode gate, hidden, cuts, not_done, read-only box, resume -----------------
@@ -1741,27 +1749,11 @@ test('box tool: codescout in the pool, Code Mode env unset: nothing registered, 
   expect(seen[0].prompt).toBe('Do the work.')
 })
 
-test('box tool: hidden counts the closed entries a default list (terminal + archived) and find (not_searched) leave out', async ($, on) => {
-  boxWorld(on, {
-    'box bugs list --json': { shown: true, entries: [ent('a')], hidden: { terminal: 3, archived: 1 } },
-    'box bugs find x --json': { shown: true, hits: [hit('a')], not_searched: { terminal: 5, archived: 2 } },
-    'box bugs list --all --json': { shown: true, entries: [ent('a')], hidden: { terminal: 0, archived: 0 } },
-  })
-  expect(boxOut(await $.tool.call(BOXCALL({ box: 'bugs' }))).hidden).toBe(4)
-  expect(boxOut(await $.tool.call(BOXCALL({ box: 'bugs', query: 'x' }))).hidden).toBe(7)
-  expect(boxOut(await $.tool.call(BOXCALL({ box: 'bugs', status: 'all' }))).hidden).toBeUndefined()
-})
-
-test('box tool: hidden is omitted when nothing is hidden', async ($, on) => {
-  boxWorld(on, { 'box bugs list --json': { shown: true, entries: [ent('a')], hidden: { terminal: 0, archived: 0 } } })
-  expect(boxOut(await $.tool.call(BOXCALL({ box: 'bugs' }))).hidden).toBeUndefined()
-})
-
 test('box tool: 250 entries with a topic: the answer says how many were read (cut)', async ($, on) => {
   const entries = Array.from({ length: 250 }, (_, i) => ent(`e${i}`))
   const files: Record<string, string> = {}
   for (const e of entries) files[abs(e.path)] = entryFile({ topics: ['t'] })
-  boxWorld(on, { 'box bugs list --json': { shown: true, entries } }, files)
+  boxWorld(on, { 'box bugs list --all --json': { shown: true, entries } }, files)
   const o = boxOut(await $.tool.call(BOXCALL({ box: 'bugs', topic: 't' })))
   expect(o.cut).toBe('read 200 of 250; narrow with query or status')
 })
@@ -1770,7 +1762,7 @@ test('box tool: limit 100 reads 100 entries, every one has a lead, no cut', asyn
   const entries = Array.from({ length: 150 }, (_, i) => ent(`e${i}`))
   const files: Record<string, string> = {}
   for (const e of entries) files[abs(e.path)] = entryFile({})
-  boxWorld(on, { 'box bugs list --json': { shown: true, entries } }, files)
+  boxWorld(on, { 'box bugs list --all --json': { shown: true, entries } }, files)
   const o = boxOut(await $.tool.call(BOXCALL({ box: 'bugs', limit: 100 })))
   expect(o.entries.length).toBe(100)
   expect(o.entries.every((e: any) => typeof e.lead === 'string')).toBe(true)
@@ -1778,7 +1770,7 @@ test('box tool: limit 100 reads 100 entries, every one has a lead, no cut', asyn
 })
 
 test('box tool: {done:false, not_done:"…"} from the CLI becomes the error field', async ($, on) => {
-  boxWorld(on, { 'box bugs find x --json': { done: false, not_done: '`find` needs a text' } })
+  boxWorld(on, { 'box bugs find x --all --json': { done: false, not_done: '`find` needs a text' } })
   const o = boxOut(await $.tool.call(BOXCALL({ box: 'bugs', query: 'x' })))
   expect(o).toEqual({ total: 0, shown: 0, entries: [], error: '`find` needs a text' })
 })
@@ -1794,17 +1786,17 @@ test('box tool: a box that is not in the root view is refused and no codescout v
 })
 
 test('box tool: box:"bugs" (a key of the root view) works', async ($, on) => {
-  const w = boxWorld(on, { 'box bugs list --json': { shown: true, entries: [ent('a')] } })
+  const w = boxWorld(on, { 'box bugs list --all --json': { shown: true, entries: [ent('a')] } })
   const o = boxOut(await $.tool.call(BOXCALL({ box: 'bugs' })))
   expect(o.total).toBe(1)
-  expect(w.cmds).toEqual(['box bugs list --json'])
+  expect(w.cmds).toEqual(['box bugs list --all --json'])
 })
 
 test('box tool: one box of several fails: its address is named in failed, the others are returned', async ($, on) => {
   boxWorld(on, {
     'box --json': { shown: true, collections: [{ key: 'a', box: 'a', address: 'a/a' }, { key: 'b', box: 'b', address: 'b/b' }] },
-    'box a/a list --json': { shown: true, entries: [ent('x', 'open', 'docs/boxes/a/a/x.md')] },
-    'box b/b list --json': { shown: false, not_shown: 'broken' },
+    'box a/a list --all --json': { shown: true, entries: [ent('x', 'open', 'docs/boxes/a/a/x.md')] },
+    'box b/b list --all --json': { shown: false, not_shown: 'broken' },
   })
   const o = boxOut(await $.tool.call(BOXCALL({})))
   expect(o.total).toBe(1)
@@ -1825,9 +1817,9 @@ test('box tool: Code Mode on but no codescout tool in the pool: nothing register
   expect(seen[0].prompt).toBe('Do the work.')
 })
 
-test('box tool: a box key with two collections returns the entries of both and the summed hidden', async ($, on) => {
+test('box tool: a box key with two collections returns the entries of both', async ($, on) => {
   boxWorld(on, {
-    'box codemode list --json': {
+    'box codemode list --all --json': {
       shown: true,
       box: 'codemode',
       collections: [
@@ -1838,12 +1830,11 @@ test('box tool: a box key with two collections returns the entries of both and t
   })
   const o = boxOut(await $.tool.call(BOXCALL({ box: 'codemode' })))
   expect(o.entries.map((e: any) => e.key)).toEqual(['x', 'y'])
-  expect(o.hidden).toBe(4)
 })
 
 test('box tool: the cut note says "name a box" only when no box was given', async ($, on) => {
   const entries = Array.from({ length: 250 }, (_, i) => ent(`e${i}`))
-  boxWorld(on, { 'box bugs list --json': { shown: true, entries }, 'box --json': { shown: true, collections: [{ key: 'bugs', box: 'bugs', address: 'bugs' }] } })
+  boxWorld(on, { 'box bugs list --all --json': { shown: true, entries }, 'box --json': { shown: true, collections: [{ key: 'bugs', box: 'bugs', address: 'bugs' }] } })
   const given = boxOut(await $.tool.call(BOXCALL({ box: 'bugs', topic: 't' })))
   expect(given.cut).toBe('read 200 of 250; narrow with query or status')
   const none = boxOut(await $.tool.call(BOXCALL({ topic: 't' })))
@@ -1857,7 +1848,7 @@ const freshStart = async ($: any, on: any) => {
   on('session.start', () => ({ cwd: '/proj' }))
   await start($)
 }
-const BINLIST = { 'box find x --json': { shown: true, hits: [{ key: 'a', status: 'open', title: 't', path: 'docs/boxes/bugs/bugs/a.md', line: 1, match: 'm' }] } }
+const BINLIST = { 'box find x --all --json': { shown: true, hits: [{ key: 'a', status: 'open', title: 't', path: 'docs/boxes/bugs/bugs/a.md', line: 1, match: 'm' }] } }
 
 test('box binary: plain codescout is tried first; the self-bin lookup does not run when it works', async ($, on) => {
   const w = boxWorld(on, BINLIST)
