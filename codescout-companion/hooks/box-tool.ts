@@ -137,6 +137,7 @@ async function runBox($: any, args: string[]): Promise<any> {
     if (found && !tries.includes(found)) {
       used = found
       tried = await attempt(found)
+      if (tried.spawnFailed) selfBin = undefined // the path is dead: a later call may look again
     }
   }
   if (!tried.spawnFailed) binCache = used
@@ -264,11 +265,11 @@ export async function startBoxTool($: any): Promise<void> {
     const reg = await $.tool.register({
       name: 'box',
       description:
-        'Use this for the entries of the repository boxes (bugs, facts, decisions, frictions): one call finds or lists them and returns a JSON string, so JSON.parse it: {total, shown, entries:[{box,key,status,title,kind,created,topics,path,match,lead}], hidden?, cut?, failed?, error?}. hidden is the number of closed or archived entries left out; cut says how many entries were read; failed lists boxes that did not answer; error says why a call found nothing. lead is the first 300 characters of the entry body, so you rarely need to read the file. Arguments: query (text to find in titles and bodies, all live boxes unless box is set), box (a box or collection key such as "bugs" or "codemode/codemode"), status (default: live entries only; "all" adds closed ones), topic (keep entries that carry this topic or tag), limit (default 20).',
+        'Use this for the entries of the repository boxes (bugs, facts, decisions, frictions): one call finds or lists them and returns a JSON string, so JSON.parse it: {total, shown, entries:[{box,key,status,title,kind,created,topics,path,match,lead}], hidden?, cut?, failed?, error?}. hidden is the number of closed or archived entries left out; cut says how many entries were read; failed lists boxes that did not answer; error says why a call found nothing. lead is the first 300 characters of the entry body, so you rarely need to read the file. Arguments: query (a phrase to find in titles and bodies, the words must be adjacent; all live boxes unless box is set), box (a box or collection key such as "bugs" or "codemode/codemode"), status (default: live entries only; "all" adds closed ones), topic (keep entries that carry this topic or tag), limit (default 20).',
       inputSchema: {
         type: 'object',
         properties: {
-          query: { type: 'string', description: 'text to find in titles and bodies' },
+          query: { type: 'string', description: 'phrase to find in titles and bodies (the words must be adjacent)' },
           box: { type: 'string', description: 'box or collection key; with no query, lists that box' },
           status: { type: 'string', description: 'a status of that box (e.g. open, fixed, done) or "all"' },
           topic: { type: 'string', description: 'keep entries with this topic or tag' },
