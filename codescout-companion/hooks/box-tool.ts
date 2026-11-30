@@ -7,8 +7,10 @@
 // (b) `codescout run_command` with `codescout box bugs list --all --json` (23.9 KB) returns a buffer
 //     envelope ("1791 of 23935 bytes shown", output_id @cmd_...), not the whole JSON. `$.mcp.call` of
 //     the same tool is the same tool, so it buffers alike. The runner is therefore `$.process.run` with
-//     the codescout binary: the newest ~/.cache/codescout/self-bin/*/codescout, found once per session
-//     (no hash in the source), falling back to `codescout` on the engine's PATH.
+//     a codescout binary: the newest ~/.cache/codescout/self-bin/*/codescout that is executable (not a
+//     dangling link) and answers `--version` with "codescout " (not a test binary), found once per
+//     session (no hash in the source); none qualifies, or a spawn fails (exit 127, ENOENT, failed to
+//     start): plain `codescout` on the engine's PATH, one retry and no loop.
 // (c) `import { registerBoxTool } from './box-tool.ts'` in register.ts: loads: the hooks module compiles and runs
 //     with it, `claude plugin test` and `claude plugin validate` pass; no .mjs fallback is needed.
 //     A second session.start hook without a matcher is refused, so register.ts's session.start calls
@@ -74,12 +76,13 @@ const boxOfPath = (p: string): string | undefined => p.match(/^docs\/boxes\/([^/
 const failure = (error: string) => JSON.stringify({ total: 0, shown: 0, entries: [], error: error.slice(0, 200) })
 
 let binCache: string | undefined
+const FIND_BIN =
+  'ls -t "${HOME:-$USERPROFILE}"/.cache/codescout/self-bin/*/codescout 2>/dev/null | while read -r f; do [ -x "$f" ] || continue; case "$("$f" --version 2>/dev/null)" in "codescout "*) echo "$f"; break;; esac; done'
 async function codescoutBin($: any): Promise<string> {
   if (binCache) return binCache
   try {
-    const r = await $.process.run(['sh', '-c', 'ls -t "${HOME:-$USERPROFILE}"/.cache/codescout/self-bin/*/codescout 2>/dev/null | head -1'])
-    const found = String(r.stdout ?? '').trim()
-    binCache = found || 'codescout'
+    const r = await $.process.run(['sh', '-c', FIND_BIN])
+    binCache = String(r.stdout ?? '').trim().split('\n')[0] || 'codescout'
   } catch {
     binCache = 'codescout'
   }
@@ -104,9 +107,25 @@ async function projectRoot($: any): Promise<string> {
 }
 
 async function runBox($: any, args: string[]): Promise<any> {
-  const bin = await codescoutBin($)
   const root = await projectRoot($)
-  const r = await $.process.run([bin, 'box', '--project', root, ...args, '--json'], { timeoutMs: 60000 })
+  const attempt = async (bin: string): Promise<any> => {
+    try {
+      const got = await $.process.run([bin, 'box', '--project', root, ...args, '--json'], { timeoutMs: 60000 })
+      const failedToStart = got.exitCode === 127 || /failed to start|ENOENT/.test(String(got.stderr ?? ''))
+      return failedToStart ? { spawnFailed: true, got } : { got }
+    } catch (err) {
+      return { spawnFailed: true, got: { exitCode: 127, stdout: '', stderr: String((err as Error)?.message ?? err) } }
+    }
+  }
+  const bin = await codescoutBin($)
+  let tried = await attempt(bin)
+  if (tried.spawnFailed && bin !== 'codescout') {
+    // a cached path that is dead: drop it and try plain codescout once
+    binCache = undefined
+    tried = await attempt('codescout')
+    if (!tried.spawnFailed) binCache = 'codescout'
+  }
+  const r = tried.got
   let out: any
   try {
     out = JSON.parse(r.stdout)

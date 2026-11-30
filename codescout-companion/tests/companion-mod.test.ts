@@ -1466,8 +1466,9 @@ const entryFile = (o: { created?: string; topics?: string[]; body?: string; crlf
   const txt = `${front.join('\n')}\n# Title\n\n${o.body ?? 'The first paragraph of the entry.'}\n\nSecond paragraph.\n`
   return o.crlf ? txt.replace(/\n/g, '\r\n') : txt
 }
-const boxWorld = (on: any, cli: Record<string, unknown>, files: Record<string, string> = {}, pool?: string[], opt: { cwd?: string; root?: string; env?: Record<string, string> } = {}) => {
+const boxWorld = (on: any, cli: Record<string, unknown>, files: Record<string, string> = {}, pool?: string[], opt: { cwd?: string; root?: string; env?: Record<string, string>; sh?: string; failBins?: string[] } = {}) => {
   const cmds: string[] = []
+  const bins: string[] = []
   const BOXTOOLS = POOL
   const defaultRoot = !('box --json' in cli)
   const rootView = { shown: true, collections: ['bugs', 'nope', 'a', 'b', 'codemode'].map(k => ({ key: k, box: k, address: `${k}/${k}` })).concat([{ key: 'bugs', box: 'bugs', address: 'bugs' }]) }
@@ -1478,8 +1479,10 @@ const boxWorld = (on: any, cli: Record<string, unknown>, files: Record<string, s
     env: opt.env ?? { CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1' },
     run: argv => {
       if (argv[0] === 'git') return opt.root ? { exitCode: 0, stdout: `${opt.root}\n` } : null
-      if (argv[0] === 'sh') return { exitCode: 0, stdout: `${BOXBIN}\n` }
-      if (argv[0] !== BOXBIN) return null
+      if (argv[0] === 'sh') return { exitCode: 0, stdout: opt.sh ?? `${BOXBIN}\n` }
+      if (argv[0] !== BOXBIN && argv[0] !== 'codescout') return null
+      bins.push(argv[0])
+      if (opt.failBins?.includes(argv[0])) return { exitCode: 127, stdout: '' }
       // the CLI runs against the project root, not the process cwd: `box --project <root> …`
       const rest = argv.slice(1)
       const at = rest.indexOf('--project')
@@ -1491,7 +1494,7 @@ const boxWorld = (on: any, cli: Record<string, unknown>, files: Record<string, s
       return key in cli ? { exitCode: 0, stdout: JSON.stringify(cli[key]) } : { exitCode: 1, stdout: 'unknown command' }
     },
   })
-  return { ...w, cmds }
+  return { ...w, cmds, bins }
 }
 const BOXCALL = (args: Record<string, unknown>) => ({ tool: TOOL_NAME, ...args }) as any
 const boxOut = (r: any) => JSON.parse(r.result)
@@ -1841,4 +1844,48 @@ test('box tool: the cut note says "name a box" only when no box was given', asyn
   expect(given.cut).toBe('read 200 of 250; narrow with query or topic')
   const none = boxOut(await $.tool.call(BOXCALL({ topic: 't' })))
   expect(none.cut).toBe('read 200 of 250; name a box')
+})
+
+// ---- the codescout binary: a working self-bin, else plain codescout; one retry on a spawn failure ------
+
+const freshStart = async ($: any, on: any) => {
+  on('tool.register', () => ({ value: { tool: TOOL_NAME } }))
+  on('session.start', () => ({ cwd: '/proj' }))
+  await start($)
+}
+const BINLIST = { 'box find x --json': { shown: true, hits: [{ key: 'a', status: 'open', title: 't', path: 'docs/boxes/bugs/bugs/a.md', line: 1, match: 'm' }] } }
+
+test('box binary: the lookup keeps only a candidate that is executable and answers --version with "codescout "', async ($, on) => {
+  const w = boxWorld(on, BINLIST)
+  await freshStart($, on)
+  await $.tool.call(BOXCALL({ query: 'x' }))
+  const sh = w.runs.find(a => a[0] === 'sh')!.join(' ')
+  expect(sh).toContain('[ -x "$f" ]')
+  expect(sh).toContain('--version')
+  expect(sh).toContain('"codescout "*')
+  expect(w.bins[0]).toBe(BOXBIN)
+})
+
+test('box binary: no candidate qualifies: plain codescout is used', async ($, on) => {
+  const w = boxWorld(on, BINLIST, {}, undefined, { sh: '' })
+  await freshStart($, on)
+  const o = boxOut(await $.tool.call(BOXCALL({ query: 'x' })))
+  expect(o.total).toBe(1)
+  expect(w.bins).toEqual(['codescout'])
+})
+
+test('box binary: the cached binary fails to start: one retry with plain codescout, and the result is returned', async ($, on) => {
+  const w = boxWorld(on, BINLIST, {}, undefined, { failBins: [BOXBIN] })
+  await freshStart($, on)
+  const o = boxOut(await $.tool.call(BOXCALL({ query: 'x' })))
+  expect(o.total).toBe(1)
+  expect(w.bins).toEqual([BOXBIN, 'codescout'])
+})
+
+test('box binary: the retry fails too: the error field, and exactly two attempts', async ($, on) => {
+  const w = boxWorld(on, BINLIST, {}, undefined, { failBins: [BOXBIN, 'codescout'] })
+  await freshStart($, on)
+  const o = boxOut(await $.tool.call(BOXCALL({ query: 'x' })))
+  expect(typeof o.error).toBe('string')
+  expect(w.bins).toEqual([BOXBIN, 'codescout'])
 })
