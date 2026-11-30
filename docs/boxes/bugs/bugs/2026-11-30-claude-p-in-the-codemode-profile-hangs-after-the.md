@@ -29,4 +29,6 @@ status_since: 2026-11-30
 
 **Contrast:** on 2026-11-29/30 a plain `claude -p "Reply with the word ok." --model haiku` in the same profile answered (box codemode fact on claude -p). The difference (the MCP flags, --allowedTools, the cwd in a scratchpad, or something else) is not isolated.
 
-**Next step:** rerun the plain command from the same cwd; then add one flag at a time.
+**Contrast 2:** the same day, the same flags (`--strict-mcp-config --mcp-config <file> --allowedTools <tool>`, `< /dev/null`, stream-json, cwd the repository) with `CLAUDE_CONFIG_DIR=~/.claude` finished in 8 s, as did a plain prompt there. So the flags alone do not hang; the codemode profile (its plugins, mods or the Code Mode variable) is the suspect.
+
+**Next step:** in ~/.claude-codemode, rerun the plain prompt from the repository cwd; then add one flag at a time.
