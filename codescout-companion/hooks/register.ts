@@ -658,7 +658,8 @@ export const register: Register = on => {
       } catch {
         out = null
       }
-      if (res.isError || !out || typeof out.exit_code !== 'number' || /pending_ack/.test(text)) {
+      // The field, not the text: stdout is the command's own output, and a file that mentions pending_ack is not an ack request.
+      if (res.isError || !out || typeof out.exit_code !== 'number' || out.pending_ack) {
         return next(e)
       }
       const stdout = String(out.stdout ?? '')
@@ -666,22 +667,25 @@ export const register: Register = on => {
       const call = fmtCall('run_command', args)
       // A REPL script's call (tool_use_id repl_<uuid>) reads `$` as text: it gets the command's own stdout.
       const nested = String((e as { tool_use_id?: string }).tool_use_id ?? '').startsWith('repl_')
-      if (out.exit_code !== 0) {
+      // A script's `$` reads a long output as text, and the text is the whole of it or an error: a buffered reply is the
+      // second, so the script cannot go on with a cut text as if it were complete. The model's own call keeps the reply.
+      if (out.exit_code !== 0 || (nested && out.output_id)) {
         // Native Bash reports a non-zero exit as an error result, "Exit code N" and then the output. A script's
         // `$` reads that shape; the model's own call keeps the redirect's prefix and the call it ran.
+        const code = out.exit_code !== 0 ? out.exit_code : 1
         return {
           deny: nested
-            ? `Exit code ${out.exit_code}\n${stdout}${stderr}` +
+            ? `Exit code ${code}\n${stdout}${stderr}` +
               (out.output_id
-                ? `\n[output cut: the full text is buffered as ${out.output_id}; query it with tools.mcp__codescout__run_command({command: 'grep PAT ${out.output_id}'})]`
+                ? `\n[output cut: the text above is the start of it, the full output is buffered as ${out.output_id}. A script's shell call returns a short output only. Redirect to a file and read it (await $\`COMMAND > /tmp/out.txt\`, then file('/tmp/out.txt').text()), page the buffer with tools.mcp__codescout__read_file({path: '${out.output_id}', start_line: 1, end_line: 1500}), or filter it with tools.mcp__codescout__run_command({command: 'grep PAT ${out.output_id}'})]`
                 : '')
             : `[codescout-redirect] codescout ${call} exited ${out.exit_code}\n${stdout}${stderr}`,
         }
       }
       // stdout carries codescout's own reply, so the agent sees what run_command returns.
-      // A buffered reply stays whole: its stdout is the head, and the script needs the output_id.
+      // A buffered reply stays whole for the model's own call: its stdout is the head, and the model needs the output_id.
       return {
-        result: { stdout: nested && !out.output_id ? stdout : text, stderr: '', interrupted: false },
+        result: { stdout: nested ? stdout : text, stderr: '', interrupted: false },
         context: [
           note('Bash', call) +
             (out.output_id

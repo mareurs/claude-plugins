@@ -249,8 +249,8 @@ for (const command of ['echo a && echo b', 'echo a; uname -sr', 'jq -r .version 
 }
 
 // A call made by a REPL script (tool_use_id repl_<uuid>) gets the command's own stdout, so `$` reads text.
-// A buffered reply stays the whole envelope: its stdout is only the head, and the script needs output_id.
-test('Bash: a REPL script call gets the raw stdout; a buffered reply keeps the envelope', async ($, on) => {
+// A buffered reply is an error for the script, with the head and the way to the rest: it never reads a cut text as whole.
+test('Bash: a REPL script call gets the raw stdout; a buffered reply is an error that names the way to the rest', async ($, on) => {
   let reply = JSON.stringify({ exit_code: 0, stdout: 'hello\n', stderr: '' })
   setup(on)
   on('mcp.call', () => ok(reply))
@@ -262,7 +262,27 @@ test('Bash: a REPL script call gets the raw stdout; a buffered reply keeps the e
 
   expect(nested.result.stdout).toBe('hello\n')
   expect(model.result.stdout).toBe(JSON.stringify({ exit_code: 0, stdout: 'hello\n', stderr: '' }))
-  expect(buffered.result.stdout).toBe(reply)
+  expect(buffered.result).toBeUndefined()
+  expect(buffered.deny.startsWith('Exit code 1\nhead of it')).toBe(true)
+  expect(buffered.deny).toContain('[output cut:')
+  expect(buffered.deny).toContain("tools.mcp__codescout__read_file({path: '@cmd_abc', start_line: 1, end_line: 1500})")
+  expect(buffered.deny).toContain("tools.mcp__codescout__run_command({command: 'grep PAT @cmd_abc'})")
+  expect(buffered.deny).toContain("file('/tmp/out.txt').text()")
+})
+
+// The pending_ack test reads the field of the reply. stdout is the command's own output, and a file that mentions
+// pending_ack is not an acknowledgement request.
+test('Bash: output that mentions pending_ack is the command\'s output, not an ack request', async ($, on) => {
+  const reply = JSON.stringify({ exit_code: 0, stdout: 'a note on a "pending_ack": "@ack_1" field\n', stderr: '' })
+  setup(on)
+  on('mcp.call', () => ok(reply))
+
+  const nested: any = await $.tool.call({ tool: 'Bash', command: 'git show HEAD:note.md', tool_use_id: 'repl_1' } as any)
+  const model: any = await $.tool.call({ tool: 'Bash', command: 'git show HEAD:note.md', tool_use_id: 'toolu_1' } as any)
+
+  expect(nested.deny).toBeUndefined()
+  expect(nested.result.stdout).toBe('a note on a "pending_ack": "@ack_1" field\n')
+  expect(model.deny).toBeUndefined()
 })
 
 test('Bash: a background call, a pending_ack and a codescout error go on to the guard', async ($, on) => {
