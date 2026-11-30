@@ -21,8 +21,8 @@ Fourth arm of the box-tool series (entries 2026-11-30-a-box-tool-of-a-mod-named-
 | B2 | not comparable, see below | | 174K (4.2 req, 31K dyn) | | | 284K (6.6 req, 59K dyn) |
 
 **Reading.**
-- The hook carries most of the saving and none of the misuse: B3 is 47% (Haiku) and 27% (Sonnet) under control, B1 is 44% under control for Haiku, B4 stays at the control cost with no tool use. The text placed by hand in the prompt did better (77K on B3 for both models): with the hook, 17 of 20 runs on B1 and B3 spent a second script before the filter, one to look at the shape of the records, which is 34K more.
-- The brief sits after the task and outside the indented block that the harness puts around a computed task. Whether the place or the harness frame costs the first-script confidence was not tested.
+- The hook carries most of the saving and none of the misuse: B3 is 47% (Haiku) and 27% (Sonnet) under control, B1 is 44% under control for Haiku, B4 stays at the control cost with no tool use. The text placed by hand in the prompt did better (77K on B3 for both models): with the hook, 16 of 20 runs on B1 and B3 took 3 or 4 requests (a second script, one run a fourth request) where 4 took 2; each extra request is 34K. What the second script did was not classified.
+- The brief sits after the task and outside the indented block that the harness puts around a computed task. Whether the place or the harness frame costs the extra script was not tested.
 - B2 is not scored against the earlier arms: its truth moved. The entry 2026-11-29-does-this-session-run-code-mode-proper-a-repl-tool-and-does (topic mods, created 2026-11-29) has status done, so the tool, which lists live entries only by default, counts 3 and the files count 4. Runs that trusted the tool answered 3 (2 Haiku, 1 Sonnet, each 2 to 3 requests); runs that checked with grep answered 4 and cost 161K to 402K. The tool says nothing about the closed entries it hides.
 - A change the result calls for, not done: when the default hides closed entries, the result should say so in one line (hidden count and the argument that adds them), the lenient rule 6 of the IRON LAW.
 

@@ -40,6 +40,14 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
+
+  // Lab carrier: a spawn whose description starts with "cbx " gets the brief appended to its prompt.
+  const BRIEF = 'Tool for the entries of the boxes: tools.mcp__cbox__box (call it inside a REPL script, no lookup needed). It takes {query?, box?, status?, topic?, limit?} and returns a JSON string: JSON.parse it to {total, shown, entries:[...]}. Use it for questions about the fields of box entries (status, created, topics, title); for counting text in files, use grep.'
+  on('agent.spawn', async ($, e, next) => {
+    if (typeof e.description === 'string' && e.description.startsWith('cbx ')) return next({ ...e, prompt: e.prompt + '\n\n' + BRIEF })
+    return next(e)
+  })
+
   on('tool.run', { tool: 'mcp__cbox__box' }, async ($, e) => {
     const input = e as unknown as { query?: string; box?: string; status?: string; topic?: string; limit?: number }
     const run = async (args: string[]) => {

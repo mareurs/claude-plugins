@@ -32,6 +32,7 @@ All entries are in the box `codemode/codemode`; every run is Haiku 5.5 or Sonnet
 2. `2026-11-30-the-same-box-tool-with-sonnet-named-in-the-prompt-20-of-20`: same, Sonnet.
 3. `2026-11-30-with-the-call-shape-and-a-when-to-use-line-in-the-prompt-the`: the prompt gives the call shape and a when-to-use line.
 4. `2026-11-30-a-subagent-costs-34-0k-input-tokens-per-request-before-it`: the static baseline and the split of every figure into static and dynamic.
+5. `2026-11-30-a-hook-on-agent-spawn-that-adds-the-call-shape-to-a-neutral`: the carrier. A hook on `agent.spawn` adds the brief to a neutral prompt.
 
 ### Tasks and truths (frozen at the time of the first run)
 
@@ -79,7 +80,7 @@ The IRON LAW of the repository applies: a design that adds a surface names the r
    - a hook on `agent.spawn` in the mod (the peer session measured a one-sentence hint through it: adoption 18 of 18 on the whole-file tool). Costs rule 4 (token economy) a little per spawn, and only works where the mod is loaded;
    - one line in the SubagentStart pointer of `codescout-companion` (about 3.4 KB today, capped at 5000 B by `tests/test-subagent-guidance.sh`). Reaches every profile; costs the byte budget of that payload;
    - the tool description alone: not enough, the name-only arm already had it.
-   Recommended: measure `agent.spawn` first with a neutral prompt, then move the line to the pointer if the result holds.
+   Measured (entry 5): `agent.spawn` kept most of the saving, none of the misuse, and 2.8 to 3.2 requests where the same text in the prompt reached 2.0 (B3: 47% under control for Haiku, 27% for Sonnet; the text by hand: 69% and 49%). Next: the same text before the task, then the pointer. The tool's default of live entries only changed a B2 answer from 4 to 3 in 3 runs of 10; its result should say how many closed entries it hid.
 2. **Where the tool lives.** A dev mod lives in the session folder. Shipping needs a plugin in the repository (`cbox` or part of `codescout-companion`'s mod), with the codescout path resolved by lookup, not by hash. A subcommand of the codescout CLI (`codescout box --json find ... --fields ...`) that returns the same records would remove the mod's frontmatter reads and the path problem, and any agent could call it from `run_command`; it costs rule 1 (one model, one method) if the mod stays beside it. Decision for the codescout owners.
 3. **Records, not prose.** The tool returns a JSON string. The structuredContent series of the same box found that a script receives `structuredContent` as a string and text blocks as text; the tool uses text so that no switch of the server is needed.
 4. **Scope of the tool.** Read only. It does not file, close or edit an entry; `codescout box add` stays the one way to write.
@@ -108,7 +109,7 @@ Read from the `prompt_snapshot` and attachment entries of one Haiku subagent tra
 
 ## Not measured, in order of value
 
-1. The carrier: the same four tasks with a neutral prompt and the brief added by `agent.spawn`, n=5, both models.
+1. The brief placed before the task, and the main agent (no subagent, the brief in the SessionStart pointer). The `agent.spawn` carrier is measured (entry 5 of the Evidence list).
 2. The 34K prefix, measured in characters per piece above; not measured: the effect of removing a piece (a shorter skill listing, no project CLAUDE.md) on a run.
 3. The main agent: no subagent, the brief in the SessionStart pointer.
 4. More box tasks (decisions, `supersede` chains, anchors), a tool unnamed, and a second profile.
