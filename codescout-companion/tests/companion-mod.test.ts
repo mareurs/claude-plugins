@@ -1717,10 +1717,10 @@ test('box brief: a second session.start with no codescout in the pool leaves the
 test('box brief: BOX_BRIEF is at most 400 characters and names the tool, its call shape, and grep', () => {
   expect(BOX_BRIEF.length).toBeLessThanOrEqual(400)
   expect(BOX_BRIEF).toContain(`tools['${TOOL_NAME}']`)
-  for (const k of ['query', 'box', 'status', 'topic', 'limit', 'JSON.parse', 'total', 'entries', 'cut', 'failed', 'error', 'grep']) expect(BOX_BRIEF).toContain(k)
+  for (const k of ['query', 'box', 'status', 'topic', 'limit', 'JSON.parse', 'total', 'entries', 'cut', 'failed', 'error', 'grep', 'total counts']) expect(BOX_BRIEF).toContain(k)
 })
 
-// ---- fix wave: name, Code Mode gate, hidden, cuts, not_done, read-only box, resume -----------------
+// ---- fix wave: name, Code Mode gate, cuts, not_done, read-only box, resume -----------------
 
 test('box tool: the real name is mcp__codescout-companion__box', () => {
   expect(TOOL_NAME).toBe('mcp__codescout-companion__box')
@@ -1823,8 +1823,8 @@ test('box tool: a box key with two collections returns the entries of both', asy
       shown: true,
       box: 'codemode',
       collections: [
-        { key: 'c1', entries: [ent('x', 'open', 'docs/boxes/codemode/c1/x.md')], hidden: { terminal: 1, archived: 0 } },
-        { key: 'c2', entries: [ent('y', 'open', 'docs/boxes/codemode/c2/y.md')], hidden: { terminal: 2, archived: 1 } },
+        { key: 'c1', entries: [ent('x', 'open', 'docs/boxes/codemode/c1/x.md')], hidden: { terminal: 0, archived: 0 } },
+        { key: 'c2', entries: [ent('y', 'open', 'docs/boxes/codemode/c2/y.md')], hidden: { terminal: 0, archived: 0 } },
       ],
     },
   })
@@ -1941,4 +1941,55 @@ test('box binary: exit 0 with JSON on stdout is kept even when stderr says "fail
   const o = boxOut(await $.tool.call(BOXCALL({ query: 'x' })))
   expect(o.total).toBe(1)
   expect(w.bins).toEqual(['codescout'])
+})
+
+// ---- minors: wording, note on an unknown status, lookup bounds ---------------------------------------
+
+test('box tool: the description says "all boxes", never "live", and teaches counting by status', async ($, on) => {
+  boxWorld(on, {})
+  const regs: any[] = []
+  on('tool.register', (_: unknown, e: any) => (regs.push(e), { value: { tool: TOOL_NAME } }))
+  on('session.start', () => ({ cwd: '/proj' }))
+  await start($)
+  expect(regs[0].description).toContain('all boxes unless box is set')
+  expect(regs[0].description).not.toContain('live')
+  expect(regs[0].description).toContain('total counts every status')
+  expect(regs[0].description).toContain('note')
+})
+
+test('box tool: a status no entry has returns total 0 and a note naming the present statuses; a known status has no note', async ($, on) => {
+  boxWorld(on, { 'box bugs list --all --json': { shown: true, entries: [ent('a'), ent('b', 'fixed')] } })
+  const none = boxOut(await $.tool.call(BOXCALL({ box: 'bugs', status: 'closed' })))
+  expect(none.total).toBe(0)
+  expect(none.note).toBe('no entry has status "closed"; present: open, fixed')
+  const open = boxOut(await $.tool.call(BOXCALL({ box: 'bugs', status: 'open' })))
+  expect(open.total).toBe(1)
+  expect(open.note).toBeUndefined()
+})
+
+test('box binary: a cached self-bin that dies together with plain: the next call runs the lookup again', async ($, on) => {
+  const opt = { failBins: ['codescout'] as string[] }
+  const w = boxWorld(on, BINLIST, {}, undefined, opt)
+  await freshStart($, on)
+  await $.tool.call(BOXCALL({ query: 'x' }))
+  expect(w.runs.filter(a => a[0] === 'sh').length).toBe(1)
+  opt.failBins.push(BOXBIN)
+  await $.tool.call(BOXCALL({ query: 'x' }))
+  expect(w.runs.filter(a => a[0] === 'sh').length).toBe(2)
+})
+
+test('box binary: a no-box list over 3 collections with plain and the self-bin both failing runs the lookup once', async ($, on) => {
+  const opt = { failBins: [] as string[] }
+  const w = boxWorld(on, {
+    'box --json': { shown: true, collections: ['a', 'b', 'c'].map(k => ({ key: k, box: k, address: `${k}/${k}` })) },
+    'box a/a list --all --json': { shown: true, entries: [] },
+    'box b/b list --all --json': { shown: true, entries: [] },
+    'box c/c list --all --json': { shown: true, entries: [] },
+  }, {}, undefined, opt)
+  await freshStart($, on)
+  await $.tool.call(BOXCALL({}))
+  opt.failBins.push('codescout', BOXBIN)
+  w.runs.length = 0
+  await $.tool.call(BOXCALL({}))
+  expect(w.runs.filter(a => a[0] === 'sh').length).toBe(1)
 })

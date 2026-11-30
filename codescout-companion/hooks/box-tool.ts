@@ -82,8 +82,11 @@ let binCache: string | undefined // the binary that worked; 'codescout' or a sel
 export const FIND_BIN =
   'ls -t "${HOME:-$USERPROFILE}"/.cache/codescout/self-bin/*/codescout 2>/dev/null | while read -r f; do [ -x "$f" ] || continue; case "$("$f" --version 2>/dev/null </dev/null)" in "codescout "*) echo "$f"; break;; esac; done'
 let selfBin: string | null | undefined
+let lookedThisCall = false // one lookup per boxSearch call at most
 async function findSelfBin($: any): Promise<string | null> {
   if (selfBin !== undefined) return selfBin
+  if (lookedThisCall) return null
+  lookedThisCall = true
   try {
     const r = await $.process.run(['sh', '-c', FIND_BIN], { timeoutMs: 10000 })
     selfBin = String(r.stdout ?? '').trim().split('\n')[0] || null
@@ -131,6 +134,7 @@ async function runBox($: any, args: string[]): Promise<any> {
     tried = await attempt(bin)
     if (!tried.spawnFailed) break
     binCache = undefined
+    if (bin === selfBin) selfBin = undefined
   }
   if (tried.spawnFailed) {
     const found = await findSelfBin($)
@@ -163,6 +167,7 @@ async function collectionsOf($: any): Promise<any[]> {
 const addressOf = (c: any): string => (typeof c === 'string' ? c : (c.address ?? c.key))
 
 export async function boxSearch($: any, input: BoxInput): Promise<string> {
+  lookedThisCall = false
   try {
     const status = input.status
     // every entry, closed and archived too: each record carries its status (the CLI hides nothing then)
@@ -206,7 +211,12 @@ export async function boxSearch($: any, input: BoxInput): Promise<string> {
       }
       if (!recs.length && firstError) return failure(firstError)
     }
-    if (status && status !== 'all') recs = recs.filter(r => r.status === status)
+    let statusNote: string | undefined
+    if (status && status !== 'all') {
+      const before = recs
+      recs = recs.filter(r => r.status === status)
+      if (!recs.length && before.length) statusNote = `no entry has status "${status}"; present: ${[...new Set(before.map(r => r.status))].slice(0, 8).join(', ')}`
+    }
     const seen = new Set<string>()
     recs = recs.filter(r => (seen.has(r.path) ? false : (seen.add(r.path), true)))
 
@@ -234,6 +244,7 @@ export async function boxSearch($: any, input: BoxInput): Promise<string> {
     const cut = recs.length > pool.length && (input.topic || limit > pool.length)
     const note = {
       ...(failed.length ? { failed } : {}),
+      ...(statusNote ? { note: statusNote } : {}),
       ...(cut ? { cut: `read ${pool.length} of ${recs.length}; ${input.box ? 'narrow with query or status' : 'name a box'}` } : {}),
       ...(pool.length && unreadable === pool.length ? { error: 'entry files unreadable' } : {}),
     }
@@ -258,7 +269,7 @@ export async function startBoxTool($: any): Promise<void> {
     const reg = await $.tool.register({
       name: 'box',
       description:
-        'Use this for the entries of the repository boxes (bugs, facts, decisions, frictions): one call finds or lists them and returns a JSON string, so JSON.parse it: {total, shown, entries:[{box,key,status,title,kind,created,topics,path,match,lead}], cut?, failed?, error?}. cut says how many entries were read; failed lists boxes that did not answer; error says why a call found nothing. lead is the first 300 characters of the entry body, so you rarely need to read the file. Arguments: query (a phrase to find in titles and bodies, the words must be adjacent; all live boxes unless box is set), box (a box or collection key such as "bugs" or "codemode/codemode"), status (default: every entry, each record carries its status; give a status to keep only that one), topic (keep entries that carry this topic or tag), limit (default 20).',
+        'Use this for the entries of the repository boxes (bugs, facts, decisions, frictions): one call finds or lists them and returns a JSON string, so JSON.parse it: {total, shown, entries:[{box,key,status,title,kind,created,topics,path,match,lead}], cut?, failed?, note?, error?}. note explains an empty status filter; cut says how many entries were read; failed lists boxes that did not answer; error says why a call found nothing. lead is the first 300 characters of the entry body, so you rarely need to read the file. Arguments: query (a phrase to find in titles and bodies, the words must be adjacent; all boxes unless box is set), box (a box or collection key such as "bugs" or "codemode/codemode"), status (default: every entry, each record carries its status; give a status to keep only that one; total counts every status, so to count one status pass status), topic (keep entries that carry this topic or tag), limit (default 20).',
       inputSchema: {
         type: 'object',
         properties: {
@@ -281,7 +292,7 @@ export async function startBoxTool($: any): Promise<void> {
 export const BOX_BRIEF =
   `The box tool: in a REPL script call JSON.parse(await tools['${TOOL_NAME}']({query, box, status, topic, limit})); ` +
   'it returns {total, shown, entries:[{box,key,status,title,kind,created,topics,path,match,lead}], cut?, failed?, error?}. ' +
-  'Use it for the fields of box entries (status, created, topics, title); use grep to count text in files.'
+  'total counts every status: to count one pass status. Use it for entry fields (status, created, topics, title); use grep to count text in files.'
 
 export function registerBoxTool(on: any): void {
   boxRegistered = false
