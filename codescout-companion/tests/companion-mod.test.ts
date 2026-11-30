@@ -1466,15 +1466,22 @@ const entryFile = (o: { created?: string; topics?: string[]; body?: string; crlf
   const txt = `${front.join('\n')}\n# Title\n\n${o.body ?? 'The first paragraph of the entry.'}\n\nSecond paragraph.\n`
   return o.crlf ? txt.replace(/\n/g, '\r\n') : txt
 }
-const boxWorld = (on: any, cli: Record<string, unknown>, files: Record<string, string> = {}, pool?: string[]) => {
+const boxWorld = (on: any, cli: Record<string, unknown>, files: Record<string, string> = {}, pool?: string[], opt: { cwd?: string; root?: string } = {}) => {
   const cmds: string[] = []
   const w = world(on, {
     pool,
     files,
+    cwd: opt.cwd,
     run: argv => {
+      if (argv[0] === 'git') return opt.root ? { exitCode: 0, stdout: `${opt.root}\n` } : null
       if (argv[0] === 'sh') return { exitCode: 0, stdout: `${BOXBIN}\n` }
       if (argv[0] !== BOXBIN) return null
-      const key = argv.slice(1).join(' ')
+      // the CLI runs against the project root, not the process cwd: `box --project <root> …`
+      const rest = argv.slice(1)
+      const at = rest.indexOf('--project')
+      const given = at >= 0 ? rest.splice(at, 2)[1] : undefined
+      if (given !== (opt.root ?? opt.cwd ?? `${W}/solo`)) return { exitCode: 1, stdout: `wrong --project ${given}` }
+      const key = rest.join(' ')
       cmds.push(key)
       return key in cli ? { exitCode: 0, stdout: JSON.stringify(cli[key]) } : { exitCode: 1, stdout: 'unknown command' }
     },
@@ -1598,4 +1605,39 @@ test('box tool: {shown:false, not_shown:"…"} from the CLI becomes {total:0, sh
   boxWorld(on, { 'box nope list --json': { shown: false, not_shown: 'no box nope' } })
   const o = boxOut(await $.tool.call(BOXCALL({ box: 'nope' })))
   expect(o).toEqual({ total: 0, shown: 0, entries: [], error: 'no box nope' })
+})
+
+test('box tool: the session cwd is a subdirectory and the CLI paths are root-relative: reads hit <root>/docs/boxes/...', async ($, on) => {
+  const e1 = ent('a')
+  boxWorld(on, { 'box bugs list --json': { shown: true, entries: [e1] } }, {
+    [`${W}/repo/${e1.path}`]: entryFile({ created: '2026-11-30', topics: ['t'] }),
+  }, undefined, { cwd: `${W}/repo/codescout-companion`, root: `${W}/repo` })
+  const o = boxOut(await $.tool.call(BOXCALL({ box: 'bugs', topic: 't' })))
+  expect(o.total).toBe(1)
+  expect(o.entries[0].created).toBe('2026-11-30')
+  expect(o.error).toBeUndefined()
+})
+
+test('box tool: every read of a non-empty pool fails: the answer carries an error field', async ($, on) => {
+  boxWorld(on, { 'box bugs list --json': { shown: true, entries: [ent('a')] } })
+  const o = boxOut(await $.tool.call(BOXCALL({ box: 'bugs' })))
+  expect(o.total).toBe(1)
+  expect(o.error).toBe('entry files unreadable')
+})
+
+test('box tool: a second session.start with no codescout in the pool registers nothing', async ($, on) => {
+  // The flag isBoxRegistered() lives in the module instance of the plugin, which a test cannot reach;
+  // the registration through the tool.register mock is what shows here.
+  const pool = ['mcp__codescout__symbols']
+  boxWorld(on, {}, {}, pool)
+  const regs: any[] = []
+  on('tool.register', (_: unknown, e: any) => {
+    regs.push(e)
+    return { value: { tool: 'x' } }
+  })
+  on('session.start', () => ({ cwd: '/proj' }))
+  await $.session.start({ cwd: '/proj', surface: null, isInteractive: false })
+  pool.splice(0, pool.length, 'Read')
+  await $.session.start({ cwd: '/proj', surface: null, isInteractive: false })
+  expect(regs.length).toBe(1)
 })

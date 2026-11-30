@@ -84,9 +84,27 @@ async function codescoutBin($: any): Promise<string> {
   return binCache
 }
 
+// The project root: the paths of `codescout box --json` are relative to it, whatever the session's cwd.
+let rootCache: string | undefined
+async function projectRoot($: any): Promise<string> {
+  if (rootCache) return rootCache
+  const cwd = String(await $.session.cwd())
+  let root = cwd
+  try {
+    const r = await $.process.run(['git', 'rev-parse', '--show-toplevel'], { cwd, timeoutMs: 10000 })
+    const top = String(r.stdout ?? '').trim()
+    if (r.exitCode === 0 && top) root = top
+  } catch {
+    /* not a git checkout: the session's cwd is the root */
+  }
+  rootCache = root
+  return root
+}
+
 async function runBox($: any, args: string[]): Promise<any> {
   const bin = await codescoutBin($)
-  const r = await $.process.run([bin, 'box', ...args, '--json'], { timeoutMs: 60000 })
+  const root = await projectRoot($)
+  const r = await $.process.run([bin, 'box', '--project', root, ...args, '--json'], { timeoutMs: 60000 })
   let out: any
   try {
     out = JSON.parse(r.stdout)
@@ -136,13 +154,13 @@ export async function boxSearch($: any, input: BoxInput): Promise<string> {
     const seen = new Set<string>()
     recs = recs.filter(r => (seen.has(r.path) ? false : (seen.add(r.path), true)))
 
-    const cwd = String(await $.session.cwd())
+    const root = await projectRoot($)
     // With a topic, every candidate (up to the pool) is read; without one, only the entries shown are.
     const pool = recs.slice(0, input.topic ? POOL_MAX : READ_MAX)
     await Promise.all(
       pool.map(async r => {
         try {
-          const path = r.path.startsWith('/') ? r.path : `${cwd}/${r.path}`
+          const path = r.path.startsWith('/') ? r.path : `${root}/${r.path}`
           const txt = (await $.fs.read(path)) as string
           r.created = frontValue(txt, 'created')
           r.topics = [...frontList(txt, 'topics'), ...frontList(txt, 'tags')]
@@ -152,9 +170,12 @@ export async function boxSearch($: any, input: BoxInput): Promise<string> {
         }
       }),
     )
+    let unreadable = 0
+    for (const r of pool) if (r.lead === undefined) unreadable++
     const kept = input.topic ? pool.filter(r => (r.topics ?? []).includes(input.topic!)) : recs
     const out = kept.slice(0, limit)
-    return JSON.stringify({ total: kept.length, shown: out.length, entries: out })
+    const note = pool.length && unreadable === pool.length ? { error: 'entry files unreadable' } : {}
+    return JSON.stringify({ total: kept.length, shown: out.length, entries: out, ...note })
   } catch (err) {
     return failure(String((err as Error)?.message ?? err))
   }
@@ -163,6 +184,8 @@ export async function boxSearch($: any, input: BoxInput): Promise<string> {
 // Called by the session.start hook of register.ts: a second session.start hook without a matcher is
 // refused by the host, so the registration is a function and not a hook of its own.
 export async function startBoxTool($: any): Promise<void> {
+  boxRegistered = false
+  rootCache = undefined
   try {
     const pool = (await $.tool.list()) as Array<{ name: string }>
     if (!pool.some(t => t.name.startsWith('mcp__codescout__'))) return
@@ -175,7 +198,7 @@ export async function startBoxTool($: any): Promise<void> {
         properties: {
           query: { type: 'string', description: 'text to find in titles and bodies' },
           box: { type: 'string', description: 'box or collection key; with no query, lists that box' },
-          status: { type: 'string', description: 'a status to keep (open, closed, ...) or "all"' },
+          status: { type: 'string', description: 'a status of that box (e.g. open, fixed, done) or "all"' },
           topic: { type: 'string', description: 'keep entries with this topic or tag' },
           limit: { type: 'integer', description: 'most entries to return (default 20)' },
         },
