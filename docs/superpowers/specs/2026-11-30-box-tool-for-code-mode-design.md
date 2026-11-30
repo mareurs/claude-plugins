@@ -84,10 +84,32 @@ The IRON LAW of the repository applies: a design that adds a surface names the r
 3. **Records, not prose.** The tool returns a JSON string. The structuredContent series of the same box found that a script receives `structuredContent` as a string and text blocks as text; the tool uses text so that no switch of the server is needed.
 4. **Scope of the tool.** Read only. It does not file, close or edit an entry; `codescout box add` stays the one way to write.
 
+### What the 34K prefix holds
+
+Read from the `prompt_snapshot` and attachment entries of one Haiku subagent transcript (`subagents/agent-*.jsonl`, first request: 34,235 tokens read from cache). The snapshot gives characters per piece, not tokens; the token column spreads the measured total in proportion to characters (2.75 characters per token), so it is an estimate, good to about 20%.
+
+| Piece | Chars | Tokens (est.) | Share |
+|---|---|---|---|
+| Skill listing (92 skills) | 29,994 | 10,900 | 32% |
+| CLAUDE.md files (global 3.7K, project 20.1K, local 1.7K) | 25,487 | 9,300 | 27% |
+| REPL tool description: rules prose | 6,734 | 2,450 | 7% |
+| REPL tool description: globals (`$`, `edit`, `file`...) | 9,315 | 3,400 | 10% |
+| REPL tool description: `interface Tools` (built-in tool signatures) | 8,991 | 3,270 | 10% |
+| REPL Git block and input schema, Poll tool | 3,273 | 1,190 | 4% |
+| System prompt | 3,126 | 1,140 | 3% |
+| SubagentStart hook (companion pointer) | 3,231 | 1,180 | 3% |
+| Environment, model, session context, MCP list, task prompt | 3,883 | 1,410 | 4% |
+| Total | 94,034 | 34,235 | 100% |
+
+- A subagent receives **no MCP server instructions** (`claude-code#29655`): the instructions of codescout and the other servers are not in the 34K.
+- The two largest pieces, the skill listing and the CLAUDE.md files, are 59% of the prefix and both depend on the profile and the repository. The Code Mode tool description (about 27% in all) is the same in every profile.
+- The snapshot stores each tool twice (`description` and `schema`), so its raw size (55,804 chars for the tools) is double the real size (28,300).
+- A lever that changes every figure above: a subagent type with a short skill listing, or a project CLAUDE.md that a subagent does not load. Neither is measured here.
+
 ## Not measured, in order of value
 
 1. The carrier: the same four tasks with a neutral prompt and the brief added by `agent.spawn`, n=5, both models.
-2. The 34K prefix: which MCP server instructions and which skills weigh what. It is 80 to 90% of every figure above and every task pays it.
+2. The 34K prefix, measured in characters per piece above; not measured: the effect of removing a piece (a shorter skill listing, no project CLAUDE.md) on a run.
 3. The main agent: no subagent, the brief in the SessionStart pointer.
 4. More box tasks (decisions, `supersede` chains, anchors), a tool unnamed, and a second profile.
 
