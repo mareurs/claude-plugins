@@ -21,6 +21,8 @@ type Opts = {
   vars?: Record<string, string>
   // text of any other file the mod reads (the old content of a Write or Edit target)
   files?: Record<string, string>
+  // what a process the mod starts answers (a REPL script's shell call); 'throw' = it cannot start
+  run?: (argv: readonly string[]) => { exitCode: number; stdout: string; stderr?: string } | 'throw'
 }
 
 function setup(on: any, o: Opts = {}) {
@@ -33,6 +35,9 @@ function setup(on: any, o: Opts = {}) {
   mock.env(on, o.env === false ? {} : (o.vars ?? { HOME }))
   on('process.run', (_: unknown, e: { argv: readonly string[] }) => {
     runs.push([...e.argv])
+    const got = o.run?.(e.argv)
+    if (got === 'throw') throw new Error('spawn bash ENOENT')
+    if (got) return { value: { exitCode: got.exitCode, stdout: got.stdout, stderr: got.stderr ?? '' } }
     return { value: { exitCode: 1, stdout: '', stderr: 'no process expected' } }
   })
   on('fs.read', (_: unknown, e: { path: string }) => {
@@ -248,20 +253,59 @@ for (const command of ['echo a && echo b', 'echo a; uname -sr', 'jq -r .version 
   })
 }
 
-// A call made by a REPL script (tool_use_id repl_<uuid>) gets the command's own stdout, so `$` reads text.
-// A buffered reply is an error for the script, with the head and the way to the rest: it never reads a cut text as whole.
-test('Bash: a REPL script call gets the raw stdout; a buffered reply is an error that names the way to the rest', async ($, on) => {
+// A call made by a REPL script (tool_use_id repl_<uuid>) is run in a process of its own, and `$` reads the whole output:
+// run_command would cut a long one into a buffer, and a script that splits the text would go on with the head.
+// The model's own call goes through run_command, as before.
+test('Bash: a REPL script call is run for the script and gets the whole output; the model call goes through run_command', async ($, on) => {
+  const long = 'x'.repeat(10000) + '\n'
+  const { runs } = setup(on, { run: () => ({ exitCode: 0, stdout: long, stderr: 'warn\n' }) })
+  const seen: unknown[] = []
+  on('mcp.call', (_, e) => {
+    seen.push(e.tool)
+    return ok(JSON.stringify({ exit_code: 0, output_id: '@cmd_abc', stdout: 'head of it', stderr: '' }))
+  })
+
+  const nested: any = await $.tool.call({ tool: 'Bash', command: 'git log', tool_use_id: 'repl_1' } as any)
+  const model: any = await $.tool.call({ tool: 'Bash', command: 'git log', tool_use_id: 'toolu_1' } as any)
+
+  expect(runs).toEqual([['bash', '-c', 'git log']])
+  expect(nested.result).toEqual({ stdout: long, stderr: 'warn\n', interrupted: false })
+  expect(nested.context).toBeUndefined()
+  expect(seen).toEqual(['run_command'])
+  expect(model.result.stdout).toContain('@cmd_abc')
+})
+
+// A process that cannot start, or that runs past the timeout, is an error for the script. The command is not run again
+// through run_command: it may have started.
+test('Bash: a REPL script call whose process fails is an error, and the command is not run a second time', async ($, on) => {
+  const { runs } = setup(on, { run: () => 'throw' })
+  const seen: unknown[] = []
+  on('mcp.call', (_, e) => {
+    seen.push(e.tool)
+    return ok(JSON.stringify({ exit_code: 0, stdout: 'ran\n', stderr: '' }))
+  })
+
+  const nested: any = await $.tool.call({ tool: 'Bash', command: 'make', tool_use_id: 'repl_1' } as any)
+
+  expect(runs).toEqual([['bash', '-c', 'make']])
+  expect(nested.deny).toContain('Exit code 1')
+  expect(nested.deny).toContain('could not start')
+  expect(seen).toEqual([])
+})
+
+// On Windows there is no bash: the script's call goes through run_command, and a buffered reply is an error for the
+// script, with the head and the way to the rest, so it never reads a cut text as whole.
+test('Bash: on Windows a REPL script call goes through run_command; a buffered reply is an error that names the way to the rest', async ($, on) => {
   let reply = JSON.stringify({ exit_code: 0, stdout: 'hello\n', stderr: '' })
-  setup(on)
+  const { runs } = setup(on, { vars: { HOME, OS: 'Windows_NT' } })
   on('mcp.call', () => ok(reply))
 
   const nested: any = await $.tool.call({ tool: 'Bash', command: 'echo hello', tool_use_id: 'repl_1' } as any)
-  const model: any = await $.tool.call({ tool: 'Bash', command: 'echo hello', tool_use_id: 'toolu_1' } as any)
   reply = JSON.stringify({ exit_code: 0, output_id: '@cmd_abc', stdout: 'head of it', stderr: '' })
   const buffered: any = await $.tool.call({ tool: 'Bash', command: 'git log', tool_use_id: 'repl_2' } as any)
 
+  expect(runs).toEqual([])
   expect(nested.result.stdout).toBe('hello\n')
-  expect(model.result.stdout).toBe(JSON.stringify({ exit_code: 0, stdout: 'hello\n', stderr: '' }))
   expect(buffered.result).toBeUndefined()
   expect(buffered.deny.startsWith('Exit code 1\nhead of it')).toBe(true)
   expect(buffered.deny).toContain('[output cut:')
@@ -274,7 +318,7 @@ test('Bash: a REPL script call gets the raw stdout; a buffered reply is an error
 // pending_ack is not an acknowledgement request.
 test('Bash: output that mentions pending_ack is the command\'s output, not an ack request', async ($, on) => {
   const reply = JSON.stringify({ exit_code: 0, stdout: 'a note on a "pending_ack": "@ack_1" field\n', stderr: '' })
-  setup(on)
+  setup(on, { run: () => ({ exitCode: 0, stdout: 'a note on a "pending_ack": "@ack_1" field\n' }) })
   on('mcp.call', () => ok(reply))
 
   const nested: any = await $.tool.call({ tool: 'Bash', command: 'git show HEAD:note.md', tool_use_id: 'repl_1' } as any)
@@ -338,7 +382,7 @@ test('Bash: a non-zero exit is an error with the exit code', async ($, on) => {
 // A REPL script's `$` reads a failed command from the native error shape, "Exit code N" and then the output.
 // The model's own call keeps the redirect's prefix and the call it ran.
 test('Bash: a REPL script call that exits non-zero is denied in the native shape; the model call keeps the prefix', async ($, on) => {
-  setup(on)
+  setup(on, { run: () => ({ exitCode: 2, stdout: 'out\n', stderr: 'ls: cannot access x\n' }) })
   on('mcp.call', () => ok(JSON.stringify({ exit_code: 2, stdout: 'out\n', stderr: 'ls: cannot access x\n' })))
 
   const nested: any = await $.tool.call({ tool: 'Bash', command: 'ls x', tool_use_id: 'repl_1' } as any)
@@ -349,10 +393,10 @@ test('Bash: a REPL script call that exits non-zero is denied in the native shape
   expect(model.deny).toContain('exited 2')
 })
 
-// A failed command with a long output: codescout sends an excerpt and a buffer id. The script gets the id too,
-// or it could not ask for the rest.
-test('Bash: a REPL script call that exits non-zero with a buffered output is told the handle', async ($, on) => {
-  setup(on)
+// On Windows, a failed command with a long output: codescout sends an excerpt and a buffer id. The script gets the id
+// too, or it could not ask for the rest.
+test('Bash: on Windows a REPL script call that exits non-zero with a buffered output is told the handle', async ($, on) => {
+  setup(on, { vars: { HOME, OS: 'Windows_NT' } })
   on('mcp.call', () => ok(JSON.stringify({ exit_code: 3, output_id: '@cmd_abc', stdout: 'head of it', stderr: '' })))
 
   const nested: any = await $.tool.call({ tool: 'Bash', command: 'make test', tool_use_id: 'repl_1' } as any)

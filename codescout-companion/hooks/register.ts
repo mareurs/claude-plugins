@@ -83,6 +83,25 @@ async function shellOut($: any, command: string): Promise<{ exit_code: number; s
     return null
   }
 }
+// A REPL script's shell call, run for the script itself: the command's own stdout, stderr and exit code, whole, as native
+// Bash gives them. codescout run_command cuts a long output into a buffer, and a script that reads `$` as text would go
+// on with the head of it. The call does not pass codescout's dangerous-command check: it is the model's own script, in
+// the session's folder, as the Read, Write and Edit of a script are answered. A process that cannot start, or is still
+// running at the timeout, is an error and is not run again. On Windows there is no bash: null, and run_command answers.
+async function runForScript($: any, e: { command: string; timeout?: number }) {
+  if ((await $.env.get('OS')) === 'Windows_NT') return null
+  let r: any
+  try {
+    r = await $.process.run(['bash', '-c', e.command], { timeoutMs: Math.min(e.timeout ?? 120000, 600000) })
+  } catch (err) {
+    return { deny: `Exit code 1\n[the command did not finish or could not start: ${String((err as Error)?.message ?? err).slice(0, 200)}]` }
+  }
+  const cut = r.isStdoutTruncated ? '\n[output cut at 4194304 bytes]' : ''
+  const stdout = String(r.stdout ?? '') + cut
+  const stderr = String(r.stderr ?? '')
+  if (r.exitCode !== 0) return { deny: `Exit code ${r.exitCode}\n${stdout}${stderr}` }
+  return { result: { stdout, stderr, interrupted: false } }
+}
 async function readViaShell($: any, e: { file_path: string; offset?: number; limit?: number }) {
   const ranged = e.offset !== undefined || e.limit !== undefined
   const start = Math.max(1, e.offset ?? 1)
@@ -642,9 +661,14 @@ export const register: Register = on => {
   })
 
   // ---- Bash -> codescout run_command (every command; SAFE_BASH only picks `effect`) --------
+  // A REPL script's call (tool_use_id repl_<uuid>) is run for the script, with its whole output (runForScript).
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
     try {
       if (e.run_in_background || !(await gate($, e))) return next(e)
+      if (String((e as { tool_use_id?: string }).tool_use_id ?? '').startsWith('repl_')) {
+        const own = await runForScript($, e)
+        if (own) return own
+      }
       const args: Record<string, unknown> = {
         command: e.command,
         timeout_secs: Math.ceil((e.timeout ?? 120000) / 1000),
