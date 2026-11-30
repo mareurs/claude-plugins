@@ -1,0 +1,81 @@
+import type { Register } from 'claude-code'
+
+// Lab tool: one call finds or lists the entries of the repository's boxes and
+// returns plain records, so an agent needs no CLI syntax and no markdown parsing.
+
+type Rec = { box: string; key: string; status: string; title: string; kind?: string; created?: string; topics?: string[]; path: string; line?: number; match?: string; lead?: string }
+
+const frontValue = (txt: string, field: string): string | undefined => {
+  const m = txt.match(new RegExp('^' + field + ':\\s*(.+)$', 'm'))
+  return m ? m[1].trim().replace(/^'|'$/g, '') : undefined
+}
+const frontList = (txt: string, field: string): string[] => {
+  const m = txt.match(new RegExp('^' + field + ':\\s*\\n((?:- .*\\n?)+)', 'm'))
+  return m ? m[1].split('\n').filter(Boolean).map(s => s.replace(/^- /, '').trim()) : []
+}
+const leadOf = (txt: string): string => {
+  const body = txt.replace(/^---[\s\S]*?\n---\n/, '')
+  const para = body.split(/\n\s*\n/).map(s => s.trim()).map(s => s.replace(/^#+ .*\n?/, '').replace(/^\*\*Summary:\*\*\s*/, '').trim()).filter(s => s && !s.startsWith('**What:**') && !s.startsWith('**Checked by:**') && !s.startsWith('**Why it matters:**'))[0] ?? ''
+  return para.replace(/\s+/g, ' ').slice(0, 300)
+}
+
+export const register: Register = (on, options) => {
+  on('session.start', async ($, e, next) => {
+    await $.tool.register({
+      name: 'box',
+      description:
+        'Use this for the entries of the repository boxes (bugs, facts, decisions, frictions): one call finds or lists them and returns a JSON string, so JSON.parse it: {total, shown, entries:[{box,key,status,title,kind,created,topics,path,match,lead}]}. lead is the first 300 characters of the entry body, so you rarely need to read the file. Arguments: query (text to find in titles and bodies, all live boxes unless box is set), box (a box or collection key such as "bugs" or "codemode/codemode"), status (default: live entries only; "all" adds closed ones), topic (keep entries that carry this topic or tag), limit (default 20).',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          query: { type: 'string', description: 'text to find in titles and bodies' },
+          box: { type: 'string', description: 'box or collection key; with no query, lists that box' },
+          status: { type: 'string', description: 'a status to keep (open, closed, ...) or "all"' },
+          topic: { type: 'string', description: 'keep entries with this topic or tag' },
+          limit: { type: 'integer', description: 'most entries to return (default 20)' },
+        },
+      },
+      isDeferred: false,
+    })
+    return next(e)
+  })
+
+  on('tool.run', { tool: 'mcp__cbox__box' }, async ($, e) => {
+    const input = e as unknown as { query?: string; box?: string; status?: string; topic?: string; limit?: number }
+    const run = async (args: string[]) => {
+      const r = await $.process.run(['/home/marius/.cache/codescout/self-bin/df0e72e5e42bba4c8b2b339836bb844e/codescout', 'box', '--json', ...args], { timeoutMs: 60000 })
+      try { return JSON.parse(r.stdout) } catch { return { error: (r.stdout || r.stderr).slice(0, 300) } }
+    }
+    const limit = input.limit ?? 20
+    let recs: Rec[] = []
+    if (input.query) {
+      const out = await run([...(input.box ? [input.box] : []), 'find', input.query])
+      recs = (out.hits ?? []).map((h: any) => ({ box: h.box ?? input.box ?? '', key: h.key, status: h.status, title: h.title, path: h.path, line: h.line, match: String(h.match ?? '').slice(0, 200) }))
+    } else {
+      let keys: string[] = input.box ? [input.box] : []
+      if (!keys.length) {
+        const root = await run([])
+        keys = (root.collections ?? []).map((c: any) => (typeof c === 'string' ? c : c.key ?? c.address)).filter(Boolean)
+      }
+      for (const k of keys) {
+        const out = await run([k, 'list', ...(input.status === 'all' ? ['--all'] : [])])
+        for (const en of out.entries ?? []) recs.push({ box: k, key: en.key, status: en.status, title: en.title, kind: en.kind, path: en.path })
+      }
+    }
+    if (input.status && input.status !== 'all') recs = recs.filter(r => r.status === input.status)
+    const seen = new Set<string>()
+    recs = recs.filter(r => (seen.has(r.path) ? false : (seen.add(r.path), true)))
+    const pool = recs.slice(0, 80)
+    await Promise.all(pool.map(async r => {
+      try {
+        const txt = (await $.fs.read(r.path)) as string
+        r.created = frontValue(txt, 'created')
+        r.topics = [...frontList(txt, 'topics'), ...frontList(txt, 'tags')]
+        r.lead = leadOf(txt)
+      } catch {}
+    }))
+    const kept = input.topic ? pool.filter(r => (r.topics ?? []).includes(input.topic!)) : recs
+    const out = kept.slice(0, limit)
+    return { result: JSON.stringify({ total: kept.length, shown: out.length, entries: out }) }
+  })
+}
