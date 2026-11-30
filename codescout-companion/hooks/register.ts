@@ -87,14 +87,18 @@ async function shellOut($: any, command: string): Promise<{ exit_code: number; s
 // Bash gives them. codescout run_command cuts a long output into a buffer, and a script that reads `$` as text would go
 // on with the head of it. The call does not pass codescout's dangerous-command check: it is the model's own script, in
 // the session's folder, as the Read, Write and Edit of a script are answered. A process that cannot start, or is still
-// running at the timeout, is an error and is not run again. On Windows there is no bash: null, and run_command answers.
+// running at the timeout, is an error and is not run again. Null, and run_command answers, where the call is not
+// allowed (the engine replays only a Bash call that its rules allow, and says so before it starts one) and on Windows,
+// which has no bash.
 async function runForScript($: any, e: { command: string; timeout?: number }) {
   if ((await $.env.get('OS')) === 'Windows_NT') return null
   let r: any
   try {
     r = await $.process.run(['bash', '-c', e.command], { timeoutMs: Math.min(e.timeout ?? 120000, 600000) })
   } catch (err) {
-    return { deny: `Exit code 1\n[the command did not finish or could not start: ${String((err as Error)?.message ?? err).slice(0, 200)}]` }
+    const msg = String((err as Error)?.message ?? err)
+    if (/not allowed/i.test(msg)) return null
+    return { deny: `Exit code 1\n[the command did not finish or could not start: ${msg.slice(0, 200)}]` }
   }
   const cut = r.isStdoutTruncated ? '\n[output cut at 4194304 bytes]' : ''
   const stdout = String(r.stdout ?? '') + cut
