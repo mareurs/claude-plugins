@@ -19,7 +19,7 @@ Measured on the build with commit ee3f79832 (a single-file overview carries each
 | H | 6.6, 311K | 7.4, 374K | 5.0, 216K | 5.8, 253K |
 | K | 11.0, 551K | 8.4, 406K | 10.4, 519K | 6.6, 291K |
 
-59 of 60 answers equal the truth (one Sonnet C run with uses was wrong).
+59 of 60 answers equal the truth in content (one Sonnet C run with uses was wrong); two runs of C (Haiku without uses, Sonnet with uses) also added a sentence after the lines, against "nothing else".
 
 **Reading.**
 - K, the task that asks for the number of references, is 26% (Haiku) and 44% (Sonnet) cheaper with uses, and the runs shrink from 6 to 17 requests to 4 to 10.
