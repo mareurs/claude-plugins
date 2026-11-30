@@ -80,7 +80,7 @@ Or open `/plugin`, choose **Marketplaces**, select `sdd-misc-plugins` and turn a
 | **[hint-echo](./hint-echo/)** | 0.1.0 | Mod that shows you the `additionalContext` tool hooks hand to the model (such as `[cs-hint]`) as a dim transcript row. Read-only: the model gets the same context. |
 | **[codescout-display](./codescout-display/)** | 0.1.9 | Claude Code mod: draws each codescout tool call as one compact card in verbose mode, with a colored diff for edits and a fold for long results. Screen only: the model reads the same result. Design: `docs/superpowers/specs/2026-11-24-codescout-display-mod-design.md`. |
 | **[session-toast](./session-toast/)** | 0.1.1 | Claude Code mod: shows a toast for each message from another Claude session, a native peer message or a session-bridge notice. Screen only: the model reads the same text. Design: `docs/superpowers/specs/2026-11-24-session-toast-design.md`. |
-| **[code-status](./code-status/)** | 0.1.0 | Claude Code mod: the status line of code mode. Buddy's pet, mood, specialists and skills, with git, context, rate-limit and cost gauges on its first row. Needs `buddy` in the same profile. |
+| **[code-status](./code-status/)** | 0.2.0 | Claude Code mod: the status line of code mode. Buddy's pet, mood, specialists and skills, with git, context, rate-limit and cost gauges on its first row. Needs `buddy` in the same profile. |
 
 ## Retired plugins
 

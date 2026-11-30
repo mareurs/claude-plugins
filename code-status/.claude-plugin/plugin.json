@@ -1,7 +1,7 @@
 {
   "name": "code-status",
   "description": "Claude Code mod: the status line of code mode. Buddy's pet with git, context, rate-limit and cost gauges on its first row.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": {
     "name": "Marius"
   },
