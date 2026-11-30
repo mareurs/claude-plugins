@@ -82,18 +82,26 @@ let binCache: string | undefined // the binary that worked; 'codescout' or a sel
 export const FIND_BIN =
   'ls -t "${HOME:-$USERPROFILE}"/.cache/codescout/self-bin/*/codescout 2>/dev/null | while read -r f; do [ -x "$f" ] || continue; case "$("$f" --version 2>/dev/null </dev/null)" in "codescout "*) echo "$f"; break;; esac; done'
 let selfBin: string | null | undefined
-let lookedThisCall = false // one lookup per boxSearch call at most
-async function findSelfBin($: any): Promise<string | null> {
+// The lookup in flight, shared by concurrent calls (parallel tool calls run in one process): a caller
+// never sees null because a peer is looking. A call that already looked (ctx.looked) and whose found
+// path died does not look again: one lookup per boxSearch call at most.
+let lookup: Promise<string | null> | undefined
+type Ctx = { looked: boolean }
+async function findSelfBin($: any, ctx: Ctx): Promise<string | null> {
   if (selfBin !== undefined) return selfBin
-  if (lookedThisCall) return null
-  lookedThisCall = true
-  try {
-    const r = await $.process.run(['sh', '-c', FIND_BIN], { timeoutMs: 10000 })
-    selfBin = String(r.stdout ?? '').trim().split('\n')[0] || null
-  } catch {
-    selfBin = null
-  }
-  return selfBin
+  if (ctx.looked) return null
+  ctx.looked = true
+  lookup ??= (async () => {
+    try {
+      const r = await $.process.run(['sh', '-c', FIND_BIN], { timeoutMs: 10000 })
+      selfBin = String(r.stdout ?? '').trim().split('\n')[0] || null
+    } catch {
+      selfBin = null
+    }
+    lookup = undefined
+    return selfBin
+  })()
+  return lookup
 }
 
 // The project root: the paths of `codescout box --json` are relative to it, whatever the session's cwd.
@@ -113,7 +121,7 @@ async function projectRoot($: any): Promise<string> {
   return root
 }
 
-async function runBox($: any, args: string[]): Promise<any> {
+async function runBox($: any, args: string[], ctx: Ctx): Promise<any> {
   const root = await projectRoot($)
   const attempt = async (bin: string): Promise<any> => {
     try {
@@ -137,7 +145,7 @@ async function runBox($: any, args: string[]): Promise<any> {
     if (bin === selfBin) selfBin = undefined
   }
   if (tried.spawnFailed) {
-    const found = await findSelfBin($)
+    const found = await findSelfBin($, ctx)
     if (found && !tries.includes(found)) {
       used = found
       tried = await attempt(found)
@@ -160,14 +168,14 @@ async function runBox($: any, args: string[]): Promise<any> {
 // `box` goes into the key slot of `codescout box`, where a core verb (add, close, ...) acts on the root
 // ledger. Only a key, box or address of the root view is passed on. The root view is read once per session.
 let rootViewCache: any[] | undefined
-async function collectionsOf($: any): Promise<any[]> {
-  if (!rootViewCache) rootViewCache = (await runBox($, [])).collections ?? []
+async function collectionsOf($: any, ctx: Ctx): Promise<any[]> {
+  if (!rootViewCache) rootViewCache = (await runBox($, [], ctx)).collections ?? []
   return rootViewCache!
 }
 const addressOf = (c: any): string => (typeof c === 'string' ? c : (c.address ?? c.key))
 
 export async function boxSearch($: any, input: BoxInput): Promise<string> {
-  lookedThisCall = false
+  const ctx: Ctx = { looked: false }
   try {
     const status = input.status
     // every entry, closed and archived too: each record carries its status (the CLI hides nothing then)
@@ -176,12 +184,12 @@ export async function boxSearch($: any, input: BoxInput): Promise<string> {
     let recs: Rec[] = []
     const failed: string[] = []
     if (input.box) {
-      const cols = await collectionsOf($)
+      const cols = await collectionsOf($, ctx)
       const known = input.box.startsWith('-') ? false : cols.some((c: any) => [c?.key, c?.box, c?.address, c].includes(input.box))
       if (!known) return failure(`"${input.box}" is not a box or collection of this repository; call with no box to search all`)
     }
     if (input.query) {
-      const out = await runBox($, [...(input.box ? [input.box] : []), 'find', input.query, ...all])
+      const out = await runBox($, [...(input.box ? [input.box] : []), 'find', input.query, ...all], ctx)
       recs = (out.hits ?? []).map((h: any) => ({
         box: boxOfPath(String(h.path ?? '')) ?? h.box ?? input.box ?? '',
         key: h.key,
@@ -194,12 +202,12 @@ export async function boxSearch($: any, input: BoxInput): Promise<string> {
     } else {
       let keys: string[] = input.box ? [input.box] : []
       if (!keys.length) {
-        keys = (await collectionsOf($)).map(addressOf).filter(Boolean)
+        keys = (await collectionsOf($, ctx)).map(addressOf).filter(Boolean)
       }
       let firstError: string | undefined
       for (const k of keys) {
         try {
-          const out = await runBox($, [k, 'list', ...all])
+          const out = await runBox($, [k, 'list', ...all], ctx)
           // a box key with several collections answers {collections:[{key, entries, ...}]}
           const parts: any[] = Array.isArray(out.collections) ? out.collections : [out]
           for (const en of parts.flatMap((part: any) => part.entries ?? []))
@@ -215,7 +223,7 @@ export async function boxSearch($: any, input: BoxInput): Promise<string> {
     if (status && status !== 'all') {
       const before = recs
       recs = recs.filter(r => r.status === status)
-      if (!recs.length && before.length) statusNote = `no entry has status "${status}"; present: ${[...new Set(before.map(r => r.status))].slice(0, 8).join(', ')}`
+      if (!recs.length && before.length) statusNote = `no entry has status "${status}"; present: ${[...new Set(before.map(r => r.status).filter(Boolean))].slice(0, 8).join(', ')}`
     }
     const seen = new Set<string>()
     recs = recs.filter(r => (seen.has(r.path) ? false : (seen.add(r.path), true)))
@@ -261,6 +269,7 @@ export async function startBoxTool($: any): Promise<void> {
   rootCache = undefined
   binCache = undefined
   selfBin = undefined
+  lookup = undefined
   rootViewCache = undefined
   try {
     const pool = (await $.tool.list()) as Array<{ name: string }>
@@ -292,7 +301,7 @@ export async function startBoxTool($: any): Promise<void> {
 export const BOX_BRIEF =
   `The box tool: in a REPL script call JSON.parse(await tools['${TOOL_NAME}']({query, box, status, topic, limit})); ` +
   'it returns {total, shown, entries:[{box,key,status,title,kind,created,topics,path,match,lead}], cut?, failed?, error?}. ' +
-  'total counts every status: to count one pass status. Use it for entry fields (status, created, topics, title); use grep to count text in files.'
+  'total counts every status: to count one, pass status. Use it for entry fields (status, created, topics, title); use grep to count text in files.'
 
 export function registerBoxTool(on: any): void {
   boxRegistered = false

@@ -1717,7 +1717,7 @@ test('box brief: a second session.start with no codescout in the pool leaves the
 test('box brief: BOX_BRIEF is at most 400 characters and names the tool, its call shape, and grep', () => {
   expect(BOX_BRIEF.length).toBeLessThanOrEqual(400)
   expect(BOX_BRIEF).toContain(`tools['${TOOL_NAME}']`)
-  for (const k of ['query', 'box', 'status', 'topic', 'limit', 'JSON.parse', 'total', 'entries', 'cut', 'failed', 'error', 'grep', 'total counts']) expect(BOX_BRIEF).toContain(k)
+  for (const k of ['query', 'box', 'status', 'topic', 'limit', 'JSON.parse', 'total', 'entries', 'cut', 'failed', 'error', 'grep', 'total counts every status: to count one, pass status']) expect(BOX_BRIEF).toContain(k)
 })
 
 // ---- fix wave: name, Code Mode gate, cuts, not_done, read-only box, resume -----------------
@@ -1992,4 +1992,19 @@ test('box binary: a no-box list over 3 collections with plain and the self-bin b
   w.runs.length = 0
   await $.tool.call(BOXCALL({}))
   expect(w.runs.filter(a => a[0] === 'sh').length).toBe(1)
+})
+
+test('box binary: two parallel calls with plain failing share one self-bin lookup and both succeed', async ($, on) => {
+  const w = boxWorld(on, { ...BINLIST, 'box find y --all --json': BINLIST['box find x --all --json'] }, {}, undefined, { failBins: ['codescout'] })
+  await freshStart($, on)
+  const [a, b] = await Promise.all([$.tool.call(BOXCALL({ query: 'x' })), $.tool.call(BOXCALL({ query: 'y' }))])
+  expect(boxOut(a).total).toBe(1)
+  expect(boxOut(b).total).toBe(1)
+  expect(w.runs.filter(r => r[0] === 'sh').length).toBe(1)
+})
+
+test('box tool: a record with no status does not leave an empty item in the note', async ($, on) => {
+  boxWorld(on, { 'box bugs list --all --json': { shown: true, entries: [{ ...ent('a'), status: undefined }, ent('b', 'fixed')] } })
+  const o = boxOut(await $.tool.call(BOXCALL({ box: 'bugs', status: 'closed' })))
+  expect(o.note).toBe('no entry has status "closed"; present: fixed')
 })
