@@ -27,6 +27,28 @@ if node "$ROOT/scripts/gen-companion-mod-fixtures.mjs" --check >/dev/null 2>&1; 
   ok "tests/fixtures.generated.ts matches hooks/core/fixtures/*.json"
 else bad "tests/fixtures.generated.ts drifted" "run node scripts/gen-companion-mod-fixtures.mjs"; fi
 
+# The box tool's self-bin lookup (FIND_BIN, a shell string exported by hooks/box-tool.ts) is run for real:
+# a = dangling link (newest), b = executable that is not codescout, c = a codescout (oldest).
+FIND_BIN="$(sed -n '/^export const FIND_BIN =/{n;s/^ *'"'"'//;s/'"'"'$//;p;}' "$SRC/hooks/box-tool.ts")"
+if [ -z "$FIND_BIN" ]; then
+  bad "FIND_BIN" "not found in box-tool.ts"
+else
+  FB_TMP="$(mktemp -d)"; trap 'rm -rf "$FB_TMP"' EXIT
+  SB="$FB_TMP/.cache/codescout/self-bin"; mkdir -p "$SB/a" "$SB/b" "$SB/c"
+  ln -s "$FB_TMP/gone" "$SB/a/codescout"
+  printf '#!/bin/sh\necho "error: Unrecognized option: '"'"'version'"'"'"\nexit 101\n' > "$SB/b/codescout"
+  printf '#!/bin/sh\necho "codescout 9.9.9"\n' > "$SB/c/codescout"
+  chmod +x "$SB/b/codescout" "$SB/c/codescout"
+  touch -h -d '2001-01-01 00:00:03' "$SB/a/codescout"; touch -h -d '2001-01-01 00:00:02' "$SB/b/codescout"; touch -h -d '2001-01-01 00:00:01' "$SB/c/codescout"
+  GOT="$(HOME="$FB_TMP" sh -c "$FIND_BIN")"
+  if [ "$GOT" = "$SB/c/codescout" ]; then ok "FIND_BIN skips a dangling link and a non-codescout binary and picks the codescout"
+  else bad "FIND_BIN picked the wrong candidate" "got '$GOT', want '$SB/c/codescout'"; fi
+  rm -f "$SB/c/codescout"
+  GOT="$(HOME="$FB_TMP" sh -c "$FIND_BIN")"
+  if [ -z "$GOT" ]; then ok "FIND_BIN prints nothing when no candidate qualifies"
+  else bad "FIND_BIN printed a candidate that does not qualify" "got '$GOT'"; fi
+fi
+
 if ! command -v claude >/dev/null 2>&1; then
   echo "  SKIP: claude not found — claude plugin validate and the mod's own tests were NOT run"
 else

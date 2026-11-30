@@ -847,7 +847,7 @@ type World = {
   files?: Record<string, string>
   pool?: string[] | 'throw'
   // the answer of any other process, or null for "not stubbed" (exit 1)
-  run?: (argv: readonly string[]) => { exitCode: number; stdout: string } | null
+  run?: (argv: readonly string[]) => { exitCode: number; stdout: string; stderr?: string } | 'throw' | null
   // the engine beneath every plugin; 'throw' = the tool itself throws
   beneath?: ((e: any) => any) | 'throw'
   // true = every file write fails
@@ -912,7 +912,9 @@ function world(on: any, w: World = {}) {
       return done(0)
     }
     const r = w.run ? w.run(argv) : null
-    return r ? done(r.exitCode, r.stdout) : done(1, '', 'not stubbed')
+    // the engine rejects $.process.run on a missing executable
+    if (r === 'throw') throw new Error(`failed to start: ${argv[0]}: ENOENT`)
+    return r ? done(r.exitCode, r.stdout, r.stderr ?? '') : done(1, '', 'not stubbed')
   })
   on('tool.call', (_: unknown, e: any) => {
     calls.push(e)
@@ -1466,7 +1468,7 @@ const entryFile = (o: { created?: string; topics?: string[]; body?: string; crlf
   const txt = `${front.join('\n')}\n# Title\n\n${o.body ?? 'The first paragraph of the entry.'}\n\nSecond paragraph.\n`
   return o.crlf ? txt.replace(/\n/g, '\r\n') : txt
 }
-const boxWorld = (on: any, cli: Record<string, unknown>, files: Record<string, string> = {}, pool?: string[], opt: { cwd?: string; root?: string; env?: Record<string, string>; sh?: string; failBins?: string[] } = {}) => {
+const boxWorld = (on: any, cli: Record<string, unknown>, files: Record<string, string> = {}, pool?: string[], opt: { cwd?: string; root?: string; env?: Record<string, string>; sh?: string; failBins?: string[]; throwBins?: string[]; stderr?: string } = {}) => {
   const cmds: string[] = []
   const bins: string[] = []
   const BOXTOOLS = POOL
@@ -1482,6 +1484,7 @@ const boxWorld = (on: any, cli: Record<string, unknown>, files: Record<string, s
       if (argv[0] === 'sh') return { exitCode: 0, stdout: opt.sh ?? `${BOXBIN}\n` }
       if (argv[0] !== BOXBIN && argv[0] !== 'codescout') return null
       bins.push(argv[0])
+      if (opt.throwBins?.includes(argv[0])) return 'throw'
       if (opt.failBins?.includes(argv[0])) return { exitCode: 127, stdout: '' }
       // the CLI runs against the project root, not the process cwd: `box --project <root> …`
       const rest = argv.slice(1)
@@ -1491,7 +1494,7 @@ const boxWorld = (on: any, cli: Record<string, unknown>, files: Record<string, s
       const key = rest.join(' ')
       if (defaultRoot && key === 'box --json') return { exitCode: 0, stdout: JSON.stringify(rootView) }
       cmds.push(key)
-      return key in cli ? { exitCode: 0, stdout: JSON.stringify(cli[key]) } : { exitCode: 1, stdout: 'unknown command' }
+      return key in cli ? { exitCode: 0, stdout: JSON.stringify(cli[key]), stderr: opt.stderr } : { exitCode: 1, stdout: 'unknown command' }
     },
   })
   return { ...w, cmds, bins }
@@ -1759,7 +1762,7 @@ test('box tool: 250 entries with a topic: the answer says how many were read (cu
   for (const e of entries) files[abs(e.path)] = entryFile({ topics: ['t'] })
   boxWorld(on, { 'box bugs list --json': { shown: true, entries } }, files)
   const o = boxOut(await $.tool.call(BOXCALL({ box: 'bugs', topic: 't' })))
-  expect(o.cut).toBe('read 200 of 250; narrow with query or topic')
+  expect(o.cut).toBe('read 200 of 250; narrow with query or status')
 })
 
 test('box tool: limit 100 reads 100 entries, every one has a lead, no cut', async ($, on) => {
@@ -1841,7 +1844,7 @@ test('box tool: the cut note says "name a box" only when no box was given', asyn
   const entries = Array.from({ length: 250 }, (_, i) => ent(`e${i}`))
   boxWorld(on, { 'box bugs list --json': { shown: true, entries }, 'box --json': { shown: true, collections: [{ key: 'bugs', box: 'bugs', address: 'bugs' }] } })
   const given = boxOut(await $.tool.call(BOXCALL({ box: 'bugs', topic: 't' })))
-  expect(given.cut).toBe('read 200 of 250; narrow with query or topic')
+  expect(given.cut).toBe('read 200 of 250; narrow with query or status')
   const none = boxOut(await $.tool.call(BOXCALL({ topic: 't' })))
   expect(none.cut).toBe('read 200 of 250; name a box')
 })
@@ -1855,37 +1858,68 @@ const freshStart = async ($: any, on: any) => {
 }
 const BINLIST = { 'box find x --json': { shown: true, hits: [{ key: 'a', status: 'open', title: 't', path: 'docs/boxes/bugs/bugs/a.md', line: 1, match: 'm' }] } }
 
-test('box binary: the lookup keeps only a candidate that is executable and answers --version with "codescout "', async ($, on) => {
+test('box binary: plain codescout is tried first; the self-bin lookup does not run when it works', async ($, on) => {
   const w = boxWorld(on, BINLIST)
-  await freshStart($, on)
-  await $.tool.call(BOXCALL({ query: 'x' }))
-  const sh = w.runs.find(a => a[0] === 'sh')!.join(' ')
-  expect(sh).toContain('[ -x "$f" ]')
-  expect(sh).toContain('--version')
-  expect(sh).toContain('"codescout "*')
-  expect(w.bins[0]).toBe(BOXBIN)
-})
-
-test('box binary: no candidate qualifies: plain codescout is used', async ($, on) => {
-  const w = boxWorld(on, BINLIST, {}, undefined, { sh: '' })
   await freshStart($, on)
   const o = boxOut(await $.tool.call(BOXCALL({ query: 'x' })))
   expect(o.total).toBe(1)
   expect(w.bins).toEqual(['codescout'])
+  expect(w.runs.some(a => a[0] === 'sh')).toBe(false)
 })
 
-test('box binary: the cached binary fails to start: one retry with plain codescout, and the result is returned', async ($, on) => {
-  const w = boxWorld(on, BINLIST, {}, undefined, { failBins: [BOXBIN] })
+test('box binary: plain fails to start (exit 127): the self-bin lookup runs once and its path is used; the lookup keeps only an executable that answers --version with "codescout "', async ($, on) => {
+  const w = boxWorld(on, BINLIST, {}, undefined, { failBins: ['codescout'] })
   await freshStart($, on)
   const o = boxOut(await $.tool.call(BOXCALL({ query: 'x' })))
   expect(o.total).toBe(1)
-  expect(w.bins).toEqual([BOXBIN, 'codescout'])
+  expect(w.bins).toEqual(['codescout', BOXBIN])
+  const sh = w.runs.filter(a => a[0] === 'sh')
+  expect(sh.length).toBe(1)
+  expect(sh[0].join(' ')).toContain('[ -x "$f" ]')
+  expect(sh[0].join(' ')).toContain('--version')
+  expect(sh[0].join(' ')).toContain('"codescout "*')
 })
 
-test('box binary: the retry fails too: the error field, and exactly two attempts', async ($, on) => {
-  const w = boxWorld(on, BINLIST, {}, undefined, { failBins: [BOXBIN, 'codescout'] })
+test('box binary: the engine rejects process.run on a missing codescout: the self-bin path is used', async ($, on) => {
+  const w = boxWorld(on, BINLIST, {}, undefined, { throwBins: ['codescout'] })
+  await freshStart($, on)
+  const o = boxOut(await $.tool.call(BOXCALL({ query: 'x' })))
+  expect(o.total).toBe(1)
+  expect(w.bins).toEqual(['codescout', BOXBIN])
+})
+
+test('box binary: plain and the self-bin both fail: the error field, at most two attempts', async ($, on) => {
+  const w = boxWorld(on, BINLIST, {}, undefined, { throwBins: ['codescout'], failBins: [BOXBIN] })
   await freshStart($, on)
   const o = boxOut(await $.tool.call(BOXCALL({ query: 'x' })))
   expect(typeof o.error).toBe('string')
-  expect(w.bins).toEqual([BOXBIN, 'codescout'])
+  expect(w.bins).toEqual(['codescout', BOXBIN])
+})
+
+test('box binary: plain fails and no self-bin qualifies: the error field after one attempt', async ($, on) => {
+  const w = boxWorld(on, BINLIST, {}, undefined, { sh: '', throwBins: ['codescout'] })
+  await freshStart($, on)
+  const o = boxOut(await $.tool.call(BOXCALL({ query: 'x' })))
+  expect(typeof o.error).toBe('string')
+  expect(w.bins).toEqual(['codescout'])
+})
+
+test('box binary: a cached self-bin that later fails to start: the next call restarts from plain codescout', async ($, on) => {
+  const opt = { failBins: ['codescout'] as string[] }
+  const w = boxWorld(on, BINLIST, {}, undefined, opt)
+  await freshStart($, on)
+  await $.tool.call(BOXCALL({ query: 'x' }))
+  expect(w.bins).toEqual(['codescout', BOXBIN])
+  opt.failBins.splice(0, 1, BOXBIN)
+  const o = boxOut(await $.tool.call(BOXCALL({ query: 'x' })))
+  expect(o.total).toBe(1)
+  expect(w.bins).toEqual(['codescout', BOXBIN, BOXBIN, 'codescout'])
+})
+
+test('box binary: exit 0 with JSON on stdout is kept even when stderr says "failed to start"; no retry', async ($, on) => {
+  const w = boxWorld(on, BINLIST, {}, undefined, { stderr: 'warning: plugin failed to start' })
+  await freshStart($, on)
+  const o = boxOut(await $.tool.call(BOXCALL({ query: 'x' })))
+  expect(o.total).toBe(1)
+  expect(w.bins).toEqual(['codescout'])
 })
