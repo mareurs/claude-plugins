@@ -27,7 +27,7 @@ A start hint that named the whole-file tool and the box CLI was ignored on three
 
 | task | model | control | hint |
 |---|---|---|---|
-| D3 | Haiku | 23.3, 192, 1355K | 11.3, 16, 556K |
+| D3 | Haiku | 23.3, 192, 1355K | 14.3, 19, 751K |
 | D3 | Sonnet | 4.7, 8.7, 251K | 5.3, 21.0, 283K |
 | D5 | Haiku | 4.0, 9.0, 234K | 3.3, 7.3, 205K |
 | D5 | Sonnet | 3.0, 3.7, 172K | 2.7, 4.0, 157K |
@@ -36,7 +36,7 @@ A start hint that named the whole-file tool and the box CLI was ignored on three
 
 **Adoption.** file_overview was called in 1 of 18 hint runs (Haiku, D5) and in none of the control runs. The box CLI was called in 0 of 6 D8 runs under the hint (and 0 of 6 in control): all runs used find and reads.
 
-**D3 Haiku.** Control: 2 of 3 runs looped one grep or symbols call per function name (295 and 269 nested calls); hint: 0 of 3 (5, 19, 23 calls, all through Python scripts written to the shell). The hint did not lead them to the tool, so the difference is not shown to come from it; n=3 and a loop that 2 of 3 control runs entered and none of the hint runs.
+**D3 Haiku.** Control: 2 of 3 runs looped one grep or symbols call per function name (295 and 269 nested calls); hint: 0 of 3 (19, 23 and 16 calls, through Python scripts written to the shell). The hint did not lead them to the tool, so the difference is not shown to come from it; n=3 and a loop that 2 of 3 control runs entered and none of the hint runs.
 
 **Other cells.** Sonnet cost is flat or within noise on every task (D3 hint 283K against 251K control, more nested calls: 21 against 8.7). D5 and D8 cost 2 to 4 scripts in control already, so they have nothing to save. D8's answer (56 files) was equal in all 12 runs, but a peer session adds files to this folder, so the count is not a stable truth.
 
