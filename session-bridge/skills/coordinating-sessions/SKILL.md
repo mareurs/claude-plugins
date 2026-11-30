@@ -103,7 +103,7 @@ name, as `ask_session` does. It works for Claude Code sessions and Codex threads
   in the same turn. The receiver answers in a later turn of its own. The result says `an idle
   session is woken` when a wake is armed there; otherwise the notice shows at the receiver's next
   prompt or tool call.
-- In Claude Code the plugin's mod sends `to` as a native message when the target is a Claude Code session with a socket: it lands at once and wakes an idle session, whatever the profile file. The result reads `Sent to <name> (<profile>:<id8>) by SendMessage`. Any other target, an ambiguous name or a failure goes by the notice route above.
+- In Claude Code a mod sends `to` as a native message when the target has a socket: at once, waking an idle session. The result reads `Sent to <name> (<key>) by SendMessage`.
 - No filter runs. A notice that wakes an idle Claude Code session starts a turn that the
   receiver's profile pays for. The message still takes room in the receiver's
   context, so write one specific message with the action first.
