@@ -1466,15 +1466,16 @@ const entryFile = (o: { created?: string; topics?: string[]; body?: string; crlf
   const txt = `${front.join('\n')}\n# Title\n\n${o.body ?? 'The first paragraph of the entry.'}\n\nSecond paragraph.\n`
   return o.crlf ? txt.replace(/\n/g, '\r\n') : txt
 }
-const boxWorld = (on: any, cli: Record<string, unknown>, files: Record<string, string> = {}, pool?: string[], opt: { cwd?: string; root?: string } = {}) => {
+const boxWorld = (on: any, cli: Record<string, unknown>, files: Record<string, string> = {}, pool?: string[], opt: { cwd?: string; root?: string; env?: Record<string, string> } = {}) => {
   const cmds: string[] = []
-  const BOXTOOLS = [...POOL, 'REPL']
+  const BOXTOOLS = POOL
   const defaultRoot = !('box --json' in cli)
-  const rootView = { shown: true, collections: ['bugs', 'nope', 'a', 'b'].map(k => ({ key: k, box: k, address: `${k}/${k}` })).concat([{ key: 'bugs', box: 'bugs', address: 'bugs' }]) }
+  const rootView = { shown: true, collections: ['bugs', 'nope', 'a', 'b', 'codemode'].map(k => ({ key: k, box: k, address: `${k}/${k}` })).concat([{ key: 'bugs', box: 'bugs', address: 'bugs' }]) }
   const w = world(on, {
     pool: pool ?? BOXTOOLS,
     files,
     cwd: opt.cwd,
+    env: opt.env ?? { CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1' },
     run: argv => {
       if (argv[0] === 'git') return opt.root ? { exitCode: 0, stdout: `${opt.root}\n` } : null
       if (argv[0] === 'sh') return { exitCode: 0, stdout: `${BOXBIN}\n` }
@@ -1632,7 +1633,7 @@ test('box tool: every read of a non-empty pool fails: the answer carries an erro
 test('box tool: a second session.start with no codescout in the pool registers nothing', async ($, on) => {
   // The flag isBoxRegistered() lives in the module instance of the plugin, which a test cannot reach;
   // the registration through the tool.register mock is what shows here.
-  const pool = ['mcp__codescout__symbols', 'REPL']
+  const pool = ['mcp__codescout__symbols']
   boxWorld(on, {}, {}, pool)
   const regs: any[] = []
   on('tool.register', (_: unknown, e: any) => {
@@ -1648,8 +1649,8 @@ test('box tool: a second session.start with no codescout in the pool registers n
 
 // ---- the box brief: agent.spawn carries the call shape to a subagent --------------------------------
 
-const spawnWorld = (on: any, pool?: string[], regName: string = TOOL_NAME) => {
-  boxWorld(on, {}, {}, pool)
+const spawnWorld = (on: any, pool?: string[], regName: string = TOOL_NAME, env?: Record<string, string>) => {
+  boxWorld(on, {}, {}, pool, { env })
   on('tool.register', () => ({ value: { tool: regName } }))
   on('session.start', () => ({ cwd: '/proj' }))
   const seen: any[] = []
@@ -1687,7 +1688,7 @@ test('box brief: a prompt that holds the brief gets it once', async ($, on) => {
 })
 
 test('box brief: a second session.start with no codescout in the pool leaves the prompt unchanged', async ($, on) => {
-  const pool = ['mcp__codescout__symbols', 'REPL']
+  const pool = ['mcp__codescout__symbols']
   const seen = spawnWorld(on, pool)
   await start($)
   await spawn($, 'one')
@@ -1717,8 +1718,8 @@ test('box tool: a registered name other than TOOL_NAME leaves the prompt unchang
   expect(seen[0].prompt).toBe('Do the work.')
 })
 
-test('box tool: codescout and REPL in the pool registers the tool', async ($, on) => {
-  boxWorld(on, {}, {}, ['mcp__codescout__symbols', 'REPL'])
+test('box tool: codescout in the pool and Code Mode on registers the tool', async ($, on) => {
+  boxWorld(on, {}, {}, ['mcp__codescout__symbols'])
   const regs: any[] = []
   on('tool.register', (_: unknown, e: any) => (regs.push(e), { value: { tool: TOOL_NAME } }))
   on('session.start', () => ({ cwd: '/proj' }))
@@ -1726,8 +1727,8 @@ test('box tool: codescout and REPL in the pool registers the tool', async ($, on
   expect(regs.length).toBe(1)
 })
 
-test('box tool: codescout without REPL (no Code Mode): nothing registered, the prompt unchanged', async ($, on) => {
-  const seen = spawnWorld(on, ['mcp__codescout__symbols'])
+test('box tool: codescout in the pool, Code Mode env unset: nothing registered, the prompt unchanged', async ($, on) => {
+  const seen = spawnWorld(on, ['mcp__codescout__symbols'], TOOL_NAME, {})
   await start($)
   await spawn($, 'Do the work.')
   expect(seen[0].prompt).toBe('Do the work.')
@@ -1755,7 +1756,7 @@ test('box tool: 250 entries with a topic: the answer says how many were read (cu
   for (const e of entries) files[abs(e.path)] = entryFile({ topics: ['t'] })
   boxWorld(on, { 'box bugs list --json': { shown: true, entries } }, files)
   const o = boxOut(await $.tool.call(BOXCALL({ box: 'bugs', topic: 't' })))
-  expect(o.cut).toBe('read 200 of 250; name a box')
+  expect(o.cut).toBe('read 200 of 250; narrow with query or topic')
 })
 
 test('box tool: limit 100 reads 100 entries, every one has a lead, no cut', async ($, on) => {
@@ -1808,4 +1809,36 @@ test('box brief: a resumed spawn is passed through unchanged', async ($, on) => 
   await start($)
   await $.agent.spawn({ prompt: 'again', description: 'd', subagentType: 'general-purpose', resume: { agentId: 'a1' } } as any)
   expect(seen[0].prompt).toBe('again')
+})
+
+test('box tool: Code Mode on but no codescout tool in the pool: nothing registered', async ($, on) => {
+  const seen = spawnWorld(on, ['Read', 'Bash'])
+  await start($)
+  await spawn($, 'Do the work.')
+  expect(seen[0].prompt).toBe('Do the work.')
+})
+
+test('box tool: a box key with two collections returns the entries of both and the summed hidden', async ($, on) => {
+  boxWorld(on, {
+    'box codemode list --json': {
+      shown: true,
+      box: 'codemode',
+      collections: [
+        { key: 'c1', entries: [ent('x', 'open', 'docs/boxes/codemode/c1/x.md')], hidden: { terminal: 1, archived: 0 } },
+        { key: 'c2', entries: [ent('y', 'open', 'docs/boxes/codemode/c2/y.md')], hidden: { terminal: 2, archived: 1 } },
+      ],
+    },
+  })
+  const o = boxOut(await $.tool.call(BOXCALL({ box: 'codemode' })))
+  expect(o.entries.map((e: any) => e.key)).toEqual(['x', 'y'])
+  expect(o.hidden).toBe(4)
+})
+
+test('box tool: the cut note says "name a box" only when no box was given', async ($, on) => {
+  const entries = Array.from({ length: 250 }, (_, i) => ent(`e${i}`))
+  boxWorld(on, { 'box bugs list --json': { shown: true, entries }, 'box --json': { shown: true, collections: [{ key: 'bugs', box: 'bugs', address: 'bugs' }] } })
+  const given = boxOut(await $.tool.call(BOXCALL({ box: 'bugs', topic: 't' })))
+  expect(given.cut).toBe('read 200 of 250; narrow with query or topic')
+  const none = boxOut(await $.tool.call(BOXCALL({ topic: 't' })))
+  expect(none.cut).toBe('read 200 of 250; name a box')
 })

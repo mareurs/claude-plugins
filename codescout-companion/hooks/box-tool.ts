@@ -165,8 +165,10 @@ export async function boxSearch($: any, input: BoxInput): Promise<string> {
       for (const k of keys) {
         try {
           const out = await runBox($, [k, 'list', ...all])
-          hidden += hiddenOf(out)
-          for (const en of out.entries ?? [])
+          // a box key with several collections answers {collections:[{key, entries, hidden}]}
+          const parts: any[] = Array.isArray(out.collections) ? out.collections : [out]
+          for (const part of parts) hidden += hiddenOf(part)
+          for (const en of parts.flatMap((part: any) => part.entries ?? []))
             recs.push({ box: boxOfPath(String(en.path ?? '')) ?? k, key: en.key, status: en.status, title: en.title, kind: en.kind, path: en.path })
         } catch (err) {
           firstError ??= String((err as Error)?.message ?? err)
@@ -204,7 +206,7 @@ export async function boxSearch($: any, input: BoxInput): Promise<string> {
     const note = {
       ...(hidden > 0 && !status ? { hidden } : {}),
       ...(failed.length ? { failed } : {}),
-      ...(cut ? { cut: `read ${pool.length} of ${recs.length}; name a box` } : {}),
+      ...(cut ? { cut: `read ${pool.length} of ${recs.length}; ${input.box ? 'narrow with query or topic' : 'name a box'}` } : {}),
       ...(pool.length && unreadable === pool.length ? { error: 'entry files unreadable' } : {}),
     }
     return JSON.stringify({ total: kept.length, shown: out.length, entries: out, ...note })
@@ -222,11 +224,12 @@ export async function startBoxTool($: any): Promise<void> {
   rootViewCache = undefined
   try {
     const pool = (await $.tool.list()) as Array<{ name: string }>
-    if (!pool.some(t => t.name.startsWith('mcp__codescout__')) || !pool.some(t => t.name === 'REPL')) return
+    // Code Mode is the env variable: under Code Mode the pool of tool.list does not name REPL.
+    if (!pool.some(t => t.name.startsWith('mcp__codescout__')) || (await $.env.get('CLAUDE_CODE_EXPERIMENTAL_CODE_MODE')) !== '1') return
     const reg = await $.tool.register({
       name: 'box',
       description:
-        'Use this for the entries of the repository boxes (bugs, facts, decisions, frictions): one call finds or lists them and returns a JSON string, so JSON.parse it: {total, shown, entries:[{box,key,status,title,kind,created,topics,path,match,lead}], hidden?, error?}. hidden is the number of closed or archived entries left out; error says why a call found nothing. lead is the first 300 characters of the entry body, so you rarely need to read the file. Arguments: query (text to find in titles and bodies, all live boxes unless box is set), box (a box or collection key such as "bugs" or "codemode/codemode"), status (default: live entries only; "all" adds closed ones), topic (keep entries that carry this topic or tag), limit (default 20).',
+        'Use this for the entries of the repository boxes (bugs, facts, decisions, frictions): one call finds or lists them and returns a JSON string, so JSON.parse it: {total, shown, entries:[{box,key,status,title,kind,created,topics,path,match,lead}], hidden?, cut?, failed?, error?}. hidden is the number of closed or archived entries left out; cut says how many entries were read; failed lists boxes that did not answer; error says why a call found nothing. lead is the first 300 characters of the entry body, so you rarely need to read the file. Arguments: query (text to find in titles and bodies, all live boxes unless box is set), box (a box or collection key such as "bugs" or "codemode/codemode"), status (default: live entries only; "all" adds closed ones), topic (keep entries that carry this topic or tag), limit (default 20).',
       inputSchema: {
         type: 'object',
         properties: {
@@ -248,7 +251,7 @@ export async function startBoxTool($: any): Promise<void> {
 // The brief a subagent gets on agent.spawn: name, call shape, result shape, when to use it and when not.
 export const BOX_BRIEF =
   `The box tool: in a REPL script call JSON.parse(await tools['${TOOL_NAME}']({query, box, status, topic, limit})); ` +
-  'it returns {total, shown, entries:[{box,key,status,title,kind,created,topics,path,match,lead}], hidden?, error?}. ' +
+  'it returns {total, shown, entries:[{box,key,status,title,kind,created,topics,path,match,lead}], hidden?, cut?, failed?, error?}. ' +
   'Use it for the fields of box entries (status, created, topics, title); use grep to count text in files.'
 
 export function registerBoxTool(on: any): void {
