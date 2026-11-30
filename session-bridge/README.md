@@ -256,7 +256,7 @@ recorded: a verdict in `verdicts.jsonl` has no cost field.
 
 ## Direct message by socket (Claude Code)
 
-`hooks/dm.ts` is a Claude Code mod (`modules` in `hooks/hooks.json`). When `post_notice` has `to` and the target is a Claude Code session with a socket (`uds=` of `list_sessions`), it sends the message with a native `SendMessage` and answers `Sent to <name> (<profile>:<id8>) by SendMessage`. The message lands in the inbox at once, wakes an idle session and reaches the target's `session.receive`. The bridge answers everything else: no `to`, a Codex or OpenCode target, no socket, an ambiguous name, yourself, a title or body past the bound, and any failure of the mod. Pure core `hooks/dm-core.ts`; tests `tests/dm.test.ts` (`claude plugin test session-bridge`).
+`hooks/dm.ts` is a Claude Code mod (`modules` in `hooks/hooks.json`). When `post_notice` has `to` and the target is a Claude Code session with a socket (`uds=` of `list_sessions`), it sends the message with a native `SendMessage` and answers `Sent to <name> (<profile>:<id8>) by SendMessage`. The message lands in the inbox at once, wakes an idle session and reaches the target's `session.receive`. The native route keeps the wake plafond of the bridge, per target, in `$.store`: one message a minute and ten an hour; past it the bridge takes the notice and queues it. The bridge answers everything else: no `to`, a Codex or OpenCode target, no socket, an ambiguous name, yourself, a title or body past the bound, and any failure of the mod. Pure core `hooks/dm-core.ts`; tests `tests/dm.test.ts` (`claude plugin test session-bridge`).
 
 ## Hooks
 

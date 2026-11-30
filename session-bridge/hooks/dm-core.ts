@@ -25,11 +25,14 @@ export function parseRows(text: string): Row[] {
   return rows
 }
 
-// The one row `to` names: a key, a session id, an id prefix of 4 or more characters, or a name. Zero or
+// The one row `to` names: a key, a `<profile>:<id8>` label, a session id, an id prefix of 4 or more characters, or a name. Zero or
 // several matches give undefined, and the bridge answers those (it says which).
+// The label a notice carries: the profile and the first 8 characters of the session id.
+export const labelOf = (r: Row): string => (r.key.split(':')[0] ?? '') + ':' + r.session.slice(0, 8)
+
 export function pickTarget(rows: readonly Row[], to: string): Row | undefined {
   const hit = rows.filter(
-    r => r.key === to || r.session === to || (to.length >= 4 && r.session.startsWith(to)) || (r.name !== '-' && r.name === to),
+    r => r.key === to || labelOf(r) === to || r.session === to || (to.length >= 4 && r.session.startsWith(to)) || (r.name !== '-' && r.name === to),
   )
   return hit.length === 1 ? hit[0] : undefined
 }
@@ -48,4 +51,19 @@ export function dmText(n: Notice, ownUds: string | undefined): string {
 // A message this mod hands on to the bridge unsent: no target, or a bound the bridge enforces.
 export function tooLong(n: Notice): boolean {
   return String(n.title ?? '').length > slack(MAX_TITLE) || String(n.body ?? '').length > slack(MAX_BODY)
+}
+
+// The wake plafond of the bridge (mcp-server/src/wake.rs GUARD_MIN_INTERVAL_MS and GUARD_MAX_PER_HOUR), kept
+// for the native route, which has none of its own: two agents answering each other would loop. Per target.
+export const MIN_GAP_MS = 60_000
+export const MAX_PER_HOUR = 10
+const HOUR_MS = 3_600_000
+
+// Whether a message to a target may be sent now, given the times of the earlier ones. `times` is the
+// history to store: the sends of the last hour, plus this one when it is allowed.
+export function wakeAllowed(times: readonly number[], now: number): { ok: boolean; times: number[] } {
+  const recent = times.filter(t => now - t < HOUR_MS)
+  const last = recent.length > 0 ? Math.max(...recent) : undefined
+  if ((last !== undefined && now - last < MIN_GAP_MS) || recent.length >= MAX_PER_HOUR) return { ok: false, times: recent }
+  return { ok: true, times: [...recent, now] }
 }

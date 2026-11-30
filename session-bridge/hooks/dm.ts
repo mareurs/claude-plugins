@@ -1,6 +1,6 @@
 import type { Register } from 'claude-code'
 
-import { dmText, parseRows, pickTarget, tooLong } from './dm-core'
+import { dmText, labelOf, parseRows, pickTarget, tooLong, wakeAllowed } from './dm-core'
 
 // A direct message by `post_notice(to=...)` becomes a native SendMessage to the target's socket when the
 // target is a Claude Code session with one. The native message lands in the inbox at once, wakes an idle
@@ -26,6 +26,18 @@ export const register: Register = on => {
     }
     const target = pickTarget(rows, a.to)
     if (!target || target.you || !target.uds) return next(e) // only a Claude Code row has a socket
+    // The wake plafond, per target, kept in the store so a reload of the module does not forget it. Over it,
+    // the bridge takes the notice: it queues it and wakes only within its own plafond.
+    const key = 'sends:' + target.session
+    let history: number[] = []
+    try {
+      const stored = await $.store.get(key)
+      history = Array.isArray(stored) ? stored.filter((t): t is number => typeof t === 'number') : []
+    } catch {
+      history = []
+    }
+    const allowed = wakeAllowed(history, await $.clock.now())
+    if (!allowed.ok) return next(e)
     const own = rows.find(r => r.you)?.uds
     try {
       const sent: any = await $.tool.call({ tool: 'SendMessage', to: 'uds:' + target.uds, message: dmText(a, own) } as any)
@@ -33,7 +45,12 @@ export const register: Register = on => {
     } catch {
       return next(e)
     }
-    const who = target.name !== '-' ? target.name + ' (' + target.key + ')' : target.key
+    try {
+      await $.store.set(key, allowed.times)
+    } catch {
+      // the message is sent; an unrecorded send only weakens the plafond
+    }
+    const who = target.name !== '-' ? target.name + ' (' + labelOf(target) + ')' : labelOf(target)
     return {
       result: [
         {

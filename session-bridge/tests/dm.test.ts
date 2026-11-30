@@ -1,6 +1,6 @@
-import { expect, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
 
-import { dmText, parseRows, pickTarget, tooLong } from '../hooks/dm-core'
+import { MIN_GAP_MS, MAX_PER_HOUR, dmText, parseRows, pickTarget, tooLong, wakeAllowed } from '../hooks/dm-core'
 
 // Nothing sits beneath the plugin: each `on` here stands for session-bridge (`mcp.call`) and for the engine
 // (`tool.call`). The beneath `tool.call` denies, so a call the mod passes on shows as FALLTHROUGH.
@@ -9,14 +9,16 @@ const FALLTHROUGH = 'beneath'
 const TOOL = 'mcp__plugin_session-bridge_session-bridge__post_notice'
 const ok = (text: string) => ({ value: { content: [{ type: 'text', text }], isError: false } })
 
-const ME = 'codemode:11111111 (you) harness=claude session=11111111-aaaa name=me kind=interactive status=idle cwd=/r repo=/r uds=/run/user/1000/cc-socks/1.sock'
-const PEER = 'codemode:4aeeff76 harness=claude session=4aeeff76-bbbb name=claude-plugins-b9 kind=interactive status=idle cwd=/r repo=/r uds=/run/user/1000/cc-socks/2.sock'
-const OTHER = 'sdd:4aeeff77 harness=claude session=4aeeff77-cccc name=claude-plugins-b9 kind=interactive status=idle cwd=/r repo=/r uds=/run/user/1000/cc-socks/3.sock'
-const NOSOCK = 'codemode:99999999 harness=claude session=99999999-dddd name=quiet kind=interactive status=idle cwd=/r repo=/r'
+const ME = 'codemode:1111 (you) harness=claude session=11111111-aaaa name=me kind=interactive status=idle cwd=/r repo=/r uds=/run/user/1000/cc-socks/1.sock'
+const PEER = 'codemode:2222 harness=claude session=4aeeff76-bbbb name=claude-plugins-b9 kind=interactive status=idle cwd=/r repo=/r uds=/run/user/1000/cc-socks/2.sock'
+const OTHER = 'sdd:3333 harness=claude session=4aeeff77-cccc name=claude-plugins-b9 kind=interactive status=idle cwd=/r repo=/r uds=/run/user/1000/cc-socks/3.sock'
+const NOSOCK = 'codemode:4444 harness=claude session=99999999-dddd name=quiet kind=interactive status=idle cwd=/r repo=/r'
 const CODEX = 'codex:5 harness=codex session=cx-1 pid=5 profile=/c name=cx status=loaded cwd=/r repo=/r'
 const LIST = [ME, PEER, NOSOCK, CODEX].join('\n')
 
 function world(on: any, list: string | 'throw', send: 'ok' | 'deny' | 'throw' = 'ok') {
+  mock.store(on)
+  const clock = mock.clock(on, { now: 1_000_000 })
   const calls = { list: [] as Array<Record<string, unknown>>, send: [] as Array<Record<string, unknown>> }
   on('mcp.call', (_: unknown, e: { tool: string; args: Record<string, unknown> }) => {
     calls.list.push({ tool: e.tool, ...e.args })
@@ -30,7 +32,7 @@ function world(on: any, list: string | 'throw', send: 'ok' | 'deny' | 'throw' = 
     if (send === 'deny') return { deny: 'refused' }
     return { result: { success: true } }
   })
-  return calls
+  return Object.assign(calls, { clock })
 }
 
 const notice = (o: Record<string, unknown>) => ({ tool: TOOL, title: 'build done', body: 'All green.', ...o }) as any
@@ -50,8 +52,9 @@ test('an addressed notice to a Claude session with a socket goes by SendMessage,
 
 test('a key, a session id and an id prefix name the session too', async ($, on) => {
   const calls = world(on, LIST)
-  for (const to of ['codemode:4aeeff76', '4aeeff76-bbbb', '4aeeff']) {
+  for (const to of ['codemode:4aeeff76', 'codemode:2222', '4aeeff76-bbbb']) {
     await $.tool.call(notice({ to }))
+    await calls.clock.advance(60_000) // the plafond holds one a minute per target
   }
   expect(calls.send.length).toBe(3)
 })
@@ -71,7 +74,7 @@ test('with no `to` the broadcast is the bridge\'s, and nothing is listed', async
 
 test('a session with no socket, a Codex thread, yourself: the bridge answers', async ($, on) => {
   const calls = world(on, LIST)
-  for (const to of ['quiet', 'cx', 'codemode:11111111']) {
+  for (const to of ['quiet', 'cx', 'codemode:11111111', 'codemode:1111']) {
     const r: any = await $.tool.call(notice({ to }))
     expect(r.deny).toBe(FALLTHROUGH)
   }
@@ -113,14 +116,53 @@ test('a body past the bridge bound is left to the bridge, which says how much to
 
 test('core: rows, target, text and bounds', () => {
   const rows = parseRows(LIST + '\nnot a row')
-  expect(rows.map(r => r.key)).toEqual(['codemode:11111111', 'codemode:4aeeff76', 'codemode:99999999', 'codex:5'])
+  expect(rows.map(r => r.key)).toEqual(['codemode:1111', 'codemode:2222', 'codemode:4444', 'codex:5'])
   expect(rows[0]?.you).toBe(true)
   expect(rows[1]?.uds).toBe('/run/user/1000/cc-socks/2.sock')
   expect(rows[2]?.uds).toBeUndefined()
   expect(pickTarget(rows, '4ae')).toBeUndefined() // under 4 characters
   expect(pickTarget(rows, '4aef')).toBeUndefined() // no such prefix
-  expect(pickTarget(rows, '4aee')?.key).toBe('codemode:4aeeff76')
+  expect(pickTarget(rows, '4aee')?.key).toBe('codemode:2222')
+  expect(pickTarget(rows, 'codemode:4aeeff76')?.key).toBe('codemode:2222') // the label of notices: profile and id8
   expect(dmText({ title: 't', body: 'b' }, undefined)).toBe('t\nb')
   expect(tooLong({ title: 'x'.repeat(144), body: '' })).toBe(false)
   expect(tooLong({ title: 'x'.repeat(145), body: '' })).toBe(true)
+})
+
+test('a second message to the same target inside a minute is left to the bridge, which queues it', async ($, on) => {
+  const calls = world(on, LIST)
+
+  const a: any = await $.tool.call(notice({ to: 'codemode:4aeeff76' }))
+  const b: any = await $.tool.call(notice({ to: 'codemode:4aeeff76', title: 'again' }))
+
+  expect(a.result[0].text).toContain('Sent to')
+  expect(b.deny).toBe(FALLTHROUGH)
+  expect(calls.send.length).toBe(1)
+
+  await calls.clock.advance(60_000)
+  const c: any = await $.tool.call(notice({ to: 'codemode:4aeeff76', title: 'a minute later' }))
+  expect(c.result[0].text).toContain('Sent to')
+  expect(calls.send.length).toBe(2)
+})
+
+test('the minute is kept per target: another target is not held back', async ($, on) => {
+  const calls = world(on, [ME, PEER, OTHER.replace('name=claude-plugins-b9', 'name=other')].join('\n'))
+  await $.tool.call(notice({ to: 'codemode:4aeeff76' }))
+  const b: any = await $.tool.call(notice({ to: 'sdd:4aeeff77' }))
+  expect(b.result[0].text).toContain('Sent to')
+  expect(calls.send.length).toBe(2)
+})
+
+test('core: one wake a minute and ten an hour per target, older ones forgotten', () => {
+  const T0 = 10_000_000
+  expect(wakeAllowed([], T0)).toEqual({ ok: true, times: [T0] })
+  expect(wakeAllowed([T0], T0 + MIN_GAP_MS - 1).ok).toBe(false)
+  expect(wakeAllowed([T0], T0 + MIN_GAP_MS).ok).toBe(true)
+  const nine = Array.from({ length: MAX_PER_HOUR }, (_, i) => T0 + i * MIN_GAP_MS)
+  const last = nine[nine.length - 1] as number
+  expect(wakeAllowed(nine, last + MIN_GAP_MS).ok).toBe(false)
+  // an hour after the first, the oldest falls out and one more is allowed
+  const again = wakeAllowed(nine, T0 + 3_600_000 + 1)
+  expect(again.ok).toBe(true)
+  expect(again.times.length).toBe(MAX_PER_HOUR)
 })
