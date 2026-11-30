@@ -1717,7 +1717,7 @@ test('box brief: a second session.start with no codescout in the pool leaves the
 test('box brief: BOX_BRIEF is at most 400 characters and names the tool, its call shape, and grep', () => {
   expect(BOX_BRIEF.length).toBeLessThanOrEqual(400)
   expect(BOX_BRIEF).toContain(`tools['${TOOL_NAME}']`)
-  for (const k of ['query', 'box', 'status', 'topic', 'limit', 'JSON.parse', 'total', 'entries', 'cut', 'failed', 'error', 'grep', 'total counts every status: to count one, pass status']) expect(BOX_BRIEF).toContain(k)
+  for (const k of ['query', 'box', 'status', 'topic', 'limit', 'JSON.parse', 'total', 'entries', 'cut', 'failed', 'error', 'grep', 'total counts every status: to count one, pass status', 'cut?, failed?, error?, note?}']) expect(BOX_BRIEF).toContain(k)
 })
 
 // ---- fix wave: name, Code Mode gate, cuts, not_done, read-only box, resume -----------------
@@ -1954,7 +1954,7 @@ test('box tool: the description says "all boxes", never "live", and teaches coun
   expect(regs[0].description).toContain('all boxes unless box is set')
   expect(regs[0].description).not.toContain('live')
   expect(regs[0].description).toContain('total counts every status')
-  expect(regs[0].description).toContain('note')
+  expect(regs[0].description).toContain('failed?, note?, error?}')
 })
 
 test('box tool: a status no entry has returns total 0 and a note naming the present statuses; a known status has no note', async ($, on) => {
