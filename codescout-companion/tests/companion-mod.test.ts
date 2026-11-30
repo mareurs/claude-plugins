@@ -315,6 +315,72 @@ test('Bash: on Windows a REPL script call goes through run_command; a buffered r
   expect(buffered.deny).toContain("file('/tmp/out.txt').text()")
 })
 
+// A buffered reply is read to the end for the script: the buffer is paged (read_file, 2000 lines a page) and the script gets
+// the whole output, as native Bash gives it. The stderr is the reply's own, the buffer holds stdout.
+const pagesOf = (pages: string[]) => {
+  const reads: Array<Record<string, unknown>> = []
+  return { reads, answer: (e: any) => (e.tool === 'read_file' ? (reads.push(e.args), ok(pages[reads.length - 1] ?? 'no page')) : null) }
+}
+test('Bash: on Windows a REPL script call whose output is buffered gets the whole output, read page by page', async ($, on) => {
+  const p = pagesOf([
+    '5 lines\n\n1\n2\n3\n  [3 of 5 lines shown]\n  Next: read_file("@cmd_abc", start_line=4, end_line=2003)',
+    '5 lines\n\n4\n5',
+  ])
+  setup(on, { vars: { HOME, OS: 'Windows_NT' } })
+  on('mcp.call', (_, e) => p.answer(e) ?? ok(JSON.stringify({ exit_code: 0, output_id: '@cmd_abc', stdout: 'head of it', stderr: 'warn\n' })))
+
+  const nested: any = await $.tool.call({ tool: 'Bash', command: 'git log', tool_use_id: 'repl_1' } as any)
+
+  expect(p.reads).toEqual([
+    { path: '@cmd_abc', start_line: 1, end_line: 2000 },
+    { path: '@cmd_abc', start_line: 4, end_line: 2003 },
+  ])
+  expect(nested.deny).toBeUndefined()
+  expect(nested.result).toEqual({ stdout: '1\n2\n3\n4\n5\n', stderr: 'warn\n', interrupted: false })
+})
+
+test('Bash: a failed command with a buffered output is an error whose text is the whole output and the stderr', async ($, on) => {
+  const p = pagesOf(['2 lines\n\nfirst\nsecond'])
+  setup(on, { vars: { HOME, OS: 'Windows_NT' } })
+  on('mcp.call', (_, e) => p.answer(e) ?? ok(JSON.stringify({ exit_code: 3, output_id: '@cmd_abc', stdout: 'head of it', stderr: 'boom\n' })))
+
+  const nested: any = await $.tool.call({ tool: 'Bash', command: 'make test', tool_use_id: 'repl_1' } as any)
+
+  expect(nested.deny).toBe('Exit code 3\nfirst\nsecond\nboom\n')
+})
+
+// A line wider than the inline budget is cut by read_file, and the cut shows in the page. A script must not read it as
+// whole: the reply is the cut note, with the head and the way to the rest.
+test('Bash: a buffered output with a line past the inline budget keeps the cut note', async ($, on) => {
+  const p = pagesOf(['2 lines\n\nxxxx\n…[truncated: this line is wider than the inline budget]\n\n  A single line is wider.\n  [1 of 2 lines shown]\n  Next: read_file("@cmd_abc", start_line=2, end_line=2000)'])
+  setup(on, { vars: { HOME, OS: 'Windows_NT' } })
+  on('mcp.call', (_, e) => p.answer(e) ?? ok(JSON.stringify({ exit_code: 0, output_id: '@cmd_abc', stdout: 'head of it', stderr: '' })))
+
+  const nested: any = await $.tool.call({ tool: 'Bash', command: 'git show HEAD:big.json', tool_use_id: 'repl_1' } as any)
+
+  expect(nested.result).toBeUndefined()
+  expect(nested.deny.startsWith('Exit code 1\nhead of it')).toBe(true)
+  expect(nested.deny).toContain('[output cut:')
+})
+
+// The pages are capped: an output of more than 60 pages is the cut note, and the buffer is read 60 times and no more.
+test('Bash: an output of more than 60 pages is cut to the note after 60 reads', async ($, on) => {
+  let reads = 0
+  setup(on, { vars: { HOME, OS: 'Windows_NT' } })
+  on('mcp.call', (_, e) => {
+    if (e.tool !== 'read_file') return ok(JSON.stringify({ exit_code: 0, output_id: '@cmd_abc', stdout: 'head of it', stderr: '' }))
+    reads++
+    const from = Number(e.args.start_line)
+    return ok(`999999 lines\n\nline\n  [2000 of 999999 lines shown]\n  Next: read_file("@cmd_abc", start_line=${from + 2000}, end_line=${from + 3999})`)
+  })
+
+  const nested: any = await $.tool.call({ tool: 'Bash', command: 'seq 1 999999', tool_use_id: 'repl_1' } as any)
+
+  expect(reads).toBe(60)
+  expect(nested.deny.startsWith('Exit code 1\nhead of it')).toBe(true)
+  expect(nested.deny).toContain('[output cut:')
+})
+
 // The pending_ack test reads the field of the reply. stdout is the command's own output, and a file that mentions
 // pending_ack is not an acknowledgement request.
 test('Bash: output that mentions pending_ack is the command\'s output, not an ack request', async ($, on) => {
