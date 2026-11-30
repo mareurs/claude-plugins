@@ -254,6 +254,10 @@ Every filter batch is a Haiku call run with the **receiving** session's `CLAUDE_
 the receiving profile pays. That cost is not counted in the 2.0 USD ask bound, and it is not
 recorded: a verdict in `verdicts.jsonl` has no cost field.
 
+## Direct message by socket (Claude Code)
+
+`hooks/dm.ts` is a Claude Code mod (`modules` in `hooks/hooks.json`). When `post_notice` has `to` and the target is a Claude Code session with a socket (`uds=` of `list_sessions`), it sends the message with a native `SendMessage` and answers `Sent to <name> (<profile>:<id8>) by SendMessage`. The message lands in the inbox at once, wakes an idle session and reaches the target's `session.receive`. The bridge answers everything else: no `to`, a Codex or OpenCode target, no socket, an ambiguous name, yourself, a title or body past the bound, and any failure of the mod. Pure core `hooks/dm-core.ts`; tests `tests/dm.test.ts` (`claude plugin test session-bridge`).
+
 ## Hooks
 
 The notice hooks run `hooks/run.sh <event>` with a timeout of 5 s. Each is fail-open: an error
