@@ -27,7 +27,7 @@ Sixth entry of the symbols series: the cold start on the real change (build with
 26 of 26 answers right in content.
 
 **Reading.**
-- On C and H the cold start costs nothing visible: they read spans and mention counts, which the use count does not give. The cold figures are within the noise of the warm ones (and below them in four of six cells).
+- On C and H the cold start costs nothing visible: they read spans and mention counts, which the use count does not give. The cold figures are within the noise of the warm ones (and below them in three of the six cells).
 - On K, the task that asks for the count, the Sonnet runs cost 62% more cold than warm (274K against 169K; 5 to 9 requests against 3 to 5); the Haiku runs (n=3) show no rise (236K against 289K). The cold K runs found the count by other means (references, grep), as before uses existed, but with the children already off the page.
 - Mean requests: the 2 s budget on this file is spent while rust-analyzer starts; by the third call of the main session earlier the counts were complete. A fresh session therefore pays the cold cost on its first symbols calls only when the task asks for counts.
 
