@@ -55,7 +55,8 @@ At session start, the agent sees the live entries of each lifecycle collection t
 1. **Discovery.** Resolve the repository root with `git rev-parse --show-toplevel` from `cwd` (in a worktree this is the worktree). For each of `docs/trackers/ledgers`, `docs/trackers/streams` and `docs/trackers/temp`, list the child folders, skip `archive`, and keep a folder whose `readme.md` has a `hot_cap:` key inside its leading YAML frontmatter. The folder name is the key. Sort the keys.
 2. **Call.** For each key, run `<CS_BINARY> hot-view <key> --project <root>` synchronously, in text mode, with a timeout.
 3. **Classify each result.**
-   - Exit 0 with stdout: shown. If the header line contains `: 0 of `, the collection is *quiet*.
+   - Exit 0 with nonempty stdout: a one-line header containing `: 0 of ` is *quiet*. The hook lists its collection key in `quiet (0 hot)`.
+   - All other exit-0 results with nonempty stdout are *shown* verbatim. A zero-hot header followed by diagnostics or unclassified entries stays visible.
    - Anything else (exit 2, empty stdout, 101, a timeout, a spawn error): *not shown*. Keep the reason only when stdout starts with `NOT SHOWN — `.
 4. **Compose one block**, added to `msg` before the connectivity note:
    - `HOT VIEW (codescout hot-view; this hook shows collections whose readme declares hot_cap):`
