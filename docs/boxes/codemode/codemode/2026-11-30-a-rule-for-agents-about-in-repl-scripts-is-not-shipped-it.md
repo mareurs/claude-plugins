@@ -19,3 +19,9 @@ topics:
 **Checked by:** <the read, the run or the version that backs it; for a question, the check that would settle it>
 
 **Why it matters:** <one line>
+
+**What:** We measured a short rule for agents about `$` in REPL scripts (use `.nothrow()`, read the exit code, query the buffer handle) against the same task with no rule. The rule helped while a failed `$` returned `exitCode: 1` and empty stdout, a limitation our own redirect created. After the redirect returned the native `Exit code N\n<output>` shape, a control with no rule was correct 6/6 (errors 3.00, equal to the number of failing commands; scripts 6.67; total 26.0). Decision: the rule is not shipped.
+
+**Checked by:** Haiku subagents, n=6 per arm, an easy task and a harder one (fixture: a `check.sh` that exits 3, an invalid `data.json`, a 5000-line log with 792 ERROR lines, a notes file with seven `1.4.2` and one `1.4.20`), an automatic scorer, transcripts parsed for tool_use and is_error. The fixture and scorer sit in a session scratchpad and are not kept.
+
+**Why it matters:** the fix belongs in the tool's behaviour, not in agent text (IRON LAW: replace, never add a second way). Before writing a rule for a tool, measure a control on the repaired tool.
