@@ -118,7 +118,7 @@ The resulting Linux hook command uses `CODEX_HOME` with the normal single-profil
 
 Use the host's normal hook trust/approval flow. launch checks capability and root origin, starts a detached Node watcher with executable/argument arrays, and returns. As a native hook entry point, launch writes no stdout: its internal result is not PostToolUse response JSON. Disabled or irrelevant events are successful no-ops; genuine configuration/launch errors still report a nonzero exit and a bounded stderr diagnostic. doctor and other operator commands retain their machine-readable JSON. It does not hold the model turn open while the job runs. No asyncRewake flag is assumed for Codex. No installed profile, daemon or plugin version is changed by these tests.
 
-For this machine's three Codex installations, prepare and verify all three independently when installation is authorized. Each installation record must point into its own cache; no profile may borrow another profile's state or endpoint.
+On this workstation, prepare and verify the single Codex profile at `~/.codex` when installation is authorized. Keep the installation and wake state under that profile's own paths. The separate SDD and Kat profiles belong to Claude Code.
 
 ## Delivery and recovery
 

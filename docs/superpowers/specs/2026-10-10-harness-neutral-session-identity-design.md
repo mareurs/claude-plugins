@@ -158,7 +158,7 @@ Coverage describes the discoverable configured host histories and recognized ope
 
 Preserve existing Claude profile, subagent and linked-worktree discovery, plus its test overrides. Resolve custom Claude configuration through CLAUDE_CONFIG_DIR.
 
-The Codex reader must include the active CODEX_HOME and discoverable default/profile directories, including this machine's .Codex, .Codex-sdd and .Codex-kat. Permit additional explicit history roots for custom installs and isolated tests. Verify native history layout from captures; filter individual records by authoritative workspace instead of assuming filename location equals target checkout.
+The Codex reader must include the active CODEX_HOME and discoverable default/profile directories, including this workstation's sole Codex profile, `~/.codex`. Permit additional explicit history roots for custom installs and isolated tests. Verify native history layout from captures; filter individual records by authoritative workspace instead of assuming filename location equals target checkout.
 
 Scan all discoverable relevant profiles, not only the active profile. A missing directory is distinct from an existing unreadable one. Unreadable or unsupported relevant histories produce coverage gaps, never silent completeness.
 
@@ -224,7 +224,7 @@ Release gates include real Claude and Codex runs, mixed-harness checks, and nati
 
 If capture tests show insufficient native history, stop authored-support rollout and review the journal alternative. Check-only operation may still be documented with its actual capability result.
 
-Plugin release uses release.sh in a separate release commit. Installation/configuration changes must cover all three local Codex profiles and all three Claude profiles where installed. Verify each installPath belongs to its own profile root, cache contents match the released version, and running hosts load the new snapshot. An unmodified profile or absent host must be reported accurately. Writing this spec does not authorize editing protected sibling repositories, installed caches or configurations.
+Plugin release uses release.sh in a separate release commit. Installation/configuration changes must cover the installed Codex profile (`~/.codex`) and each installed Claude Code profile. Verify each installPath belongs to its own profile root, cache contents match the released version, and running hosts load the new snapshot. An unmodified profile or absent host must be reported accurately. Writing this spec does not authorize editing protected sibling repositories, installed caches or configurations.
 
 ## Validation and review obligations
 
