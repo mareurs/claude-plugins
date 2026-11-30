@@ -26,4 +26,18 @@ Fourth arm of the box-tool series (entries 2026-11-30-a-box-tool-of-a-mod-named-
 - B2 is not scored against the earlier arms: its truth moved. The entry 2026-11-29-does-this-session-run-code-mode-proper-a-repl-tool-and-does (topic mods, created 2026-11-29) has status done, so the tool, which lists live entries only by default, counts 3 and the files count 4. Runs that trusted the tool answered 3 (2 Haiku, 1 Sonnet, each 2 to 3 requests); runs that checked with grep answered 4 and cost 161K to 402K. The tool says nothing about the closed entries it hides.
 - A change the result calls for, not done: when the default hides closed entries, the result should say so in one line (hidden count and the argument that adds them), the lenient rule 6 of the IRON LAW.
 
-Not tested: the main agent, the brief placed before the task, the tool unnamed, n above 5. Transcripts under subagents/ of session f86f7e50-b848-4a75-b974-11862c9f400e (descriptions "cbx B<n> <h|s><i>").
+**Same-hour rerun (added later the same day).** Three arms in one wave, n=5, 120 runs: cbc = neutral prompt, no brief (control); cbp = the hook puts the brief before the task; cbq = the brief typed in the prompt between the task and the reply line (the shape arm's form). cbx above ran earlier.
+
+| task | Haiku control | Haiku cbx (after) | Haiku cbp (before) | Haiku cbq (typed) | Sonnet control | Sonnet cbx | Sonnet cbp | Sonnet cbq |
+|---|---|---|---|---|---|---|---|---|
+| B1 | 166K (4.0 req) | 101K | 93K (2.4) | 93K (2.4) | 162K (4.0) | 109K | 129K (3.2) | 101K (2.6) |
+| B3 | 229K (5.4) | 130K | 110K (2.8) | 139K (3.4) | 195K (4.6) | 110K | 185K (4.4) | 181K (4.4) |
+| B4 | 103K (2.6) | 76K | 76K (2.0) | 76K (2.0) | 75K (2.0) | 76K | 76K (2.0) | 75K (2.0) |
+| B2 | 223K (5.0) | 174K | 149K (3.6) | 143K (3.4) | 309K (7.0) | 284K | 266K (6.2) | 129K (3.2) |
+
+- The hook is as good as the text typed in the prompt, and the place (before or after the task) makes no difference beyond the noise of n=5. The hook is not the reason for the gap to the 77K of the earlier shape arm: the typed text did not reach 77K today either (B3: 139K Haiku, 181K Sonnet). Something else moved since that arm (the box grew, the harness frame now quotes the session's last message, the hour), so the earlier shape-arm figures cannot be compared with today's.
+- Against the control of the same hour, on B1 and B3 together: Haiku 395K to 203K (cbp) and 232K (cbq), 41 to 49% less; Sonnet 357K to 314K (cbp) and 282K (cbq), 12 to 21% less. B4: no extra cost, and the tool was used in 0 of 30 runs.
+- **Correctness on B2 is lower with the tool.** Control answered 4 in 10 of 10 runs (files with the topic and a date before 2026-11-30). With the tool the answer was 4 in 13 of 30 runs (cbx, cbp, cbq): the tool lists live entries only, hides one closed entry, and does not say so. One Haiku cbq run answered 2. One Haiku cbq run on B3 answered 4 (truth 5). The runs that checked with grep found the closed entry and paid for it.
+- A change the result calls for: the default of `status` should be every entry (a question about "entries" means all of them), with the `status` field in each record and `status: "open"` for the questions that say open; or, at least, a one-line count of what the default hid. The cost of the fix is a longer default list, capped by `limit`. Not tested yet.
+
+Not tested: the main agent, the tool unnamed, n above 5, the fix above. Transcripts under subagents/ of session f86f7e50-b848-4a75-b974-11862c9f400e (descriptions "cbx", "cbp", "cbq", "cbc" then "B<n> <h|s><i>").

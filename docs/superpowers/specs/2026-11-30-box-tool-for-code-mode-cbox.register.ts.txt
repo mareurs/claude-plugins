@@ -45,6 +45,7 @@ export const register: Register = (on, options) => {
   const BRIEF = 'Tool for the entries of the boxes: tools.mcp__cbox__box (call it inside a REPL script, no lookup needed). It takes {query?, box?, status?, topic?, limit?} and returns a JSON string: JSON.parse it to {total, shown, entries:[...]}. Use it for questions about the fields of box entries (status, created, topics, title); for counting text in files, use grep.'
   on('agent.spawn', async ($, e, next) => {
     if (typeof e.description === 'string' && e.description.startsWith('cbx ')) return next({ ...e, prompt: e.prompt + '\n\n' + BRIEF })
+    if (typeof e.description === 'string' && e.description.startsWith('cbp ')) return next({ ...e, prompt: BRIEF + '\n\n' + e.prompt })
     return next(e)
   })
 
