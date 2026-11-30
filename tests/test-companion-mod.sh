@@ -15,10 +15,12 @@ echo "── companion mod ──"
 
 # A hooks module has no Node: no `node:` specifier, no import(), no require(. import( and require( are
 # looked for outside string literals, so a message text that names them does not count.
-CODE="$(sed -E "s/'[^']*'//g; s/\"[^\"]*\"//g" "$SRC/hooks/register.ts")"
-if grep -nE "['\"]node:" "$SRC/hooks/register.ts" >/dev/null || printf '%s\n' "$CODE" | grep -nE "import\(|require\(" >/dev/null; then
-  bad "register.ts loads Node" "$( { grep -nE "['\"]node:" "$SRC/hooks/register.ts"; printf '%s\n' "$CODE" | grep -nE "import\(|require\("; } | head -3 | tr '\n' ' ')"
-else ok "register.ts has no node: import, import() or require("; fi
+for F in register.ts box-tool.ts; do
+  CODE="$(sed -E "s/'[^']*'//g; s/\"[^\"]*\"//g" "$SRC/hooks/$F")"
+  if grep -nE "['\"]node:" "$SRC/hooks/$F" >/dev/null || printf '%s\n' "$CODE" | grep -nE "import\(|require\(" >/dev/null; then
+    bad "$F loads Node" "$( { grep -nE "['\"]node:" "$SRC/hooks/$F"; printf '%s\n' "$CODE" | grep -nE "import\(|require\(" ; } | head -3 | tr '\n' ' ')"
+  else ok "$F has no node: import, import() or require("; fi
+done
 
 # The fixtures the mod's tests replay are generated from the shared core fixtures.
 if node "$ROOT/scripts/gen-companion-mod-fixtures.mjs" --check >/dev/null 2>&1; then

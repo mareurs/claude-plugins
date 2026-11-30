@@ -1,5 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 import { FIXTURES } from './fixtures.generated'
+import { TOOL_NAME } from '../hooks/box-tool'
 
 // Nothing sits beneath the plugin: each `on` here stands for codescout (`mcp.call`), for the host
 // (`session.cwd`, `process.run`, `fs.read`) or for the engine and the guard (`tool.call`).
@@ -1387,4 +1388,148 @@ test('Monitor goes on to the tool when the pool cannot be read', async ($, on) =
   expect(r.deny).toBeUndefined()
   expect(r.result).toEqual({ ok: true })
   expect(w.calls.length).toBe(1)
+})
+
+// ---- the box tool: one call finds or lists the entries of the repository boxes ---------------------
+// hooks/box-tool.ts. The codescout binary is the self-bin found by `sh -c ls`; `cli` maps the argv after
+// the binary (joined by a space) to the JSON the CLI prints.
+
+const BOXBIN = '/cs/codescout'
+const entryFile = (o: { created?: string; topics?: string[]; body?: string; crlf?: boolean } = {}) => {
+  const front = ['---', 'key: x', ...(o.created ? [`created: ${o.created}`] : []), ...(o.topics ? ['topics:', ...o.topics.map(t => `- ${t}`)] : []), '---']
+  const txt = `${front.join('\n')}\n# Title\n\n${o.body ?? 'The first paragraph of the entry.'}\n\nSecond paragraph.\n`
+  return o.crlf ? txt.replace(/\n/g, '\r\n') : txt
+}
+const boxWorld = (on: any, cli: Record<string, unknown>, files: Record<string, string> = {}, pool?: string[]) => {
+  const cmds: string[] = []
+  const w = world(on, {
+    pool,
+    files,
+    run: argv => {
+      if (argv[0] === 'sh') return { exitCode: 0, stdout: `${BOXBIN}\n` }
+      if (argv[0] !== BOXBIN) return null
+      const key = argv.slice(1).join(' ')
+      cmds.push(key)
+      return key in cli ? { exitCode: 0, stdout: JSON.stringify(cli[key]) } : { exitCode: 1, stdout: 'unknown command' }
+    },
+  })
+  return { ...w, cmds }
+}
+const BOXCALL = (args: Record<string, unknown>) => ({ tool: TOOL_NAME, ...args }) as any
+const boxOut = (r: any) => JSON.parse(r.result)
+const hit = (key: string, status = 'open', path = `docs/boxes/bugs/bugs/${key}.md`) => ({ key, status, title: `T ${key}`, path, line: 3, match: `m ${key}` })
+const ent = (key: string, status = 'open', path = `docs/boxes/bugs/bugs/${key}.md`) => ({ key, status, title: `T ${key}`, kind: 'bug', path, archived: false, tags: [] })
+const abs = (p: string) => `${W}/solo/${p}`
+
+test('box tool: session.start registers the tool when codescout is in the pool', async ($, on) => {
+  boxWorld(on, {})
+  const regs: any[] = []
+  on('tool.register', (_: unknown, e: any) => {
+    regs.push(e)
+    return { value: { tool: `mcp__x__${e.name}` } }
+  })
+  on('session.start', () => ({ cwd: '/proj' }))
+  await $.session.start({ cwd: '/proj', surface: null, isInteractive: false })
+  expect(regs.length).toBe(1)
+  expect(Object.keys(regs[0].inputSchema.properties).sort()).toEqual(['box', 'limit', 'query', 'status', 'topic'])
+})
+
+test('box tool: no codescout in the pool, nothing is registered', async ($, on) => {
+  boxWorld(on, {}, {}, ['Read', 'Bash'])
+  const regs: any[] = []
+  on('tool.register', (_: unknown, e: any) => {
+    regs.push(e)
+    return { value: { tool: 'x' } }
+  })
+  on('session.start', () => ({ cwd: '/proj' }))
+  await $.session.start({ cwd: '/proj', surface: null, isInteractive: false })
+  expect(regs).toEqual([])
+})
+
+test('box tool: query + box runs "box <key> find <query>" and returns records with created, topics and lead read from the entry files', async ($, on) => {
+  const p = 'docs/boxes/bugs/bugs/a.md'
+  const w = boxWorld(on, { 'box bugs find fix --json': { shown: true, hits: [hit('a')] } }, {
+    [abs(p)]: entryFile({ created: '2026-11-30', topics: ['hooks', 'mod'], body: 'x'.repeat(500) }),
+  })
+  const o = boxOut(await $.tool.call(BOXCALL({ query: 'fix', box: 'bugs' })))
+  expect(w.cmds).toEqual(['box bugs find fix --json'])
+  expect(o.total).toBe(1)
+  expect(o.shown).toBe(1)
+  expect(o.entries[0]).toMatchObject({ box: 'bugs', key: 'a', status: 'open', created: '2026-11-30', topics: ['hooks', 'mod'], match: 'm a' })
+  expect(o.entries[0].lead.length).toBeLessThanOrEqual(300)
+})
+
+test('box tool: no query lists the collection; status "all" passes --all; the default keeps only live entries', async ($, on) => {
+  const w = boxWorld(on, {
+    'box bugs list --json': { shown: true, entries: [ent('a')] },
+    'box bugs list --all --json': { shown: true, entries: [ent('a'), ent('b', 'fixed')] },
+  })
+  const live = boxOut(await $.tool.call(BOXCALL({ box: 'bugs' })))
+  const all = boxOut(await $.tool.call(BOXCALL({ box: 'bugs', status: 'all' })))
+  expect(live.entries.map((e: any) => e.key)).toEqual(['a'])
+  expect(all.entries.map((e: any) => e.key)).toEqual(['a', 'b'])
+  expect(w.cmds).toEqual(['box bugs list --json', 'box bugs list --all --json'])
+})
+
+test('box tool: topic filters every candidate, not the first 80', async ($, on) => {
+  const entries = Array.from({ length: 100 }, (_, i) => ent(`e${i}`))
+  const files: Record<string, string> = {}
+  for (const e of entries) files[abs(e.path)] = entryFile({ topics: e.key === 'e89' ? ['wanted'] : ['other'] })
+  boxWorld(on, { 'box bugs list --json': { shown: true, entries } }, files)
+  const o = boxOut(await $.tool.call(BOXCALL({ box: 'bugs', topic: 'wanted' })))
+  expect(o.total).toBe(1)
+  expect(o.entries[0].key).toBe('e89')
+})
+
+test('box tool: an unknown box returns an error field, not a throw', async ($, on) => {
+  boxWorld(on, {})
+  const o = boxOut(await $.tool.call(BOXCALL({ box: 'nope' })))
+  expect(o).toMatchObject({ total: 0, shown: 0, entries: [] })
+  expect(typeof o.error).toBe('string')
+  expect(o.error.length).toBeLessThanOrEqual(200)
+})
+
+test('box tool: CRLF frontmatter and a missing topics field do not throw', async ($, on) => {
+  const e1 = ent('a')
+  const e2 = ent('b')
+  boxWorld(on, { 'box bugs list --json': { shown: true, entries: [e1, e2] } }, {
+    [abs(e1.path)]: entryFile({ created: '2026-11-30', topics: ['t'], crlf: true }),
+    [abs(e2.path)]: entryFile({}),
+  })
+  const o = boxOut(await $.tool.call(BOXCALL({ box: 'bugs' })))
+  expect(o.total).toBe(2)
+  expect(o.entries[0].created).toBe('2026-11-30')
+  expect(o.entries[0].topics).toEqual(['t'])
+  expect(o.entries[1].topics).toEqual([])
+  expect(o.entries[1].lead).toContain('first paragraph')
+})
+
+test('box tool: the collections of the root view are addressed by address (claude-mod/scratchpad), never by the bare key', async ($, on) => {
+  const w = boxWorld(on, {
+    'box --json': { shown: true, collections: [{ key: 'bugs', box: 'bugs', address: 'bugs/bugs' }, { key: 'scratchpad', box: 'claude-mod', address: 'claude-mod/scratchpad' }] },
+    'box bugs/bugs list --json': { shown: true, entries: [ent('a')] },
+    'box claude-mod/scratchpad list --json': { shown: true, entries: [ent('s', 'open', 'docs/boxes/claude-mod/scratchpad/s.md')] },
+  })
+  const o = boxOut(await $.tool.call(BOXCALL({})))
+  expect(w.cmds).toEqual(['box --json', 'box bugs/bugs list --json', 'box claude-mod/scratchpad list --json'])
+  expect(o.entries.map((e: any) => `${e.box}:${e.key}`)).toEqual(['bugs:a', 'claude-mod:s'])
+})
+
+test('box tool: status "all" with a query passes --all to find, so a closed entry is found', async ($, on) => {
+  const w = boxWorld(on, { 'box bugs find fix --all --json': { shown: true, hits: [hit('a', 'fixed')] } })
+  const o = boxOut(await $.tool.call(BOXCALL({ query: 'fix', box: 'bugs', status: 'all' })))
+  expect(w.cmds).toEqual(['box bugs find fix --all --json'])
+  expect(o.entries[0].status).toBe('fixed')
+})
+
+test('box tool: with no box key, each record\'s box is read from its path (docs/boxes/<box>/<collection>/…)', async ($, on) => {
+  boxWorld(on, { 'box find fix --json': { shown: true, hits: [hit('a', 'open', 'docs/boxes/claude-mod/scratchpad/a.md'), hit('b', 'open', 'docs/boxes/bugs/bugs/b.md')] } })
+  const o = boxOut(await $.tool.call(BOXCALL({ query: 'fix' })))
+  expect(o.entries.map((e: any) => e.box)).toEqual(['claude-mod', 'bugs'])
+})
+
+test('box tool: {shown:false, not_shown:"…"} from the CLI becomes {total:0, shown:0, entries:[], error:<not_shown>}', async ($, on) => {
+  boxWorld(on, { 'box nope list --json': { shown: false, not_shown: 'no box nope' } })
+  const o = boxOut(await $.tool.call(BOXCALL({ box: 'nope' })))
+  expect(o).toEqual({ total: 0, shown: 0, entries: [], error: 'no box nope' })
 })

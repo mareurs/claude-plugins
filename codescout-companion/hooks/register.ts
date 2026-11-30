@@ -13,6 +13,7 @@ import { postTool } from './core/post-tool.mjs'
 import { detectFacts } from './core/lib-core.mjs'
 // @ts-expect-error TS7016: plain JavaScript
 import { modIo, cmdUnsafe, clearTmpState } from './io-mod.mjs'
+import { registerBoxTool, startBoxTool } from './box-tool.ts'
 
 // The companion's mod. Registrations nest in order, the first outermost:
 //   1. the redirect (below, to the Monitor refusal): it answers some native calls from codescout
@@ -106,6 +107,31 @@ async function runForScript($: any, e: { command: string; timeout?: number }) {
   if (r.exitCode !== 0) return { deny: `Exit code ${r.exitCode}\n${stdout}${stderr}` }
   return { result: { stdout, stderr, interrupted: false } }
 }
+// The whole text of a buffered run_command reply, read from the buffer in pages. A page is "N lines", a blank line, the
+// lines, then (when more follow) "[K of N lines shown]" and "Next: read_file(..., start_line=X ...)". Null (so the caller
+// keeps the cut note) when a read fails, a page cuts inside a line, or the output needs more than `maxPages` pages.
+async function pageBuffer($: any, id: string, maxPages = 60): Promise<string | null> {
+  const parts: string[] = []
+  let start = 1
+  for (let n = 0; n < maxPages; n++) {
+    const res = await $.mcp.call(SERVER, 'read_file', { path: id, start_line: start, end_line: start + 1999 })
+    if (res.isError) return null
+    const page = blocksOf(res)[0] ?? ''
+    const head = page.match(/^(\d+) lines\n\n/)
+    if (!head) return null
+    const body = page.slice(head[0].length)
+    const foot = body.match(/\n {2}\[(\d+) of \d+ lines shown\]\n {2}Next: read_file\("[^"]+", start_line=(\d+), end_line=\d+\)\s*$/)
+    const text = foot ? body.slice(0, foot.index) : body
+    if (text.includes('[truncated: this line is wider than the inline budget]')) return null
+    parts.push(text)
+    if (!foot) return parts.join('\n') + '\n'
+    const next = Number(foot[2])
+    if (!(next > start)) return null
+    start = next
+  }
+  return null
+}
+
 async function readViaShell($: any, e: { file_path: string; offset?: number; limit?: number }) {
   const ranged = e.offset !== undefined || e.limit !== undefined
   const start = Math.max(1, e.offset ?? 1)
@@ -443,12 +469,15 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await markAlive($)
     await sweepAlive($)
+    await startBoxTool($)
     return next(e)
   }).catch(($, e, next) => next(e))
   on('prompt.submit', async ($, e, next) => {
     await markAlive($)
     return next(e)
   }).catch(($, e, next) => next(e))
+
+  registerBoxTool(on)
 
   // ---- Read -> codescout read_file ------------------------------------
   on('tool.call', { tool: 'Read' }, async ($, e, next) => {
@@ -697,6 +726,15 @@ export const register: Register = on => {
       const nested = String((e as { tool_use_id?: string }).tool_use_id ?? '').startsWith('repl_')
       // A script's `$` reads a long output as text, and the text is the whole of it or an error: a buffered reply is the
       // second, so the script cannot go on with a cut text as if it were complete. The model's own call keeps the reply.
+      // A buffered reply is read to the end, page by page, so a script gets the whole output as native Bash gives it.
+      if (nested && out.output_id) {
+        const whole = await pageBuffer($, out.output_id)
+        if (whole !== null) {
+          return out.exit_code === 0
+            ? { result: { stdout: whole, stderr, interrupted: false } }
+            : { deny: `Exit code ${out.exit_code}\n${whole}${stderr}` }
+        }
+      }
       if (out.exit_code !== 0 || (nested && out.output_id)) {
         // Native Bash reports a non-zero exit as an error result, "Exit code N" and then the output. A script's
         // `$` reads that shape; the model's own call keeps the redirect's prefix and the call it ran.
@@ -705,7 +743,7 @@ export const register: Register = on => {
           deny: nested
             ? `Exit code ${code}\n${stdout}${stderr}` +
               (out.output_id
-                ? `\n[output cut: the text above is the start of it, the full output is buffered as ${out.output_id}. A script's shell call returns a short output only. Redirect to a file and read it (await $\`COMMAND > /tmp/out.txt\`, then file('/tmp/out.txt').text()), page the buffer with tools.mcp__codescout__read_file({path: '${out.output_id}', start_line: 1, end_line: 1500}), or filter it with tools.mcp__codescout__run_command({command: 'grep PAT ${out.output_id}'})]`
+                ? `\n[output cut: the text above is the start of it (a line wider than the inline budget, or an output past 60 pages), the full output is buffered as ${out.output_id}. Redirect to a file and read it (await $\`COMMAND > /tmp/out.txt\`, then file('/tmp/out.txt').text()), page the buffer with tools.mcp__codescout__read_file({path: '${out.output_id}', start_line: 1, end_line: 1500}), or filter it with tools.mcp__codescout__run_command({command: 'grep PAT ${out.output_id}'})]`
                 : '')
             : `[codescout-redirect] codescout ${call} exited ${out.exit_code}\n${stdout}${stderr}`,
         }

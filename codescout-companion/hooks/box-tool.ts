@@ -1,0 +1,197 @@
+// The box tool: one call finds or lists the entries of the repository boxes (bugs, facts, decisions,
+// frictions) and returns a JSON string, so an agent needs no CLI syntax and no markdown parsing.
+// Read-only. Design: docs/superpowers/specs/2026-11-30-box-tool-companion-design.md. A hooks module:
+// no Node specifiers, no dynamic import, no require (tests/test-companion-mod.sh checks this file too).
+//
+// Probes (2026-11-30, Claude Code 2.1.332):
+// (b) `codescout run_command` with `codescout box bugs list --all --json` (23.9 KB) returns a buffer
+//     envelope ("1791 of 23935 bytes shown", output_id @cmd_...), not the whole JSON. `$.mcp.call` of
+//     the same tool is the same tool, so it buffers alike. The runner is therefore `$.process.run` with
+//     the codescout binary: the newest ~/.cache/codescout/self-bin/*/codescout, found once per session
+//     (no hash in the source), falling back to `codescout` on the engine's PATH.
+// (c) `import { registerBoxTool } from './box-tool.ts'` in register.ts: loads: the hooks module compiles and runs
+//     with it, `claude plugin test` and `claude plugin validate` pass; no .mjs fallback is needed.
+//     A second session.start hook without a matcher is refused, so register.ts's session.start calls
+//     startBoxTool($) and registerBoxTool(on) adds only the tool.run hook.
+// (a) skipped: the name the tool gets inside the companion is checked by the controller in a live session.
+//
+// Shape of `codescout box --json` (recon): root view `.collections[]` rows hold key, box, address;
+// `find` gives {shown, hits:[{key,status,title,path,line,match}]}; `list` gives {shown,
+// entries:[{key,status,title,kind,path,archived,tags}]}; an unknown box gives {shown:false, not_shown}.
+
+export const TOOL_NAME = 'mcp__cbox__box'
+
+export type BoxInput = { query?: string; box?: string; status?: string; topic?: string; limit?: number }
+
+type Rec = {
+  box: string
+  key: string
+  status: string
+  title: string
+  kind?: string
+  created?: string
+  topics?: string[]
+  path: string
+  line?: number
+  match?: string
+  lead?: string
+}
+
+const POOL_MAX = 200
+const READ_MAX = 80
+const DEFAULT_LIMIT = 20
+
+let boxRegistered = false
+export const isBoxRegistered = (): boolean => boxRegistered
+
+const frontValue = (txt: string, field: string): string | undefined => {
+  const m = txt.match(new RegExp('^' + field + ':[ \\t]*(.+?)\\r?$', 'm'))
+  return m ? m[1].trim().replace(/^'|'$/g, '') : undefined
+}
+const frontList = (txt: string, field: string): string[] => {
+  const m = txt.match(new RegExp('^' + field + ':[ \\t]*\\r?\\n((?:- .*(?:\\r?\\n|$))+)', 'm'))
+  return m
+    ? m[1]
+        .split(/\r?\n/)
+        .filter(Boolean)
+        .map(s => s.replace(/^- /, '').trim())
+    : []
+}
+const leadOf = (txt: string): string => {
+  const body = txt.replace(/\r\n/g, '\n').replace(/^---[\s\S]*?\n---\n/, '')
+  const para =
+    body
+      .split(/\n\s*\n/)
+      .map(s => s.trim())
+      .map(s => s.replace(/^#+ .*\n?/, '').replace(/^\*\*Summary:\*\*\s*/, '').trim())
+      .filter(s => s && !s.startsWith('**What:**') && !s.startsWith('**Checked by:**') && !s.startsWith('**Why it matters:**'))[0] ?? ''
+  return para.replace(/\s+/g, ' ').slice(0, 300)
+}
+const boxOfPath = (p: string): string | undefined => p.match(/^docs\/boxes\/([^/]+)\//)?.[1]
+
+const failure = (error: string) => JSON.stringify({ total: 0, shown: 0, entries: [], error: error.slice(0, 200) })
+
+let binCache: string | undefined
+async function codescoutBin($: any): Promise<string> {
+  if (binCache) return binCache
+  try {
+    const r = await $.process.run(['sh', '-c', 'ls -t "${HOME:-$USERPROFILE}"/.cache/codescout/self-bin/*/codescout 2>/dev/null | head -1'])
+    const found = String(r.stdout ?? '').trim()
+    binCache = found || 'codescout'
+  } catch {
+    binCache = 'codescout'
+  }
+  return binCache
+}
+
+async function runBox($: any, args: string[]): Promise<any> {
+  const bin = await codescoutBin($)
+  const r = await $.process.run([bin, 'box', ...args, '--json'], { timeoutMs: 60000 })
+  let out: any
+  try {
+    out = JSON.parse(r.stdout)
+  } catch {
+    throw new Error(String(r.stdout || r.stderr || `codescout box exited ${r.exitCode}`))
+  }
+  if (out && out.shown === false) throw new Error(String(out.not_shown ?? 'codescout box showed nothing'))
+  return out
+}
+
+export async function boxSearch($: any, input: BoxInput): Promise<string> {
+  try {
+    const status = input.status
+    const all = status !== undefined && status !== '' ? ['--all'] : []
+    const limit = input.limit && input.limit > 0 ? input.limit : DEFAULT_LIMIT
+    let recs: Rec[] = []
+    if (input.query) {
+      const out = await runBox($, [...(input.box ? [input.box] : []), 'find', input.query, ...all])
+      recs = (out.hits ?? []).map((h: any) => ({
+        box: boxOfPath(String(h.path ?? '')) ?? h.box ?? input.box ?? '',
+        key: h.key,
+        status: h.status,
+        title: h.title,
+        path: h.path,
+        line: h.line,
+        match: String(h.match ?? '').slice(0, 200),
+      }))
+    } else {
+      let keys: string[] = input.box ? [input.box] : []
+      if (!keys.length) {
+        const root = await runBox($, [])
+        keys = (root.collections ?? []).map((c: any) => (typeof c === 'string' ? c : (c.address ?? c.key))).filter(Boolean)
+      }
+      let firstError: string | undefined
+      for (const k of keys) {
+        try {
+          const out = await runBox($, [k, 'list', ...all])
+          for (const en of out.entries ?? [])
+            recs.push({ box: boxOfPath(String(en.path ?? '')) ?? k, key: en.key, status: en.status, title: en.title, kind: en.kind, path: en.path })
+        } catch (err) {
+          firstError ??= String((err as Error)?.message ?? err)
+        }
+      }
+      if (!recs.length && firstError) return failure(firstError)
+    }
+    if (status && status !== 'all') recs = recs.filter(r => r.status === status)
+    const seen = new Set<string>()
+    recs = recs.filter(r => (seen.has(r.path) ? false : (seen.add(r.path), true)))
+
+    const cwd = String(await $.session.cwd())
+    // With a topic, every candidate (up to the pool) is read; without one, only the entries shown are.
+    const pool = recs.slice(0, input.topic ? POOL_MAX : READ_MAX)
+    await Promise.all(
+      pool.map(async r => {
+        try {
+          const path = r.path.startsWith('/') ? r.path : `${cwd}/${r.path}`
+          const txt = (await $.fs.read(path)) as string
+          r.created = frontValue(txt, 'created')
+          r.topics = [...frontList(txt, 'topics'), ...frontList(txt, 'tags')]
+          r.lead = leadOf(txt)
+        } catch {
+          /* an entry that cannot be read keeps its CLI fields */
+        }
+      }),
+    )
+    const kept = input.topic ? pool.filter(r => (r.topics ?? []).includes(input.topic!)) : recs
+    const out = kept.slice(0, limit)
+    return JSON.stringify({ total: kept.length, shown: out.length, entries: out })
+  } catch (err) {
+    return failure(String((err as Error)?.message ?? err))
+  }
+}
+
+// Called by the session.start hook of register.ts: a second session.start hook without a matcher is
+// refused by the host, so the registration is a function and not a hook of its own.
+export async function startBoxTool($: any): Promise<void> {
+  try {
+    const pool = (await $.tool.list()) as Array<{ name: string }>
+    if (!pool.some(t => t.name.startsWith('mcp__codescout__'))) return
+    await $.tool.register({
+      name: 'box',
+      description:
+        'Use this for the entries of the repository boxes (bugs, facts, decisions, frictions): one call finds or lists them and returns a JSON string, so JSON.parse it: {total, shown, entries:[{box,key,status,title,kind,created,topics,path,match,lead}]}. lead is the first 300 characters of the entry body, so you rarely need to read the file. Arguments: query (text to find in titles and bodies, all live boxes unless box is set), box (a box or collection key such as "bugs" or "codemode/codemode"), status (default: live entries only; "all" adds closed ones), topic (keep entries that carry this topic or tag), limit (default 20).',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          query: { type: 'string', description: 'text to find in titles and bodies' },
+          box: { type: 'string', description: 'box or collection key; with no query, lists that box' },
+          status: { type: 'string', description: 'a status to keep (open, closed, ...) or "all"' },
+          topic: { type: 'string', description: 'keep entries with this topic or tag' },
+          limit: { type: 'integer', description: 'most entries to return (default 20)' },
+        },
+      },
+      isDeferred: false,
+    })
+    boxRegistered = true
+  } catch {
+    /* no tool: the session goes on without it */
+  }
+}
+
+export function registerBoxTool(on: any): void {
+  boxRegistered = false
+
+  on('tool.run', { tool: TOOL_NAME }, async ($: any, e: any) => {
+    return { result: await boxSearch($, e as BoxInput) }
+  }).catch(($: any, e: any, next: any) => next(e))
+}
