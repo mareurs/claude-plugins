@@ -32,7 +32,7 @@ codescout-companion/               -- companion plugin for codescout MCP server
   .claude-plugin/plugin.json     -- version source of truth
   hooks/                         -- register.ts (Claude Code mod: tool hooks + redirect), core/ (pure cores, no node: import), codex-hooks.json (Codex), hooks.json (Claude Code: modules + other events)
   docs/plans/                    -- design and implementation docs
-cs-hint-codex/                     -- Codex-only [cs-hint] hook; root must stay 5 files (§ cs-hint-codex)
+cs-hint-codex/                     -- retired Codex hook bundle, retained as a test fixture
 hint-echo/                         -- Claude Code mod: shows hook additionalContext to the user
 scripts/check-versions.sh       -- version consistency validator
 ```
@@ -110,16 +110,8 @@ returns 0, so nothing crashes and nothing is logged), `requests` (lazy, for judg
 The CI workflow installs PyYAML explicitly in each job; the incident is in memory `gotchas` (buddy CI entry).
 
 **Judge config:** `buddy/hooks/judge.env` is the authoritative source — do NOT put judge config in settings.json.
-## cs-hint-codex (Codex only)
 
-Lives at `cs-hint-codex/`. The `[cs-hint]` advisories of buddy as one PostToolUse hook for Codex. Design and measurements: `docs/superpowers/specs/2026-11-09-cs-hint-codex-bundle-design.md`.
-
-- **Why it exists.** Codex runs a plugin hook only after the user approves it, and the approval is bound to a hash of the WHOLE plugin root. Installing `buddy` or `codescout-companion` gives 5 or 27 hooks that do not run until approved. Here one approval covers one hook. Measurements: the design spec above.
-- **The root stays five files**: `.claude-plugin/plugin.json`, `hooks/hooks.json`, `hooks/cs_hint.py`, `scripts/cs_heuristics.py`, `scripts/cs_tool_log.py`. No README, tests or skills inside; any file added or edited there cancels every user's approval. `tests/test-cs-hint-codex.sh` pins the layout. Tests, docs and the sync script live outside the root.
-- **The two `scripts/` files are byte copies of `buddy/scripts/`** (a symlink in the root is an error for Codex). After a change to either buddy file run `scripts/sync-cs-hint-codex.sh`, bump the plugin version, and expect every Codex user to approve again. The test fails while a copy drifts.
-- **Stdlib only.** Unlike `buddy` (PyYAML is a hard dependency of its SessionStart), the hook needs only `python3`.
-- **Do not leave `buddy`'s PostToolUse hook active beside it in Codex**: both emit the same advisories. For new users: install `cs-hint-codex` and not `buddy` (README). Claude Code keeps `buddy`; do not install `cs-hint-codex` there.
-- Fails silent (no output, exit 0). `CS_HINT_ENABLED=false` disables it. State: `$PLUGIN_DATA/<session>/cs_tool_log.jsonl`.
+On Codex, approve Buddy's `PostToolUse` hook for `[cs-hint]`. The separate `cs-hint-codex` package was removed from the marketplace and release targets. Its frozen source serves as a fixture for the Codex release tests.
 
 ## Version Management
 

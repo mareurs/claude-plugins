@@ -15,15 +15,17 @@ Claude Code. The marketplace is registered as `sdd-misc-plugins`, the `name` in 
 /plugin install buddy@sdd-misc-plugins
 ```
 
-Codex, with `codescout` on your PATH. Install `cs-hint-codex` and not `buddy`: both emit the `[cs-hint]` advisories, and in Codex they would appear twice.
+Codex, with `codescout` on your PATH. Buddy's `PostToolUse` hook provides the `[cs-hint]` advisories.
 
 ```
 codex plugin marketplace add mareurs/claude-plugins
-codex plugin add cs-hint-codex@sdd-misc-plugins
+codex plugin add buddy@sdd-misc-plugins
 codex mcp add codescout -- codescout start
 ```
 
 Codex never runs a plugin hook before you approve it, and installing the plugin does not approve it. The interactive `codex` asks at its next start ("Hooks need review"): choose "Review hooks" and press `t` to trust all, or choose "Trust all and continue". The same screen opens later with `/hooks` (Codex documents it; not tried here). Non-interactive runs (`codex exec`, an app-server client) show no prompt and run no unapproved hook. The advisories go to the model, not to your screen. The approval holds until the plugin's own files change, so a new version of the plugin asks for it again.
+
+If you installed the retired `cs-hint-codex` plugin, enable and approve Buddy's `PostToolUse` hook in `/hooks`, then run `codex plugin remove cs-hint-codex@sdd-misc-plugins` and restart Codex.
 
 OpenCode (v2), from a clone of this repo. The installer links the plugins into `~/.config/opencode/` and never edits `opencode.json`; it prints the codescout MCP block to add yourself.
 
@@ -74,10 +76,16 @@ Or open `/plugin`, choose **Marketplaces**, select `sdd-misc-plugins` and turn a
 | **[session-bridge](./session-bridge/)** | 0.5.0 | Channel between Claude Code sessions: ask a live session through a read-only fork, and post notices that reach the sessions they matter to. One Rust binary, `session-bridge`, with the subcommands `serve`, `hook`, `filter` and `notices`. |
 | **[legible](./legible/)** | 0.2.2 | Output style `legible:Explanatory STE`: the Explanatory style (★ Insight blocks) plus about 80% of the ASD-STE100 writing rules, so prose is easier to read and check. |
 | **[hint-echo](./hint-echo/)** | 0.1.0 | Mod that shows you the `additionalContext` tool hooks hand to the model (such as `[cs-hint]`) as a dim transcript row. Read-only: the model gets the same context. |
-| **[cs-hint-codex](./cs-hint-codex/)** | 0.1.2 | Codex only: the `[cs-hint]` advisories of buddy as one PostToolUse hook in a deliberately small plugin root (Codex hashes the whole root for hook trust), so one approval covers it and survives edits to docs, skills and tests. Design: `docs/superpowers/specs/2026-11-09-cs-hint-codex-bundle-design.md`. |
 | **[codescout-display](./codescout-display/)** | 0.1.9 | Claude Code mod: draws each codescout tool call as one compact card in verbose mode, with a colored diff for edits and a fold for long results. Screen only: the model reads the same result. Design: `docs/superpowers/specs/2026-11-24-codescout-display-mod-design.md`. |
 | **[session-toast](./session-toast/)** | 0.1.1 | Claude Code mod: shows a toast for each message from another Claude session, a native peer message or a session-bridge notice. Screen only: the model reads the same text. Design: `docs/superpowers/specs/2026-11-24-session-toast-design.md`. |
 | **[code-status](./code-status/)** | 0.1.0 | Claude Code mod: the status line of code mode. Buddy's pet, mood, specialists and skills, with git, context, rate-limit and cost gauges on its first row. Needs `buddy` in the same profile. |
+
+## Retired plugins
+
+| Plugin | Last version | Replacement |
+|--------|--------------|-------------|
+| **[cs-hint-codex](./docs/superpowers/specs/2026-11-09-cs-hint-codex-bundle-design.md)** | 0.1.2 | Buddy's `PostToolUse` hook already includes the full `[cs-hint]` advisory rules. |
+
 ## Requirements
 
 - [Claude Code](https://claude.com/claude-code) CLI

@@ -86,17 +86,6 @@
       "category": "ui"
     },
     {
-      "name": "cs-hint-codex",
-      "source": "./cs-hint-codex",
-      "description": "Codex only: the [cs-hint] advisories of the buddy plugin as one small hook, so a new Codex user approves one hook instead of 27.",
-      "author": {
-        "name": "Marius"
-      },
-      "license": "MIT",
-      "keywords": ["codex", "hooks", "cs-hint", "codescout"],
-      "category": "infrastructure"
-    },
-    {
       "name": "codescout-display",
       "source": "./codescout-display",
       "description": "Claude Code mod: draws each codescout tool call as one compact card in verbose mode, with a colored diff for edits and a fold for long results.",

@@ -2,6 +2,8 @@
 
 Date: 2026-11-09. Status: first version built and measured (see Results). Codex 0.167.0.
 
+Retired 2026-11-30. Buddy's `PostToolUse` hook provides `[cs-hint]` on Codex. This document records the original design.
+
 ## Problem
 
 Codex runs a plugin hook only after the user has approved it, and the approval is bound to the plugin's content. A new user who installs `buddy` or `codescout-companion` gets 5 or 27 hooks in state `untrusted`: no hook runs and no `[cs-hint]` reaches the model. Headless runs (`codex exec`, an app-server client) show no error and no prompt. The interactive TUI asks at its next start ("Hooks need review", measured 2026-11-10, see Results). Measured 2026-11-09 on a clean `CODEX_HOME` (`codex plugin add buddy@sdd-misc-plugins`: 5 hooks `untrusted`, 0 hook runs, turn completed).

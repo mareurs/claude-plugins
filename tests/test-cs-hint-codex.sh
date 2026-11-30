@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# tests/test-cs-hint-codex.sh — the cs-hint-codex bundle: what it contains, that its
-# copies of the buddy modules have not drifted, and that its hook behaves.
+# tests/test-cs-hint-codex.sh — layout and behavior of the frozen Codex sync fixture.
 #
 # Why the layout check exists: Codex hashes the WHOLE plugin root for hook trust (only
 # __pycache__, .venv, *.pyc, *.egg-info are skipped), so a README, a test or a skill
 # inside the root invalidates every hook approval whenever it is edited. This bundle is
-# small so that one approval survives. Tests, docs and the sync script live outside it.
+# small so that one approval survives. Tests and docs live outside it.
 # See docs/superpowers/specs/2026-11-09-cs-hint-codex-bundle-design.md.
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -24,12 +23,6 @@ expected=$'.claude-plugin/plugin.json\nhooks/cs_hint.py\nhooks/hooks.json\nscrip
 actual="$(cd "$B" && find . -type f -not -name '*.pyc' -not -path '*/__pycache__/*' | sed 's|^\./||' | LC_ALL=C sort)"
 if [ "$actual" = "$expected" ]; then ok "the bundle root holds exactly the five expected files"
 else bad "bundle root" "got: $(echo "$actual" | tr '\n' ' ')"; fi
-
-echo "── copies ──"
-for f in cs_heuristics.py cs_tool_log.py; do
-  if cmp -s "$ROOT/buddy/scripts/$f" "$B/scripts/$f"; then ok "$f is byte-identical to buddy/scripts/$f"
-  else bad "$f drifted" "run scripts/sync-cs-hint-codex.sh"; fi
-done
 
 run_hook() {  # <json> [env assignments...]; prints stdout
   local json="$1"; shift

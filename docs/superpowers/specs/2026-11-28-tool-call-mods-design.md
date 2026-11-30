@@ -2,6 +2,8 @@
 
 Status: draft for operator approval, 2026-11-28. A builder check ran; its questions are answered below.
 
+Codex decision superseded on 2026-11-30. Buddy retains its `PostToolUse` hook on Codex and provides `[cs-hint]`. The standalone `cs-hint-codex` plugin has been retired.
+
 ## Intent
 
 On a Windows VDI every process start is slow: from inside Claude Code an empty `cmd /c exit 0` costs 201 ms, `git status` 401 ms, `node -e ""` 516 ms and `py -c pass` 390 ms (medians of 5, `scripts/mod-probe`). Starts that run at the same time slow each other down (0.3 s for one `node`, 0.6 s for three, 0.9 s for five, 1.1–2.3 s for seven; measured on the VDI in commit `e11ef71` of `experiments-albert`). A command hook pays a shell, a `node` and every child process it starts, so one tool call cost 2.4 s of PreToolUse and 3 s of PostToolUse there.
