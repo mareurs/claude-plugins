@@ -144,7 +144,9 @@ export function codescoutJson(binary, args, timeoutMs = 3000, env = undefined) {
   if (!binary) return null;
   try {
     const opts = { encoding: 'utf8', timeout: timeoutMs, stdio: ['ignore', 'pipe', 'ignore'] };
-    if (env) opts.env = env;
+    // The call is the hook's own: codescout records the caller, so a count of an agent's calls
+    // (root-first sessions) leaves it out.
+    opts.env = { ...(env ?? process.env), CODESCOUT_CALLER: 'hook' };
     const r = spawnSync(binary, args, opts);
     if (r.status !== 0 || typeof r.stdout !== 'string') return null;
     return JSON.parse(r.stdout);
