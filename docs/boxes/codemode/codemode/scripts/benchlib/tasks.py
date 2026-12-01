@@ -232,7 +232,42 @@ def t_B2():
     return dict(id="B2", category="batch", prompt=prompt, truth=truth, norm=lines_set, exact=True)
 
 
-TASKS = [t_S1, t_S2, t_S3, t_E1, t_E2, t_T1, t_T2, t_T3, t_B1, t_B2]
+def _mentions(path, name, a):
+    """Lines of the source tree (src/, tests included) that mention the name, the declaration line excluded."""
+    c = 0
+    for f in rs_files():
+        for i, l in enumerate(read(f)):
+            if re.search(r"\b%s\b" % name, l) and not (f == path and i + 1 == a):
+                c += 1
+    return c
+
+
+def _extreme(path, pick, skip=()):
+    counts = sorted((_mentions(path, n, a), n) for n, a, _ in top_fns(path) if n not in skip)
+    best, second = (counts[0], counts[1]) if pick == "min" else (counts[-1], counts[-2])
+    if abs(best[0] - second[0]) < 2:
+        raise RuntimeError("no clear %s in %s: %s vs %s" % (pick, path, best, second))
+    return best[1]
+
+
+def t_U1():
+    p = "src/agent/mod.rs"
+    name = _extreme(p, "min")
+    prompt = ("Among the top-level functions of %s (not the ones inside impl blocks or the test module), which one is referenced the fewest "
+              "times in the whole src/ tree, its own declaration not counted? Final answer: the function name on one line, nothing else." % p)
+    return dict(id="U1", category="uses", prompt=prompt, truth={name}, norm=lines_set, exact=True)
+
+
+def t_U2():
+    p = "src/server.rs"
+    name = _extreme(p, "max", skip=("run",))
+    prompt = ("Among the top-level functions of %s (not the ones inside impl blocks or the test module), leaving out the function run, which one is "
+              "referenced the most times in the whole src/ tree, its own declaration not counted? Final answer: the function name on one line, "
+              "nothing else." % p)
+    return dict(id="U2", category="uses", prompt=prompt, truth={name}, norm=lines_set, exact=True)
+
+
+TASKS = [t_S1, t_S2, t_S3, t_E1, t_E2, t_T1, t_T2, t_T3, t_B1, t_B2, t_U1, t_U2]
 
 
 def build(ids=None):
