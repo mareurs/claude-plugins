@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""bench: measure tools and arms on repeatable tasks (cost, turns, time, errors, correctness).
+
+  bench.py prepare --out DIR [--tasks S1,E1]           build tasks.json: prompts per arm, truth from the checkout
+  bench.py run     --out DIR --arms L1,L2 --models haiku,sonnet --n 4 [--jobs 8] [--tasks ..] [--config-dir P]
+                                                       run the legacy arms with `claude -p` (resumes: skips finished cells)
+  bench.py analyze --out DIR [--cm cm-map.json]        sensors per run (sensors.jsonl) and summary.md
+  bench.py cm-snippet                                  print the REPL script that starts the Code Mode arm
+
+Arms: d = Code Mode, default tools; g = Code Mode, no symbols tools (both start as subagents from a REPL
+script: see cm-snippet); L2 = legacy, native calls to the codescout MCP server; L1 = legacy, native tools only.
+Read the entry 'a-benchmark-kit-in-the-box' of this collection before you trust a number.
+"""
+import argparse, concurrent.futures, glob, json, os, subprocess, sys, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from benchlib import tasks as T, sensors as S  # noqa: E402
+
+SUF = "\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory."
+PRE_CM = ('Use the codescout MCP server from REPL scripts (tools.mcp__codescout__symbols, grep, references, tree, read_file, run_command). '
+          'The repository to inspect is %s: pass workspace: "%s" in every codescout call and use paths relative to it.\n\n' % (T.REPO, T.REPO))
+NOSYM = "Do not use the symbols, symbol_at, references or call_graph tools: use grep, read_file, tree and run_command only.\n\n"
+PRE_L2 = ('Use the codescout MCP tools directly (symbols, grep, references, tree, read_file, run_command). '
+          'The repository to inspect is %s: pass workspace: "%s" in every codescout call and use paths relative to it.\n\n' % (T.REPO, T.REPO))
+PRE_L1 = "The repository to inspect is %s; use absolute paths under it.\n\n" % T.REPO
+PREFIX = {"d": PRE_CM, "g": PRE_CM + NOSYM, "L2": PRE_L2, "L1": PRE_L1}
+
+
+def rev():
+    return subprocess.run("git rev-parse --short HEAD", shell=True, cwd=T.REPO, capture_output=True, text=True).stdout.strip()
+
+
+def cmd_prepare(a):
+    os.makedirs(a.out, exist_ok=True)
+    ids = a.tasks.split(",") if a.tasks else None
+    built, skipped = T.build(ids)
+    spec = {"repo": T.REPO, "rev": rev(), "made": time.strftime("%Y-%m-%d %H:%M"), "skipped": skipped,
+            "tasks": {k: {"category": v["category"], "truth": sorted(v["truth"]), "params": v.get("params")} for k, v in built.items()},
+            "prompts": {arm: {k: pre + v["prompt"] + SUF for k, v in built.items()} for arm, pre in PREFIX.items()}}
+    with open(os.path.join(a.out, "tasks.json"), "w") as f:
+        json.dump(spec, f, indent=1)
+    print("tasks.json: %d tasks at %s%s" % (len(built), spec["rev"], "; skipped " + json.dumps(skipped) if skipped else ""))
+
+
+def run_one(a, spec, task, arm, model, i):
+    raw = os.path.join(a.out, "raw", "%s.%s.%s.%d.json" % (task, arm, model, i))
+    if os.path.exists(raw) and os.path.getsize(raw) > 0:
+        return "skip"
+    os.makedirs(os.path.dirname(raw), exist_ok=True)
+    cmd = ["timeout", str(a.timeout), "claude", "-p", spec["prompts"][arm][task], "--model", model, "--output-format", "json"]
+    if arm == "L2":
+        cfg = os.path.join(a.out, "cs-mcp.json")
+        cmd += ["--mcp-config", cfg, "--allowedTools", "mcp__codescout__*", "Read"]
+    else:
+        cmd += ["--allowedTools", "Bash", "Read"]
+    env = {k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR"}
+    if a.config_dir:
+        env["CLAUDE_CONFIG_DIR"] = a.config_dir
+    t = time.time()
+    p = subprocess.run(cmd, cwd=T.REPO, env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    with open(raw, "w") as f:
+        f.write(p.stdout)
+    with open(raw + ".meta", "w") as f:
+        json.dump({"secs": round(time.time() - t, 1), "rc": p.returncode, "stderr": p.stderr[-300:]}, f)
+    return "ok" if p.returncode == 0 else "rc%d" % p.returncode
+
+
+def cmd_run(a):
+    spec = json.load(open(os.path.join(a.out, "tasks.json")))
+    if "L2" in a.arms.split(","):
+        cfgp = os.path.join(a.out, "cs-mcp.json")
+        if not os.path.exists(cfgp):
+            src = a.codescout_config or os.path.expanduser("~/.claude-codemode/.claude.json")
+            srv = json.load(open(src))["mcpServers"]["codescout"]
+            json.dump({"mcpServers": {"codescout": srv}}, open(cfgp, "w"))
+    ids = a.tasks.split(",") if a.tasks else list(spec["tasks"])
+    cells = [(t, arm, m, i) for t in ids for arm in a.arms.split(",") for m in a.models.split(",") for i in range(1, a.n + 1)]
+    with concurrent.futures.ThreadPoolExecutor(a.jobs) as ex:
+        res = list(ex.map(lambda c: run_one(a, spec, *c), cells))
+    print("cells %d: %s" % (len(cells), {r: res.count(r) for r in set(res)}))
+
+
+def find_transcript(agent_id):
+    for root in glob.glob(os.path.expanduser("~/.claude*/projects/*/*/subagents/agent-%s.jsonl" % agent_id)):
+        return root
+    return None
+
+
+def mean(xs):
+    xs = [x for x in xs if x is not None]
+    return sum(xs) / len(xs) if xs else None
+
+
+def fmt(x, k=0):
+    return "-" if x is None else ("%.*f" % (k, x))
+
+
+def cmd_analyze(a):
+    spec = json.load(open(os.path.join(a.out, "tasks.json")))
+    norms = {k: v["norm"] for k, v in T.build(list(spec["tasks"]))[0].items()}
+    recs = []
+    for p in sorted(glob.glob(os.path.join(a.out, "raw", "*.json"))):
+        task, arm, model, i = os.path.basename(p)[:-5].split(".")
+        meta = {}
+        if os.path.exists(p + ".meta"):
+            meta = json.load(open(p + ".meta"))
+        try:
+            r = S.read_run(p)
+        except Exception as e:
+            print("unreadable", p, e)
+            continue
+        r.update(task=task, arm=arm, family=model, i=int(i), harness="claude-p", secs=meta.get("secs"))
+        recs.append(r)
+    if a.cm:
+        for m in json.load(open(a.cm)):
+            if not m.get("id"):
+                continue
+            tp = find_transcript(m["id"])
+            if not tp:
+                print("no transcript for", m["id"])
+                continue
+            r = S.read_run(tp)
+            r.update(task=m["task"], arm=m["arm"], family=m["model"], i=m["i"], harness="subagent", secs=None)
+            recs.append(r)
+    for r in recs:
+        if r["task"] in spec["tasks"]:
+            S.score(r, spec["tasks"][r["task"]]["truth"], norms[r["task"]])
+    with open(os.path.join(a.out, "sensors.jsonl"), "w") as f:
+        for r in recs:
+            f.write(json.dumps(r) + "\n")
+    groups = {}
+    for r in recs:
+        groups.setdefault((r["task"], r["arm"], r["family"]), []).append(r)
+    cat = {k: v["category"] for k, v in spec["tasks"].items()}
+    out = ["# bench summary", "", "repo %s at %s, tasks made %s; %d runs" % (spec["repo"], spec["rev"], spec["made"], len(recs)), "",
+           "In = input tokens summed over requests (fresh + cache read + cache write); req = distinct requests; turns = reported turns (claude -p) ;",
+           "tool = tool calls; nest = calls nested in REPL scripts; KB = tool result bytes; wall = seconds; wait = seconds spent in tools; err = tool errors;",
+           "ok = answer set equals the truth; rec = mean recall.", "",
+           "| task | cat | arm | model | n | ok | rec | req | turns | in (mean, min-max) K | out | tool | nest | KB | wall | wait | err |", "|" + "---|" * 17]
+    for (t, arm, fam), v in sorted(groups.items()):
+        ins = [x["in"] for x in v]
+        out.append("| %s | %s | %s | %s | %d | %d | %s | %s | %s | %s (%s-%s) | %s | %s | %s | %s | %s | %s | %d |" % (
+            t, cat.get(t, "?"), arm, fam, len(v), sum(1 for x in v if x.get("ok")), fmt(mean([x.get("recall") for x in v]), 2),
+            fmt(mean([x["requests"] for x in v]), 1), fmt(mean([x["turns"] for x in v]), 1),
+            fmt(mean(ins) / 1000, 0), fmt(min(ins) / 1000), fmt(max(ins) / 1000), fmt(mean([x["out"] for x in v])),
+            fmt(mean([x["tool_uses"] for x in v]), 1), fmt(mean([x["nested_calls"] for x in v]), 1),
+            fmt(mean([x["result_bytes"] / 1000 for x in v]), 0), fmt(mean([x["wall_s"] for x in v]), 0),
+            fmt(mean([x["tool_wait_s"] for x in v]), 0), sum(x["errors"] for x in v)))
+    out.append("")
+    wrong = [r for r in recs if not r.get("ok")]
+    if wrong:
+        out += ["## Runs whose answer set differs from the truth", ""]
+        for r in wrong[:40]:
+            out.append("- %s %s %s %d: missing %s; extra %s" % (r["task"], r["arm"], r["family"], r["i"], r["missing"][:3], r["extra"][:3]))
+    with open(os.path.join(a.out, "summary.md"), "w") as f:
+        f.write("\n".join(out) + "\n")
+    print("\n".join(out))
+
+
+def cmd_snippet(a):
+    print(open(os.path.join(HERE, "benchlib", "cm_launch.js")).read())
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sp = ap.add_subparsers(dest="cmd", required=True)
+    p = sp.add_parser("prepare"); p.add_argument("--out", required=True); p.add_argument("--tasks"); p.set_defaults(f=cmd_prepare)
+    p = sp.add_parser("run"); p.add_argument("--out", required=True); p.add_argument("--arms", default="L1,L2"); p.add_argument("--models", default="haiku,sonnet")
+    p.add_argument("--n", type=int, default=4); p.add_argument("--jobs", type=int, default=8); p.add_argument("--tasks"); p.add_argument("--timeout", type=int, default=600)
+    p.add_argument("--config-dir"); p.add_argument("--codescout-config"); p.set_defaults(f=cmd_run)
+    p = sp.add_parser("analyze"); p.add_argument("--out", required=True); p.add_argument("--cm"); p.set_defaults(f=cmd_analyze)
+    p = sp.add_parser("cm-snippet"); p.set_defaults(f=cmd_snippet)
+    a = ap.parse_args()
+    a.f(a)
+
+
+if __name__ == "__main__":
+    main()
