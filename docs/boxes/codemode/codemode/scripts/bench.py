@@ -16,9 +16,14 @@ import argparse, concurrent.futures, glob, json, os, re, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from benchlib import tasks as T, sensors as S  # noqa: E402
+from benchlib import tasks as T, sensors as S, ftasks as FT  # noqa: E402
+
+T.TASKS.extend(FT.TASKS)
 
 SUF = "\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory."
+SUF_EDIT = "\n\nMake the change in the files of the repository directory named above, and only there. Check it with cargo test in that directory before you answer."
+ARMS = ("L1", "L2", "d", "g")
+MODELS = ("haiku", "sonnet")
 PRE_CM = ('Use the codescout MCP server from REPL scripts (tools.mcp__codescout__symbols, grep, references, tree, read_file, run_command). '
           'The repository to inspect is %s: pass workspace: "%s" in every codescout call and use paths relative to it.\n\n' % (T.REPO, T.REPO))
 NOSYM = "Do not use the symbols, symbol_at, references or call_graph tools: use grep, read_file, tree and run_command only.\n\n"
@@ -32,13 +37,30 @@ def rev():
     return subprocess.run("git rev-parse --short HEAD", shell=True, cwd=T.REPO, capture_output=True, text=True).stdout.strip()
 
 
+def work_dir(out, task, arm, model, i):
+    return os.path.abspath(os.path.join(out, "work", "%s.%s.%s.%d" % (task, arm, model, i)))
+
+
 def cmd_prepare(a):
     os.makedirs(a.out, exist_ok=True)
     ids = a.tasks.split(",") if a.tasks else None
     built, skipped = T.build(ids)
+    def prompt(arm, pre, v):
+        if v.get("fixture"):
+            return pre.replace(T.REPO, "{WORK}") + v["prompt"] + (SUF_EDIT if v["mode"] == "edit" else SUF)
+        return pre + v["prompt"] + SUF
+
     spec = {"repo": T.REPO, "rev": rev(), "made": time.strftime("%Y-%m-%d %H:%M"), "skipped": skipped,
-            "tasks": {k: {"category": v["category"], "truth": sorted(v["truth"]), "params": v.get("params")} for k, v in built.items()},
-            "prompts": {arm: {k: pre + v["prompt"] + SUF for k, v in built.items()} for arm, pre in PREFIX.items()}}
+            "tasks": {k: {"category": v["category"], "truth": sorted(v["truth"]), "params": v.get("params"), "fixture": bool(v.get("fixture")), "mode": v.get("mode")} for k, v in built.items()},
+            "prompts": {arm: {k: prompt(arm, pre, v) for k, v in built.items()} for arm, pre in PREFIX.items()}}
+    for k, v in built.items():  # one copy of the fixture crate for every run of a fixture task
+        if v.get("fixture"):
+            pr = os.path.join(a.out, "pristine", k)
+            FT.make_pristine(pr, fixed=v["fixed"], planted=v["planted"])
+            for arm in ARMS:
+                for m in MODELS:
+                    for i in range(1, a.nwork + 1):
+                        FT.make_work(pr, work_dir(a.out, k, arm, m, i))
     with open(os.path.join(a.out, "tasks.json"), "w") as f:
         json.dump(spec, f, indent=1)
     print("tasks.json: %d tasks at %s%s" % (len(built), spec["rev"], "; skipped " + json.dumps(skipped) if skipped else ""))
@@ -54,17 +76,22 @@ def run_one(a, spec, task, arm, model, i):
     if os.path.exists(raw) and os.path.getsize(raw) > 0:
         return "skip"
     os.makedirs(os.path.dirname(raw), exist_ok=True)
-    cmd = ["timeout", str(a.timeout), "claude", "-p", spec["prompts"][arm][task], "--model", model, "--output-format", "json"]
+    fx = spec["tasks"][task].get("fixture")
+    wd = work_dir(a.out, task, arm, model, i) if fx else T.REPO
+    prompt = spec["prompts"][arm][task].replace("{WORK}", wd)
+    cmd = ["timeout", str(a.timeout), "claude", "-p", prompt, "--model", model, "--output-format", "json"]
     if arm == "L2":
         cfg = os.path.join(a.out, "cs-mcp.json")
         cmd += ["--mcp-config", cfg, "--allowedTools", "mcp__codescout__*", "Read"]
     else:
         cmd += ["--allowedTools", "Bash", "Read"]
+    if fx and spec["tasks"][task]["mode"] == "edit":
+        cmd += ["Edit", "Write"]
     env = {k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR"}
     if a.config_dir:
         env["CLAUDE_CONFIG_DIR"] = a.config_dir
     t = time.time()
-    p = subprocess.run(cmd, cwd=T.REPO, env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    p = subprocess.run(cmd, cwd=wd, env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL)
     with open(raw, "w") as f:
         f.write(p.stdout)
     with open(raw + ".meta", "w") as f:
@@ -106,7 +133,8 @@ def fmt(x, k=0):
 
 def cmd_analyze(a):
     spec = json.load(open(os.path.join(a.out, "tasks.json")))
-    norms = {k: v["norm"] for k, v in T.build(list(spec["tasks"]))[0].items()}
+    built = T.build(list(spec["tasks"]))[0]
+    norms = {k: v["norm"] for k, v in built.items()}
     recs = []
     for p in sorted(glob.glob(os.path.join(a.out, "raw", "*.json"))):
         task, arm, model, i = os.path.basename(p)[:-5].split(".")
@@ -149,7 +177,9 @@ def cmd_analyze(a):
             r.update(task=m["task"], arm=m["arm"], family=m["model"], i=m["i"], harness="subagent", secs=None)
             recs.append(r)
     for r in recs:
-        if r["task"] in spec["tasks"]:
+        if r["task"] in spec["tasks"] and spec["tasks"][r["task"]].get("fixture"):
+            FT.score(r, built[r["task"]], work_dir(a.out, r["task"], r["arm"], r["family"], r["i"]))
+        elif r["task"] in spec["tasks"]:
             S.score(r, spec["tasks"][r["task"]]["truth"], norms[r["task"]])
     with open(os.path.join(a.out, "sensors.jsonl"), "w") as f:
         for r in recs:
@@ -186,7 +216,7 @@ def cmd_analyze(a):
     if wrong:
         out += ["## Runs that fail even the lenient score (a wrong or missing answer line)", ""]
         for r in wrong[:40]:
-            out.append("- %s %s %s %d: missing %s; extra %s" % (r["task"], r["arm"], r["family"], r["i"], r["missing"][:3], r["extra"][:3]))
+            out.append("- %s %s %s %d: missing %s; extra %s" % (r["task"], r["arm"], r["family"], r["i"], r["missing"][:3], r["extra"][:3]) + ("; diff lines %s" % r.get("diff_lines") if "diff_lines" in r else ""))
     with open(os.path.join(a.out, "summary.md"), "w") as f:
         f.write("\n".join(out) + "\n")
     print("\n".join(out))
@@ -214,7 +244,7 @@ def cmd_snippet(a):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sp = ap.add_subparsers(dest="cmd", required=True)
-    p = sp.add_parser("prepare"); p.add_argument("--out", required=True); p.add_argument("--tasks"); p.set_defaults(f=cmd_prepare)
+    p = sp.add_parser("prepare"); p.add_argument("--out", required=True); p.add_argument("--tasks"); p.add_argument("--nwork", type=int, default=3, help="copies of the fixture crate per arm and model (the largest n of a fixture run)"); p.set_defaults(f=cmd_prepare)
     p = sp.add_parser("run"); p.add_argument("--out", required=True); p.add_argument("--arms", default="L1,L2"); p.add_argument("--models", default="haiku,sonnet")
     p.add_argument("--n", type=int, default=4); p.add_argument("--jobs", type=int, default=8); p.add_argument("--tasks"); p.add_argument("--timeout", type=int, default=600)
     p.add_argument("--config-dir"); p.add_argument("--codescout-config"); p.add_argument("--budget", type=int, help="start no new run after this many seconds; rerun to resume"); p.set_defaults(f=cmd_run)

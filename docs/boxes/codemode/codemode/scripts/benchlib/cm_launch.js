@@ -17,7 +17,7 @@ const unfinished = async (ids) => {
 let launched = 0, failed = 0;
 for (let s = 0; s < jobs.length; s += WAVE) {
   const ids = (await Promise.all(jobs.slice(s, s + WAVE).map(async j => {
-    try { const r = await tools.Agent({ description: `bench ${TAG} ${j.task} ${j.arm} ${j.model[0]}${j.i}`, model: j.model, subagent_type: 'general-purpose', prompt: spec.prompts[j.arm][j.task] });
+    try { const r = await tools.Agent({ description: `bench ${TAG} ${j.task} ${j.arm} ${j.model[0]}${j.i}`, model: j.model, subagent_type: 'general-purpose', prompt: spec.prompts[j.arm][j.task].replaceAll('{WORK}', `${OUT}/work/${j.task}.${j.arm}.${j.model}.${j.i}`) });
           return r?.agentId || null; } catch (e) { return null; } }))).filter(Boolean);
   launched += ids.length; failed += Math.min(WAVE, jobs.length - s) - ids.length;
   const t0 = Date.now();
