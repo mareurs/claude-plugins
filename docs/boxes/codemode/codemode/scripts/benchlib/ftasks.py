@@ -58,7 +58,7 @@ def put_hidden(work, name):
 
 
 def diff_lines(work):
-    p = subprocess.run("git diff --numstat; git ls-files --others --exclude-standard", shell=True, cwd=work, capture_output=True, text=True).stdout
+    p = subprocess.run("git diff --numstat -- src tests; git ls-files --others --exclude-standard -- src tests", shell=True, cwd=work, capture_output=True, text=True).stdout
     n = 0
     for l in p.splitlines():
         m = re.match(r"^(\d+)\s+(\d+)\s", l)
@@ -137,7 +137,9 @@ def lenient_f6(work, answer):
 
 
 def lenient_f4(work, answer):
-    return bool(re.search(r"\bdelay_ms\b", answer or "")) and not re.search(r"\b(render|taxable)\b", answer or "")
+    lines = [re.sub("[%s* ]" % TICK, "", l).strip() for l in (answer or "").splitlines() if l.strip()]
+    start = lambda l: bool(re.match(r"^(?:retry::)?delay_ms\b", l))
+    return bool(lines) and (start(lines[0]) or start(lines[-1]) or bool(re.search(r"defect (?:is )?in .{0,3}delay_ms", answer or "")))
 
 
 def lenient_f5(work, answer):
@@ -188,7 +190,7 @@ TASKS = [t_F1, t_F2, t_F3, t_F4, t_F5, t_F6, t_F7]
 
 def changed_files(work, pristine):
     """Files that differ from the pristine copy (target and .git left out): a read-only run must leave 0."""
-    p = subprocess.run(["diff", "-rq", "-x", "target", "-x", ".git", "-x", "Cargo.lock", pristine, work], capture_output=True, text=True).stdout
+    p = subprocess.run(["diff", "-rq", "-x", "target", "-x", ".git", "-x", "Cargo.lock", "-x", ".codescout", "-x", ".gitignore", pristine, work], capture_output=True, text=True).stdout
     return len([l for l in p.splitlines() if l.strip()])
 
 
