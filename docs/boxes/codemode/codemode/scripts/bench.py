@@ -178,7 +178,7 @@ def cmd_analyze(a):
             recs.append(r)
     for r in recs:
         if r["task"] in spec["tasks"] and spec["tasks"][r["task"]].get("fixture"):
-            FT.score(r, built[r["task"]], work_dir(a.out, r["task"], r["arm"], r["family"], r["i"]))
+            FT.score(r, built[r["task"]], work_dir(a.out, r["task"], r["arm"], r["family"], r["i"]), os.path.abspath(os.path.join(a.out, "pristine", r["task"])))
         elif r["task"] in spec["tasks"]:
             S.score(r, spec["tasks"][r["task"]]["truth"], norms[r["task"]])
     with open(os.path.join(a.out, "sensors.jsonl"), "w") as f:

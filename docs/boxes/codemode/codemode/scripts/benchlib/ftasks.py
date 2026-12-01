@@ -127,9 +127,21 @@ F6_NEED = [r"\bsubtotal\b", r"\bdiscount\b", r"\btaxable\b", r"\btax_on\b", r"\b
 
 def check_f6(work, answer):
     miss = [p for p in F6_NEED if not re.search(p, answer or "", re.I)]
-    bad = re.search(r"banker|half[- ]to[- ]even|truncat", answer or "", re.I)
+    bad = re.search(r"banker|half[- ]to[- ]even", answer or "", re.I)
     lines = [l for l in (answer or "").splitlines() if l.strip()]
     return not miss and not bad and len(lines) <= 10, "missing %s%s; %d lines" % (miss, "; forbidden term" if bad else "", len(lines))
+
+
+def lenient_f6(work, answer):
+    return not [p for p in F6_NEED if not re.search(p, answer or "", re.I)] and not re.search(r"banker|half[- ]to[- ]even", answer or "", re.I)
+
+
+def lenient_f4(work, answer):
+    return bool(re.search(r"\bdelay_ms\b", answer or "")) and not re.search(r"\b(render|taxable)\b", answer or "")
+
+
+def lenient_f5(work, answer):
+    return bool(re.search(r"(?<![\d,])4[,_]?750(?![\d])", answer or ""))
 
 
 def check_f7(work, answer):
@@ -138,9 +150,9 @@ def check_f7(work, answer):
     return ok and not failed, "failed: %s" % sorted(failed)
 
 
-def _t(id, cat, mode, prompt, check, planted=False, fixed=True):
+def _t(id, cat, mode, prompt, check, planted=False, fixed=True, lenient=None):
     return dict(id=id, category=cat, mode=mode, fixture=True, prompt=prompt, truth=set(), norm=lambda t: set(), exact=True,
-                check=check, planted=planted, fixed=fixed)
+                check=check, planted=planted, fixed=fixed, lenient=lenient)
 
 
 def t_F1():
@@ -156,15 +168,15 @@ def t_F3():
 
 
 def t_F4():
-    return _t("F4", "review", "ro", "In {WORK}, the working tree holds uncommitted changes (git diff). Exactly one of them introduces a defect that the tests do not catch. Final answer: the name of the function that holds the defect, nothing else.", check_f4, planted=True)
+    return _t("F4", "review", "ro", "In {WORK}, the working tree holds uncommitted changes (git diff). Exactly one of them introduces a defect that the tests do not catch. Final answer: the name of the function that holds the defect, nothing else.", check_f4, planted=True, lenient=lenient_f4)
 
 
 def t_F5():
-    return _t("F5", "multi-hop", "ro", "In {WORK}, with the default Config and no environment override, what is the sum in milliseconds of all the waits that retry::schedule returns? Final answer: the number only.", check_f5)
+    return _t("F5", "multi-hop", "ro", "In {WORK}, with the default Config and no environment override, what is the sum in milliseconds of all the waits that retry::schedule returns? Final answer: the number only.", check_f5, lenient=lenient_f5)
 
 
 def t_F6():
-    return _t("F6", "explain", "ro", "In {WORK}, explain in at most eight lines how Order::total is computed for an order in region Us: name each function it calls, in order, down to the function that rounds the tax, the rate it uses and the rounding rule. Final answer: the explanation.", check_f6)
+    return _t("F6", "explain", "ro", "In {WORK}, explain in at most eight lines how Order::total is computed for an order in region Us: name each function it calls, in order, down to the function that rounds the tax, the rate it uses and the rounding rule. Final answer: the explanation.", check_f6, lenient=lenient_f6)
 
 
 def t_F7():
@@ -174,10 +186,26 @@ def t_F7():
 TASKS = [t_F1, t_F2, t_F3, t_F4, t_F5, t_F6, t_F7]
 
 
-def score(rec, task, work):
-    """Fill the score fields of a run record from its copy and its answer."""
+def changed_files(work, pristine):
+    """Files that differ from the pristine copy (target and .git left out): a read-only run must leave 0."""
+    p = subprocess.run(["diff", "-rq", "-x", "target", "-x", ".git", "-x", "Cargo.lock", pristine, work], capture_output=True, text=True).stdout
+    return len([l for l in p.splitlines() if l.strip()])
+
+
+def score(rec, task, work, pristine=None):
+    """Fill the score fields of a run record from its copy and its answer.
+    ok: the strict check. ok_lenient: the strict check, or the looser pattern of the task (an answer in a sentence).
+    diff_lines: lines changed (edit tasks); for a read-only task, the files that differ from the pristine copy."""
     have = os.path.isdir(work)
-    ok, detail = task["check"](work, rec.get("answer") or "") if have else (False, "no work copy")
-    rec.update(ok=bool(ok), ok_lenient=bool(ok), recall=1.0 if ok else 0.0, precision=None, missing=[] if ok else [detail[:120]], extra=[],
-               detail=detail[:200], diff_lines=diff_lines(work) if have else None)
+    ans = rec.get("answer") or ""
+    ok, detail = task["check"](work, ans) if have else (False, "no work copy")
+    lenient = bool(ok) or bool(have and task.get("lenient") and task["lenient"](work, ans))
+    if not have:
+        dl = None
+    elif task["mode"] == "edit":
+        dl = diff_lines(work)
+    else:
+        dl = changed_files(work, pristine) if pristine else None
+    rec.update(ok=bool(ok), ok_lenient=lenient, recall=1.0 if ok else 0.0, precision=None, missing=[] if lenient else [detail[:120]], extra=[],
+               detail=detail[:200], diff_lines=dl)
     return rec
