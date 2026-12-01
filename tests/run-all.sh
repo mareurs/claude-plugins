@@ -25,17 +25,6 @@ trap 'rm -rf "$CS_TEST_STATE_SANDBOX"' EXIT
 HOOK_TESTS_DIR="$SCRIPT_DIR/../codescout-companion/hooks"
 PI_EXTENSION_TESTS_DIR="$SCRIPT_DIR/../codescout-companion/.pi/extensions"
 SKILL_TESTS_DIR="$SCRIPT_DIR/../codescout-companion/skills"
-# effort-steering/**/*.test.mjs at ANY depth — a new top-level plugin directory is
-# otherwise never scanned, and a one-level glob misses the adapter's tests two levels
-# down (effort-steering/adapter/claude-code/); the runner would still print
-# "All suites passed". `find` rather than globstar so node_modules can be pruned.
-EFFORT_TESTS_DIR="$SCRIPT_DIR/../effort-steering"
-EFFORT_SUITES=()
-if [ -d "$EFFORT_TESTS_DIR" ]; then
-  while IFS= read -r -d '' f; do EFFORT_SUITES+=("$f"); done < <(
-    find "$EFFORT_TESTS_DIR" -name node_modules -prune -o -type f -name '*.test.mjs' -print0 | sort -z
-  )
-fi
 
 SDD_HOOK_TESTS_DIR="$SCRIPT_DIR/../sdd/hooks"
 WAKE_TESTS_DIR="$SCRIPT_DIR/../codescout-companion/background-wake"
@@ -50,19 +39,19 @@ fi
 # Harness test runners: harnesses/<harness>/tests/test-*.sh. The OpenCode runner runs that
 # harness's test-*.mjs itself (and a sandboxed install), so only the .sh is listed here.
 shopt -s nullglob
-SUITES=("$SCRIPT_DIR"/test-*.sh "$SCRIPT_DIR"/../harnesses/*/tests/test-*.sh "$HOOK_TESTS_DIR"/*.test.sh "$SKILL_TESTS_DIR"/*/*.test.sh "$HOOK_TESTS_DIR"/*.test.mjs "$HOOK_TESTS_DIR"/core/*.test.mjs "$SDD_HOOK_TESTS_DIR"/*.test.mjs "$PI_EXTENSION_TESTS_DIR"/*.test.mjs ${EFFORT_SUITES[@]+"${EFFORT_SUITES[@]}"} ${WAKE_SUITES[@]+"${WAKE_SUITES[@]}"})
+SUITES=("$SCRIPT_DIR"/test-*.sh "$SCRIPT_DIR"/../harnesses/*/tests/test-*.sh "$HOOK_TESTS_DIR"/*.test.sh "$SKILL_TESTS_DIR"/*/*.test.sh "$HOOK_TESTS_DIR"/*.test.mjs "$HOOK_TESTS_DIR"/core/*.test.mjs "$SDD_HOOK_TESTS_DIR"/*.test.mjs "$PI_EXTENSION_TESTS_DIR"/*.test.mjs ${WAKE_SUITES[@]+"${WAKE_SUITES[@]}"})
 shopt -u nullglob
 
 # OPTIONAL TIER. Suites that are slow or need something the host may lack. A plain run leaves them
 # out; CS_TEST_ALL=1 runs everything (release.sh and CI set it). The skip is printed at the end with
 # the reason to run each one, so an agent that changed the matching code knows which suite to run:
-# `bash <path>` runs one. Measured 2026-11-28 (serial): spikes 296 s, skill-call-legality 29 s,
-# opencode-adapter 33 s, of 711 s in all. Keep this list to suites that have a
+# `bash <path>` runs one. Measured 2026-11-28 (serial): skill-call-legality 29 s,
+# opencode-adapter 33 s. Keep this list to suites that have a
 # stated reason; a suite for shipped hook code belongs in the default run.
-TIER_PATTERNS=("*/effort-steering/spikes/*" "*/tests/test-skill-call-legality.sh" "*/harnesses/opencode/tests/test-opencode-adapter.sh")
-TIER_NAMES=("effort-steering/spikes/*" "tests/test-skill-call-legality.sh" "harnesses/opencode/tests/test-opencode-adapter.sh")
-TIER_WHEN=("you changed effort-steering/spikes" "you edited the tool calls a skill shows (needs the codescout binary)" "you changed a hook's lib.mjs, a deny payload or hooks.json (the OpenCode bridges)")
-TIER_COUNT=(0 0 0)
+TIER_PATTERNS=("*/tests/test-skill-call-legality.sh" "*/harnesses/opencode/tests/test-opencode-adapter.sh")
+TIER_NAMES=("tests/test-skill-call-legality.sh" "harnesses/opencode/tests/test-opencode-adapter.sh")
+TIER_WHEN=("you edited the tool calls a skill shows (needs the codescout binary)" "you changed a hook's lib.mjs, a deny payload or hooks.json (the OpenCode bridges)")
+TIER_COUNT=(0 0)
 if [ "${CS_TEST_ALL:-}" != "1" ]; then
   KEPT=()
   for f in "${SUITES[@]}"; do

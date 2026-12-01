@@ -11,7 +11,7 @@
 # the other suites must still run. It appears twice: at the start, and again beside the
 # failed-suite list, because the start scrolls away in a long run.
 #
-# HOW IT TESTS. Same shape as test-run-all-effort-discovery.sh: copy the REAL run-all.sh
+# HOW IT TESTS. Same shape as test-run-all-nested-skip.sh: copy the REAL run-all.sh
 # into a throwaway tree so SCRIPT_DIR resolves there and the real suites never run.
 set -uo pipefail
 

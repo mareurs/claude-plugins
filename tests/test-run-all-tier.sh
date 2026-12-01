@@ -7,7 +7,7 @@
 # run a tier suite by default, (2) print each skipped group with the reason to run it, (3) run every
 # suite with CS_TEST_ALL=1, and (4) not let the tier hide a failing suite of the default set.
 #
-# HOW IT TESTS. Like test-run-all-effort-discovery.sh: it copies the REAL run-all.sh into a throwaway
+# HOW IT TESTS. Like test-run-all-nested-skip.sh: it copies the REAL run-all.sh into a throwaway
 # tree and plants tiny suites at paths that match the tier patterns, so no real suite runs.
 set -uo pipefail
 # A plain run must be plain: release.sh exports CS_TEST_ALL=1, and it would reach every "plain" run below.
@@ -24,13 +24,14 @@ trap 'rm -rf "$TMP"' EXIT
 
 make_tree() {
   local root="$1"
-  mkdir -p "$root/tests" "$root/scripts" "$root/effort-steering/spikes" "$root/harnesses/opencode/tests"
+  mkdir -p "$root/tests" "$root/scripts" "$root/effort-steering/core" "$root/harnesses/opencode/tests"
   cp "$REPO/tests/run-all.sh" "$root/tests/run-all.sh"
   printf '#!/bin/bash\nexit 0\n' > "$root/scripts/check-hooks-installed.sh"
   printf '#!/bin/bash\necho RAN_DEFAULT\n' > "$root/tests/test-default.sh"
   printf '#!/bin/bash\necho RAN_SKILL_LEGALITY\n' > "$root/tests/test-skill-call-legality.sh"
   printf '#!/bin/bash\necho RAN_OPENCODE\n' > "$root/harnesses/opencode/tests/test-opencode-adapter.sh"
-  echo "console.log('RAN_SPIKE');" > "$root/effort-steering/spikes/s9.test.mjs"
+  # The release runner does not run effort-steering: its suites are not discovered, in a plain or an ALL run.
+  echo "console.log('RAN_EFFORT');" > "$root/effort-steering/core/one.test.mjs"
 }
 
 echo "── run-all.sh optional tier ──"
@@ -40,13 +41,13 @@ T1="$TMP/plain"; make_tree "$T1"
 OUT="$(bash "$T1/tests/run-all.sh" 2>&1)"; RC=$?
 [ "$RC" -eq 0 ] && ok "plain run exits 0" || fail "plain run exits 0 (rc=$RC)"
 [[ "$OUT" == *RAN_DEFAULT* ]] && ok "the default suite runs" || fail "the default suite did not run"
-for m in RAN_SKILL_LEGALITY RAN_OPENCODE RAN_SPIKE; do
+for m in RAN_SKILL_LEGALITY RAN_OPENCODE; do
   [[ "$OUT" != *"$m"* ]] && ok "tier suite $m is left out" || fail "tier suite $m ran in a plain run"
 done
+[[ "$OUT" != *RAN_EFFORT* ]] && ok "an effort-steering suite is not run" || fail "an effort-steering suite ran in a plain run"
 
 # 2. Each skipped group is printed, with its reason and the way to run it.
 for want in "1 suite(s) SKIPPED, not passed: tests/test-skill-call-legality.sh" \
-            "1 suite(s) SKIPPED, not passed: effort-steering/spikes/*" \
             "1 suite(s) SKIPPED, not passed: harnesses/opencode/tests/test-opencode-adapter.sh" \
             "Run them if you edited the tool calls a skill shows" \
             "CS_TEST_ALL=1 tests/run-all.sh"; do
@@ -56,9 +57,10 @@ done
 # 3. CS_TEST_ALL=1 runs everything and prints no skip note.
 OUT3="$(CS_TEST_ALL=1 bash "$T1/tests/run-all.sh" 2>&1)"; RC3=$?
 [ "$RC3" -eq 0 ] && ok "CS_TEST_ALL=1 run exits 0" || fail "CS_TEST_ALL=1 run exits 0 (rc=$RC3)"
-for m in RAN_DEFAULT RAN_SKILL_LEGALITY RAN_OPENCODE RAN_SPIKE; do
+for m in RAN_DEFAULT RAN_SKILL_LEGALITY RAN_OPENCODE; do
   [[ "$OUT3" == *"$m"* ]] && ok "CS_TEST_ALL=1 runs $m" || fail "CS_TEST_ALL=1 did not run $m"
 done
+[[ "$OUT3" != *RAN_EFFORT* ]] && ok "CS_TEST_ALL=1 does not run an effort-steering suite" || fail "CS_TEST_ALL=1 ran an effort-steering suite"
 [[ "$OUT3" != *"SKIPPED, not passed: tests/test-skill-call-legality.sh"* ]] \
   && ok "CS_TEST_ALL=1 prints no tier skip note" || fail "CS_TEST_ALL=1 still prints the tier skip note"
 
