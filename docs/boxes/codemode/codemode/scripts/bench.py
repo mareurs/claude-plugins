@@ -2,16 +2,16 @@
 """bench: measure tools and arms on repeatable tasks (cost, turns, time, errors, correctness).
 
   bench.py prepare --out DIR [--tasks S1,E1]           build tasks.json: prompts per arm, truth from the checkout
-  bench.py run     --out DIR --arms L1,L2 --models haiku,sonnet --n 4 [--jobs 8] [--tasks ..] [--config-dir P]
+  bench.py run     --out DIR --arms L1,L2 --models haiku,sonnet --n 4 [--jobs 8] [--tasks ..] [--config-dir P] [--budget SECS]
                                                        run the legacy arms with `claude -p` (resumes: skips finished cells)
-  bench.py analyze --out DIR [--cm cm-map.json]        sensors per run (sensors.jsonl) and summary.md
+  bench.py analyze --out DIR [--cm cm-map.json] [--scan]  sensors per run (sensors.jsonl) and summary.md; --scan finds the Code Mode runs by their descriptions
   bench.py cm-snippet                                  print the REPL script that starts the Code Mode arm
 
 Arms: d = Code Mode, default tools; g = Code Mode, no symbols tools (both start as subagents from a REPL
 script: see cm-snippet); L2 = legacy, native calls to the codescout MCP server; L1 = legacy, native tools only.
 Read the entry 'a-benchmark-kit-in-the-box' of this collection before you trust a number.
 """
-import argparse, concurrent.futures, glob, json, os, subprocess, sys, time
+import argparse, concurrent.futures, glob, json, os, re, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -43,7 +43,12 @@ def cmd_prepare(a):
     print("tasks.json: %d tasks at %s%s" % (len(built), spec["rev"], "; skipped " + json.dumps(skipped) if skipped else ""))
 
 
+DEADLINE = [None]
+
+
 def run_one(a, spec, task, arm, model, i):
+    if DEADLINE[0] and time.time() > DEADLINE[0]:
+        return "later"
     raw = os.path.join(a.out, "raw", "%s.%s.%s.%d.json" % (task, arm, model, i))
     if os.path.exists(raw) and os.path.getsize(raw) > 0:
         return "skip"
@@ -75,6 +80,8 @@ def cmd_run(a):
             srv = json.load(open(src))["mcpServers"]["codescout"]
             json.dump({"mcpServers": {"codescout": srv}}, open(cfgp, "w"))
     ids = a.tasks.split(",") if a.tasks else list(spec["tasks"])
+    if a.budget:
+        DEADLINE[0] = time.time() + a.budget
     cells = [(t, arm, m, i) for t in ids for arm in a.arms.split(",") for m in a.models.split(",") for i in range(1, a.n + 1)]
     with concurrent.futures.ThreadPoolExecutor(a.jobs) as ex:
         res = list(ex.map(lambda c: run_one(a, spec, *c), cells))
@@ -112,8 +119,25 @@ def cmd_analyze(a):
             continue
         r.update(task=task, arm=arm, family=model, i=int(i), harness="claude-p", secs=meta.get("secs"))
         recs.append(r)
-    if a.cm:
-        for m in json.load(open(a.cm)):
+    cms = json.load(open(a.cm)) if a.cm else []
+    if a.scan:
+        floor = os.path.getmtime(os.path.join(a.out, "tasks.json"))
+        pat = re.compile(r"^bench (?:(\S+) )?(\w+) (d|g) ([hs])(\d+)$")
+        have = {(m["task"], m["arm"], m["model"], m["i"]) for m in cms}
+        for mp in glob.glob(os.path.expanduser("~/.claude*/projects/*/*/subagents/agent-*.meta.json")):
+            if os.path.getmtime(mp) < floor:
+                continue
+            meta = json.load(open(mp))
+            g = pat.match(meta.get("description", ""))
+            if not g or (g.group(1) and g.group(1) != os.path.basename(a.out.rstrip("/"))):
+                continue
+            key = (g.group(2), g.group(3), "haiku" if g.group(4) == "h" else "sonnet", int(g.group(5)))
+            if key in have or not meta.get("finished"):
+                continue
+            have.add(key)
+            cms.append({"task": key[0], "arm": key[1], "model": key[2], "i": key[3], "id": os.path.basename(mp)[len("agent-"):-len(".meta.json")]})
+    if cms:
+        for m in cms:
             if not m.get("id"):
                 continue
             tp = find_transcript(m["id"])
@@ -136,21 +160,30 @@ def cmd_analyze(a):
     out = ["# bench summary", "", "repo %s at %s, tasks made %s; %d runs" % (spec["repo"], spec["rev"], spec["made"], len(recs)), "",
            "In = input tokens summed over requests (fresh + cache read + cache write); req = distinct requests; turns = reported turns (claude -p) ;",
            "tool = tool calls; nest = calls nested in REPL scripts; KB = tool result bytes; wall = seconds; wait = seconds spent in tools; err = tool errors;",
-           "ok = answer set equals the truth; rec = mean recall.", "",
-           "| task | cat | arm | model | n | ok | rec | req | turns | in (mean, min-max) K | out | tool | nest | KB | wall | wait | err |", "|" + "---|" * 17]
+           "ok = answer set equals the truth, shown as strict/lenient (lenient: all truth lines present, extra lines only long prose); rec = mean recall.", "",
+           "| task | cat | arm | model | n | ok s/l | rec | req | turns | in (mean, min-max) K | out | tool | nest | KB | wall | wait | err |", "|" + "---|" * 17]
     for (t, arm, fam), v in sorted(groups.items()):
         ins = [x["in"] for x in v]
-        out.append("| %s | %s | %s | %s | %d | %d | %s | %s | %s | %s (%s-%s) | %s | %s | %s | %s | %s | %s | %d |" % (
-            t, cat.get(t, "?"), arm, fam, len(v), sum(1 for x in v if x.get("ok")), fmt(mean([x.get("recall") for x in v]), 2),
+        out.append("| %s | %s | %s | %s | %d | %s | %s | %s | %s | %s (%s-%s) | %s | %s | %s | %s | %s | %s | %d |" % (
+            t, cat.get(t, "?"), arm, fam, len(v), "%d/%d" % (sum(1 for x in v if x.get("ok")), sum(1 for x in v if x.get("ok_lenient"))), fmt(mean([x.get("recall") for x in v]), 2),
             fmt(mean([x["requests"] for x in v]), 1), fmt(mean([x["turns"] for x in v]), 1),
             fmt(mean(ins) / 1000, 0), fmt(min(ins) / 1000), fmt(max(ins) / 1000), fmt(mean([x["out"] for x in v])),
             fmt(mean([x["tool_uses"] for x in v]), 1), fmt(mean([x["nested_calls"] for x in v]), 1),
             fmt(mean([x["result_bytes"] / 1000 for x in v]), 0), fmt(mean([x["wall_s"] for x in v]), 0),
             fmt(mean([x["tool_wait_s"] for x in v]), 0), sum(x["errors"] for x in v)))
     out.append("")
-    wrong = [r for r in recs if not r.get("ok")]
+    byc = {}
+    for r in recs:
+        byc.setdefault((cat.get(r["task"], "?"), r["arm"], r["family"]), []).append(r)
+    out += ["## By category (all tasks of the category pooled)", "", "| cat | arm | model | n | ok s/l | req | in K | out | wall s | KB | err |", "|" + "---|" * 11]
+    for (c, arm, fam), v in sorted(byc.items()):
+        out.append("| %s | %s | %s | %d | %s | %s | %s | %s | %s | %s | %d |" % (
+            c, arm, fam, len(v), "%d/%d" % (sum(1 for x in v if x.get("ok")), sum(1 for x in v if x.get("ok_lenient"))), fmt(mean([x["requests"] for x in v]), 1), fmt(mean([x["in"] for x in v]) / 1000),
+            fmt(mean([x["out"] for x in v])), fmt(mean([x["wall_s"] for x in v]), 0), fmt(mean([x["result_bytes"] / 1000 for x in v]), 0), sum(x["errors"] for x in v)))
+    out.append("")
+    wrong = [r for r in recs if not r.get("ok_lenient")]
     if wrong:
-        out += ["## Runs whose answer set differs from the truth", ""]
+        out += ["## Runs that fail even the lenient score (a wrong or missing answer line)", ""]
         for r in wrong[:40]:
             out.append("- %s %s %s %d: missing %s; extra %s" % (r["task"], r["arm"], r["family"], r["i"], r["missing"][:3], r["extra"][:3]))
     with open(os.path.join(a.out, "summary.md"), "w") as f:
@@ -168,8 +201,8 @@ def main():
     p = sp.add_parser("prepare"); p.add_argument("--out", required=True); p.add_argument("--tasks"); p.set_defaults(f=cmd_prepare)
     p = sp.add_parser("run"); p.add_argument("--out", required=True); p.add_argument("--arms", default="L1,L2"); p.add_argument("--models", default="haiku,sonnet")
     p.add_argument("--n", type=int, default=4); p.add_argument("--jobs", type=int, default=8); p.add_argument("--tasks"); p.add_argument("--timeout", type=int, default=600)
-    p.add_argument("--config-dir"); p.add_argument("--codescout-config"); p.set_defaults(f=cmd_run)
-    p = sp.add_parser("analyze"); p.add_argument("--out", required=True); p.add_argument("--cm"); p.set_defaults(f=cmd_analyze)
+    p.add_argument("--config-dir"); p.add_argument("--codescout-config"); p.add_argument("--budget", type=int, help="start no new run after this many seconds; rerun to resume"); p.set_defaults(f=cmd_run)
+    p = sp.add_parser("analyze"); p.add_argument("--out", required=True); p.add_argument("--cm"); p.add_argument("--scan", action="store_true", help="find the Code Mode runs of this directory from the subagent meta files (description 'bench [TAG] TASK ARM Mn')"); p.set_defaults(f=cmd_analyze)
     p = sp.add_parser("cm-snippet"); p.set_defaults(f=cmd_snippet)
     a = ap.parse_args()
     a.f(a)

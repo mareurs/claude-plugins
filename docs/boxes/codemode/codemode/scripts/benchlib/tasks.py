@@ -58,9 +58,15 @@ def top_fns(path):
     return out
 
 
+def clean_line(l):
+    l = l.replace(REPO + "/", "").replace("`", "").replace("*", "")
+    l = re.sub(r"^\s*(?:[-•]\s+|\d+[.)]\s+)", "", l)
+    return re.sub(r"\s+", " ", l.strip())
+
+
 def lines_set(text):
     t = re.sub(r"```\w*", "", text)
-    return {re.sub(r"\s+", " ", l.strip()) for l in t.split("\n") if l.strip()}
+    return {c for c in (clean_line(l) for l in t.split("\n")) if c}
 
 
 def norm_site(text):

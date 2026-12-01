@@ -104,6 +104,8 @@ def score(rec, truth, norm):
     rec["recall"] = round(hit / len(t), 3) if t else 1.0
     rec["precision"] = round(hit / len(got), 3) if got else 0.0
     rec["ok"] = got == t
+    # lenient: every truth line present and every extra line is prose (long), not a wrong short answer line
+    rec["ok_lenient"] = t <= got and all(len(re.findall(r"(?<![\w/.])[A-Za-z]{3,}(?![\w/.(:])", x)) >= 3 for x in got - t)
     rec["missing"] = sorted(t - got)[:6]
     rec["extra"] = sorted(got - t)[:6]
     return rec
