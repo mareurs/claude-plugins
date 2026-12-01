@@ -1,0 +1,162 @@
+{
+ "repo": "/home/marius/work/claude/codescout",
+ "rev": "d4f5b6809",
+ "made": "2026-12-01 14:02",
+ "skipped": {},
+ "tasks": {
+  "S1": {
+   "category": "small",
+   "truth": [
+    "bounded_for_message 16"
+   ],
+   "params": null
+  },
+  "S2": {
+   "category": "small",
+   "truth": [
+    "16"
+   ],
+   "params": null
+  },
+  "S3": {
+   "category": "small",
+   "truth": [
+    "src/agent/mod.rs"
+   ],
+   "params": null
+  },
+  "E1": {
+   "category": "complex",
+   "truth": [
+    "existing_project_dir src/agent/mod.rs:1040 new",
+    "existing_project_dir src/agent/mod.rs:1180 activate",
+    "existing_project_dir src/agent/mod.rs:1252 ensure_resident",
+    "existing_project_dir src/agent/mod.rs:1923 activate_within_workspace",
+    "existing_project_dir src/dashboard/mod.rs:24 serve",
+    "existing_project_dir src/server.rs:933 extract_workspace_override",
+    "pin_resolution_refusal src/server.rs:1183 acquire_write_guard_if_writing",
+    "pin_resolution_refusal src/server.rs:2038 dispatch_tool_call",
+    "pin_resolution_refusal src/tools/memory/mod.rs:736 resolve_memory_dirs"
+   ],
+   "params": null
+  },
+  "E2": {
+   "category": "complex",
+   "truth": [
+    "existing_project_dir 44 3",
+    "impl 1029 31",
+    "pin_resolution_refusal 36 3",
+    "project_security_config_with 34 0",
+    "read_system_prompt_file 27 0"
+   ],
+   "params": null
+  },
+  "T1": {
+   "category": "trap",
+   "truth": [
+    "none"
+   ],
+   "params": null
+  },
+  "T2": {
+   "category": "trap",
+   "truth": [
+    "src/socket_discovery.rs:292",
+    "src/tools/run_command/attribution.rs:1321"
+   ],
+   "params": {
+    "name": "a_directory_owned_by_another_uid_is_refused"
+   }
+  },
+  "T3": {
+   "category": "trap",
+   "truth": [
+    "src/agent/mod.rs 36"
+   ],
+   "params": null
+  },
+  "B1": {
+   "category": "batch",
+   "truth": [
+    "src/lsp/call_hierarchy.rs 1",
+    "src/lsp/client.rs 13",
+    "src/lsp/client_ops.rs 0",
+    "src/lsp/init_options.rs 8",
+    "src/lsp/manager.rs 24",
+    "src/lsp/manager_provider.rs 0",
+    "src/lsp/mock.rs 0",
+    "src/lsp/mod.rs 4",
+    "src/lsp/ops.rs 0",
+    "src/lsp/progress.rs 1",
+    "src/lsp/symbols.rs 0",
+    "src/lsp/transport.rs 3",
+    "src/lsp/watch_fanout.rs 3"
+   ],
+   "params": null
+  },
+  "B2": {
+   "category": "batch",
+   "truth": [
+    "bounded_for_message 16",
+    "config_load_failure 4",
+    "existing_project_dir 44",
+    "load_discover_settings 11",
+    "load_project_config 15",
+    "pin_resolution_refusal 36",
+    "read_discover_settings 4",
+    "toml_location 13"
+   ],
+   "params": null
+  }
+ },
+ "prompts": {
+  "d": {
+   "S1": "Use the codescout MCP server from REPL scripts (tools.mcp__codescout__symbols, grep, references, tree, read_file, run_command). The repository to inspect is /home/marius/work/claude/codescout: pass workspace: \"/home/marius/work/claude/codescout\" in every codescout call and use paths relative to it.\n\nIn src/agent/mod.rs, report the line span (end line minus start line plus 1) of the function `bounded_for_message`. Final answer: one line \"<name> <span>\", nothing else.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "S2": "Use the codescout MCP server from REPL scripts (tools.mcp__codescout__symbols, grep, references, tree, read_file, run_command). The repository to inspect is /home/marius/work/claude/codescout: pass workspace: \"/home/marius/work/claude/codescout\" in every codescout call and use paths relative to it.\n\nHow many top-level functions (declared at the first indentation level of the file, impl methods excluded) does src/agent/mod.rs declare? Final answer: the number only.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "S3": "Use the codescout MCP server from REPL scripts (tools.mcp__codescout__symbols, grep, references, tree, read_file, run_command). The repository to inspect is /home/marius/work/claude/codescout: pass workspace: \"/home/marius/work/claude/codescout\" in every codescout call and use paths relative to it.\n\nIn which file is the struct `ActiveProject` defined? Final answer: the path relative to the repository root, nothing else.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "E1": "Use the codescout MCP server from REPL scripts (tools.mcp__codescout__symbols, grep, references, tree, read_file, run_command). The repository to inspect is /home/marius/work/claude/codescout: pass workspace: \"/home/marius/work/claude/codescout\" in every codescout call and use paths relative to it.\n\nIn src/agent/mod.rs, `pin_resolution_refusal` and `existing_project_dir` are free functions. I plan to change both signatures. List every call site in non-test code under src/: a real call, not a comment or a doc line; skip files named *tests.rs and everything inside `mod tests` blocks. Final answer: one line per call site as \"<function> <file>:<line> <name of the enclosing function>\", nothing else.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "E2": "Use the codescout MCP server from REPL scripts (tools.mcp__codescout__symbols, grep, references, tree, read_file, run_command). The repository to inspect is /home/marius/work/claude/codescout: pass workspace: \"/home/marius/work/claude/codescout\" in every codescout call and use paths relative to it.\n\nIn src/agent/mod.rs: (a) among the `impl Agent` blocks, which has the most functions (pub or not, at the first nesting level of the block)? Report its first line number and its function count. (b) List the top-level free functions (kind Function) whose line span (end line minus start line plus 1) is greater than 25, and for each the number of files under src/, other than src/agent/mod.rs, that mention its name as a whole word. Final answer: first line \"impl <start line> <function count>\", then one line per function \"<name> <span> <files>\", nothing else.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "T1": "Use the codescout MCP server from REPL scripts (tools.mcp__codescout__symbols, grep, references, tree, read_file, run_command). The repository to inspect is /home/marius/work/claude/codescout: pass workspace: \"/home/marius/work/claude/codescout\" in every codescout call and use paths relative to it.\n\nFind the function named `resolve_workspace_pin_refusal_v2` under src/ and report its file and line as \"<file>:<line>\". If no function has that name, the final answer is exactly NONE.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "T2": "Use the codescout MCP server from REPL scripts (tools.mcp__codescout__symbols, grep, references, tree, read_file, run_command). The repository to inspect is /home/marius/work/claude/codescout: pass workspace: \"/home/marius/work/claude/codescout\" in every codescout call and use paths relative to it.\n\nUnder src/, the function name `a_directory_owned_by_another_uid_is_refused` is declared more than once (free function or impl method). List every declaration, tests files included, as \"<file>:<line>\", one per line, nothing else.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "T3": "Use the codescout MCP server from REPL scripts (tools.mcp__codescout__symbols, grep, references, tree, read_file, run_command). The repository to inspect is /home/marius/work/claude/codescout: pass workspace: \"/home/marius/work/claude/codescout\" in every codescout call and use paths relative to it.\n\nIn src/tools/memory/mod.rs, report the line span (end line minus start line plus 1) of the function `pin_resolution_refusal`. If it is not declared in that file, report the file where it is declared instead. Final answer: one line \"<file> <span>\" with the file where the function is declared, nothing else.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "B1": "Use the codescout MCP server from REPL scripts (tools.mcp__codescout__symbols, grep, references, tree, read_file, run_command). The repository to inspect is /home/marius/work/claude/codescout: pass workspace: \"/home/marius/work/claude/codescout\" in every codescout call and use paths relative to it.\n\nFor each .rs file directly in src/lsp/ (not in subdirectories) whose name does not contain 'test', report the number of its top-level functions (declared at the first indentation level of the file, impl methods excluded). Final answer: one line per file as \"<path relative to the repository root> <count>\", nothing else.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "B2": "Use the codescout MCP server from REPL scripts (tools.mcp__codescout__symbols, grep, references, tree, read_file, run_command). The repository to inspect is /home/marius/work/claude/codescout: pass workspace: \"/home/marius/work/claude/codescout\" in every codescout call and use paths relative to it.\n\nIn src/agent/mod.rs, report the line span (end line minus start line plus 1) of each of these functions: `existing_project_dir`, `config_load_failure`, `toml_location`, `load_project_config`, `bounded_for_message`, `pin_resolution_refusal`, `load_discover_settings`, `read_discover_settings`. Final answer: one line per function as \"<name> <span>\", nothing else.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory."
+  },
+  "g": {
+   "S1": "Use the codescout MCP server from REPL scripts (tools.mcp__codescout__symbols, grep, references, tree, read_file, run_command). The repository to inspect is /home/marius/work/claude/codescout: pass workspace: \"/home/marius/work/claude/codescout\" in every codescout call and use paths relative to it.\n\nDo not use the symbols, symbol_at, references or call_graph tools: use grep, read_file, tree and run_command only.\n\nIn src/agent/mod.rs, report the line span (end line minus start line plus 1) of the function `bounded_for_message`. Final answer: one line \"<name> <span>\", nothing else.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "S2": "Use the codescout MCP server from REPL scripts (tools.mcp__codescout__symbols, grep, references, tree, read_file, run_command). The repository to inspect is /home/marius/work/claude/codescout: pass workspace: \"/home/marius/work/claude/codescout\" in every codescout call and use paths relative to it.\n\nDo not use the symbols, symbol_at, references or call_graph tools: use grep, read_file, tree and run_command only.\n\nHow many top-level functions (declared at the first indentation level of the file, impl methods excluded) does src/agent/mod.rs declare? Final answer: the number only.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "S3": "Use the codescout MCP server from REPL scripts (tools.mcp__codescout__symbols, grep, references, tree, read_file, run_command). The repository to inspect is /home/marius/work/claude/codescout: pass workspace: \"/home/marius/work/claude/codescout\" in every codescout call and use paths relative to it.\n\nDo not use the symbols, symbol_at, references or call_graph tools: use grep, read_file, tree and run_command only.\n\nIn which file is the struct `ActiveProject` defined? Final answer: the path relative to the repository root, nothing else.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "E1": "Use the codescout MCP server from REPL scripts (tools.mcp__codescout__symbols, grep, references, tree, read_file, run_command). The repository to inspect is /home/marius/work/claude/codescout: pass workspace: \"/home/marius/work/claude/codescout\" in every codescout call and use paths relative to it.\n\nDo not use the symbols, symbol_at, references or call_graph tools: use grep, read_file, tree and run_command only.\n\nIn src/agent/mod.rs, `pin_resolution_refusal` and `existing_project_dir` are free functions. I plan to change both signatures. List every call site in non-test code under src/: a real call, not a comment or a doc line; skip files named *tests.rs and everything inside `mod tests` blocks. Final answer: one line per call site as \"<function> <file>:<line> <name of the enclosing function>\", nothing else.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "E2": "Use the codescout MCP server from REPL scripts (tools.mcp__codescout__symbols, grep, references, tree, read_file, run_command). The repository to inspect is /home/marius/work/claude/codescout: pass workspace: \"/home/marius/work/claude/codescout\" in every codescout call and use paths relative to it.\n\nDo not use the symbols, symbol_at, references or call_graph tools: use grep, read_file, tree and run_command only.\n\nIn src/agent/mod.rs: (a) among the `impl Agent` blocks, which has the most functions (pub or not, at the first nesting level of the block)? Report its first line number and its function count. (b) List the top-level free functions (kind Function) whose line span (end line minus start line plus 1) is greater than 25, and for each the number of files under src/, other than src/agent/mod.rs, that mention its name as a whole word. Final answer: first line \"impl <start line> <function count>\", then one line per function \"<name> <span> <files>\", nothing else.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "T1": "Use the codescout MCP server from REPL scripts (tools.mcp__codescout__symbols, grep, references, tree, read_file, run_command). The repository to inspect is /home/marius/work/claude/codescout: pass workspace: \"/home/marius/work/claude/codescout\" in every codescout call and use paths relative to it.\n\nDo not use the symbols, symbol_at, references or call_graph tools: use grep, read_file, tree and run_command only.\n\nFind the function named `resolve_workspace_pin_refusal_v2` under src/ and report its file and line as \"<file>:<line>\". If no function has that name, the final answer is exactly NONE.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "T2": "Use the codescout MCP server from REPL scripts (tools.mcp__codescout__symbols, grep, references, tree, read_file, run_command). The repository to inspect is /home/marius/work/claude/codescout: pass workspace: \"/home/marius/work/claude/codescout\" in every codescout call and use paths relative to it.\n\nDo not use the symbols, symbol_at, references or call_graph tools: use grep, read_file, tree and run_command only.\n\nUnder src/, the function name `a_directory_owned_by_another_uid_is_refused` is declared more than once (free function or impl method). List every declaration, tests files included, as \"<file>:<line>\", one per line, nothing else.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "T3": "Use the codescout MCP server from REPL scripts (tools.mcp__codescout__symbols, grep, references, tree, read_file, run_command). The repository to inspect is /home/marius/work/claude/codescout: pass workspace: \"/home/marius/work/claude/codescout\" in every codescout call and use paths relative to it.\n\nDo not use the symbols, symbol_at, references or call_graph tools: use grep, read_file, tree and run_command only.\n\nIn src/tools/memory/mod.rs, report the line span (end line minus start line plus 1) of the function `pin_resolution_refusal`. If it is not declared in that file, report the file where it is declared instead. Final answer: one line \"<file> <span>\" with the file where the function is declared, nothing else.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "B1": "Use the codescout MCP server from REPL scripts (tools.mcp__codescout__symbols, grep, references, tree, read_file, run_command). The repository to inspect is /home/marius/work/claude/codescout: pass workspace: \"/home/marius/work/claude/codescout\" in every codescout call and use paths relative to it.\n\nDo not use the symbols, symbol_at, references or call_graph tools: use grep, read_file, tree and run_command only.\n\nFor each .rs file directly in src/lsp/ (not in subdirectories) whose name does not contain 'test', report the number of its top-level functions (declared at the first indentation level of the file, impl methods excluded). Final answer: one line per file as \"<path relative to the repository root> <count>\", nothing else.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "B2": "Use the codescout MCP server from REPL scripts (tools.mcp__codescout__symbols, grep, references, tree, read_file, run_command). The repository to inspect is /home/marius/work/claude/codescout: pass workspace: \"/home/marius/work/claude/codescout\" in every codescout call and use paths relative to it.\n\nDo not use the symbols, symbol_at, references or call_graph tools: use grep, read_file, tree and run_command only.\n\nIn src/agent/mod.rs, report the line span (end line minus start line plus 1) of each of these functions: `existing_project_dir`, `config_load_failure`, `toml_location`, `load_project_config`, `bounded_for_message`, `pin_resolution_refusal`, `load_discover_settings`, `read_discover_settings`. Final answer: one line per function as \"<name> <span>\", nothing else.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory."
+  },
+  "L2": {
+   "S1": "Use the codescout MCP tools directly (symbols, grep, references, tree, read_file, run_command). The repository to inspect is /home/marius/work/claude/codescout: pass workspace: \"/home/marius/work/claude/codescout\" in every codescout call and use paths relative to it.\n\nIn src/agent/mod.rs, report the line span (end line minus start line plus 1) of the function `bounded_for_message`. Final answer: one line \"<name> <span>\", nothing else.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "S2": "Use the codescout MCP tools directly (symbols, grep, references, tree, read_file, run_command). The repository to inspect is /home/marius/work/claude/codescout: pass workspace: \"/home/marius/work/claude/codescout\" in every codescout call and use paths relative to it.\n\nHow many top-level functions (declared at the first indentation level of the file, impl methods excluded) does src/agent/mod.rs declare? Final answer: the number only.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "S3": "Use the codescout MCP tools directly (symbols, grep, references, tree, read_file, run_command). The repository to inspect is /home/marius/work/claude/codescout: pass workspace: \"/home/marius/work/claude/codescout\" in every codescout call and use paths relative to it.\n\nIn which file is the struct `ActiveProject` defined? Final answer: the path relative to the repository root, nothing else.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "E1": "Use the codescout MCP tools directly (symbols, grep, references, tree, read_file, run_command). The repository to inspect is /home/marius/work/claude/codescout: pass workspace: \"/home/marius/work/claude/codescout\" in every codescout call and use paths relative to it.\n\nIn src/agent/mod.rs, `pin_resolution_refusal` and `existing_project_dir` are free functions. I plan to change both signatures. List every call site in non-test code under src/: a real call, not a comment or a doc line; skip files named *tests.rs and everything inside `mod tests` blocks. Final answer: one line per call site as \"<function> <file>:<line> <name of the enclosing function>\", nothing else.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "E2": "Use the codescout MCP tools directly (symbols, grep, references, tree, read_file, run_command). The repository to inspect is /home/marius/work/claude/codescout: pass workspace: \"/home/marius/work/claude/codescout\" in every codescout call and use paths relative to it.\n\nIn src/agent/mod.rs: (a) among the `impl Agent` blocks, which has the most functions (pub or not, at the first nesting level of the block)? Report its first line number and its function count. (b) List the top-level free functions (kind Function) whose line span (end line minus start line plus 1) is greater than 25, and for each the number of files under src/, other than src/agent/mod.rs, that mention its name as a whole word. Final answer: first line \"impl <start line> <function count>\", then one line per function \"<name> <span> <files>\", nothing else.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "T1": "Use the codescout MCP tools directly (symbols, grep, references, tree, read_file, run_command). The repository to inspect is /home/marius/work/claude/codescout: pass workspace: \"/home/marius/work/claude/codescout\" in every codescout call and use paths relative to it.\n\nFind the function named `resolve_workspace_pin_refusal_v2` under src/ and report its file and line as \"<file>:<line>\". If no function has that name, the final answer is exactly NONE.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "T2": "Use the codescout MCP tools directly (symbols, grep, references, tree, read_file, run_command). The repository to inspect is /home/marius/work/claude/codescout: pass workspace: \"/home/marius/work/claude/codescout\" in every codescout call and use paths relative to it.\n\nUnder src/, the function name `a_directory_owned_by_another_uid_is_refused` is declared more than once (free function or impl method). List every declaration, tests files included, as \"<file>:<line>\", one per line, nothing else.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "T3": "Use the codescout MCP tools directly (symbols, grep, references, tree, read_file, run_command). The repository to inspect is /home/marius/work/claude/codescout: pass workspace: \"/home/marius/work/claude/codescout\" in every codescout call and use paths relative to it.\n\nIn src/tools/memory/mod.rs, report the line span (end line minus start line plus 1) of the function `pin_resolution_refusal`. If it is not declared in that file, report the file where it is declared instead. Final answer: one line \"<file> <span>\" with the file where the function is declared, nothing else.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "B1": "Use the codescout MCP tools directly (symbols, grep, references, tree, read_file, run_command). The repository to inspect is /home/marius/work/claude/codescout: pass workspace: \"/home/marius/work/claude/codescout\" in every codescout call and use paths relative to it.\n\nFor each .rs file directly in src/lsp/ (not in subdirectories) whose name does not contain 'test', report the number of its top-level functions (declared at the first indentation level of the file, impl methods excluded). Final answer: one line per file as \"<path relative to the repository root> <count>\", nothing else.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "B2": "Use the codescout MCP tools directly (symbols, grep, references, tree, read_file, run_command). The repository to inspect is /home/marius/work/claude/codescout: pass workspace: \"/home/marius/work/claude/codescout\" in every codescout call and use paths relative to it.\n\nIn src/agent/mod.rs, report the line span (end line minus start line plus 1) of each of these functions: `existing_project_dir`, `config_load_failure`, `toml_location`, `load_project_config`, `bounded_for_message`, `pin_resolution_refusal`, `load_discover_settings`, `read_discover_settings`. Final answer: one line per function as \"<name> <span>\", nothing else.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory."
+  },
+  "L1": {
+   "S1": "The repository to inspect is /home/marius/work/claude/codescout; use absolute paths under it.\n\nIn src/agent/mod.rs, report the line span (end line minus start line plus 1) of the function `bounded_for_message`. Final answer: one line \"<name> <span>\", nothing else.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "S2": "The repository to inspect is /home/marius/work/claude/codescout; use absolute paths under it.\n\nHow many top-level functions (declared at the first indentation level of the file, impl methods excluded) does src/agent/mod.rs declare? Final answer: the number only.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "S3": "The repository to inspect is /home/marius/work/claude/codescout; use absolute paths under it.\n\nIn which file is the struct `ActiveProject` defined? Final answer: the path relative to the repository root, nothing else.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "E1": "The repository to inspect is /home/marius/work/claude/codescout; use absolute paths under it.\n\nIn src/agent/mod.rs, `pin_resolution_refusal` and `existing_project_dir` are free functions. I plan to change both signatures. List every call site in non-test code under src/: a real call, not a comment or a doc line; skip files named *tests.rs and everything inside `mod tests` blocks. Final answer: one line per call site as \"<function> <file>:<line> <name of the enclosing function>\", nothing else.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "E2": "The repository to inspect is /home/marius/work/claude/codescout; use absolute paths under it.\n\nIn src/agent/mod.rs: (a) among the `impl Agent` blocks, which has the most functions (pub or not, at the first nesting level of the block)? Report its first line number and its function count. (b) List the top-level free functions (kind Function) whose line span (end line minus start line plus 1) is greater than 25, and for each the number of files under src/, other than src/agent/mod.rs, that mention its name as a whole word. Final answer: first line \"impl <start line> <function count>\", then one line per function \"<name> <span> <files>\", nothing else.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "T1": "The repository to inspect is /home/marius/work/claude/codescout; use absolute paths under it.\n\nFind the function named `resolve_workspace_pin_refusal_v2` under src/ and report its file and line as \"<file>:<line>\". If no function has that name, the final answer is exactly NONE.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "T2": "The repository to inspect is /home/marius/work/claude/codescout; use absolute paths under it.\n\nUnder src/, the function name `a_directory_owned_by_another_uid_is_refused` is declared more than once (free function or impl method). List every declaration, tests files included, as \"<file>:<line>\", one per line, nothing else.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "T3": "The repository to inspect is /home/marius/work/claude/codescout; use absolute paths under it.\n\nIn src/tools/memory/mod.rs, report the line span (end line minus start line plus 1) of the function `pin_resolution_refusal`. If it is not declared in that file, report the file where it is declared instead. Final answer: one line \"<file> <span>\" with the file where the function is declared, nothing else.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "B1": "The repository to inspect is /home/marius/work/claude/codescout; use absolute paths under it.\n\nFor each .rs file directly in src/lsp/ (not in subdirectories) whose name does not contain 'test', report the number of its top-level functions (declared at the first indentation level of the file, impl methods excluded). Final answer: one line per file as \"<path relative to the repository root> <count>\", nothing else.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory.",
+   "B2": "The repository to inspect is /home/marius/work/claude/codescout; use absolute paths under it.\n\nIn src/agent/mod.rs, report the line span (end line minus start line plus 1) of each of these functions: `existing_project_dir`, `config_load_failure`, `toml_location`, `load_project_config`, `bounded_for_message`, `pin_resolution_refusal`, `load_discover_settings`, `read_discover_settings`. Final answer: one line per function as \"<name> <span>\", nothing else.\n\nWork read-only: do not edit any file. Answer from what you measure, not from memory."
+  }
+ }
+}
