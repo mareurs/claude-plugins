@@ -41,6 +41,7 @@ def read_run(path):
     tools, nested = Counter(), Counter()
     use_ts, tool_wait, think_ms = {}, 0.0, 0
     bytes_total = bytes_max = errors = 0
+    error_samples = []
     answer = ""
     stamps = [t for t in (ts(e) for e in ev) if t]
     for e in ev:
@@ -75,6 +76,7 @@ def read_run(path):
                     bytes_max = max(bytes_max, n)
                     if b.get("is_error") or "McpToolError" in s[:300]:
                         errors += 1
+                        error_samples.append(s[:200])
                     a, t = use_ts.get(b.get("tool_use_id")), ts(e)
                     if a and t and t >= a:
                         tool_wait += t - a
@@ -93,7 +95,7 @@ def read_run(path):
         "wall_s": wall, "api_s": (res.get("duration_api_ms") or 0) / 1000.0 or None,
         "tool_wait_s": round(tool_wait, 2), "think_s": round(think_ms / 1000.0, 2),
         "cost_usd": res.get("total_cost_usd"), "answer": answer, "answer_chars": len(answer),
-        "is_error": res.get("is_error"),
+        "is_error": res.get("is_error"), "error_samples": error_samples[:6],
     }
 
 

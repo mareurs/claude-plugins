@@ -37,4 +37,6 @@ Strict: the answer lines equal the truth. Lenient: every truth line present and 
 - Where Code Mode wins the cell: the batch tasks (B1 Sonnet g 88K and B2 d 89K to 122K against 137K to 230K), where one script replaces many calls; and S1 and S3 with Sonnet. Where it loses: E2 and T1 and T2 with Haiku (the counts and the search that a grep answers at once).
 - Cheapest arm per task and model, by input: legacy L1 wins 6 of 20 cells, d 5, g 5, L2 4.
 
+**The tool errors of Code Mode (38 in 20 of the 120 runs; `bench.py errors`).** 19 of the samples kept are a guessed parameter name that the harness refuses before sending: tree.depth (9; the parameter is max_depth), grep.max_results (4; limit), workspace.workspace (4), read_file.file_path (2; path); 13 runs met one (Haiku 10, Sonnet 3). The rest are script slips: a JSON parse of a cut text, an unawaited call, an undefined index. Filed as a friction (codescout tools refuse guessed parameter names).
+
 Limits: n=3 per cell; one repository and file set; ten tasks I wrote; two harnesses (the prefix and the profile differ, see entry 8); B1 truth counts 13 for src/lsp/client.rs (a function inside a string of a test module is not a function) and every arm that counted with grep said 14; it is 8 of the 17 runs that fail the lenient score: a trap of the repository, not of a tool. The summary and the tasks are attached.

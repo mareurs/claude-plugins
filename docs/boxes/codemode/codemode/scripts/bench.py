@@ -5,6 +5,7 @@
   bench.py run     --out DIR --arms L1,L2 --models haiku,sonnet --n 4 [--jobs 8] [--tasks ..] [--config-dir P] [--budget SECS]
                                                        run the legacy arms with `claude -p` (resumes: skips finished cells)
   bench.py analyze --out DIR [--cm cm-map.json] [--scan]  sensors per run (sensors.jsonl) and summary.md; --scan finds the Code Mode runs by their descriptions
+  bench.py errors  --out DIR [--top 12]                the tool errors of sensors.jsonl, grouped
   bench.py cm-snippet                                  print the REPL script that starts the Code Mode arm
 
 Arms: d = Code Mode, default tools; g = Code Mode, no symbols tools (both start as subagents from a REPL
@@ -191,6 +192,21 @@ def cmd_analyze(a):
     print("\n".join(out))
 
 
+def cmd_errors(a):
+    """Group the tool errors of sensors.jsonl by their first words (digits blurred)."""
+    from collections import Counter
+    recs = [json.loads(l) for l in open(os.path.join(a.out, "sensors.jsonl"))]
+    groups, per = {}, Counter()
+    for r in recs:
+        for s in r.get("error_samples", []):
+            k = re.sub(r"\d+", "N", s[:100])
+            groups.setdefault(k, []).append((r["task"], r["arm"], r["family"], s))
+            per[(r["harness"], r["arm"], r["family"])] += 1
+    print("errors kept per arm/model (up to 6 per run):", dict(per))
+    for k, v in sorted(groups.items(), key=lambda kv: -len(kv[1]))[:a.top]:
+        print("\n%d x %s\n    e.g. %s %s %s: %s" % (len(v), k, v[0][0], v[0][1], v[0][2], v[0][3][:200].replace("\n", " ")))
+
+
 def cmd_snippet(a):
     print(open(os.path.join(HERE, "benchlib", "cm_launch.js")).read())
 
@@ -204,6 +220,7 @@ def main():
     p.add_argument("--config-dir"); p.add_argument("--codescout-config"); p.add_argument("--budget", type=int, help="start no new run after this many seconds; rerun to resume"); p.set_defaults(f=cmd_run)
     p = sp.add_parser("analyze"); p.add_argument("--out", required=True); p.add_argument("--cm"); p.add_argument("--scan", action="store_true", help="find the Code Mode runs of this directory from the subagent meta files (description 'bench [TAG] TASK ARM Mn')"); p.set_defaults(f=cmd_analyze)
     p = sp.add_parser("cm-snippet"); p.set_defaults(f=cmd_snippet)
+    p = sp.add_parser("errors"); p.add_argument("--out", required=True); p.add_argument("--top", type=int, default=12); p.set_defaults(f=cmd_errors)
     a = ap.parse_args()
     a.f(a)
 
