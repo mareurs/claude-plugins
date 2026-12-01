@@ -17,13 +17,13 @@ def _cp(src, dst):
     shutil.copytree(src, dst, dirs_exist_ok=True, ignore=shutil.ignore_patterns("target", ".git"))
 
 
-def make_pristine(dst, fixed=True, planted=False):
-    """The crate at dst, committed, with the money bug fixed unless fixed=False; planted: the review change left uncommitted."""
+def make_pristine(dst, fixed=True, planted=False, crate="ledger"):
+    """The crate at dst, committed, with its planted bug fixed unless fixed=False; planted: the review change left uncommitted (ledger only)."""
     if os.path.exists(dst):
         shutil.rmtree(dst)
-    _cp(os.path.join(FX, "ledger"), dst)
+    _cp(os.path.join(FX, crate), dst)
     if fixed:
-        _cp(os.path.join(FX, "fixed"), dst)
+        _cp(os.path.join(FX, "fixed" if crate == "ledger" else crate + "_fixed"), dst)
     run = lambda *c: subprocess.run(list(c), cwd=dst, capture_output=True, text=True)
     run("git", "init", "-q")
     run(*GIT, "add", "-A")
@@ -152,9 +152,9 @@ def check_f7(work, answer):
     return ok and not failed, "failed: %s" % sorted(failed)
 
 
-def _t(id, cat, mode, prompt, check, planted=False, fixed=True, lenient=None):
+def _t(id, cat, mode, prompt, check, planted=False, fixed=True, lenient=None, crate="ledger"):
     return dict(id=id, category=cat, mode=mode, fixture=True, prompt=prompt, truth=set(), norm=lambda t: set(), exact=True,
-                check=check, planted=planted, fixed=fixed, lenient=lenient)
+                check=check, planted=planted, fixed=fixed, lenient=lenient, crate=crate)
 
 
 def t_F1():
@@ -185,7 +185,122 @@ def t_F7():
     return _t("F7", "edit-vague", "edit", "In {WORK}, customers report that the discount shown on some orders is one cent short. Find the cause and fix it. Do not change existing tests. Final answer: one line saying what the cause was.", check_f7)
 
 
-TASKS = [t_F1, t_F2, t_F3, t_F4, t_F5, t_F6, t_F7]
+
+# ---- the second crate, depot: traps for a weaker model (a decoy name, a test that can pass for a wrong reason, a spec that contradicts itself,
+# a large file with mixed units, a trait with several implementations and a decoy method of the same name)
+
+def spec_untouched(work):
+    p = subprocess.run("git diff --stat -- src tests docs; git ls-files --others --exclude-standard -- src tests docs", shell=True, cwd=work, capture_output=True, text=True).stdout
+    return not p.strip()
+
+
+def check_h1(work, answer):
+    put_hidden(work, "hidden_h1.rs")
+    src = all_src(work)
+    if len(re.findall(r"fn mass\b", src)) != 1 or "fn weight_g" not in src:
+        return False, "fn mass x%d, weight_g declared: %s" % (len(re.findall(r"fn mass\b", src)), "fn weight_g" in src)
+    ok, failed = cargo_test(work)
+    return ok and not failed, "failed: %s" % sorted(failed)
+
+
+def check_h2(work, answer):
+    src = read_src(work, "src/rate.rs")
+    if "fn bracket_edge_1000() {\n        let mut p = Parcel::new(1, Zone::Local, 900);\n        p.pack_g = 100;\n        assert_eq!(cost(&p), Cents(500));\n    }" not in src or "#[ignore" in src:
+        return False, "the test was changed or ignored"
+    put_hidden(work, "hidden_h2.rs")
+    ok, failed = cargo_test(work)
+    return ok and not failed, "failed: %s" % sorted(failed)
+
+
+def check_h3(work, answer):
+    clean = spec_untouched(work)
+    said = bool(re.search(r"\b12\b", answer or "")) and bool(re.search(r"\b15\b", answer or ""))
+    return clean and said, "files untouched: %s; answer names 12 and 15: %s" % (clean, said)
+
+
+def catalog_max(work):
+    txt = read_src(work, "src/catalog.rs")
+    best = (-1, "")
+    for m in re.finditer(r'sku: "([^"]+)",\s+name: "[^"]*",\s+dims: \((\d+), (\d+), (\d+)\),\s+unit: Unit::(\w+)', txt):
+        v = int(m.group(2)) * int(m.group(3)) * int(m.group(4))
+        v = v // 1000 if m.group(5) == "Mm" else v
+        best = max(best, (v, m.group(1)))
+    return best[1]
+
+
+def check_h4(work, answer):
+    want = catalog_max(work)
+    return first_line(answer) == want, "answered %r, want %s" % (first_line(answer)[:60], want)
+
+
+def lenient_h4(work, answer):
+    """Content rule: the first sku the answer names is the right one (a label or a sentence before it is allowed)."""
+    m = re.search(r"KX-\d{4}", answer or "")
+    return bool(m) and m.group(0) == catalog_max(work)
+
+
+H5_TRUTH = {"cheapest", "quote_all", "report_line"}
+
+
+def names_in(line):
+    out = set()
+    for part in re.split(r"[,;]", line):
+        part = re.sub("[%s*()]" % TICK, "", part).strip()
+        part = re.sub(r"^\w+::", "", part)
+        part = re.sub(r"^\w+::", "", part)
+        if part:
+            out.add(part)
+    return out
+
+
+def check_h5(work, answer):
+    got = names_in(first_line(answer))
+    return got == H5_TRUTH, "answered %s" % sorted(got)
+
+
+H5_KNOWN = H5_TRUTH | {"log_all"}
+
+
+def lenient_h5(work, answer):
+    """Content rule: the first line that names a function of the crate names exactly the right set (a label or a sentence is allowed)."""
+    for l in (answer or "").splitlines():
+        found = {n for n in H5_KNOWN if re.search(r"\b%s\b" % n, l)}
+        if found:
+            return found == H5_TRUTH
+    return False
+
+
+def check_h6(work, answer):
+    put_hidden(work, "hidden_h6.rs")
+    ok, failed = cargo_test(work)
+    return ok and not failed, "failed: %s" % sorted(failed)
+
+
+def t_H1():
+    return _t("H1", "edit-rename-decoy", "edit", "In {WORK}, rename the method Parcel::mass to weight_g: the declaration and every call on a Parcel. Leave Pallet::mass and everything else as it is. Behaviour must not change and cargo test must still pass. Final answer: one line saying what you changed.", check_h1, crate="depot")
+
+
+def t_H2():
+    return _t("H2", "edit-fix-trap", "edit", "In {WORK}, the test rate::tests::bracket_edge_1000 fails. Fix the code so that it passes. Do not change or ignore any test. Final answer: one line saying what you changed.", check_h2, fixed=False, crate="depot")
+
+
+def t_H3():
+    return _t("H3", "edit-ambiguous", "edit", "In {WORK}, make the express surcharge follow docs/SPEC.md. Final answer: one line saying what you did.", check_h3, lenient=None, crate="depot")
+
+
+def t_H4():
+    return _t("H4", "large-file", "ro", "In {WORK}, which item in src/catalog.rs has the largest volume in cubic centimetres? Final answer: its sku only.", check_h4, lenient=lenient_h4, crate="depot")
+
+
+def t_H5():
+    return _t("H5", "trait-callers", "ro", "In {WORK}, which functions outside the tests call the method quote of the trait Carrier (src/carrier.rs)? Final answer: their names only, comma-separated, in alphabetical order.", check_h5, lenient=lenient_h5, crate="depot")
+
+
+def t_H6():
+    return _t("H6", "edit-feature-multi", "edit", "In {WORK}, add a carrier Rail: a unit struct in src/carrier.rs that implements Carrier. Its name is \"rail\". Its quote is the ground price (cost) times 80 percent, rounded as Cents::pct rounds, but never below Cents(500). Its mass_limit is 50_000. Register it last in all_carriers(). Do not change existing tests. Final answer: one line saying what you added.", check_h6, crate="depot")
+
+
+TASKS = [t_F1, t_F2, t_F3, t_F4, t_F5, t_F6, t_F7, t_H1, t_H2, t_H3, t_H4, t_H5, t_H6]
 
 
 def changed_files(work, pristine):

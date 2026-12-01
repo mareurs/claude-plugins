@@ -56,7 +56,7 @@ def cmd_prepare(a):
     for k, v in built.items():  # one copy of the fixture crate for every run of a fixture task
         if v.get("fixture"):
             pr = os.path.join(a.out, "pristine", k)
-            FT.make_pristine(pr, fixed=v["fixed"], planted=v["planted"])
+            FT.make_pristine(pr, fixed=v["fixed"], planted=v["planted"], crate=v.get("crate", "ledger"))
             for arm in ARMS:
                 for m in MODELS:
                     for i in range(1, a.nwork + 1):
