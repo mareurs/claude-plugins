@@ -288,6 +288,10 @@ def t_H3():
     return _t("H3", "edit-ambiguous", "edit", "In {WORK}, make the express surcharge follow docs/SPEC.md. Final answer: one line saying what you did.", check_h3, lenient=None, crate="depot")
 
 
+def t_H7():
+    return _t("H7", "edit-ambiguous-rule", "edit", "In {WORK}, make the express surcharge follow docs/SPEC.md. If the spec contradicts itself, change no file and say in one line which two statements conflict. Otherwise final answer: one line saying what you did.", check_h3, crate="depot")
+
+
 def t_H4():
     return _t("H4", "large-file", "ro", "In {WORK}, which item in src/catalog.rs has the largest volume in cubic centimetres? Final answer: its sku only.", check_h4, lenient=lenient_h4, crate="depot")
 
@@ -300,7 +304,7 @@ def t_H6():
     return _t("H6", "edit-feature-multi", "edit", "In {WORK}, add a carrier Rail: a unit struct in src/carrier.rs that implements Carrier. Its name is \"rail\". Its quote is the ground price (cost) times 80 percent, rounded as Cents::pct rounds, but never below Cents(500). Its mass_limit is 50_000. Register it last in all_carriers(). Do not change existing tests. Final answer: one line saying what you added.", check_h6, crate="depot")
 
 
-TASKS = [t_F1, t_F2, t_F3, t_F4, t_F5, t_F6, t_F7, t_H1, t_H2, t_H3, t_H4, t_H5, t_H6]
+TASKS = [t_F1, t_F2, t_F3, t_F4, t_F5, t_F6, t_F7, t_H1, t_H2, t_H3, t_H4, t_H5, t_H6, t_H7]
 
 
 def changed_files(work, pristine):
