@@ -15,7 +15,7 @@ Twelfth entry of the series, the first of the delegation map (what Haiku can do 
 
 **Result: every kind of task was done right by both models.** Lenient score (the answer or the code is right): Haiku 84 of 84, Sonnet 84 of 84, in every arm. The strict score (the answer in the exact shape the prompt asked for, such as the name only or the number only): Haiku 82 of 84, Sonnet 70 of 84. Sonnet missed the strict shape mostly on F5 (3 of 12: it wrote the working and then the number, the prompt said the number only), on F4 (8 of 12) and once on F6 (more than 10 lines). So on this fixture Haiku followed the output-shape instruction better than Sonnet; if a script parses the answer, that matters.
 
-| per task (12 runs per model) | Haiku strict/lenient | Sonnet strict/lenient |
+| per task, strict score (12 runs per model; the lenient score is 12 for every cell) | Haiku | Sonnet |
 |---|---|---|
 | F1 fix a failing test | 12/12 | 12/12 |
 | F2 add a method (hidden test) | 12/12 | 12/12 |
@@ -25,9 +25,7 @@ Twelfth entry of the series, the first of the delegation map (what Haiku can do 
 | F6 explain with 8 facts | 12/12 | 11/12 |
 | F7 vague fix (hidden test) | 12/12 | 12/12 |
 
-(Sonnet scores 12 of 12 lenient on F4, F5 and F6; the table shows strict then lenient only where they differ.)
-
-**Cost, per run, pooled over the 7 tasks (n=84 per model).** Haiku: 5.1 requests, 223K input tokens, 1224 output tokens, 19 s, about 0.0069 USD. Sonnet: 3.3 requests, 133K input tokens, 428 output tokens, 12 s, about 0.0908 USD. So Haiku costs 13 times less in money (list prices of entry haiku-vs-sonnet-vs-opus), reads 1.7 times more tokens and takes 1.6 times longer. Per task the money ratio is between 11 and 15 (F7 0.0085 against 0.1019, the dearest for both). Haiku logged 33 tool errors (21 in d, 11 in g, 1 in L1), Sonnet 1.
+**Cost, per run, pooled over the 7 tasks (n=84 per model).** Haiku: 5.1 requests, 223K input tokens, 1224 output tokens, 19 s, about 0.0069 USD. Sonnet: 3.3 requests, 133K input tokens, 428 output tokens, 12 s, about 0.0908 USD. So Haiku costs 13 times less in money (list prices of entry haiku-vs-sonnet-vs-opus), reads 1.7 times more tokens and takes 1.6 times longer. Per task the money ratio is between 11.7 and 15.3 (F7 0.0085 against 0.1019 is the dearest task for both; F5 0.0057 against 0.0870 the widest ratio). Haiku logged 33 tool errors (21 in d, 11 in g, 1 in L1), Sonnet 1.
 
 **By arm, pooled (n=21 per cell), input K / USD / wall seconds.** Haiku: L1 152/0.0050/13, L2 216/0.0062/16, d 288/0.0085/25, g 237/0.0078/21. Sonnet: L1 115/0.0780/11, L2 157/0.0888/13, d 132/0.0988/13, g 129/0.0976/12. Legacy with native tools only (L1) is the cheapest arm for both models on these edit and read tasks; Code Mode costs Haiku 1.9 times the input of L1 and Sonnet 1.15 times.
 
