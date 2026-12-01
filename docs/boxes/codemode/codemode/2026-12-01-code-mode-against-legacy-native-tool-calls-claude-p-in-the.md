@@ -1,7 +1,7 @@
 ---
 kind: entry
 status: open
-title: 'Code Mode against legacy (native tool calls, claude -p in the main profile) on the two complex tasks of the large file (n=4 per cell): legacy is level or cheaper in 6 of 8 cells; Code Mode with symbols wins no cell'
+title: 'Code Mode against legacy (native tool calls, claude -p in the main profile) on the two complex tasks of the large file (n=4 per cell): the cheapest arm differs by cell, and legacy native-only wins the two Haiku cells'
 created: 2026-12-01
 entry_kind: fact
 log:
@@ -23,9 +23,9 @@ Eighth entry of the symbols series, the arm the series lacked: Code Mode against
 Right in content: 62 of 64 runs. The two others are E2 legacy L1 Sonnet runs that took the span of a function from its first doc comment or attribute (existing_project_dir 60 instead of 44, and so on, and workspace_member_id 33 added): a different definition of the span, which symbols gives and a text tool leaves to the agent. The same note appears in one Code Mode run without symbols (entry 7).
 
 **Reading.**
-- Code Mode with symbols is the cheapest cell in 2 of 8 (E1 Sonnet 128K, within noise of L2 135K, and none else); legacy L1 is the cheapest in 3 (E1 Haiku, E2 Haiku, and level in E2 Sonnet with 359K against 392K); Code Mode without symbols is the cheapest in E2 Sonnet (220K).
-- On Haiku, Code Mode costs more requests and more tokens than legacy on both tasks (E1 229K against 183K with native only; E2 764K against 408K). The spread inside a cell is large (E2 Haiku, Code Mode: 172K to 1288K), so only the E2 Haiku gap, with the legacy cells all under 600K in 7 of 8 runs, is more than noise.
-- On Sonnet the four arms are within about 20% of each other on E1; on E2 the Code Mode run without symbols is the outlier low.
-- Mean requests per run are lower or level in legacy; the Code Mode saving the earlier entries measured (REPL scripts that bundle calls) does not show on these tasks, where the tasks are short and most calls are single greps.
+- The cheapest arm per cell: E1 Haiku legacy L1 (183K); E1 Sonnet Code Mode with symbols (128K, within noise of L2 135K); E2 Haiku legacy L1 (408K); E2 Sonnet Code Mode without symbols (220K). Legacy L2 (native calls to codescout) is the cheapest in none.
+- On Haiku, legacy native-only costs less than Code Mode with symbols on both tasks (E1 183K against 229K; E2 408K against 764K). Only the E2 gap is more than noise: the spread inside the Code Mode cell is 172K to 1288K, and every legacy L1 run was under 600K.
+- On Sonnet the arms are within about 20% of each other on E1 (128K to 158K). On E2 the Code Mode run without symbols (220K) is about 40% under the other three (359K to 398K).
+- Mean requests per run are lower or level in legacy for E2 and for Haiku E1; in E1 Sonnet Code Mode with symbols takes 3.3 requests against 2.5 for L2. The saving that REPL scripts give by bundling calls does not show on these tasks, where most steps are single greps.
 
 Limits: n=4 per cell; two tasks; one file. The two harnesses differ in more than the REPL: `claude -p` loads the main profile (its plugins, hooks and a 42K first request) while the Code Mode subagent has its own prefix, so a part of any gap is the prefix and the harness, not the tool shape. The legacy arm in this session cannot be compared with the tables of entries 1 to 6, which ran in the codemode lab session. The measurement is of cost, with answers right in both; it says nothing about turns of wall time (legacy runs took 30 to 100 s each).
