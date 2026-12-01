@@ -43,10 +43,23 @@ const SANDBOX_RE = /\/claude-plugins\/redirect-probe-sandbox\//
 // still refuses a protected path (~/.ssh): its error goes on to the guard. The model's own call is not touched.
 const isRepl = (e: { tool_use_id?: string }) => String(e.tool_use_id ?? '').startsWith('repl_')
 
+// Whether codescout refused: an error reply, or a reply that is an `error` or a `pending_ack` field. The reply is the
+// first block (codescout may add a block after it); a word in a later block, or in a file's own text, is not a refusal.
+function refused(res: { content: Array<{ type: string; text?: string }>; isError?: boolean }): boolean {
+  if (res.isError) return true
+  const first = blocksOf(res)[0] ?? ''
+  try {
+    const out = JSON.parse(first)
+    return !!out && typeof out === 'object' && ('error' in out || 'pending_ack' in out)
+  } catch {
+    return /pending_ack|"error"/.test(first)
+  }
+}
+
 // The codescout call; for a script, the pending_ack it answers with is acknowledged: the call again, with the ack as path.
 async function callAcked($: any, tool: string, args: Record<string, unknown>, ack: boolean) {
   const res = await $.mcp.call(SERVER, tool, args)
-  const id = ack ? textOf(res).match(/"pending_ack"\s*:\s*"(@ack_[0-9a-f]+)"/)?.[1] : undefined
+  const id = ack ? (blocksOf(res)[0] ?? '').match(/"pending_ack"\s*:\s*"(@ack_[0-9a-f]+)"/)?.[1] : undefined
   return id ? await $.mcp.call(SERVER, tool, { path: id }) : res
 }
 
@@ -618,7 +631,7 @@ export const register: Register = on => {
       }
       const res = await callAcked($, 'create_file', args, isRepl(e))
       const text = textOf(res)
-      if (res.isError || /pending_ack|"error"/.test(text)) {
+      if (refused(res)) {
         // A script gets codescout's own reason (a protected path, a failed write); the model's call goes to the guard.
         return isRepl(e) ? { deny: `[codescout-redirect] codescout ${fmtCall('create_file', args)} failed: ${text.slice(0, 400)}` } : next(e)
       }
@@ -658,7 +671,7 @@ export const register: Register = on => {
       }
       const res = await callAcked($, 'edit_file', args, isRepl(e))
       const text = textOf(res)
-      if (res.isError || /pending_ack|"error"/.test(text)) {
+      if (refused(res)) {
         // A script gets codescout's own reason (an ambiguous or missing match); the model's call goes to the guard.
         return isRepl(e) ? { deny: `[codescout-redirect] codescout ${fmtCall('edit_file', args)} failed: ${text.slice(0, 400)}` } : next(e)
       }

@@ -573,6 +573,25 @@ test('Write and Edit from a REPL script: a pending_ack is acknowledged; the mode
   expect(calls).toEqual([{ tool: 'create_file', path }])
 })
 
+// The reply is the first block; codescout may add a block after it (a guide, a project status). A word in a
+// later block is not a refusal: the file was written, and the script must see the success.
+test('Write and Edit from a REPL script: a later block that holds "error" or pending_ack does not turn a success into a refusal', async ($, on) => {
+  const path = '/x/claude-plugins/src/a.rs'
+  const later = 'Project status: {"error": "none"} and "pending_ack": "@ack_9" in a note'
+  setup(on, { files: { [path]: 'a\nb\n' } })
+  on('mcp.call', () => ({
+    value: { content: [{ type: 'text', text: JSON.stringify({ status: 'ok' }) }, { type: 'text', text: later }], isError: false },
+  }))
+
+  const w: any = await $.tool.call({ tool: 'Write', file_path: '/etc/z/a.txt', content: 'x', tool_use_id: 'repl_1' } as any)
+  const ed: any = await $.tool.call({ tool: 'Edit', file_path: path, old_string: 'b', new_string: 'B', tool_use_id: 'repl_2' } as any)
+
+  expect(w.deny).toBeUndefined()
+  expect(w.result.type).toBe('create')
+  expect(ed.deny).toBeUndefined()
+  expect(ed.result.newString).toBe('B')
+})
+
 test('Write from a REPL script that codescout refuses (a protected path) is refused with codescout\'s own reason', async ($, on) => {
   setup(on)
   on('mcp.call', () => ok(JSON.stringify({ error: 'write denied: protected location' })))
