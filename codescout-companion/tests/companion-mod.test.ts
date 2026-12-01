@@ -29,13 +29,16 @@ type Opts = {
 function setup(on: any, o: Opts = {}) {
   // every process the mod starts: the redirect starts none
   const runs: string[][] = []
+  const inits: Array<{ timeoutMs?: number; env?: Record<string, string> }> = []
   on('session.cwd', () => {
     if (o.cwd === 'throw') throw new Error('no cwd')
     return { value: o.cwd ?? '/proj' }
   })
   mock.env(on, o.env === false ? {} : (o.vars ?? { HOME }))
-  on('process.run', (_: unknown, e: { argv: readonly string[] }) => {
+  on('session.id', () => ({ value: 'sess-1' }))
+  on('process.run', (_: unknown, e: { argv: readonly string[]; init?: { timeoutMs?: number; env?: Record<string, string> } }) => {
     runs.push([...e.argv])
+    inits.push({ timeoutMs: e.init?.timeoutMs, env: e.init?.env })
     const got = o.run?.(e.argv)
     if (got === 'throw') throw new Error('spawn bash ENOENT')
     if (got) return { value: { exitCode: got.exitCode, stdout: got.stdout, stderr: got.stderr ?? '' } }
@@ -51,7 +54,7 @@ function setup(on: any, o: Opts = {}) {
     return { value: text }
   })
   on('tool.call', () => ({ deny: FALLTHROUGH }))
-  return { runs }
+  return { runs, inits }
 }
 
 test('Read of any non-exempt file is answered by read_file, header stripped, real total kept', async ($, on) => {
@@ -274,6 +277,19 @@ test('Bash: a REPL script call is run for the script and gets the whole output; 
   expect(nested.context).toBeUndefined()
   expect(seen).toEqual(['run_command'])
   expect(model.result.stdout).toContain('@cmd_abc')
+})
+
+// A script's shell call waits up to ten minutes when it gives no timeout (as `$` documents), keeps a shorter timeout it
+// gives, and sees the session id as the native Bash tool's shell does.
+test('Bash: a REPL script call runs with the session id, ten minutes by default, and its own shorter timeout', async ($, on) => {
+  const { inits } = setup(on, { run: () => ({ exitCode: 0, stdout: 'ok\n' }) })
+
+  await $.tool.call({ tool: 'Bash', command: 'sleep 1', tool_use_id: 'repl_1' } as any)
+  await $.tool.call({ tool: 'Bash', command: 'sleep 1', timeout: 3000, tool_use_id: 'repl_2' } as any)
+  await $.tool.call({ tool: 'Bash', command: 'sleep 1', timeout: 900000, tool_use_id: 'repl_3' } as any)
+
+  expect(inits.map(i => i.timeoutMs)).toEqual([600000, 3000, 600000])
+  expect(inits.every(i => i.env?.CLAUDE_CODE_SESSION_ID === 'sess-1')).toBe(true)
 })
 
 // A process that cannot start, or that runs past the timeout, is an error for the script. The command is not run again

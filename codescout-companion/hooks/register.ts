@@ -106,9 +106,15 @@ async function shellOut($: any, command: string): Promise<{ exit_code: number; s
 // which has no bash.
 async function runForScript($: any, e: { command: string; timeout?: number }) {
   if ((await $.env.get('OS')) === 'Windows_NT') return null
+  // The script's shell sees the session id, as the native Bash tool's does (box scratch reads it); `$.process.run` sets none.
+  const sid = await $.session.id().catch(() => '')
   let r: any
   try {
-    r = await $.process.run(['bash', '-c', e.command], { timeoutMs: Math.min(e.timeout ?? 120000, 600000) })
+    // A script's `$` waits up to ten minutes when it gives no timeout; the call's own timeout wins, up to the same ten.
+    r = await $.process.run(['bash', '-c', e.command], {
+      timeoutMs: Math.min(e.timeout ?? 600000, 600000),
+      ...(sid ? { env: { CLAUDE_CODE_SESSION_ID: sid } } : {}),
+    })
   } catch (err) {
     const msg = String((err as Error)?.message ?? err)
     if (/not allowed/i.test(msg)) return null
