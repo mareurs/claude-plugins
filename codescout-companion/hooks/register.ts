@@ -58,7 +58,7 @@ async function subagentRoot($: any, e: any): Promise<string | null> {
 
 // Native Bash runs in the session's folder, not in that project, so such a subagent's call is never passed on.
 const rootedBashDeny = (root: string) =>
-  `[codescout-redirect] not run: native Bash would leave your project ${root}. Call run_command (\`cd ${root} && …\`; run_in_background=true for a long job) and answer its @ack_ if it asks.`
+  `[codescout-redirect] not run: native Bash would leave your project ${root}. Call run_command (\`cd ${root} && …\`; for a long job run it in the foreground with timeout_secs) and answer its @ack_ if it asks.`
 
 // Whether codescout refused: an error reply, or a reply that is an `error` or a `pending_ack` field. The reply is the
 // first block (codescout may add a block after it); a word in a later block, or in a file's own text, is not a refusal.
