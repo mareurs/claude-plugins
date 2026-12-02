@@ -299,6 +299,11 @@ if assert_context_contains "$OUT" "path=\"$T/wt/sub/dir\""; then
 else pass "worktree subdir: does not name the raw cwd"; fi
 
 # --- A server that makes no records folder would move every caller on activate: pin.
+OUT=$(run_hook "$T/wt" "general-purpose")
+if assert_context_contains "$OUT" "project root, follow that directive." \
+  && assert_context_contains "$OUT" "activate the original root again before you finish"; then
+  pass "isolated: the foreign-root exception and the restore rule"
+else fail "isolated: the foreign-root exception and the restore rule" "$OUT"; fi
 rmdir "$RECORDS"
 OUT=$(run_hook "$T/wt" "general-purpose")
 if assert_context_contains "$OUT" "workspace=\"$WT_ROOT\""; then

@@ -83,7 +83,7 @@
 // load, so registration is individually guarded and reports to stderr rather than
 // rejecting setup.
 
-import { readFileSync, existsSync, mkdirSync, writeFileSync, renameSync } from 'node:fs';
+import { readFileSync, existsSync, writeFileSync, renameSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import { homedir } from 'node:os';
@@ -288,8 +288,8 @@ export function buildBridge(dir, { echo = echoHint, getSession = async () => ({}
       if (!parentId) return;
       await writeAgentRecord(
         {
+          exists: async (p) => existsSync(p),
           write: async (p, t) => {
-            mkdirSync(dirname(p), { recursive: true });
             writeFileSync(p, t);
           },
           rename: async (a, b) => renameSync(a, b),

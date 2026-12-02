@@ -14,11 +14,12 @@ const MAX_RECORD_BYTES = 512;
 
 /**
  * Write `<state home>/codescout/<sub>/<key>`: a temp file (its dots keep it out of the key
- * pattern), then a rename, so the server never reads half a record.
- * @param {{write(p: string, t: string): Promise<unknown>, rename(a: string, b: string): Promise<unknown>}} fs
- *   `write` creates the parent directories
+ * pattern), then a rename, so the server never reads half a record. Only the server creates the
+ * `<sub>` directory: without it nothing is written.
+ * @param {{exists(p: string): Promise<boolean>, write(p: string, t: string): Promise<unknown>,
+ *   rename(a: string, b: string): Promise<unknown>}} fs
  * @param {{xdgStateHome?: string, home?: string}} env
- * @returns {Promise<boolean>} false when nothing was written because a value is not usable
+ * @returns {Promise<boolean>} false when nothing was written: an unusable value, or no directory
  */
 export async function writeAgentRecord(fs, env, sub, key, value) {
   if (!KEY.test(key) || !value || /[\r\n]/.test(value)) return false;
@@ -28,6 +29,7 @@ export async function writeAgentRecord(fs, env, sub, key, value) {
   const base = xdg && isAbsolute(xdg) ? xdg : env.home ? join(env.home, '.local', 'state') : '';
   if (!isAbsolute(base)) return false;
   const dir = join(base, 'codescout', sub);
+  if (!(await fs.exists(dir))) return false;
   const tmp = join(dir, `.${key}.${Math.random().toString(36).slice(2, 10)}.tmp`);
   await fs.write(tmp, value);
   await fs.rename(tmp, join(dir, key));

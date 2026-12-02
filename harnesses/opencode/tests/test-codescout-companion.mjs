@@ -709,6 +709,10 @@ await ok('a codescout call in a child session writes the parent link; a top-leve
   const parents = { [SID('child')]: SID('root') };
   const b = buildBridge(SANDBOX, { getSession: async (id) => ({ data: { id, parentID: parents[id] } }) });
   const links = join(SANDBOX, 'state', 'codescout', 'agent_links');
+  // Only the server creates the directory: without it nothing is written.
+  await b.onToolBefore({ tool: 'codescout_symbols', sessionID: SID('child') });
+  assert.equal(existsSync(links), false);
+  mkdirSync(links, { recursive: true });
   await b.onToolBefore({ tool: 'codescout_symbols', sessionID: SID('root') });
   assert.equal(existsSync(join(links, SID('root'))), false);
   await b.onToolBefore({ tool: 'webfetch', sessionID: SID('child'), input: {} });

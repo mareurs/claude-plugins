@@ -2046,7 +2046,7 @@ test('box tool: a record with no status does not leave an empty item in the note
 
 // ---- the record that names a subagent's codescout call ------------------------------------
 
-function recordWorld(on: any, o: { fail?: boolean } = {}) {
+function recordWorld(on: any, o: { fail?: boolean; noDir?: boolean } = {}) {
   // Registered before setup's own tool.call hook, so it sees what reaches the bottom of the chain.
   const seen: any[] = []
   on('tool.call', { tool: 'mcp__codescout__symbols' }, (_: unknown, e: any) => {
@@ -2056,6 +2056,7 @@ function recordWorld(on: any, o: { fail?: boolean } = {}) {
   setup(on, { vars: { HOME, XDG_STATE_HOME: '/state' } })
   const writes: Array<[string, string]> = []
   const renames: Array<[string, string]> = []
+  on('fs.exists', (_: unknown, e: any) => ({ value: !o.noDir && e.path === '/state/codescout/agent_calls' }))
   on('fs.write', (_: unknown, e: any) => {
     if (o.fail) throw new Error('EACCES')
     writes.push([e.path, e.text])
@@ -2081,6 +2082,15 @@ test('a subagent codescout call writes its record, by temp file and rename, and 
   expect(renames).toEqual([[tmp, '/state/codescout/agent_calls/toolu_1']])
   expect(seen[0].path).toBe('a.rs')
   expect(Object.keys(seen[0]).filter(k => k.includes('agentId') && k !== 'agentId')).toEqual([])
+})
+
+test('no record where the server made no records directory', async ($, on) => {
+  const { records, seen } = recordWorld(on, { noDir: true })
+
+  await $.tool.call({ tool: 'mcp__codescout__symbols', path: 'a.rs', agentId: 'agent-1', tool_use_id: 'toolu_5' } as any)
+
+  expect(records()).toEqual([])
+  expect(seen.length).toBe(1)
 })
 
 test('no record for the main agent, nor for a tool of another server', async ($, on) => {
@@ -2143,3 +2153,71 @@ for (const [i, [tool, input, calls]] of REDIRECTS.entries()) {
     })
   }
 }
+
+// ---- a subagent with its own project is never passed on to native Bash --------------------------
+
+const ROOT = '/work/wt'
+// The subagent activates ROOT through the mod's own hooks, as in a session.
+async function rootedSubagent($: any, on: any, o: Opts = {}) {
+  const w: { reply: any; calls: any[] } = { reply: ok(JSON.stringify({ exit_code: 0, stdout: 'x', stderr: '' })), calls: [] }
+  on('tool.call', { tool: 'mcp__codescout__workspace' }, () => ({
+    result: [{ type: 'text', text: JSON.stringify({ project_root: ROOT, moved: 'this subagent' }) }],
+  }))
+  const { runs } = setup(on, o)
+  // What modIo and the hooks around the call ask for.
+  on('session.info', () => ({ value: { platform: 'linux', transcriptPath: '' } }))
+  on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_DATA: '/data' } }))
+  on('tool.list', () => ({ value: [] }))
+  on('fs.stat', (_: unknown, e: any) => {
+    if (e.path !== ROOT) throw new Error('ENOENT')
+    return { value: { kind: 'dir', mtimeMs: 0, size: 0 } }
+  })
+  on('mcp.call', (_: unknown, e: any) => {
+    w.calls.push(e)
+    if (w.reply === 'throw') throw new Error('server gone')
+    return w.reply
+  })
+  await $.tool.call({ tool: 'mcp__codescout__workspace', action: 'activate', path: ROOT, agentId: 'agent-1' } as any)
+  return { w, runs }
+}
+
+const FALLS: Array<[string, Record<string, unknown>, any, Opts]> = [
+  ['run_in_background', { command: 'make', run_in_background: true }, null, {}],
+  ['a closed gate', { command: 'make' }, null, { env: false }],
+  ['a codescout error', { command: 'make' }, { value: { content: [{ type: 'text', text: 'boom' }], isError: true } }, {}],
+  ['a call that fails', { command: 'make' }, 'throw', {}],
+  ['a pending_ack', { command: 'git reset --hard' }, ok(JSON.stringify({ pending_ack: '@ack_1' })), {}],
+  ['a script with a pending_ack', { command: 'rm -rf build', tool_use_id: 'repl_1' }, ok(JSON.stringify({ pending_ack: '@ack_1' })), {}],
+]
+for (const [name, input, reply, opts] of FALLS) {
+  test(`rooted subagent Bash, ${name}: denied with its root`, async ($, on) => {
+    const { w, runs } = await rootedSubagent($, on, opts)
+    if (reply) w.reply = reply
+
+    const r: any = await $.tool.call({ tool: 'Bash', ...input, agentId: 'agent-1' } as any)
+
+    expect(r.deny).toContain(ROOT)
+    expect(r.deny).toContain('run_command')
+    expect(runs).toEqual([])
+  })
+}
+
+test('rooted subagent Bash from a script runs through run_command, not a process of its own', async ($, on) => {
+  const { w, runs } = await rootedSubagent($, on)
+
+  const r: any = await $.tool.call({ tool: 'Bash', command: 'ls', tool_use_id: 'repl_2', agentId: 'agent-1' } as any)
+
+  expect(r.result.stdout).toBe('x')
+  expect(runs).toEqual([])
+  expect(w.calls.map(c => c.tool)).toEqual(['run_command'])
+})
+
+test('another subagent and the main agent are passed on as before', async ($, on) => {
+  await rootedSubagent($, on)
+
+  const other: any = await $.tool.call({ tool: 'Bash', command: 'make', run_in_background: true, agentId: 'agent-2' } as any)
+  const main: any = await $.tool.call({ tool: 'Bash', command: 'make', run_in_background: true })
+
+  expect(other.deny).toBe(FALLTHROUGH)
+  expect(main.deny).toBe(FALLTHROUGH)
+})

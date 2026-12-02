@@ -11,8 +11,8 @@
 //   cs-verified-relocate  codescout     move a verified advice from the result to hook context
 //
 // No `node:` import here: the cores run in a Node command hook and in a Claude Code mod.
-import { recordAgentRoot } from './agent-records.mjs';
-import { join, dirname, basename } from './io.mjs';
+import { readAgentRoot, recordAgentRoot } from './agent-records.mjs';
+import { join, dirname, basename, isAbsolute } from './io.mjs';
 import { breakerFile, refreshLivenessStamp, resolveProjectRoot, repoLayout } from './lib-core.mjs';
 import { relocateVerifiedAdvice } from './verified-relocate.mjs';
 
@@ -346,6 +346,31 @@ function movedThisSubagent(response) {
   return [response.summary, response.content].some((part) => !!part && movedThisSubagent(part));
 }
 
+// The `project_root` of a JSON answer; a buffered or compact answer carries none.
+function answeredRoot(response) {
+  if (typeof response === 'string') {
+    try {
+      return answeredRoot(JSON.parse(response));
+    } catch {
+      return null;
+    }
+  }
+  if (Array.isArray(response)) return response.map((block) => answeredRoot(block?.text)).find(Boolean) ?? null;
+  if (!response) return null;
+  if (typeof response.project_root === 'string') return response.project_root;
+  return response.content ? answeredRoot(response.content) : null;
+}
+
+// The directory a subagent's activate moved it to: the server's answer; else the request path,
+// resolved as the server does, against the root recorded before, or the session's.
+async function movedRoot(input, path, io) {
+  const answered = answeredRoot(input.tool_response);
+  if (answered) return answered;
+  if (isAbsolute(path)) return path;
+  const base = (await readAgentRoot(input, io)) || (await resolveProjectRoot(input.cwd, io));
+  return base ? join(base, path) : path;
+}
+
 /**
  * After a codescout workspace/activate_project call: write the session-scoped codescout-active marker
  * (statusline truth), delete the `.cs-worktree-pending` marker (unblocks write tools) and confirm.
@@ -365,7 +390,7 @@ export async function activateProjectContext(input, io) {
   // the write guards, and leave the session's statusline marker and the worktree's pending marker
   // as they are. Any other answer (another action, a refusal, `every caller`) goes on as below.
   if (input.agent_id && input.tool_input.action === 'activate' && movedThisSubagent(input.tool_response)) {
-    await recordAgentRoot(input, activatedPath, io);
+    await recordAgentRoot(input, await movedRoot(input, activatedPath, io), io);
     return null;
   }
 

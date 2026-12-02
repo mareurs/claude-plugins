@@ -10,7 +10,8 @@ import { activateProjectContext } from './post-tool.mjs';
 import { nodeIo } from '../io-node.mjs';
 
 const fsPort = {
-  write: async (p, t) => { mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, t); },
+  exists: async (p) => existsSync(p),
+  write: async (p, t) => { writeFileSync(p, t); },
   rename: async (a, b) => renameSync(a, b),
 };
 
@@ -24,12 +25,19 @@ async function sandbox(fn) {
 }
 
 test('a record is the value alone, with no temp file left', () => sandbox(async (t) => {
+  mkdirSync(join(t, 'codescout', 'agent_calls'), { recursive: true });
   assert.equal(await writeAgentRecord(fsPort, { xdgStateHome: t }, 'agent_calls', 'toolu_1', 's/a'), true);
   assert.deepEqual(readdirSync(join(t, 'codescout', 'agent_calls')), ['toolu_1']);
   assert.equal(readFileSync(join(t, 'codescout', 'agent_calls', 'toolu_1'), 'utf8'), 's/a');
 }));
 
+test('no record where the server made no directory', () => sandbox(async (t) => {
+  assert.equal(await writeAgentRecord(fsPort, { xdgStateHome: t }, 'agent_calls', 'toolu_1', 's/a'), false);
+  assert.equal(existsSync(join(t, 'codescout')), false);
+}));
+
 test('the state home is HOME/.local/state when XDG_STATE_HOME is relative', () => sandbox(async (t) => {
+  mkdirSync(join(t, '.local', 'state', 'codescout', 'agent_links'), { recursive: true });
   await writeAgentRecord(fsPort, { xdgStateHome: 'rel', home: t }, 'agent_links', 'ses_1', 'ses_0');
   assert.equal(readFileSync(join(t, '.local', 'state', 'codescout', 'agent_links', 'ses_1'), 'utf8'), 'ses_0');
 }));
@@ -135,4 +143,22 @@ test('only an activate the server says moved this subagent records a root', () =
     // The main-agent branch: the worktree's pending marker is removed.
     assert.match(said, /switched to/, JSON.stringify(answer));
   }
+}));
+
+test('a relative activate records the directory the server moved to', () => sandbox(async (t) => {
+  const { main, other, io, activate, write } = await world(t);
+  await activate(other, 'a1');
+  // The answer names the root.
+  const answer = [{ type: 'text', text: JSON.stringify({ project_root: main, moved: 'this subagent' }) }];
+  await activate('../main', 'a1', { response: answer });
+  assert.equal(await readAgentRoot(write('a1'), io), main);
+  // A buffered answer names none: the path resolves against the recorded root.
+  await activate('../other/', 'a1', { response: buffered('this subagent') });
+  assert.equal(await readAgentRoot(write('a1'), io), other);
+}));
+
+test('a first relative activate resolves against the session root', () => sandbox(async (t) => {
+  const { other, io, activate, write } = await world(t);
+  await activate('../other', 'a1', { response: buffered('this subagent') });
+  assert.equal(await readAgentRoot(write('a1'), io), other);
 }));

@@ -125,14 +125,16 @@ directive instead and pin every call with workspace="<that root>".`;
   msg += `PROJECT BOOTSTRAP: workspace(action="activate", path="${root}") is your FIRST
 codescout call. It prewarms LSP, registers dependencies, and returns project_hints
 (primary language, entry points, build commands). Exception: if your task names a different project root,
-follow that directive instead and pin every call with workspace="<that root>".`;
+follow that directive instead and pin every call with workspace="<that root>".
+Unless the activate response says \`moved: this subagent\`, activate the original root again before you finish.`;
 } else if (root) {
   const where = inLinkedWorktree ? `You are in a linked git worktree at ${root}. A path the parent saw in the main
 checkout may be absent here. ` : '';
   msg += `PROJECT BOOTSTRAP: workspace(action="activate", path="${root}") is your FIRST
 codescout call. It prewarms LSP, registers dependencies, and returns project_hints
 (primary language, entry points, build commands). It is safe: it moves only your own project, not your
-parent's. ${where}Exception: if your task names a different project root, activate that one instead.`;
+parent's. ${where}Exception: if your task names a different project root, follow that directive.
+Unless the activate response says \`moved: this subagent\`, activate the original root again before you finish.`;
 } else {
   msg += 'Call workspace(action="activate", path="<project root>") first.';
 }

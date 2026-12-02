@@ -10,7 +10,7 @@ import { agentHooks } from './core/agent-hooks.mjs'
 // @ts-expect-error TS7016: plain JavaScript
 import { postTool } from './core/post-tool.mjs'
 // @ts-expect-error TS7016: plain JavaScript
-import { writeAgentRecord } from './core/agent-records.mjs'
+import { readAgentRoot, writeAgentRecord } from './core/agent-records.mjs'
 // @ts-expect-error TS7016: plain JavaScript
 import { detectFacts } from './core/lib-core.mjs'
 // @ts-expect-error TS7016: plain JavaScript
@@ -44,6 +44,21 @@ const SANDBOX_RE = /\/claude-plugins\/redirect-probe-sandbox\//
 // through codescout, and a pending_ack (a folder outside the project root) is acknowledged at once. codescout
 // still refuses a protected path (~/.ssh): its error goes on to the guard. The model's own call is not touched.
 const isRepl = (e: { tool_use_id?: string }) => String(e.tool_use_id ?? '').startsWith('repl_')
+
+// The project a subagent activated for itself, else null (the main agent, and a subagent that activated none).
+async function subagentRoot($: any, e: any): Promise<string | null> {
+  if (!e.agentId) return null
+  try {
+    const input = await toHookInput($, e, 'PreToolUse')
+    return await readAgentRoot(input, await callIo($, input.session_id))
+  } catch {
+    return null
+  }
+}
+
+// Native Bash runs in the session's folder, not in that project, so such a subagent's call is never passed on.
+const rootedBashDeny = (root: string) =>
+  `[codescout-redirect] not run: native Bash would leave your project ${root}. Call run_command (\`cd ${root} && …\`; run_in_background=true for a long job) and answer its @ack_ if it asks.`
 
 // Whether codescout refused: an error reply, or a reply that is an `error` or a `pending_ack` field. The reply is the
 // first block (codescout may add a block after it); a word in a later block, or in a file's own text, is not a refusal.
@@ -723,10 +738,14 @@ export const register: Register = on => {
 
   // ---- Bash -> codescout run_command (every command; SAFE_BASH only picks `effect`) --------
   // A REPL script's call (tool_use_id repl_<uuid>) is run for the script, with its whole output (runForScript).
+  // A subagent with its own project gets a deny wherever another caller's call is passed on.
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
+    const root = await subagentRoot($, e)
+    const pass = async () => (root ? { deny: rootedBashDeny(root) } : next(e))
     try {
-      if (e.run_in_background || !(await gate($, e))) return next(e)
-      if (String((e as { tool_use_id?: string }).tool_use_id ?? '').startsWith('repl_')) {
+      if (e.run_in_background || !(await gate($, e))) return pass()
+      // runForScript runs in the session's folder: a rooted subagent's script goes through run_command.
+      if (!root && String((e as { tool_use_id?: string }).tool_use_id ?? '').startsWith('repl_')) {
         const own = await runForScript($, e)
         if (own) return own
       }
@@ -745,7 +764,7 @@ export const register: Register = on => {
       }
       // The field, not the text: stdout is the command's own output, and a file that mentions pending_ack is not an ack request.
       if (res.isError || !out || typeof out.exit_code !== 'number' || out.pending_ack) {
-        return next(e)
+        return pass()
       }
       const stdout = String(out.stdout ?? '')
       const stderr = String(out.stderr ?? '')
@@ -788,10 +807,11 @@ export const register: Register = on => {
         ],
       }
     } catch {
-      return next(e)
+      return pass()
     }
-  }).catch(($, e, next) => {
-    return next(e)
+  }).catch(async ($, e, next) => {
+    const root = await subagentRoot($, e)
+    return root ? { deny: rootedBashDeny(root) } : next(e)
   })
 
   // ---- tool.describe -> the native description points at the codescout tool -------
@@ -887,7 +907,11 @@ export const register: Register = on => {
     if (agentId && tool_use_id) {
       try {
         await writeAgentRecord(
-          { write: (p: string, t: string) => $.fs.write(p, t), rename: (a: string, b: string) => $.fs.rename(a, b) },
+          {
+            exists: (p: string) => $.fs.exists(p),
+            write: (p: string, t: string) => $.fs.write(p, t),
+            rename: (a: string, b: string) => $.fs.rename(a, b),
+          },
           {
             xdgStateHome: await $.env.get('XDG_STATE_HOME'),
             home: (await $.env.get('HOME')) ?? (await $.env.get('USERPROFILE')),
