@@ -83,11 +83,12 @@
 // load, so registration is individually guarded and reports to stderr rather than
 // rejecting setup.
 
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, mkdirSync, writeFileSync, renameSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import { homedir } from 'node:os';
-import { runHook, resolveRuntime, resolveDir, decisionOf, echoHint, codescoutBareTool } from '../lib/host.mjs';
+import { runHook, resolveRuntime, resolveDir, decisionOf, echoHint, codescoutBareTool, sessionFamily } from '../lib/host.mjs';
+import { writeAgentRecord } from '../../../codescout-companion/hooks/core/agent-records.mjs';
 
 // Re-exported so existing callers and the test suite keep one import site.
 export { runHook, resolveRuntime, resolveDir, codescoutBareTool };
@@ -275,7 +276,34 @@ function systemBlock(directory) {
 // The behaviour, with the host's registration calls stripped out. Everything the test
 // suite exercises lives here: it takes the project directory and returns plain callbacks
 // that each accept ONE v2 event object.
-export function buildBridge(dir, { echo = echoHint } = {}) {
+export function buildBridge(dir, { echo = echoHint, getSession = async () => ({}) } = {}) {
+  const family = sessionFamily(getSession);
+
+  // A subagent is a session of its own, and its calls name no parent: write the link the codescout
+  // server reads, so the child follows its parent's project. Rewritten on every call, because the
+  // server drops a link older than a day when it starts.
+  const linkParent = async (sessionId) => {
+    try {
+      const parentId = await family.parent(sessionId);
+      if (!parentId) return;
+      await writeAgentRecord(
+        {
+          write: async (p, t) => {
+            mkdirSync(dirname(p), { recursive: true });
+            writeFileSync(p, t);
+          },
+          rename: async (a, b) => renameSync(a, b),
+        },
+        { xdgStateHome: process.env.XDG_STATE_HOME, home: homedir() },
+        'agent_links',
+        sessionId,
+        String(parentId),
+      );
+    } catch {
+      // Fail open: the child then follows the server's default project.
+    }
+  };
+
   // Which of the three arms holds for this project. 'project' forces the guard; 'user'
   // only asks it, so an unrelated checkout is decided by detect.mjs(cwd) exactly as it is
   // on Claude Code. Kept as a flag rather than a Map entry so a sessionID that happens to
@@ -321,6 +349,7 @@ export function buildBridge(dir, { echo = echoHint } = {}) {
       // exists. Record it and let the call through untouched.
       if (codescoutBareTool(tool)) {
         armedSessions.add(sessionId || 'anon');
+        if (sessionId) await linkParent(sessionId);
         return;
       }
 
@@ -410,8 +439,8 @@ export function buildBridge(dir, { echo = echoHint } = {}) {
 // means the whole plugin fails to load, which is exactly how this bug reached us.
 export async function CodescoutCompanion(ctx) {
   const dir = resolveDir(ctx);
-  const b = buildBridge(dir);
   const c = ctx || {};
+  const b = buildBridge(dir, { getSession: (sessionID) => c.session.get({ sessionID }) });
 
   const reg = async (where, name, fn) => {
     try {

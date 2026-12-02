@@ -2043,3 +2043,58 @@ test('box tool: a record with no status does not leave an empty item in the note
   const o = boxOut(await $.tool.call(BOXCALL({ box: 'bugs', status: 'closed' })))
   expect(o.note).toBe('no entry has status "closed"; present: fixed')
 })
+
+// ---- the record that names a subagent's codescout call ------------------------------------
+
+function recordWorld(on: any, o: { fail?: boolean } = {}) {
+  // Registered before setup's own tool.call hook, so it sees what reaches the bottom of the chain.
+  const seen: any[] = []
+  on('tool.call', { tool: 'mcp__codescout__symbols' }, (_: unknown, e: any) => {
+    seen.push(e)
+    return { result: 'ran' }
+  })
+  setup(on, { vars: { HOME, XDG_STATE_HOME: '/state' } })
+  const writes: Array<[string, string]> = []
+  const renames: Array<[string, string]> = []
+  on('fs.write', (_: unknown, e: any) => {
+    if (o.fail) throw new Error('EACCES')
+    writes.push([e.path, e.text])
+    return { value: undefined }
+  })
+  on('fs.rename', (_: unknown, e: any) => {
+    renames.push([e.from, e.to])
+    return { value: undefined }
+  })
+  const records = () => writes.filter(([p]) => p.includes('/agent_calls/'))
+  return { records, renames, seen }
+}
+
+test('a subagent codescout call writes its record, by temp file and rename, and keeps its input', async ($, on) => {
+  const { records, renames, seen } = recordWorld(on)
+
+  await $.tool.call({ tool: 'mcp__codescout__symbols', path: 'a.rs', agentId: 'agent-1', tool_use_id: 'toolu_1' } as any)
+
+  expect(records().length).toBe(1)
+  const [tmp, body] = records()[0]!
+  expect(body).toBe('sess-1/agent-1')
+  expect(/\/state\/codescout\/agent_calls\/\.toolu_1\.[a-z0-9]+\.tmp$/.test(tmp)).toBe(true)
+  expect(renames).toEqual([[tmp, '/state/codescout/agent_calls/toolu_1']])
+  expect(seen[0].path).toBe('a.rs')
+  expect(Object.keys(seen[0]).filter(k => k.includes('agentId') && k !== 'agentId')).toEqual([])
+})
+
+test('no record for the main agent, nor for a tool of another server', async ($, on) => {
+  const { records } = recordWorld(on)
+  await $.tool.call({ tool: 'mcp__codescout__symbols', path: 'a.rs', tool_use_id: 'toolu_2' } as any)
+  await $.tool.call({ tool: 'mcp__other__symbols', path: 'a.rs', agentId: 'agent-1', tool_use_id: 'toolu_3' } as any)
+
+  expect(records()).toEqual([])
+})
+
+test('a record that cannot be written does not stop the call', async ($, on) => {
+  const { seen } = recordWorld(on, { fail: true })
+
+  await $.tool.call({ tool: 'mcp__codescout__symbols', path: 'a.rs', agentId: 'agent-1', tool_use_id: 'toolu_4' } as any)
+
+  expect(seen.length).toBe(1)
+})

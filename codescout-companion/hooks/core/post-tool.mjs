@@ -11,6 +11,7 @@
 //   cs-verified-relocate  codescout     move a verified advice from the result to hook context
 //
 // No `node:` import here: the cores run in a Node command hook and in a Claude Code mod.
+import { recordAgentRoot } from './agent-records.mjs';
 import { join, dirname, basename } from './io.mjs';
 import { breakerFile, refreshLivenessStamp, resolveProjectRoot, repoLayout } from './lib-core.mjs';
 import { relocateVerifiedAdvice } from './verified-relocate.mjs';
@@ -341,6 +342,13 @@ export async function activateProjectContext(input, io) {
   const raw = input.tool_input && input.tool_input.path;
   const activatedPath = (typeof raw === 'string' ? raw : '').replace(/\/+$/, '');
   if (!activatedPath) return null;
+
+  // A subagent's activate moves only that subagent: remember its project for the write guards,
+  // and leave the session's statusline marker and the worktree's pending marker as they are.
+  if (input.agent_id) {
+    await recordAgentRoot(input, activatedPath, io);
+    return null;
+  }
 
   // Session-scoped codescout-active marker (statusline reads the declared workspace).
   const sessionId = input.session_id || '';

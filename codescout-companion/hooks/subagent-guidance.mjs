@@ -70,11 +70,12 @@ const memoryLine =
 // A linked worktree has git-common-dir != git-dir (the same test the
 // worktree-write-guard uses). Compare RESOLVED paths: from a subdirectory of the
 // main checkout git prints --git-dir absolute but --git-common-dir relative
-// ("../../.git"), so a string compare would call that a worktree. Its subagents
-// must PIN, not activate: activation is shared by every session of the codescout
-// server, so subagents that each activate their own worktree race each other, and
-// a pinned call needs no activation at all — worktree-write-guard accepts a write
-// pinned to its own worktree.
+// ("../../.git"), so a string compare would call that a worktree.
+//
+// In Claude Code the mod names the agent of each codescout call, so a subagent's
+// activate moves only that subagent. Codex gets no such identity here: its worktree
+// subagents PIN instead, and worktree-write-guard accepts a write pinned to its own
+// worktree.
 const gitPath = (arg) => {
   const p = cwd ? git(cwd, ['rev-parse', arg]) : null;
   if (!p) return null;
@@ -88,9 +89,10 @@ const gitCommon = gitPath('--git-common-dir');
 const gitDir = gitPath('--git-dir');
 const inLinkedWorktree = gitCommon !== null && gitDir !== null && gitCommon !== gitDir;
 
-// Pin argument for the system-prompt pointer: a worktree subagent never activates, so
+const pinned = inLinkedWorktree && isCodexHost();
+// Pin argument for the system-prompt pointer: a pinning subagent never activates, so
 // every call it makes carries workspace=.
-const pin = root && inLinkedWorktree ? `, workspace="${root}"` : '';
+const pin = root && pinned ? `, workspace="${root}"` : '';
 
 let msg = `codescout is available in this project: an MCP server for code intelligence. Use it for source code and markdown instead of native Read, Grep, Glob or Bash. Native calls on source are blocked, and your profile may deny native Write, Edit and Bash as well.
 
@@ -105,7 +107,7 @@ STEP 2 — enter the project. `;
 // a foreign-targeted subagent (explore-inject prepended its own root directive
 // to the prompt) must be able to override this. Do NOT "simplify" to an
 // unconditional activate — that reintroduces the conflict.
-if (root && inLinkedWorktree) {
+if (root && pinned) {
   msg += `PROJECT BOOTSTRAP: you are in a linked git worktree at ${root}. Do NOT call
 workspace(action="activate") — activation is shared by every session of the codescout
 server, so parallel subagents that each activate their own worktree overwrite one
@@ -115,11 +117,18 @@ and is not blocked by the worktree write guard. Pass paths relative to ${root}, 
 that they exist in this worktree's commit: a path the parent saw in the main checkout may
 be absent here. Exception: if your task names a different project root, follow that
 directive instead and pin every call with workspace="<that root>".`;
-} else if (root) {
+} else if (root && isCodexHost()) {
   msg += `PROJECT BOOTSTRAP: workspace(action="activate", path="${root}") is your FIRST
 codescout call. It prewarms LSP, registers dependencies, and returns project_hints
 (primary language, entry points, build commands). Exception: if your task names a different project root,
 follow that directive instead and pin every call with workspace="<that root>".`;
+} else if (root) {
+  const where = inLinkedWorktree ? `You are in a linked git worktree at ${root}. A path the parent saw in the main
+checkout may be absent here. ` : '';
+  msg += `PROJECT BOOTSTRAP: workspace(action="activate", path="${root}") is your FIRST
+codescout call. It prewarms LSP, registers dependencies, and returns project_hints
+(primary language, entry points, build commands). It is safe: it moves only your own project, not your
+parent's. ${where}Exception: if your task names a different project root, activate that one instead.`;
 } else {
   msg += 'Call workspace(action="activate", path="<project root>") first.';
 }

@@ -10,6 +10,8 @@ import { agentHooks } from './core/agent-hooks.mjs'
 // @ts-expect-error TS7016: plain JavaScript
 import { postTool } from './core/post-tool.mjs'
 // @ts-expect-error TS7016: plain JavaScript
+import { writeAgentRecord } from './core/agent-records.mjs'
+// @ts-expect-error TS7016: plain JavaScript
 import { detectFacts } from './core/lib-core.mjs'
 // @ts-expect-error TS7016: plain JavaScript
 import { modIo, cmdUnsafe, clearTmpState } from './io-mod.mjs'
@@ -348,8 +350,8 @@ async function toHookInput($: any, e: Record<string, unknown>, event: string): P
     cwd: String(await $.session.cwd()),
     // The envelope and SessionInfo carry no permission mode. An unknown mode counts as auto, the safe
     // side: in auto mode any rewrite of a codescout call voids the server's review and the call is
-    // refused with every retry, so principalStampInput stamps nothing. The stamp is dormant in the
-    // mod; the cost is about two guide re-deliveries of codescout per dispatch.
+    // refused with every retry, so principalStampInput stamps nothing here. The mod names the agent
+    // by a record beside the call (writeAgentRecord, below).
     permission_mode: 'auto',
   }
   if (typeof e.agentId === 'string' && e.agentId) input.agent_id = e.agentId
@@ -868,4 +870,29 @@ export const register: Register = on => {
       return afterTool(input, io, factsOf($, input.cwd, io), r)
     },
   ).catch(($, e, next) => next(e))
+
+  // ---- A subagent's codescout call: tell the server which agent makes it ---------
+  // The record is keyed by the tool use id the server receives, and the input is not touched. Registered
+  // last, so it sits beneath the guards and a call they refuse leaves no record. A failed write passes the
+  // call on: the server then serves it as the main agent's.
+  on('tool.call', { tool: /^mcp__codescout__/ }, async ($, e, next) => {
+    const { agentId, tool_use_id } = e as { agentId?: string; tool_use_id?: string }
+    if (agentId && tool_use_id) {
+      try {
+        await writeAgentRecord(
+          { write: (p: string, t: string) => $.fs.write(p, t), rename: (a: string, b: string) => $.fs.rename(a, b) },
+          {
+            xdgStateHome: await $.env.get('XDG_STATE_HOME'),
+            home: (await $.env.get('HOME')) ?? (await $.env.get('USERPROFILE')),
+          },
+          'agent_calls',
+          tool_use_id,
+          `${await $.session.id()}/${agentId}`,
+        )
+      } catch {
+        // no record
+      }
+    }
+    return next(e)
+  }).catch(($, e, next) => next(e))
 }

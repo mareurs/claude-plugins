@@ -1,0 +1,57 @@
+// What the companion keeps about the agent behind a call. No `node:` import: the Claude Code mod
+// loads this file.
+//
+//   - writeAgentRecord: the files the codescout server reads to learn which agent calls
+//     (codescout src/tools/agent_records.rs): `agent_calls/<tool_use_id>` holds
+//     `<session_id>/<agent_id>`, `agent_links/<session_id>` holds the parent session id.
+//   - recordAgentRoot / readAgentRoot: the project a subagent activated for itself, for the write
+//     guards that resolve a relative path.
+import { join, isAbsolute } from './io.mjs';
+
+// The server's limits: a safe file name, and one line of at most 512 bytes.
+const KEY = /^[A-Za-z0-9_-]{1,128}$/;
+const MAX_RECORD_BYTES = 512;
+
+/**
+ * Write `<state home>/codescout/<sub>/<key>`: a temp file (its dots keep it out of the key
+ * pattern), then a rename, so the server never reads half a record.
+ * @param {{write(p: string, t: string): Promise<unknown>, rename(a: string, b: string): Promise<unknown>}} fs
+ *   `write` creates the parent directories
+ * @param {{xdgStateHome?: string, home?: string}} env
+ * @returns {Promise<boolean>} false when nothing was written because a value is not usable
+ */
+export async function writeAgentRecord(fs, env, sub, key, value) {
+  if (!KEY.test(key) || !value || /[\r\n]/.test(value)) return false;
+  if (new TextEncoder().encode(value).length > MAX_RECORD_BYTES) return false;
+  // XDG: a relative XDG_STATE_HOME counts as unset (stateHome in lib.mjs).
+  const xdg = env.xdgStateHome;
+  const base = xdg && isAbsolute(xdg) ? xdg : env.home ? join(env.home, '.local', 'state') : '';
+  if (!isAbsolute(base)) return false;
+  const dir = join(base, 'codescout', sub);
+  const tmp = join(dir, `.${key}.${Math.random().toString(36).slice(2, 10)}.tmp`);
+  await fs.write(tmp, value);
+  await fs.rename(tmp, join(dir, key));
+  return true;
+}
+
+const safe = (s) => String(s).replace(/[^A-Za-z0-9_-]/g, '_');
+
+// Under io.tmp: held in memory in the mod, a temp file under Node.
+function rootFile(input, io) {
+  if (!input.agent_id || !input.session_id) return null;
+  return join(io.tmp, 'cs-agent-roots', safe(input.session_id), safe(input.agent_id));
+}
+
+/** Keep the directory a subagent activated. Any other activation target forgets the last one. */
+export async function recordAgentRoot(input, path, io) {
+  const file = rootFile(input, io);
+  if (!file) return;
+  if (isAbsolute(path) && (await io.stat(path))?.kind === 'dir') await io.write(file, path);
+  else if (await io.exists(file)) await io.remove(file);
+}
+
+/** The directory this call's subagent activated, or null (the parent, or no activation). */
+export async function readAgentRoot(input, io) {
+  const file = rootFile(input, io);
+  return (file && (await io.read(file))) || null;
+}

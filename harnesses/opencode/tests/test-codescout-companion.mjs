@@ -705,4 +705,24 @@ await ok("runHook: a timeout kills a hook that ignores SIGTERM", async () => {
   }
 });
 
+await ok('a codescout call in a child session writes the parent link; a top-level one writes none', async () => {
+  const parents = { [SID('child')]: SID('root') };
+  const b = buildBridge(SANDBOX, { getSession: async (id) => ({ data: { id, parentID: parents[id] } }) });
+  const links = join(SANDBOX, 'state', 'codescout', 'agent_links');
+  await b.onToolBefore({ tool: 'codescout_symbols', sessionID: SID('root') });
+  assert.equal(existsSync(join(links, SID('root'))), false);
+  await b.onToolBefore({ tool: 'webfetch', sessionID: SID('child'), input: {} });
+  assert.equal(existsSync(join(links, SID('child'))), false, 'only a codescout call writes the link');
+  await b.onToolBefore({ tool: 'codescout_symbols', sessionID: SID('child') });
+  assert.equal(readFileSync(join(links, SID('child')), 'utf8'), SID('root'));
+  rmSync(join(links, SID('child')));
+  await b.onToolBefore({ tool: 'codescout_grep', sessionID: SID('child') });
+  assert.equal(readFileSync(join(links, SID('child')), 'utf8'), SID('root'), 'rewritten on every call');
+});
+
+await ok('a session lookup that fails does not stop the call', async () => {
+  const b = buildBridge(SANDBOX, { getSession: async () => { throw new Error('down'); } });
+  await b.onToolBefore({ tool: 'codescout_symbols', sessionID: SID('lost') });
+});
+
 console.log(`\nResults: ${pass} passed, ${process.exitCode ? 'FAILURES above' : '0 failed'}`);

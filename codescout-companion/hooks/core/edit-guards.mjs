@@ -20,6 +20,7 @@ import {
   resolveProjectRoot,
   skillHintText,
 } from './lib-core.mjs';
+import { readAgentRoot } from './agent-records.mjs';
 
 // ---------------------------------------------------------------------------------------------
 // worktree-write-guard — block codescout write tools in a worktree without workspace() called.
@@ -46,6 +47,10 @@ export async function worktreeWriteDenyReason(input, io) {
 
   const cwd = input.cwd || '';
   if (!cwd) return null;
+
+  // A subagent that activated its own project, and pins no other, writes there and not where
+  // the session's cwd says.
+  if (input.tool_input?.workspace === undefined && (await readAgentRoot(input, io))) return null;
 
   // Inside a git work tree, in a linked worktree (git-common-dir != git-dir): read from `.git`
   // in place, no process.
@@ -241,7 +246,15 @@ export async function dirtyCheckContext(input, io) {
   // session's cwd, not `projectRoot` -- so a session working from a subdirectory (e.g. this
   // plugin's own `.buddy`) printed a path with a spurious cwd-offset prefix and hashed a different
   // marker key per spelling of the same file (bare path vs. after a rename).
-  const absTargetPath = isAbsolute(targetPath) ? targetPath : join(projectRoot, targetPath);
+  // For a subagent that activated its own project, the server resolves a relative path there
+  // (an explicit `workspace=` wins). The marker stays under the session's own project.
+  let base = projectRoot;
+  if (!isAbsolute(targetPath)) {
+    const root = await readAgentRoot(input, io);
+    const pin = input.tool_input?.workspace;
+    if (root) base = typeof pin === 'string' && isAbsolute(pin) ? pin : root;
+  }
+  const absTargetPath = isAbsolute(targetPath) ? targetPath : join(base, targetPath);
 
   // One marker per (session, path). Read BEFORE writing, or the first edit of a
   // contested file would mark it and then find itself already marked.
@@ -271,14 +284,15 @@ export async function dirtyCheckContext(input, io) {
   // noise that kills the signal.
   let status = null;
   try {
-    const res = await io.run(['git', 'status', '--porcelain', '--', targetPath], { cwd: projectRoot });
+    const res = await io.run(['git', 'status', '--porcelain', '--', targetPath], { cwd: base });
     if (res && res.exitCode === 0) status = res.stdout.trim();
   } catch {
     status = null;
   }
   if (status === null || status === '') return null;
 
-  const rel = relative(projectRoot, absTargetPath) || targetPath;
+  // A file in another project is named in full: a relative name would read as the session's own.
+  const rel = base === projectRoot ? relative(projectRoot, absTargetPath) || targetPath : absTargetPath;
 
   // Claim only what the check can observe, and note that those are two different
   // scopes. `git status` proves the content is uncommitted. The MARKER set proves
