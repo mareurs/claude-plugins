@@ -137,7 +137,7 @@ STEP 4 — read what the project already wrote, on demand:`;
 
 if (d.HAS_CS_SYSTEM_PROMPT === 'true') {
   msg += `
-• Entry points, navigation strategy and project rules: read_file(path=".codescout/system-prompt.md"${pin}) — a heading map first, then heading="## Section".`;
+• Rules of this project: read_file(path=".codescout/system-prompt.md"${pin}).`;
 }
 msg += `
 • Tracking work (bugs, decisions, notes): run \`codescout box\` for the boxes of this project and \`codescout box find "<words>"\` before you file.`;
