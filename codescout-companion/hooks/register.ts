@@ -58,11 +58,18 @@ function refused(res: { content: Array<{ type: string; text?: string }>; isError
   }
 }
 
+// Every call the mod makes to codescout for a tool call `e`. `$.mcp.call` skips the mod's own hooks, so no
+// record names its agent: a subagent's call carries the argument key the server reads and strips
+// (codescout src/tools/session_key.rs PRINCIPAL_ARG_KEY), and runs in that subagent's project.
+async function callCs($: any, e: { agentId?: string }, tool: string, args: Record<string, unknown>) {
+  return $.mcp.call(SERVER, tool, e.agentId ? { ...args, 'dev.codescout.mcp/agentId': `${await $.session.id()}/${e.agentId}` } : args)
+}
+
 // The codescout call; for a script, the pending_ack it answers with is acknowledged: the call again, with the ack as path.
-async function callAcked($: any, tool: string, args: Record<string, unknown>, ack: boolean) {
-  const res = await $.mcp.call(SERVER, tool, args)
+async function callAcked($: any, e: any, tool: string, args: Record<string, unknown>, ack: boolean) {
+  const res = await callCs($, e, tool, args)
   const id = ack ? (blocksOf(res)[0] ?? '').match(/"pending_ack"\s*:\s*"(@ack_[0-9a-f]+)"/)?.[1] : undefined
-  return id ? await $.mcp.call(SERVER, tool, { path: id }) : res
+  return id ? await callCs($, e, tool, { path: id }) : res
 }
 
 // The file's own bytes, for a script: the whole text, or the lines of offset and limit.
@@ -89,9 +96,9 @@ async function readRaw($: any, e: { file_path: string; offset?: number; limit?: 
 // and wc for the total. A reply that is buffered (too long to return inline), a pending_ack or an error is read
 // again with readRaw: a script needs every byte. A non-zero exit is a missing or unreadable file.
 const sq = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`
-async function shellOut($: any, command: string): Promise<{ exit_code: number; stdout: string } | null> {
+async function shellOut($: any, e: any, command: string): Promise<{ exit_code: number; stdout: string } | null> {
   try {
-    const res = await $.mcp.call(SERVER, 'run_command', { command, effect: 'read' })
+    const res = await callCs($, e, 'run_command', { command, effect: 'read' })
     const out = JSON.parse(blocksOf(res)[0] ?? '')
     if (res.isError || typeof out.exit_code !== 'number' || out.output_id || out.pending_ack) return null
     return { exit_code: out.exit_code, stdout: String(out.stdout ?? '') }
@@ -131,11 +138,11 @@ async function runForScript($: any, e: { command: string; timeout?: number }) {
 // The whole text of a buffered run_command reply, read from the buffer in pages. A page is "N lines", a blank line, the
 // lines, then (when more follow) "[K of N lines shown]" and "Next: read_file(..., start_line=X ...)". Null (so the caller
 // keeps the cut note) when a read fails, a page cuts inside a line, or the output needs more than `maxPages` pages.
-async function pageBuffer($: any, id: string, maxPages = 60): Promise<string | null> {
+async function pageBuffer($: any, e: any, id: string, maxPages = 60): Promise<string | null> {
   const parts: string[] = []
   let start = 1
   for (let n = 0; n < maxPages; n++) {
-    const res = await $.mcp.call(SERVER, 'read_file', { path: id, start_line: start, end_line: start + 1999 })
+    const res = await callCs($, e, 'read_file', { path: id, start_line: start, end_line: start + 1999 })
     if (res.isError) return null
     const page = blocksOf(res)[0] ?? ''
     const head = page.match(/^(\d+) lines\n\n/)
@@ -158,12 +165,12 @@ async function readViaShell($: any, e: { file_path: string; offset?: number; lim
   const start = Math.max(1, e.offset ?? 1)
   const end = e.limit === undefined ? '$' : String(start + e.limit - 1)
   const path = sq(e.file_path)
-  const got = await shellOut($, ranged ? `sed -n '${start},${end}p' -- ${path}` : `cat -- ${path}`)
+  const got = await shellOut($, e, ranged ? `sed -n '${start},${end}p' -- ${path}` : `cat -- ${path}`)
   if (!got) return readRaw($, e)
   if (got.exit_code !== 0) return { deny: `File does not exist or cannot be read: ${e.file_path}` }
   const lines = (got.stdout.endsWith('\n') ? got.stdout.slice(0, -1) : got.stdout).split('\n')
   const numLines = got.stdout === '' ? 0 : lines.length
-  const total = ranged ? Number((await shellOut($, `wc -l < ${path}`))?.stdout.trim()) : numLines
+  const total = ranged ? Number((await shellOut($, e, `wc -l < ${path}`))?.stdout.trim()) : numLines
   return {
     result: {
       type: 'text',
@@ -510,7 +517,7 @@ export const register: Register = on => {
       if (e.offset !== undefined) args.offset = e.offset
       if (e.limit !== undefined) args.limit = e.limit
 
-      const res = await $.mcp.call(SERVER, 'read_file', args)
+      const res = await callCs($, e, 'read_file', args)
       if (res.isError) {
         return next(e)
       }
@@ -559,7 +566,7 @@ export const register: Register = on => {
       if (a.head_limit) args.limit = a.head_limit
       if (a.output_mode === 'files_with_matches' || a.output_mode === 'count') args.mode = 'files'
 
-      const res = await $.mcp.call(SERVER, 'grep', args)
+      const res = await callCs($, e, 'grep', args)
       if (res.isError) {
         return next(e)
       }
@@ -596,7 +603,7 @@ export const register: Register = on => {
       const args: Record<string, unknown> = { glob: a.pattern }
       if (a.path) args.path = a.path
 
-      const res = await $.mcp.call(SERVER, 'tree', args)
+      const res = await callCs($, e, 'tree', args)
       if (res.isError) {
         return next(e)
       }
@@ -637,7 +644,7 @@ export const register: Register = on => {
         args.overwrite = true
         args.force = true
       }
-      const res = await callAcked($, 'create_file', args, isRepl(e))
+      const res = await callAcked($, e, 'create_file', args, isRepl(e))
       const text = textOf(res)
       if (refused(res)) {
         // A script gets codescout's own reason (a protected path, a failed write); the model's call goes to the guard.
@@ -677,7 +684,7 @@ export const register: Register = on => {
         new_string: e.new_string,
         replace_all: !!e.replace_all,
       }
-      const res = await callAcked($, 'edit_file', args, isRepl(e))
+      const res = await callAcked($, e, 'edit_file', args, isRepl(e))
       const text = textOf(res)
       if (refused(res)) {
         // A script gets codescout's own reason (an ambiguous or missing match); the model's call goes to the guard.
@@ -728,7 +735,7 @@ export const register: Register = on => {
         timeout_secs: Math.ceil((e.timeout ?? 120000) / 1000),
         effect: SAFE_BASH.test(e.command.trim()) ? 'read' : 'write',
       }
-      const res = await $.mcp.call(SERVER, 'run_command', args)
+      const res = await callCs($, e, 'run_command', args)
       const text = textOf(res)
       let out: Record<string, any> | null
       try {
@@ -749,7 +756,7 @@ export const register: Register = on => {
       // second, so the script cannot go on with a cut text as if it were complete. The model's own call keeps the reply.
       // A buffered reply is read to the end, page by page, so a script gets the whole output as native Bash gives it.
       if (nested && out.output_id) {
-        const whole = await pageBuffer($, out.output_id)
+        const whole = await pageBuffer($, e, out.output_id)
         if (whole !== null) {
           return out.exit_code === 0
             ? { result: { stdout: whole, stderr, interrupted: false } }

@@ -17,9 +17,10 @@
 // enter the project, pick a tool by intent). Long, project-specific text is named by
 // path, and the subagent reads it on demand. Output size must not depend on any file
 // the user edits. tests/test-subagent-guidance.sh pins this.
-import { realpathSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { readInput, detectFor, git, emit, resolveCodescoutBinary, hasBugsBox, isCodexHost } from './lib.mjs';
+import { existsSync, realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { readInput, detectFor, git, emit, resolveCodescoutBinary, hasBugsBox, isCodexHost, stateHome } from './lib.mjs';
 import { scratchOpenCount, scratchSubagentLine } from './scratch-pointer.mjs';
 
 const input = readInput();
@@ -73,9 +74,10 @@ const memoryLine =
 // ("../../.git"), so a string compare would call that a worktree.
 //
 // In Claude Code the mod names the agent of each codescout call, so a subagent's
-// activate moves only that subagent. Codex gets no such identity here: its worktree
-// subagents PIN instead, and worktree-write-guard accepts a write pinned to its own
-// worktree.
+// activate moves only that subagent, when the server reads those names: such a server
+// creates <state home>/codescout/agent_calls/ at start. Without it, and in Codex,
+// worktree subagents PIN instead, and worktree-write-guard accepts a write pinned to
+// its own worktree.
 const gitPath = (arg) => {
   const p = cwd ? git(cwd, ['rev-parse', arg]) : null;
   if (!p) return null;
@@ -89,7 +91,9 @@ const gitCommon = gitPath('--git-common-dir');
 const gitDir = gitPath('--git-dir');
 const inLinkedWorktree = gitCommon !== null && gitDir !== null && gitCommon !== gitDir;
 
-const pinned = inLinkedWorktree && isCodexHost();
+const home = process.env.HOME || process.env.USERPROFILE || homedir();
+const isolated = !isCodexHost() && existsSync(join(stateHome(home), 'codescout', 'agent_calls'));
+const pinned = inLinkedWorktree && !isolated;
 // Pin argument for the system-prompt pointer: a pinning subagent never activates, so
 // every call it makes carries workspace=.
 const pin = root && pinned ? `, workspace="${root}"` : '';
@@ -117,7 +121,7 @@ and is not blocked by the worktree write guard. Pass paths relative to ${root}, 
 that they exist in this worktree's commit: a path the parent saw in the main checkout may
 be absent here. Exception: if your task names a different project root, follow that
 directive instead and pin every call with workspace="<that root>".`;
-} else if (root && isCodexHost()) {
+} else if (root && !isolated) {
   msg += `PROJECT BOOTSTRAP: workspace(action="activate", path="${root}") is your FIRST
 codescout call. It prewarms LSP, registers dependencies, and returns project_hints
 (primary language, entry points, build commands). Exception: if your task names a different project root,

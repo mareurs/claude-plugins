@@ -43,6 +43,10 @@ test('an unsafe key or value, or no state home, writes nothing', () => sandbox(a
   assert.equal(existsSync(join(t, 'codescout')), false);
 }));
 
+// The server's two spellings (codescout src/tools/config/mod.rs).
+const MOVED = [{ type: 'text', text: '{\n  "status": "ok",\n  "moved": "this subagent"\n}' }];
+const COMPACT = [{ type: 'text', text: 'activated · other (rw) · 3 memories · index: ok · moved: this subagent · 2 workspace projects' }];
+
 // A session in a pending linked worktree, a second repository with a dirty file, and a private io.tmp.
 async function world(t) {
   const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, '-c', 'user.email=t@t', '-c', 'user.name=t', ...args]);
@@ -64,8 +68,8 @@ async function world(t) {
   const tmp = join(t, 'tmp');
   mkdirSync(tmp);
   const io = { ...nodeIo(), tmp };
-  const activate = (path, agent_id) => activateProjectContext(
-    { tool_name: 'mcp__codescout__workspace', tool_input: { action: 'activate', path }, session_id: 's1', cwd: wt, agent_id }, io);
+  const activate = (path, agent_id, { action = 'activate', response = MOVED } = {}) => activateProjectContext(
+    { tool_name: 'mcp__codescout__workspace', tool_input: { action, path }, tool_response: response, session_id: 's1', cwd: wt, agent_id }, io);
   const write = (agent_id, extra = {}) => (
     { tool_name: 'mcp__codescout__edit_file', tool_input: { path: 'a.txt', ...extra }, session_id: 's1', cwd: wt, agent_id });
   return { main, wt, other, io, activate, write };
@@ -98,4 +102,28 @@ test('the dirty warning names the file in the project the subagent activated', (
   assert.ok(text.includes(`\`${join(other, 'a.txt')}\` has uncommitted changes`), text);
   // The parent's relative path is still read in its own project, which is clean.
   assert.equal(await dirtyCheckContext(write(undefined), io), null);
+}));
+
+test('the compact answer records the root too', () => sandbox(async (t) => {
+  const { other, io, activate, write } = await world(t);
+  await activate(other, 'a1', { response: COMPACT });
+  assert.equal(await readAgentRoot(write('a1'), io), other);
+}));
+
+test('only an activate the server says moved this subagent records a root', () => sandbox(async (t) => {
+  const answers = [
+    { action: 'register_library' },
+    { response: [{ type: 'text', text: '{"ok":false,"error":"refused"}' }] },
+    { response: [{ type: 'text', text: '{"status":"ok","moved":"every caller"}' }] },
+    { response: [{ type: 'text', text: 'activated · other (rw) · 3 memories · index: ok · moved: every caller' }] },
+    { response: [{ type: 'text', text: '{"status":"ok"}' }] },
+  ];
+  const { wt, io, activate, write } = await world(t);
+  for (const answer of answers) {
+    writeFileSync(join(wt, '.cs-worktree-pending'), '');
+    const said = await activate(wt, 'a1', answer);
+    assert.equal(await readAgentRoot(write('a1'), io), null, JSON.stringify(answer));
+    // The main-agent branch: the worktree's pending marker is removed.
+    assert.match(said, /switched to/, JSON.stringify(answer));
+  }
 }));

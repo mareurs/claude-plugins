@@ -328,6 +328,22 @@ Skip it and search_by_description returns a not-yet-indexed hint instead of resu
 // cs-activate-project
 // ---------------------------------------------------------------------------
 
+// Whether the server says the call moved the calling subagent alone: `"moved": "this subagent"` in a
+// JSON answer, `moved: this subagent` on the summary line of a compact one (codescout
+// src/tools/config/mod.rs). The response is a text, content blocks, or an object holding either.
+function movedThisSubagent(response) {
+  if (typeof response === 'string') {
+    try {
+      return movedThisSubagent(JSON.parse(response));
+    } catch {
+      return /^activated · .*· moved: this subagent( ·|$)/m.test(response);
+    }
+  }
+  if (Array.isArray(response)) return response.some((block) => movedThisSubagent(block?.text));
+  if (!response) return false;
+  return response.moved === 'this subagent' || (!!response.content && movedThisSubagent(response.content));
+}
+
 /**
  * After a codescout workspace/activate_project call: write the session-scoped codescout-active marker
  * (statusline truth), delete the `.cs-worktree-pending` marker (unblocks write tools) and confirm.
@@ -343,9 +359,10 @@ export async function activateProjectContext(input, io) {
   const activatedPath = (typeof raw === 'string' ? raw : '').replace(/\/+$/, '');
   if (!activatedPath) return null;
 
-  // A subagent's activate moves only that subagent: remember its project for the write guards,
-  // and leave the session's statusline marker and the worktree's pending marker as they are.
-  if (input.agent_id) {
+  // A subagent's activate that the server says moved only that subagent: remember its project for
+  // the write guards, and leave the session's statusline marker and the worktree's pending marker
+  // as they are. Any other answer (another action, a refusal, `every caller`) goes on as below.
+  if (input.agent_id && input.tool_input.action === 'activate' && movedThisSubagent(input.tool_response)) {
     await recordAgentRoot(input, activatedPath, io);
     return null;
   }

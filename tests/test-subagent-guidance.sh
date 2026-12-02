@@ -27,6 +27,10 @@ write_routing_config "$T/proj" '{"server_name":"codescout"}'
 # Gate CLOSED for $T/bare (git repo, no routing config).
 make_git_repo "$T/bare"
 
+# A server that reads the companion's agent records creates this folder at start.
+RECORDS="$T/state/codescout/agent_calls"
+mkdir -p "$RECORDS"
+
 # $PATH minus every directory that holds a `codescout`: the fixture must not see a host binary.
 clean_path() {
   local d out="" IFS=:
@@ -41,7 +45,7 @@ clean_path() {
 run_hook() {
   local _rc
   printf '{"cwd":"%s","agent_type":"%s","agent_id":"a1","session_id":"s1"}' "$1" "$2" \
-    | PATH="${HOOK_PATH:-$(clean_path)}" HOME="$T" CLAUDE_CONFIG_DIR="$T/empty" "$GUIDANCE_HOST" "$HOOK" 2>/dev/null
+    | PATH="${HOOK_PATH:-$(clean_path)}" HOME="$T" XDG_STATE_HOME="$T/state" CLAUDE_CONFIG_DIR="$T/empty" "$GUIDANCE_HOST" "$HOOK" 2>/dev/null
   _rc=$?
   return $_rc
 }
@@ -293,6 +297,24 @@ else fail "worktree subdir: names the toplevel" "$OUT"; fi
 if assert_context_contains "$OUT" "path=\"$T/wt/sub/dir\""; then
   fail "worktree subdir: must NOT name the raw cwd" "$OUT"
 else pass "worktree subdir: does not name the raw cwd"; fi
+
+# --- A server that makes no records folder would move every caller on activate: pin.
+rmdir "$RECORDS"
+OUT=$(run_hook "$T/wt" "general-purpose")
+if assert_context_contains "$OUT" "workspace=\"$WT_ROOT\""; then
+  pass "old server worktree: pins the worktree root"
+else fail "old server worktree: pins the worktree root" "$OUT"; fi
+if assert_context_contains "$OUT" "workspace(action=\"activate\", path="; then
+  fail "old server worktree: must NOT tell the subagent to activate" "$OUT"
+else pass "old server worktree: does not tell the subagent to activate"; fi
+OUT=$(run_hook "$T/proj" "general-purpose")
+if assert_context_contains "$OUT" "pin every call with workspace="; then
+  pass "old server: the foreign-root exception pins"
+else fail "old server: the foreign-root exception pins" "$OUT"; fi
+if assert_context_contains "$OUT" "moves only your own project"; then
+  fail "old server: must NOT say activate is safe" "$OUT"
+else pass "old server: does not say activate is safe"; fi
+mkdir -p "$RECORDS"
 
 # --- Codex names no agent to the server: its worktree subagent pins, and never activates.
 # A script named `codex` is the nearest host ancestor (isCodexHost reads comm, Linux only).

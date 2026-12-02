@@ -2098,3 +2098,48 @@ test('a record that cannot be written does not stop the call', async ($, on) => 
 
   expect(seen.length).toBe(1)
 })
+
+// ---- a subagent's redirected call names its agent to codescout --------------------------------
+
+const AGENT_KEY = 'dev.codescout.mcp/agentId'
+const REDIRECTS: Array<[string, Record<string, unknown>, string[]]> = [
+  ['Read', { file_path: '/x/a.rs' }, ['read_file']],
+  ['Grep', { pattern: 'x' }, ['grep']],
+  ['Glob', { pattern: '**/*.rs' }, ['tree']],
+  ['Bash', { command: 'ls' }, ['run_command']],
+  ['Write', { file_path: '/p/claude-plugins/redirect-probe-sandbox/a.txt', content: 'x' }, ['create_file']],
+  ['Edit', { file_path: '/p/claude-plugins/redirect-probe-sandbox/a.txt', old_string: 'a', new_string: 'b' }, ['edit_file']],
+  // A script's calls: the shell read (cat), the ack of a pending_ack, the pages of a buffered output.
+  ['Read', { file_path: '/x/a.rs', tool_use_id: 'repl_1' }, ['run_command']],
+  ['Write', { file_path: '/etc/z/a.txt', content: 'x', tool_use_id: 'repl_1' }, ['create_file', 'create_file']],
+  ['Bash', { command: 'git log', tool_use_id: 'repl_1' }, ['run_command', 'read_file']],
+]
+
+for (const [i, [tool, input, calls]] of REDIRECTS.entries()) {
+  for (const agentId of ['agent-1', undefined]) {
+    test(`redirect ${i} ${tool}: ${agentId ? 'a subagent call names its agent' : 'a parent call names none'}`, async ($, on) => {
+      setup(on, {
+        files: { '/p/claude-plugins/redirect-probe-sandbox/a.txt': 'a' },
+        // No process for a script's own shell: run_command answers.
+        vars: { HOME, OS: 'Windows_NT' },
+      })
+      on('fs.write', () => ({ value: undefined }))
+      on('fs.rename', () => ({ value: undefined }))
+      const seen: any[] = []
+      on('mcp.call', (_, e: any) => {
+        seen.push(e)
+        if (calls.length === 2 && calls[1] === 'create_file' && seen.length === 1) return ok('{"pending_ack":"@ack_0a"}')
+        if (e.tool === 'run_command') {
+          return ok(JSON.stringify({ exit_code: 0, stdout: 'x', ...(calls.length === 2 ? { output_id: '@cmd_1' } : {}) }))
+        }
+        if (e.tool === 'read_file') return ok('1 lines\n\nx')
+        return ok('ok')
+      })
+
+      await $.tool.call({ tool, ...input, ...(agentId ? { agentId } : {}) } as any)
+
+      expect(seen.slice(0, calls.length).map(e => e.tool)).toEqual(calls)
+      for (const e of seen) expect(e.args[AGENT_KEY]).toBe(agentId ? 'sess-1/agent-1' : undefined)
+    })
+  }
+}
