@@ -43,9 +43,16 @@ test('an unsafe key or value, or no state home, writes nothing', () => sandbox(a
   assert.equal(existsSync(join(t, 'codescout')), false);
 }));
 
+// An answer over the inline limit: the server buffers it and the line is in `summary`.
+const buffered = (moved, before = '') => [{ type: 'text', text: JSON.stringify({
+  output_id: '@tool_1a2b',
+  summary: `${before}activated · other (rw) · 3 memories · index: ok · moved: ${moved} · 2 workspace projects`,
+  hint: 'read the buffer',
+  buffered_bytes: 12000,
+}) }];
+
 // The server's two spellings (codescout src/tools/config/mod.rs).
 const MOVED = [{ type: 'text', text: '{\n  "status": "ok",\n  "moved": "this subagent"\n}' }];
-const COMPACT = [{ type: 'text', text: 'activated · other (rw) · 3 memories · index: ok · moved: this subagent · 2 workspace projects' }];
 
 // A session in a pending linked worktree, a second repository with a dirty file, and a private io.tmp.
 async function world(t) {
@@ -104,10 +111,12 @@ test('the dirty warning names the file in the project the subagent activated', (
   assert.equal(await dirtyCheckContext(write(undefined), io), null);
 }));
 
-test('the compact answer records the root too', () => sandbox(async (t) => {
+test('a buffered answer records the root too, also after a warning line', () => sandbox(async (t) => {
   const { other, io, activate, write } = await world(t);
-  await activate(other, 'a1', { response: COMPACT });
-  assert.equal(await readAgentRoot(write('a1'), io), other);
+  for (const [agent, before] of [['a1', ''], ['a2', 'warning: the index is stale\n']]) {
+    await activate(other, agent, { response: buffered('this subagent', before) });
+    assert.equal(await readAgentRoot(write(agent), io), other, agent);
+  }
 }));
 
 test('only an activate the server says moved this subagent records a root', () => sandbox(async (t) => {
@@ -115,7 +124,7 @@ test('only an activate the server says moved this subagent records a root', () =
     { action: 'register_library' },
     { response: [{ type: 'text', text: '{"ok":false,"error":"refused"}' }] },
     { response: [{ type: 'text', text: '{"status":"ok","moved":"every caller"}' }] },
-    { response: [{ type: 'text', text: 'activated · other (rw) · 3 memories · index: ok · moved: every caller' }] },
+    { response: buffered('every caller') },
     { response: [{ type: 'text', text: '{"status":"ok"}' }] },
   ];
   const { wt, io, activate, write } = await world(t);

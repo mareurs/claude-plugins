@@ -329,8 +329,9 @@ Skip it and search_by_description returns a not-yet-indexed hint instead of resu
 // ---------------------------------------------------------------------------
 
 // Whether the server says the call moved the calling subagent alone: `"moved": "this subagent"` in a
-// JSON answer, `moved: this subagent` on the summary line of a compact one (codescout
-// src/tools/config/mod.rs). The response is a text, content blocks, or an object holding either.
+// JSON answer; an answer over the inline limit is buffered, and says `moved: this subagent` on the
+// `activated` line of its `summary` (codescout src/tools/config/mod.rs). The response is a text,
+// content blocks, or an object holding either.
 function movedThisSubagent(response) {
   if (typeof response === 'string') {
     try {
@@ -341,7 +342,8 @@ function movedThisSubagent(response) {
   }
   if (Array.isArray(response)) return response.some((block) => movedThisSubagent(block?.text));
   if (!response) return false;
-  return response.moved === 'this subagent' || (!!response.content && movedThisSubagent(response.content));
+  if (response.moved === 'this subagent') return true;
+  return [response.summary, response.content].some((part) => !!part && movedThisSubagent(part));
 }
 
 /**
