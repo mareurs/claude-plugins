@@ -435,7 +435,10 @@ const rootViewOnce = (root, binary) => {
   }
   return rootViewAnswer;
 };
-if (hotView && source !== 'resume') {
+// Not on `resume` and not on `compact`: both continue a session that already saw the view. After a
+// compact the view is byte-identical to the one at session start (measured 2026-12-03: 6,390 of the
+// 8,811 bytes of the payload), and the model reads a box when it needs one.
+if (hotView && source !== 'resume' && source !== 'compact') {
   const hvRoot = git(cwd, ['rev-parse', '--show-toplevel']);
   const hvBinary = resolveCodescoutBinary(cwd) || '';
   if (hvRoot) hotViewText = hotViewBlock({ root: hvRoot, binary: hvBinary, answer: hvBinary ? rootViewOnce(hvRoot, hvBinary) : undefined });

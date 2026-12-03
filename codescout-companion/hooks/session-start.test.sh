@@ -695,7 +695,8 @@ if [ "$1" = "box" ]; then
   exit 0
 fi
 printf 'hot view: %s (d/%s): 12 of 12 hot, 12 live. Scope: x.\n' "$2" "$2"
-for i in $(seq 1 30); do printf -- '- [[e%s]] a long entry title that takes room in the view: open since 2026-11-01\n' "$i"; done
+pad=$(printf 'padding %.0s' $(seq 1 25))  # entries stay long after the hook keeps only the first few of each view
+for i in $(seq 1 30); do printf -- '- [[e%s]] a long entry title that takes room in the view %s: open since 2026-11-01\n' "$i" "$pad"; done
 EOF
 chmod +x "$HV_BIG"
 hv_profile "$HV_BIG"
@@ -707,19 +708,24 @@ HV_BIG_BYTES=$(printf '%s' "$HV_BIG_OUT" | wc -c)
   || fail "hot view: nine large views make a $HV_BIG_BYTES-byte payload (limit 9000), or the pointer or the first view is missing"
 # The entry line, not the string `HOT VIEW`: the header carries that string even when the
 # collection is "not shown", so a header-only grep passes while the fake is never called.
-for s in compact clear; do
-  hv_ctx "$s" | grep -q -F -- "- [[e1]] t: open since 2026-11-01" \
-    && pass "hot view: source=$s injects it" \
-    || fail "hot view: source=$s lacks it"
+hv_ctx clear | grep -q -F -- "- [[e1]] t: open since 2026-11-01" \
+  && pass "hot view: source=clear injects it" \
+  || fail "hot view: source=clear lacks it"
+# resume and compact continue a session that already saw the view.
+for s in resume compact; do
+  if hv_ctx "$s" | grep -q "HOT VIEW"; then
+    fail "hot view: source=$s must not inject it"
+  else
+    # Non-vacuity: the run must still emit the rest of the message.
+    hv_ctx "$s" | grep -q "CODESCOUT RULES" \
+      && pass "hot view: source=$s omits it" \
+      || fail "hot view: $s fixture precondition — the hook emitted nothing"
+  fi
 done
-if hv_ctx resume | grep -q "HOT VIEW"; then
-  fail "hot view: source=resume must not inject it"
-else
-  # Non-vacuity: the resume run must still emit the rest of the message.
-  hv_ctx resume | grep -q "CODESCOUT RULES" \
-    && pass "hot view: source=resume omits it" \
-    || fail "hot view: resume fixture precondition — the hook emitted nothing"
-fi
+# The compact payload keeps the LSP-flush instruction, which leads it.
+hv_ctx compact | grep -q "workspace(post_compact=true)" \
+  && pass "hot view: source=compact keeps the post_compact instruction" \
+  || fail "hot view: source=compact lost the post_compact instruction"
 
 # Opt-out: hot_view:false in the routing config, and the hot view never calls the binary. The scratch box
 # pointer makes its own two calls (`box --project <root> scratch list --json` and, for earlier sessions'

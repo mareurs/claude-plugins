@@ -10,8 +10,14 @@ export const MAX_COLLECTIONS = 8;
 export const TIMEOUT_MS = 3000;
 // The most bytes of view text one block may carry. Claude Code cuts a hook payload of about
 // 10 KB or more to a 2 KB preview, and the head (bootstrap, rules) takes about 2 KB, so the
-// views stay at 6 KB and the payload stays inline.
-export const MAX_BYTES = 6000;
+// views stay under 6 KB and the payload stays inline. The block is also paid for in every session
+// start (6,390 bytes measured on 2026-12-03 for two views of 12 entries, 23 of them without a
+// flag), so it holds 3 KB: about three views of MAX_ENTRIES entries.
+export const MAX_BYTES = 3000;
+// The most entry lines of one view. The binary ranks them (revisit due, then stale or suspect, then
+// the newest open ones), so the first lines are the ones that want attention. The rest stays one
+// call away: `codescout box <name>`.
+export const MAX_ENTRIES = 3;
 
 const HEADER = 'HOT VIEW (codescout hot-view; this hook shows collections whose readme declares hot_cap):';
 const NOT_SHOWN_PREFIX = 'NOT SHOWN — ';
@@ -65,11 +71,33 @@ function ask(binary, key, root, timeoutMs) {
   return { kind: 'not_shown', reason: UNAVAILABLE };
 }
 
+// Keeps the first `maxEntries` entry lines of a view and says how many it cut. Lines that are not
+// entries (the header, the hidden-by-hot_cap line, problems) pass untouched.
+function clipEntries(text, key, maxEntries) {
+  const out = [];
+  let seen = 0;
+  let cut = 0;
+  let at = -1;
+  for (const line of text.split('\n')) {
+    if (line.startsWith('- [[')) {
+      seen += 1;
+      if (seen > maxEntries) {
+        cut += 1;
+        if (at < 0) at = out.length;
+        continue;
+      }
+    }
+    out.push(line);
+  }
+  if (cut > 0) out.splice(at, 0, `(${cut} more not listed; read them with \`codescout box ${key}\`)`);
+  return out.join('\n');
+}
+
 // A view that would pass `maxBytes` is left out whole and named in one pointer line; the next
 // view may still fit. Views come in sorted order, so the budget does not rank them. The line says
 // "left out of this block" because the budget belongs to the block: a view that fits alone is left
 // out when the views before it used the room, and "over the limit" would call its box too big.
-export function hotViewBlock({ root, binary, timeoutMs = TIMEOUT_MS, maxCollections = MAX_COLLECTIONS, maxBytes = MAX_BYTES, answer = undefined }) {
+export function hotViewBlock({ root, binary, timeoutMs = TIMEOUT_MS, maxCollections = MAX_COLLECTIONS, maxBytes = MAX_BYTES, maxEntries = MAX_ENTRIES, answer = undefined }) {
   try {
     const keys = findHotCollections(root, binary, timeoutMs, answer);
     if (keys.length === 0) return '';
@@ -83,12 +111,13 @@ export function hotViewBlock({ root, binary, timeoutMs = TIMEOUT_MS, maxCollecti
     for (const key of checked) {
       const a = ask(binary, key, root, timeoutMs);
       if (a.kind === 'shown') {
-        const size = Buffer.byteLength(a.text);
+        const text = clipEntries(a.text, key, maxEntries);
+        const size = Buffer.byteLength(text);
         if (used + size > maxBytes) {
           over.push(key);
         } else {
           used += size;
-          views.push(a.text);
+          views.push(text);
         }
       } else if (a.kind === 'quiet') quiet.push(key);
       else notShown.push(`${key} (${a.reason})`);

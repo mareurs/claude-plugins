@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync, chmodSync, existsSync, readFileSync, rmSync
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
-import { fetchRootView, findHotCollections, hotViewBlock, MAX_BYTES } from './hot-view.mjs';
+import { fetchRootView, findHotCollections, hotViewBlock, MAX_BYTES, MAX_ENTRIES } from './hot-view.mjs';
 
 const HEADER = 'HOT VIEW (codescout hot-view; this hook shows collections whose readme declares hot_cap):';
 
@@ -208,7 +208,7 @@ const tests = {
     const bin = fakeBinary(root);
     const bigBytes = Buffer.byteLength(spawnSync(bin, ['hot-view', 'bigA', '--project', root], { encoding: 'utf8' }).stdout.trimEnd());
     const busyBytes = Buffer.byteLength(spawnSync(bin, ['hot-view', 'busy', '--project', root], { encoding: 'utf8' }).stdout.trimEnd());
-    const block = hotViewBlock({ root, binary: bin, maxBytes: bigBytes + busyBytes });
+    const block = hotViewBlock({ root, binary: bin, maxBytes: bigBytes + busyBytes, maxEntries: 99 });
     assert.match(block, /hot view: bigA /);
     assert.doesNotMatch(block, /hot view: bigB /);
     assert.match(block, /hot view: busy /, 'a later, smaller view still fits after one was left out');
@@ -223,13 +223,29 @@ const tests = {
     boxAnswers(root, [col('bigA')]);
     const bin = fakeBinary(root);
     const bigBytes = Buffer.byteLength(spawnSync(bin, ['hot-view', 'bigA', '--project', root], { encoding: 'utf8' }).stdout.trimEnd());
-    assert.match(hotViewBlock({ root, binary: bin, maxBytes: bigBytes }), /hot view: bigA /);
-    assert.doesNotMatch(hotViewBlock({ root, binary: bin, maxBytes: bigBytes - 1 }), /hot view: bigA /);
+    assert.match(hotViewBlock({ root, binary: bin, maxBytes: bigBytes, maxEntries: 99 }), /hot view: bigA /);
+    assert.doesNotMatch(hotViewBlock({ root, binary: bin, maxBytes: bigBytes - 1, maxEntries: 99 }), /hot view: bigA /);
+  },
+  a_view_keeps_its_first_entries_and_points_at_the_rest() {
+    // `big` prints 8 entry lines under one header: the first MAX_ENTRIES stay, one line counts the others.
+    const root = mkRoot();
+    boxAnswers(root, [col('bigA')]);
+    const block = hotViewBlock({ root, binary: fakeBinary(root) });
+    const entries = block.split('\n').filter((l) => l.startsWith('- [['));
+    assert.equal(entries.length, MAX_ENTRIES);
+    assert.match(entries[0], /^- \[\[e1\]\]/);
+    assert.match(block, new RegExp(`\\(${8 - MAX_ENTRIES} more not listed; read them with \`codescout box bigA\`\\)`));
+    assert.match(block, /^hot view: bigA /m, 'the header stays');
+  },
+  a_view_within_the_entry_limit_is_unchanged() {
+    const root = mkRoot();
+    boxAnswers(root, [col('busy')]);
+    assert.doesNotMatch(hotViewBlock({ root, binary: fakeBinary(root) }), /not listed/);
   },
   every_view_over_the_budget_keeps_the_header_and_the_pointer() {
     const root = mkRoot();
     boxAnswers(root, [col('bigA'), col('bigB')]);
-    const block = hotViewBlock({ root, binary: fakeBinary(root), maxBytes: 10 });
+    const block = hotViewBlock({ root, binary: fakeBinary(root), maxBytes: 10, maxEntries: 99 });
     assert.ok(block.startsWith(HEADER + '\n'), block);
     assert.match(block, /left out of this block, which holds 10 bytes \(read one with `codescout box <name>`\): bigA, bigB\n\n$/);
   },
@@ -237,7 +253,7 @@ const tests = {
     // Claude Code cuts a hook payload of about 10 KB to a 2 KB preview. The head (bootstrap, rules)
     // measured 2 KB on 2026-11-27, so the view may not take more than 6 KB.
     assert.ok(MAX_BYTES <= 6000, String(MAX_BYTES));
-    assert.ok(MAX_BYTES >= 3000, 'a budget below the size of one typical view shows nothing');
+    assert.ok(MAX_BYTES >= 2000, 'a budget below the size of one view of MAX_ENTRIES entries shows nothing');
   },
   missing_binary_gives_an_empty_block() {
     // Without the binary nothing says which collections are hot, so the block is empty.
