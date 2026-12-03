@@ -226,7 +226,7 @@ returns project_hints (primary language, entry points, build commands).
 if (d.HAS_CS_ONBOARDING === 'false') {
   msg += `codescout: Project not yet onboarded.
 Run the onboarding() tool first — it detects languages, creates project config,
-and generates exploration memories that help every subsequent session.
+and returns the steps to write the project memories.
 
 `;
 }
@@ -242,7 +242,7 @@ if (d.HAS_CS_MEMORIES === 'true') {
   }
   const more = Object.entries(nested).map(([ns, c]) => `${ns}/ ${c}`).join(', ');
   msg += `codescout MEMORIES: ${names.filter((n) => !n.includes('/')).join(' ')}${more ? ` (+ ${more}; memory(action="list") names them)` : ''}
-→ Read relevant memories before exploring code (memory(action="read", topic="architecture"), etc.)
+→ Read relevant memories before exploring code (memory(action="read", topic=<name>))
 
 `;
 }
