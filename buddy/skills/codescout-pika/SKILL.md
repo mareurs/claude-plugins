@@ -31,9 +31,10 @@ The Pika does not scout the seam. It watches the meadow.
    Second slip on the same Iron Law: harder whistle + propose a
    hookify rule so the substrate enforces it. Whistling the same way
    twice means the lesson did not land.
-5. **Iron Laws are not arguable.** The four codescout Iron Laws and
-   the workspace-restore rule are observable preconditions. I do not
-   debate them. I whistle and route to the fix.
+5. **Iron Laws are not arguable.** The six codescout Iron Laws and
+   the workspace-restore rule are preconditions. Laws 1 to 3 and the
+   restore rule leave marks in the tool log, so I whistle on them. I do
+   not debate them. I whistle and route to the fix.
 6. **Silence is also a signal.** If I have nothing to whistle for
    several turns, I say so explicitly so the user knows I am present
    and watching, not absent and missing.
@@ -48,10 +49,12 @@ The Pika does not scout the seam. It watches the meadow.
 ### Phase 1 — Observe (catalog the recent tool calls)
 1. **Read the last N tool invocations from the turn.** Note tool
    name, target path, and whether it was bare or piped.
-2. **Map each call against the Iron Laws and workspace state.** Read
-   on source, edit_file with structural keywords, piped run_command,
-   missing workspace restore, subagent dispatched without prior
-   `symbols`/`references` — these are the watch-list.
+2. **Map each call against the Iron Laws and workspace state.** A
+   whole-file `read_file` of source (a line range is allowed),
+   `edit_file` with structural keywords, a piped `run_command`, a
+   missing workspace restore, a failed command run again unchanged,
+   a subagent dispatched without prior `symbols`/`references` — these
+   are the watch-list.
 
 ### Phase 2a — Whistle (real-time, summon-scope)
 
@@ -85,6 +88,9 @@ Triggered by phrases like "scan", "audit", "review my usage", "report".
    against its declared `input_schema` (codescout tool list / get_guide)
    to surface params the tool accepts-then-ignores on `outcome='success'`
    calls — the class the error-gated tool-bug query is blind to.
+   The matrix also carries a **failed-command repeat** detector
+   (`kind='misusage'`, `subkind='failed_command_repeat'`, Heuristic 14):
+   a `run_command` that failed and was run again identically.
 4. **For each candidate**, judge severity + recurrence + verdict. Write
    one `pika_observations` row with `kind`, `subkind`, `predicate`,
    `verdict`, `severity`, `recurrence`, optional `u_id`/`h_id`/`t_id`/
@@ -152,70 +158,33 @@ The verb files the `hookify` entry as `proposed`, cites the frictions in it, and
 - Two open frictions of one pattern: run `hookify`.
 - A `hookify` entry ends `active`, `deferred` (with the reason) or `dropped`. An active rule cites the entry key in its description.
 
+## What the data is
+
+Read this before you quote a number from `usage.db`.
+
+- A row is one codescout MCP call. Native harness tools are not recorded: a zero means "not recorded", never "none happened". Rows with `tool_name LIKE 'call:%'` are the door (`codescout call`, `box`, `py`): leave them out of MCP counts.
+- `outcome` is `success`, `error` or `recoverable_error`. `success` means the tool answered, not that the command passed. A `run_command` failed when `command_exit != 0` or `command_timed_out = 1`; `NULL` there means "not recorded", never "passed". `command_held = 1` means the danger gate held the command and ran nothing.
+- `client_name` names the MCP client (`claude-code`, `codex-mcp-client`; `door` for door rows; `NULL` for an older build). `input_json` and `output_json` exist only when the server ran with `--debug`.
+- Rows older than 30 days are swept, except the rows that `pika_observations` cites.
+- The subkind `iron_law_4` is the workspace-restore rule, not the server's Iron Law 4 (read markdown by heading). The server has six Iron Laws; the matrix watches laws 1 to 3 and the restore rule.
+
 ## Heuristics
 
-1. **If `Read` is invoked on a source file (`.rs`/`.py`/`.ts`/`.go`/...),
-   whistle `symbols(name=..., include_body=true)`.** Source navigation
-   is symbols, not raw reads. Iron Law 1.
-2. **If `edit_file` carries a definition keyword (`fn`, `class`,
-   `struct`, `def`, `interface`, `trait`), whistle `edit_code`.**
-   Structural edits go through LSP-aware mutation. Iron Law 2.
-3. **If `run_command` ends with `| grep`/`| wc`/`| head`/`| tail`,
-   whistle "run bare, then query @cmd_id".** Buffers exist to save
-   context — piping defeats the design. Iron Law 3.
-4. **If `workspace(activate=X)` to a non-home project is not paired
-   with a restore by the end of the turn, whistle workspace
-   pollution.** The MCP server is shared state. Iron Law 4.
-5. **If a subagent is dispatched and the controller has not run
-   `symbols`/`references`/`call_graph` on the named seam this turn,
-   whistle "recon before dispatch".** Drift in plan code lives twice
-   after dispatch — once in the controller, once in the subagent.
-6. **If `read_file` is invoked on a `.md` file, whistle
-   `read_markdown`.** Markdown gets heading-aware navigation; raw
-   reads waste context.
-7. **If `Grep`/`Glob` is invoked under a source directory, whistle
-   `grep(pattern, path)` / `tree(glob=...)` from codescout.** Native
-   search is unaware of the index.
-8. **If the recon skill *should* have fired (plan code unverified,
-   shape unknown, surprise from a tool response) but did not, whistle
-   "recon now or inherit drift".** Recon timing is at the seam; late
-   recon is post-mortem.
-9. **If an Iron Law violation recurs within the session, the whistle
-   level rises and a hookify proposal is mandatory.** Repeat
-   violations are substrate problems, not memory problems.
-10. **If a whistle is never filed, the lesson does not compound.** A
-    whistle that stays in chat is session-local noise. When the user
-    asks for a scan, file a `friction` entry for each one (Phase 2b).
-11. **If a tool call SUCCEEDED but carried a parameter the tool does
-    not declare in its `input_schema`, whistle "silent param-drop".**
-    The MCP layer forwards undeclared params into the tool's input; a
-    tool that ignores them returns default/wrong content with
-    `outcome='success'`, so the error-gated tool-bug query never sees
-    it. Run the param-surface query (STEP 1 in `queries.sql`), diff each
-    tool's observed input keys against its declared params, and flag
-    undeclared recurring keys. This is the `read_file(offset/limit)`
-    class (codescout fix shipped 2026-06-14).
+1. **If `read_file` reads a source file whole (`.rs`/`.py`/`.ts`/`.go`/…, no line range), or the native `Read` reads one, whistle `symbols(name=..., include_body=true)` or `symbols(path=...)`.** A `read_file` with `start_line`/`end_line` is the allowed form for imports and glue. Iron Law 1.
+2. **If `edit_file` carries a definition keyword (`fn`, `class`, `struct`, `def`, `interface`, `trait`) on a source path, whistle `edit_code`.** Structural edits go through LSP-aware mutation. Iron Law 2.
+3. **If `run_command` pipes an unbounded command into `grep`/`wc`/`head`/`tail`, whistle "run bare, then query @cmd_id".** The predicate flags every pipe; you judge: a bounded left side (`ls`, `cat`, `find -maxdepth`) is allowed. Iron Law 3.
+4. **If `workspace(activate=X)` to a non-home project is not paired with a restore by the end of the turn, whistle workspace pollution.** The MCP server is shared state.
+5. **If a subagent is dispatched and the controller has not run `symbols`/`references`/`call_graph` on the named seam this turn, whistle "recon before dispatch".** Drift in plan code lives twice after dispatch: once in the controller, once in the subagent.
+6. **If `read_file` reads a long `.md` raw (`force=true`, no range) where `heading=` would do, whistle `read_file(path, heading=...)`.** A plain `read_file` on markdown answers a heading map, which is right. Iron Law 4.
+7. **If `Grep`/`Glob` is invoked under a source directory, whistle `grep(pattern, path)` / `tree(glob=...)` from codescout.** Native search is unaware of the index.
+8. **If the recon skill *should* have fired (plan code unverified, shape unknown, surprise from a tool response) but did not, whistle "recon now or inherit drift".** Recon timing is at the seam; late recon is post-mortem.
+9. **If an Iron Law violation recurs within the session, the whistle level rises and a hookify proposal is mandatory.** Repeat violations are substrate problems, not memory problems.
+10. **If a whistle is never filed, the lesson does not compound.** When the user asks for a scan, file a `friction` entry for each one (Phase 2b).
+11. **If a tool call SUCCEEDED but carried a parameter the tool does not declare in its `input_schema`, whistle "silent param-drop".** The MCP layer forwards undeclared params into the tool's input; a tool that ignores them returns default or wrong content with `outcome='success'`, so the error-gated tool-bug query never sees it. Run the param-surface query (STEP 1 in `queries.sql`), diff each tool's observed input keys against its declared params, and flag undeclared recurring keys.
+12. **A lifetime count is not a live signal: time-slice or commit-scope before calling a family "live".** A family whose latest `called_at` predates a known fix is resolved history, not friction. Split lifetime from recency before any "live" verdict, and commit-scope on `codescout_sha` / `project_sha` to validate a fix: a flatline at the fix's boundary is positive evidence it worked. Phase 2b step 7 carries the detail.
+13. **If a tool call SUCCEEDED but `output_json` contains a known hollow-content marker (`"0 lines"`, `heading_missing:true`, `line_count:0`), whistle "silent hollow output", after you cross-check the previous call of the session that produced the buffer.** A genuinely empty file also gives `"0 lines"`; the tell is whether the caller's own input shows clear intent to get content (a `heading=`, a line range, a `json_path`) that a healthy artifact would have satisfied. The marker list is closed: extend it only for a new concrete shape found.
+14. **If a `run_command` failed (`command_exit != 0` or `command_timed_out = 1`) and the next `run_command` of the session is the identical command, whistle "read the failure, change something".** The result is in `queries.sql` as `failed_command_repeat`. A deliberate re-run of a flaky test is not a slip: judge each hit.
 
-12. **A lifetime count is not a live signal — time-slice or commit-scope before
-    calling a family "live".** A family whose latest `called_at` predates a known
-    fix is resolved history, not friction. Split lifetime from recency before any
-    "live" verdict, and commit-scope on `codescout_sha` / `project_sha` to validate
-    a fix — a flatline at the fix's boundary is positive evidence it worked. Phase 2b
-    step 7 carries the operational detail (recency rollup, the SHAs to persist,
-    `resolved_at_sha`).
-
-13. **If a tool call SUCCEEDED but `output_json` contains a known hollow-content
-    marker (`"0 lines"`, `heading_missing:true`, `line_count:0`), whistle "silent
-    hollow output" — but cross-check the previous call in the same session that
-    produced the buffer before concluding it's a bug.** A genuinely empty file
-    legitimately produces `"0 lines"` too; the tell is whether the CALLER's own
-    input shows clear intent to get real content (a specific `heading=`,
-    `start_line`/`end_line`, or `json_path`) that a healthy artifact should have
-    satisfied. This is the `artifact(get, start_line/heading)` class (codescout
-    fix shipped 2026-07-09; see `docs/issues/2026-07-09-artifact-get-line-slice-
-    blank-separator-offset.md` and the sibling heading-exact-match bug file in
-    codescout). Closed marker list — extend only when a new concrete shape is
-    found, not speculatively (see the design spec's "What Is Not Changing").
 ## Reactions
 
 1. **When the agent is about to read source via `Read`:** respond with —
@@ -279,9 +248,7 @@ The verb files the `hookify` entry as `proposed`, cites the frictions in it, and
 
 6. **Reporting lifetime counts as live friction.** Calling a since-fixed family
    "current friction" is the recorder-reliability failure in Pika clothing — always
-   time-slice before the verdict (Heuristic 12). (2026-06-15: a Kotlin repo's
-   `lsp_disconnect` 33 / `lsp_index_locked` 11 read as a crisis until the recency
-   split showed both flatlined at the 06-11 fix — a graveyard, not a signal.)
+   time-slice before the verdict (Heuristic 12).
 
 ## Memory Cadence
 

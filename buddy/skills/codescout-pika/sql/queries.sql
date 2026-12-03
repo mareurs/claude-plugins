@@ -5,30 +5,39 @@
 -- — NOT 'ok'. Any predicate filtering on outcome MUST use these values; an earlier
 -- 'ok' assumption made Iron Law 1/2 match zero rows and the tool-bug query match every row.
 
--- === Iron Law 1: read_file on source ===
+-- === Iron Law 1: read_file on source, whole file ===
 -- Anchor: subkind = 'iron_law_1'
--- INTENT: read_file on .rs/.py/.ts/.tsx/.js/.go/.java/.kt should have been symbols(...)
+-- INTENT: a whole-file read_file of source should have been symbols(...). A read with a line
+-- range (start_line/end_line/offset/limit) is the allowed form for imports and glue, so it is
+-- not a candidate. Measured on one machine: 22270 successful read_file calls named a .rs path,
+-- 250 of them without a range.
 SELECT id, called_at, input_json
 FROM tool_calls
 WHERE tool_name = 'read_file'
   AND outcome = 'success'
-  AND (input_json LIKE '%"path":"%.rs"%'
-    OR input_json LIKE '%"path":"%.py"%'
-    OR input_json LIKE '%"path":"%.ts"%'
-    OR input_json LIKE '%"path":"%.tsx"%'
-    OR input_json LIKE '%"path":"%.js"%'
-    OR input_json LIKE '%"path":"%.go"%'
-    OR input_json LIKE '%"path":"%.java"%'
-    OR input_json LIKE '%"path":"%.kt"%')
+  AND (json_extract(input_json, '$.path') LIKE '%.rs'
+    OR json_extract(input_json, '$.path') LIKE '%.py'
+    OR json_extract(input_json, '$.path') LIKE '%.ts'
+    OR json_extract(input_json, '$.path') LIKE '%.tsx'
+    OR json_extract(input_json, '$.path') LIKE '%.js'
+    OR json_extract(input_json, '$.path') LIKE '%.go'
+    OR json_extract(input_json, '$.path') LIKE '%.java'
+    OR json_extract(input_json, '$.path') LIKE '%.kt')
+  AND json_extract(input_json, '$.start_line') IS NULL
+  AND json_extract(input_json, '$.end_line') IS NULL
+  AND json_extract(input_json, '$.offset') IS NULL
+  AND json_extract(input_json, '$.limit') IS NULL
   AND id > :since_id;
 
--- === Iron Law 2: edit_file with structural keywords ===
+-- === Iron Law 2: edit_file on source with structural keywords ===
 -- Anchor: subkind = 'iron_law_2'
--- INTENT: edit_file containing fn/class/struct/def/interface/trait should have been edit_code
+-- INTENT: edit_file containing fn/class/struct/def/interface/trait should have been edit_code.
+-- A markdown path is prose, not structure, so it is left out.
 SELECT id, called_at, input_json
 FROM tool_calls
 WHERE tool_name = 'edit_file'
   AND outcome = 'success'
+  AND coalesce(json_extract(input_json, '$.path'), '') NOT LIKE '%.md'
   AND (input_json LIKE '%"new_string":"%fn %'
     OR input_json LIKE '%"new_string":"%class %'
     OR input_json LIKE '%"new_string":"%struct %'
@@ -73,25 +82,29 @@ WHERE tool_name = 'run_command'
 -- INTENT: workspace activate to a non-home project must be paired with a later
 --         activate back to home in the same cc_session_id. Unpaired activates
 --         pollute the shared MCP server state for the next session.
--- NOTE: requires SQLite JSON1 (json_extract). Falls back to LIKE if unavailable.
+-- NOTE: requires SQLite JSON1 (json_extract) and window functions (SQLite 3.25+). One pass over the
+-- activates: the older NOT EXISTS form re-read the whole table for every outer row (about 100 s on
+-- 300k rows and 1076 activates). A row without a cc_session_id is never paired, as before.
 WITH activates AS (
     SELECT id, cc_session_id, called_at,
-           json_extract(input_json, '$.path')   AS target,
-           json_extract(input_json, '$.action') AS action
+           json_extract(input_json, '$.path') AS target
     FROM tool_calls
     WHERE tool_name = 'workspace'
       AND json_extract(input_json, '$.action') = 'activate'
       AND id > :since_id
+),
+marked AS (
+    SELECT id, called_at, target, cc_session_id,
+           CASE WHEN cc_session_id IS NULL THEN NULL
+                ELSE MAX(CASE WHEN target = :home_project THEN id END)
+                     OVER (PARTITION BY cc_session_id)
+           END AS last_home_id
+    FROM activates
 )
-SELECT a.id, a.called_at, a.target, a.cc_session_id
-FROM activates a
-WHERE a.target != :home_project
-  AND NOT EXISTS (
-      SELECT 1 FROM activates b
-      WHERE b.cc_session_id = a.cc_session_id
-        AND b.id > a.id
-        AND b.target = :home_project
-  );
+SELECT id, called_at, target, cc_session_id
+FROM marked
+WHERE target != :home_project
+  AND (last_home_id IS NULL OR last_home_id < id);
 
 -- === Tool bug candidates (judgment-based) ===
 -- Anchor: kind = 'tool_bug', subkind set by Pika at write time
@@ -103,6 +116,26 @@ WHERE (outcome IN ('error', 'recoverable_error')
    OR LENGTH(output_json) > 100000
    OR error_msg IS NOT NULL)
   AND id > :since_id;
+
+-- === Failed command re-run unchanged (kind='misusage', subkind='failed_command_repeat') ===
+-- INTENT: a run_command that FAILED (command_exit != 0 or command_timed_out = 1; outcome stays
+-- 'success' because the tool answered) and the very next run_command of the same session is the
+-- identical command. The caller did not read the failure or did not change anything. NULL in
+-- command_exit is "not recorded", never a failure. Pika judges each hit: a flaky test run again
+-- on purpose is not a slip. Measured on one machine: 2965 failed commands, 174 re-run unchanged.
+WITH r AS (
+    SELECT id, called_at, cc_session_id AS s,
+           json_extract(input_json, '$.command') AS c,
+           (command_exit != 0 OR command_timed_out = 1) AS failed,
+           ROW_NUMBER() OVER (PARTITION BY cc_session_id ORDER BY id) AS n
+    FROM tool_calls
+    WHERE tool_name = 'run_command'
+      AND cc_session_id IS NOT NULL
+      AND input_json IS NOT NULL
+)
+SELECT a.id, a.called_at, a.s AS cc_session_id, a.c AS command, b.id AS repeat_id
+FROM r a JOIN r b ON b.s = a.s AND b.n = a.n + 1
+WHERE a.failed AND b.c = a.c AND a.id > :since_id;
 
 -- === Silent param-drop candidates (kind='misusage', subkind='silent_param_drop') ===
 -- INTENT: caller passed a parameter the tool SILENTLY IGNORED on this code path — the
@@ -117,6 +150,7 @@ WHERE (outcome IN ('error', 'recoverable_error')
 SELECT tc.tool_name, je.key AS input_key, COUNT(*) AS n
 FROM tool_calls tc, json_each(tc.input_json) je
 WHERE tc.outcome = 'success'
+  AND tc.tool_name NOT LIKE 'call:%'
   AND tc.id > :since_id
 GROUP BY tc.tool_name, je.key
 ORDER BY tc.tool_name, n DESC;

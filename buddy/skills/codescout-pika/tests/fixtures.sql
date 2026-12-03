@@ -37,3 +37,24 @@ INSERT INTO tool_calls (tool_name, latency_ms, outcome, input_json, output_json,
 -- path "x" has no source extension, so it does NOT match Iron Law 1.
 INSERT INTO tool_calls (tool_name, latency_ms, outcome, input_json, cc_session_id) VALUES
     ('read_file', 10, 'success', '{"path":"x","bogus_param":"1"}', 'sess-F');  -- param-surface surfaces key 'bogus_param'
+
+-- Controls that must NOT match the Iron Law predicates.
+INSERT INTO tool_calls (tool_name, latency_ms, outcome, input_json, cc_session_id) VALUES
+    ('read_file', 10, 'success', '{"path":"src/lib.rs","start_line":1,"end_line":20}', 'sess-A'),                -- no match iron_law_1 (a line range is the allowed form)
+    ('read_file', 10, 'success', '{"path":"src/lib.rs","offset":1,"limit":5}',         'sess-A'),                -- no match iron_law_1 (offset and limit are a range too)
+    ('edit_file', 10, 'success', '{"path":"docs/x.md","new_string":"a fn keyword in prose"}',                 'sess-A');  -- no match iron_law_2 (markdown path)
+
+-- Failed command re-run unchanged (failed_command_repeat).
+-- sess-G: failed, then the identical command (MATCH). sess-H: failed, then a different command.
+-- sess-I: the exit was never recorded (NULL is "not recorded", never a failure).
+INSERT INTO tool_calls (tool_name, latency_ms, outcome, input_json, cc_session_id, command_exit) VALUES
+    ('run_command', 10, 'success', '{"command":"cargo test"}',            'sess-G', 101),
+    ('run_command', 10, 'success', '{"command":"cargo test"}',            'sess-G', 101),
+    ('run_command', 10, 'success', '{"command":"cargo build"}',           'sess-H', 101),
+    ('run_command', 10, 'success', '{"command":"cargo build --release"}', 'sess-H', 0),
+    ('run_command', 10, 'success', '{"command":"cargo check"}',           'sess-I', NULL),
+    ('run_command', 10, 'success', '{"command":"cargo check"}',           'sess-I', NULL);
+
+-- A door row: the param-surface query leaves `call:` rows out.
+INSERT INTO tool_calls (tool_name, latency_ms, outcome, input_json, cc_session_id) VALUES
+    ('call:doc', 5, 'success', '{"action":"find","zzz":"1"}', 'sess-F');
