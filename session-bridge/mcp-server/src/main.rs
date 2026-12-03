@@ -68,6 +68,8 @@ enum Command {
         #[arg(long)]
         opencode_caller: String,
     },
+    /// Act as the local Overseer operator via an exact key and session id (JSON on stdin).
+    Operator { action: OperatorAction },
     /// List notices for a repository.
     Notices {
         #[arg(long)]
@@ -77,6 +79,73 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+}
+
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum OperatorAction {
+    Ask,
+    Send,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct OperatorArgs {
+    key: String,
+    session_id: String,
+    text: String,
+}
+
+async fn operator_output(action: OperatorAction) -> anyhow::Result<String> {
+    use anyhow::Context;
+    use session_bridge_mcp::{server::state_dir, sessions::discover_sessions, tools};
+
+    let mut raw = String::new();
+    std::io::stdin()
+        .take(32 * 1024 + 1)
+        .read_to_string(&mut raw)?;
+    anyhow::ensure!(raw.len() <= 32 * 1024, "operator input exceeds 32 KiB");
+    let args: OperatorArgs = serde_json::from_str(&raw).context("invalid operator input")?;
+    anyhow::ensure!(
+        !args.key.is_empty()
+            && !args.session_id.is_empty()
+            && !args.text.trim().is_empty()
+            && !args.text.contains('\0')
+            && args.text.chars().count() <= 1900,
+        "an exact key, a session id and 1 to 1900 characters of text are required"
+    );
+
+    let roots = Roots::system();
+    let sessions = discover_sessions(&roots);
+    let mut matches = sessions
+        .iter()
+        .filter(|s| s.key() == args.key && s.session_id() == args.session_id);
+    let target = matches
+        .next()
+        .context("no live session matches the key and id")?;
+    anyhow::ensure!(
+        matches.next().is_none(),
+        "multiple live sessions match the key and id"
+    );
+    match action {
+        OperatorAction::Ask => {
+            let state = state_dir(&|k| std::env::var(k).ok())?;
+            let request = tools::AskArgs {
+                target: args.key,
+                question: args.text,
+                model: None,
+                timeout_s: Some(90),
+            };
+            tools::ask_target(target, "overseer-operator:0", &request, &roots, &state).await
+        }
+        OperatorAction::Send => {
+            let request = tools::SendMessageArgs {
+                target: args.key,
+                message: args.text,
+                timeout_s: None,
+            };
+            tools::send_target(target, "overseer (operator)", &request, &roots).await
+        }
+    }
 }
 
 /// `session-bridge notices`: the page of notices for the repository of `repo_dir` after
@@ -472,6 +541,13 @@ async fn run() -> anyhow::Result<()> {
             Ok(out) => println!("{out}"),
             Err(e) => {
                 eprintln!("session-bridge call: {e:#}");
+                std::process::exit(2);
+            }
+        },
+        Command::Operator { action } => match operator_output(action).await {
+            Ok(out) => println!("{out}"),
+            Err(e) => {
+                eprintln!("session-bridge operator: {e:#}");
                 std::process::exit(2);
             }
         },

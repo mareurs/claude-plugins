@@ -116,16 +116,26 @@ pub async fn ask_session(
     state: &Path,
 ) -> Result<String> {
     let target = resolve_noted(sessions, &args.target, Some(&caller.identity()), notes)?.clone();
+    let (profile, pid) = caller.storage_id();
+    let asker = format!("{}:{}", short_profile(&profile), pid);
+    ask_target(&target, &asker, &args, roots, state).await
+}
+
+pub async fn ask_target(
+    target: &Session,
+    asker: &str,
+    args: &AskArgs,
+    roots: &Roots,
+    state: &Path,
+) -> Result<String> {
     let timeout = clamp_timeout(args.timeout_s);
     match target {
         Session::Claude(target) => {
             let bin = locate_claude(&|k| std::env::var(k).ok())?;
-            let me = caller.storage_id();
-            let asker = format!("{}:{}", short_profile(&me.0), me.1);
             let result = ask(
                 &bin.to_string_lossy(),
-                &target,
-                &asker,
+                target,
+                asker,
                 &args.question,
                 args.model.as_deref().unwrap_or("haiku"),
                 timeout,
@@ -138,7 +148,7 @@ pub async fn ask_session(
             let bin = locate_codex(&|k| std::env::var(k).ok())?;
             let result = ask_codex(
                 &bin,
-                &target,
+                target,
                 roots,
                 &args.question,
                 args.model.as_deref(),
@@ -151,21 +161,14 @@ pub async fn ask_session(
         // Like Codex, outside the Claude USD meter: no budget check, no ask log, no charge.
         Session::OpenCode(target) => {
             let bin = locate_opencode(&|k| std::env::var(k).ok())?;
+            // Leave time after the ask deadline to interrupt and remove the fork.
             let timeout = std::time::Duration::from_secs(timeout);
-            // The CLI budget is longer than the ask's own deadline, so the blocking wait is cut
-            // by the ask's timeout (which then interrupts and removes the fork), never by it.
             let api = CliApi {
                 bin,
                 timeout: timeout + std::time::Duration::from_secs(30),
             };
-            let result = ask_opencode(
-                &api,
-                &target,
-                &args.question,
-                args.model.as_deref(),
-                timeout,
-            )
-            .await?;
+            let result =
+                ask_opencode(&api, target, &args.question, args.model.as_deref(), timeout).await?;
             Ok(serde_json::to_string_pretty(&result)?)
         }
     }
@@ -178,7 +181,17 @@ pub async fn send_message(
     args: SendMessageArgs,
     roots: &Roots,
 ) -> Result<String> {
-    let target = resolve_noted(sessions, &args.target, Some(&caller.identity()), notes)?;
+    let sender = caller.identity();
+    let target = resolve_noted(sessions, &args.target, Some(&sender), notes)?;
+    send_target(target, &sender, &args, roots).await
+}
+
+pub async fn send_target(
+    target: &Session,
+    sender: &str,
+    args: &SendMessageArgs,
+    roots: &Roots,
+) -> Result<String> {
     let target = match target {
         Session::Codex(target) => target,
         Session::OpenCode(target) => {
@@ -188,8 +201,7 @@ pub async fn send_message(
                 bin,
                 timeout: std::time::Duration::from_secs(10),
             };
-            let result =
-                send_opencode(&api, target, &caller.identity(), &args.message, timeout_s).await?;
+            let result = send_opencode(&api, target, sender, &args.message, timeout_s).await?;
             return Ok(serde_json::to_string_pretty(&result)?);
         }
         Session::Claude(_) => {
@@ -202,7 +214,7 @@ pub async fn send_message(
     let result = send_codex(
         &bin,
         target,
-        &caller.identity(),
+        sender,
         &args.message,
         args.timeout_s.unwrap_or(20),
         roots,
