@@ -60,7 +60,7 @@ when it holds changes other than the line `/.codescout/derived.db*`, stop and te
 Otherwise make sure `.gitignore` holds that line and commit it by name when it changed. Then:
 
 ```bash
-codescout box new <skill dir>/hygiene-box hygiene --title "Tracker hygiene sweeps"
+codescout box new <skill dir>/hygiene-box codescout/hygiene --title "Tracker hygiene sweeps"
 ```
 
 `<skill dir>` is the "Base directory for this skill" path printed when the skill loaded. Run the

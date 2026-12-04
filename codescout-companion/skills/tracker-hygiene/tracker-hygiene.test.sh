@@ -112,7 +112,7 @@ grep -qF '| path | reason | decision | open entries filed |' "$TPL" && pass "the
 
 # Phase 1: the .gitignore guard comes before the `box new` block (a dirty .gitignore is never committed).
 GUARD=$(grep -nF 'make the box now. First run `git diff -- .gitignore`:' "$SKILL" | head -1 | cut -d: -f1)
-BOXNEW=$(grep -nF 'codescout box new <skill dir>/hygiene-box hygiene' "$SKILL" | head -1 | cut -d: -f1)
+BOXNEW=$(grep -nF 'codescout box new <skill dir>/hygiene-box codescout/hygiene' "$SKILL" | head -1 | cut -d: -f1)
 if [ -n "$GUARD" ] && [ -n "$BOXNEW" ] && [ "$GUARD" -lt "$BOXNEW" ]; then
   pass "Phase 1: the .gitignore guard ($GUARD) comes before box new ($BOXNEW)"
 else

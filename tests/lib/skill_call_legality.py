@@ -262,7 +262,7 @@ def case_recon_box(binary: str, env: dict, sandbox: Path) -> None:
     def box(args: list[str], stdin: str = "") -> subprocess.CompletedProcess:
         return subprocess.run([binary, *args], cwd=repo, env=env, input=stdin, text=True, capture_output=True, timeout=60)
 
-    new_blocks = [b for b in BASH_BLOCK_RE.findall(skill_text) if b.startswith("codescout box new <skill dir>/recon-box recon")]
+    new_blocks = [b for b in BASH_BLOCK_RE.findall(skill_text) if b.startswith("codescout box new <skill dir>/recon-box codescout/recon")]
     adds = recon_add_blocks(RECON_SKILL) + recon_add_blocks(RECON_SKILL.parent / "references" / "worked-examples.md")
     if len(new_blocks) != 1 or len(adds) < 3:
         return bad(f"{label} extracted", f"want 1 `box new` block and >=3 `box recon add` blocks, got {len(new_blocks)} and {len(adds)}")
@@ -270,12 +270,12 @@ def case_recon_box(binary: str, env: dict, sandbox: Path) -> None:
 
     new_args = shlex.split(new_blocks[0].replace("<skill dir>", str(RECON_SKILL.parent)))[1:]
     made = box(new_args)
-    readme = "docs/boxes/recon/recon/readme.md"
-    if made.returncode != 0 or f"git add docs/boxes/recon/readme.md {readme}" not in made.stdout:
-        return bad(f"{label}: `box new <skill dir>/recon-box recon` makes the box and prints its commit lines",
+    readme = "docs/boxes/codescout/recon/readme.md"
+    if made.returncode != 0 or f"git add docs/boxes/codescout/readme.md {readme}" not in made.stdout:
+        return bad(f"{label}: `box new <skill dir>/recon-box codescout/recon` makes the box and prints its commit lines",
                    f"rc={made.returncode} stdout={made.stdout[:200]!r} stderr={made.stderr[:200]!r}")
-    ok(f"{label}: `box new <skill dir>/recon-box recon` makes the box from the template and prints its commit lines")
-    printed = ["docs/boxes/recon/readme.md", readme, "docs/boxes/recon/recon/scripts", ".gitignore"]
+    ok(f"{label}: `box new <skill dir>/recon-box codescout/recon` makes the box from the template and prints its commit lines")
+    printed = ["docs/boxes/codescout/readme.md", readme, "docs/boxes/codescout/recon/scripts", ".gitignore"]
     subprocess.run(["git", "-C", str(repo), "add", "--", *printed], check=True)
     subprocess.run(["git", "-C", str(repo), "commit", "-qm", "box", "--", *printed], check=True)
 
@@ -296,7 +296,7 @@ def case_recon_box(binary: str, env: dict, sandbox: Path) -> None:
         if done.returncode != 0 or not KEY_RE.match(key):
             bad(f"{where} is accepted and prints an entry key", f"rc={done.returncode} stdout={done.stdout[:120]!r} stderr={done.stderr[:160]!r}")
             continue
-        entry = repo / "docs/boxes/recon/recon" / f"{key}.md"
+        entry = repo / "docs/boxes/codescout/recon" / f"{key}.md"
         kind = args[args.index("--kind") + 1]
         field = "**Rule:**" if kind == "lesson" else "**What happened:**"
         if entry.is_file() and f"entry_kind: {kind}" in entry.read_text() and field in entry.read_text():
@@ -304,7 +304,7 @@ def case_recon_box(binary: str, env: dict, sandbox: Path) -> None:
             keys.append(key)
         else:
             bad(f"{where} writes the entry", f"{entry} missing, wrong kind or no `{field}`")
-    dirty = subprocess.run(["git", "-C", str(repo), "status", "--porcelain", "--", "docs/boxes/recon/recon"],
+    dirty = subprocess.run(["git", "-C", str(repo), "status", "--porcelain", "--", "docs/boxes/codescout/recon"],
                            capture_output=True, text=True).stdout.strip()
     ok(f"{label}: `add` committed every entry itself") if not dirty else bad(f"{label}: `add` commits the entry", dirty[:200])
     if len(keys) < 3:
@@ -326,7 +326,7 @@ def case_recon_box(binary: str, env: dict, sandbox: Path) -> None:
     else:
         bad(f"{label}: close is accepted", f"rc={closed.returncode} out={closed.stdout[:160]!r} err={closed.stderr[:160]!r}")
     promoted = box(["box", "recon", "promote", keys[1], "--to-file", "README.md"])
-    if promoted.returncode == 0 and "Promoted to" in (repo / "docs/boxes/recon/recon" / f"{keys[1]}.md").read_text():
+    if promoted.returncode == 0 and "Promoted to" in (repo / "docs/boxes/codescout/recon" / f"{keys[1]}.md").read_text():
         ok(f"{label}: `promote <entry> --to-file <path>` is accepted and writes the `**Promoted to:**` line")
     else:
         bad(f"{label}: promote is accepted and writes its line", f"rc={promoted.returncode} out={promoted.stdout[:160]!r} err={promoted.stderr[:160]!r}")
@@ -366,7 +366,7 @@ def case_hygiene_box(binary: str, env: dict, sandbox: Path) -> None:
     def box(args: list[str], stdin: str = "") -> subprocess.CompletedProcess:
         return subprocess.run([binary, *args], cwd=repo, env=env, input=stdin, text=True, capture_output=True, timeout=60)
 
-    news = hygiene_blocks("codescout box new <skill dir>/hygiene-box hygiene")
+    news = hygiene_blocks("codescout box new <skill dir>/hygiene-box codescout/hygiene")
     sweeps = hygiene_blocks("codescout box hygiene add --kind sweep")
     metas = hygiene_blocks("codescout box hygiene add --kind meta")
     if len(news) != 1 or len(sweeps) != 1 or len(metas) != 1:
@@ -381,13 +381,13 @@ def case_hygiene_box(binary: str, env: dict, sandbox: Path) -> None:
         new_args.append(tok)
         i += 1
     made = box(new_args)
-    readme = repo / "docs/boxes/hygiene/hygiene/readme.md"
+    readme = repo / "docs/boxes/codescout/hygiene/readme.md"
     added = re.search(r"git add (.+)", made.stdout)
-    if made.returncode != 0 or not added or "docs/boxes/hygiene/hygiene/readme.md" not in added.group(1):
-        return bad(f"{label}: `box new <skill dir>/hygiene-box hygiene` makes the box from the template and prints its commit lines",
+    if made.returncode != 0 or not added or "docs/boxes/codescout/hygiene/readme.md" not in added.group(1):
+        return bad(f"{label}: `box new <skill dir>/hygiene-box codescout/hygiene` makes the box from the template and prints its commit lines",
                    f"rc={made.returncode} stdout={made.stdout[:300]!r}")
     printed = added.group(1).split()
-    ok(f"{label}: `box new <skill dir>/hygiene-box hygiene` makes the box from the template and prints its commit lines")
+    ok(f"{label}: `box new <skill dir>/hygiene-box codescout/hygiene` makes the box from the template and prints its commit lines")
 
     due = "2020-01-01"
     sweep_args, sweep_body = sweeps[0]
@@ -414,7 +414,7 @@ def case_hygiene_box(binary: str, env: dict, sandbox: Path) -> None:
         ok(f"{label}: control: `box hygiene check` reports a `meta` with no verdict")
     else:
         bad(f"{label}: control: `box hygiene check` reports a `meta` with no verdict", f"rc={flagged.returncode} out={flagged.stdout[:200]!r}")
-    entries = sorted((repo / "docs/boxes/hygiene/hygiene").glob("2*.md"))
+    entries = sorted((repo / "docs/boxes/codescout/hygiene").glob("2*.md"))
     if not any(f"next_sweep_due: '{due}'" in e.read_text() or f"next_sweep_due: {due}" in e.read_text() for e in entries):
         return bad(f"{label}: the sweep entry carries next_sweep_due", f"no entry of {len(entries)} holds {due}")
     ok(f"{label}: the sweep entry carries next_sweep_due")

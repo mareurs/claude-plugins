@@ -258,7 +258,7 @@ if (!isCodexHost() && sessionMayHaveSkillTool()) {
 
 // Tracker-hygiene overdue nudge (ISO date; due-today counts; local date to match `date +%F`).
 // The due date is the greatest `next_sweep_due` in the frontmatter of the entries of the
-// hygiene box; when no entry carries a valid date, the flat log's `next-sweep-due:` decides.
+// hygiene box (docs/boxes/codescout/hygiene, or the older docs/boxes/hygiene/hygiene); when no entry carries a valid date, the flat log's `next-sweep-due:` decides.
 const readHygieneDue = (root) => {
   const ISO = /^\d{4}-\d{2}-\d{2}$/;
   // A value as a hand edit may leave it: optional quotes, optional trailing `# comment`.
@@ -267,22 +267,25 @@ const readHygieneDue = (root) => {
     return ISO.test(v) ? v : '';
   };
   let best = '';
-  const boxDir = join(root, 'docs', 'boxes', 'hygiene', 'hygiene');
-  let entries = [];
-  try {
-    entries = readdirSync(boxDir);
-  } catch {
-    /* no box */
-  }
-  for (const entry of entries) {
-    if (!entry.endsWith('.md') || entry === 'readme.md') continue;
+  // The skill makes the box at codescout/hygiene; a box made before that sits at hygiene/hygiene.
+  for (const sub of [['codescout', 'hygiene'], ['hygiene', 'hygiene']]) {
+    const boxDir = join(root, 'docs', 'boxes', ...sub);
+    let entries = [];
     try {
-      const fm = readFileSync(join(boxDir, entry), 'utf8').replace(/^﻿/, '').match(/^---\r?\n([\s\S]*?)\r?\n---/);
-      const mm = fm && fm[1].match(/^next_sweep_due:[ \t]*(.+?)[ \t]*$/m);
-      const d = mm ? isoOf(mm[1]) : '';
-      if (d && d > best) best = d;
+      entries = readdirSync(boxDir);
     } catch {
-      /* one unreadable entry never hides the others */
+      /* no box here */
+    }
+    for (const entry of entries) {
+      if (!entry.endsWith('.md') || entry === 'readme.md') continue;
+      try {
+        const fm = readFileSync(join(boxDir, entry), 'utf8').replace(/^﻿/, '').match(/^---\r?\n([\s\S]*?)\r?\n---/);
+        const mm = fm && fm[1].match(/^next_sweep_due:[ \t]*(.+?)[ \t]*$/m);
+        const d = mm ? isoOf(mm[1]) : '';
+        if (d && d > best) best = d;
+      } catch {
+        /* one unreadable entry never hides the others */
+      }
     }
   }
   if (best) return best;

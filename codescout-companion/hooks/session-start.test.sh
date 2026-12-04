@@ -405,13 +405,28 @@ hbox_entry() { # name, frontmatter line (may be empty), body line (may be empty)
   mkdir -p "$HBOX"
   printf -- '---\nkind: entry\nentry_kind: sweep\n%s\n---\n%s\n' "$2" "$3" > "$HBOX/$1.md"
 }
-hbox_reset() { rm -rf "$TMP/docs/boxes/hygiene"; rm -f "$LEDGER"; }
+hbox_reset() { rm -rf "$TMP/docs/boxes/hygiene" "$TMP/docs/boxes/codescout"; rm -f "$LEDGER"; }
 hbox_nudges() { ctx startup | grep -q "TRACKER HYGIENE: sweep overdue (due $1)"; }
 hbox_silent() { ! ctx startup | grep -q "TRACKER HYGIENE"; }
 
 hbox_reset
 hbox_entry 2026-01-01-sweep "next_sweep_due: 2020-01-01" ""
 hbox_nudges 2020-01-01 && pass "box overdue → nudge with the date" || fail "box overdue entry did not nudge"
+
+# The skill makes the box at codescout/hygiene; an older box sits at hygiene/hygiene. Both count.
+HBOX_OLD="$HBOX"
+hbox_reset
+HBOX="$TMP/docs/boxes/codescout/hygiene"
+hbox_entry 2026-01-01-sweep "next_sweep_due: 2020-01-01" ""
+hbox_nudges 2020-01-01 && pass "codescout/hygiene box overdue → nudge with the date" || fail "codescout/hygiene box overdue entry did not nudge"
+
+hbox_reset
+HBOX="$TMP/docs/boxes/codescout/hygiene"
+hbox_entry 2026-01-01-new "next_sweep_due: 2099-01-01" ""
+HBOX="$HBOX_OLD"
+hbox_entry 2026-02-01-old "next_sweep_due: 2020-01-01" ""
+hbox_silent && pass "both layouts: the greatest date decides" || fail "both layouts: the greatest date must decide"
+HBOX="$HBOX_OLD"
 
 hbox_reset
 hbox_entry 2026-01-01-sweep "next_sweep_due: 2099-01-01" ""
