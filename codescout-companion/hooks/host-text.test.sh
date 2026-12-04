@@ -73,7 +73,9 @@ for host in codex claude none; do
     check "session-start/$host: keeps the Skill() advice" "$out" has "Skill('codescout-companion:reconnaissance')"
     check "session-start/$host: keeps ToolSearch" "$out" has "ToolSearch"
     check "session-start/$host: names claude mcp list" "$out" has "claude mcp list"
+    check "session-start/$host: preloads references in one select" "$out" has "mcp__codescout__symbols,mcp__codescout__references"
   fi
+  check "session-start/$host: names no renamed tool" "$out" not "semantic_search"
 done
 
 # --- PreToolUse deny footer, then the repeat pointer inside the 3 s window, as the main agent ---
@@ -108,9 +110,12 @@ for host in codex claude none; do
   if [ $host = codex ]; then
     check "subagent-guidance/codex: no ToolSearch" "$out" not "ToolSearch"
     check "subagent-guidance/codex: still names the tools" "$out" has "mcp__codescout__*"
+    check "subagent-guidance/codex: names references" "$out" has "symbols, references,"
   else
     check "subagent-guidance/$host: keeps the ToolSearch step" "$out" has "ONE ToolSearch call"
+    check "subagent-guidance/$host: preloads references in the select" "$out" has "mcp__codescout__symbols,mcp__codescout__references,"
   fi
+  check "subagent-guidance/$host: names no renamed tool" "$out" not "semantic_search"
 done
 
 echo "── host-text: $PASS passed, $FAIL failed"

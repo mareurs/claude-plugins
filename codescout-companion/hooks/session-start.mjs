@@ -451,7 +451,7 @@ If tools are unavailable, the MCP server failed to connect (check \`codex mcp li
 
 `
   : `codescout: Detected in config (${d.CS_SERVER_NAME}).
-If the tools are deferred, load them with ToolSearch (select:mcp__codescout__<tool>).
+If the tools are deferred, load them with ToolSearch: select:mcp__codescout__symbols,mcp__codescout__references,mcp__codescout__workspace (others: mcp__codescout__<tool>).
 If tools are unavailable, the MCP server failed to connect (check \`claude mcp list\`).
 
 `;

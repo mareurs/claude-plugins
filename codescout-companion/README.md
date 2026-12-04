@@ -27,7 +27,7 @@ Start a new Claude Code session — the plugin activates automatically.
 ## What It Does
 
 - **System prompt injection** — Injects an active tool-use directive into all coding subagents (SubagentStart hook); appends `.codescout/system-prompt.md` when present. Also injects memory hints, drift warnings, and onboarding nudge into the main agent (SessionStart hook).
-- **Tool routing** — Warns when Read/Grep/Glob are used on source files, suggests `symbols`, `search_pattern` etc. (PostToolUse hook). Generic tool routing is already covered by codescout's MCP `server_instructions`.
+- **Tool routing** — Warns when Read/Grep/Glob are used on source files, suggests `symbols`, `references` etc. (PostToolUse hook). Generic tool routing is already covered by codescout's MCP `server_instructions`.
 - **Auto-reindex** — Checks index staleness at session start, triggers `codescout index` in background if behind HEAD
 - **Drift warnings** — Surfaces high-drift files and flags stale docs/memories
 - **Worktree guard** — Blocks codescout write tools until `workspace` is called after `EnterWorktree`
