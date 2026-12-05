@@ -53,7 +53,7 @@ A criterion about behaviour you cannot establish by reading (runtime, performanc
 
 ## Step 4 - Print the report
 
-Use the layout in [[report-format]]. It states the counts, one line per criterion, and the evidence.
+Use the layout in [references/report-format.md](references/report-format.md). It states the counts, one line per criterion, and the evidence.
 
 ## Step 5 - Record the verdict
 
