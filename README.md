@@ -183,7 +183,7 @@ For [OpenCode](https://opencode.ai) v2, the adapter in [`harnesses/opencode/`](.
 
 Install with the commands in [Quick Start](#quick-start). `buddy`, `statusline` and `hint-echo` are opt-in (`--plugins …` or `--plugins all`): `buddy` runs Python on every tool call. After installing, run `opencode service restart` (the shared background service keeps the plugin code it loaded first), then restart the TUI. `buddy` needs `python3` with PyYAML.
 
-See [harnesses/opencode/README.md](./harnesses/opencode/README.md) for detection rules, the TUI parts, limits, and what is verified live versus asserted.
+See [[opencode|harnesses/opencode/README.md]] for detection rules, the TUI parts, limits, and what is verified live versus asserted.
 ## Plugins
 
 ### SDD (Specification-Driven Development)
