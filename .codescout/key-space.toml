@@ -1,0 +1,14 @@
+# Which subtrees of this repo have no artifact key.
+#
+# A document outside the key space has no key and takes no part in uniqueness. Glob semantics:
+# `*` matches across `/`, patterns are anchored at the git root, and a bare directory name
+# excludes its whole subtree. The rule and its parser: codescout's
+# src/librarian/identity/key_space.rs.
+exclude = [
+    # Names dictated by the agent harness: `<plugin>/skills/<name>/SKILL.md` and its
+    # `references/*.md`. An agent that loads a skill opens its references by path, and the skill
+    # suites assert that SKILL.md links `references/*.md`, so a `[[key]]` rewrite breaks them
+    # (claude-plugins 8e22c1da). Every SKILL.md would also take the key `skill`. The pattern also
+    # covers the replayed `.claude/skills/` copies under buddy/tests, which are recorded evidence.
+    "*/skills",
+]
