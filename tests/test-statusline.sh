@@ -127,4 +127,24 @@ else
   fail "effort: ctx and worktree fields still read correctly" "$OUT"
 fi
 
+# Test 15: the token count comes from current_usage, not size × percent.
+# CC computes used_percentage against the effective (auto-compact) window
+# but reports the model's full window as context_window_size, so with a
+# 1M model and a 400k effective window, 24% × 1M showed 240k for ~99k used.
+WIDE='{"model":{"display_name":"test-model"},"context_window":{"used_percentage":24,"context_window_size":1000000,"current_usage":{"input_tokens":2,"cache_creation_input_tokens":1988,"cache_read_input_tokens":97169}}}'
+OUT=$(echo "$WIDE" | bash "$STATUSLINE" 2>/dev/null | strip_ansi)
+if echo "$OUT" | grep -q "ctx 24%(99k)"; then
+  pass "ctx tokens: summed from current_usage (99k, not 240k)"
+else
+  fail "ctx tokens: summed from current_usage (99k, not 240k)" "$OUT"
+fi
+
+# Test 16: no current_usage (before the first response) → no token count
+OUT=$(echo '{"model":{"display_name":"test-model"},"context_window":{"used_percentage":0,"context_window_size":1000000,"current_usage":null}}' | bash "$STATUSLINE" 2>/dev/null | strip_ansi)
+if echo "$OUT" | grep -q "ctx 0%" && ! echo "$OUT" | grep -qE "ctx 0%\("; then
+  pass "ctx tokens: omitted without current_usage"
+else
+  fail "ctx tokens: omitted without current_usage" "$OUT"
+fi
+
 print_summary "statusline"

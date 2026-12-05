@@ -19,7 +19,10 @@ input=$(cat)
 jq_out="$(echo "$input" | jq -r '
   (.model.display_name // ""),
   (.context_window.used_percentage // ""),
-  (.context_window.context_window_size // ""),
+  (.context_window.current_usage // null
+    | if type == "object"
+      then ((.input_tokens // 0) + (.cache_creation_input_tokens // 0) + (.cache_read_input_tokens // 0))
+      else "" end),
   (.rate_limits.five_hour.used_percentage // ""),
   (.rate_limits.five_hour.resets_at // ""),
   (.rate_limits.seven_day.used_percentage // ""),
@@ -44,7 +47,7 @@ readarray -t F <<< "$jq_out"
 
 MODEL="${F[0]}"
 CTX_PCT="${F[1]}"
-CTX_SIZE="${F[2]}"
+CTX_USED="${F[2]}"
 RATE_5H="${F[3]}"
 RATE_5H_RESET="${F[4]}"
 RATE_7D="${F[5]}"
@@ -161,9 +164,11 @@ if [[ -n "$CTX_PCT" ]]; then
   ctx_int=$(int_pct "$CTX_PCT")
   c=$(color_pct "$ctx_int")
   out+="${DIM}ctx${RST} ${c}${ctx_int}%${RST}"
-  if [[ -n "$CTX_SIZE" && "$CTX_SIZE" != "0" ]]; then
-    ctx_used=$(( CTX_SIZE * ctx_int / 100 ))
-    out+="${DIM}($(format_k "$ctx_used"))${RST}"
+  # Tokens come from current_usage. CC computes used_percentage against the
+  # effective (auto-compact) window but reports the model's full window as
+  # context_window_size, so size × percent overstates the count.
+  if [[ -n "$CTX_USED" && "$CTX_USED" != "0" ]]; then
+    out+="${DIM}($(format_k "$CTX_USED"))${RST}"
   fi
 else
   out+="${DIM}ctx --${RST}"
