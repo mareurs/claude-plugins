@@ -1,6 +1,6 @@
 # Pi harness
 
-The Pi member of this repository's [other-harness adapters](../README.md). Companion extensions for [pi](https://github.com/earendil-works/pi-mono).
+The Pi member of this repository's [[harnesses|other-harness adapters]]. Companion extensions for [pi](https://github.com/earendil-works/pi-mono).
 Wires all skills from this repo into pi, adds an editor widget for MCP and skill status,
 and connects codescout's code-intelligence tools as first-class pi tools.
 

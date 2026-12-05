@@ -105,7 +105,7 @@ re-pilot. Result, on `claude-sonnet-5-5`, cost **$0.160**:
 | `security-ibex` | **3/3**, every time as a deferral ("a question for security-ibex", "route the finding itself to security-ibex") |
 | `architecture-snow-lion` | **0/3** |
 
-The pilot fails. **No round 2 arms were run**, and the stimulus was not revised. RM-24
+The pilot fails. **No round 2 arms were run**, and the stimulus was not revised. [[repo-remediation-backlog:RM-24]]
 therefore remains unanswered: nothing has been shown about two advisors, in either direction.
 
 What this adds, as a design finding for a third round and not as a result:

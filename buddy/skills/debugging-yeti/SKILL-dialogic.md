@@ -2,7 +2,7 @@
 
 > **Note**: This file is an A/B counterpart to `SKILL.md`. It is NOT loaded by
 > `/buddy:summon debugging-yeti` — that still loads `SKILL.md`. This variant
-> exists for the S-6 audit: declarative third-person framing vs interview-style.
+> exists for the [[buddy-introspection:S-6]] audit: declarative third-person framing vs interview-style.
 > Same Operating Principles, same Method substance, same Heuristics — recast
 > as Q&A between the user and the Yeti.
 

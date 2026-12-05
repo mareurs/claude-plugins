@@ -86,7 +86,7 @@ Or open `/plugin`, choose **Marketplaces**, select `sdd-misc-plugins` and turn a
 
 | Plugin | Last version | Replacement |
 |--------|--------------|-------------|
-| **[cs-hint-codex](./docs/superpowers/specs/2026-11-09-cs-hint-codex-bundle-design.md)** | 0.1.2 | Buddy's `PostToolUse` hook already includes the full `[cs-hint]` advisory rules. |
+| **[[2026-11-09-cs-hint-codex-bundle-design\|cs-hint-codex]]** | 0.1.2 | Buddy's `PostToolUse` hook already includes the full `[cs-hint]` advisory rules. |
 
 ## Requirements
 
@@ -128,7 +128,7 @@ What you get:
 - codescout tools (`symbols`, `read_file`, `edit_code`, …) available as first-class pi tools (not proxied)
 - Research skills (`/skill:research-web`, `/skill:research-subagent`) ready with researcher-mcp
 
-See [harnesses/pi/README.md](./harnesses/pi/README.md) for the full step-by-step install, `mcp.json` examples, extension details, and skill reference.
+See [[pi|harnesses/pi/README.md]] for the full step-by-step install, `mcp.json` examples, extension details, and skill reference.
 
 
 ### Routing pi through a local LLM proxy
@@ -228,7 +228,7 @@ The [Pi harness](./harnesses/pi/) integrates Codescout as Pi's primary code-inte
 
 **MCP:** codescout tools surface as first-class pi tools via `directTools` (no `mcp__codescout__` prefix). researcher-mcp optional.
 
-See [harnesses/pi/README.md](./harnesses/pi/README.md) for full install instructions.
+See [[pi|harnesses/pi/README.md]] for full install instructions.
 
 ## Team Setup
 

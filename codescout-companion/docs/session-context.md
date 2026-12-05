@@ -57,7 +57,7 @@ The matching Codescout reader normalizes paginated event_msg/item_completed McpT
 
 Actual Codex root 01a12f3a-ae7e-7882-87e8-8b6e4eb81706 wrote a disposable Rust file. On resume, its ordinary formatter retained known THIS-session ownership, exited 1/UNKNOWN and left exact bytes unchanged. Complete code-mode execution inventory and successful Codex owned formatting remain unestablished. Kat's authenticated smoke remains pending because reauthentication is unavailable.
 
-The implementation [review](../../../docs/reviews/2026-10-10-harness-neutral-session-identity.md) links native evidence and applied mutation results. F-16 was installed and freshly verified on 2026-10-11; the shared executable's hash changed afterward, so the 2026-10-12 resumed check uses the saved verified production artifact. Existing peer processes were preserved.
+The implementation [review](../../../docs/reviews/2026-10-10-harness-neutral-session-identity.md) links native evidence and applied mutation results. [[guard-hardening-session-log:F-16]] was installed and freshly verified on 2026-10-11; the shared executable's hash changed afterward, so the 2026-10-12 resumed check uses the saved verified production artifact. Existing peer processes were preserved.
 
 ## Observed capabilities — 2026-10-10
 

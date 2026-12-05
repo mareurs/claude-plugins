@@ -1,6 +1,6 @@
 # ES-17 probes (throwaway)
 
-Scripts behind the results in tracker ES-17 (`docs/trackers/effort-steering-second-phase.md`): can a Claude
+Scripts behind the results in tracker [[effort-steering-second-phase:ES-17]] (`docs/trackers/effort-steering-second-phase.md`): can a Claude
 Code mod (`turn.step`) set the request's effort, does it reach the API, and what does a change do to the
 prompt cache. They call the real API. Delete this directory with `effort-steering/spikes/` before any
 `plugin.json` lands.
@@ -20,7 +20,7 @@ measured with Claude Code 2.1.292.
 
 ## Contents
 
-| File | What it answered (see ES-17 for the numbers) |
+| File | What it answered (see [[effort-steering-second-phase:ES-17]] for the numbers) |
 |---|---|
 | `mods/effort-observer` | Read-only: does `turn.step` fire, and what do `effort`, `model`, `index` hold. Hot-reloaded into a live session; set `DIR` in its `register.ts` first. |
 | `mods/effort-rewriter`, `run-probe1.sh` | Does `next({ ...e, effort })` change the request (one word in `.effort-probe`): none, low, high on one prompt. |

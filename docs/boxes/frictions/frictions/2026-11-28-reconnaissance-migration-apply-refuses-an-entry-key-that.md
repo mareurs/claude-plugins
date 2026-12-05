@@ -14,7 +14,7 @@ tool: codescout trackers apply
 
 **What happened (2026-11-28):** I moved `docs/trackers/reconnaissance-patterns.md` of MRV-poc into the existing collection `recon/recon`, with the mapping draft of `codescout-companion/skills/reconnaissance/references/migration.md`. `apply` exited 1 and wrote nothing: `R-1: the key 2026-07-20-grep-against-a-run-command-cmd-buffer-silently-false is already used by docs/boxes/data-readiness/detached-app-session-log/2026-07-20-grep-against-a-run-command-cmd-buffer-silently-false.md. Set overrides.R-1.slug.`
 
-**Cause:** An entry key is `<date>-<slug of the title>`. Two records with the same date and the same title (here R-1 and a finding of another ledger that had been migrated earlier the same day) get the same key, and the key is unique across the repository, not per collection.
+**Cause:** An entry key is `<date>-<slug of the title>`. Two records with the same date and the same title (here [[2026-07-28-spec-testing-sections-assert-on-the-harness-and-harness:R-1]] and a finding of another ledger that had been migrated earlier the same day) get the same key, and the key is unique across the repository, not per collection.
 
 **What I did:** I added `[overrides."R-1"] slug = "r-1-grep-against-a-run-command-cmd-buffer-silently-false"` and ran `apply` again: exit 0.
 

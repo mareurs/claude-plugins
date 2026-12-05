@@ -1,6 +1,6 @@
 # S5 — does an effort-steering sentence hurt coding quality?
 
-Throwaway spike code (ES-10: no `plugin.json`, no marketplace entry, no README row). S5 runs a coding agent in Docker on real fix-commit tasks in three arms and decides whether the S4 steering sentence ("Answer directly without deliberating.") costs quality. The design is `docs/superpowers/specs/2026-10-07-effort-steering-quality-test-design.md`, the plan `docs/superpowers/plans/2026-10-07-effort-steering-quality-test.md`.
+Throwaway spike code ([[effort-steering-second-phase:ES-10]]: no `plugin.json`, no marketplace entry, no README row). S5 runs a coding agent in Docker on real fix-commit tasks in three arms and decides whether the S4 steering sentence ("Answer directly without deliberating.") costs quality. The design is `docs/superpowers/specs/2026-10-07-effort-steering-quality-test-design.md`, the plan `docs/superpowers/plans/2026-10-07-effort-steering-quality-test.md`.
 
 | Arm | Setting | Runs per task (measured) | Runs per task (calibration) |
 |---|---|---|---|
@@ -189,7 +189,7 @@ The Report is printed as JSON, **with `excluded` in full** (every registered tas
 node -e "const fs=require('fs');for(const l of fs.readFileSync(process.argv[1],'utf8').split('\n'))if(l.trim()){const r=JSON.parse(l);if(!('type' in r))console.log(JSON.stringify({...r,mode:process.argv[2]}))}" <from-rows.jsonl> <new-mode> > <new-file.jsonl>
 ```
 
-(it drops the `type` lines and rewrites `mode` on the rest; never write over `rows-measure.jsonl` with it). Write the result into ES-22; the operator rules on G4.
+(it drops the `type` lines and rewrites `mode` on the rest; never write over `rows-measure.jsonl` with it). Write the result into [[effort-steering-second-phase:ES-22]]; the operator rules on G4.
 
 ### What the registration holds, and where each value comes from
 
