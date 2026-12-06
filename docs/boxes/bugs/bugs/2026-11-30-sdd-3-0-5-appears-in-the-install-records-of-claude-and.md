@@ -23,4 +23,6 @@ status_since: 2026-11-30
 
 **Tests added:** none: the cause of the 3.0.5 record is not found, so there is nothing to pin.
 
+**Recurred 2026-12-06 in ~/.claude-kat:** record pinned sdd 3.0.5 (gitCommitSha 45dab23f, the HEAD); cache dir sdd/3.0.5 created 09:51:43 local, only plugin.json (version string) differs from 3.0.4. Marketplace refresh stamps were 09:42:51-54, so timing alone does not name the refresh as the writer. Cause still NOT FOUND. Repaired as before: backup installed_plugins.json.bak-sdd305-20261206, record repointed to 3.0.4; check-profile-parity.sh: OK sdd 3.0.4 across 6 profiles. Next: run inotifywait on installed_plugins.json to catch the writer at the next recurrence.
+
 **Resume:** Find what wrote 3.0.5 (a manual install or update in those two profiles, 2026-11-30 or later). If it recurs, run check-profile-parity.sh and keep the .bak-sdd305 files until then.
