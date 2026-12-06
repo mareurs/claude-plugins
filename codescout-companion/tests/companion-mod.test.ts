@@ -818,7 +818,7 @@ test('describe: a pool that cannot be read leaves the description alone', async 
 // Measured 2026-11-24 (subagents, Haiku and Sonnet, n=3): behind ToolSearch a subagent chose Bash first
 // 3 of 3 whatever the description said; with the schemas in the list it chose run_command 5 of 6.
 
-const PINNED = ['run_command', 'read_file', 'edit_file', 'create_file', 'grep', 'tree', 'symbols', 'edit_code', 'memory']
+const PINNED = ['run_command', 'read_file', 'edit_file', 'create_file', 'grep', 'symbols', 'edit_code', 'memory']
 
 test('pin: each listed codescout tool is taken out from behind ToolSearch, its text kept', async ($, on) => {
   describeSetup(on)
@@ -834,6 +834,15 @@ test('pin: a codescout tool that is not listed stays where the engine put it', a
   describeSetup(on)
 
   const r: any = await describe_($, 'mcp__codescout__index')
+
+  expect(r.isDeferred).toBe(true)
+})
+
+// A/B 2026-12-06 (codescout box `harnesses`): pinned or not, a subagent listed files with Bash, never tree.
+test('pin: tree stays behind ToolSearch', async ($, on) => {
+  describeSetup(on)
+
+  const r: any = await describe_($, 'mcp__codescout__tree')
 
   expect(r.isDeferred).toBe(true)
 })

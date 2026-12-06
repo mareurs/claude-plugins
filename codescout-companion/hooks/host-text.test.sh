@@ -73,7 +73,14 @@ for host in codex claude none; do
     check "session-start/$host: keeps the Skill() advice" "$out" has "Skill('codescout-companion:reconnaissance')"
     check "session-start/$host: keeps ToolSearch" "$out" has "ToolSearch"
     check "session-start/$host: names claude mcp list" "$out" has "claude mcp list"
-    check "session-start/$host: preloads references in one select" "$out" has "mcp__codescout__symbols,mcp__codescout__references"
+    check "session-start/$host: offers only deferred tools to ToolSearch" "$out" has "select:mcp__codescout__references,mcp__codescout__workspace"
+    check "session-start/$host: does not offer a pinned tool to ToolSearch" "$out" not "select:mcp__codescout__symbols"
+    if [ $host = claude ]; then
+      mkdir -p "$PROJ/.claude"; printf '{"block_reads": false}\n' > "$PROJ/.claude/codescout-companion.json"
+      unpinned="$(run $host session-start.mjs "{\"cwd\":\"$PROJ\",\"source\":\"startup\",\"session_id\":\"h${n}u\"}" | jq -r '.hookSpecificOutput.additionalContext // ""')"
+      rm -f "$PROJ/.claude/codescout-companion.json"
+      check "session-start/$host: block_reads false offers symbols too" "$unpinned" has "select:mcp__codescout__symbols,mcp__codescout__references"
+    fi
   fi
   check "session-start/$host: names no renamed tool" "$out" not "semantic_search"
 done

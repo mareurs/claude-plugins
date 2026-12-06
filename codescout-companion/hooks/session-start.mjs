@@ -17,6 +17,7 @@ import { readInput, detectFor, git, emit, isClaudeProcess, isCodexProcess, isCod
 import { fileURLToPath } from 'node:url';
 import { fetchRootView, hotViewBlock } from './hot-view.mjs';
 import { scratchChildEnv, scratchEarlierCount, scratchEarlierLine, scratchOpenCount, scratchSessionText } from './scratch-pointer.mjs';
+import { ROUTING_FILES, blockReadsOffOf, sessionSelect } from './core/pin.mjs';
 
 const input = readInput();
 if (!input) process.exit(0);
@@ -447,14 +448,19 @@ if (hotView && source !== 'resume' && source !== 'compact') {
   if (hvRoot) hotViewText = hotViewBlock({ root: hvRoot, binary: hvBinary, answer: hvBinary ? rootViewOnce(hvRoot, hvBinary) : undefined });
 }
 
-// Connectivity note.
+// Connectivity note. The mod (register.ts) pins the PIN tools unless block_reads is off, and the
+// first routing file that can be read decides, as there; the select then names only deferred tools.
+let routingText = null;
+for (const f of ROUTING_FILES) {
+  try { routingText = readFileSync(join(cwd, '.claude', f), 'utf8'); break; } catch { /* next file */ }
+}
 msg += isCodexHost()
   ? `codescout: Detected in config (${d.CS_SERVER_NAME}).
 If tools are unavailable, the MCP server failed to connect (check \`codex mcp list\`).
 
 `
   : `codescout: Detected in config (${d.CS_SERVER_NAME}).
-If the tools are deferred, load them with ToolSearch: select:mcp__codescout__symbols,mcp__codescout__references,mcp__codescout__workspace (others: mcp__codescout__<tool>).
+If a codescout tool is not in your tool list, load it with ToolSearch: select:${sessionSelect(!blockReadsOffOf(routingText))} (others: mcp__codescout__<tool>).
 If tools are unavailable, the MCP server failed to connect (check \`claude mcp list\`).
 
 `;

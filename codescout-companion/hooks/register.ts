@@ -13,6 +13,8 @@ import { postTool } from './core/post-tool.mjs'
 import { readAgentRoot, writeAgentRecord } from './core/agent-records.mjs'
 // @ts-expect-error TS7016: plain JavaScript
 import { detectFacts } from './core/lib-core.mjs'
+
+import { PIN, ROUTING_FILES, blockReadsOffOf } from './core/pin.mjs'
 // @ts-expect-error TS7016: plain JavaScript
 import { modIo, cmdUnsafe, clearTmpState } from './io-mod.mjs'
 import { registerBoxTool, startBoxTool } from './box-tool.ts'
@@ -239,21 +241,16 @@ async function getEnv($: any): Promise<Env | null> {
   return env ?? null
 }
 
-// The guard's rule: the FIRST config file that exists decides; `false` or "false" opts out.
+// The guard's rule (`blockReadsOffOf`): the FIRST config file that exists decides; `false` or "false" opts out.
 async function blockReadsOff($: any, cwd: string): Promise<boolean> {
-  for (const f of ['codescout-companion.json', 'codescout-routing.json']) {
+  for (const f of ROUTING_FILES) {
     let text: string
     try {
       text = await $.fs.read(`${cwd}/.claude/${f}`)
     } catch {
       continue
     }
-    try {
-      const v = JSON.parse(text).block_reads
-      return v === false || v === 'false'
-    } catch {
-      return false
-    }
+    return blockReadsOffOf(text)
   }
   return false
 }
@@ -297,9 +294,7 @@ async function describeAdvice($: any, tool: string): Promise<string | null> {
   )
 }
 
-// The codescout tools whose schema goes in the prompt list. Behind ToolSearch a subagent chose Bash
-// first whatever the description said; with the schema in the list it chose the codescout tool.
-const PIN = ['run_command', 'read_file', 'edit_file', 'create_file', 'grep', 'tree', 'symbols', 'edit_code', 'memory']
+// The codescout tools whose schema goes in the prompt list: `PIN` in `core/pin.mjs`, with the measurement.
 
 // May the schemas be placed in the prompt list? Not when block_reads is false, and not when that
 // cannot be read: placing them changes every request of the session.
