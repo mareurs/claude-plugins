@@ -8,7 +8,6 @@ use crate::{
 };
 use sha2::{Digest, Sha256};
 use std::{
-    collections::HashSet,
     fs,
     path::{Path, PathBuf},
 };
@@ -38,18 +37,23 @@ impl AgyEndpoint {
             self.session_id
         )
     }
-    /// 0 = exact key or id; 1 = id prefix of at least four characters.
+    /// 0 = exact key or id; 1 = id prefix of at least four characters. Like Codex, the
+    /// `agy:` prefix may carry the id alone, or the data dir (full path or folder name) and the id.
     pub fn match_rank(&self, target: &str) -> Option<u8> {
         if target == self.key() {
             return Some(0);
         }
         let mut query = target;
         if let Some(rest) = target.strip_prefix("agy:") {
-            let (dir, id) = rest.rsplit_once(':')?;
-            if Path::new(dir) != self.data_dir {
-                return None;
+            query = rest;
+            if let Some((dir, id)) = rest.rsplit_once(':') {
+                if Path::new(dir) != self.data_dir
+                    && Some(dir) != self.data_dir.file_name().and_then(|s| s.to_str())
+                {
+                    return None;
+                }
+                query = id;
             }
-            query = id;
         } else if target.contains(':') {
             return None;
         }
@@ -68,6 +72,15 @@ impl AgyEndpoint {
 fn is_agy(argv0: &[u8]) -> bool {
     let name = argv0.rsplit(|b| *b == b'/').next().unwrap_or_default();
     name == b"agy" || name.starts_with(b"agy.")
+}
+
+/// Whether `pid` runs agy (or a renamed agy binary), whatever conversations it holds.
+pub fn is_agy_process(roots: &Roots, pid: u32) -> bool {
+    read_limited(
+        &roots.proc_root.join(pid.to_string()).join("cmdline"),
+        65536,
+    )
+    .is_some_and(|raw| raw.split(|b| *b == 0).next().is_some_and(is_agy))
 }
 
 /// `<data dir>/presence/<conversation id>.lock` -> (data dir, conversation id).
@@ -117,7 +130,6 @@ pub fn discover_agy(roots: &Roots) -> Vec<AgyEndpoint> {
         let Ok(fds) = fs::read_dir(path.join("fd")) else {
             continue;
         };
-        let mut seen = HashSet::new();
         for fd in fds.flatten() {
             let Ok(target) = fs::read_link(fd.path()) else {
                 continue;
@@ -127,9 +139,6 @@ pub fn discover_agy(roots: &Roots) -> Vec<AgyEndpoint> {
             else {
                 continue;
             };
-            if !seen.insert(session_id.clone()) {
-                continue;
-            }
             out.push(AgyEndpoint {
                 data_dir,
                 pid,
@@ -142,5 +151,8 @@ pub fn discover_agy(roots: &Roots) -> Vec<AgyEndpoint> {
     out.sort_by(|a, b| {
         (&a.data_dir, &a.session_id, a.pid).cmp(&(&b.data_dir, &b.session_id, b.pid))
     });
+    // One row per conversation, the lowest pid: a second fd in one process, or a second
+    // process holding the same lock, would give two rows with one key.
+    out.dedup_by(|b, a| a.data_dir == b.data_dir && a.session_id == b.session_id);
     out
 }

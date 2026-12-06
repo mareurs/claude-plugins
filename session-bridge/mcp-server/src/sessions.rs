@@ -75,6 +75,25 @@ impl Session {
             Self::Agy(e) => Some(&e.cwd),
         }
     }
+    /// One `sessions --json` row. `config_dir` is the Claude or Codex profile dir, or the
+    /// OpenCode or agy data dir; overseer reads `harness` to pick a transcript reader.
+    pub fn json_row(&self) -> Value {
+        let (harness, pid, dir) = match self {
+            Session::Claude(e) => ("claude", e.pid, &e.config_dir),
+            Session::Codex(e) => ("codex", e.pid, &e.config_dir),
+            Session::OpenCode(e) => ("opencode", 0, &e.data_dir),
+            Session::Agy(e) => ("agy", e.pid, &e.data_dir),
+        };
+        serde_json::json!({
+            "key": self.key(),
+            "harness": harness,
+            "pid": pid,
+            "config_dir": dir,
+            "session_id": self.session_id(),
+            "cwd": self.cwd(),
+        })
+    }
+
     pub fn render(&self, you: bool) -> String {
         match self {
             Self::Claude(e)=>format!("{}{} harness=claude session={} name={} kind={} status={} cwd={} repo={}{}",e.key(),if you{" (you)"}else{""},e.session_id,
@@ -297,8 +316,10 @@ pub fn resolve_session<'a>(
         )),
     }
 }
-/// Explicit request metadata wins. Without it, a nearer validated Claude host wins
-/// over inherited Codex variables; an intervening Codex host prevents selecting an outer Claude.
+/// Explicit request metadata wins. Without it, the nearest host process owns the call: a
+/// validated Claude host wins over inherited Codex variables, and an intervening Codex host
+/// prevents selecting an outer Claude. An agy host gives no caller, even when an outer Claude
+/// or an inherited `CODEX_THREAD_ID` could speak for it: agy calls have no identity yet.
 pub fn caller_session<'a>(
     sessions: &'a [Session],
     roots: &Roots,
@@ -307,34 +328,35 @@ pub fn caller_session<'a>(
     env: &dyn Fn(&str) -> Option<String>,
 ) -> Result<Option<&'a Session>> {
     if meta.get("threadId").is_none() {
-        if let Some(claude_pid) = claude_pid_of(roots, start_pid) {
-            let mut pid = start_pid;
-            let mut seen = std::collections::HashSet::new();
-            while pid > 1 && seen.insert(pid) {
-                if pid == claude_pid {
-                    let hits: Vec<_> = sessions
-                        .iter()
-                        .filter(|s| matches!(s, Session::Claude(e) if e.pid == pid))
-                        .collect();
-                    return match hits.as_slice() {
-                        [one] => Ok(Some(one)),
-                        _ => Err(anyhow!(
-                            "Claude caller registration is unavailable or ambiguous"
-                        )),
-                    };
-                }
-                // A Codex or agy host between the caller and Claude owns the call.
-                if sessions.iter().any(|s| {
-                    matches!(s, Session::Codex(e) if e.pid == pid)
-                        || matches!(s, Session::Agy(e) if e.pid == pid)
-                }) {
-                    break;
-                }
-                let Some(parent) = crate::endpoints::ppid_of(roots, pid) else {
-                    break;
+        let claude_pid = claude_pid_of(roots, start_pid);
+        let mut pid = start_pid;
+        let mut seen = std::collections::HashSet::new();
+        while pid > 1 && seen.insert(pid) {
+            if Some(pid) == claude_pid {
+                let hits: Vec<_> = sessions
+                    .iter()
+                    .filter(|s| matches!(s, Session::Claude(e) if e.pid == pid))
+                    .collect();
+                return match hits.as_slice() {
+                    [one] => Ok(Some(one)),
+                    _ => Err(anyhow!(
+                        "Claude caller registration is unavailable or ambiguous"
+                    )),
                 };
-                pid = parent;
             }
+            if sessions
+                .iter()
+                .any(|s| matches!(s, Session::Codex(e) if e.pid == pid))
+            {
+                break;
+            }
+            if crate::agy::is_agy_process(roots, pid) {
+                return Ok(None);
+            }
+            let Some(parent) = crate::endpoints::ppid_of(roots, pid) else {
+                break;
+            };
+            pid = parent;
         }
     }
     let sid = meta

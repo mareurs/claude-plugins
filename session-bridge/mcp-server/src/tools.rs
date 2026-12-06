@@ -88,7 +88,7 @@ pub async fn list_sessions(
     if lines.is_empty() {
         lines.push(match my_repo.as_ref().filter(|_| !args.all) {
             Some(repo) => format!("No live sessions in this repository ({}).", repo.display()),
-            None => "No live Claude Code sessions, rollout-backed Codex threads or OpenCode sessions found.".into(),
+            None => "No live Claude Code sessions, rollout-backed Codex threads, OpenCode sessions or agy conversations found.".into(),
         });
     }
     if !hidden.is_empty() {
@@ -100,7 +100,7 @@ pub async fn list_sessions(
     if my_repo.is_none() && !args.all {
         lines.push("Repository filter not applied: the caller's repository is unknown, so every session is listed.".into());
     }
-    lines.push("Scope: local Linux, Claude native/IPC session registrations, Codex open rollouts and live OpenCode sessions (top-level, not bridge ask forks, running or active within SESSION_BRIDGE_OPENCODE_RECENT_HOURS); saved-only Codex threads and hosts without open rollouts are outside this listing.".into());
+    lines.push("Scope: local Linux, Claude native/IPC session registrations, Codex open rollouts and live OpenCode sessions (top-level, not bridge ask forks, running or active within SESSION_BRIDGE_OPENCODE_RECENT_HOURS) and agy conversations whose presence lock a live agy process holds; saved-only Codex threads and hosts without open rollouts are outside this listing.".into());
     for note in notes {
         lines.push(format!("Discovery note: {note}"));
     }
@@ -172,7 +172,7 @@ pub async fn ask_target(
             Ok(serde_json::to_string_pretty(&result)?)
         }
         Session::Agy(_) => Err(anyhow!(
-            "ask_session does not support agy sessions yet; use post_notice to reach Claude Code and Codex sessions"
+            "ask_session does not support agy sessions yet: an agy session has no read-only fork channel"
         )),
     }
 }
