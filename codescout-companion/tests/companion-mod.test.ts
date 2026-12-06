@@ -2234,6 +2234,31 @@ test('rooted subagent Bash from a script runs through run_command, not a process
   expect(w.calls.map(c => c.tool)).toEqual(['run_command'])
 })
 
+test('a worktree subagent is judged by its own cwd, not the session cwd', async ($, on) => {
+  const MAIN = `${W}/main`
+  const WT = `${W}/wt`
+  world(on, {
+    cwd: MAIN,
+    env: ENV,
+    files: {
+      [`${MAIN}/.git/HEAD`]: 'ref: refs/heads/main\n',
+      [`${WT}/.git`]: `gitdir: ${MAIN}/.git/worktrees/wt\n`,
+      [`${MAIN}/.git/worktrees/wt/HEAD`]: 'ref: refs/heads/feature\n',
+      [`${MAIN}/.git/worktrees/wt/commondir`]: '../..\n',
+      [`${WT}/.cs-worktree-pending`]: '',
+    },
+  })
+  on('agent.list', () => ({ value: [{ id: 'a1', type: 'general-purpose', description: 'd', status: 'running', cwd: WT }] }))
+  const edit = { tool: 'mcp__codescout__edit_file', path: 'x', old_string: 'a', new_string: 'b' }
+
+  const sub: any = await $.tool.call({ ...edit, agentId: 'a1' } as any)
+  const main: any = await $.tool.call(edit as any)
+
+  expect(sub.deny).toContain('WORKTREE WRITE BLOCKED')
+  expect(sub.deny).toContain(WT)
+  expect(main.deny ?? '').not.toContain('WORKTREE WRITE BLOCKED')
+})
+
 test('another subagent and the main agent are passed on as before', async ($, on) => {
   await rootedSubagent($, on)
 

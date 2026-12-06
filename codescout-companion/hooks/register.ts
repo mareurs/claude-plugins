@@ -379,6 +379,8 @@ async function toHookInput($: any, e: Record<string, unknown>, event: string): P
     try {
       const info = (await $.agent.list()).find((a: { id: string }) => a.id === e.agentId)
       if (info && typeof info.type === 'string') input.agent_type = info.type
+      // A worktree-isolated subagent works in its own folder: its calls carry that cwd, not the session's.
+      if (info && typeof info.cwd === 'string' && info.cwd) input.cwd = info.cwd
     } catch {
       // no type
     }
