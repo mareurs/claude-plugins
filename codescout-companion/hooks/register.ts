@@ -347,6 +347,7 @@ type HookInput = {
   cwd: string
   permission_mode: string
   agent_id?: string
+  agent_type?: string
   tool_response?: unknown
   mcp_server?: { name: string }
 }
@@ -371,7 +372,17 @@ async function toHookInput($: any, e: Record<string, unknown>, event: string): P
     // by a record beside the call (writeAgentRecord, below).
     permission_mode: 'auto',
   }
-  if (typeof e.agentId === 'string' && e.agentId) input.agent_id = e.agentId
+  if (typeof e.agentId === 'string' && e.agentId) {
+    input.agent_id = e.agentId
+    // The envelope names the agent, not its type: `$.agent.list()` joins the two (AgentInfo.id, .type).
+    // A failed lookup leaves the type unset, so no type-based guard fires.
+    try {
+      const info = (await $.agent.list()).find((a: { id: string }) => a.id === e.agentId)
+      if (info && typeof info.type === 'string') input.agent_type = info.type
+    } catch {
+      // no type
+    }
+  }
   return input
 }
 

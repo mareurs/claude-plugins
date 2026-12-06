@@ -45,7 +45,7 @@ export async function preTaskHintContext(input, io, facts) {
 const MARKER = '[[cs-explore-bootstrap]]';
 // Agent types dedicated to read-only work. Their native Edit/Write are stripped by
 // the harness, but codescout's edit_code is not — so the directive must not name it.
-const READ_ONLY_AGENTS = new Set(['Explore', 'Plan']);
+export const READ_ONLY_AGENTS = new Set(['Explore', 'Plan']);
 
 const homeOf = (io) => io.env('HOME') || io.env('USERPROFILE') || io.home;
 

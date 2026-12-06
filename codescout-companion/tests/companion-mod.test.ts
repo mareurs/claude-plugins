@@ -2230,3 +2230,45 @@ test('another subagent and the main agent are passed on as before', async ($, on
   expect(other.deny).toBe(FALLTHROUGH)
   expect(main.deny).toBe(FALLTHROUGH)
 })
+
+// A read-only agent type (Explore, Plan) is refused the codescout file writers. The envelope names the
+// agent only; the mod joins its type from `$.agent.list()`.
+const agentList = (on: any, list: Array<{ id: string; type: string }> | 'throw') => {
+  // modIo starts from session.info and tool.list; setup answers neither
+  on('session.info', () => ({ value: { platform: 'linux', transcriptPath: '' } }))
+  on('tool.list', () => ({ value: [] }))
+  on('agent.list', () => {
+    if (list === 'throw') throw new Error('no list')
+    return { value: list.map(a => ({ ...a, description: 'd', status: 'running' })) }
+  })
+}
+
+test('an Explore subagent is refused edit_file; its type comes from $.agent.list()', async ($, on) => {
+  setup(on)
+  agentList(on, [{ id: 'a1', type: 'Explore' }])
+
+  const r: any = await $.tool.call({ tool: 'mcp__codescout__edit_file', path: 'x', old_string: 'a', new_string: 'b', agentId: 'a1' } as any)
+
+  expect(r.deny).toContain('READ-ONLY AGENT')
+  expect(r.deny).toContain('Explore')
+})
+
+test('a general-purpose subagent, the main agent and an unlisted agent are not refused by the type guard', async ($, on) => {
+  setup(on)
+  agentList(on, [{ id: 'a2', type: 'general-purpose' }])
+  const call = (extra: object) =>
+    $.tool.call({ tool: 'mcp__codescout__edit_file', path: 'x', old_string: 'a', new_string: 'b', ...extra } as any) as any
+
+  expect(String((await call({ agentId: 'a2' })).deny)).not.toContain('READ-ONLY AGENT')
+  expect(String((await call({})).deny)).not.toContain('READ-ONLY AGENT')
+  expect(String((await call({ agentId: 'ghost' })).deny)).not.toContain('READ-ONLY AGENT')
+})
+
+test('a failed $.agent.list() does not refuse the call', async ($, on) => {
+  setup(on)
+  agentList(on, 'throw')
+
+  const r: any = await $.tool.call({ tool: 'mcp__codescout__edit_file', path: 'x', old_string: 'a', new_string: 'b', agentId: 'a1' } as any)
+
+  expect(String(r.deny)).not.toContain('READ-ONLY AGENT')
+})

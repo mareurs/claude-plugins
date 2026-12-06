@@ -21,6 +21,21 @@ import {
   skillHintText,
 } from './lib-core.mjs';
 import { readAgentRoot } from './agent-records.mjs';
+import { READ_ONLY_AGENTS } from './agent-hooks.mjs';
+
+// ---------------------------------------------------------------------------------------------
+// read-only-agent-guard — an Explore or Plan subagent does not write through the codescout file
+// tools. The harness strips the native Edit and Write from those types, not these. `agent_type` is
+// on a command-hook payload; the mod fills it from `$.agent.list()` (register.ts, toHookInput).
+// run_command is not covered: the same tool also reads, and nothing in its input says which.
+
+/** The deny text for a read-only agent type calling a codescout file writer, else null. */
+export function readOnlyAgentDenyReason(input) {
+  const type = String(input?.agent_type || '');
+  if (!READ_ONLY_AGENTS.has(type)) return null;
+  if (!isCodescoutTool(input, ['edit_code', 'edit_file', 'create_file'])) return null;
+  return `READ-ONLY AGENT: a ${type} subagent does not write files. Describe the change in your answer and let the agent that dispatched you make it.`;
+}
 
 // ---------------------------------------------------------------------------------------------
 // worktree-write-guard — block codescout write tools in a worktree without workspace() called.
@@ -485,6 +500,8 @@ export async function editGuards(input, io, facts) {
   const advice = [];
   let updatedInput = null;
 
+  const readOnly = readOnlyAgentDenyReason(input);
+  if (readOnly) reasons.push(readOnly);
   if (isCodescoutTool(input, ['edit_code', 'edit_file', 'create_file'])) {
     const reason = await guarded(() => worktreeWriteDenyReason(input, io));
     if (reason) reasons.push(reason);

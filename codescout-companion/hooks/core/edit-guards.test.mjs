@@ -311,3 +311,25 @@ test('dirty check over modIo: a git status past its time limit gives no advice a
   assert.equal(inits.length, 1);
   assert.equal(inits[0].timeoutMs, 5000);
 });
+
+test('an Explore or Plan subagent cannot write through the codescout file tools', async () => {
+  const root = tmp();
+  const io = nodeIo();
+  for (const agent_type of ['Explore', 'Plan']) {
+    for (const tool of ['edit_code', 'edit_file', 'create_file']) {
+      const out = await editGuards({ tool_name: `mcp__codescout__${tool}`, cwd: root, session_id: 's-ro', agent_id: 'a1', agent_type, tool_input: { path: 'x' } }, io, FACTS);
+      assert.ok(out.deny.includes('READ-ONLY AGENT'), `${agent_type} ${tool}`);
+      assert.ok(out.deny.includes(agent_type));
+    }
+  }
+});
+
+test('read-only agent guard: other agent types, the main agent and read tools pass', async () => {
+  const root = tmp();
+  const io = nodeIo();
+  const call = (tool, extra) => editGuards({ tool_name: tool, cwd: root, session_id: 's-ro2', tool_input: { path: 'x' }, ...extra }, io, FACTS);
+  assert.ok(!(await call('mcp__codescout__edit_file', { agent_id: 'a1', agent_type: 'general-purpose' })).deny);
+  assert.ok(!(await call('mcp__codescout__edit_file', {})).deny);
+  assert.ok(!(await call('mcp__codescout__symbols', { agent_id: 'a1', agent_type: 'Explore' })).deny);
+  assert.ok(!(await call('mcp__codescout__run_command', { agent_id: 'a1', agent_type: 'Explore' })).deny);
+});
