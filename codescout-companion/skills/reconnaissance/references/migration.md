@@ -43,4 +43,7 @@ Records that the tracker marks as promoted (a rule that moved into a skill or `C
 
 - A `summary` in a template readme is one line, at most 100 characters, with no `: `.
 - `apply` reads the sources at `HEAD`: commit the `.gitignore` line first, and never stage the mapping (it lives in the git directory).
+- An entry key is `<date>-<slug of the title>` and is unique across the repository, not per collection. `apply` refuses a record whose key another box holds (`Set overrides.R-N.slug`), after the proposal screen. Add `[overrides."R-N"] slug = "r-n-<title slug>"` to the mapping, or dry-run `apply` in a scratch worktree first to see the refusal before the user approves.
+- `apply` rewrites `[[<old-key>]]` citations in every document that cites them, `CLAUDE.md` included. List them at review with `jq -r '.written[]' <apply.json>` outside the new folder, and flag a file that code reads (`edited_code_read`). Restoring such a file after `cutover export` does not stop `apply` from editing it again.
+- The migration itself (`trackers inventory | apply | check`) calls no box verb, so it runs while the box verbs refuse with `box migrate`; only `box recon close|promote|add` stay blocked.
 - Expect most old open records to be stale on day one. A `codescout box recon close <entry> dropped --text reason -` clears one.

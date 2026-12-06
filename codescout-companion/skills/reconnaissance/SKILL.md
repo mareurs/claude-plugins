@@ -52,7 +52,7 @@ migration ordering, instruments that write into what they measure). Use native
 `Read`; the path is guard-exempt. Do not `@`-link it — that force-loads.
 
 
-**Read the lessons first.** Run `codescout box recon lessons` (a linked worktree: `codescout box --project <main> recon lessons`). It prints each open lesson as `<Applies when>: <Rule> [[key]]`. Apply the ones that match your seam, and cite the key when one changes what you do. A repository with no recon box prints nothing; go on.
+**Read the lessons first.** Run `codescout box recon lessons` (a linked worktree: `codescout box --project <main> recon lessons`). It prints each open lesson as `<Applies when>: <Rule> [[key]]`. Apply the ones that match your seam, and cite the key when one changes what you do. A repository with no recon box prints nothing; go on. A `box migrate` refusal: the box exists, no `box new`.
 
 **Statusline marker (Claude Code only; skip it in Codex, whose status line shows no recon marker).** Touch `.buddy/$SID/recon-active` once at scout start so the user's statusline shows `[recon]` for 30 minutes. The badge signals scout-in-progress; the user knows not to redirect mid-scout, which prevents abort-and-restart cost:
 
@@ -159,7 +159,7 @@ Do NOT loop. If the same seam needs scouting again later in the session, the sub
 
 ## Lessons
 
-A **lesson** is a rule that keeps the next scout from repeating a mistake. File one when a friction shows a mistake that a scout could avoid next turn, or when you see the same friction twice. The recon box prints the open lessons in Phase 1, so a lesson must read well alone.
+A **lesson** is a rule that keeps the next scout from repeating a mistake. File one when a friction shows a mistake that a scout could avoid next turn, or when you see the same friction twice. The recon box prints the open lessons in Phase 1, so a lesson must read well alone. `lesson` refused: file a `friction` with `**Worth keeping:**`.
 
 ```bash
 codescout box recon add --kind lesson --title "<topic>: <the rule in a line>" --text body - <<'EOF'
