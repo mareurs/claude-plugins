@@ -253,6 +253,23 @@ test('refreshLivenessStamp: stamps own slot, skips unstamped, other ppid and thr
   await refreshLivenessStamp(withEnvPid({ HOME: tmp(), XDG_STATE_HOME: undefined }), now);
 });
 
+// A mod has no pid, so its ancestry is empty and no slot can be its own: the folder is not even listed.
+test('refreshLivenessStamp: without a pid it lists and reads nothing', async () => {
+  const home = tmp();
+  const rv = join(home, '.local', 'state', 'codescout', 'servers');
+  mkdirSync(rv, { recursive: true });
+  const old = new Date(Date.now() - 10 * 60_000).toISOString();
+  writeFileSync(join(rv, 'own.json'), JSON.stringify({ ppid: process.pid, hook_at: old, session: 's' }));
+  const touched = [];
+  const base = withEnv({ HOME: home, XDG_STATE_HOME: undefined });
+  const spy = { ...base, pid: undefined, list: async (p) => (touched.push(['list', p]), base.list(p)), read: async (p) => (touched.push(['read', p]), base.read(p)) };
+
+  await refreshLivenessStamp(spy, Date.now(), 's');
+
+  assert.deepEqual(touched, []);
+  assert.equal(JSON.parse(readFileSync(join(rv, 'own.json'), 'utf8')).hook_at, old);
+});
+
 // Ancestry over a stubbed `ps`: parent table pid -> ppid.
 const psIo = (platform, pid, table, over = {}) => {
   const calls = [];

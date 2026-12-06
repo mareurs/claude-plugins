@@ -286,7 +286,9 @@ export async function refreshLivenessStamp(io, now = Date.now(), sessionId = '')
     const rvDir = join(stateHome, 'codescout', 'servers');
     if (!(await io.exists(rvDir))) return;
     const ancestry = await ownAncestry(io);
-    const codexHost = [...ancestry].length > 0 && await isCodexHost(io);
+    // No pid (a mod) means no ancestry, so no slot is ours: leave the folder alone.
+    if (ancestry.size === 0) return;
+    const codexHost = await isCodexHost(io);
     for (const name of await io.list(rvDir)) {
       if (!name.endsWith('.json')) continue;
       const f = join(rvDir, name);
