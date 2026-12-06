@@ -62,7 +62,7 @@ Findings the skill must address, in order of severity:
 2. **Commit by names (S3).** Directory staging and a commit with no pathspec. This breaks the commit guard rule in the plan's Global Constraints.
 3. **No approval stop and no review material (S3).** The agent assumed the approval and showed no diff, readme or sample.
 4. **No proposal (S1).** The agent asks open questions where the spec asks it to draft a mapping and show one screen.
-5. **Environment facts the skill must state.** `apply` leaves an untracked `.codescout/write.lock`. On this machine `apply` without `--no-old-catalog` can refuse with a `-wal`/`-shm` message about the old catalog (agent S5). Mapping keys: `[[sections]]` needs `source`; top-level keys must come before any `[table]`.
+5. **Environment facts the skill must state.** `apply` leaves an untracked `.codescout/write.lock`. Mapping keys: `[[sections]]` needs `source`; top-level keys must come before any `[table]`.
 
 ## With skill (GREEN)
 

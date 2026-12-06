@@ -10,10 +10,6 @@ Run `git status --porcelain --untracked-files=all` before `apply` and keep the o
 
 `check` writes nothing, so there is nothing to restore. The JSON is `{"ran": false, "reason": "<one line>"}`. Show the reason and stop. Two common causes: a source is "not in HEAD" (the migration was already committed, so `check` cannot run; that is expected after the commit), or the tree is not what `apply` left. Do not re-run `apply` to get past it.
 
-## Old catalog side files (`-wal` or `-shm`)
-
-A message about the old catalog's `-wal` or `-shm` file is exit 2 from `apply`, `{"ran": false, ...}`. `--no-old-catalog` does not bypass it. Show the reason and stop for the user. Running codescout sessions are not the cause: a catalog that a server holds open is read through a snapshot (codescout `4c81a3e0c`), so do not stop any session. The message means a stale `-wal` or `-shm` that no process holds, or a `-journal` with bytes; the remedy is `PRAGMA wal_checkpoint(TRUNCATE)` on the catalog. If the message still tells the user to stop every codescout process while sessions run, the binary is older than `4c81a3e0c`: rebuild it. Do not ask whether the repository ever had an old catalog.
-
 ## Apply exited 2
 
 The stop JSON is `{"ran": false, "reason": "<one line>"}`. It carries no `written` or `deleted` list. Show the reason, then:

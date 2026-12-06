@@ -31,7 +31,7 @@ SIZE=$(wc -c < "$SKILL")
 
 for needle in 'trackers inventory' 'trackers apply' 'trackers check' '--json' '"refused"' '"ran": false' \
   'already_applied' 'git diff --cached --name-only' 'absolute-git-dir' 'reconnaissance-patterns' \
-  'trackers --help' 'cutover plan' '--no-old-catalog'; do
+  'trackers --help'; do
   grep -qF -- "$needle" "$SKILL" && pass "names $needle" || fail "names $needle" "absent"
 done
 
@@ -71,30 +71,6 @@ done
 
 # M5: no repo-specific names in a shipped skill
 grep -qE 'bistriceanu|bug-fix-session-log' "$SKILL" && fail "no repo-specific names" "found" || pass "no repo-specific names in SKILL.md"
-# M7: where the cutover export names come from
-line_of '**Catalog facts.**' "$SKILL" > "${TMPDIR:-/tmp}/m7.$$"
-m7=${TMPDIR:-/tmp}/m7.$$
-if grep -qF '.apply.written' "$m7" && grep -qF '.apply.renamed' "$m7" && grep -qF '.apply.unchanged' "$m7" \
-   && grep -qF -- '--untracked-files=all' "$m7" && grep -qF -- '--pathspec-from-file' "$m7"; then
-  pass "Step 0.4 builds the export names from written, renamed and unchanged, with a snapshot first"
-else fail "Step 0.4 export names" "line lacks written/renamed/unchanged, the snapshot or pathspec-from-file"; fi
-rm -f "$m7"
-# Ruling 11: a partial export is never committed; the directory exists before the first write
-l03=$(line_of '**Catalog facts.**' "$SKILL")
-if echo "$l03" | grep -qF '.apply.refused' && echo "$l03" | grep -qF 'partial export' && echo "$l03" | grep -qF 'STOP' \
-   && echo "$l03" | grep -qF 'mkdir -p'; then
-  pass "Step 0.4 stops on a partial export and creates the tracker-migration directory"
-else fail "Step 0.4 partial export" "line lacks .apply.refused, partial export, STOP or mkdir -p"; fi
-if echo "$l03" | grep -qF 'subset of the names' && ! echo "$l03" | grep -qF 'equal the names' \
-   && echo "$l03" | grep -qF '.report_errors' && echo "$l03" | grep -qF '"ran": false' && echo "$l03" | grep -qF 'cutover.before.txt'; then
-  pass "Step 0.4 compares as a subset, handles report_errors and exit 2, names the snapshot file"
-else fail "Step 0.4 subset" "line lacks 'subset of the names', has 'equal the names', or lacks .report_errors, exit 2 shape or the snapshot file"; fi
-if command -v jq >/dev/null 2>&1; then
-  # the filter the skill prescribes must hold both sides of a rename (shape from ApplyOutcome: renamed is [[old,new]])
-  f=$(line_of '**Catalog facts.**' "$SKILL" | grep -oE "\[\.apply\.written\[\][^']*" | head -1)
-  got=$(echo '{"apply":{"written":["b.md"],"renamed":[["old.md","new.md"]],"unchanged":["c.md"],"refused":[]}}' | jq -r "$f" | tr '\n' ' ')
-  [ "$got" = "b.md c.md new.md old.md " ] && pass "export names filter keeps both rename paths" || fail "export names filter" "got '$got' from '$f'"
-fi
 # I-3: row-only created comes from blame
 grep -F '`row_only`' "$MAPPING_MD" | grep -qF 'git blame' && pass "mapping.md sources the row-only date from blame" || fail "row-only date source" "absent"
 
@@ -114,11 +90,10 @@ line_of '**Review.**' "$SKILL" | grep -qF 'git status --porcelain' \
   && pass "Step 7 shows git status --porcelain beside the stat" || fail "Step 7 status" "Review line lacks git status --porcelain"
 line_of '1. **Fix the cause' "$RECOVERY_MD" | grep -qF 'first `git status --porcelain --untracked-files=all` snapshot' \
   && pass "recovery keeps the first snapshot on re-run" || fail "recovery snapshot" "Fix-the-cause item lacks it"
-# the risky flag is not in the default Step 5 command
-grep -F '**Apply.**' "$SKILL" | grep -qF -- '--no-old-catalog' && fail "Step 5 default command has no --no-old-catalog" "flag present" || pass "Step 5 default command has no --no-old-catalog"
-# the -wal/-shm case is exit 2, not the no-old-catalog question
-grep -qF 'wal_checkpoint' "$SKILL" && pass "SKILL.md gives the -wal remedy" || fail "-wal remedy" "absent"
-grep -qF 'wal_checkpoint' "$RECOVERY_MD" && pass "recovery.md gives the -wal remedy" || fail "recovery -wal" "absent"
+# the skill and its recovery part name no retired cutover or old-catalog step
+if grep -qiE 'cutover|no-old-catalog|old-root|old catalog|wal_checkpoint' "$SKILL" "$RECOVERY_MD"; then
+  fail "skill names no cutover or old-catalog step" "found"
+else pass "skill names no cutover or old-catalog step"; fi
 grep -qF 'Check exited 2' "$RECOVERY_MD" && pass "recovery.md covers check exit 2" || fail "recovery check exit 2" "absent"
 # jq pipes must not be markdown-escaped (a copied \| is a jq syntax error)
 if grep -qF '\|' "$MAPPING_MD"; then fail "mapping.md has no escaped pipes" "found backslash-pipe"; else pass "mapping.md has no escaped pipes"; fi
@@ -367,7 +342,7 @@ else
   # 1. apply + check on the good mapping
   R1="$TMP/r1"; mkfx "$R1"
   M1=$(place_mapping "$R1" "$EX")
-  AOUT=$("$BIN" trackers apply "$M1" --project "$R1" --no-old-catalog --json 2>/dev/null); arc=$?
+  AOUT=$("$BIN" trackers apply "$M1" --project "$R1" --json 2>/dev/null); arc=$?
   [ "$arc" -eq 0 ] && pass "apply exits 0" || fail "apply exits 0" "exit $arc: $AOUT"
   [ "$(echo "$AOUT" | jq '(.written|length)>0 and (.deleted|length)>0' 2>/dev/null)" = "true" ] \
     && pass "apply lists written and deleted" || fail "apply lists written and deleted" "$AOUT"
@@ -379,7 +354,7 @@ else
   R2="$TMP/r2"; mkfx "$R2"
   grep -v '^fixed-verified' "$EX" > "$TMP/nostatus.toml"
   M2=$(place_mapping "$R2" "$TMP/nostatus.toml")
-  ROUT=$("$BIN" trackers apply "$M2" --project "$R2" --no-old-catalog --json 2>/dev/null); rrc=$?
+  ROUT=$("$BIN" trackers apply "$M2" --project "$R2" --json 2>/dev/null); rrc=$?
   [ "$rrc" -eq 1 ] && [ "$(echo "$ROUT" | jq 'has("refused")' 2>/dev/null)" = "true" ] \
     && pass "apply refuses a status_map gap (exit 1, refused key)" || fail "apply refusal" "exit $rrc: $ROUT"
 
@@ -475,7 +450,7 @@ else
   FMQ=$(grep -E "^jq '.*dropped_frontmatter.*' @cmd_xxxx$" "$MAPPING_MD" | head -1); FMQ=${FMQ#jq \'}; FMQ=${FMQ%\' @cmd_xxxx}
   echo "$INV" | jq -c "$FMQ" 2>/dev/null | grep -qF '{"key":"status","value":"fixed"}' \
     && pass "the dropped_frontmatter query of mapping.md shows each file's status" || fail "dropped_frontmatter query" "$FMQ"
-  AO=$("$P3BIN" trackers apply "$BM" --project "$B" --no-old-catalog --json 2>/dev/null); arc=$?
+  AO=$("$P3BIN" trackers apply "$BM" --project "$B" --json 2>/dev/null); arc=$?
   E="$B/docs/boxes/bugs/bugs/2026-05-22-gantt-dropdown-locked.md"
   if [ "$arc" -eq 0 ] && grep -qx 'status: fixed' "$E" 2>/dev/null && grep -qx 'closed: 2026-05-23' "$E" && grep -qx 'created: 2026-05-22' "$E" \
      && [ ! -e "$B/docs/issues/2026-06-01-still-open.md" ] && [ -e "$B/docs/issues/archive/2026-01-01-old.md" ]; then
@@ -486,12 +461,12 @@ else
   (cd "$B" && git checkout -q -- . && git clean -qfd docs/boxes) >/dev/null 2>&1
   printf -- '---\nstatus: template\n---\n\n# BUG TEMPLATE\n' > "$B/docs/issues/_TEMPLATE.md"
   (cd "$B" && git add docs/issues/_TEMPLATE.md && git commit -qm tpl) >/dev/null 2>&1
-  AT=$("$P3BIN" trackers apply "$BM" --project "$B" --no-old-catalog --json 2>/dev/null); trc=$?
+  AT=$("$P3BIN" trackers apply "$BM" --project "$B" --json 2>/dev/null); trc=$?
   [ "$trc" -ne 0 ] && echo "$AT" | grep -qF '_template' \
     && pass "control: a template file in the folder is taken as a record (apply refuses its key)" || fail "template control" "exit $trc: $(echo "$AT" | head -c 300)"
   # The way forward Pick names: the template leaves the folder by a commit, then the row runs again.
   (cd "$B" && git checkout -q -- . && git clean -qfd docs/boxes && git rm -q docs/issues/_TEMPLATE.md && git commit -qm rm-tpl -- docs/issues/_TEMPLATE.md) >/dev/null 2>&1
-  AR=$("$P3BIN" trackers apply "$BM" --project "$B" --no-old-catalog --json 2>/dev/null); rrc=$?
+  AR=$("$P3BIN" trackers apply "$BM" --project "$B" --json 2>/dev/null); rrc=$?
   [ "$rrc" -eq 0 ] && "$P3BIN" trackers check "$BM" --project "$B" --json >/dev/null 2>&1 \
     && pass "after git rm of the template and a commit, the row applies and checks clean" || fail "template removed, rerun" "exit $rrc: $(echo "$AR" | head -c 300)"
   rm -rf "$P4"

@@ -9,8 +9,7 @@ Read this only when `docs/trackers/reconnaissance-patterns.md` exists in the rep
 2. **Linked worktree.** Do the move in the main checkout, never in a linked worktree under the system temp directory (core refuses one there).
 3. **Box.** If `codescout box` does not list `recon`, make it from the template: `codescout box new <skill dir>/recon-box codescout/recon --title "Reconnaissance log"`. Run the two commit lines it prints. `<skill dir>` is the "Base directory for this skill" path. If a recon collection exists already (made from `worklog`, no `lesson` kind, no `lessons` or `check` verb; in some repositories it sits in the `runtime` box), the mapping `[target]` names that box and collection with `existing = true`. Adding `lesson` to it is a separate step for the user to decide: edit its readme and copy `<skill dir>/recon-box/scripts/`.
 4. **Inventory and mapping.** Follow the loop of `migrating-trackers` from Step 2. Draft the mapping below, show the one screen, and wait for the user.
-5. **Cutover.** If `apply` refuses with "the identity cutover still has catalog facts", follow Step 0.4 of `migrating-trackers`: `cutover plan`, show it, `cutover export` on the user's word, commit by exact names.
-6. **Apply, check, review, commit.** Steps 5 to 8 of the loop. `check` before the commit, never after.
+5. **Apply, check, review, commit.** Steps 5 to 8 of the loop. `check` before the commit, never after.
 
 ## Mapping draft
 
@@ -39,7 +38,6 @@ Records that the tracker marks as promoted (a rule that moved into a skill or `C
 
 ## Known snags
 
-- After `cutover export`, restore every changed file outside `docs/` that code reads (the export lists them as `edited_code_read`): it turns `[references/x.md](references/x.md)` into `[[x]]`, which breaks the skill reference tests and the GitHub READMEs. Run the suites that name those files, commit the `docs/` files by exact names, then run `apply`.
 - A binary older than codescout `d17625de5` makes `trackers check` block on a `scripts/` folder of an existing collection ("the plan writes no entry there"): show the item; the box is sound (`codescout box recon check`).
 - `apply` refuses with "has an uncommitted change, and this plan does not write or delete it" while the box's `scripts/` is uncommitted: commit the paths `box new` printed before `apply`.
 
