@@ -75,6 +75,19 @@ test('Read of any non-exempt file is answered by read_file, header stripped, rea
   expect(r.context[0]).toContain('Call it directly')
 })
 
+// codescout may add a block after its reply (a guide, on the first call of a session). The block is not the file.
+test('Read: a block codescout adds after its reply goes to the context, never into the file content', async ($, on) => {
+  setup(on)
+  const guide = '<!-- auto-injected get_guide("read") -->\nGuide text that is not the file.'
+  on('mcp.call', () => ({ value: { content: [{ type: 'text', text: '444 lines\n\nalpha\nbeta' }, { type: 'text', text: guide }], isError: false } }))
+
+  const r: any = await $.tool.call({ tool: 'Read', file_path: '/x/notes.txt', offset: 1, limit: 2 })
+
+  expect(r.result.file.content).toBe('alpha\nbeta')
+  expect(r.result.file.numLines).toBe(2)
+  expect(r.context.join('\n')).toContain('Guide text that is not the file.')
+})
+
 test('Read of an exempt path goes on: config dir, image, skill payload, harness output', async ($, on) => {
   setup(on)
   on('mcp.call', () => ok('never'))

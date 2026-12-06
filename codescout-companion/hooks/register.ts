@@ -543,7 +543,9 @@ export const register: Register = on => {
         return next(e)
       }
       // codescout puts "N lines" (and, on a range read, one blank line) first. N is the file's real length.
-      const raw = textOf(res)
+      // Only the first block is the file; a block after it (a guide) is for the agent's context, not the file.
+      const [first, ...extra] = blocksOf(res)
+      const raw = first ?? ''
       const ranged = e.offset !== undefined || e.limit !== undefined
       const head = raw.match(ranged ? /^(\d+) lines?\n\n?/ : /^(\d+) lines?\n/)
       const text = head ? raw.slice(head[0].length) : raw
@@ -563,6 +565,7 @@ export const register: Register = on => {
           note('Read', fmtCall('read_file', args)) +
             ` An "@file_*" buffer reads only through read_file(path="@file_*", start_line, end_line).` +
             ` Use symbols(path) for an overview, symbols(name, include_body=true) for one body.`,
+          ...extra.filter(b => b !== ''),
         ],
       }
     } catch {
