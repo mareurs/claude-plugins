@@ -59,3 +59,6 @@ node_modules/
 .codescout/checkout.lock.holder
 # The marker of a pending worktree activation: written and deleted by the companion hooks.
 .cs-worktree-pending
+
+# Workspace of the superpowers subagent-driven-development skill: scratch, never committed
+/.superpowers/
