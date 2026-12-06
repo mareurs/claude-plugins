@@ -516,7 +516,8 @@ async fn run() -> anyhow::Result<()> {
                     let (harness,pid,profile)=match s {
                         session_bridge_mcp::sessions::Session::Claude(e)=>("claude",e.pid,&e.config_dir),
                         session_bridge_mcp::sessions::Session::Codex(e)=>("codex",e.pid,&e.config_dir),
-                        session_bridge_mcp::sessions::Session::OpenCode(e)=>("opencode",0,&e.data_dir)
+                        session_bridge_mcp::sessions::Session::OpenCode(e)=>("opencode",0,&e.data_dir),
+                        session_bridge_mcp::sessions::Session::Agy(e)=>("agy",e.pid,&e.data_dir)
                     };
                     serde_json::json!({"key":s.key(),"harness":harness,"pid":pid,"config_dir":profile,"session_id":s.session_id(),"cwd":s.cwd()})
                 }).collect();

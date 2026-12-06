@@ -149,6 +149,12 @@ Fork creation remains owned after request cancellation: a late response is clean
 
 OpenCode 2.2.7 was also probed with a fresh isolated service: the current plugin registered the reader, and the permission API denied shell/write/edit/patch, codescout command/edit and bridge-send actions while allowing read. This proves those permission decisions, not complete model-driven cross-harness flows. Other operating systems and the remaining live cross-harness acceptance flows are unverified.
 
+## Antigravity CLI (agy)
+
+agy is listed, not yet reachable. Linux only: each live agy process holds `<data dir>/presence/<conversation id>.lock` open (data dir by default `~/.gemini/antigravity-cli`), and the bridge reads `/proc/<pid>/fd` to find it. The address is `agy:<data dir>:<conversation id>`; the id or a prefix of at least four characters works when unambiguous. A process started by the bridge (`SESSION_BRIDGE_CHILD=1`) or one whose working directory cannot be read is left out.
+
+`ask_session`, `send_message` and an addressed `post_notice` refuse an agy target with an error that names the reason; agy reads no notices. An agy process between a caller and a Claude Code session owns the call, as a Codex host does, so the call is never attributed to that Claude session. The decision and the order of the next steps (a night guard through agy's `PreToolUse` hook, a commit trailer, `ask_session` through an ACP fork) are in the overseer design box, entry `2026-12-06-antigravity-cli-agy-joins-session-bridge-as-a-fourth-harness`.
+
 ## Tools
 
 - **`list_sessions(all = false)`** lists the live sessions, one line each, sorted by profile and pid:

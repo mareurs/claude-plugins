@@ -1,0 +1,146 @@
+//! Linux discovery of live Antigravity CLI (`agy`) conversations. Each agy process holds
+//! `<data dir>/presence/<conversation id>.lock` open while a conversation is live, so the open
+//! file descriptors of `/proc/<pid>` name its conversations; no daemon, hook or agy call is
+//! needed. Busy/idle is not inferred from the lock.
+use crate::{
+    codex::{is_thread_id, proc_env, proc_generation, read_limited},
+    endpoints::Roots,
+};
+use sha2::{Digest, Sha256};
+use std::{
+    collections::HashSet,
+    fs,
+    path::{Path, PathBuf},
+};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AgyEndpoint {
+    /// The agy app data dir, the parent of `presence/` (default `~/.gemini/antigravity-cli`).
+    pub data_dir: PathBuf,
+    pub pid: u32,
+    pub session_id: String,
+    /// The process's working directory. Always present: a process whose cwd cannot be read is
+    /// not listed, because overseer refuses a session row without one.
+    pub cwd: PathBuf,
+    pub generation: Option<String>,
+}
+
+impl AgyEndpoint {
+    /// Canonical address: the full data dir keeps two agy installs apart.
+    pub fn key(&self) -> String {
+        format!("agy:{}:{}", self.data_dir.display(), self.session_id)
+    }
+    /// Filesystem-safe store identity; SHA-256 of the data dir.
+    pub fn storage_profile(&self) -> String {
+        format!(
+            "agy-{:x}-{}",
+            Sha256::digest(self.data_dir.as_os_str().as_encoded_bytes()),
+            self.session_id
+        )
+    }
+    /// 0 = exact key or id; 1 = id prefix of at least four characters.
+    pub fn match_rank(&self, target: &str) -> Option<u8> {
+        if target == self.key() {
+            return Some(0);
+        }
+        let mut query = target;
+        if let Some(rest) = target.strip_prefix("agy:") {
+            let (dir, id) = rest.rsplit_once(':')?;
+            if Path::new(dir) != self.data_dir {
+                return None;
+            }
+            query = id;
+        } else if target.contains(':') {
+            return None;
+        }
+        if query == self.session_id {
+            Some(0)
+        } else if query.chars().count() >= 4 && self.session_id.starts_with(query) {
+            Some(1)
+        } else {
+            None
+        }
+    }
+}
+
+/// `agy`, or the name a running process keeps after `agy update` renames its binary
+/// (`agy.<n>.old`).
+fn is_agy(argv0: &[u8]) -> bool {
+    let name = argv0.rsplit(|b| *b == b'/').next().unwrap_or_default();
+    name == b"agy" || name.starts_with(b"agy.")
+}
+
+/// `<data dir>/presence/<conversation id>.lock` -> (data dir, conversation id).
+fn presence_lock(path: &Path) -> Option<(PathBuf, String)> {
+    let sid = path.file_name()?.to_str()?.strip_suffix(".lock")?;
+    let presence = path.parent()?;
+    if !is_thread_id(sid) || presence.file_name()? != "presence" {
+        return None;
+    }
+    Some((presence.parent()?.to_path_buf(), sid.to_string()))
+}
+
+/// Every conversation that a live agy process holds the presence lock of. A bridge child
+/// (`SESSION_BRIDGE_CHILD=1`) is left out.
+pub fn discover_agy(roots: &Roots) -> Vec<AgyEndpoint> {
+    let Ok(entries) = fs::read_dir(&roots.proc_root) else {
+        return vec![];
+    };
+    let mut out = Vec::new();
+    for entry in entries.flatten() {
+        let Some(pid) = entry
+            .file_name()
+            .to_str()
+            .and_then(|s| s.parse::<u32>().ok())
+        else {
+            continue;
+        };
+        let path = entry.path();
+        let Some(raw) = read_limited(&path.join("cmdline"), 65536) else {
+            continue;
+        };
+        if !raw.split(|b| *b == 0).next().is_some_and(is_agy) {
+            continue;
+        }
+        if proc_env(&path)
+            .and_then(|env| env.get("SESSION_BRIDGE_CHILD").cloned())
+            .is_some_and(|s| s == "1")
+        {
+            continue;
+        }
+        let Some(cwd) = fs::read_link(path.join("cwd"))
+            .ok()
+            .filter(|p| p.is_absolute())
+        else {
+            continue;
+        };
+        let Ok(fds) = fs::read_dir(path.join("fd")) else {
+            continue;
+        };
+        let mut seen = HashSet::new();
+        for fd in fds.flatten() {
+            let Ok(target) = fs::read_link(fd.path()) else {
+                continue;
+            };
+            let Some((data_dir, session_id)) =
+                presence_lock(&target).filter(|_| target.is_absolute())
+            else {
+                continue;
+            };
+            if !seen.insert(session_id.clone()) {
+                continue;
+            }
+            out.push(AgyEndpoint {
+                data_dir,
+                pid,
+                session_id,
+                cwd: cwd.clone(),
+                generation: proc_generation(&path),
+            });
+        }
+    }
+    out.sort_by(|a, b| {
+        (&a.data_dir, &a.session_id, a.pid).cmp(&(&b.data_dir, &b.session_id, b.pid))
+    });
+    out
+}

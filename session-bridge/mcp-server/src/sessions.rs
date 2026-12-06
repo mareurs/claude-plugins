@@ -1,5 +1,6 @@
 //! Unified routing while retaining legacy Claude addresses and storage.
 use crate::{
+    agy::{discover_agy, AgyEndpoint},
     codex::{discover_codex, is_thread_id, CodexEndpoint},
     endpoints::{claude_pid_of, discover, repo_of, Endpoint, Roots},
     opencode::{discover_opencode_system, OpenCodeEndpoint, ServiceNotRunning},
@@ -15,6 +16,7 @@ pub enum Session {
     Claude(Endpoint),
     Codex(CodexEndpoint),
     OpenCode(OpenCodeEndpoint),
+    Agy(AgyEndpoint),
 }
 impl Session {
     pub fn key(&self) -> String {
@@ -22,6 +24,7 @@ impl Session {
             Self::Claude(e) => e.key(),
             Self::Codex(e) => e.key(),
             Self::OpenCode(e) => e.key(),
+            Self::Agy(e) => e.key(),
         }
     }
     pub fn identity(&self) -> String {
@@ -34,6 +37,7 @@ impl Session {
             ),
             Self::Codex(e) => e.key(),
             Self::OpenCode(e) => e.key(),
+            Self::Agy(e) => e.key(),
         }
     }
     /// Codex uses logical PID zero, since the hashed profile already identifies a complete
@@ -43,6 +47,7 @@ impl Session {
             Self::Claude(e) => (e.profile.clone(), e.pid),
             Self::Codex(e) => (e.storage_profile(), 0),
             Self::OpenCode(e) => (e.storage_profile(), 0),
+            Self::Agy(e) => (e.storage_profile(), 0),
         }
     }
     pub fn session_id(&self) -> &str {
@@ -50,6 +55,7 @@ impl Session {
             Self::Claude(e) => &e.session_id,
             Self::Codex(e) => &e.session_id,
             Self::OpenCode(e) => &e.session_id,
+            Self::Agy(e) => &e.session_id,
         }
     }
     /// The registry name of the session (an OpenCode session's title), if it has one.
@@ -58,6 +64,7 @@ impl Session {
             Self::Claude(e) => e.name.as_deref(),
             Self::Codex(e) => e.name.as_deref(),
             Self::OpenCode(e) => e.title.as_deref(),
+            Self::Agy(_) => None,
         }
     }
     pub fn cwd(&self) -> Option<&Path> {
@@ -65,6 +72,7 @@ impl Session {
             Self::Claude(e) => Some(&e.launch_cwd),
             Self::Codex(e) => e.cwd.as_deref(),
             Self::OpenCode(e) => e.directory.as_deref(),
+            Self::Agy(e) => Some(&e.cwd),
         }
     }
     pub fn render(&self, you: bool) -> String {
@@ -81,6 +89,9 @@ impl Session {
                 e.session_id,clean(e.title.as_deref().unwrap_or("-")),if e.running{"running"}else{"idle"},
                 e.directory.as_ref().map(|p|clean(&p.to_string_lossy())).unwrap_or_else(||"-".into()),
                 e.directory.as_ref().and_then(|p|repo_of(p)).map(|p|clean(&p.to_string_lossy())).unwrap_or_else(||"-".into())),
+            Self::Agy(e)=>format!("{}{} harness=agy session={} pid={} data_dir={} cwd={} repo={}",clean(&e.key()),if you{" (you)"}else{""},
+                e.session_id,e.pid,clean(&e.data_dir.to_string_lossy()),clean(&e.cwd.to_string_lossy()),
+                repo_of(&e.cwd).map(|p|clean(&p.to_string_lossy())).unwrap_or_else(||"-".into())),
         }
     }
 }
@@ -115,6 +126,7 @@ pub fn discover_sessions(roots: &Roots) -> Vec<Session> {
         .into_iter()
         .map(Session::Claude)
         .chain(discover_codex(roots).into_iter().map(Session::Codex))
+        .chain(discover_agy(roots).into_iter().map(Session::Agy))
         .collect()
 }
 /// Claude and Codex (synchronous) plus OpenCode (service API; listing never starts it). An
@@ -229,6 +241,7 @@ fn matching<'a>(sessions: &'a [Session], target: &str) -> Vec<&'a Session> {
         let rank = match session {
             Session::Codex(e) => e.match_rank(target),
             Session::OpenCode(e) => e.match_rank(target),
+            Session::Agy(e) => e.match_rank(target),
             Session::Claude(e) => {
                 let rest = match legacy_prefix {
                     Some((p, r)) if profile_matches(&e.profile, p) => r,
@@ -310,10 +323,11 @@ pub fn caller_session<'a>(
                         )),
                     };
                 }
-                if sessions
-                    .iter()
-                    .any(|s| matches!(s, Session::Codex(e) if e.pid == pid))
-                {
+                // A Codex or agy host between the caller and Claude owns the call.
+                if sessions.iter().any(|s| {
+                    matches!(s, Session::Codex(e) if e.pid == pid)
+                        || matches!(s, Session::Agy(e) if e.pid == pid)
+                }) {
                     break;
                 }
                 let Some(parent) = crate::endpoints::ppid_of(roots, pid) else {

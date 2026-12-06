@@ -91,7 +91,7 @@ pub fn is_thread_id(s: &str) -> bool {
             }
         })
 }
-fn read_limited(path: &Path, limit: u64) -> Option<Vec<u8>> {
+pub(crate) fn read_limited(path: &Path, limit: u64) -> Option<Vec<u8>> {
     let mut bytes = Vec::new();
     fs::File::open(path)
         .ok()?
@@ -100,7 +100,7 @@ fn read_limited(path: &Path, limit: u64) -> Option<Vec<u8>> {
         .ok()?;
     (bytes.len() as u64 <= limit).then_some(bytes)
 }
-fn proc_env(path: &Path) -> Option<HashMap<String, String>> {
+pub(crate) fn proc_env(path: &Path) -> Option<HashMap<String, String>> {
     let bytes = read_limited(&path.join("environ"), 1024 * 1024)?;
     Some(
         bytes
@@ -113,7 +113,7 @@ fn proc_env(path: &Path) -> Option<HashMap<String, String>> {
             .collect(),
     )
 }
-fn proc_generation(path: &Path) -> Option<String> {
+pub(crate) fn proc_generation(path: &Path) -> Option<String> {
     let raw = fs::read_to_string(path.join("stat")).ok()?;
     raw.rsplit_once(") ")?
         .1
