@@ -1,14 +1,16 @@
 ---
 kind: entry
-status: inbox
+status: fixed-verified
 title: 'reconnaissance skill: every codescout box verb refuses with NOT DONE until box migrate runs, and neither the skill nor references/migration.md say what to do then'
+closed: 2026-12-06
 created: 2026-11-28
 entry_kind: friction
 friction_kind: wrong-guidance
 log:
 - '2026-11-28 inbox created codescout:5fa0112c-e156-4190-8c8b-ba18b8de369b'
+- '2026-12-06 inbox -> fixed-verified codescout:2994b226-b5de-45f4-9333-f65d525eed7e'
 severity: med
-status_since: 2026-11-28
+status_since: 2026-12-06
 tool: codescout box
 ---
 
@@ -21,3 +23,7 @@ tool: codescout box
 **Why it is a friction:** The skill tells the agent to go on when the box is missing and to make it. With the refusal, an agent that follows `box new` would try to make a second `recon` box over an existing one, or would stop. `migration.md` also does not say that the migration itself needs no box verb.
 
 **Worth keeping:** Add one line to Phase 1 and to `migration.md`: when `codescout box` answers `NOT DONE … box migrate`, list `docs/boxes/` and read the readme instead of the verb, run the migration (it needs no box verb), and tell the user that `recon add|close|promote` wait for `box migrate`. Verified: the refusal text above is the exact output; `apply` exit 0 with the refusal in force.
+
+## Closed
+
+Fixed in ee4fc963: SKILL.md Phase 1 and migration.md § Known snags now say: a box migrate refusal means the box exists (no box new) and the migration needs no box verb. test-recon-skill-split.sh passes (37/0).
