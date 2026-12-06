@@ -158,12 +158,15 @@ check "key-matches-pinned-literal" "dev.codescout.mcp/agentId" "$HOOK_KEY"
 #     two-repositories-one-contract shape as the IL-4 hook incident
 #     (codescout:docs/issues/archive/2026-09-03-il4-deny-hook-will-deadlock-markdown-reads-after-the-fold.md),
 #     which is why it is written down instead of assumed away.
-RS="$(cd "$(dirname "$0")" && pwd)/../../../codescout/src/tools/session_key.rs"
-if [ -f "$RS" ]; then
-    SERVER_KEY=$(grep -o 'PRINCIPAL_ARG_KEY: &str = "[^"]*"' "$RS" | sed 's/.*"\(.*\)"/\1/')
+#     The skip keys on the checkout, not on the file: a checkout whose file moved FAILS
+#     here (empty SERVER_KEY), so a move in codescout cannot turn this check into a skip.
+CS="$(cd "$(dirname "$0")" && pwd)/../../../codescout"
+RS="$CS/src/session_key.rs"
+if [ -f "$CS/Cargo.toml" ]; then
+    SERVER_KEY=$(grep -o 'PRINCIPAL_ARG_KEY: &str = "[^"]*"' "$RS" 2>/dev/null | sed 's/.*"\(.*\)"/\1/')
     check "key-matches-server" "$SERVER_KEY" "$HOOK_KEY"
 else
-    echo "SKIP [key-matches-server]: no codescout checkout at $RS — hook-side drift is still"
+    echo "SKIP [key-matches-server]: no codescout checkout at $CS — hook-side drift is still"
     echo "     covered by key-matches-pinned-literal above; SERVER-side drift is NOT covered here."
 fi
 
