@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: 'session-bridge Codex ask: --ignore-user-config drops the reasoning effort, so the ephemeral fork misses the source thread''s prompt cache'
+closed: 2026-12-07
 created: 2026-12-07
 entry_kind: bug
 log:
 - '2026-12-07 open created codescout:3d63932f-aec4-4cb1-813a-22f5ef9f7886'
+- '2026-12-07 open -> fixed codescout:3d63932f-aec4-4cb1-813a-22f5ef9f7886'
 status_since: 2026-12-07
 ---
 
@@ -21,6 +23,15 @@ status_since: 2026-12-07
 
 **Fix:** pass the source thread's model and reasoning effort explicitly (read them from the source rollout's last turn context), keeping `--ignore-user-config`.
 
-**Tests added:** none yet.
+**Tests added:** `session-bridge/mcp-server/tests/codex_process.rs`, six argv tests through a fake codex (`fork_takes_the_source_threads_model_and_effort_when_no_model_is_named` and the five after it); 10 mutants of the change, all killed.
 
-**Resume:** read the effort and model from the target rollout; add them to the argv; a unit test on the argv.
+**Resume:** done. The fix reads `model` and `reasoning_effort` from the thread's row in `state_5.sqlite` (openai provider only), not from the rollout.
+
+## Fix provenance
+
+- **SHA:** e0141459 (main)
+- **patch-id:** d256ca3bfae3271106e6534e0aadd5d8abbeea6c
+
+## Closed
+
+Fixed in e0141459: the fork takes the source thread's model and reasoning effort from state_5.sqlite; 6 argv tests, 10 mutants killed.
