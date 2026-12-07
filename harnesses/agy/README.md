@@ -5,24 +5,37 @@ Native `agy` plugin bundles for this repository.
 ## Available plugins
 
 - `session-bridge/` — MCP server (`session-bridge serve`), notice hooks (`SessionStart` and `PreInvocation` via `session-bridge hook <event> --harness agy`), and the shared `coordinating-sessions` skill.
+- `codescout-companion/` — all 10 `codescout-companion` skills, plus `SessionStart` (memory pointers, auto-reindex, drift warnings), `PreInvocation` (global constitution rules), and `PreToolUse` (source-file routing guards for `read_file`/`edit_file`/`write_file`/`run_command` and write-time guards for `call_mcp_tool` on `codescout`).
 
 ## Install
 
-Build the `session-bridge` binary first, then link the plugin into `~/.gemini/config/plugins/`:
+Build the `session-bridge` binary (if installing `session-bridge`), then link the plugins into `~/.gemini/config/plugins/`:
 
 ```bash
 ./session-bridge/scripts/build.sh
-./harnesses/agy/install.sh
+./harnesses/agy/install.sh                        # installs all agy plugins
+./harnesses/agy/install.sh codescout-companion    # or one plugin
 ```
 
-Validate the plugin bundle at any time with:
+Validate each plugin bundle with:
 
 ```bash
-agy plugin validate ./harnesses/agy/session-bridge
+agy plugin validate ./harnesses/agy/session-bridge --strict
+agy plugin validate ./harnesses/agy/codescout-companion --strict
+```
+
+## Tests
+
+```bash
+node --test harnesses/agy/tests/codescout-companion.test.mjs
 ```
 
 ## Capabilities and limits
 
-- **Caller identity:** `list_sessions` (repo-filtered, with `(you)`), `ask_session` (to Claude/Codex/OpenCode), `send_message` (to Codex/OpenCode), and `post_notice` work from inside `agy`.
-- **Receiving notices:** repo broadcasts (unfiltered via `agy-filter`) and addressed notices (`post_notice(to=<agy>)`) are injected on `SessionStart` and `PreInvocation`.
-- **Not yet supported:** `ask_session` and `send_message` targeting an `agy` conversation still return a named refusal (pending an ACP read-only fork channel).
+- **`session-bridge`:**
+  - Caller identity: `list_sessions` (repo-filtered, with `(you)`), `ask_session` (to Claude/Codex/OpenCode), `send_message` (to Codex/OpenCode), and `post_notice` work from inside `agy`.
+  - Receiving notices: repo broadcasts (unfiltered via `agy-filter`) and addressed notices (`post_notice(to=<agy>)`) are injected on `SessionStart` and `PreInvocation`.
+  - Not yet supported: `ask_session` and `send_message` targeting an `agy` conversation still return a named refusal (pending an ACP read-only fork channel).
+- **`codescout-companion`:**
+  - `PreToolUse` translates `read_file`, `edit_file`, `write_file`, `run_command`, and `call_mcp_tool` (`ServerName` matching `codescout`) into `codescout-companion/hooks/core/{pre-tool,edit-guards}.mjs` without duplicating rules.
+  - `SubagentStart`, `PreCompact`, and `asyncRewake` hooks do not exist in `agy`.

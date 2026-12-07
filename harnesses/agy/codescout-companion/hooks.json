@@ -1,0 +1,30 @@
+{
+  "codescout-companion": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "./hooks/run.sh session-start",
+        "timeout": 15
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "./hooks/run.sh pre-invocation",
+        "timeout": 8
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "read_file|edit_file|write_file|run_command|call_mcp_tool",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./hooks/run.sh pre-tool-use",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
