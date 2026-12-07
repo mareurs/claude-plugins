@@ -7,7 +7,7 @@ use crate::{
     agy::{discover_agy, AgyEndpoint},
     codex::is_thread_id,
     endpoints::Roots,
-    hook::{on_trigger_full, session_start, HookInput},
+    hook::{on_trigger, session_start, HookInput},
     store::Store,
 };
 use std::path::{Path, PathBuf};
@@ -16,15 +16,11 @@ use std::path::{Path, PathBuf};
 pub const UNFILTERED_REASON: &str = "agy receiver: no isolated relevance filter";
 
 /// Format injected context as an Antigravity `SessionStart` / `PreInvocation` hook payload.
-/// When `user_markdown` is present (addressed notices), `agy` renders it inline to the user
-/// while the model reads `systemMessage`.
-pub fn emit(context: &str, user_markdown: Option<&str>) -> String {
-    let mut msg = serde_json::json!({ "systemMessage": context });
-    if let Some(md) = user_markdown {
-        msg["metadata"] = serde_json::json!({ "user_markdown": md });
-    }
+/// Only `systemMessage` text: agy rejects a string `metadata.user_markdown` ("type mismatch:
+/// cannot convert string to message", measured 2026-12-07) and drops the whole injection.
+pub fn emit(context: &str) -> String {
     serde_json::json!({
-        "injectSteps": [{ "systemMessage": msg }]
+        "injectSteps": [{ "systemMessage": { "systemMessage": context } }]
     })
     .to_string()
 }
@@ -110,12 +106,11 @@ pub fn handle(
     match event {
         "session-start" => {
             let text = session_start(&normalized, (&profile, 0), roots, state, store)?;
-            Some(emit(&text, None))
+            Some(emit(&text))
         }
         "prompt" | "pre-invocation" => {
-            let (text, line) =
-                on_trigger_full(&normalized, (&profile, 0), roots, state, store, now, spawn)?;
-            Some(emit(&text, line.as_deref()))
+            let text = on_trigger(&normalized, (&profile, 0), roots, state, store, now, spawn)?;
+            Some(emit(&text))
         }
         _ => None,
     }
@@ -149,7 +144,8 @@ fn data_dir_matches(endpoint: &AgyEndpoint, expected: &Path) -> bool {
     if endpoint.data_dir == expected {
         return true;
     }
-    let ec = std::fs::canonicalize(&endpoint.data_dir).unwrap_or_else(|_| endpoint.data_dir.clone());
+    let ec =
+        std::fs::canonicalize(&endpoint.data_dir).unwrap_or_else(|_| endpoint.data_dir.clone());
     let xc = std::fs::canonicalize(expected).unwrap_or_else(|_| expected.to_path_buf());
     ec == xc
 }
@@ -175,9 +171,7 @@ pub fn output(
         .into_iter()
         .filter(|e| {
             e.session_id == input.session_id
-                && expected_dir
-                    .as_ref()
-                    .is_none_or(|d| data_dir_matches(e, d))
+                && expected_dir.as_ref().is_none_or(|d| data_dir_matches(e, d))
         })
         .collect();
     let [target] = found.as_slice() else {

@@ -539,7 +539,8 @@ fn agy_hook_normalizes_camel_case_and_delivers_addressed_and_broadcast_notices()
     assert_eq!(input.session_id, A);
     assert_eq!(input.cwd, repo.to_string_lossy());
 
-    // PreInvocation delivers the addressed notice via injectSteps with user_markdown.
+    // PreInvocation delivers the addressed notice via injectSteps, as systemMessage text only:
+    // agy rejects a string metadata.user_markdown and drops the whole injection.
     let out = agy_hook::handle(
         "pre-invocation",
         &input,
@@ -558,10 +559,11 @@ fn agy_hook_normalizes_camel_case_and_delivers_addressed_and_broadcast_notices()
         .as_str()
         .unwrap()
         .contains("API changed"));
-    assert!(sys["metadata"]["user_markdown"]
-        .as_str()
-        .unwrap()
-        .contains("Heads up"));
+    assert_eq!(
+        sys.as_object().unwrap().keys().collect::<Vec<_>>(),
+        ["systemMessage"],
+        "{out}"
+    );
 
     // Post a repo broadcast notice; first pre-invocation queues it, settle_pending marks it
     // unfiltered, and the next pre-invocation delivers it.
