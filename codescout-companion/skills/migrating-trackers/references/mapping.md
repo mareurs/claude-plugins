@@ -29,6 +29,8 @@ jq '.sources[] | {path, dropped_frontmatter}' @cmd_xxxx
 jq '.mentions.code' @cmd_xxxx
 # the sidecar and its prompt
 jq '.sidecar' @cmd_xxxx
+# line span and raw status of each record, to read it
+jq '.sources[] | {path, records: [.records[] | {token, first, last, raw_status}]}' @cmd_xxxx
 # records with a stated date
 jq '.sources[].records[] | select((.stated_dates|length)>0) | {token, stated_dates}' @cmd_xxxx
 ```
@@ -96,7 +98,7 @@ Show one screen. Fill every part from the inventory. Put what you are unsure abo
 1. **Target:** `box` (the box under `docs/boxes/`), `lifetime` (`ledger` or `stream`), `collection` (when it is not the stem of the first source), `ended` (a stream that has ended; needs `exit_when` in the schema and terminal statuses), `existing`. The keys `lifecycle`, `key` and `archived` are refused.
 2. **Schema:** entry kinds, declared statuses with their class, `initial_status`, `hot_cap`, `stale_after` (or `hot_view_none`), with a one-line reason for each number.
 3. **Status table:** raw value, declared status, class, count. Every `status_values` word has a row. Then `status_none` and how many records it covers.
-4. **Overrides:** each record that gets a status, date or slug of its own, with the value and why. A row-only record's `created` is labelled "from blame of row line N" with the blame date.
+4. **Overrides:** each record that gets a status, date or slug of its own, with the value, why, and the source lines you read. A row-only record's `created` is labelled "from blame of row line N" with the blame date.
 5. **Possible records:** each `possibles` entry, the line, and the proposed handling.
 6. **Sections:** each non-record section by start line, and `readme` or `drop`.
 7. **Code mentions:** each `mentions.code` file with its proposed class. A `reader` is flagged.

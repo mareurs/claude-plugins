@@ -295,6 +295,29 @@ for f in codescout-companion/skills/tracker-hygiene/references/migration.md code
     && fail "$f scripts/ snag" "the unconditional sentence remains" || pass "$f has no unconditional scripts/ sentence"
 done
 
+# Reading a record is how the agent classifies it; retyping one is what breaks `check`.
+grep -qF 'Record text never passes through you' "$SKILL" \
+  && fail "no ban on reading records" "the old sentence remains" || pass "no ban on reading records"
+for needle in 'never retype or paste record text' 'Read before you classify' '`disagreements`' '`no_status`' \
+  '`possibles`' '`stated_dates`' 'lines `first` to `last`' '`apply` writes `archived:`' '`overrides.<token>.closed`'; do
+  grep -qF -- "$needle" "$SKILL" && pass "SKILL.md says $needle" || fail "SKILL.md says $needle" "absent"
+done
+grep -qF 'the source lines you read' "$MAPPING_MD" \
+  && pass "the proposal screen cites the lines read" || fail "proposal screen lines" "absent"
+
+# a migration part points into SKILL.md by step number: only the two known pointers, and each
+# number still names the step it meant (a renumbered SKILL.md fails here, not in an agent's run)
+PARTS=$(cd "$ROOT" && find codescout-companion/skills buddy/skills -path '*/references/migration.md' | sort)
+[ "$(echo "$PARTS" | grep -c .)" -ge 4 ] && pass "found the owners' migration parts" || fail "migration parts" "found: $PARTS"
+for f in $PARTS; do
+  other=$(grep -oE 'Step [0-9]+(\.[0-9]+)?' "$ROOT/$f" | grep -vxE 'Step (0\.5|2)' | sort -u | tr '\n' ' ')
+  [ -z "$other" ] && pass "$f points only at Step 0.5 and Step 2" || fail "$f step pointer" "unchecked pointer: $other"
+done
+grep -qE '^## Step 0\.5 - Hygiene and layout' "$SKILL" \
+  && pass "Step 0.5 is still hygiene and layout" || fail "Step 0.5" "renumbered; the migration parts point at it"
+grep -qE '^2\. \*\*Inventory\.\*\*' "$SKILL" \
+  && pass "Step 2 is still Inventory" || fail "Step 2" "renumbered; the migration parts point at it"
+
 # ---- Part 2: runtime ----
 BIN=""
 for c in "$(command -v codescout 2>/dev/null || true)" "$HOME/.cargo/bin/codescout"; do
@@ -309,6 +332,11 @@ elif ! command -v jq >/dev/null 2>&1; then
 elif [ ! -f "$FIXTURE" ] || [ ! -f "$MAPPING_MD" ]; then
   fail "runtime inputs" "fixture builder or mapping.md missing"
 else
+  # The binary comes from PATH and can be older than the checks expect: name it, so a refusal
+  # in the FAIL lines below reads as a stale binary and not as a broken skill.
+  BIN_NOTE="$BIN ($("$BIN" --version 2>/dev/null || echo 'version unknown'), built $(date -r "$BIN" +%F 2>/dev/null || echo unknown))"
+  echo "Part 2 uses $BIN_NOTE; it needs codescout at f2b415a9a or later"
+  PART1_FAIL=$FAIL
   export LIBRARIAN_DB=/nonexistent/x.db
   TMP=$(mktemp -d)
   trap 'rm -rf "$TMP"' EXIT
@@ -473,5 +501,7 @@ else
 fi
 
 echo ""
+[ -n "${PART1_FAIL:-}" ] && [ "$FAIL" -gt "$PART1_FAIL" ] \
+  && echo "HINT: runtime checks failed with $BIN_NOTE. An older binary fails them: rebuild it (cargo build --release in the codescout checkout) and run again."
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
