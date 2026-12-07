@@ -6,7 +6,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG_DIR="${AGY_CONFIG_DIR:-$HOME/.gemini/config}"
 PLUGINS_DIR="$CONFIG_DIR/plugins"
 
-ALL_PLUGINS=(session-bridge codescout-companion)
+ALL_PLUGINS=(session-bridge codescout-companion buddy legible)
 if [ "$#" -gt 0 ]; then
   TARGETS=("$@")
 else
