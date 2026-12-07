@@ -29,9 +29,12 @@ fn agent_host_caller(meta: &serde_json::Value) -> Option<Session> {
     {
         return None;
     }
-    // A server started by Claude Code knows its own session: the marker must not replace that
-    // identity with a Copilot one (the sender of a notice would read `copilot:<pid>`).
-    if std::env::var_os("CLAUDE_CODE_SESSION_ID").is_some() {
+    // A server started by Claude Code or Antigravity CLI knows its own session: the marker must
+    // not replace that identity with a Copilot one (the sender of a notice would read `copilot:<pid>`).
+    if std::env::var_os("CLAUDE_CODE_SESSION_ID").is_some()
+        || std::env::var_os("ANTIGRAVITY_AGENT").is_some()
+        || std::env::var_os("ANTIGRAVITY_CONVERSATION_ID").is_some()
+    {
         return None;
     }
     let home = std::env::var_os("HOME").map(PathBuf::from)?;
@@ -56,16 +59,16 @@ fn required_caller(
     ctx: &RequestContext<RoleServer>,
 ) -> Result<Session, ErrorData> {
     let meta = serde_json::to_value(&ctx.meta.0).map_err(internal)?;
-    if let Some(caller) = agent_host_caller(&meta) {
-        return Ok(caller);
-    }
     let discovered = caller_session(sessions, roots, std::process::id(), &meta, &|k| {
         std::env::var(k).ok()
     })
     .map_err(internal)?;
-    discovered.cloned().ok_or_else(|| {
-        internal("calling session identity is unavailable; exact host thread metadata is required")
-    })
+    if let Some(caller) = discovered.cloned().or_else(|| agent_host_caller(&meta)) {
+        return Ok(caller);
+    }
+    Err(internal(
+        "calling session identity is unavailable; exact host thread metadata is required",
+    ))
 }
 
 #[derive(Debug, Clone)]
@@ -237,7 +240,7 @@ pub fn addressed_result(seq: i64, receiver: &str, target: &EndpointState, now_ms
 #[tool_router(vis = "pub")]
 impl Bridge {
     #[tool(
-        description = "List live Claude Code sessions, loaded Codex threads and live OpenCode sessions on this Linux machine. By default only sessions in the caller's repository are listed; pass all=true for every repository. Codex discovery covers open-rollout hosts; loaded does not establish UI attachment."
+        description = "List live Claude Code sessions, loaded Codex threads, live OpenCode sessions and live agy conversations on this Linux machine. By default only sessions in the caller's repository are listed; pass all=true for every repository. Codex discovery covers open-rollout hosts; loaded does not establish UI attachment."
     )]
     async fn list_sessions(
         &self,
@@ -247,15 +250,13 @@ impl Bridge {
         let roots = Roots::system();
         let (sessions, notes) = discover_sessions_all(&roots, &|k| std::env::var(k).ok()).await;
         let meta = serde_json::to_value(&ctx.meta.0).map_err(internal)?;
-        let agent_host = agent_host_caller(&meta);
-        let caller = agent_host.or_else(|| {
-            caller_session(&sessions, &roots, std::process::id(), &meta, &|k| {
-                std::env::var(k).ok()
-            })
-            .ok()
-            .flatten()
-            .cloned()
-        });
+        let caller = caller_session(&sessions, &roots, std::process::id(), &meta, &|k| {
+            std::env::var(k).ok()
+        })
+        .ok()
+        .flatten()
+        .cloned()
+        .or_else(|| agent_host_caller(&meta));
         let caller_error = if caller.is_none() {
             Some("exact host thread metadata is required".to_owned())
         } else {
@@ -311,7 +312,7 @@ impl Bridge {
     }
 
     #[tool(
-        description = "Tell other sessions of this repository about a change they may depend on, or, with `to`, send one message to one live Claude Code or Codex session in any repository or profile. An addressed notice is not filtered, and only that session sees it: an idle Claude Code session is woken at once when its profile has the file `<config-dir>/session-bridge-wake`, else it shows at the next prompt or tool call. Claude Code, Codex and OpenCode share the repository channel; author identity and repository come from the exact calling session. Keep the title to 120 characters and the body to 4000: put long detail in a tracker or file and cite it in `refs`."
+        description = "Tell other sessions of this repository about a change they may depend on, or, with `to`, send one message to one live Claude Code, Codex or agy session in any repository or profile. An addressed notice is not filtered, and only that session sees it: an idle Claude Code session is woken at once when its profile has the file `<config-dir>/session-bridge-wake`, else it shows at the next prompt or tool call (and on agy's next SessionStart or PreInvocation). Claude Code, Codex, OpenCode and agy share the repository channel; author identity and repository come from the exact calling session. Keep the title to 120 characters and the body to 4000: put long detail in a tracker or file and cite it in `refs`."
     )]
     async fn post_notice(
         &self,
@@ -337,7 +338,7 @@ impl ServerHandler for Bridge {
              loaded Codex thread or live OpenCode session; a read-only fork of it answers, and the target's account pays. \
              Use send_message(target, message) to message a Codex thread or an OpenCode session. \
              Use post_notice(title, body, refs) to tell the other sessions of this repository about a change they may depend on, \
-             or post_notice(title, body, to=<target>) to send one message to one Claude Code or Codex session in any repository or profile.",
+             or post_notice(title, body, to=<target>) to send one message to one Claude Code, Codex or agy session in any repository or profile.",
         )
     }
 }

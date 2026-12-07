@@ -41,7 +41,7 @@
   },
   {
     "name": "list_sessions",
-    "description": "List live Claude Code sessions, loaded Codex threads and live OpenCode sessions on this Linux machine. By default only sessions in the caller's repository are listed; pass all=true for every repository. Codex discovery covers open-rollout hosts; loaded does not establish UI attachment.",
+    "description": "List live Claude Code sessions, loaded Codex threads, live OpenCode sessions and live agy conversations on this Linux machine. By default only sessions in the caller's repository are listed; pass all=true for every repository. Codex discovery covers open-rollout hosts; loaded does not establish UI attachment.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -56,7 +56,7 @@
   },
   {
     "name": "post_notice",
-    "description": "Tell other sessions of this repository about a change they may depend on, or, with `to`, send one message to one live Claude Code or Codex session in any repository or profile. An addressed notice is not filtered, and only that session sees it: an idle Claude Code session is woken at once when its profile has the file `<config-dir>/session-bridge-wake`, else it shows at the next prompt or tool call. Claude Code, Codex and OpenCode share the repository channel; author identity and repository come from the exact calling session. Keep the title to 120 characters and the body to 4000: put long detail in a tracker or file and cite it in `refs`.",
+    "description": "Tell other sessions of this repository about a change they may depend on, or, with `to`, send one message to one live Claude Code, Codex or agy session in any repository or profile. An addressed notice is not filtered, and only that session sees it: an idle Claude Code session is woken at once when its profile has the file `<config-dir>/session-bridge-wake`, else it shows at the next prompt or tool call (and on agy's next SessionStart or PreInvocation). Claude Code, Codex, OpenCode and agy share the repository channel; author identity and repository come from the exact calling session. Keep the title to 120 characters and the body to 4000: put long detail in a tracker or file and cite it in `refs`.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {

@@ -370,11 +370,11 @@ fn an_agy_storage_id_ignores_the_pid_and_keeps_data_dirs_apart() {
     assert!(id(9, "/a").0.starts_with("agy-") && id(9, "/a").0.ends_with(A));
 }
 
-/// ask, send and an addressed notice refuse an agy target, each with its reason, and the
-/// refused notice stores nothing.
+/// ask and send still refuse an agy target with their named reasons; addressed notices now
+/// reach agy through its PreInvocation / SessionStart hooks.
 #[tokio::test]
-async fn ask_send_and_an_addressed_notice_refuse_an_agy_target() {
-    use session_bridge_mcp::tools::{ask_target, post_notice, send_target};
+async fn ask_and_send_refuse_an_agy_target() {
+    use session_bridge_mcp::tools::{ask_target, send_target};
     let d = tempfile::tempdir().unwrap();
     let roots = Roots {
         proc_root: d.path().join("proc"),
@@ -405,30 +405,221 @@ async fn ask_send_and_an_addressed_notice_refuse_an_agy_target() {
     .unwrap_err();
     assert_eq!(
         send.to_string(),
-        "direct messages support Codex and OpenCode targets only; an agy session has no local message channel"
+        "direct messages support Codex and OpenCode targets only; use post_notice(to=...) to message an agy session"
     );
+}
+
+#[test]
+fn agy_caller_resolves_by_pid_or_env_and_fails_closed_when_ambiguous() {
+    let t = Tree::new("bash", "agy");
+    let a = Session::Agy(AgyEndpoint {
+        data_dir: t.d.path().join("data"),
+        pid: 31,
+        session_id: A.into(),
+        cwd: t.d.path().into(),
+        generation: None,
+    });
+    let b = Session::Agy(AgyEndpoint {
+        data_dir: t.d.path().join("data"),
+        pid: 31,
+        session_id: B.into(),
+        cwd: t.d.path().into(),
+        generation: None,
+    });
+    let none = |_: &str| None;
+    // Unique presence lock on the parent agy pid identifies the caller without env.
+    assert_eq!(
+        t.caller(std::slice::from_ref(&a), &none).as_deref(),
+        Some(A)
+    );
+
+    // Multiple locks on one agy pid without ANTIGRAVITY_CONVERSATION_ID fail closed.
+    let err = session_bridge_mcp::sessions::caller_session(
+        &[a.clone(), b.clone()],
+        &t.roots,
+        32,
+        &serde_json::json!({}),
+        &none,
+    )
+    .unwrap_err();
+    assert!(err.to_string().contains("ambiguous"));
+
+    // ANTIGRAVITY_CONVERSATION_ID disambiguates.
+    let env_b = |k: &str| match k {
+        "ANTIGRAVITY_CONVERSATION_ID" => Some(B.to_string()),
+        "ANTIGRAVITY_APP_DATA_DIR" => Some(t.d.path().join("data").display().to_string()),
+        _ => None,
+    };
+    assert_eq!(t.caller(&[a.clone(), b], &env_b).as_deref(), Some(B));
+
+    // Daemon-spawned MCP server (no agy ancestor) still resolves via ANTIGRAVITY_CONVERSATION_ID.
+    let daemon = Tree::new("bash", "bash");
+    let a_daemon = Session::Agy(AgyEndpoint {
+        data_dir: daemon.d.path().join("data"),
+        pid: 999,
+        session_id: A.into(),
+        cwd: daemon.d.path().into(),
+        generation: None,
+    });
+    let env_a = |k: &str| match k {
+        "ANTIGRAVITY_CONVERSATION_ID" => Some(A.to_string()),
+        "ANTIGRAVITY_APP_DATA_DIR" => Some(daemon.d.path().join("data").display().to_string()),
+        _ => None,
+    };
+    assert_eq!(daemon.caller(&[a_daemon], &env_a).as_deref(), Some(A));
+}
+
+#[test]
+fn agy_hook_normalizes_camel_case_and_delivers_addressed_and_broadcast_notices() {
+    use session_bridge_mcp::{
+        agy_hook,
+        store::Store,
+        tools::post_notice,
+    };
+    let d = tempfile::tempdir().unwrap();
+    let repo = d.path().join("repo");
+    fs::create_dir_all(&repo).unwrap();
+    assert!(
+        std::process::Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(&repo)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let roots = Roots {
+        proc_root: d.path().join("proc"),
+        socks: d.path().join("socks"),
+    };
+    let state = d.path().join("state");
+    fs::create_dir_all(&state).unwrap();
+
+    let agy_ep = AgyEndpoint {
+        data_dir: d.path().join("data"),
+        pid: 9,
+        session_id: A.into(),
+        cwd: repo.clone(),
+        generation: None,
+    };
+    let target = Session::Agy(agy_ep.clone());
     let caller = Session::Claude(session_bridge_mcp::endpoints::Endpoint {
         profile: ".claude-kat".into(),
         config_dir: d.path().join(".claude-kat"),
         pid: 5,
         session_id: C.into(),
-        name: None,
+        name: Some("sender".into()),
         kind: None,
         status: None,
-        launch_cwd: d.path().into(),
+        launch_cwd: repo.clone(),
         repo: None,
         socket: None,
     });
-    let notice = post_notice(
+
+    // Post an addressed notice to agy.
+    let res = post_notice(
         &caller,
         &[caller.clone(), target.clone()],
-        serde_json::from_value(serde_json::json!({"title": "t", "body": "b", "to": A})).unwrap(),
+        serde_json::from_value(serde_json::json!({
+            "title": "Heads up",
+            "body": "API changed",
+            "to": A
+        }))
+        .unwrap(),
         &state,
     )
-    .unwrap_err();
-    assert_eq!(
-        notice.to_string(),
-        "addressed notices support Claude Code and Codex targets only; an agy session reads no notices yet"
+    .unwrap();
+    assert!(res.contains("Posted notice"));
+
+    let store = Store::open(&state.join("notices.db")).unwrap();
+
+    // Normalize an agy PreInvocation payload (using workspacePaths fallback when cwd is omitted).
+    let raw = serde_json::json!({
+        "conversationId": A,
+        "workspacePaths": [repo.to_string_lossy()],
+        "transcriptPath": d.path().join("transcript.jsonl").to_string_lossy(),
+        "hookEventName": "PreInvocation",
+        "invocationNum": 2
+    })
+    .to_string();
+    let input = agy_hook::normalize(&raw).unwrap();
+    assert_eq!(input.session_id, A);
+    assert_eq!(input.cwd, repo.to_string_lossy());
+
+    // PreInvocation delivers the addressed notice via injectSteps with user_markdown.
+    let out = agy_hook::handle(
+        "pre-invocation",
+        &input,
+        &agy_ep,
+        &roots,
+        &state,
+        &store,
+        1_000_000,
+        &|_, _| None,
+    )
+    .unwrap();
+    let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+    let sys = &v["injectSteps"][0]["systemMessage"];
+    assert!(sys["systemMessage"].as_str().unwrap().contains("Heads up"));
+    assert!(sys["systemMessage"].as_str().unwrap().contains("API changed"));
+    assert!(
+        sys["metadata"]["user_markdown"]
+            .as_str()
+            .unwrap()
+            .contains("Heads up")
     );
-    assert!(!state.exists(), "the refused notice stored something");
+
+    // Post a repo broadcast notice; first pre-invocation queues it, settle_pending marks it
+    // unfiltered, and the next pre-invocation delivers it.
+    post_notice(
+        &caller,
+        &[caller.clone(), target.clone()],
+        serde_json::from_value(serde_json::json!({
+            "title": "Repo broadcast",
+            "body": "Schema bumped"
+        }))
+        .unwrap(),
+        &state,
+    )
+    .unwrap();
+
+    let spawned = std::cell::RefCell::new(None);
+    let _ = agy_hook::handle(
+        "pre-invocation",
+        &input,
+        &agy_ep,
+        &roots,
+        &state,
+        &store,
+        2_000_000,
+        &|prof, _| {
+            *spawned.borrow_mut() = Some(prof.to_string());
+            Some(99999)
+        },
+    );
+    let profile = spawned.into_inner().expect("expected agy-filter spawn");
+    agy_hook::settle_pending(&state, &profile);
+
+    let out2 = agy_hook::handle(
+        "pre-invocation",
+        &input,
+        &agy_ep,
+        &roots,
+        &state,
+        &store,
+        2_005_000,
+        &|_, _| None,
+    )
+    .unwrap();
+    let v2: serde_json::Value = serde_json::from_str(&out2).unwrap();
+    let text2 = v2["injectSteps"][0]["systemMessage"]["systemMessage"]
+        .as_str()
+        .unwrap();
+    assert!(text2.contains("Repo broadcast"));
+    assert!(text2.contains(agy_hook::UNFILTERED_REASON));
+
+    // Subagent payloads (agentId present) are ignored.
+    assert!(agy_hook::normalize(
+        &serde_json::json!({"conversationId": A, "agentId": "sub-1"}).to_string()
+    )
+    .is_none());
 }

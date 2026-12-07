@@ -1,4 +1,5 @@
 pub mod agy;
+pub mod agy_hook;
 pub mod ask;
 pub mod commits;
 pub mod cursor;

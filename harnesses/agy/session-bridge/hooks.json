@@ -1,0 +1,18 @@
+{
+  "session-bridge": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "./hooks/run.sh session-start",
+        "timeout": 5
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "./hooks/run.sh pre-invocation",
+        "timeout": 5
+      }
+    ]
+  }
+}

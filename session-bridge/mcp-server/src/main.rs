@@ -38,7 +38,7 @@ enum Command {
     /// Handle one host hook event (JSON on stdin), fail-open.
     Hook {
         event: String,
-        #[arg(long,default_value="claude",value_parser=["claude","codex","opencode"])]
+        #[arg(long,default_value="claude",value_parser=["claude","codex","opencode","agy"])]
         harness: String,
     },
     /// Wait for an addressed notice and wake an idle Claude session (asyncRewake hook).
@@ -52,6 +52,11 @@ enum Command {
     },
     /// Settle one OpenCode session's pending notices as unfiltered verdicts.
     OpencodeFilter {
+        #[arg(long)]
+        profile: String,
+    },
+    /// Settle one agy conversation's pending notices as unfiltered verdicts.
+    AgyFilter {
         #[arg(long)]
         profile: String,
     },
@@ -273,17 +278,20 @@ fn hook_output() -> Option<String> {
     if raw.len() > 1024 * 1024 {
         return None;
     }
-    if harness == "codex" || harness == "opencode" {
+    if harness == "codex" || harness == "opencode" || harness == "agy" {
         let state = state_root(&|k| std::env::var(k).ok())?;
         let db = state.join("notices.db");
         if event != "session-start" && !db.exists() {
-            return None;
+            return (harness == "agy").then(|| "{}".into());
         }
         std::fs::create_dir_all(&state).ok()?;
         let store = Store::open(&db).ok()?;
         let roots = Roots::system();
         if harness == "opencode" {
             return session_bridge_mcp::opencode_hook::output(&raw, &event, &roots, &state, &store);
+        }
+        if harness == "agy" {
+            return session_bridge_mcp::agy_hook::output(&raw, &event, &roots, &state, &store);
         }
         return session_bridge_mcp::codex_hook::output(&raw, &event, &roots, &state, &store);
     }
@@ -550,6 +558,13 @@ async fn run() -> anyhow::Result<()> {
             if is_safe_component(&profile) && profile.starts_with("opencode-") {
                 if let Some(state) = state_root(&|k| std::env::var(k).ok()) {
                     session_bridge_mcp::opencode_hook::settle_pending(&state, &profile);
+                }
+            }
+        }
+        Command::AgyFilter { profile } => {
+            if is_safe_component(&profile) && profile.starts_with("agy-") {
+                if let Some(state) = state_root(&|k| std::env::var(k).ok()) {
+                    session_bridge_mcp::agy_hook::settle_pending(&state, &profile);
                 }
             }
         }

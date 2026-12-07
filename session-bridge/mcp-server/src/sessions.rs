@@ -316,10 +316,62 @@ pub fn resolve_session<'a>(
         )),
     }
 }
+fn resolve_agy_caller<'a>(
+    sessions: &'a [Session],
+    agy_pid: Option<u32>,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> Result<Option<&'a Session>> {
+    if let Some(sid) = env("ANTIGRAVITY_CONVERSATION_ID").filter(|s| !s.is_empty()) {
+        anyhow::ensure!(is_thread_id(&sid), "invalid agy caller conversation id");
+        let data_dir = env("ANTIGRAVITY_APP_DATA_DIR")
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from);
+        let data_dir_canon = data_dir
+            .as_ref()
+            .map(|p| std::fs::canonicalize(p).unwrap_or_else(|_| p.clone()));
+        let hits: Vec<_> = sessions
+            .iter()
+            .filter(|s| {
+                matches!(s, Session::Agy(e) if e.session_id == sid
+                    && data_dir.as_ref().is_none_or(|d| {
+                        &e.data_dir == d
+                            || data_dir_canon.as_ref().is_some_and(|c| {
+                                let ec = std::fs::canonicalize(&e.data_dir)
+                                    .unwrap_or_else(|_| e.data_dir.clone());
+                                &ec == c
+                            })
+                    }))
+            })
+            .collect();
+        return match hits.as_slice() {
+            [one] => Ok(Some(one)),
+            [] => Err(anyhow!("agy caller is not a live conversation")),
+            _ => Err(anyhow!(
+                "agy caller identity is ambiguous across data directories"
+            )),
+        };
+    }
+    if let Some(pid) = agy_pid {
+        let hits: Vec<_> = sessions
+            .iter()
+            .filter(|s| matches!(s, Session::Agy(e) if e.pid == pid))
+            .collect();
+        return match hits.as_slice() {
+            [one] => Ok(Some(one)),
+            [] => Ok(None),
+            _ => Err(anyhow!(
+                "agy caller identity is ambiguous across multiple conversations"
+            )),
+        };
+    }
+    Ok(None)
+}
+
 /// Explicit request metadata wins. Without it, the nearest host process owns the call: a
-/// validated Claude host wins over inherited Codex variables, and an intervening Codex host
-/// prevents selecting an outer Claude. An agy host gives no caller, even when an outer Claude
-/// or an inherited `CODEX_THREAD_ID` could speak for it: agy calls have no identity yet.
+/// validated Claude host wins over inherited Codex variables, an intervening Codex host
+/// prevents selecting an outer Claude, and an agy host resolves its own conversation (via
+/// `ANTIGRAVITY_CONVERSATION_ID` or its unique presence lock) without falling through to an
+/// outer Claude or an inherited `CODEX_THREAD_ID`.
 pub fn caller_session<'a>(
     sessions: &'a [Session],
     roots: &Roots,
@@ -351,12 +403,15 @@ pub fn caller_session<'a>(
                 break;
             }
             if crate::agy::is_agy_process(roots, pid) {
-                return Ok(None);
+                return resolve_agy_caller(sessions, Some(pid), env);
             }
             let Some(parent) = crate::endpoints::ppid_of(roots, pid) else {
                 break;
             };
             pid = parent;
+        }
+        if env("ANTIGRAVITY_CONVERSATION_ID").is_some_and(|s| !s.is_empty()) {
+            return resolve_agy_caller(sessions, None, env);
         }
     }
     let sid = meta

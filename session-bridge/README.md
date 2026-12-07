@@ -151,9 +151,18 @@ OpenCode 2.2.7 was also probed with a fresh isolated service: the current plugin
 
 ## Antigravity CLI (agy)
 
-agy is listed, not yet reachable. Linux only: each live agy process holds `<data dir>/presence/<conversation id>.lock` open (data dir by default `~/.gemini/antigravity-cli`), and the bridge reads `/proc/<pid>/fd` to find it. A conversation is listed once, with the lowest pid, even when two processes hold its lock. The address is `agy:<data dir>:<conversation id>`; as with Codex, `agy:<id>`, `agy:<data dir folder name>:<id>`, the id or a prefix of at least four characters works when unambiguous. A process started by the bridge (`SESSION_BRIDGE_CHILD=1`) or one whose working directory cannot be read is left out.
+Linux only: each live agy process holds `<data dir>/presence/<conversation id>.lock` open (data dir by default `~/.gemini/antigravity-cli`), and the bridge reads `/proc/<pid>/fd` to find it. A conversation is listed once, with the lowest pid, even when two processes hold its lock. The address is `agy:<data dir>:<conversation id>`; as with Codex, `agy:<id>`, `agy:<data dir folder name>:<id>`, the id or a prefix of at least four characters works when unambiguous. A process started by the bridge (`SESSION_BRIDGE_CHILD=1`) or one whose working directory cannot be read is left out.
 
-`ask_session`, `send_message` and an addressed `post_notice` refuse an agy target with an error that names the reason; agy reads no notices. A call made from inside agy (its MCP server, or a shell it started) has no caller: the nearest host process owns a call, and an agy process, known by its binary name, owns it before an outer Claude Code session or a `CODEX_THREAD_ID` that agy inherited from a Codex terminal. The decision and the order of the next steps (a night guard through agy's `PreToolUse` hook, a commit trailer, `ask_session` through an ACP fork) are in the overseer design box, entry `2026-12-06-antigravity-cli-agy-joins-session-bridge-as-a-fourth-harness`.
+Install the native `agy` plugin bundle after building the binary:
+
+```bash
+./session-bridge/scripts/build.sh
+./harnesses/agy/install.sh
+```
+
+- **Caller identity:** a call made from inside `agy` resolves to its own `Session::Agy` via `ANTIGRAVITY_CONVERSATION_ID` (and `ANTIGRAVITY_APP_DATA_DIR`), or via the parent `agy` process's unique presence lock; an `agy` host still owns its calls before an outer Claude Code session or an inherited `CODEX_THREAD_ID`, and fails closed when ambiguous. `list_sessions` (repo-filtered, with `(you)`), `ask_session` (to Claude/Codex/OpenCode), `send_message` (to Codex/OpenCode), and `post_notice` work from `agy`.
+- **Receiving notices:** the plugin wires `SessionStart` and `PreInvocation` to `session-bridge hook <event> --harness agy`, injecting repo broadcasts (settled unfiltered by `agy-filter`) and addressed notices (`post_notice(to=<agy>)`).
+- **Not yet supported:** `ask_session` and `send_message` targeting an `agy` conversation still refuse with a named reason (`ask_session` through an ACP fork is tracked in the overseer design box, entry `2026-12-06-antigravity-cli-agy-joins-session-bridge-as-a-fourth-harness`).
 
 ## Tools
 

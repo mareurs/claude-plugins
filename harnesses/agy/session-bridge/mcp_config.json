@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "bridge": {
+      "command": "session-bridge",
+      "args": ["serve"]
+    }
+  }
+}

@@ -214,7 +214,7 @@ pub async fn send_target(
         }
         Session::Agy(_) => {
             return Err(anyhow!(
-                "direct messages support Codex and OpenCode targets only; an agy session has no local message channel"
+                "direct messages support Codex and OpenCode targets only; use post_notice(to=...) to message an agy session"
             ));
         }
     };
@@ -246,15 +246,10 @@ pub fn post_notice(
     let target = match args.to.as_deref() {
         Some(to) => {
             let t = resolve_session(sessions, to, Some(&caller.identity()))?;
-            // OpenCode and agy hooks never read addressed notices, so one posted there would vanish.
+            // OpenCode hooks never read addressed notices, so one posted there would vanish.
             if matches!(t, Session::OpenCode(_)) {
                 return Err(anyhow!(
-                    "addressed notices support Claude Code and Codex targets only; use send_message for an OpenCode session"
-                ));
-            }
-            if matches!(t, Session::Agy(_)) {
-                return Err(anyhow!(
-                    "addressed notices support Claude Code and Codex targets only; an agy session reads no notices yet"
+                    "addressed notices support Claude Code, Codex and agy targets only; use send_message for an OpenCode session"
                 ));
             }
             Some(t)
