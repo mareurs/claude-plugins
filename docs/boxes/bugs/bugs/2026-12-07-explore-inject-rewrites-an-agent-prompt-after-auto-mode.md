@@ -1,12 +1,14 @@
 ---
 kind: entry
-status: landed
+status: fixed
 title: explore-inject rewrites an Agent prompt after auto mode reviewed it, so a foreign-repo dispatch is refused once and must be sent again
+closed: 2026-12-07
 created: 2026-12-07
 entry_kind: bug
 log:
 - '2026-12-07 open created codescout:474b43ce-7478-43f2-8127-fb23aca94d2d'
 - '2026-12-07 open -> landed codescout:474b43ce-7478-43f2-8127-fb23aca94d2d'
+- '2026-12-07 landed -> fixed codescout:474b43ce-7478-43f2-8127-fb23aca94d2d'
 status_since: 2026-12-07
 ---
 
@@ -29,3 +31,7 @@ status_since: 2026-12-07
 **Root cause (verified):** the mod ran `agentHooks` on `tool.call` and passed `next({ ...e, ...updatedInput })`, after auto mode had reviewed the input (`hooks/register.ts`, the Agent group).
 **Fix:** 21901368. The bootstrap is applied on `agent.spawn`; `agentHooks` proposes no rewrite in auto mode. Tests: agent-hooks.test.mjs (auto mode), companion-mod.test.ts (agent spawn).
 **Open:** a live check. After `/reload-plugins`, one dispatch into another repository in auto mode must launch on the first call, and the subagent's prompt must start with `[[cs-explore-bootstrap]]`.
+
+## Closed
+
+Fixed in 21901368. Live check 2026-12-07 after /reload-plugins, auto mode, Claude Code 2.1.337: an Agent dispatch naming another repository launched on the first call, and the subagent quoted its prompt as starting with [[cs-explore-bootstrap]], one occurrence. One run, haiku.
