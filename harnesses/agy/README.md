@@ -29,8 +29,10 @@ agy plugin validate ./harnesses/agy/codescout-companion --strict
 ## Tests
 
 ```bash
-node --test harnesses/agy/tests/codescout-companion.test.mjs
+bash harnesses/agy/tests/test-agy-adapter.sh
 ```
+
+This runner is discovered automatically by `./tests/run-all.sh` via `harnesses/*/tests/test-*.sh`.
 
 ## Capabilities and limits
 
