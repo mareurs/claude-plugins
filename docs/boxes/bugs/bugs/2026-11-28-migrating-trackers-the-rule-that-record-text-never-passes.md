@@ -1,12 +1,14 @@
 ---
 kind: entry
-status: landed
+status: fixed
 title: 'migrating-trackers: the rule that record text never passes through the agent blocks the classification the mapping needs'
+closed: 2026-12-07
 created: 2026-11-28
 entry_kind: bug
 log:
 - '2026-11-28 open created codescout:5fa0112c-e156-4190-8c8b-ba18b8de369b'
 - '2026-12-07 open -> landed codescout:474b43ce-7478-43f2-8127-fb23aca94d2d'
+- '2026-12-07 landed -> fixed codescout:474b43ce-7478-43f2-8127-fb23aca94d2d'
 severity: medium
 status_since: 2026-12-07
 ---
@@ -35,3 +37,7 @@ status_since: 2026-12-07
 
 Text fixed in 7c2752b9 (SKILL.md intro and loop step 3, mapping.md query and screen part 4); suite 214 passed, 0 failed.
 Open: the Resume line. No agent run has used the new text on a tracker whose body and index status disagree.
+
+## Closed
+
+Fixed in 7c2752b9. Resume check done 2026-12-07 (scenario S9, Sonnet, n=1): on a tracker with a body and index status that disagree, the proposal screen cited the lines read and set closed from the text; apply and check were clean on a copy. No control run with the earlier text.
