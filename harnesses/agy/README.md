@@ -5,7 +5,7 @@ Native `agy` plugin bundles for this repository.
 ## Available plugins
 
 - `session-bridge/` — MCP server (`session-bridge serve`), notice hooks (`SessionStart` and `PreInvocation` via `session-bridge hook <event> --harness agy`), and the shared `coordinating-sessions` skill.
-- `codescout-companion/` — all 10 `codescout-companion` skills, plus `SessionStart` (memory pointers, auto-reindex, drift warnings), `PreInvocation` (global constitution rules), and `PreToolUse` (source-file routing guards for `read_file`/`edit_file`/`write_file`/`run_command` and write-time guards for `call_mcp_tool` on `codescout`).
+- `codescout-companion/` — all 10 `codescout-companion` skills, plus `SessionStart` (memory pointers, auto-reindex, drift warnings), `PreInvocation` (global constitution rules), and `PreToolUse` (write-time guards for `call_mcp_tool` on `codescout`; native `agy` tool calls are never blocked).
 - `buddy/` — all 12 specialist skills (`architecture-snow-lion`, `codescout-pika`, `data-leakage-snow-pheasant`, `debugging-yeti`, `docs-lotus-frog`, `ml-training-takin`, `performance-lammergeier`, `planning-crane`, `prompt-hamsa`, `refactoring-yak`, `security-ibex`, `testing-snow-leopard`).
 - `legible/` — the `explain` skill (STE rewrite / self-contained HTML diagram page).
 
@@ -35,9 +35,10 @@ node --test harnesses/agy/tests/codescout-companion.test.mjs
 ## Capabilities and limits
 
 - **`session-bridge`:**
-  - Caller identity: `list_sessions` (repo-filtered, with `(you)`), `ask_session` (to Claude/Codex/OpenCode), `send_message` (to Codex/OpenCode), and `post_notice` work from inside `agy`.
+  - Caller identity: `list_sessions` (repo-filtered, with `(you)`), `ask_session` (to Claude/Codex/OpenCode/agy), `send_message` (to Codex/OpenCode), and `post_notice` work from inside `agy`.
   - Receiving notices: repo broadcasts (unfiltered via `agy-filter`) and addressed notices (`post_notice(to=<agy>)`) are injected on `SessionStart` and `PreInvocation`.
-  - Not yet supported: `ask_session` and `send_message` targeting an `agy` conversation still return a named refusal (pending an ACP read-only fork channel).
+  - Asked by a peer: `ask_session` to an `agy` conversation posts the question as an addressed notice; the live conversation reads it at its next model call (an idle one after its user's next prompt) and answers with `post_notice(to=<asker>)`. A fork cannot reuse the conversation's prompt cache, so the live conversation answers. Both sides must work in a git repository.
+  - Not yet supported: `send_message` to an `agy` conversation returns a named refusal.
 - **`codescout-companion`:**
-  - `PreToolUse` translates `read_file`, `edit_file`, `write_file`, `run_command`, and `call_mcp_tool` (`ServerName` matching `codescout`) into `codescout-companion/hooks/core/{pre-tool,edit-guards}.mjs` without duplicating rules.
+  - `PreToolUse` runs write-time guards (`codescout-companion/hooks/core/edit-guards.mjs`) on `call_mcp_tool` calls targeting `codescout` without duplicating rules. Native `agy` tool calls (`read_file`, `edit_file`, `write_file`, `run_command`) are left unblocked.
   - `SubagentStart`, `PreCompact`, and `asyncRewake` hooks do not exist in `agy`.

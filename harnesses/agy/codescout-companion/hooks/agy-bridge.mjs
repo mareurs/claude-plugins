@@ -12,7 +12,6 @@ import { fileURLToPath } from 'node:url';
 import { nodeIo } from '../../../../codescout-companion/hooks/io-node.mjs';
 import { detectFacts } from '../../../../codescout-companion/hooks/core/lib-core.mjs';
 import { norm } from '../../../../codescout-companion/hooks/core/guard-rules.mjs';
-import { preToolGuard } from '../../../../codescout-companion/hooks/core/pre-tool.mjs';
 import { editGuards } from '../../../../codescout-companion/hooks/core/edit-guards.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -206,7 +205,8 @@ export function handlePreInvocation(payload) {
 
 export async function handlePreToolUse(payload, opts = {}) {
   const translated = translateToolCall(payload?.toolCall);
-  if (!translated) return { decision: 'allow' };
+  // Native agy tool calls are never blocked; only codescout MCP tool calls run write-time guards.
+  if (!translated || !translated.isMcpCall) return { decision: 'allow' };
 
   const cwd = resolveCwd(payload);
   const ccInput = {
@@ -225,27 +225,12 @@ export async function handlePreToolUse(payload, opts = {}) {
   const denies = [];
   let updatedInput = null;
 
-  // 1. Native tool routing & Bash guards (Read/Edit/Write/Bash).
-  if (!translated.isMcpCall) {
-    try {
-      const res = await preToolGuard(ccInput, io, getFacts);
-      if (res?.deny) denies.push(res.deny);
-    } catch {
-      /* fail open */
-    }
-  }
-
-  // 2. Write-time guards (Edit/Write and mcp__codescout__*).
-  if (translated.isMcpCall || translated.tool_name === 'Edit' || translated.tool_name === 'Write') {
-    try {
-      const res = await editGuards(ccInput, io, getFacts);
-      if (res?.deny) denies.push(res.deny);
-      if (res?.updatedInput && translated.isMcpCall) {
-        updatedInput = res.updatedInput;
-      }
-    } catch {
-      /* fail open */
-    }
+  try {
+    const res = await editGuards(ccInput, io, getFacts);
+    if (res?.deny) denies.push(res.deny);
+    if (res?.updatedInput) updatedInput = res.updatedInput;
+  } catch {
+    /* fail open */
   }
 
   if (denies.length > 0) {

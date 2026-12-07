@@ -61,7 +61,7 @@ test('translateToolCall maps native agy tools and codescout MCP calls', () => {
   assert.equal(translateToolCall({ name: 'update_steps', args: {} }), null);
 });
 
-test('handlePreToolUse denies native source read/bash when codescout is active, allows exempt paths and non-codescout', async () => {
+test('handlePreToolUse never blocks native agy tools even when codescout is active', async () => {
   const factsOn = {
     HAS_CODESCOUT: 'true',
     BLOCK_READS: 'true',
@@ -69,45 +69,20 @@ test('handlePreToolUse denies native source read/bash when codescout is active, 
     CS_SERVER_NAME: 'codescout',
     CS_PREFIX: 'mcp__codescout__',
   };
-  const factsOff = { HAS_CODESCOUT: 'false', BLOCK_READS: 'true', TOOLS_LISTED: 'true' };
 
-  const denyRead = await handlePreToolUse(
-    { conversationId: 'conv-1', cwd: '/repo', toolCall: { name: 'read_file', args: { Path: '/repo/src/app.ts' } } },
-    { facts: factsOn },
-  );
-  assert.equal(denyRead.decision, 'deny');
-  assert.ok(denyRead.reason && denyRead.reason.length > 0);
-  assert.ok(!denyRead.reason.includes('ToolSearch'), 'agy deny message must not mention ToolSearch');
-
-  const allowImage = await handlePreToolUse(
-    { conversationId: 'conv-1', cwd: '/repo', toolCall: { name: 'read_file', args: { Path: '/repo/logo.png' } } },
-    { facts: factsOn },
-  );
-  assert.deepEqual(allowImage, { decision: 'allow' });
-
-  const allowBlockReadsOff = await handlePreToolUse(
-    { conversationId: 'conv-1', cwd: '/repo', toolCall: { name: 'read_file', args: { Path: '/repo/src/app.ts' } } },
-    { facts: { ...factsOn, BLOCK_READS: 'false' } },
-  );
-  assert.deepEqual(allowBlockReadsOff, { decision: 'allow' });
-
-  const allowNoCs = await handlePreToolUse(
-    { conversationId: 'conv-1', cwd: '/repo', toolCall: { name: 'read_file', args: { Path: '/repo/src/app.ts' } } },
-    { facts: factsOff },
-  );
-  assert.deepEqual(allowNoCs, { decision: 'allow' });
-
-  const denyCat = await handlePreToolUse(
-    { conversationId: 'conv-1', cwd: '/repo', toolCall: { name: 'run_command', args: { CommandLine: 'cat /repo/src/app.ts' } } },
-    { facts: factsOn },
-  );
-  assert.equal(denyCat.decision, 'deny');
-
-  const allowOther = await handlePreToolUse(
-    { conversationId: 'conv-1', cwd: '/repo', toolCall: { name: 'update_steps', args: {} } },
-    { facts: factsOn },
-  );
-  assert.deepEqual(allowOther, { decision: 'allow' });
+  for (const toolCall of [
+    { name: 'read_file', args: { Path: '/repo/src/app.ts' } },
+    { name: 'edit_file', args: { Path: '/repo/src/app.ts', Target: 'a', Replacement: 'b' } },
+    { name: 'write_file', args: { Path: '/repo/src/app.ts', Content: 'x' } },
+    { name: 'run_command', args: { CommandLine: 'cat /repo/src/app.ts' } },
+    { name: 'update_steps', args: {} },
+  ]) {
+    const res = await handlePreToolUse(
+      { conversationId: 'conv-1', cwd: '/repo', toolCall },
+      { facts: factsOn },
+    );
+    assert.deepEqual(res, { decision: 'allow' }, `expected allow for ${toolCall.name}`);
+  }
 });
 
 test('hasAgyCodescout detects codescout from agy mcp dir or mcp_config.json', () => {
