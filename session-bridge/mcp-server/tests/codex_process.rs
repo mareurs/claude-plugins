@@ -185,6 +185,153 @@ print(json.dumps({'type':'turn.completed','usage':{'input_tokens':7,'output_toke
     assert_eq!(result.usage.unwrap()["input_tokens"], 7);
     assert!(!d.path().join("BAD").exists());
 }
+
+/// Another thread in the same profile: its row must never be read for the target.
+const C: &str = "33333333-3333-7333-8333-333333333333";
+/// The thread rows Codex keeps in `state_5.sqlite`: only the columns the bridge reads. A second
+/// row for another thread carries values that no assertion accepts.
+fn state_db(root: &Path, provider: &str, model: &str, effort: Option<&str>) {
+    let conn = rusqlite::Connection::open(root.join("state_5.sqlite")).unwrap();
+    conn.execute_batch(
+        "CREATE TABLE threads (id TEXT PRIMARY KEY, model_provider TEXT, model TEXT, reasoning_effort TEXT)",
+    )
+    .unwrap();
+    for (id, provider, model, effort) in [
+        (C, "openai", "wrong-model", Some("low")),
+        (A, provider, model, effort),
+    ] {
+        conn.execute(
+            "INSERT INTO threads (id, model_provider, model, reasoning_effort) VALUES (?1, ?2, ?3, ?4)",
+            rusqlite::params![id, provider, model, effort],
+        )
+        .unwrap();
+    }
+}
+/// The argv a fork gets, through a fake codex that answers with its own argv.
+async fn fork_argv(root: &Path, model: Option<&str>) -> Vec<String> {
+    let bin = exe(
+        root,
+        r#"import sys,json
+print(json.dumps({'type':'thread.started','thread_id':'22222222-2222-7222-8222-222222222222'}))
+print(json.dumps({'type':'item.completed','item':{'type':'agent_message','text':json.dumps(sys.argv[1:])}}))
+print(json.dumps({'type':'turn.completed','usage':{'input_tokens':7,'output_tokens':2}}))"#,
+    );
+    let result = ask_codex(&bin, &target(root), &roots(root), "q", model, 5, root)
+        .await
+        .unwrap();
+    serde_json::from_str(&result.answer).unwrap()
+}
+fn has_pair(argv: &[String], pair: [&str; 2]) -> bool {
+    argv.windows(2).any(|a| a == pair)
+}
+fn sends_effort(argv: &[String]) -> bool {
+    argv.iter().any(|a| a.contains("model_reasoning_effort"))
+}
+fn sends_model(argv: &[String]) -> bool {
+    argv.iter().any(|a| a == "--model")
+}
+/// Both options precede the `fork` subcommand, or codex reads them as fork arguments.
+fn before_fork(argv: &[String], value: &str) -> bool {
+    let fork = argv.iter().position(|a| a == "fork").unwrap();
+    argv.iter()
+        .position(|a| a == value)
+        .is_some_and(|i| i < fork)
+}
+// `--ignore-user-config` drops the user's model and effort; a fork with another effort misses
+// the source thread's prompt cache (measured 2026-12-07: 22,144 of 71,140 cached without the
+// effort, 63,616 with it). So the fork takes both from the source thread.
+#[tokio::test]
+async fn fork_takes_the_source_threads_model_and_effort_when_no_model_is_named() {
+    for (model, effort) in [("gpt-6.2-sol", "high"), ("gpt-test-9", "xhigh")] {
+        let d = tempfile::tempdir().unwrap();
+        state_db(d.path(), "openai", model, Some(effort));
+        let argv = fork_argv(d.path(), None).await;
+        let flag = format!("model_reasoning_effort=\"{effort}\"");
+        assert!(has_pair(&argv, ["--model", model]), "{argv:?}");
+        assert!(has_pair(&argv, ["-c", &flag]), "{argv:?}");
+        assert!(
+            before_fork(&argv, model) && before_fork(&argv, &flag),
+            "{argv:?}"
+        );
+    }
+}
+#[tokio::test]
+async fn a_named_model_keeps_the_source_effort_only_when_it_is_the_source_model() {
+    let d = tempfile::tempdir().unwrap();
+    state_db(d.path(), "openai", "gpt-test-9", Some("xhigh"));
+    let other = fork_argv(d.path(), Some("other-model")).await;
+    assert!(has_pair(&other, ["--model", "other-model"]), "{other:?}");
+    assert!(!other.iter().any(|a| a == "gpt-test-9"), "{other:?}");
+    assert!(!sends_effort(&other), "{other:?}");
+    let same = fork_argv(d.path(), Some("gpt-test-9")).await;
+    assert!(has_pair(&same, ["--model", "gpt-test-9"]), "{same:?}");
+    assert!(
+        has_pair(&same, ["-c", "model_reasoning_effort=\"xhigh\""]),
+        "{same:?}"
+    );
+}
+#[tokio::test]
+async fn a_source_thread_without_an_effort_sends_only_its_model() {
+    let d = tempfile::tempdir().unwrap();
+    state_db(d.path(), "openai", "gpt-test-9", None);
+    let argv = fork_argv(d.path(), None).await;
+    assert!(has_pair(&argv, ["--model", "gpt-test-9"]), "{argv:?}");
+    assert!(!sends_effort(&argv), "{argv:?}");
+}
+// `--ignore-user-config` leaves the fork on the openai provider; another provider's model
+// would fail there, so the fork keeps codex's default, as before.
+#[tokio::test]
+async fn a_thread_on_another_provider_leaves_the_fork_on_codex_defaults() {
+    let d = tempfile::tempdir().unwrap();
+    state_db(d.path(), "ollama", "llama3.1", Some("high"));
+    let argv = fork_argv(d.path(), None).await;
+    assert!(!sends_model(&argv) && !sends_effort(&argv), "{argv:?}");
+}
+#[tokio::test]
+async fn no_state_row_leaves_the_fork_on_codex_defaults() {
+    let d = tempfile::tempdir().unwrap();
+    let argv = fork_argv(d.path(), None).await;
+    assert!(!sends_model(&argv) && !sends_effort(&argv), "{argv:?}");
+}
+#[tokio::test]
+async fn unsafe_stored_values_are_never_sent() {
+    let long_model = "m".repeat(129);
+    let long_effort = "e".repeat(33);
+    for (model, effort) in [
+        ("-c", Some("high")),
+        ("gpt x", Some("high")),
+        ("", Some("high")),
+        (long_model.as_str(), Some("high")),
+        (
+            "gpt-test-9",
+            Some("high\" -c sandbox_mode=\"danger-full-access"),
+        ),
+        ("gpt-test-9", Some("high\"x")),
+        ("gpt-test-9", Some("High")),
+        ("gpt-test-9", Some("")),
+        ("gpt-test-9", Some(long_effort.as_str())),
+    ] {
+        let d = tempfile::tempdir().unwrap();
+        state_db(d.path(), "openai", model, effort);
+        let argv = fork_argv(d.path(), None).await;
+        assert!(!argv.iter().any(|a| a.contains("danger")), "{argv:?}");
+        assert!(!sends_effort(&argv), "{model:?} {effort:?} {argv:?}");
+        if model == "gpt-test-9" {
+            assert!(has_pair(&argv, ["--model", "gpt-test-9"]), "{argv:?}");
+        } else {
+            // An unsafe model drops both: the effort belongs to that model.
+            assert!(!sends_model(&argv), "{model:?} {argv:?}");
+        }
+    }
+    // The longest accepted values still pass.
+    let d = tempfile::tempdir().unwrap();
+    let (model, effort) = ("m".repeat(128), "e".repeat(32));
+    state_db(d.path(), "openai", &model, Some(&effort));
+    let argv = fork_argv(d.path(), None).await;
+    assert!(has_pair(&argv, ["--model", &model]), "{argv:?}");
+    assert!(sends_effort(&argv), "{argv:?}");
+}
+
 #[tokio::test]
 async fn successful_looking_output_with_nonzero_exit_is_failure() {
     let d = tempfile::tempdir().unwrap();

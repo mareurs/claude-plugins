@@ -169,6 +169,37 @@ fn db_open(home: &Path) -> Option<Connection> {
     conn.busy_timeout(Duration::from_millis(50)).ok()?;
     Some(conn)
 }
+
+/// The model and reasoning effort Codex records for a thread (`threads` in `state_5.sqlite`).
+/// Only an `openai` thread counts: `--ignore-user-config` leaves the fork on that provider, so
+/// another provider's model would fail there. A value that is not a plain identifier is dropped,
+/// so nothing read here can become a flag; an unusable model drops the effort too, because the
+/// effort belongs to that model.
+pub(crate) fn thread_model(home: &Path, id: &str) -> Option<(String, Option<String>)> {
+    let conn = db_open(home)?;
+    let (model, effort): (Option<String>, Option<String>) = conn
+        .query_row(
+            "SELECT model, reasoning_effort FROM threads WHERE id=?1 AND model_provider='openai'",
+            [id],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .ok()?;
+    let model = model.filter(|m| is_model_id(m))?;
+    Some((model, effort.filter(|e| is_effort(e))))
+}
+fn is_model_id(s: &str) -> bool {
+    s.len() <= 128
+        && s.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric)
+        && s.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"._:/-".contains(&b))
+}
+fn is_effort(s: &str) -> bool {
+    s.len() <= 32
+        && s.as_bytes().first().is_some_and(u8::is_ascii_lowercase)
+        && s.bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
+}
+
 fn metadata(conn: &Connection, path: &Path) -> Option<Metadata> {
     conn.query_row("SELECT id, COALESCE(NULLIF(name,''),NULLIF(title,'')), cwd, archived FROM threads WHERE rollout_path=?1",
         [path.to_str()?],|row| {
