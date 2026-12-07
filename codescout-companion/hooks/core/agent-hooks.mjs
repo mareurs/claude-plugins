@@ -198,11 +198,15 @@ export async function agentHooks(input, io, facts) {
   } catch {
     // skipped
   }
-  try {
-    const updated = await exploreInjectInput(input, io, once);
-    if (updated) res.updatedInput = updated;
-  } catch {
-    // skipped
+  // In auto mode the server reviewed this input already and refuses a call whose input changed; the
+  // mod, which always reports 'auto', puts the bootstrap on the spawn's prompt instead.
+  if (input.permission_mode !== 'auto') {
+    try {
+      const updated = await exploreInjectInput(input, io, once);
+      if (updated) res.updatedInput = updated;
+    } catch {
+      // skipped
+    }
   }
   return res;
 }

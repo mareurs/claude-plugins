@@ -7,8 +7,9 @@ description: Use when you explicitly want a READ-ONLY exploration of a DIFFERENT
 
 Explicit, read-only exploration of a foreign project, returned as a findings block.
 
-This is the **manual companion** to `hooks/explore-inject.mjs` — the PreToolUse-on-`Agent`
-hook that auto-bootstraps any subagent dispatch whose prompt names a path in a *different
+This is the **manual companion** to the explore-inject hook (Claude Code: `agent.spawn` in
+`hooks/register.ts`; Codex: `hooks/explore-inject.mjs`), which auto-bootstraps any subagent
+dispatch whose prompt names a path in a *different
 git repo* (prepends that project's `CLAUDE.md` + codescout memories + a codescout-tool
 directive). Use this skill when you want a *deliberate* exploration with a named topic and
 a structured report; rely on the hook alone for routine cross-repo dispatches.

@@ -16,7 +16,8 @@
 // (c) `import { registerBoxTool } from './box-tool.ts'` in register.ts: loads: the hooks module compiles and runs
 //     with it, `claude plugin test` and `claude plugin validate` pass; no .mjs fallback is needed.
 //     A second session.start hook without a matcher is refused, so register.ts's session.start calls
-//     startBoxTool($) and registerBoxTool(on) adds the tool.run hook and the agent.spawn hook (the brief).
+//     startBoxTool($), registerBoxTool(on) adds the tool.run hook, and register.ts adds the brief
+//     (briefed) in its agent.spawn hook.
 // (a) The name is mcp__codescout-companion__box (tool.register returns the full name; startBoxTool compares it).
 // The tool is registered only in Code Mode: the pool holds `REPL` and a codescout tool.
 //
@@ -303,12 +304,14 @@ export const BOX_BRIEF =
   'returns {total, shown, entries:[{box,key,status,title,kind,created,topics,path,match,lead}], cut?, failed?, error?, note?}. ' +
   'total counts every status: to count one, pass status (note says why a status gave 0). Use it for entry fields; use grep to count text in files.'
 
+// The prompt with the brief, or as it is when this session has no box tool or the prompt holds it.
+// The one agent.spawn hook (register.ts) calls it: the host takes one per event without a matcher.
+export function briefed(prompt: string): string {
+  return boxRegistered && !prompt.includes(BOX_BRIEF) ? `${prompt}\n\n${BOX_BRIEF}` : prompt
+}
+
 export function registerBoxTool(on: any): void {
   boxRegistered = false
-
-  on('agent.spawn', async ($: any, e: any, next: any) =>
-    next(boxRegistered && !e.resume && !String(e.prompt).includes(BOX_BRIEF) ? { ...e, prompt: `${e.prompt}\n\n${BOX_BRIEF}` } : e),
-  ).catch(($: any, e: any, next: any) => next(e))
 
   on('tool.run', { tool: TOOL_NAME }, async ($: any, e: any) => {
     return { result: await boxSearch($, e as BoxInput) }

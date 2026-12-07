@@ -1049,25 +1049,57 @@ test('edit group: the mod never rewrites the input of a subagent codescout call 
   expect(args).toEqual(c.input.tool_input)
 })
 
-test('agent group: a prompt naming a foreign repository is rewritten: next({ ...e, ...updatedInput })', async ($, on) => {
-  const w = world(on, {
-    cwd: '/home/me/proj',
-    env: ENV,
-    files: {
-      '/home/me/proj/.git/HEAD': 'ref',
-      '/home/other/repo/.git/HEAD': 'ref',
-      '/home/other/repo/src/a.rs': 'fn a() {}',
-    },
-  })
+// Auto mode reviews the tool input before the mod runs, and refuses a call whose input a hook then
+// changes: the bootstrap goes on the spawn's prompt, never on the Agent call.
+const foreign = {
+  cwd: '/home/me/proj',
+  env: ENV,
+  files: {
+    '/home/me/proj/.git/HEAD': 'ref',
+    '/home/other/repo/.git/HEAD': 'ref',
+    '/home/other/repo/src/a.rs': 'fn a() {}',
+  },
+}
+
+test('agent group: the input of an Agent call naming a foreign repository is not rewritten', async ($, on) => {
+  const w = world(on, foreign)
 
   const r: any = await $.tool.call({ tool: 'Agent', description: 'd', prompt: 'Read /home/other/repo/src/a.rs', subagent_type: 'Explore' } as any)
 
   expect(r.deny).toBeUndefined()
   expect(w.calls.length).toBe(1)
-  expect(w.calls[0].prompt.startsWith('[[cs-explore-bootstrap]]')).toBe(true)
-  expect(w.calls[0].prompt).toContain('FOREIGN project at /home/other/repo')
-  expect(w.calls[0].prompt.endsWith('--- original task ---\nRead /home/other/repo/src/a.rs')).toBe(true)
-  expect(w.calls[0].description).toBe('d')
+  expect(w.calls[0].prompt).toBe('Read /home/other/repo/src/a.rs')
+})
+
+test('agent spawn: a prompt naming a foreign repository gets the bootstrap, read-only for Explore', async ($, on) => {
+  const spawns: any[] = []
+  world(on, foreign)
+  on('agent.spawn', (_: unknown, e: any) => {
+    spawns.push(e)
+    return { model: 'm', agentId: 'a1' }
+  })
+
+  await $.agent.spawn({ prompt: 'Read /home/other/repo/src/a.rs', description: 'd', subagentType: 'Explore' })
+
+  expect(spawns.length).toBe(1)
+  expect(spawns[0].prompt.startsWith('[[cs-explore-bootstrap]]')).toBe(true)
+  expect(spawns[0].prompt).toContain('FOREIGN project at /home/other/repo')
+  expect(spawns[0].prompt).toContain('READ-ONLY task')
+  expect(spawns[0].prompt.endsWith('--- original task ---\nRead /home/other/repo/src/a.rs')).toBe(true)
+  expect(spawns[0].description).toBe('d')
+})
+
+test('agent spawn: a prompt that stays in the session repository is passed on as written', async ($, on) => {
+  const spawns: any[] = []
+  world(on, foreign)
+  on('agent.spawn', (_: unknown, e: any) => {
+    spawns.push(e)
+    return { model: 'm', agentId: 'a1' }
+  })
+
+  await $.agent.spawn({ prompt: 'Read /home/me/proj/src/a.rs', description: 'd', subagentType: 'general-purpose' })
+
+  expect(spawns.map(e => e.prompt)).toEqual(['Read /home/me/proj/src/a.rs'])
 })
 
 test('post group: a codescout read_file moves its verified advice to context', async ($, on) => {

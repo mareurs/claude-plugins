@@ -6,7 +6,7 @@ import { editGuards } from './core/edit-guards.mjs'
 // @ts-expect-error TS7016: plain JavaScript
 import { preToolGuard } from './core/pre-tool.mjs'
 // @ts-expect-error TS7016: plain JavaScript
-import { agentHooks } from './core/agent-hooks.mjs'
+import { agentHooks, exploreInjectInput } from './core/agent-hooks.mjs'
 // @ts-expect-error TS7016: plain JavaScript
 import { postTool } from './core/post-tool.mjs'
 // @ts-expect-error TS7016: plain JavaScript
@@ -17,7 +17,7 @@ import { detectFacts } from './core/lib-core.mjs'
 import { PIN, ROUTING_FILES, blockReadsOffOf } from './core/pin.mjs'
 // @ts-expect-error TS7016: plain JavaScript
 import { modIo, cmdUnsafe, clearTmpState } from './io-mod.mjs'
-import { registerBoxTool, startBoxTool } from './box-tool.ts'
+import { briefed, registerBoxTool, startBoxTool } from './box-tool.ts'
 
 // The companion's mod. Registrations nest in order, the first outermost:
 //   1. the redirect (below, to the Monitor refusal): it answers some native calls from codescout
@@ -884,8 +884,27 @@ export const register: Register = on => {
     guard($, e, next, editGuards),
   ).catch(($, e, next) => next(e))
 
-  // ---- Agent: the reconnaissance pointer, the foreign-project bootstrap of the prompt
+  // ---- Agent: the reconnaissance pointer on the call, the foreign-project bootstrap on the spawn
+  // The call's input stays as written: auto mode reviews it before this mod runs, and refuses a call
+  // whose input a hook then changes. The bootstrap therefore goes on the prompt the agent starts with.
   on('tool.call', { tool: 'Agent' }, async ($, e, next) => guard($, e, next, agentHooks)).catch(($, e, next) => next(e))
+
+  on('agent.spawn', async ($, e, next) => {
+    if ((e as { resume?: unknown }).resume) return next(e) // a resumed run keeps the prompt it has
+    let prompt = e.prompt
+    try {
+      const sid = String(await $.session.id())
+      const cwd = String(await $.session.cwd())
+      const io = await callIo($, sid)
+      const tool_input = { prompt: e.prompt, subagent_type: e.subagentType }
+      const input = { hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_input, session_id: sid, cwd }
+      prompt = (await exploreInjectInput(input, io, factsOf($, cwd, io)))?.prompt ?? prompt
+    } catch {
+      // no bootstrap; the box brief below still applies
+    }
+    prompt = briefed(prompt)
+    return next(prompt === e.prompt ? e : { ...e, prompt })
+  }).catch(($, e, next) => next(e))
 
   // ---- After the call (the PostToolUse entries): zero-hint, worktree activation, activate-project,
   // liveness, verified-advice relocation. The input is read before the call: EnterWorktree moves the

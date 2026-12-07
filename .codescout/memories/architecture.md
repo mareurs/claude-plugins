@@ -36,7 +36,7 @@ Wiring: Claude Code runs the tool hooks in the mod `hooks/register.ts` (one `too
 | PreToolUse `mcp__.*__read_file` | **none since 1.20.4** | `il4-deny-hook.mjs` deleted (`bb24b7f`). IL-4 was retired when `read_markdown` folded into `read_file`: the hook denied the only tool that could still serve a markdown read and redirected to one the server no longer registers, deadlocking every such read. Same lesson as the row above — **do not re-add a hook that mirrors a rule the server no longer enforces.** Post-mortem: codescout `docs/issues/archive/2026-09-03-il4-deny-hook-will-deadlock-markdown-reads-after-the-fold.md`. |
 | PreToolUse `mcp__codescout__edit_code` | `pre-edit-hint.mjs` | edit_code usage hint |
 | PreToolUse `Agent` | `pre-task-hint.mjs` | per-dispatch recon nudge (matcher `Agent`, NOT `Task` — see `agent-dispatch-hooks`) |
-| PreToolUse `Agent` | `explore-inject.mjs` | explore bootstrap injector — rewrites the dispatch prompt via `updatedInput.prompt` (abs path + codescout routing) |
+| PreToolUse `Agent` | `explore-inject.mjs` | explore bootstrap injector — rewrites the dispatch prompt (abs path + codescout routing). Codex: `updatedInput.prompt`. Claude Code: the mod's `agent.spawn` hook, because auto mode refuses a call whose input a hook changes |
 | PostToolUse `EnterWorktree` | `worktree-activate.mjs` | activate codescout project for the new worktree |
 | PostToolUse `mcp__.*__workspace` | `cs-activate-project.mjs` | sync codescout active project on workspace switch |
 | Stop | `goal-stop-hook.mjs` | goal / stop-gate check |

@@ -8,7 +8,7 @@
 - `codescout-companion/hooks/session-start.mjs` — SessionStart orchestrator (injection budget, drift warnings, auto-reindex)
 - `codescout-companion/hooks/pre-tool-guard.mjs` — PreToolUse hard-blocker for native Read/Grep/Glob/Edit/Bash on source
 - `codescout-companion/hooks/subagent-guidance.mjs` — SubagentStart: sends a pointer (load the codescout tools, enter the project, route by intent); a subagent reads this file by path
-- `codescout-companion/hooks/explore-inject.mjs` — PreToolUse `Agent`: rewrites dispatch prompt via `updatedInput.prompt`
+- `codescout-companion/hooks/explore-inject.mjs` — Codex PreToolUse `Agent`: rewrites the dispatch prompt via `updatedInput.prompt`. Claude Code: `register.ts` rewrites it on `agent.spawn`, never on the call's input
 - `scripts/check-versions.sh`, `scripts/release.sh` — version validator and the one-command release
 
 ### buddy

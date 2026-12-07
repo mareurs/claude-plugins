@@ -123,6 +123,15 @@ test('CS_EXPLORE_INJECT_FORCE=1 bypasses the codescout gate, the hint stays gate
   assert.equal(await preTaskHintContext(input, io, facts), undefined);
 });
 
+test('auto mode: agentHooks proposes no rewrite of the input (the server reviewed it already)', async () => {
+  const root = mkRoot();
+  buildHooksWorld(root, sub([{ git: 'a' }, { git: 'b' }], root));
+  const input = { tool_name: 'Agent', cwd: `${root}/a`, session_id: 's', permission_mode: 'auto', tool_input: { prompt: `Look at ${root}/b please` } };
+  const got = await agentHooks(input, worldIo(root), { HAS_CODESCOUT: 'true' });
+  assert.equal(got.updatedInput, undefined);
+  assert.equal(typeof got.context, 'string');
+});
+
 test('a check that throws is skipped, the other still answers', async () => {
   const root = mkRoot();
   buildHooksWorld(root, sub([{ git: 'a' }, { git: 'b' }], root));
