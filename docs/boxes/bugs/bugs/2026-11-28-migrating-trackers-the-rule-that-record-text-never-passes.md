@@ -1,13 +1,14 @@
 ---
 kind: entry
-status: open
+status: landed
 title: 'migrating-trackers: the rule that record text never passes through the agent blocks the classification the mapping needs'
 created: 2026-11-28
 entry_kind: bug
 log:
 - '2026-11-28 open created codescout:5fa0112c-e156-4190-8c8b-ba18b8de369b'
+- '2026-12-07 open -> landed codescout:474b43ce-7478-43f2-8127-fb23aca94d2d'
 severity: medium
-status_since: 2026-11-28
+status_since: 2026-12-07
 ---
 
 **Summary:** The `migrating-trackers` skill forbids the agent to read tracker records. A correct mapping needs that reading. The agent either guesses the mapping or breaks the rule.
@@ -29,3 +30,8 @@ status_since: 2026-11-28
 **Tests added:** None in this entry.
 
 **Resume:** Edit `SKILL.md` (intro paragraph and Steps 2 and 3). Then run the skill again on a tracker with a body and index status that disagree and confirm that the proposal screen cites the lines the agent read.
+
+## Now
+
+Text fixed in 7c2752b9 (SKILL.md intro and loop step 3, mapping.md query and screen part 4); suite 214 passed, 0 failed.
+Open: the Resume line. No agent run has used the new text on a tracker whose body and index status disagree.
