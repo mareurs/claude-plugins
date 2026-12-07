@@ -138,15 +138,20 @@ pub fn render_direct(n: &Notice, name: Option<&str>, socket: Option<&Path>) -> S
     )
 }
 
-/// The addressed notices in `items`, joined by a blank line; `None` for no items.
-pub fn render_direct_all(roots: &Roots, items: &[Notice]) -> Option<String> {
+/// The addressed notices in `items`, joined by a blank line; `None` for no items. `socket_reply`
+/// is true only when the receiver is a Claude Code session: only it has `SendMessage`, so any
+/// other receiver (Codex, OpenCode, agy) gets the `post_notice` reply hint.
+pub fn render_direct_all(roots: &Roots, items: &[Notice], socket_reply: bool) -> Option<String> {
     if items.is_empty() {
         return None;
     }
     let live = discover(roots);
     let texts: Vec<String> = items
         .iter()
-        .map(|n| render_direct(n, author_name(&live, n), author_socket(&live, n)))
+        .map(|n| {
+            let socket = author_socket(&live, n).filter(|_| socket_reply);
+            render_direct(n, author_name(&live, n), socket)
+        })
         .collect();
     Some(texts.join("\n\n"))
 }

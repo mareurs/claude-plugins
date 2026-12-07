@@ -76,18 +76,19 @@ Use `ask_session(target, question)` when a fact lives only in another session: w
 which branch it is on, whether it has finished. Use it before an action whose safety depends on
 where a peer works, such as `git worktree remove` or a reset.
 
-Ask one specific question that the peer can answer from its own context. Then read the answer:
+Ask one specific question the peer can answer from its context. Then read the answer:
 
 - It is the peer's self-report, not a fact you verified.
-- `as_of` is the time of the peer's last transcript write. The answer may be stale.
-- A read-only fork of the peer answers, and the **peer's profile pays**. Each asking session has a
-  daily bound of 2.0 USD. The file `session-bridge-ask-bound-usd` in the profile directory may set another bound, or `off` to remove it.
-- You cannot ask yourself, and an ambiguous target is refused with the candidates.
+- `as_of` is the peer's last transcript write; the answer may be stale.
+- A read-only fork of the peer answers, and the **peer's profile pays**. Each asker has a daily
+  bound of 2.0 USD; the profile file `session-bridge-ask-bound-usd` sets another, or `off`.
+- An agy peer answers in its live turn (it may act) by a notice: no `as_of`, no bound;
+  `status: pending` means it comes later.
+- You cannot ask yourself; an ambiguous target is refused with the candidates.
 
-`list_sessions` shows who is live. The `cwd` of a Claude Code row is the directory where the
-process was launched. It is not where the session works. A session can change its project without
-changing its launch directory. So do not read occupancy from `list_sessions`, and do not attribute
-a file change to a session because it sits nearby. Ask the session.
+`list_sessions` shows who is live. The `cwd` of a Claude Code row is where the process was launched,
+not where the session works: a session can change its project without changing it. So do not read
+occupancy from `list_sessions`, and do not attribute a file change to a session nearby. Ask the session.
 
 `send_message` reaches only a loaded Codex thread, and it starts a normal turn that may use tools.
 For a message to a Claude Code session see Messaging one session.

@@ -370,10 +370,10 @@ fn an_agy_storage_id_ignores_the_pid_and_keeps_data_dirs_apart() {
     assert!(id(9, "/a").0.starts_with("agy-") && id(9, "/a").0.ends_with(A));
 }
 
-/// ask and send still refuse an agy target with their named reasons; addressed notices now
-/// reach agy through its PreInvocation / SessionStart hooks.
+/// ask_target (the overseer operator's ask, which has no session to receive a notice) and send
+/// refuse an agy target with their named reasons; ask_session asks agy by notices (agy_ask.rs).
 #[tokio::test]
-async fn ask_and_send_refuse_an_agy_target() {
+async fn ask_target_and_send_refuse_an_agy_target() {
     use session_bridge_mcp::tools::{ask_target, send_target};
     let d = tempfile::tempdir().unwrap();
     let roots = Roots {
@@ -393,7 +393,7 @@ async fn ask_and_send_refuse_an_agy_target() {
     .unwrap_err();
     assert_eq!(
         ask.to_string(),
-        "ask_session does not support agy sessions yet: an agy session has no read-only fork channel"
+        "an agy session answers by a notice addressed to the asking session, and this asker has none: ask from a live session with ask_session"
     );
     let send = send_target(
         &target,
@@ -471,22 +471,16 @@ fn agy_caller_resolves_by_pid_or_env_and_fails_closed_when_ambiguous() {
 
 #[test]
 fn agy_hook_normalizes_camel_case_and_delivers_addressed_and_broadcast_notices() {
-    use session_bridge_mcp::{
-        agy_hook,
-        store::Store,
-        tools::post_notice,
-    };
+    use session_bridge_mcp::{agy_hook, store::Store, tools::post_notice};
     let d = tempfile::tempdir().unwrap();
     let repo = d.path().join("repo");
     fs::create_dir_all(&repo).unwrap();
-    assert!(
-        std::process::Command::new("git")
-            .args(["init", "-q"])
-            .current_dir(&repo)
-            .status()
-            .unwrap()
-            .success()
-    );
+    assert!(std::process::Command::new("git")
+        .args(["init", "-q"])
+        .current_dir(&repo)
+        .status()
+        .unwrap()
+        .success());
     let roots = Roots {
         proc_root: d.path().join("proc"),
         socks: d.path().join("socks"),
@@ -560,13 +554,14 @@ fn agy_hook_normalizes_camel_case_and_delivers_addressed_and_broadcast_notices()
     let v: serde_json::Value = serde_json::from_str(&out).unwrap();
     let sys = &v["injectSteps"][0]["systemMessage"];
     assert!(sys["systemMessage"].as_str().unwrap().contains("Heads up"));
-    assert!(sys["systemMessage"].as_str().unwrap().contains("API changed"));
-    assert!(
-        sys["metadata"]["user_markdown"]
-            .as_str()
-            .unwrap()
-            .contains("Heads up")
-    );
+    assert!(sys["systemMessage"]
+        .as_str()
+        .unwrap()
+        .contains("API changed"));
+    assert!(sys["metadata"]["user_markdown"]
+        .as_str()
+        .unwrap()
+        .contains("Heads up"));
 
     // Post a repo broadcast notice; first pre-invocation queues it, settle_pending marks it
     // unfiltered, and the next pre-invocation delivers it.

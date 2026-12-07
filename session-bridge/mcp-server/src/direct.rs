@@ -74,8 +74,10 @@ pub fn take_with_line(
         }
     }
     items.sort_by_key(|n| n.seq);
+    // A Claude Code hook passes its own pid; the Codex, OpenCode and agy hooks pass pid 0, and
+    // none of those has SendMessage, so they get the post_notice reply hint.
     (
-        render_direct_all(roots, &items),
+        render_direct_all(roots, &items, me.1 != 0),
         user_texts_direct(roots, &items),
     )
 }

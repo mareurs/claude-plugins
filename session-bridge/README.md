@@ -7,7 +7,8 @@ kind: doc
 A channel between the live Claude Code sessions on one machine. It does three things:
 
 - **Ask.** `ask_session` puts a question to another live session. A read-only fork of that
-  session answers from its own context. The session itself is not disturbed.
+  session answers from its own context. The session itself is not disturbed. An `agy` session
+  is the exception: its live conversation answers (see below).
 - **Tell.** `post_notice` tells the other sessions of the same repository about a change.
   A filter shows a notice only to a session whose own work names the same thing.
 - **Message.** `post_notice` with `to` sends one message to one session, in any repository or
@@ -160,9 +161,10 @@ Install the native `agy` plugin bundle after building the binary:
 ./harnesses/agy/install.sh
 ```
 
-- **Caller identity:** a call made from inside `agy` resolves to its own `Session::Agy` via `ANTIGRAVITY_CONVERSATION_ID` (and `ANTIGRAVITY_APP_DATA_DIR`), or via the parent `agy` process's unique presence lock; an `agy` host still owns its calls before an outer Claude Code session or an inherited `CODEX_THREAD_ID`, and fails closed when ambiguous. `list_sessions` (repo-filtered, with `(you)`), `ask_session` (to Claude/Codex/OpenCode), `send_message` (to Codex/OpenCode), and `post_notice` work from `agy`.
+- **Caller identity:** a call made from inside `agy` resolves to its own `Session::Agy` via `ANTIGRAVITY_CONVERSATION_ID` (and `ANTIGRAVITY_APP_DATA_DIR`), or via the parent `agy` process's unique presence lock; an `agy` host still owns its calls before an outer Claude Code session or an inherited `CODEX_THREAD_ID`, and fails closed when ambiguous. `list_sessions` (repo-filtered, with `(you)`), `ask_session` (to Claude/Codex/OpenCode/agy), `send_message` (to Codex/OpenCode), and `post_notice` work from `agy`.
 - **Receiving notices:** the plugin wires `SessionStart` and `PreInvocation` to `session-bridge hook <event> --harness agy`, injecting repo broadcasts (settled unfiltered by `agy-filter`) and addressed notices (`post_notice(to=<agy>)`).
-- **Not yet supported:** `ask_session` and `send_message` targeting an `agy` conversation still refuse with a named reason (`ask_session` through an ACP fork is tracked in the overseer design box, entry `2026-12-06-antigravity-cli-agy-joins-session-bridge-as-a-fourth-harness`).
+- **`ask_session` to `agy`:** the question goes into the live conversation as a notice addressed to it, which the `PreInvocation` hook injects at its next model call; the `agy` agent answers with `post_notice(to=<asker>)`. The asker waits up to `timeout_s`, then gets `status: pending`, and the answer arrives as an addressed notice. An idle `agy` conversation reads the question only after its user's next prompt. It is not read-only: the conversation may act, and the question and the answer stay in its history. Refused before posting: a `model`, a question that is blank, longer than 3500 characters or contains NUL, an OpenCode asker (`post_notice` cannot address an answer to it), and an asker or `agy` conversation outside a git repository. A fork would pay the whole context as uncached input, because `agy` binds a conversation's prompt cache to the process that holds it (overseer residual `2026-12-07-agy-ask-no-fork-reads-the-live-conversation-s-prompt-cache`). The overseer operator cannot ask an `agy` session (it has no session to receive the answer).
+- **Not yet supported:** `send_message` targeting an `agy` conversation still refuses with a named reason.
 
 ## Tools
 

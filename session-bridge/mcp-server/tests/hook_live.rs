@@ -911,6 +911,23 @@ fn the_reply_hint_is_send_message_to_the_socket_of_a_live_claude_author() {
     assert!(!out.contains("post_notice(to="), "{out}");
 }
 
+/// Only a Claude Code receiver has SendMessage. A receiver whose hook passes pid 0 (Codex,
+/// OpenCode, agy) gets the post_notice hint even when the author has a socket.
+#[test]
+fn a_receiver_without_send_message_gets_the_post_notice_hint() {
+    let e = env();
+    let now = now_ms();
+    e.live_endpoint(KAT, 5, AUTHOR_SESSION, "alpha-worker");
+    e.post_to(now, "S", "ping from a peer", "please read");
+    let out = session_bridge_mcp::direct::take(&["S"], (STEF, 0), &e.roots, &e.state, &e.store)
+        .expect("delivered");
+    assert!(!out.contains("SendMessage"), "{out}");
+    assert!(
+        out.contains(&format!("To reply: post_notice(to=\"{AUTHOR_SESSION}\").")),
+        "{out}"
+    );
+}
+
 #[test]
 fn the_reply_hint_stays_post_notice_when_the_author_has_no_socket() {
     let e = env();

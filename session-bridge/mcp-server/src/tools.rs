@@ -2,6 +2,7 @@
 //! `session-bridge call` CLI that OpenCode sessions use. Each body gets an already
 //! resolved caller; how the caller was identified is the entry point's job.
 
+use crate::agy_ask::ask_agy;
 use crate::ask::{ask, clamp_timeout, locate_claude};
 use crate::codex_process::{ask_codex, locate_codex};
 use crate::endpoints::{repo_of, Roots};
@@ -116,6 +117,10 @@ pub async fn ask_session(
     state: &Path,
 ) -> Result<String> {
     let target = resolve_noted(sessions, &args.target, Some(&caller.identity()), notes)?.clone();
+    // An agy conversation answers in its own live turn, by notices to the asking session.
+    if let Session::Agy(agy) = &target {
+        return ask_agy(caller, agy, &args, state).await;
+    }
     let (profile, pid) = caller.storage_id();
     let asker = format!("{}:{}", short_profile(&profile), pid);
     ask_target(&target, &asker, &args, roots, state).await
@@ -172,7 +177,7 @@ pub async fn ask_target(
             Ok(serde_json::to_string_pretty(&result)?)
         }
         Session::Agy(_) => Err(anyhow!(
-            "ask_session does not support agy sessions yet: an agy session has no read-only fork channel"
+            "an agy session answers by a notice addressed to the asking session, and this asker has none: ask from a live session with ask_session"
         )),
     }
 }
