@@ -1,12 +1,14 @@
 ---
 kind: entry
-status: landed
+status: fixed
 title: claude -p in the codemode profile hangs after the SessionStart hooks and never sends a request (with --mcp-config and --strict-mcp-config)
+closed: 2026-12-08
 created: 2026-11-30
 entry_kind: bug
 log:
 - '2026-11-30 open created codescout:4aeeff76-6307-4a32-9bea-c0cf4ee12151'
 - '2026-12-08 open -> landed codescout:0dcf84b5-9d91-4e09-855f-19562aa8b25f'
+- '2026-12-08 landed -> fixed codescout:0dcf84b5-9d91-4e09-855f-19562aa8b25f'
 status_since: 2026-12-08
 ---
 
@@ -46,3 +48,7 @@ status_since: 2026-12-08
 - So `claude -p` in a profile that holds the wake marker never sends its request. Not measured: whether the watcher blocks the request or the print mode waits for the async hook.
 **Fix direction:** (a) session-bridge: `run.sh watch` must exit at once in print mode (no TTY / headless), or the watcher must not hold a `-p` run; (b) workaround: remove the marker for headless runs. Not done: the marker is the operator's switch for the wake feature in that profile, so it stays until the operator decides.
 **FIXED 2026-12-08, commit a945544c (option a):** `session-bridge/hooks/run.sh watch` exits 0 when `CLAUDE_CODE_ENTRYPOINT` is `sdk-cli`. Measured first: `claude -p` exports `sdk-cli`, the interactive session exports `cli`. Test: `tests/test-session-bridge-run-sh.sh` case (7), 23 pass; it failed (rc=2, watcher started) before the change, and the controls (entrypoint cli, unset) keep the watcher. Live: the original repro in ~/.claude-codemode, marker present, now answers `ok` (exit 0); the hook edit is live because hooks resolve through the working tree. Not covered: other headless entrypoints (for example the Agent SDK for TypeScript) are not named; add them when one is measured to hang. The marker stays in place.
+
+## Closed
+
+Verified 2026-12-08 from the installed profile: ~/.claude-codemode runs session-bridge 0.8.1 (release d5dc4ad3, fix a945544c, run.sh holds the sdk-cli guard), the wake marker is still present, and claude -p answers ok (exit 0).
