@@ -123,16 +123,16 @@ be absent here. Exception: if your task names a different project root, follow t
 directive instead and pin every call with workspace="<that root>".`;
 } else if (root && !isolated) {
   msg += `PROJECT BOOTSTRAP: workspace(action="activate", path="${root}") is your FIRST
-codescout call. It prewarms LSP, registers dependencies, and returns project_hints
-(primary language, entry points, build commands). Exception: if your task names a different project root,
+codescout call. It prewarms LSP and registers dependencies.
+Exception: if your task names a different project root,
 follow that directive instead and pin every call with workspace="<that root>".
 Unless the activate response says \`moved: this subagent\`, activate the original root again before you finish.`;
 } else if (root) {
   const where = inLinkedWorktree ? `You are in a linked git worktree at ${root}. A path the parent saw in the main
 checkout may be absent here. ` : '';
   msg += `PROJECT BOOTSTRAP: workspace(action="activate", path="${root}") is your FIRST
-codescout call. It prewarms LSP, registers dependencies, and returns project_hints
-(primary language, entry points, build commands). It is safe: it moves only your own project, not your
+codescout call. It prewarms LSP and registers dependencies.
+It is safe: it moves only your own project, not your
 parent's. ${where}Exception: if your task names a different project root, follow that directive.
 Unless the activate response says \`moved: this subagent\`, activate the original root again before you finish.`;
 } else {

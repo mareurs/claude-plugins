@@ -63,7 +63,7 @@ write_ce_mcp_json "$T/t4"
 make_ce_dir "$T/t4"
 make_system_prompt "$T/t4"
 OUT=$(printf '{"cwd":"%s"}' "$T/t4" | node "$HOOK" 2>/dev/null)
-if assert_context_contains "$OUT" "project_hints" &&
+if assert_context_contains "$OUT" "PROJECT BOOTSTRAP:" &&
    ! assert_context_contains "$OUT" 'memory(action="read", topic="system-prompt")'; then
   pass "bootstrap emitted without the system-prompt pointer"
 else
@@ -191,7 +191,7 @@ fi
 # Codex host detection reads /proc on Linux.
 if [ "$(uname -s)" = Linux ]; then
   OUT=$(printf '%s' "$INPUT" | "$T/bin/codex" node "$HOOK" 2>/dev/null)
-  if assert_context_contains "$OUT" "project_hints" &&
+  if assert_context_contains "$OUT" "PROJECT BOOTSTRAP:" &&
      ! assert_context_contains "$OUT" "codescout-companion:reconnaissance"; then
     pass "Codex: bootstrap emitted without the reconnaissance Skill pointer"
   else

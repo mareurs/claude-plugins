@@ -217,8 +217,7 @@ const BOOTSTRAP_SUPPRESSED_SOURCES = new Set(['compact', 'resume', 'clear']);
 if (!inWorktree && !BOOTSTRAP_SUPPRESSED_SOURCES.has(source) && cwd) {
   msg += `PROJECT BOOTSTRAP: As your FIRST codescout action, call
 workspace(action="activate", path="${cwd}") to
-bootstrap this project — it prewarms LSP, auto-registers dependencies, and
-returns project_hints (primary language, entry points, build commands).
+bootstrap this project — it prewarms LSP and auto-registers dependencies.
 
 `;
 }
