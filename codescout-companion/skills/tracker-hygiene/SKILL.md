@@ -27,11 +27,11 @@ sequence covers it). `docs/superpowers/` and `docs/plans/` are never swept.
 
 ## Precondition — is this catalog even this machine's?
 
-**A gate, run before Phase 1.** The librarian catalog is machine-local: on a checkout not
+**A gate before Phase 1.** The librarian catalog is machine-local: on a checkout not
 indexed on this host every detector reports the machine, not the corpus.
 
 ```
-librarian(action="doctor")     → summary.by_check.augmentation_declared_but_absent
+librarian(action="doctor") → summary.by_check.augmentation_declared_but_absent
 run_command("codescout index --verify") → git_sync.behind_commits, memories.missing_count
 ```
 
