@@ -311,7 +311,6 @@ def test_main_parses_context_pct_from_stdin():
     assert "full-context" in result.stdout
 
 
-import os
 import json as _json
 from unittest.mock import patch
 
@@ -376,14 +375,17 @@ def test_render_bubble_no_verdicts(tmp_path):
     assert _render_bubble("sess-1", tmp_path, 100) == ""
 
 
-@patch.dict(os.environ, {"BUDDY_BUBBLE_TTL": "10"})
-def test_render_bubble_fresh_verdict(tmp_path):
+def test_render_bubble_fresh_verdict(tmp_path, monkeypatch):
+    profile = tmp_path / "profile"
+    profile.mkdir()
+    (profile / "buddy-bubble-ttl").write_text("20\n")
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(profile))
     session_dir = tmp_path / ".buddy" / "sess-1"
     session_dir.mkdir(parents=True)
     write_verdict(
         session_dir / "verdicts.json",
         {
-            "ts": 95,
+            "ts": 85,
             "verdict": "plan-drift",
             "severity": "warning",
             "evidence": "ev",
@@ -401,7 +403,7 @@ def test_render_bubble_fresh_verdict(tmp_path):
     assert "\033[0m" in out   # RESET preserved
 
 
-@patch.dict(os.environ, {"BUDDY_BUBBLE_TTL": "10"})
+@patch("scripts.verdicts._bubble_ttl", new=lambda: 10)
 def test_render_bubble_expired(tmp_path):
     session_dir = tmp_path / ".buddy" / "sess-1"
     session_dir.mkdir(parents=True)
@@ -421,7 +423,7 @@ def test_render_bubble_expired(tmp_path):
     assert _render_bubble("sess-1", tmp_path, 100) == ""
 
 
-@patch.dict(os.environ, {"BUDDY_BUBBLE_TTL": "10"})
+@patch("scripts.verdicts._bubble_ttl", new=lambda: 10)
 def test_render_bubble_multi_count(tmp_path):
     session_dir = tmp_path / ".buddy" / "sess-1"
     session_dir.mkdir(parents=True)
@@ -436,7 +438,7 @@ def test_render_bubble_multi_count(tmp_path):
     assert "(+2)" in out
 
 
-@patch.dict(os.environ, {"BUDDY_BUBBLE_TTL": "10"})
+@patch("scripts.verdicts._bubble_ttl", new=lambda: 10)
 def test_render_with_session_kwargs_no_bubble_when_no_verdict(tmp_path):
     """End-to-end: session kwargs supplied but no verdicts -> no bubble."""
     from scripts.statusline import _load_json, DATA_DIR
@@ -452,7 +454,7 @@ def test_render_with_session_kwargs_no_bubble_when_no_verdict(tmp_path):
     assert "[ok]" not in out
 
 
-@patch.dict(os.environ, {"BUDDY_BUBBLE_TTL": "10"})
+@patch("scripts.verdicts._bubble_ttl", new=lambda: 10)
 def test_render_with_session_kwargs_appends_bubble(tmp_path):
     """End-to-end: render() with session kwargs picks up a fresh verdict."""
     session_dir = tmp_path / ".buddy" / "sess-1"

@@ -81,6 +81,12 @@ bodhisattva just won't render in the bar.
 Each mode is orthogonal — `statusline`, buddy's standalone render, and
 the composed wrapper all work independently.
 
+To change how long plan and CodeScout verdicts appear, put a single integer
+in seconds in `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/buddy-bubble-ttl`. For example,
+write `20` to show them for 20 seconds. Buddy clamps values to 3–60 seconds and
+uses 10 seconds when the file is absent, unreadable, or invalid. If you previously
+set `BUDDY_BUBBLE_TTL`, move its value to this file.
+
 ───────────────────────────────────────────────────────────────────
 ## Usage
 

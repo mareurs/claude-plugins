@@ -98,8 +98,10 @@ BUBBLE_TTL_MAX = 60
 
 def _bubble_ttl() -> int:
     try:
-        raw = int(os.environ.get("BUDDY_BUBBLE_TTL", BUBBLE_TTL_DEFAULT))
-    except (ValueError, TypeError):
+        config_dir = os.environ.get("CLAUDE_CONFIG_DIR")
+        profile = Path(config_dir) if config_dir else Path.home() / ".claude"
+        raw = int((profile / "buddy-bubble-ttl").read_text(encoding="utf-8").strip())
+    except (OSError, RuntimeError, ValueError):
         return BUBBLE_TTL_DEFAULT
     return max(BUBBLE_TTL_MIN, min(BUBBLE_TTL_MAX, raw))
 

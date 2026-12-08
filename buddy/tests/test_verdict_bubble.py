@@ -1,7 +1,4 @@
 import json
-import os
-from pathlib import Path
-from unittest.mock import patch
 
 from scripts.verdicts import fresh_verdict, _bubble_ttl, write_verdict
 
@@ -82,26 +79,53 @@ def test_fresh_verdict_mixed_fresh_and_stale(tmp_path):
     assert count == 1
 
 
-def test_bubble_ttl_default():
-    with patch.dict(os.environ, {}, clear=True):
+def test_bubble_ttl_default(tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    fallback_profile = home / ".claude"
+    fallback_profile.mkdir(parents=True)
+    (fallback_profile / "buddy-bubble-ttl").write_text("20")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "active"))
+    monkeypatch.setenv("BUDDY_BUBBLE_TTL", "30")
+    assert _bubble_ttl() == 10
+
+
+def test_bubble_ttl_from_active_profile(tmp_path, monkeypatch):
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path))
+    (tmp_path / "buddy-bubble-ttl").write_text(" 20 \n")
+    assert _bubble_ttl() == 20
+
+
+def test_bubble_ttl_from_default_profile(tmp_path, monkeypatch):
+    profile = tmp_path / ".claude"
+    profile.mkdir()
+    (profile / "buddy-bubble-ttl").write_text("25\n")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", "")
+    assert _bubble_ttl() == 25
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR")
+    assert _bubble_ttl() == 25
+
+
+def test_bubble_ttl_clamped_low(tmp_path, monkeypatch):
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path))
+    (tmp_path / "buddy-bubble-ttl").write_text("0")
+    assert _bubble_ttl() == 3
+
+
+def test_bubble_ttl_clamped_high(tmp_path, monkeypatch):
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path))
+    (tmp_path / "buddy-bubble-ttl").write_text("1000")
+    assert _bubble_ttl() == 60
+
+
+def test_bubble_ttl_invalid_falls_back(tmp_path, monkeypatch):
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path))
+    marker = tmp_path / "buddy-bubble-ttl"
+    for content in [b"not-a-number", b"20\n30\n", b"", b"\xff"]:
+        marker.write_bytes(content)
         assert _bubble_ttl() == 10
 
-
-def test_bubble_ttl_env_override():
-    with patch.dict(os.environ, {"BUDDY_BUBBLE_TTL": "20"}):
-        assert _bubble_ttl() == 20
-
-
-def test_bubble_ttl_clamped_low():
-    with patch.dict(os.environ, {"BUDDY_BUBBLE_TTL": "0"}):
-        assert _bubble_ttl() == 3
-
-
-def test_bubble_ttl_clamped_high():
-    with patch.dict(os.environ, {"BUDDY_BUBBLE_TTL": "1000"}):
-        assert _bubble_ttl() == 60
-
-
-def test_bubble_ttl_invalid_falls_back():
-    with patch.dict(os.environ, {"BUDDY_BUBBLE_TTL": "not-a-number"}):
-        assert _bubble_ttl() == 10
+    marker.unlink()
+    marker.mkdir()
+    assert _bubble_ttl() == 10
