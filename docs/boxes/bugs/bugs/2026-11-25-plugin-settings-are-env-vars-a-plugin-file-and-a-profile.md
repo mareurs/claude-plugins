@@ -62,3 +62,8 @@ Do the wake opt-in as a marker file first (the spec). Then pick one existing swi
 - **What is set on this machine:** only those three were set (in the `env` of `settings.json`). The `CODESCOUT_*` entries in `~/.claude/settings.json` configure the codescout server, not a plugin, and are out of scope. `buddy/hooks/judge.env` is a local file, not tracked, with the judge switched off.
 - **Rest stays as is.** The other names are defaults nobody sets, test knobs (`CODESCOUT_WAKE_DEADLINE_SECS` has 6 references, all code and tests) or paths. Move one when it is touched, by the convention. Open choices: whether `judge.env` keeps the buddy judge values or each becomes a file, and how a secret (`BUDDY_JUDGE_API_KEY`, empty here) is stored (mode 0600).
 - **Not verified:** a live session on companion 1.23.11 and session-bridge 0.4.4 reading the files.
+
+## Progress 2026-12-09
+
+- Moved `BUDDY_BUBBLE_TTL` to `$CLAUDE_CONFIG_DIR/buddy-bubble-ttl` (fallback `~/.claude/buddy-bubble-ttl`) in `afe11d9e`. The Claude Code statusline reads a single integer in seconds for both verdict bubbles. The default remains 10 seconds, with a 3–60 second clamp. Removed the environment reader and documented the move in Buddy's README.
+- Verified with Buddy's suite, including a statusline test showing a 15-second-old verdict with a 20-second profile value. The broader migration remains open.
