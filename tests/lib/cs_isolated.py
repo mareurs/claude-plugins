@@ -74,6 +74,7 @@ class IsolatedCodescout:
     def __init__(self, repo: Path, sandbox: Path, binary: str, timeout: float = 60.0):
         self.repo, self.sandbox, self.binary, self.timeout = repo, sandbox, binary, timeout
         self._id = 0
+        self._served: set[str] | None = None
         self._out: "queue.Queue[str]" = queue.Queue()
         self.stderr: list[str] = []
         self._proc: subprocess.Popen | None = None
@@ -134,7 +135,23 @@ class IsolatedCodescout:
             if msg.get("id") == self._id:
                 return msg
 
+    def _mcp_tools(self) -> set[str]:
+        if self._served is None:
+            tools = self._rpc("tools/list", {}).get("result", {}).get("tools", [])
+            self._served = {t["name"] for t in tools}
+        return self._served
+
+    def _call_cli(self, tool: str, args: dict) -> Reply:
+        """`doc` and `librarian` are not MCP tools: `codescout call <tool> '<json>'` takes the same fields."""
+        done = subprocess.run([self.binary, "call", tool, json.dumps(args), "--project", str(self.repo)],
+                              env=self.env, capture_output=True, text=True, timeout=self.timeout)
+        text = done.stdout or done.stderr
+        payload = _decode(text)
+        return Reply(ok=done.returncode == 0 and payload.get("ok") is not False, payload=payload, text=text)
+
     def call(self, tool: str, **args) -> Reply:
+        if tool in ("doc", "librarian") and tool not in self._mcp_tools():
+            return self._call_cli(tool, args)
         msg = self._rpc("tools/call", {"name": tool, "arguments": args})
         if "error" in msg:
             return Reply(ok=False, payload={"error": msg["error"]}, text=json.dumps(msg["error"]))

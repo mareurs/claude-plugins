@@ -107,7 +107,7 @@ def validate_signature(call, schema):
     actions = properties.get("action", {}).get("enum")
     if actions is not None and call.get("action") not in actions:
         raise ValueError(f"unknown action: {call.get('action')!r}")
-def callable_doc_schema(binary, env, run=subprocess.run):
+def callable_doc_schema(binary, env, run=subprocess.run, tool="doc"):
     """The `doc` schema the server accepts, from `codescout call doc --schema`.
 
     `tools/list` advertises fewer `doc` actions than the server runs: a hidden action is
@@ -118,7 +118,7 @@ def callable_doc_schema(binary, env, run=subprocess.run):
     """
     with tempfile.TemporaryDirectory() as empty:
         try:
-            done = run([binary, "call", "doc", "--schema"], cwd=empty, env=env,
+            done = run([binary, "call", tool, "--schema"], cwd=empty, env=env,
                        capture_output=True, text=True, timeout=30)
         except (OSError, subprocess.SubprocessError):
             return None
@@ -157,6 +157,10 @@ def run_catalog_examples(cs, skills, ok, bad, info, covered):
         info("door schema unavailable: doc validated against tools/list")
     else:
         schemas["doc"] = callable_doc
+    if "librarian" not in schemas:
+        librarian = callable_doc_schema(cs.binary, cs.env, tool="librarian")
+        if librarian is not None:
+            schemas["librarian"] = librarian
     hidden = 0
     made = []
     def create(slug, kind="tracker"):
