@@ -139,7 +139,7 @@ async fn fork_is_ephemeral_read_only_no_hooks_or_plugins_with_literal_arguments(
 answer=json.dumps({'argv':sys.argv[1:],'home':os.environ.get('CODEX_HOME'),'child':os.environ.get('SESSION_BRIDGE_CHILD'),'cwd':os.getcwd()})
 print(json.dumps({'type':'thread.started','thread_id':'22222222-2222-7222-8222-222222222222'}))
 print(json.dumps({'type':'item.completed','item':{'type':'agent_message','text':answer}}))
-print(json.dumps({'type':'turn.completed','usage':{'input_tokens':7,'output_tokens':2}}))"#,
+print(json.dumps({'type':'turn.completed','usage':{'input_tokens':176625,'cached_input_tokens':89216,'output_tokens':200}}))"#,
     );
     let question = format!(
         "literal {0}touch BAD{0} $(touch BAD) 'quotes'\nsecond line",
@@ -182,7 +182,13 @@ print(json.dumps({'type':'turn.completed','usage':{'input_tokens':7,'output_toke
     assert_eq!(data["child"], "1");
     assert_ne!(data["cwd"], d.path().to_str().unwrap());
     assert_eq!(result.cost_usd, None);
-    assert_eq!(result.usage.unwrap()["input_tokens"], 7);
+    // The CLI reports inherited history plus this turn. Neither public output nor
+    // the accounting log can use that number as the cost of the ask.
+    let response = serde_json::to_value(&result).unwrap();
+    let log = std::fs::read_to_string(d.path().join("codex-asks.jsonl")).unwrap();
+    let log_entry: serde_json::Value = serde_json::from_str(&log).unwrap();
+    assert_eq!(response.get("usage"), Some(&serde_json::Value::Null));
+    assert_eq!(log_entry.get("usage"), Some(&serde_json::Value::Null));
     assert!(!d.path().join("BAD").exists());
 }
 
