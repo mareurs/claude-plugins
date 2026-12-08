@@ -38,4 +38,10 @@ status_since: 2026-11-30
 - Control: the same command with `CLAUDE_CONFIG_DIR=$HOME/.claude-kat` answered `ok` (exit 0). The fault is in the codemode profile.
 - `$HOME/.claude-codemode/settings.json` line 3 holds `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: "1"` in its env block: the first suspect.
 - Override `--settings '{"env":{"CLAUDE_CODE_EXPERIMENTAL_CODE_MODE":"0"}}'` still hung. INCONCLUSIVE: not shown that --settings wins over the profile's own settings.json.
-Next: copy the profile to a scratch directory, delete that one env line there, rerun; then bisect its plugins and mods.
+**ROOT CAUSE FOUND 2026-12-08 (bisection on a copy of the profile, real profile untouched; scratch copy deleted):**
+- Without the CODE_MODE env line: still hangs, so it is not the variable. No plugins, no hooks, no dev-mods: `ok`. Hooks of settings.json alone: `ok`. Dev-mods alone: `ok`. All plugins: hang.
+- Each of the 14 enabled plugins alone: only `session-bridge@sdd-misc-plugins` (0.8.0) hangs. Its cache dir is byte-identical to the one in .claude-kat (`diff -rq` empty), where it does not hang.
+- The difference is the marker file `~/.claude-codemode/session-bridge-wake` (0 bytes, created 2026-11-30 02:18, the day this bug was filed). `session-bridge/hooks/run.sh watch` exits at once without it; with it, the hook runs `session-bridge watch` as `asyncRewake` with timeout 7200 (`session-bridge/hooks/hooks.json`, SessionStart). Same copy, marker present: exit 124; marker moved away: `ok`, exit 0. .claude-kat has no such marker.
+- So `claude -p` in a profile that holds the wake marker never sends its request. Not measured: whether the watcher blocks the request or the print mode waits for the async hook.
+**Fix direction:** (a) session-bridge: `run.sh watch` must exit at once in print mode (no TTY / headless), or the watcher must not hold a `-p` run; (b) workaround: remove the marker for headless runs. Not done: the marker is the operator's switch for the wake feature in that profile, so it stays until the operator decides.
+**Next:** pick (a) and write a test that `run.sh watch` returns in print mode.
