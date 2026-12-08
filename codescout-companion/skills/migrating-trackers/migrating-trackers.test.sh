@@ -359,6 +359,12 @@ else
   }
   RJ="$TMP/rj"; mkfx "$RJ"
   "$BIN" trackers inventory docs/trackers/demo-log.md --project "$RJ" --json > "$TMP/inv.json" 2>/dev/null
+  SIDECAR="docs/augmentations/docs-trackers-demo-log.yaml"
+  if jq -e --arg path "$SIDECAR" '.sidecar == {path: $path, prompt: "Summarise the open findings of the demo log."}' "$TMP/inv.json" >/dev/null; then
+    pass "inventory reports the fixture's sidecar path and prompt"
+  else
+    fail "inventory reports the fixture's sidecar path and prompt" "$(jq -c '.sidecar' "$TMP/inv.json")"
+  fi
   nq=0
   while IFS= read -r line; do
     f=${line#jq \'}; f=${f%\' @cmd_xxxx}
@@ -374,6 +380,11 @@ else
   [ "$arc" -eq 0 ] && pass "apply exits 0" || fail "apply exits 0" "exit $arc: $AOUT"
   [ "$(echo "$AOUT" | jq '(.written|length)>0 and (.deleted|length)>0' 2>/dev/null)" = "true" ] \
     && pass "apply lists written and deleted" || fail "apply lists written and deleted" "$AOUT"
+  if jq -e --arg path "$SIDECAR" '.deleted | index($path) != null' <<< "$AOUT" >/dev/null && [ ! -e "$R1/$SIDECAR" ]; then
+    pass "worked mapping retires the declared sidecar"
+  else
+    fail "worked mapping retires the declared sidecar" "$(jq -c '.deleted' <<< "$AOUT")"
+  fi
   COUT=$("$BIN" trackers check "$M1" --project "$R1" --json 2>/dev/null); crc=$?
   [ "$crc" -eq 0 ] && [ "$(echo "$COUT" | jq '.clean' 2>/dev/null)" = "true" ] \
     && pass "check exits 0 and is clean" || fail "check clean" "exit $crc: $COUT"

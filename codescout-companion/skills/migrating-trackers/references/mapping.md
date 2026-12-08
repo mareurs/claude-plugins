@@ -37,6 +37,8 @@ jq '.sources[].records[] | select((.stated_dates|length)>0) | {token, stated_dat
 
 The binary at hand may report `dropped_frontmatter` as `[]` for a source that has frontmatter. When the list is not empty, show it on the proposal screen and in the review.
 
+Inventory shows a sidecar only when the source declares that path in its frontmatter. When `.sidecar` is `null`, leave any file at the derived name in place because another source may own it.
+
 ## From inventory key to mapping key
 
 | Inventory shows | Mapping key that settles it |
@@ -111,11 +113,11 @@ Show one screen. Fill every part from the inventory. Put what you are unsure abo
 The fixture `tests/lib/tracker-migration-fixture.sh` builds `docs/trackers/demo-log.md`: records `D-1`, `D-2`, the row-only `D-3`, a possible record `D-2b` nested in `D-2`, and a template section. Read the mapping below against the parts above:
 
 - `status_map` covers both words the inventory reports (`open`, `fixed-verified`). `fixed-verified` maps to the declared status `fixed`.
-- `D-3` has an index row and no heading, so it needs `row_title_column`, and it states no date, so `[overrides."D-3"]` sets `created`. The fixture's `2026-01-12` is only the blame date of the fixture's own D-3 row (line 17, the fixture commit is pinned to that date); a real tracker takes its own date from blame.
-- `D-2b` (line 33) sits inside `D-2`, so `[[possibles_inside]]` keeps it there. It is not a `sections` entry.
-- Four `sections` entries. The inventory lists the blank lead-in at line 6 (after the source frontmatter) as a section of its own, and the three headings that are not records: `# Demo log` (line 7), `## Index` (line 11) and `## Template for new entries` (line 37). Line 6 and the index table (line 11; its rows are carried as `**Index row:**` lines) are dropped. The sections that carry text (lines 7 and 37) go to `to = "readme"`, so apply copies them; you do not retype them.
+- `D-3` has an index row and no heading, so it needs `row_title_column`, and it states no date, so `[overrides."D-3"]` sets `created`. The fixture's `2026-01-12` is only the blame date of the fixture's own D-3 row (line 18, the fixture commit is pinned to that date); a real tracker takes its own date from blame.
+- `D-2b` (line 34) sits inside `D-2`, so `[[possibles_inside]]` keeps it there. It is not a `sections` entry.
+- The four `sections` entries cover the blank lead-in after frontmatter (line 7) and the three headings outside the records. The lead-in and `## Index` (line 12) are dropped. Apply carries the table rows as `**Index row:**` lines. The text under `# Demo log` (line 8) and `## Template for new entries` (line 38) goes to `to = "readme"`.
 - `readme_body` is one purpose sentence that you write. Never paste a source section into it.
-- `scripts/demo-reader.json` is outside `tests/` and `fixtures/`, so the skill asks; the user answered `fixture`. The sidecar is retired.
+- `scripts/demo-reader.json` is outside `tests/` and `fixtures/`, so the skill asks; the user answered `fixture`. The source declares its sidecar with `expects_augmentation`, and the mapping retires it.
 
 The test `migrating-trackers.test.sh` extracts the fence between the markers and runs it against a fresh fixture: `apply` exits 0 and `check` is clean.
 
@@ -152,26 +154,26 @@ fixed-verified = "fixed"
 
 [[possibles_inside]]
 source = "docs/trackers/demo-log.md"
-line = 33
-
-[[sections]]
-source = "docs/trackers/demo-log.md"
-start = 6
-to = "drop"
+line = 34
 
 [[sections]]
 source = "docs/trackers/demo-log.md"
 start = 7
-to = "readme"
-
-[[sections]]
-source = "docs/trackers/demo-log.md"
-start = 11
 to = "drop"
 
 [[sections]]
 source = "docs/trackers/demo-log.md"
-start = 37
+start = 8
+to = "readme"
+
+[[sections]]
+source = "docs/trackers/demo-log.md"
+start = 12
+to = "drop"
+
+[[sections]]
+source = "docs/trackers/demo-log.md"
+start = 38
 to = "readme"
 
 [code_mentions]

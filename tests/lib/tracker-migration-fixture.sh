@@ -42,6 +42,7 @@ cat > docs/trackers/demo-log.md <<'EOF'
 kind: tracker
 title: Demo log
 status: active
+expects_augmentation: docs/augmentations/docs-trackers-demo-log.yaml
 ---
 
 # Demo log
