@@ -226,8 +226,8 @@ returns project_hints (primary language, entry points, build commands).
 // Onboarding check.
 if (d.HAS_CS_ONBOARDING === 'false') {
   msg += `codescout: Project not yet onboarded.
-Run the onboarding() tool first — it detects languages, creates project config,
-and returns the steps to write the project memories.
+Run run_command("codescout onboard") first — it prints the instructions to follow
+to onboard the project.
 
 `;
 }

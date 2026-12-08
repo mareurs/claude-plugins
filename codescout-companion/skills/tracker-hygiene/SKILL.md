@@ -32,7 +32,7 @@ indexed on this host every detector reports the machine, not the corpus.
 
 ```
 librarian(action="doctor")     → summary.by_check.augmentation_declared_but_absent
-index(action="verify")         → git_sync.behind_commits, memories.missing_count
+run_command("codescout index --verify") → git_sync.behind_commits, memories.missing_count
 ```
 
 - `augmentation_declared_but_absent > 0`: **STOP**, repair, then sweep. Read

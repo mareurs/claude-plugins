@@ -467,9 +467,8 @@ def test_check_exception_safe():
 # change.
 
 CODESCOUT_TOOLS = frozenset({
-    "approve_write", "call_graph", "create_file", "doc", "edit_code",
-    "edit_file", "get_guide", "grep", "index", "librarian", "library",
-    "memory", "onboarding", "read_file", "references", "run_command",
+    "call_graph", "create_file", "edit_code", "edit_file", "get_guide",
+    "grep", "library", "memory", "read_file", "references", "run_command",
     "search_by_description", "symbol_at", "symbols", "tree", "workspace",
 })
 

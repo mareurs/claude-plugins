@@ -150,6 +150,10 @@ if echo "$STARTUP" | grep -q "not yet onboarded"; then
   echo "$STARTUP" | grep -q "PROJECT BOOTSTRAP" \
     && pass "bootstrap survives the onboarding MSG block (append, not reset)" \
     || fail "onboarding block clobbered the bootstrap nudge (MSG reset regression)"
+  echo "$STARTUP" | grep -q 'run_command("codescout onboard")' \
+    && ! echo "$STARTUP" | grep -q 'onboarding()' \
+    && pass "onboarding hint names the CLI form, not the removed tool" \
+    || fail "onboarding hint does not name run_command(\"codescout onboard\") only" "$STARTUP"
 else
   pass "temp project already onboarded — append-guard N/A"
 fi

@@ -48,9 +48,9 @@ Ordered, because later steps read what earlier ones write:
 1. `librarian(action="reindex")` — rows first; every `doc(find)` before this
    returns a confidently wrong empty set. `reindex` refuses when no target has opted in to
    the derived index.
-2. `index(action="verify")`, then repair memories server-side (for codescout:
+2. `run_command("codescout index --verify")`, then repair memories server-side (for codescout:
    `codescout migrate-memories --in-place`). Check `skipped` in the result.
-3. `index(action="build")` — background; poll `index(action="status")`.
+3. `run_command("codescout index")` — run it in the background; poll `run_command("codescout index --status")`.
 4. Restore augmentations. No automated path exists: augmentation is the one artifact
    state with no on-disk form, so `expects_augmentation: true` records *that* one
    should exist and nothing records *what*.

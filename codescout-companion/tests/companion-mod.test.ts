@@ -846,7 +846,7 @@ test('pin: each listed codescout tool is taken out from behind ToolSearch, its t
 test('pin: a codescout tool that is not listed stays where the engine put it', async ($, on) => {
   describeSetup(on)
 
-  const r: any = await describe_($, 'mcp__codescout__index')
+  const r: any = await describe_($, 'mcp__codescout__call_graph')
 
   expect(r.isDeferred).toBe(true)
 })

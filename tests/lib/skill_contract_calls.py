@@ -21,7 +21,7 @@ def extract_calls(text, bindings=None):
                 return ast.parse(repr(bindings[node.id]), mode="eval").body
             return node
 
-    pattern = re.compile(r'\b(doc|librarian|index|memory|workspace)\s*\(')
+    pattern = re.compile(r'\b(doc|librarian|memory|workspace)\s*\(')
     result, cursor = [], 0
     while match := pattern.search(text, cursor):
         start = match.start()

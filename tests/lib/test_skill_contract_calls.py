@@ -92,16 +92,15 @@ class ExtractCallsTest(unittest.TestCase):
         self.assertEqual(len(calls), 1)
         self.assertEqual(calls[0][0], "memory")
 class DiscoveryTest(unittest.TestCase):
-    def test_all_five_tool_families_are_discovered(self):
+    def test_all_four_tool_families_are_discovered(self):
         text = '\n'.join([
             'doc(action="find")',
             'librarian(action="doctor")',
-            'index(action="verify")',
             'memory(action="list")',
             'workspace(action="status")',
         ])
         self.assertEqual([call[0] for call in extract_calls(text)],
-                         ["doc", "librarian", "index", "memory", "workspace"])
+                         ["doc", "librarian", "memory", "workspace"])
 
     def test_action_need_not_be_the_first_keyword(self):
         calls = extract_calls('doc(kind="spec", action="find")\nworkspace(path="<target>", action="activate")')

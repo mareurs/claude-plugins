@@ -105,7 +105,7 @@ CSV_EXACT=$(echo "$CSV_ENTRY" | jq -r '.[0].hooks == [{"type":"command","command
 CSV_MATCHER=$(echo "$CSV_ENTRY" | jq -r '.[0].matcher // ""')
 matches() { jq -n -r --arg m "$CSV_MATCHER" --arg t "$1" '$t | test("^(" + $m + ")$")'; }
 CSV_COVER=true
-for t in mcp__codescout__symbols mcp__codescout__zzz_any_tool mcp__other__symbols mcp__other__librarian; do
+for t in mcp__codescout__symbols mcp__codescout__zzz_any_tool mcp__other__symbols mcp__other__memory; do
   [[ "$(matches "$t")" == "true" ]] || CSV_COVER=false
 done
 for t in mcp__other__zzz_other_tool Bash Read; do

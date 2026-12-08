@@ -50,7 +50,7 @@ test('no input: nothing', async () => {
 });
 
 test('LIVENESS_TOOL: the names of the matcher, on any server', () => {
-  for (const n of ['symbols', 'run_command', 'read_file', 'create_file', 'grep', 'semantic_search', 'search_by_description', 'edit_code', 'edit_file', 'tree', 'references', 'call_graph', 'symbol_at', 'workspace', 'doc', 'memory', 'index', 'onboarding', 'librarian']) {
+  for (const n of ['symbols', 'run_command', 'read_file', 'create_file', 'grep', 'semantic_search', 'search_by_description', 'edit_code', 'edit_file', 'tree', 'references', 'call_graph', 'symbol_at', 'workspace', 'memory']) {
     assert.ok(LIVENESS_TOOL.test(`mcp__codescout__${n}`), n);
     assert.ok(LIVENESS_TOOL.test(`mcp__other__${n}`), n);
     assert.ok(!LIVENESS_TOOL.test(n), `${n} bare`);

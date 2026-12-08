@@ -109,7 +109,7 @@ test('hooks.json: single-string node commands, files exist, nothing async, five 
   const script = (g) => g.hooks.map((h) => h.command.match(/hooks\/([a-z-]+\.mjs)/)[1]).join(',');
   const pre = Object.fromEntries(j.hooks.PreToolUse.map((g) => [script(g), g.matcher]));
   assert.deepEqual(pre, {
-    'spec-guard.mjs': 'Write|Edit|MultiEdit|NotebookEdit|mcp__codescout__edit_file|mcp__codescout__edit_code|mcp__codescout__create_file|mcp__codescout__doc',
+    'spec-guard.mjs': 'Write|Edit|MultiEdit|NotebookEdit|mcp__codescout__edit_file|mcp__codescout__edit_code|mcp__codescout__create_file',
     'review-guard.mjs': 'Bash|mcp__codescout__run_command',
   });
   assert.ok(j.hooks.UserPromptSubmit && j.hooks.SubagentStart);

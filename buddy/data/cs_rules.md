@@ -55,7 +55,7 @@ These are non-negotiable. Any violation is a **blocking** verdict.
 
 ### 4. Index Staleness
 - Calling `search_by_description` or `symbols(name=...)` after heavy file mutations
-  without checking `index(action="status")` or running `index(action="build")`
+  without checking `run_command("codescout index --status")` or running `run_command("codescout index")`
 - Trusting search results when the index is known stale
 
 ### 5. Project Activation Hygiene
@@ -102,12 +102,12 @@ These are non-negotiable. Any violation is a **blocking** verdict.
 | `run_command(command)` | Shell — build, test, lint |
 | `workspace(action="activate", path=...)` | Switch project context |
 | `workspace(action="status")` | Check project state |
-| `index(action="build")` | Rebuild embeddings index |
-| `index(action="status")` | Check index freshness / drift |
-| `onboarding()` | Generate project system prompt |
+| `run_command("codescout index")` | Rebuild embeddings index (`-y` skips the size question) |
+| `run_command("codescout index --status")` | Check index freshness / drift (`--verify` checks it against git) |
+| `run_command("codescout onboard")` | Print the onboarding instructions for the project |
 | `memory(action="read"\|"write"\|"remember"\|"recall")` | Project memory |
-| `librarian(action="context"\|"reindex")` | Cross-doc artifact lookup |
-| `artifact(action="find"\|"get"\|"create"\|"update")` | Spec/plan/ADR CRUD |
+| `run_command("codescout call librarian '<json>'")` | Cross-doc lookup, reindex |
+| `run_command("codescout call doc '<json>'")` | Spec/plan/ADR CRUD |
 
 ## Verdict Schema
 
