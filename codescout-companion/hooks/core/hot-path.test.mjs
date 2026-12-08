@@ -96,7 +96,7 @@ const GS = ['git', 'status'];
 const WL = ['git', '-C'];
 const LN = ['ln', '-s'];
 const RM = ['rm', '-rf'];
-const BOX_AT = ['codescout', 'box']; // nativeDeliveryContext, last: postTool runs after the guards
+const BOX_AT = ['codescout', 'box']; // nativeDeliveryContext, last: postTool runs after the guards. Only the mod runs it (register.ts); no Codex hook routes Read, Edit or Write to postTool, so the [node] rows that hold it are the test's count, not a Codex process
 const ENTER = (extra = []) => [{ git: 'enter' }, { file: 'enter/.mcp.json', content: MCP }, { worktree: 'enter/.worktrees/new', of: 'enter' }, ...extra];
 const post = (tool, tool_input, tool_response) => ({ hook_event_name: 'PostToolUse', tool_name: tool, tool_input, tool_response });
 
@@ -119,7 +119,7 @@ const CASES = [
   { name: 'codescout edit_file of a subagent in a linked worktree before workspace() (denied) starts 1: the dirty check still runs beside the deny',
     at: (R) => ({ cwd: join(R, 'main/.worktrees/feat'), payload: { tool_name: 'mcp__codescout__edit_file', tool_input: { path: 'src/a.rs' }, agent_id: 'ag' } }),
     node: [GS] },
-  { name: 'native Read of a source file (denied) starts 1: only the post-call `codescout box at`; the guard starts none',
+  { name: 'native Read of a source file (denied) starts 1 in this test, which runs every core on every payload; a real session pays 0 for a denied Read (the guard denies without calling next, so postTool never runs)',
     at: (R) => ({ cwd: join(R, 'plain'), payload: read(join(R, 'plain/src/a.rs')) }), node: [BOX_AT] },
   { name: 'native Read of an exempt path (image) starts 1: only the post-call `codescout box at`; the guard starts none',
     at: (R) => ({ cwd: join(R, 'plain'), payload: read(join(R, 'plain/logo.png')) }), node: [BOX_AT] },

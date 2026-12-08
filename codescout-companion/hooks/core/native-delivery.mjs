@@ -4,6 +4,7 @@
 // throw each yield '' and leave the native result as it is.
 //
 // No `node:` import here: the core runs in a Node command hook and in a Claude Code mod.
+import { resolveCodescoutBinary } from './lib-core.mjs';
 
 const VERB_TIMEOUT_MS = 2000;
 const NATIVE = new Set(['Read', 'Edit', 'Write']);
@@ -24,8 +25,16 @@ export async function nativeDeliveryContext(input, io) {
     const agent = input.agent_id || '';
     const session = input.session_id || '';
     const principal = agent ? `${session}/${agent}` : session;
+    // The binary as the other cores find it: PATH, the configured command, ~/.cargo/bin, target/release (a
+    // hook PATH is often narrower than the shell's). Found nothing, or the lookup threw: the bare name.
+    let bin = null;
+    try {
+      bin = await resolveCodescoutBinary(input.cwd || '', io);
+    } catch {
+      bin = null;
+    }
     const argv = [
-      'codescout', 'box', '--json', 'at', file,
+      bin || 'codescout', 'box', '--json', 'at', file,
       '--kind', input.tool_name === 'Read' ? 'read' : 'write',
       '--tool', input.tool_name,
       '--principal', principal,

@@ -324,39 +324,66 @@ test('worktree-activate: an empty .git between cwd and the repo root does not be
 // native-delivery: after a native Read, Edit or Write, `codescout box at` says what rests on the file
 // ---------------------------------------------------------------------------
 
-/** An io whose `run` is `answer`; `runs` records each argv and its options. */
-const verbIo = (answer) => {
+/**
+ * An io whose `run` is `answer`; `runs` records each argv and its options. The world's PATH holds one
+ * directory, with a `codescout` file in it unless `bin` is false, so the binary resolves to `BIN` (a known
+ * absolute path) or to nothing, whatever the machine has; `cwd` is a directory of that world.
+ */
+const verbIo = (answer, { bin = true } = {}) => {
   const runs = [];
-  const base = worldIo(mkRoot());
-  const io = { ...base, run: async (argv, o) => { runs.push({ argv, o }); return answer(argv); } };
-  return { io, runs };
+  const root = mkRoot();
+  mkdirSync(join(root, 'bin'));
+  const BIN = join(root, 'bin', 'codescout');
+  if (bin) writeFileSync(BIN, '');
+  const base = worldIo(root);
+  const io = {
+    ...base,
+    env: (n) => (n === 'PATH' ? join(root, 'bin') : base.env(n)),
+    run: async (argv, o) => { runs.push({ argv, o }); return answer(argv); },
+  };
+  return { io, runs, BIN, cwd: root };
 };
 const nativeCall = (tool, extra = {}) => ({
   hook_event_name: 'PostToolUse', tool_name: tool, session_id: 's1', cwd: '/tmp',
   tool_input: { file_path: '/repo/src/a.rs' }, tool_response: { type: 'text' }, ...extra,
 });
 const atRuns = (runs) => runs.filter((r) => r.argv.includes('at'));
+const ONE = () => ({ exitCode: 0, stdout: '{"blocks":["B1"]}', stderr: '' });
 
 test('a native Read runs the verb and its blocks become context', async () => {
-  const { io, runs } = verbIo(() => ({ exitCode: 0, stdout: '{"blocks":["B1","B2"]}', stderr: '' }));
-  const got = await postTool(nativeCall('Read'), io, noFacts);
+  const { io, runs, BIN, cwd } = verbIo(() => ({ exitCode: 0, stdout: '{"blocks":["B1","B2"]}', stderr: '' }));
+  const got = await postTool(nativeCall('Read', { cwd }), io, noFacts);
   assert.deepEqual(runs.map((r) => r.argv), [[
-    'codescout', 'box', '--json', 'at', '/repo/src/a.rs', '--kind', 'read', '--tool', 'Read', '--principal', 's1',
+    BIN, 'box', '--json', 'at', '/repo/src/a.rs', '--kind', 'read', '--tool', 'Read', '--principal', 's1',
   ]]);
   assert.equal(runs[0].o.timeoutMs, 2000);
   assert.equal(got.context, 'B1\n\nB2');
 });
 
 test("a subagent's Edit names its principal and kind write", async () => {
-  const { io, runs } = verbIo(() => ({ exitCode: 0, stdout: '{"blocks":["B1"]}', stderr: '' }));
-  const got = await postTool(nativeCall('Edit', { agent_id: 'a1' }), io, noFacts);
+  const { io, runs, BIN, cwd } = verbIo(ONE);
+  const got = await postTool(nativeCall('Edit', { agent_id: 'a1', cwd }), io, noFacts);
   assert.deepEqual(runs.map((r) => r.argv), [[
-    'codescout', 'box', '--json', 'at', '/repo/src/a.rs', '--kind', 'write', '--tool', 'Edit', '--principal', 's1/a1', '--agent', 'a1',
+    BIN, 'box', '--json', 'at', '/repo/src/a.rs', '--kind', 'write', '--tool', 'Edit', '--principal', 's1/a1', '--agent', 'a1',
   ]]);
   assert.equal(got.context, 'B1');
-  const { io: io2, runs: runs2 } = verbIo(() => ({ exitCode: 0, stdout: '{"blocks":[]}', stderr: '' }));
-  assert.deepEqual(await postTool(nativeCall('Write'), io2, noFacts), {});
-  assert.deepEqual(runs2[0].argv.slice(5, 9), ['--kind', 'write', '--tool', 'Write']);
+  const w = verbIo(() => ({ exitCode: 0, stdout: '{"blocks":[]}', stderr: '' }));
+  assert.deepEqual(await postTool(nativeCall('Write', { cwd: w.cwd }), w.io, noFacts), {});
+  assert.deepEqual(w.runs[0].argv.slice(5, 9), ['--kind', 'write', '--tool', 'Write']);
+});
+
+test('the binary is the one the other cores resolve; found nothing, argv[0] is the bare name', async () => {
+  const none = verbIo(ONE, { bin: false });
+  assert.equal((await postTool(nativeCall('Read', { cwd: none.cwd }), none.io, noFacts)).context, 'B1');
+  assert.equal(none.runs[0].argv[0], 'codescout');
+  const found = verbIo(ONE);
+  await postTool(nativeCall('Read', { cwd: found.cwd }), found.io, noFacts);
+  assert.equal(found.runs[0].argv[0], found.BIN);
+  // a lookup that throws is no reason to skip the delivery
+  const t = verbIo(ONE);
+  const io = { ...t.io, stat: async () => { throw new Error('EACCES'); } };
+  assert.equal((await postTool(nativeCall('Read', { cwd: t.cwd }), io, noFacts)).context, 'B1');
+  assert.equal(t.runs[0].argv[0], 'codescout');
 });
 
 test('an old binary or no binary adds nothing', async () => {
@@ -367,8 +394,8 @@ test('an old binary or no binary adds nothing', async () => {
     { exitCode: 0, stdout: '{"blocks":"B1"}', stderr: '' },
     { exitCode: 0, stdout: '{}', stderr: '' },
   ]) {
-    const { io, runs } = verbIo(() => answer);
-    assert.deepEqual(await postTool(nativeCall('Read'), io, noFacts), {}, JSON.stringify(answer));
+    const { io, runs, cwd } = verbIo(() => answer);
+    assert.deepEqual(await postTool(nativeCall('Read', { cwd }), io, noFacts), {}, JSON.stringify(answer));
     assert.equal(atRuns(runs).length, 1);
   }
   const throwing = { ...worldIo(mkRoot()), run: async () => { throw new Error('spawn codescout ENOENT'); } };
@@ -376,11 +403,11 @@ test('an old binary or no binary adds nothing', async () => {
 });
 
 test('other tools and a call with no file path never start the verb', async () => {
-  const { io, runs } = verbIo(() => ({ exitCode: 0, stdout: '{"blocks":["B1"]}', stderr: '' }));
+  const { io, runs, cwd } = verbIo(ONE);
   for (const tool of ['Grep', 'Bash', 'Glob', 'mcp__codescout__read_file']) {
-    assert.deepEqual(await postTool(nativeCall(tool), io, noFacts), {}, tool);
+    assert.deepEqual(await postTool(nativeCall(tool, { cwd }), io, noFacts), {}, tool);
   }
-  assert.deepEqual(await postTool(nativeCall('Read', { tool_input: {} }), io, noFacts), {});
-  assert.deepEqual(await postTool(nativeCall('Read', { tool_input: { file_path: 7 } }), io, noFacts), {});
+  assert.deepEqual(await postTool(nativeCall('Read', { cwd, tool_input: {} }), io, noFacts), {});
+  assert.deepEqual(await postTool(nativeCall('Read', { cwd, tool_input: { file_path: 7 } }), io, noFacts), {});
   assert.deepEqual(atRuns(runs), []);
 });

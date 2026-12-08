@@ -180,7 +180,7 @@ Command: `bash scripts/mod-probe/run.sh` (`PROBE_DIRS="b a"` swaps the order). R
 
 Task 6 (`codescout-companion/hooks/core/hot-path.test.mjs`). Each payload ran through `editGuards`, `preToolGuard`, `agentHooks` and `postTool`, and the test pins the exact counts in two worlds:
 
-- **nodeIo** (the Codex and command-hook world): only `io.run` starts a process, counted with a counting `Io`. The first table.
+- **nodeIo** (the Codex and command-hook world): only `io.run` starts a process, counted with a counting `Io`. The first table. The `codescout box` (`box at`) process in its Read, Edit and Write rows runs only in the mod: neither `hooks.json` nor `codex-hooks.json` routes Read, Edit or Write to `postTool`, so Codex and the command hooks never start it. The test counts it because it runs every core on every payload.
 - **modIo** (the Claude Code mod world, over a fake `$` on a fake linux platform): `io.symlink` is `ln -s` and `io.remove` of a path outside `io.tmp` is `rm -rf`, so they start processes too, counted at `$.process.run`. The mod has no `io.rename` and no pid, so the liveness stamp writes nothing. The second table. A Windows mod runs `cmd /c mklink` and `cmd /c del` instead; not asserted.
 
 The VDI cost is the sum over the processes: `git` 401 ms (the probe's `git status`), any other binary 201 ms (the empty-shell floor, an estimate).
@@ -192,7 +192,7 @@ The VDI cost is the sum over the processes: `git` 401 ms (the probe's `git statu
 | Edit of a source file outside any repository | Edit | 2 | `git status` (fails, warns nothing), `codescout box` | 802 ms |
 | Write in a linked worktree | Write | 2 | `git status`, `codescout box` | 802 ms |
 | edit_file of a subagent in a linked worktree before `workspace()` (denied) | `mcp__codescout__edit_file` | 1 | `git status` (runs beside the deny) | 401 ms |
-| Read of a source file (denied) | Read | 1 | `codescout box` (`box at`, after the call) | 201 ms |
+| Read of a source file (denied) | Read | 1 in this test, 0 in a real session | `codescout box` (`box at`, after the call): the test runs every core on every payload, but a denied call never reaches `postTool` (the mod's guard returns the deny without calling `next`, and `afterTool` skips a denied result) | 201 ms in the test, 0 ms in a real session |
 | Read of an exempt path (image) | Read | 1 | `codescout box` | 201 ms |
 | `ls` | Bash | 0 | none | 0 |
 | `git worktree add x`, repo with one or with two worktrees | Bash | 0 | none (not a guarded verb) | 0 |

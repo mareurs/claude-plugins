@@ -2449,6 +2449,20 @@ test('a native Read that goes on carries the verb\'s blocks as context', async (
   ])
 })
 
+test('a native Read starts the verb with the binary the PATH holds', async ($, on) => {
+  const w = world(on, {
+    env: ENV,
+    files: { [`${W}/solo/.git/HEAD`]: 'ref', [`${W}/solo/.claude/codescout-companion.json`]: '{"block_reads": false}', [CS_BIN]: '' },
+    beneath: () => ({ result: { file: { content: 'native bytes' } } }),
+    run: argv => (argv[1] === 'box' ? { exitCode: 0, stdout: '{"blocks":["B1"]}' } : null),
+  })
+
+  const r: any = await $.tool.call({ tool: 'Read', file_path: `${W}/solo/src/a.rs` })
+
+  expect(r.context).toEqual(['B1'])
+  expect(w.runs.filter(a => a[1] === 'box').map(a => a[0])).toEqual([CS_BIN])
+})
+
 test('a native Read: a verb that fails leaves the native result as it is', async ($, on) => {
   const native = { file: { filePath: `${W}/solo/src/a.rs`, content: 'native bytes' } }
   const w = world(on, {
