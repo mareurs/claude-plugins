@@ -50,7 +50,7 @@ Ordered, because later steps read what earlier ones write:
    the derived index.
 2. `run_command("codescout index --verify")`, then repair memories server-side (for codescout:
    `codescout migrate-memories --in-place`). Check `skipped` in the result.
-3. `run_command("codescout index")` — run it in the background; poll `run_command("codescout index --status")`.
+3. `run_command("codescout index")` — run it in the background; poll `run_command("codescout index --status")`. If it exits 2 because the root is past the size guard, show the user the scope it printed, and re-run with `-y` only when they agree.
 4. Restore augmentations. No automated path exists: augmentation is the one artifact
    state with no on-disk form, so `expects_augmentation: true` records *that* one
    should exist and nothing records *what*.
