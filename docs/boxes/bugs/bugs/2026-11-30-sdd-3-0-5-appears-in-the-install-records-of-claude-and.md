@@ -1,14 +1,16 @@
 ---
 kind: entry
-status: open
+status: mitigated
 title: sdd 3.0.5 appears in the install records of .claude and .claude-albert, a version no commit of the repository holds
+closed: 2026-12-08
 created: 2026-11-30
 entry_kind: bug
 log:
 - '2026-11-30 open created codescout:65f4efc9-996a-49f3-9784-e26d6f6f0011'
 - '2026-12-08 edited:severity codescout:7e1e8036-5985-4b9b-8ddd-1812f9cf971c'
+- '2026-12-08 open -> mitigated codescout:b26e23b9-143f-4e24-b60c-11375f6f7ec9'
 severity: medium
-status_since: 2026-11-30
+status_since: 2026-12-08
 ---
 
 **Summary:** the install records of ~/.claude and ~/.claude-albert (scope=local, projectPath=this repository) pinned sdd 3.0.5, while plugin.json at HEAD holds 3.0.4. check-profile-parity.sh failed with 2 STALE rows and pre-push-guard.sh would block a push.
@@ -50,3 +52,9 @@ status_since: 2026-11-30
 **2026-12-08 17:06 recurrence in .claude, about 90 minutes after the repair (new evidence):** the record of ~/.claude read 3.0.5 again. Measured: installed_plugins.json was rewritten at 17:06:51.68 with the OLD element (version 3.0.5, lastUpdated 2026-12-07T08:47:44Z, gitCommitSha f933cc42, installPath .../sdd/3.0.5), and sdd/3.0.4/.orphaned_at was re-created at 17:06:56.35. So a live process kept the old element in memory across the repair and saved it back, then marked 3.0.4 orphaned. The writer is NOT a session whose cwd is this repository: no live ~/.claude process has that cwd (cwd values are codescout, overseer, MRV-poc and scratchpad directories; the only process in this repository runs under .claude-kat). That weakens the earlier cwd hypothesis. Candidates: the 7 ~/.claude processes started before the repair (pids 294741, 1073642, 1250535, 1697561, 2233638, 3232771, 4127225). The stef records (3 elements) and kat stayed 3.0.4 at 17:07. Re-repaired .claude (backup installed_plugins.json.bak-sdd305-20261208b, .orphaned_at removed); parity OK. Not done: tracing the writer. strace is installed and ptrace_scope is 1, so attaching to the other sessions needs the owner to agree. Next: attach strace -f -e trace=rename,renameat2,openat to those pids and wait for the next write, or restart those sessions so none holds the old element.
 
 **2026-12-08 17:26 writer narrowed to one process (pid 1697561, session "scratchpad-cd", ~/.claude, cwd a scratchpad directory, CC 2.1.339, started 11:25):** the ~/.claude record was rewritten with the old element again at 17:17:16 and at 17:26:10.58 (size 15354 bytes). A poll every 0.2 s read /proc/<pid>/io of every ~/.claude process around the second write. Only pid 1697561 wrote: wchar delta 12152 and write_bytes delta 45056; the next process had 232 and 0, the rest 8 or less. Its sessions/1697561.json updatedAt is 1796743570689 (17:26:10.689), 0.11 s after the file mtime, so the write coincides with its status change to idle. Two earlier rewrites (17:06:51, 17:17:16) are consistent with the same process but were not measured. So a long-running interactive session (started before the first repair, cwd not in this repository) keeps the old element (3.0.5, lastUpdated 2026-12-07T08:47:44Z, f933cc42) in memory and saves it back about every turn. Not proven: why that element is 3.0.5 in the first place, and why only this session holds it. The reparation does not hold while pid 1697561 runs: re-repaired .claude a fifth time (backup .bak-sdd305-20261208d). Next: restart session 1697561 (or ask its owner), repair once, wait one hour, read the record. Tool: the poll script reads /proc/<pid>/io; no root needed.
+
+**2026-12-08 evening: stale writer found in .claude, skew ended by release sdd 3.0.5.** (1) ~/.claude: the writer was pid 1697561 (see above). After the user restarted that session at 17:56 the record stayed 3.0.4 for 90 minutes (mtime 17:56:51 unchanged), so the cause there is a long-lived session that holds the old element and saves it back. (2) ~/.claude-kat: the record read 3.0.5 again at 18:48:37 (cache dir sdd/3.0.5 recreated 18:48:36, .orphaned_at at 18:49:23) and at 20:15:29.9, two seconds after the release commit 1ab33ca0 (buddy 0.12.12); the writer was not caught (the watcher was stopped before the release). Candidates in kat: pids 2499610, 2835373, 3294452, started before the repair. Working reading: a live session with the stale element saves the whole file when a neighbouring record changes (a release, a reload). (3) The release of sdd 3.0.5 (bfa9d73e, NO_PUSH) makes the version 3.0.5 canonical: bump-cache.sh refreshed the existing sdd/3.0.5 dirs from the source, all 6 profiles record 3.0.5 with their own installPath, check-profile-parity.sh says OK. The skew no longer shows. NOT found: why Claude Code first wrote 3.0.5 (a version no commit held). Status mitigated: the symptom is gone, the origin is open. If a record carries a version no commit holds again, restart the long-lived sessions of that profile first, then repair.
+
+## Closed
+
+Release sdd 3.0.5 (bfa9d73e) made the recorded version canonical; parity is OK on 6 profiles. Origin of the first 3.0.5 write is not found.
