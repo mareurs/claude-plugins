@@ -1,14 +1,16 @@
 ---
 kind: entry
-status: open
+status: wontfix
 title: 'hint-echo and session-toast do nothing in a team organization: cc-plugin-sec-default bypasses classic.* hooks of a user-tier mod'
+closed: 2026-12-08
 created: 2026-11-28
 entry_kind: bug
 log:
 - '2026-11-28 open created codescout:9cdd7e7e-6106-4e24-ae0b-afe592be19bb'
 - '2026-12-08 edited:severity codescout:7e1e8036-5985-4b9b-8ddd-1812f9cf971c'
+- '2026-12-08 open -> wontfix codescout:anonymous'
 severity: medium
-status_since: 2026-11-28
+status_since: 2026-12-08
 ---
 
 **Observed (2026-11-28, Claude Code 2.1.332, a profile whose organization is team):** the debug log says `cc-plugin-sec-default@builtin seated outermost: the organization is team`, then `hint-echo: classic.PreToolUse bypassed by cc-plugin-sec-default (tier user); beneath runs`, and the same for `session-toast` on `classic.UserPromptSubmit` and `classic.PostToolUse`. The session also shows a notice for each skip. Both mods hook only `classic.*` events, so in such an organization they do nothing.
@@ -18,3 +20,7 @@ status_since: 2026-11-28
 **Fix direction:** move what can move to `tool.call` (it carries `deny`, a rewritten input and `context`), or say in each README that the mod does not run under a team organization's default policy.
 
 **2026-12-08 check:** session-toast is fixed: it reads notices on tool.call and prompt.submit too (commit ec0ac39f, session-toast/README.md line 34). hint-echo still hooks only classic.PreToolUse, classic.PostToolUse and classic.PostToolUseFailure (hint-echo/README.md line 7), so it still does nothing in a team organization. Open for hint-echo only.
+
+## Closed
+
+Session-toast already supports the notice routes described in its README. Hint-echo remains a reader of classic tool-hook context, which the measured Team policy skips. Commit 050eacda documents this compatibility limit in hint-echo/README.md. The local module validates and its five tests pass.
