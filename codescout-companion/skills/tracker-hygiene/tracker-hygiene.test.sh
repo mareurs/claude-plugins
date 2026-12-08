@@ -54,6 +54,7 @@ Phase 2 relays each box's own check|codescout box <key> check
 Phase 4 names the archive batch|archive batch
 the archive batch is outside trust graduation|outside trust graduation
 a real open entry goes to the bugs box first|codescout box bugs add
+the bug filing command carries a severity|codescout box bugs add --title "…" --severity <low|medium|high>
 a bug-file template is never archived|`status: template` is never archived
 D13 points at its reference|references/memory-drift.md
 the archive gate's default answer is archive|Per file: **archive** (the default), **reject** (one-line reason), **defer**

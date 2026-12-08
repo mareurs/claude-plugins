@@ -34,7 +34,7 @@ skill" path printed when the skill loaded).
    - **Friction:** run a verify-open check against current code for each `open` one
      (distributed fixes leave entries zombie-open), then `fixed` (flip to `fixed-verified`
      with one line of evidence), `still-real` (file it in the bugs box with
-     `codescout box bugs add`, or move it to the successor stream's log), `lesson-only`
+     `codescout box bugs add --title "…" --severity <low|medium|high>`, or move it to the successor stream's log), `lesson-only`
      (a rule with no code to check: digest it, or promote it as for a win), `obsolete`,
      or `false-alarm` (`wontfix-false-alarm`, one line of evidence).
 4. **Compact.** Never reduce an F-N / W-N entry to a bare row: every entry keeps

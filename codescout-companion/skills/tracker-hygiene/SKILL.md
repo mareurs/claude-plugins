@@ -134,8 +134,8 @@ entries: skip its inventory call.
 Per file: **archive** (the default), **reject** (one-line reason), **defer**, or for a session
 log **distill**. For a file approved for archive, each open entry is **real** or **stale**, and
 each `real` entry is filed in the bug home before its file moves, citing the archived path and
-the entry token: `codescout box bugs add --title "…"` when a `bugs` box exists, else a bug file
-in `docs/issues/` per the project convention. A rejected or deferred file has neither.
+entry token: `codescout box bugs add --title "…" --severity <low|medium|high>` if a `bugs` box exists, else a bug file
+in `docs/issues/` per project convention. A rejected or deferred file has neither.
 
 **The other detectors.** Read the trust table of the newest `sweep`:
 `codescout box hygiene list --all` (a `sweep` is filed `done`; the plain list hides it), then
