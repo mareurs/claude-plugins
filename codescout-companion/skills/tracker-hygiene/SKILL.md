@@ -134,9 +134,9 @@ session log the rows of `python3 <skill dir>/d10_extract.py <log.md>`. A D8 bug 
 entries: skip its inventory call.
 Per file: **archive** (the default), **reject** (one-line reason), **defer**, or for a session
 log **distill**. For a file approved for archive, each open entry is **real** or **stale**, and
-each `real` entry is filed in the bug home before its file moves, citing the archived path and
-entry token: `codescout box bugs add --title "…" --severity <low|medium|high>` if a `bugs` box exists, else a bug file
-in `docs/issues/` per project convention. A rejected or deferred file has neither.
+each `real` entry is filed in the bug home before its file moves. Use
+`references/finding-owner.md` to resolve its owner, search for duplicates and gate any foreign
+write. A rejected or deferred file has neither.
 
 **The other detectors.** Read the trust table of the newest `sweep`:
 `codescout box hygiene list --all` (a `sweep` is filed `done`; the plain list hides it), then

@@ -98,7 +98,8 @@ grep -qF 'Check exited 2' "$RECOVERY_MD" && pass "recovery.md covers check exit 
 # jq pipes must not be markdown-escaped (a copied \| is a jq syntax error)
 if grep -qF '\|' "$MAPPING_MD"; then fail "mapping.md has no escaped pipes" "found backslash-pipe"; else pass "mapping.md has no escaped pipes"; fi
 
-links=$(grep -oE 'references/[A-Za-z0-9._-]+\.md' "$SKILL" | sort -u)
+# Preserve a sibling skill's relative path when checking a shared reference.
+links=$(grep -oE '(\.\./[A-Za-z0-9._-]+/)?references/[A-Za-z0-9._-]+\.md' "$SKILL" | sort -u)
 if [ -z "$links" ]; then
   fail "links a reference" "none"
 else

@@ -53,8 +53,7 @@ Phase 2 runs the inventory script of box-layout|python3 <skill dir>/../box-layou
 Phase 2 relays each box's own check|codescout box <key> check
 Phase 4 names the archive batch|archive batch
 the archive batch is outside trust graduation|outside trust graduation
-a real open entry goes to the bugs box first|codescout box bugs add
-the bug filing command carries a severity|codescout box bugs add --title "…" --severity <low|medium|high>
+the archive gate names the finding owner reference|references/finding-owner.md
 a bug-file template is never archived|`status: template` is never archived
 D13 points at its reference|references/memory-drift.md
 the archive gate's default answer is archive|Per file: **archive** (the default), **reject** (one-line reason), **defer**
@@ -218,6 +217,68 @@ else
   fail "D14 inventories scoped, dirty and ignored instruction candidates with measured units" "$D14_OUT"
 fi
 rm -rf "$D14_TMP"
+
+# All cleanup routes must share the ownership gate. Then exercise the explicit
+# CodeScout project routing from the source checkout against a separate owner.
+ROUTE="$SCRIPT_DIR/references/finding-owner.md"
+MIGRATING="$SCRIPT_DIR/../migrating-trackers/SKILL.md"
+if grep -qF 'references/finding-owner.md' "$SKILL" \
+  && grep -qF 'references/finding-owner.md' "$SCRIPT_DIR/references/d10-distill.md" \
+  && grep -qF 'tracker-hygiene/references/finding-owner.md' "$MIGRATING" \
+  && grep -qF 'leave the source active' "$ROUTE" 2>/dev/null \
+  && grep -qF 'find "$query" --all' "$ROUTE" \
+  && grep -qF 'add --title "$title" --severity "$severity" --text body "$body_file"' "$ROUTE"; then
+  pass "archive, distill and migration share the owner gate"
+else
+  fail "archive, distill and migration share the owner gate" "missing pointer or deferral"
+fi
+
+if command -v codescout >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
+  OWNER_TMP=$(mktemp -d)
+  if (
+    set -e
+    export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+    export LIBRARIAN_DB="$OWNER_TMP/catalog/librarian.db"
+    source="$OWNER_TMP/source"
+    owner="$OWNER_TMP/owner"
+    bug_box=quality/bugs
+    title='Owner routing fixture'
+    for repo in "$source" "$owner"; do
+      git init -q "$repo"
+      printf '/.codescout/derived.db*\n' > "$repo/.gitignore"
+      git -C "$repo" config user.email t@t
+      git -C "$repo" config user.name t
+      git -C "$repo" add -- .gitignore
+      git -C "$repo" commit -qm initial
+    done
+    mkdir -p "$source/docs/trackers"
+    printf '## F-1 — foreign bug\n\nA finding owned by the other checkout.\n' > "$source/docs/trackers/sweep.md"
+    git -C "$source" add -- docs/trackers/sweep.md
+    git -C "$source" commit -qm finding
+    codescout box --project "$owner" new issues "$bug_box" --title 'Owner bugs'
+    git -C "$owner" add -- docs/boxes
+    git -C "$owner" commit -qm 'owner issue collection'
+    cd "$source"
+    source_head=$(git rev-parse HEAD)
+    before=$(codescout box --project "$owner" --json "$bug_box" find "$title" --all)
+    jq -e '.shown == true and .hits == [] and .not_read == 0' <<< "$before" >/dev/null
+    body_file="$OWNER_TMP/finding.md"
+    printf '**Origin:** source checkout, docs/trackers/sweep.md, F-1.\n' > "$body_file"
+    codescout box --project "$owner" "$bug_box" add --title "$title" --severity medium --text body "$body_file"
+    after=$(codescout box --project "$owner" --json "$bug_box" find "$title" --all)
+    owner_entry=$(jq -er '.hits | select(length == 1) | .[0].path' <<< "$after")
+    git -C "$owner" show "HEAD:$owner_entry" | grep -qF 'docs/trackers/sweep.md, F-1'
+    [ "$(git rev-parse HEAD)" = "$source_head" ]
+    [ -z "$(git status --porcelain -- docs/trackers docs/boxes)" ]
+  ) >"$OWNER_TMP/test.log" 2>&1; then
+    pass "explicit search and filing reach the owner from the source checkout"
+  else
+    fail "explicit search and filing reach the owner from the source checkout" "$(tail -12 "$OWNER_TMP/test.log")"
+  fi
+  rm -rf "$OWNER_TMP"
+else
+  echo "SKIP: cross-repository owner fixture needs codescout and jq"
+fi
 
 SIZE=$(wc -c < "$SKILL")
 [ "$SIZE" -le 15360 ] && pass "SKILL.md is at most 15360 bytes ($SIZE)" \

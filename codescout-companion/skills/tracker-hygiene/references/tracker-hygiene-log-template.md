@@ -73,7 +73,7 @@ Manual flow — no automated cross-project aggregation. The skill is the canonic
 
 | path | reason | decision | open entries filed |
 |------|--------|----------|--------------------|
-| docs/trackers/<name>.md | idle-no-reader | archive | <bug key> (from <TOKEN>) |
+| docs/trackers/<name>.md | idle-no-reader | archive | <owner repository>:<box key or issue path> (from <TOKEN>) |
 
 **Memory (D13):** <topics checked; stale / dead-reference / idle-research counts; the fixes applied>
 
