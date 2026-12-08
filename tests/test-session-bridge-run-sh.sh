@@ -47,7 +47,9 @@ run_sh() {
   else
     set -- "$TMP/bin/$host" "$RUN_SH" "$@"
   fi
-  env -u CLAUDE_CONFIG_DIR HOME="$TMP/home" "$@" >"$TMP/out" 2>"$TMP/err" || RC=$?
+  # EP, when set, is the entrypoint the host would export (cli = interactive, sdk-cli = claude -p);
+  # unset otherwise, so the session that runs this suite does not leak its own.
+  env -u CLAUDE_CONFIG_DIR -u CLAUDE_CODE_ENTRYPOINT ${EP:+CLAUDE_CODE_ENTRYPOINT="$EP"} HOME="$TMP/home" "$@" >"$TMP/out" 2>"$TMP/err" || RC=$?
   OUT="$(cat "$TMP/out")"
   ERR="$(cat "$TMP/err")"
 }
@@ -120,5 +122,27 @@ fake 0; run_sh claude watch
 if [ "$RC" -eq 2 ] && [ "$ERR" = "WAKE TEXT" ]; then
   pass "control: under claude, watch still runs with the marker"
 else fail "control: under claude, watch" "rc=$RC err=[$ERR]"; fi
+
+# (7) claude -p (entrypoint sdk-cli): an asyncRewake watcher that lives up to 7200 s keeps a headless
+# run from ever sending its request (measured 2026-12-08, bug 2026-11-30 "claude -p in the codemode
+# profile hangs"). With the marker present, watch must be a silent no-op there; interactive runs
+# (cli) and an unset entrypoint keep the watcher.
+fake 0
+EP=sdk-cli run_sh claude watch
+if [ "$RC" -eq 0 ] && [ -z "$OUT$ERR" ] && [ ! -s "$TMP/calls.log" ]; then
+  pass "claude -p (sdk-cli): watch is a silent no-op even with the marker"
+else fail "claude -p: watch" "rc=$RC out=[$OUT] err=[$ERR] calls=[$(cat "$TMP/calls.log")]"; fi
+for ep in cli ""; do
+  fake 0
+  EP=$ep run_sh claude watch
+  if [ "$RC" -eq 2 ] && [ "$ERR" = "WAKE TEXT" ]; then
+    pass "control: entrypoint [${ep:-unset}], watch still runs with the marker"
+  else fail "control: entrypoint [${ep:-unset}], watch" "rc=$RC err=[$ERR]"; fi
+done
+fake 0
+EP=sdk-cli run_sh claude prompt
+if [ "$RC" -eq 0 ] && grep -qx "hook prompt" "$TMP/calls.log"; then
+  pass "claude -p: the other events still call the binary"
+else fail "claude -p: prompt" "rc=$RC calls=[$(cat "$TMP/calls.log")]"; fi
 
 print_summary "session-bridge-run-sh"

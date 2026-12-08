@@ -14,6 +14,9 @@ case "$1" in
   watch)
     # Claude Code only: a Codex session has its own wake hook and no Stop-driven watcher.
     [ "$host" = claude ] || exit 0
+    # claude -p exports CLAUDE_CODE_ENTRYPOINT=sdk-cli. A watcher that lives up to 7200 s keeps a
+    # headless run from ever sending its request, and nobody is there to be woken.
+    [ "${CLAUDE_CODE_ENTRYPOINT:-}" != sdk-cli ] || exit 0
     # Mirrors wake::wake_enabled: no marker file, no watcher.
     [ -f "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/session-bridge-wake" ] || exit 0
     # A binary without the watch mode must stay silent, not exit 2.
