@@ -55,9 +55,8 @@ fn copilot_inline_discovery_lists_and_calls_tools() {
     assert!(!text.contains("Caller identity unavailable"), "{text}");
     assert_eq!(responses[3]["error"]["code"], -32603);
     let text = responses[3]["error"]["message"].as_str().unwrap();
-    assert!(text.contains("no live session matches"), "{text}");
     assert!(
-        !text.contains("calling session identity is unavailable"),
+        text.contains("Codex caller is not a loaded thread in its CODEX_HOME"),
         "{text}"
     );
 }
