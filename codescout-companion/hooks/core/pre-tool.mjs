@@ -4,7 +4,7 @@
 // deny reason. Exemptions: binary images/PDF, skill payloads, harness tool-results, and CC config
 // dirs (read-side only). No `node:` import here: the core runs in a Node command hook and in a
 // Claude Code mod.
-import { join } from './io.mjs';
+import { isAbsolute, join } from './io.mjs';
 import { breakerFile, normalizedToolName, inputPath, isCodexHost, gitLayout } from './lib-core.mjs';
 import { SOURCE_EXT_PATTERN } from './source-ext.mjs';
 import { norm, exemptReason, isSandboxEscalation } from './guard-rules.mjs';
@@ -549,6 +549,110 @@ async function readBreaker(sessionId, io) {
   } catch {
     return 0;
   }
+}
+
+// SDD's finish step issues a literal rm. Recognize its shell words without
+// treating quoted strings, comments or heredoc data as commands.
+export function sddCleanupCandidate(command) {
+  return typeof command === 'string' && /\brm\b/.test(command);
+}
+
+function shellLiteral(word) {
+  if (/^'[^']*'$/.test(word) || /^"[^"\\$\x60]*"$/.test(word)) return word.slice(1, -1);
+  if (!/[\s'"\\$\x60*?[\]{}<>]/.test(word)) return word;
+  return null;
+}
+
+function* sddRemovalPaths(command, cwd) {
+  const tokens = /#[^\n]*|&&|\|\||[;&|\n()]|(?:'[^']*'|"(?:\\[\s\S]|[^"\\])*"|\\[\s\S]|[^\s"'\\;&|()])+/g;
+  const separators = /^(?:&&|\|\||[;&|\n()])$/;
+  let base = cwd;
+  let words = [];
+  for (const [token] of (stripHeredocBodies(command) + '\n').matchAll(tokens)) {
+    if (token.startsWith('#')) continue;
+    if (!separators.test(token)) {
+      words.push(token);
+      continue;
+    }
+    const [verb, ...args] = words;
+    words = [];
+    if (verb === 'cd' && token === '&&' && args.length === 1) {
+      const path = shellLiteral(args[0]);
+      base = path ? (isAbsolute(path) ? path : join(base, path)) : '';
+      continue;
+    }
+    if (!verb || !/(^|\/)rm$/.test(verb)) continue;
+    let options = true;
+    let recursive = false;
+    for (const arg of args) {
+      if (options && arg === '--') {
+        options = false;
+      } else if (options && arg.startsWith('-')) {
+        recursive ||= arg === '--recursive' || /^-[^-]*[rR]/.test(arg);
+      } else {
+        const path = shellLiteral(arg) ?? (arg.endsWith('/.superpowers/sdd/*') || arg === '.superpowers/sdd/*'
+          ? shellLiteral(arg.slice(0, -2))
+          : null);
+        if (path && (isAbsolute(path) || base)) {
+          yield { path: norm(join(isAbsolute(path) ? path : join(base, path))), recursive };
+        }
+      }
+    }
+  }
+}
+
+const SDD_RECORD = /^(?:progress\.md|task-.+-(?:brief|report)\.md)$/;
+
+async function sddArchiveMatches(io, root, plan, files) {
+  const workspace = join(root, '.superpowers', 'sdd', plan);
+  const archives = files.map(name => 'docs/sdd/' + plan + '/' + name);
+  const actual = await git(io, root, ['hash-object', '--no-filters', '--', ...files.map(name => join(workspace, name))]);
+  if (!actual) return false;
+  const hashes = actual.split(/\r?\n/);
+  const tree = await git(io, root, ['ls-tree', '-z', 'HEAD', '--', ...archives]);
+  if (!tree) return false;
+  const committed = new Map();
+  for (const entry of tree.split('\0')) {
+    const m = entry.match(/^100(?:644|755) blob ([a-f0-9]+)\t([\s\S]+)$/);
+    if (m) committed.set(m[2], m[1]);
+  }
+  return hashes.length === archives.length && archives.every((path, i) => committed.get(path) === hashes[i]);
+}
+
+export async function sddCleanupGuard(input, io) {
+  const { command, workspace, cwd, workdir } = input.tool_input ?? {};
+  if (!sddCleanupCandidate(command)) return {};
+  const rootCwd = typeof workspace === 'string' && isAbsolute(workspace) ? workspace : input.cwd || '';
+  const callCwd = input.tool_name === 'Bash' ? workdir : cwd;
+  const base = typeof callCwd === 'string' && callCwd
+    ? (isAbsolute(callCwd) ? callCwd : join(rootCwd, callCwd))
+    : rootCwd;
+  const checked = new Set();
+  for (const { path, recursive } of sddRemovalPaths(command, base)) {
+    const target = path.match(/^(.*)\/\.superpowers(?:\/sdd(?:\/([^/]+)(?:\/([^/]+))?)?)?$/);
+    if (!target) continue;
+    const [, root, plan, file] = target;
+    if (!root || (!recursive && !file) || !await io.exists(join(root, '.git'))) continue;
+    if (file && !SDD_RECORD.test(file)) continue;
+    const plans = plan ? [plan] : await io.list(join(root, '.superpowers', 'sdd'));
+    for (const name of plans) {
+      const workspaceDir = join(root, '.superpowers', 'sdd', name);
+      if (checked.has(workspaceDir)) continue;
+      const files = [];
+      for (const member of await io.list(workspaceDir)) {
+        if (SDD_RECORD.test(member) && (await io.stat(join(workspaceDir, member)))?.kind === 'file') files.push(member);
+      }
+      if (!files.length || (file && !files.includes(file))) continue;
+      checked.add(workspaceDir);
+      if (!await sddArchiveMatches(io, root, name, files)) {
+        const destination = join(root, 'docs', 'sdd', name);
+        return { deny: 'Archive the SDD plan before cleanup. Copy progress.md, task-*-brief.md and task-*-report.md ' +
+          'that exist in ' + workspaceDir + ' to ' + destination + '. Commit those copies in ' + root +
+          ', then retry cleanup.' };
+      }
+    }
+  }
+  return {};
 }
 
 /**

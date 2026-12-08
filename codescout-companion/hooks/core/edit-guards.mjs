@@ -4,6 +4,7 @@
 // Claude Code mod. No `node:` import here: a mod cannot load one.
 //
 //   - principal-stamp:       every call to a tool of the codescout server (rewrites the input)
+//   - SDD cleanup:            run_command (deny if archived plan records do not match HEAD)
 //   - worktree-write-guard:  codescout edit tools (deny)
 //   - constitution-guard:    native and codescout edits (deny, once per rule and session)
 //   - pre-edit-dirty-check:  native and codescout edits (advice, once per file and session)
@@ -11,6 +12,7 @@
 //
 // FAIL-OPEN CONTRACT: a check that throws is skipped, so one failure never hides the others.
 import { join, isAbsolute, relative } from './io.mjs';
+import { sddCleanupGuard } from './pre-tool.mjs';
 import {
   gitLayout,
   inputPath,
@@ -502,6 +504,10 @@ export async function editGuards(input, io, facts) {
 
   const readOnly = readOnlyAgentDenyReason(input);
   if (readOnly) reasons.push(readOnly);
+  if (isCodescoutTool(input, ['run_command'])) {
+    const cleanup = await guarded(() => sddCleanupGuard(input, io));
+    if (cleanup?.deny) reasons.push(cleanup.deny);
+  }
   if (isCodescoutTool(input, ['edit_code', 'edit_file', 'create_file'])) {
     const reason = await guarded(() => worktreeWriteDenyReason(input, io));
     if (reason) reasons.push(reason);

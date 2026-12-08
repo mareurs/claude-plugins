@@ -981,6 +981,45 @@ function world(on: any, w: World = {}) {
   return { files, runs, calls }
 }
 
+test('SDD cleanup checks Bash before redirect and checks direct CodeScout calls', async ($, on) => {
+  const root = '/work/sdd-test'
+  const hash = 'a'.repeat(40)
+  let committed = false
+  let redirected = 0
+  const w = world(on, {
+    cwd: root,
+    env: { HOME },
+    files: {
+      [root + '/.git/HEAD']: 'ref: refs/heads/main\n',
+      [root + '/.superpowers/sdd/plan/progress.md']: 'ledger\n',
+    },
+    run(argv) {
+      if (argv[3] === 'hash-object') return { exitCode: 0, stdout: hash + '\n' }
+      if (argv[3] === 'ls-tree') {
+        return { exitCode: 0, stdout: committed ? '100644 blob ' + hash + '\tdocs/sdd/plan/progress.md\0' : '' }
+      }
+      return null
+    },
+  })
+  on('mcp.call', () => {
+    redirected += 1
+    return ok('{"exit_code":0,"stdout":"","stderr":""}')
+  })
+
+  const command = 'rm -rf .superpowers/sdd/plan'
+  for (const tool of ['Bash', 'mcp__codescout__run_command']) {
+    const blocked: any = await $.tool.call({ tool, command } as any)
+    expect(blocked.deny).toContain('Archive the SDD plan')
+  }
+  expect(redirected).toBe(0)
+  expect(w.calls).toEqual([])
+
+  committed = true
+  const allowed: any = await $.tool.call({ tool: 'Bash', command })
+  expect(allowed.result).toBeDefined()
+  expect(redirected).toBe(1)
+})
+
 // A fixture's setup list as files of the world: a repository, a linked worktree, a file, a
 // constitution, the environment.
 function fromSetup(setup: any[]) {

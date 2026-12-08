@@ -137,6 +137,18 @@ Code the same checks run in the mod.
 | `UserPromptSubmit` | `constitution-brief.mjs` | Surface global (path-less) "constitution" tracker rules once per epoch via `additionalContext` |
 | `PreCompact` | `constitution-epoch-bump.mjs` | Bump the per-session constitution "epoch" so rules re-surface after compaction |
 
+### Preserve the SDD plan workspace
+
+At the end of a Superpowers SDD plan, copy the existing `progress.md`,
+`task-*-brief.md` and `task-*-report.md` files from `.superpowers/sdd/<plan>/`
+to `docs/sdd/<plan>/` in the same checkout and commit them before removing
+the workspace. The archive excludes generated review diffs.
+
+In Claude Code and Codex, the cleanup check applies to `Bash` and to direct
+CodeScout `run_command` calls. Use a literal workspace path in the `rm`
+command so the hook can check that each archived file in `HEAD` matches
+the workspace copy.
+
 ### `cs-verified-relocate.mjs` (released in 1.21.0)
 
 A `PostToolUse` hook on `mcp__codescout__.*` (5 s timeout). When a codescout result

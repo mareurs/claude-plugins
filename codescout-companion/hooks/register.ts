@@ -4,7 +4,7 @@ import { norm, exemptReason } from './core/guard-rules.mjs'
 // @ts-expect-error TS7016: plain JavaScript
 import { editGuards } from './core/edit-guards.mjs'
 // @ts-expect-error TS7016: plain JavaScript
-import { preToolGuard } from './core/pre-tool.mjs'
+import { preToolGuard, sddCleanupCandidate, sddCleanupGuard } from './core/pre-tool.mjs'
 // @ts-expect-error TS7016: plain JavaScript
 import { agentHooks, exploreInjectInput } from './core/agent-hooks.mjs'
 // @ts-expect-error TS7016: plain JavaScript
@@ -513,6 +513,13 @@ async function sweepAlive($: any): Promise<void> {
   }
 }
 
+const registerSddCleanupGuard: Register = on => {
+  on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
+    if (!sddCleanupCandidate(e.command)) return next(e)
+    return guard($, e, next, sddCleanupGuard)
+  }).catch(($, e, next) => next(e))
+}
+
 export const register: Register = on => {
   env = undefined
   clearTmpState()
@@ -746,6 +753,9 @@ export const register: Register = on => {
   }).catch(($, e, next) => {
     return next(e)
   })
+
+  // Archive checks must run before Bash can execute through the redirect.
+  registerSddCleanupGuard(on)
 
   // ---- Bash -> codescout run_command (every command; SAFE_BASH only picks `effect`) --------
   // A REPL script's call (tool_use_id repl_<uuid>) is run for the script, with its whole output (runForScript).
