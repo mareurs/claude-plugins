@@ -1,12 +1,13 @@
 ---
 kind: entry
-status: open
+status: landed
 title: claude -p in the codemode profile hangs after the SessionStart hooks and never sends a request (with --mcp-config and --strict-mcp-config)
 created: 2026-11-30
 entry_kind: bug
 log:
 - '2026-11-30 open created codescout:4aeeff76-6307-4a32-9bea-c0cf4ee12151'
-status_since: 2026-11-30
+- '2026-12-08 open -> landed codescout:0dcf84b5-9d91-4e09-855f-19562aa8b25f'
+status_since: 2026-12-08
 ---
 
 **Summary:** what is broken, and who is affected.
@@ -44,4 +45,4 @@ status_since: 2026-11-30
 - The difference is the marker file `~/.claude-codemode/session-bridge-wake` (0 bytes, created 2026-11-30 02:18, the day this bug was filed). `session-bridge/hooks/run.sh watch` exits at once without it; with it, the hook runs `session-bridge watch` as `asyncRewake` with timeout 7200 (`session-bridge/hooks/hooks.json`, SessionStart). Same copy, marker present: exit 124; marker moved away: `ok`, exit 0. .claude-kat has no such marker.
 - So `claude -p` in a profile that holds the wake marker never sends its request. Not measured: whether the watcher blocks the request or the print mode waits for the async hook.
 **Fix direction:** (a) session-bridge: `run.sh watch` must exit at once in print mode (no TTY / headless), or the watcher must not hold a `-p` run; (b) workaround: remove the marker for headless runs. Not done: the marker is the operator's switch for the wake feature in that profile, so it stays until the operator decides.
-**Next:** pick (a) and write a test that `run.sh watch` returns in print mode.
+**FIXED 2026-12-08, commit a945544c (option a):** `session-bridge/hooks/run.sh watch` exits 0 when `CLAUDE_CODE_ENTRYPOINT` is `sdk-cli`. Measured first: `claude -p` exports `sdk-cli`, the interactive session exports `cli`. Test: `tests/test-session-bridge-run-sh.sh` case (7), 23 pass; it failed (rc=2, watcher started) before the change, and the controls (entrypoint cli, unset) keep the watcher. Live: the original repro in ~/.claude-codemode, marker present, now answers `ok` (exit 0); the hook edit is live because hooks resolve through the working tree. Not covered: other headless entrypoints (for example the Agent SDK for TypeScript) are not named; add them when one is measured to hang. The marker stays in place.
