@@ -2424,3 +2424,59 @@ test('a failed $.agent.list() does not refuse the call', async ($, on) => {
 
   expect(String(r.deny)).not.toContain('READ-ONLY AGENT')
 })
+
+// ---- After a native Read, Edit, Write: what rests on the file (`codescout box at`) ------------------
+// A native call the mod lets through runs the verb after the call, and its blocks join the call's context.
+// A Read the redirect answers never reaches the post-call path, so it starts no verb.
+
+const AT_ASKED = (runs: string[][]) => runs.filter(a => a[0] === 'codescout' && a[1] === 'box')
+
+test('a native Read that goes on carries the verb\'s blocks as context', async ($, on) => {
+  const native = { file: { filePath: `${W}/solo/src/a.rs`, content: 'native bytes' } }
+  const w = world(on, {
+    env: ENV,
+    files: { [`${W}/solo/.git/HEAD`]: 'ref', [`${W}/solo/.claude/codescout-companion.json`]: '{"block_reads": false}' },
+    beneath: () => ({ result: native }),
+    run: argv => (argv[1] === 'box' ? { exitCode: 0, stdout: '{"blocks":["B1"]}' } : null),
+  })
+
+  const r: any = await $.tool.call({ tool: 'Read', file_path: `${W}/solo/src/a.rs` })
+
+  expect(r.result).toEqual(native)
+  expect(r.context).toEqual(['B1'])
+  expect(AT_ASKED(w.runs)).toEqual([
+    ['codescout', 'box', '--json', 'at', `${W}/solo/src/a.rs`, '--kind', 'read', '--tool', 'Read', '--principal', 's1'],
+  ])
+})
+
+test('a native Read: a verb that fails leaves the native result as it is', async ($, on) => {
+  const native = { file: { filePath: `${W}/solo/src/a.rs`, content: 'native bytes' } }
+  const w = world(on, {
+    env: ENV,
+    files: { [`${W}/solo/.git/HEAD`]: 'ref', [`${W}/solo/.claude/codescout-companion.json`]: '{"block_reads": false}' },
+    beneath: () => ({ result: native }),
+    run: argv => (argv[1] === 'box' ? 'throw' : null),
+  })
+
+  const r: any = await $.tool.call({ tool: 'Read', file_path: `${W}/solo/src/a.rs` })
+
+  expect(r.result).toEqual(native)
+  expect(r.context).toBeUndefined()
+  expect(AT_ASKED(w.runs).length).toBe(1)
+})
+
+test('a redirected Read does not start the verb', async ($, on) => {
+  const w = world(on, {
+    env: ENV,
+    files: { [`${W}/solo/.git/HEAD`]: 'ref' },
+    run: argv => (argv[1] === 'box' ? { exitCode: 0, stdout: '{"blocks":["B1"]}' } : null),
+  })
+  on('mcp.call', () => ok('1 lines\nx'))
+
+  const r: any = await $.tool.call({ tool: 'Read', file_path: `${W}/solo/src/a.rs` })
+
+  expect(r.result.file.content).toBe('x')
+  expect(r.context.join('\n')).not.toContain('B1')
+  expect(w.calls.length).toBe(0)
+  expect(AT_ASKED(w.runs)).toEqual([])
+})

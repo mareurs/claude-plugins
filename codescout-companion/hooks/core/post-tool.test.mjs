@@ -319,3 +319,68 @@ test('worktree-activate: an empty .git between cwd and the repo root does not be
   assert.equal(existsSync(join(root, 'main', 'sub', '.codescout')), false);
   assert.equal(readlinkSync(join(root, 'wt', '.codescout')), join(root, 'main', '.codescout'));
 });
+
+// ---------------------------------------------------------------------------
+// native-delivery: after a native Read, Edit or Write, `codescout box at` says what rests on the file
+// ---------------------------------------------------------------------------
+
+/** An io whose `run` is `answer`; `runs` records each argv and its options. */
+const verbIo = (answer) => {
+  const runs = [];
+  const base = worldIo(mkRoot());
+  const io = { ...base, run: async (argv, o) => { runs.push({ argv, o }); return answer(argv); } };
+  return { io, runs };
+};
+const nativeCall = (tool, extra = {}) => ({
+  hook_event_name: 'PostToolUse', tool_name: tool, session_id: 's1', cwd: '/tmp',
+  tool_input: { file_path: '/repo/src/a.rs' }, tool_response: { type: 'text' }, ...extra,
+});
+const atRuns = (runs) => runs.filter((r) => r.argv.includes('at'));
+
+test('a native Read runs the verb and its blocks become context', async () => {
+  const { io, runs } = verbIo(() => ({ exitCode: 0, stdout: '{"blocks":["B1","B2"]}', stderr: '' }));
+  const got = await postTool(nativeCall('Read'), io, noFacts);
+  assert.deepEqual(runs.map((r) => r.argv), [[
+    'codescout', 'box', '--json', 'at', '/repo/src/a.rs', '--kind', 'read', '--tool', 'Read', '--principal', 's1',
+  ]]);
+  assert.equal(runs[0].o.timeoutMs, 2000);
+  assert.equal(got.context, 'B1\n\nB2');
+});
+
+test("a subagent's Edit names its principal and kind write", async () => {
+  const { io, runs } = verbIo(() => ({ exitCode: 0, stdout: '{"blocks":["B1"]}', stderr: '' }));
+  const got = await postTool(nativeCall('Edit', { agent_id: 'a1' }), io, noFacts);
+  assert.deepEqual(runs.map((r) => r.argv), [[
+    'codescout', 'box', '--json', 'at', '/repo/src/a.rs', '--kind', 'write', '--tool', 'Edit', '--principal', 's1/a1', '--agent', 'a1',
+  ]]);
+  assert.equal(got.context, 'B1');
+  const { io: io2, runs: runs2 } = verbIo(() => ({ exitCode: 0, stdout: '{"blocks":[]}', stderr: '' }));
+  assert.deepEqual(await postTool(nativeCall('Write'), io2, noFacts), {});
+  assert.deepEqual(runs2[0].argv.slice(5, 9), ['--kind', 'write', '--tool', 'Write']);
+});
+
+test('an old binary or no binary adds nothing', async () => {
+  for (const answer of [
+    { exitCode: 2, stdout: 'NOT DONE — unknown box at', stderr: '' },
+    null,
+    { exitCode: 0, stdout: 'not json', stderr: '' },
+    { exitCode: 0, stdout: '{"blocks":"B1"}', stderr: '' },
+    { exitCode: 0, stdout: '{}', stderr: '' },
+  ]) {
+    const { io, runs } = verbIo(() => answer);
+    assert.deepEqual(await postTool(nativeCall('Read'), io, noFacts), {}, JSON.stringify(answer));
+    assert.equal(atRuns(runs).length, 1);
+  }
+  const throwing = { ...worldIo(mkRoot()), run: async () => { throw new Error('spawn codescout ENOENT'); } };
+  assert.deepEqual(await postTool(nativeCall('Read'), throwing, noFacts), {});
+});
+
+test('other tools and a call with no file path never start the verb', async () => {
+  const { io, runs } = verbIo(() => ({ exitCode: 0, stdout: '{"blocks":["B1"]}', stderr: '' }));
+  for (const tool of ['Grep', 'Bash', 'Glob', 'mcp__codescout__read_file']) {
+    assert.deepEqual(await postTool(nativeCall(tool), io, noFacts), {}, tool);
+  }
+  assert.deepEqual(await postTool(nativeCall('Read', { tool_input: {} }), io, noFacts), {});
+  assert.deepEqual(await postTool(nativeCall('Read', { tool_input: { file_path: 7 } }), io, noFacts), {});
+  assert.deepEqual(atRuns(runs), []);
+});

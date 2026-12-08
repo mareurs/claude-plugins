@@ -917,12 +917,14 @@ export const register: Register = on => {
   }).catch(($, e, next) => next(e))
 
   // ---- After the call (the PostToolUse entries): zero-hint, worktree activation, activate-project,
-  // liveness, verified-advice relocation. The input is read before the call: EnterWorktree moves the
+  // liveness, verified-advice relocation, and what rests on the file of a native Read, Edit or Write
+  // (`codescout box at`). A Read the redirect answers never calls `next`, so it never reaches this hook.
+  // The input is read before the call: EnterWorktree moves the
   // session's working directory, and its hook reads the directory it left.
   on(
     'tool.call',
     {
-      tool: /^(Bash|EnterWorktree|mcp__.*__workspace|mcp__.*__(symbols|run_command|read_file|create_file|grep|semantic_search|search_by_description|edit_code|edit_file|tree|references|symbol_at|workspace|memory)|mcp__codescout__.*)$/,
+      tool: /^(Bash|Read|Edit|Write|EnterWorktree|mcp__.*__workspace|mcp__.*__(symbols|run_command|read_file|create_file|grep|semantic_search|search_by_description|edit_code|edit_file|tree|references|symbol_at|workspace|memory)|mcp__codescout__.*)$/,
     },
     async ($, e, next) => {
       let input: HookInput

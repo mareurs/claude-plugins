@@ -187,13 +187,13 @@ The VDI cost is the sum over the processes: `git` 401 ms (the probe's `git statu
 
 | Payload | Tool | Processes started (nodeIo) | The process (argv[0..1]) | VDI cost (estimate) |
 |---|---|---|---|---|
-| Edit of a source file, repo without a constitution | Edit | 1 | `git status` (dirty check) | 401 ms |
-| Edit of a source file, repo with a constitution | Edit | 2 | `codescout constitution-check`, `git status` | 602 ms |
-| Edit of a source file outside any repository | Edit | 1 | `git status` (fails, warns nothing) | 401 ms |
-| Write in a linked worktree | Write | 1 | `git status` | 401 ms |
+| Edit of a source file, repo without a constitution | Edit | 2 | `git status` (dirty check), `codescout box` (`box at`, after the call) | 802 ms |
+| Edit of a source file, repo with a constitution | Edit | 3 | `codescout constitution-check`, `git status`, `codescout box` | 1003 ms |
+| Edit of a source file outside any repository | Edit | 2 | `git status` (fails, warns nothing), `codescout box` | 802 ms |
+| Write in a linked worktree | Write | 2 | `git status`, `codescout box` | 802 ms |
 | edit_file of a subagent in a linked worktree before `workspace()` (denied) | `mcp__codescout__edit_file` | 1 | `git status` (runs beside the deny) | 401 ms |
-| Read of a source file (denied) | Read | 0 | none | 0 |
-| Read of an exempt path (image) | Read | 0 | none | 0 |
+| Read of a source file (denied) | Read | 1 | `codescout box` (`box at`, after the call) | 201 ms |
+| Read of an exempt path (image) | Read | 1 | `codescout box` | 201 ms |
 | `ls` | Bash | 0 | none | 0 |
 | `git worktree add x`, repo with one or with two worktrees | Bash | 0 | none (not a guarded verb) | 0 |
 | `git commit -m x`, repo with one worktree | Bash | 1 | `git -C` (`worktree list --porcelain`) | 401 ms |
@@ -209,7 +209,7 @@ The VDI cost is the sum over the processes: `git` 401 ms (the probe's `git statu
 
 The mod's temp state is in memory: every path under `io.tmp` (the 3-second window markers and the redirect breaker) is held in a map of the mod process, shared by every hook of the session, and never reaches the disk or a process. So a breaker clear starts no process (its `rm -rf` is gone), and nothing accumulates in the persistent data folder.
 
-Every payload above counts the same under modIo (the same argv), except the four rows below, where a file operation of the core outside `io.tmp` becomes a process. None is on the per-call path of an ordinary tool: Read (denied and exempt), Bash `ls`, Agent, `read_file` without a breaker file and a plain Edit start exactly what the first table shows, which is 0 except the dirty check's `git status` and the constitution binary.
+Every payload above counts the same under modIo (the same argv), except the four rows below, where a file operation of the core outside `io.tmp` becomes a process. None is on the per-call path of an ordinary tool: Bash `ls`, Agent and `read_file` without a breaker file start exactly what the first table shows, which is 0. A native Read, Edit or Write starts one more process, `codescout box at` after the call (`nativeDeliveryContext`, 2000 ms timeout); in the mod a Read that the redirect answers never reaches it.
 
 | Payload | Tool | Processes started (modIo) | The processes (argv[0..1]) | VDI cost (estimate) |
 |---|---|---|---|---|

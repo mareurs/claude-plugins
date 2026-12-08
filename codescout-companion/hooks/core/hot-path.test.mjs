@@ -96,6 +96,7 @@ const GS = ['git', 'status'];
 const WL = ['git', '-C'];
 const LN = ['ln', '-s'];
 const RM = ['rm', '-rf'];
+const BOX_AT = ['codescout', 'box']; // nativeDeliveryContext, last: postTool runs after the guards
 const ENTER = (extra = []) => [{ git: 'enter' }, { file: 'enter/.mcp.json', content: MCP }, { worktree: 'enter/.worktrees/new', of: 'enter' }, ...extra];
 const post = (tool, tool_input, tool_response) => ({ hook_event_name: 'PostToolUse', tool_name: tool, tool_input, tool_response });
 
@@ -103,25 +104,25 @@ const post = (tool, tool_input, tool_response) => ({ hook_event_name: 'PostToolU
 // at(R) -> { cwd, payload }; options of measure; the argv[0..1] of every process, in order, per mode
 // (`mod` defaults to `node`).
 const CASES = [
-  { name: 'Edit of a source file, repo without a constitution starts 1: the dirty-check git status',
+  { name: 'Edit of a source file, repo without a constitution starts 2: the dirty-check git status, then the post-call `codescout box at`',
     at: (R) => ({ cwd: join(R, 'plain'), payload: { tool_name: 'Edit', tool_input: { file_path: join(R, 'plain/src/a.rs') } } }),
-    node: [GS] },
-  { name: 'Edit of a source file, repo with a constitution starts 2: the constitution check plus the dirty-check git status',
+    node: [GS, BOX_AT] },
+  { name: 'Edit of a source file, repo with a constitution starts 3: the constitution check plus the dirty-check git status, then the post-call `codescout box at`',
     at: (R) => ({ cwd: join(R, 'cons'), payload: { tool_name: 'Edit', tool_input: { file_path: join(R, 'cons/src/a.rs') } } }),
-    node: [['codescout', 'constitution-check'], GS] },
-  { name: 'Edit of a source file outside any repository starts 1: the dirty check starts git status even where no repository exists (it fails and warns nothing)',
+    node: [['codescout', 'constitution-check'], GS, BOX_AT] },
+  { name: 'Edit of a source file outside any repository starts 2: the dirty check starts git status even where no repository exists (it fails and warns nothing), then the post-call `codescout box at`',
     at: (R) => ({ cwd: join(R, 'noscm'), payload: { tool_name: 'Edit', tool_input: { file_path: join(R, 'noscm/src/a.rs') } } }),
-    node: [GS] },
-  { name: 'native Write in a linked worktree starts 1: the dirty-check git status',
+    node: [GS, BOX_AT] },
+  { name: 'native Write in a linked worktree starts 2: the dirty-check git status, then the post-call `codescout box at`',
     at: (R) => ({ cwd: join(R, 'main/.worktrees/feat'), payload: { tool_name: 'Write', tool_input: { file_path: join(R, 'main/.worktrees/feat/src/b.rs'), content: 'x' } } }),
-    node: [GS] },
+    node: [GS, BOX_AT] },
   { name: 'codescout edit_file of a subagent in a linked worktree before workspace() (denied) starts 1: the dirty check still runs beside the deny',
     at: (R) => ({ cwd: join(R, 'main/.worktrees/feat'), payload: { tool_name: 'mcp__codescout__edit_file', tool_input: { path: 'src/a.rs' }, agent_id: 'ag' } }),
     node: [GS] },
-  { name: 'native Read of a source file (denied) starts 0',
-    at: (R) => ({ cwd: join(R, 'plain'), payload: read(join(R, 'plain/src/a.rs')) }), node: [] },
-  { name: 'native Read of an exempt path (image) starts 0',
-    at: (R) => ({ cwd: join(R, 'plain'), payload: read(join(R, 'plain/logo.png')) }), node: [] },
+  { name: 'native Read of a source file (denied) starts 1: only the post-call `codescout box at`; the guard starts none',
+    at: (R) => ({ cwd: join(R, 'plain'), payload: read(join(R, 'plain/src/a.rs')) }), node: [BOX_AT] },
+  { name: 'native Read of an exempt path (image) starts 1: only the post-call `codescout box at`; the guard starts none',
+    at: (R) => ({ cwd: join(R, 'plain'), payload: read(join(R, 'plain/logo.png')) }), node: [BOX_AT] },
   { name: 'Bash ls starts 0',
     at: (R) => ({ cwd: join(R, 'plain'), payload: { tool_name: 'Bash', tool_input: { command: 'ls' } } }), node: [] },
   { name: 'Bash git worktree add, repo with one worktree starts 0: git worktree add is not a guarded verb',
