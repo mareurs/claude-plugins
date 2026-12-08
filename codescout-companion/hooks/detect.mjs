@@ -68,6 +68,8 @@ function serverNameFromMcpConfig(cfg) {
   if (!servers || typeof servers !== 'object' || Array.isArray(servers)) return '';
   for (const [key, value] of Object.entries(servers)) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
+    // A wrapper script can hide the word from command and args; the entry's own key still names it.
+    if (SERVER_NAME_RE.test(key)) return key;
     const cmd = value.command || '';
     if (typeof cmd === 'string' && SERVER_NAME_RE.test(cmd)) return key;
     const args = value.args || [];

@@ -76,6 +76,9 @@ def _server_name_from_mcp_config(cfg: dict[str, Any]) -> str:
     for key, value in servers.items():
         if not isinstance(value, dict):
             continue
+        # A wrapper script can hide the word from command and args; the entry's own key still names it.
+        if SERVER_NAME_RE.search(key):
+            return key
         cmd = value.get("command", "") or ""
         if isinstance(cmd, str) and SERVER_NAME_RE.search(cmd):
             return key

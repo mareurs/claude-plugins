@@ -72,5 +72,19 @@ cat > "$TMP/f/profile/.claude.json" <<'JSON'
 JSON
 cmp_case "CLAUDE_CONFIG_DIR profile config" "$TMP/f/cwd" "$TMP/f/home" "$TMP/f/profile"
 
+# Case G — a wrapper hides the word from command and args; the entry's key names the server.
+mkdir -p "$TMP/g/cwd" "$TMP/g/home"
+cat > "$TMP/g/cwd/.mcp.json" <<'JSON'
+{ "mcpServers": { "codescout": { "command": "/opt/cs/bin/cs-mcp", "args": ["start"] } } }
+JSON
+cmp_case "wrapper command, codescout key" "$TMP/g/cwd" "$TMP/g/home"
+if CWD="$TMP/g/cwd" HOME="$TMP/g/home" CLAUDE_CONFIG_DIR= node "$JS" --json | grep -q '"HAS_CODESCOUT": "true"'; then
+  PASS=$((PASS + 1))
+  echo "  PASS: wrapper command, codescout key is detected"
+else
+  FAIL=$((FAIL + 1))
+  echo "  ✗ FAIL: wrapper command, codescout key is not detected"
+fi
+
 echo "  detect parity: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

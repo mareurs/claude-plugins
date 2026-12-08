@@ -137,6 +137,28 @@ test('breakerFile matches lib.mjs; no session disables it', async () => {
   assert.equal(await breakerFile(undefined, io), null);
 });
 
+test('detectFacts finds a server by its key when a wrapper hides the word from command and args', async () => {
+  const saved = { ...process.env };
+  try {
+    const home = tmp();
+    process.env.HOME = home;
+    delete process.env.CLAUDE_CONFIG_DIR;
+    delete process.env.CS_COMPANION_HOST_ARMED;
+    delete process.env.CS_COMPANION_IGNORE_PROJECT_CONFIG;
+    const wrapped = tmp();
+    writeFileSync(join(wrapped, '.mcp.json'), JSON.stringify({ mcpServers: { codescout: { command: '/opt/cs/bin/cs-mcp', args: ['start'] } } }));
+    const other = tmp();
+    writeFileSync(join(other, '.mcp.json'), JSON.stringify({ mcpServers: { files: { command: '/opt/bin/fs-mcp', args: ['start'] } } }));
+    assert.equal((await detectFacts(wrapped, io)).HAS_CODESCOUT, 'true');
+    assert.equal(legacy.detectFor(wrapped).HAS_CODESCOUT, 'true');
+    assert.equal((await detectFacts(other, io)).HAS_CODESCOUT, 'false');
+    assert.equal(legacy.detectFor(other).HAS_CODESCOUT, 'false');
+  } finally {
+    for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];
+    Object.assign(process.env, saved);
+  }
+});
+
 test('detectFacts agrees with detectFor', async () => {
   const saved = { ...process.env };
   try {
