@@ -6,6 +6,8 @@ created: 2026-12-07
 entry_kind: bug
 log:
 - '2026-12-07 open created codescout:3d63932f-aec4-4cb1-813a-22f5ef9f7886'
+- '2026-12-08 edited:severity codescout:7e1e8036-5985-4b9b-8ddd-1812f9cf971c'
+severity: medium
 status_since: 2026-12-07
 ---
 
