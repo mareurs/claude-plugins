@@ -82,6 +82,8 @@ row_has D10 '21 days' "D10 keeps the 21-day rule"
 row_has D10 'the operator picks' "D10 distills only a log the operator picks"
 row_has D13 '| memory-drift |' "D13 is in the table under its name"
 row_has D13 '`references/memory-drift.md`' "the D13 row names its reference"
+row_has D14 '| instruction-surface drift |' "D14 is in the table under its name"
+row_has D14 '`references/instruction-drift.md`' "the D14 row names its reference"
 
 # One spelling of the skill directory placeholder in SKILL.md and the references.
 if grep -lF '<skill-dir>' "$SKILL" "$SCRIPT_DIR"/references/*.md >/dev/null 2>&1; then
@@ -174,6 +176,48 @@ for n in $CITED; do
   [ "$got" = '[[], "idle-no-reader"]' ] && pass "no skill line reads a user's $n.md" || fail "no skill line reads a user's $n.md" "$got"
 done
 rm -rf "$TMPR"
+
+# D14 inventories candidate instruction files without copying their content into the output.
+D14_TMP=$(mktemp -d)
+(
+  cd "$D14_TMP" || exit 1
+  export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+  git init -q
+  mkdir -p .codescout packages/ui/.codescout
+  printf '/CLAUDE.local.md\n/.codescout/\n' > .gitignore
+  printf 'é\n' > CLAUDE.md
+  printf 'Root instructions\n' > AGENTS.md
+  printf 'Scoped instructions\n' > packages/ui/AGENTS.override.md
+  printf 'Scoped project prompt\n' > packages/ui/.codescout/system-prompt.md
+  git add -- .gitignore CLAUDE.md AGENTS.md packages/ui/AGENTS.override.md packages/ui/.codescout/system-prompt.md
+  git -c user.email=t@t -c user.name=t commit -qm initial
+  printf 'Staged update\n' >> AGENTS.md
+  git add -- AGENTS.md
+  printf 'Local instructions fixture text\n' > CLAUDE.local.md
+  printf 'Project prompt\n' > .codescout/system-prompt.md
+)
+if D14_OUT="$(python3 "$SCRIPT_DIR/d14_inventory.py" "$D14_TMP" 2>&1)" && python3 -I -c '
+import json, sys
+
+inventory = json.load(sys.stdin)
+rows = {row["path"]: row for row in inventory["surfaces"]}
+assert set(rows) == {"CLAUDE.md", "AGENTS.md", "CLAUDE.local.md",
+                     ".codescout/system-prompt.md", "packages/ui/AGENTS.override.md",
+                     "packages/ui/.codescout/system-prompt.md"}, rows
+assert rows["CLAUDE.md"]["bytes"] == 3 and rows["CLAUDE.md"]["characters"] == 2, rows
+assert rows["CLAUDE.md"]["state"] == "clean", rows
+assert rows["AGENTS.md"]["state"] == "dirty", rows
+assert rows["CLAUDE.local.md"]["state"] == "local", rows
+assert rows[".codescout/system-prompt.md"]["harness"] == "codescout", rows
+assert rows["packages/ui/.codescout/system-prompt.md"]["harness"] == "codescout", rows
+assert rows["packages/ui/AGENTS.override.md"]["harness"] == "codex", rows
+assert "Local instructions fixture text" not in json.dumps(inventory), rows
+' <<< "$D14_OUT"; then
+  pass "D14 inventories scoped, dirty and ignored instruction candidates with measured units"
+else
+  fail "D14 inventories scoped, dirty and ignored instruction candidates with measured units" "$D14_OUT"
+fi
+rm -rf "$D14_TMP"
 
 SIZE=$(wc -c < "$SKILL")
 [ "$SIZE" -le 15360 ] && pass "SKILL.md is at most 15360 bytes ($SIZE)" \

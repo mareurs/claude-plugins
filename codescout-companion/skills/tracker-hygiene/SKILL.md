@@ -94,7 +94,7 @@ files of `docs/trackers/` and `docs/issues/` and their archive dirs, never `docs
   `counts.edges_missing` and refuses `write=true`. Never compare the count across the opt-in to
   the derived index (`references/catalog-repair.md`, last section); note each sweep's side.
 - **Declared:** the index rows (links, claimed status) and each tracker's frontmatter `status:`.
-- **Memories:** the reads of `references/memory-drift.md` (D13).
+- **D13/D14:** `references/memory-drift.md` and `references/instruction-drift.md`.
 
 ### Phase 3 — Diff (the detectors)
 
@@ -113,14 +113,15 @@ both sides: *"declared X; observed Y"*.
 | **D10** | session-log-decay | A `session-log` row idle 21 days with no reader (`archive` `idle-no-reader`), or one D12 fires on. A commit that only repoints citations or records a sweep is not a touch: add such a log by hand | joins the archive batch, archived whole; distill-then-archive (`references/d10-distill.md`) only for a log the operator picks there | medium; low for a distill |
 | **D11** | promotion-pointer drift | An **active** entry claims a promoted status that does not hold at the target: no `Promoted-to:`, a destination heading absent, or a destination text that no longer carries the claim | **repoint** / **absorbed** / **retire**; never a blanket relink, never a `Status:` downgrade (`references/d11-promotion.md`) | high for "heading absent"; **low by design** otherwise |
 | **D12** | oversized-tracker | A live tracker ≥150 KB or ≥300 entries (`python3 <skill dir>/d12_sizes.py docs/trackers` lists them, exit 1 when any). Evidence: "declared: active; observed: N KB, M entries" | **ask the owner**: distill-then-archive (D10 procedure) or rotate to a successor; a rendered snapshot of catalog params (`expects_augmentation`) rotates through `doc`, never by hand | low, by design |
-| **D13** | memory-drift | A project memory topic (`research/*` included, private not): drifted anchors, a missing cited path, a `research/*` topic idle 45 days that nothing names, two topics on one subject, a ledger-like topic | one gate answer per rule: `reviewed`, edit, the `box-layout` skill, or delete (`research/*` only, never the default; `references/memory-drift.md`) | medium for drift and dead paths; low otherwise |
+| **D13** | memory-drift | Anchor drift, dead refs, idle research, overlap or a ledger-like topic | `references/memory-drift.md` | low or medium |
+| **D14** | instruction-surface drift | Rule overlap, stale pointers or channel budget drift | `references/instruction-drift.md` | per evidence |
 
 D6 (entry-level verify-open) and D7 (citation format) are **v2**: do not improvise them. A drift
 outside these detectors is a `miss` `meta` entry, which is how v2 earns its way in.
 
 D3 takes the rows that are not `session-log`, D10 the `session-log` rows; a live file already
 `archived` or `superseded` is D2's only. Read the `references/` file a row names before acting on
-its finding; D11 and D13 run every sweep.
+its finding; D11, D13 and D14 run every sweep.
 
 ### Phase 4 — Triage (interactive)
 
@@ -143,8 +144,8 @@ in `docs/issues/` per project convention. A rejected or deferred file has neithe
 `docs/trackers/tracker-hygiene-log.md` if it exists, else the starting table of the
 template. In `individual` mode (the default) each finding is its own `AskUserQuestion`: evidence
 pair, fix, detector. Findings of one fix shape (many D1 "add index row") may share a gate with a
-per-item verdict; not for D5, D13 or fixes that differ. A `batch` detector gets one gate with
-per-item verdicts. Auto-apply does not exist at any trust level.
+per-item verdict except for D5, D13 or differing fixes. `batch` uses one gate with per-item
+verdicts. D14 stays individual. Auto-apply does not exist.
 
 - **approve**: the fix applies in Phase 5.
 - **reject**: a false positive; a one-line reason is mandatory, recorded verbatim (the training signal).
@@ -152,17 +153,18 @@ per-item verdicts. Auto-apply does not exist at any trust level.
 
 **Graduation.** A sweep advances a detector's streak only if it produced ≥1 finding and every one
 was approved. Any reject resets the streak to 0 and drops it to `individual`; a no-finding sweep
-or one with a deferral is neutral. Two consecutive advancing sweeps earn `batch`; update the
+or one with a deferral is neutral. Where allowed, two advancing sweeps earn `batch`; update the
 trust table in Phase 5.
 
 Nothing is edited before its verdict.
 
 ### Phase 5 — Apply + Log
 
-- Apply fixes **through the librarian** (`doc(update)`, `doc(move)`), never bare `git mv`, which
+- Apply tracker fixes **through the librarian** (`doc(update)`, `doc(move)`), never bare `git mv`, which
   orphans the catalog row (`id = sha256(abs_path)`). A D3 or D10 archive move follows
   `references/d10-distill.md` step 5 (status patch, archive name, citation repair in the same
   commit); a D8 move only its step 5c. Each waits until that file's `real` entries are filed.
+- D14 applies approved edits through `references/instruction-drift.md`.
 - A tracker superseded **by a successor** gets
   `doc(action="link", src_id=<successor>, dst_id=<old>, rel="supersedes")`, never a
   `status:"superseded"` patch; **src supersedes dst** (`references/supersedes.md`).

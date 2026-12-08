@@ -23,8 +23,9 @@ Batch-approval graduation is per detector, earned from this table. A detector en
 | D11 promotion-pointer drift | individual | 0 | — |
 | D12 oversized-tracker | individual | 0 | — |
 | D13 memory-drift | individual | 0 | — |
+| D14 instruction-surface drift | individual | — | — |
 
-D3, D8 and D10 form the archive batch: one gate from the first sweep, outside graduation. A D10 distill the operator picks runs its own gates, one per step.
+D3, D8 and D10 form the archive batch from the first sweep, outside graduation. A D10 distill the operator picks runs its own gates, one per step. D14 always uses one decision per finding.
 
 ## Verdict vocabulary of a `meta` entry
 
@@ -49,7 +50,7 @@ Manual flow — no automated cross-project aggregation. The skill is the canonic
 ## Sweep entry template
 
 ```markdown
-**Scope:** docs/trackers/, docs/issues/, memory topics | **Files inventoried:** N | **Convention sources:** <index file, conventions doc, or "none — thin sweep">
+**Scope:** docs/trackers/, docs/issues/, memory topics, instruction surfaces | **Files inventoried:** N | **Convention sources:** <index file, conventions doc, or "none — thin sweep">
 
 | Detector | Findings | Approved | Rejected | Deferred |
 |----------|----------|----------|----------|----------|
@@ -64,6 +65,7 @@ Manual flow — no automated cross-project aggregation. The skill is the canonic
 | D11 promotion-pointer drift | 0 | 0 | 0 | 0 |
 | D12 oversized-tracker | 0 | 0 | 0 | 0 |
 | D13 memory-drift | 0 | 0 | 0 | 0 |
+| D14 instruction-surface drift | 0 | 0 | 0 | 0 |
 
 **D9:** <its counts in the table, or `D9: not run (no list_stale)` when the binary's `doc` tool lacks that action>
 
@@ -74,6 +76,8 @@ Manual flow — no automated cross-project aggregation. The skill is the canonic
 | docs/trackers/<name>.md | idle-no-reader | archive | <bug key> (from <TOKEN>) |
 
 **Memory (D13):** <topics checked; stale / dead-reference / idle-research counts; the fixes applied>
+
+**Instructions (D14):** <surfaces and channels checked; unavailable evidence; findings and decisions>
 
 **Boxes:** <one line per `codescout box <key> check`: no findings, or its findings as printed>
 
