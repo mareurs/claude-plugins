@@ -61,8 +61,9 @@ test('each entry gets a row, and a long one is cut with its length', async ($, o
 
   expect(rows.length).toBe(2)
   expect(rows[0]).toBe('hook told the model after Bash: first')
-  expect(rows[1].endsWith('… (1000 chars)')).toBe(true)
-  expect(rows[1].length).toBeLessThan(500)
+  const clipped = rows[1]
+  expect(clipped?.endsWith('… (1000 chars)')).toBe(true)
+  expect(clipped?.length).toBeLessThan(500)
 })
 
 test('a failed tool call is echoed too', async ($, on) => {

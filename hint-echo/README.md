@@ -13,5 +13,11 @@ The mod only reads. It always returns what `next(e)` returned, so the model
 receives the same context with or without it. It does not echo `SessionStart`
 blocks, which are several kilobytes each.
 
-Needs a Claude Code build with hooks modules (`hooks/hooks.json` with `modules`).
-Not verified on other builds. Check it with `claude plugin validate hint-echo`.
+## Compatibility
+
+Use a Claude Code build with hooks modules (`hooks/hooks.json` with `modules`).
+Check the module with `claude plugin validate hint-echo`.
+
+On Claude Code 2.1.332, the default policy in a Team organization skips
+the `classic.*` hooks that a user-installed `hint-echo` uses. In that setup,
+the mod displays no transcript rows.
