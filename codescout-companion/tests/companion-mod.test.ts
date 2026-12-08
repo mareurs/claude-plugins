@@ -2449,6 +2449,33 @@ test('a native Read that goes on carries the verb\'s blocks as context', async (
   ])
 })
 
+// The post-call entry's tool regex names `Edit` and `Write` (hooks/register.ts): an allowed native
+// Edit or Write reaches the verb as a write, with its own tool name, and the blocks become context.
+for (const [tool, input] of [
+  ['Edit', { old_string: 'a', new_string: 'b' }],
+  ['Write', { content: 'x' }],
+] as const) {
+  test(`an allowed native ${tool} runs the verb as a write and carries its blocks as context`, async ($, on) => {
+    const native = { ok: true, tool }
+    const w = world(on, {
+      env: ENV,
+      files: { [`${W}/solo/.git/HEAD`]: 'ref', [`${W}/solo/.claude/codescout-companion.json`]: '{"block_reads": false}' },
+      pool: [],
+      beneath: () => ({ result: native }),
+      run: argv => (argv[1] === 'box' ? { exitCode: 0, stdout: '{"blocks":["W1"]}' } : null),
+    })
+
+    const r: any = await $.tool.call({ tool, file_path: `${W}/solo/src/a.rs`, ...input } as any)
+
+    expect(r.deny).toBeUndefined()
+    expect(r.result).toEqual(native)
+    expect(r.context).toContain('W1')
+    expect(AT_ASKED(w.runs)).toEqual([
+      ['codescout', 'box', '--json', 'at', `${W}/solo/src/a.rs`, '--kind', 'write', '--tool', tool, '--principal', 's1'],
+    ])
+  })
+}
+
 test('a native Read starts the verb with the binary the PATH holds', async ($, on) => {
   const w = world(on, {
     env: ENV,
