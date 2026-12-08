@@ -1,14 +1,16 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: 'companion mod: no liveness stamp and no subagent cwd in Claude Code'
+closed: 2026-12-08
 created: 2026-11-28
 entry_kind: bug
 log:
 - '2026-11-28 open created codescout:9cdd7e7e-6106-4e24-ae0b-afe592be19bb'
 - '2026-12-08 edited:severity codescout:7e1e8036-5985-4b9b-8ddd-1812f9cf971c'
+- '2026-12-08 open -> fixed codescout:anonymous'
 severity: low
-status_since: 2026-11-28
+status_since: 2026-12-08
 ---
 
 **Open consequences of running the cores in the mod (tool-call-mods branch, final review; both accepted for the merge, to be measured later).**
@@ -21,3 +23,18 @@ status_since: 2026-11-28
 **2026-12-06, item 1 fixed and verified; item 3 measured on paper only.** `refreshLivenessStamp` now computes the ancestry before it touches the rendezvous folder and returns when the ancestry is empty (a mod has no `io.pid`), so a mod no longer lists and reads every rendezvous JSON on each codescout call. Test 'refreshLivenessStamp: without a pid it lists and reads nothing' fails before the change and passes after it (core suites lib-core, hot-path, post-tool: 103 pass; mod suite 181 pass). The stamp itself is still not written in Claude Code; finding the Claude pid (for example through `$.session.info`) is the other half of item 1 and stays open.
 
 Item 3, facts from the 2.1.337 types: `AgentSpawnInput` carries `permissionMode`, `AgentSpawnResult` carries `agentId`, and `AgentInfo` carries neither a mode nor a cwd of the permission kind. So a mod could record agentId -> mode in an `agent.spawn` hook (read the mode from the input, the id from `await next(e)`) and set `permission_mode` per call. Not done: stamping a call in a non-auto session rewrites the codescout input, which changes every subagent call, so it needs a live measurement that a user-tier mod receives `agent.spawn` and that the server accepts the stamp.
+
+## Resolution
+
+- Claude Code reads `CLAUDE_PID` from the plugin host and matches both the slot's parent PID and the current session ID. It scans at most once per minute for that scope and atomically refreshes only already-stamped slots. The fixture confirms that other slots and the current slot's session and source fields stay intact.
+- The worktree current-directory fix is already in `3e48444e`. Subagent attribution is supplied by the call record introduced in `5a1af4b7`: the mod writes it under the tool-use ID and the CodeScout server resolves it from MCP metadata. This supplies the principal without changing the model's MCP arguments.
+- Core, Claude mod and OpenCode adapter tests passed. An isolated Claude Code host probe verified the host PID, rename and timestamp refresh against a fixture slot. The separate end-to-end attempt with a real MCP server required a login, so that attempt did not exercise the full reply path.
+
+## Fix provenance
+
+- **SHA:** d743dc234343f783e8cc332e0138e4bf04f4855c (main)
+- **patch-id:** 741e4b393b068892930866e94dc6744e1b708762
+
+## Closed
+
+The Claude mod refreshes the current session's rendezvous stamp using the host PID. Existing changes supply the subagent cwd and record its principal by tool-use ID. The mod, shared-core and adapter tests verified the current paths.
