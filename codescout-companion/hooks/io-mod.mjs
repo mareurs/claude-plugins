@@ -17,25 +17,33 @@ export const cmdUnsafe = (p) => /[&|<>^%]/.test(p);
 const tmpState = new Map();
 
 /** Drop the temp state: `register` calls it, so a reload (and each test of the mod) starts clean. */
-export function clearTmpState() { tmpState.clear(); }
+export function clearTmpState() {
+  tmpState.clear();
+  hookProcessOfRoot.clear();
+}
 
-// The temp folder of each plugin root, asked once per module: `<CLAUDE_PLUGIN_DATA>/tmp`, the plugin's
+// The Claude host PID and temp folder are read together once per plugin load. The folder is
+// `<CLAUDE_PLUGIN_DATA>/tmp`, the plugin's
 // data folder that `$.process.hookEnv()` names (kept across updates, never the checkout or the
 // versioned install folder); `<plugin root>/.tmp` when it cannot be had. It names the paths of the
 // temp state only: what lies under it is held in `tmpState`, and the folder is never created.
-const tmpOfRoot = new Map();
-function tmpOf($) {
+const hookProcessOfRoot = new Map();
+function hookProcessOf($) {
   const root = $.plugin.root;
-  if (!tmpOfRoot.has(root)) {
-    tmpOfRoot.set(root, (async () => {
+  if (!hookProcessOfRoot.has(root)) {
+    hookProcessOfRoot.set(root, (async () => {
       try {
-        const data = (await $.process.hookEnv()).CLAUDE_PLUGIN_DATA;
-        if (typeof data === 'string' && data) return join(data, 'tmp');
+        const { CLAUDE_PLUGIN_DATA: data, CLAUDE_PID: rawPid } = await $.process.hookEnv();
+        const pid = typeof rawPid === 'string' && /^[1-9]\d*$/.test(rawPid) ? Number(rawPid) : 0;
+        return {
+          tmp: typeof data === 'string' && data ? join(data, 'tmp') : `${root}/.tmp`,
+          claudePid: Number.isSafeInteger(pid) && pid > 1 ? pid : undefined,
+        };
       } catch { /* no data folder: fall back */ }
-      return `${root}/.tmp`;
+      return { tmp: `${root}/.tmp`, claudePid: undefined };
     })());
   }
-  return tmpOfRoot.get(root);
+  return hookProcessOfRoot.get(root);
 }
 
 /**
@@ -63,7 +71,7 @@ export async function modIo($) {
   const raw = (await $.session.info()).platform;
   const platform = raw === 'windows' ? 'win32' : raw === 'macos' ? 'darwin' : 'linux';
   // `$.fs.write` creates parent directories and is not confined to the plugin root.
-  const tmp = await tmpOf($);
+  const { tmp, claudePid } = await hookProcessOf($);
 
   // Paths under `tmp` (and `tmp` itself) are served by `tmpState`.
   const tmpKey = normalize(tmp);
@@ -132,6 +140,10 @@ export async function modIo($) {
       const k = keyOf(p);
       if (k) { tmpWrite(k, t); return; }
       await $.fs.write(p, t);
+    },
+    async rename(from, to) {
+      if (keyOf(from) || keyOf(to)) throw new Error('Atomic rename requires disk paths');
+      await $.fs.rename(from, to);
     },
     // Exclusive create. A temp path is checked and set in one synchronous step, which is atomic here.
     // For any other path: parallel tool calls of a session run in this one process, so the creates of one
@@ -217,6 +229,7 @@ export async function modIo($) {
     env(name) { return snapshot[name]; },
     home: snapshot.HOME ?? snapshot.USERPROFILE ?? '',
     tmp,
+    claudePid,
     platform,
     async sha256(t) {
       const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));

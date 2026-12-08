@@ -149,6 +149,7 @@ export async function breakerFile(sessionId, io) {
 }
 
 const LIVENESS_THROTTLE_MS = 60_000;
+let lastClaudeLivenessScan;
 
 async function commOf(pid, io) {
   const t = await io.read(`/proc/${pid}/comm`);
@@ -229,13 +230,13 @@ async function writeAtomic(f, text, io) {
     await io.write(f, text);
     return;
   }
-  const tmp = `${f}.tmp`;
+  const tmp = io.claudePid === undefined ? `${f}.tmp` : `${f}.mod.tmp`;
   await io.write(tmp, text);
   await io.rename(tmp, f);
 }
 
 /**
- * Refresh `hook_at` on rendezvous slots owned by our own process ancestry. Needs `io.pid` (a mod stamps nothing).
+ * Refresh `hook_at` on our rendezvous slots. A Claude mod matches its host PID and current session.
  *
  * INSTRUMENTATION ONLY. Nothing in codescout gates on this yet, deliberately.
  *
@@ -279,16 +280,27 @@ async function writeAtomic(f, text, io) {
  */
 export async function refreshLivenessStamp(io, now = Date.now(), sessionId = '') {
   try {
+    const claudePid = io.claudePid;
+    if (claudePid === undefined ? io.pid === undefined : !sessionId) return;
+
     const xdgStateHome = io.env('XDG_STATE_HOME');
     const stateHome = xdgStateHome && isAbsolute(xdgStateHome)
       ? xdgStateHome
       : join(homeOf(io), '.local', 'state');
     const rvDir = join(stateHome, 'codescout', 'servers');
+    if (claudePid !== undefined) {
+      // The mod sees every MCP reply. Claim the scan before IO so parallel
+      // replies share this interval, even if the rendezvous directory is absent.
+      const scope = JSON.stringify([rvDir, claudePid, sessionId]);
+      const elapsed = now - (lastClaudeLivenessScan?.at ?? -Infinity);
+      if (lastClaudeLivenessScan?.scope === scope && elapsed >= 0 && elapsed < LIVENESS_THROTTLE_MS) return;
+      lastClaudeLivenessScan = { scope, at: now };
+    }
+
     if (!(await io.exists(rvDir))) return;
-    const ancestry = await ownAncestry(io);
-    // No pid (a mod) means no ancestry, so no slot is ours: leave the folder alone.
+    const ancestry = claudePid === undefined ? await ownAncestry(io) : new Set([claudePid]);
     if (ancestry.size === 0) return;
-    const codexHost = await isCodexHost(io);
+    const codexHost = claudePid === undefined && await isCodexHost(io);
     for (const name of await io.list(rvDir)) {
       if (!name.endsWith('.json')) continue;
       const f = join(rvDir, name);
@@ -296,11 +308,12 @@ export async function refreshLivenessStamp(io, now = Date.now(), sessionId = '')
         const text = await io.read(f);
         if (text === null) continue;
         const e = JSON.parse(text);
-        if (!ancestry.has(e.ppid)) continue;
-        if (!e.hook_at) continue;
+        if (!ancestry.has(e.ppid) || !e.hook_at) continue;
+        if (claudePid !== undefined && e.session !== sessionId) continue;
         const age = now - Date.parse(e.hook_at);
         if (age >= 0 && age < LIVENESS_THROTTLE_MS) continue;
         if (codexHost && typeof e.session === 'string' && e.session !== '' && e.session !== sessionId) continue;
+        if (claudePid !== undefined && await io.read(f) !== text) continue;
         e.hook_at = new Date(now).toISOString();
         await writeAtomic(f, JSON.stringify(e), io);
       } catch {

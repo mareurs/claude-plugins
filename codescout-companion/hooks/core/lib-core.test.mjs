@@ -386,6 +386,34 @@ test('refreshLivenessStamp with rename writes through a temp file', async () => 
   assert.equal(JSON.parse(readFileSync(join(rv, 's.json'), 'utf8')).hook_at, new Date(now).toISOString());
 });
 
+test('a Claude mod can refresh the session slot again when its scan throttle expires', async () => {
+  const home = tmp();
+  const rv = join(home, '.local', 'state', 'codescout', 'servers');
+  const slot = join(rv, 's.json');
+  mkdirSync(rv, { recursive: true });
+  const now = Date.parse('2026-01-01T00:00:00.000Z');
+  writeFileSync(slot, JSON.stringify({
+    ppid: 4242, session: 'claude-session', hook_at: new Date(now - 60_000).toISOString(),
+  }));
+  const base = withEnvPid({ HOME: home, XDG_STATE_HOME: undefined });
+  let scans = 0;
+  const mod = {
+    ...base,
+    pid: undefined,
+    claudePid: 4242,
+    list: async (path) => { scans++; return base.list(path); },
+  };
+
+  await refreshLivenessStamp(mod, now, 'claude-session');
+  await refreshLivenessStamp(mod, now + 59_999, 'claude-session');
+  assert.equal(scans, 1);
+  assert.equal(JSON.parse(readFileSync(slot, 'utf8')).hook_at, new Date(now).toISOString());
+
+  await refreshLivenessStamp(mod, now + 60_000, 'claude-session');
+  assert.equal(scans, 2);
+  assert.equal(JSON.parse(readFileSync(slot, 'utf8')).hook_at, new Date(now + 60_000).toISOString());
+});
+
 // Linux ancestry reads /proc and never starts a process (the original reads /proc/<pid>/stat).
 // `procIo` stubs /proc: stat lines per pid (comm may hold spaces and parentheses) and comm names.
 const procIo = (pid, ppids, comms, over = {}) => {

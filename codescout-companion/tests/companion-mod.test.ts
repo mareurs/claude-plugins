@@ -900,6 +900,7 @@ type World = {
   cwd?: string | (() => string)
   sid?: string | (() => string)
   env?: Record<string, string>
+  claudePid?: string
   // path -> text; a directory is any path that a key lies under
   files?: Record<string, string>
   pool?: string[] | 'throw'
@@ -919,6 +920,8 @@ function world(on: any, w: World = {}) {
   const files: Record<string, string> = { ...(w.files ?? {}) }
   const runs: string[][] = []
   const calls: any[] = []
+  const listed: string[] = []
+  const renames: Array<[string, string]> = []
   const isDir = (p: string) => Object.keys(files).some(k => k.startsWith(`${p}/`))
   const stat = (p: string) => {
     if (p in files) return { kind: 'file', size: (files[p] ?? '').length, mtimeMs: 0, isLink: false }
@@ -930,7 +933,7 @@ function world(on: any, w: World = {}) {
   on('session.cwd', () => ({ value: ask(w.cwd, `${W}/solo`) }))
   on('session.id', () => ({ value: ask(w.sid, 's1') }))
   on('session.info', () => ({ value: { platform: w.platform ?? 'linux', transcriptPath: '' } }))
-  on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_DATA: DATA } }))
+  on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_DATA: DATA, CLAUDE_PID: w.claudePid } }))
   on('tool.list', () => {
     if (w.pool === 'throw') throw new Error('no list')
     return { value: (w.pool ?? POOL).map(name => ({ name, description: '', mcp: name.startsWith('mcp__') })) }
@@ -944,6 +947,14 @@ function world(on: any, w: World = {}) {
     files[e.path] = e.text
     return { value: undefined }
   })
+  on('fs.rename', (_: unknown, e: { from: string; to: string }) => {
+    const value = files[e.from]
+    if (value === undefined) throw new Error('ENOENT')
+    files[e.to] = value
+    delete files[e.from]
+    renames.push([e.from, e.to])
+    return { value: undefined }
+  })
   on('fs.exists', (_: unknown, e: { path: string }) => ({ value: stat(e.path) !== null }))
   on('fs.stat', (_: unknown, e: { path: string; resolve: boolean }) => {
     const s = stat(e.path)
@@ -951,6 +962,7 @@ function world(on: any, w: World = {}) {
     return { value: e.resolve ? { ...s, realPath: e.path } : s }
   })
   on('fs.list', (_: unknown, e: { path: string }) => {
+    listed.push(e.path)
     if (w.list === 'throw') throw new Error(`EACCES ${e.path}`)
     if (w.list && e.path in w.list) return { value: w.list[e.path] }
     const names = new Set<string>()
@@ -978,7 +990,7 @@ function world(on: any, w: World = {}) {
     if (w.beneath === 'throw') throw new Error('the tool blew up')
     return w.beneath ? w.beneath(e) : { result: { ok: true } }
   })
-  return { files, runs, calls }
+  return { files, runs, calls, listed, renames }
 }
 
 test('SDD cleanup checks Bash before redirect and checks direct CodeScout calls', async ($, on) => {
@@ -1018,6 +1030,37 @@ test('SDD cleanup checks Bash before redirect and checks direct CodeScout calls'
   const allowed: any = await $.tool.call({ tool: 'Bash', command })
   expect(allowed.result).toBeDefined()
   expect(redirected).toBe(1)
+})
+
+test('Claude Code refreshes only its current session slot without rescanning on each reply', async ($, on) => {
+  const dir = '/probe-state/codescout/servers'
+  const own = dir + '/own.json'
+  const old = '2000-01-01T00:00:00.000Z'
+  const slot = { ppid: 4242, session: 's-live', hook_at: old, hook_source: 'startup' }
+  const w = world(on, {
+    sid: 's-live',
+    claudePid: '4242',
+    env: { HOME, XDG_STATE_HOME: '/probe-state' },
+    files: {
+      [own]: JSON.stringify(slot),
+      [dir + '/other-pid.json']: JSON.stringify({ ...slot, ppid: 4243 }),
+      [dir + '/other-session.json']: JSON.stringify({ ...slot, session: 's-other' }),
+      [dir + '/unstamped.json']: JSON.stringify({ ...slot, hook_at: null }),
+    },
+  })
+
+  await $.tool.call({ tool: 'mcp__codescout__symbols', path: 'a.rs' } as any)
+  const updated = JSON.parse(w.files[own] ?? '{}')
+  expect(Date.parse(updated.hook_at)).toBeGreaterThan(Date.parse(old))
+  expect(updated).toEqual({ ...slot, hook_at: updated.hook_at })
+  expect(JSON.parse(w.files[dir + '/other-pid.json'] ?? '{}').hook_at).toBe(old)
+  expect(JSON.parse(w.files[dir + '/other-session.json'] ?? '{}').hook_at).toBe(old)
+  expect(JSON.parse(w.files[dir + '/unstamped.json'] ?? '{}').hook_at).toBeNull()
+
+  await $.tool.call({ tool: 'mcp__codescout__symbols', path: 'a.rs' } as any)
+  expect(w.listed.filter(path => path === dir)).toEqual([dir])
+  expect(w.renames.map(([, destination]) => destination)).toEqual([own])
+  expect(w.runs).toEqual([])
 })
 
 // A fixture's setup list as files of the world: a repository, a linked worktree, a file, a
