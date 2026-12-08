@@ -12,6 +12,7 @@ fields:
     - high
     - medium
     - low
+    required: true
   claimed_by:
     type: scalar
   unverified:
@@ -68,7 +69,7 @@ The bugs of this repository. One entry per bug. An entry ends as `fixed`, `mitig
 
 ## How to add
 
-Run `codescout box <key> add --title "..."` and leave the body empty: the entry takes the skeleton below. Then fill the sections in the entry file.
+Run `codescout box <key> add --title "..." --severity medium` (`severity` is required: high, medium or low) and leave the body empty: the entry takes the skeleton below. Then fill the sections in the entry file.
 
 ## How an entry ends
 
