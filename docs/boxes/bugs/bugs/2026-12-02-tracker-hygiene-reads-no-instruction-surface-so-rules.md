@@ -1,14 +1,16 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: tracker-hygiene reads no instruction surface, so rules duplicated across CLAUDE.md, AGENTS.md, system-prompt.md, guides and memories drift unseen
+closed: 2026-12-08
 created: 2026-12-02
 entry_kind: bug
 log:
 - '2026-12-02 open created codescout:175897b1-2a31-4822-a506-567394f7ea64'
 - '2026-12-08 edited:severity codescout:7e1e8036-5985-4b9b-8ddd-1812f9cf971c'
+- '2026-12-08 open -> fixed codescout:anonymous'
 severity: low
-status_since: 2026-12-02
+status_since: 2026-12-08
 ---
 
 **Summary:** The `codescout-companion:tracker-hygiene` sweep (detectors D1–D13) reads trackers, the index, the catalog, bug files, augmentations, session logs and memories. No detector reads the instruction surfaces that an agent receives each session, or compares them with each other: `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `.codescout/system-prompt.md`, the codescout `server_instructions` and project map, the `get_guide` guides, the box readmes and the memories. Rules duplicate across these surfaces, drift apart and go stale, and the sweep reports nothing. Every repository that runs the sweep is affected; the evidence below was measured in codescout.
@@ -35,8 +37,17 @@ status_since: 2026-12-02
 4. flags a byte-budget ratchet (a constant such as `CLAUDE_MD_BYTE_BUDGET`) that was not lowered after the file shrank, and a custom prompt larger than the persistent channel it is meant for;
 5. lists project rules that every project would need, as candidates for the generic surface of the tool (a guide, not the capped server instructions).
 
-**Tests added:** None; this is a filing.
+**Resolution:** D14 now runs in every sweep. It inventories repository instruction candidates, then verifies each actual channel with the harness or server. The reference covers duplicate rules, stale pointers, overflow, budget ratchets and candidates for a generic guide. Each proposal gets an individual approval; a dirty source waits for the editor. The primary skill stays below its 15,360-byte cap.
 
-**Resume:** Decide the scope of D14: whether the surface list comes from the harness itself (codescout status output, the harness load rules) or from a table, and how it treats a surface that another session is editing. Then write the SKILL.md row, its `references/` procedure, and a fixture test in `tracker-hygiene.test.sh`.
+**Tests added:** `codescout-companion/skills/tracker-hygiene/tracker-hygiene.test.sh` now tests D14's registration and measures a disposable repository with root and scoped files, ignored instruction files, a staged edit and UTF-8 byte/character counts. The fixture caught misclassification of a nested CodeScout prompt. The hygiene, skill-call legality and skill positional-token suites passed.
+
+## Fix provenance
+
+- **SHA:** 2a903db7318adb61c517b7861982b100ca21ece5 (main)
+- **patch-id:** 128cdfb31e96c4e92016238bc9831bd1748ce133
 
 **Related:** `2026-11-24-no-harness-identification-and-no-tooling-to-clean-up-route` (closed as a feature request; its item 2, "Project cleanup", is this class across harnesses). This entry is narrower: the hygiene sweep already runs on a schedule and is the place that can see the drift. Hand cleanup: `codescout:689a15829`.
+
+## Closed
+
+D14 is part of every tracker-hygiene sweep. Verified its read-only inventory on this checkout and in the fixture, and validated the updated skill and test contracts.
