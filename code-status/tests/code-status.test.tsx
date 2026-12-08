@@ -1,3 +1,4 @@
+import type { TurnStepInput } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 
 const STATUS = {
@@ -11,7 +12,20 @@ const BUDDY = '{"buddies":"yeti","cs":"cs: reconnaissance","skills":"skills: plu
 
 // Draws the status line over a session whose engine answers as set below, and returns what the mod
 // handed to the engine as the text of the line, and the commands it ran.
-async function draw($: any, on: any, opts: { buddy?: string; maxRows?: number; columns?: number; status?: string; working?: boolean; modelAfter?: string } = {}) {
+type DrawOptions = {
+  buddy?: string
+  maxRows?: number
+  columns?: number
+  status?: string
+  working?: boolean
+  modelAfter?: string
+  steps?: Array<Pick<TurnStepInput, 'model' | 'effort' | 'agentId'>>
+  effortCommand?: { args: string; reply: string }
+}
+
+// Draws the status line over a session whose engine answers as set below, and returns what the mod
+// handed to the engine as the text of the line, and the commands it ran.
+async function draw($: any, on: any, opts: DrawOptions = {}) {
   const store: Record<string, any> = {}
   const ran: string[][] = []
   on('state.get', (_: any, e: any) => ({ value: store[JSON.stringify(e)] ?? { value: null, version: 0 } }))
@@ -45,6 +59,14 @@ async function draw($: any, on: any, opts: { buddy?: string; maxRows?: number; c
   on('clock.now', () => ({ value: Date.now() }))
   on('ui.status', () => ({ value: undefined }))
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
+  on('turn.step', async function* (_: any, e: any) {
+    return { turnId: e.turnId, index: e.index, answer: '', toolUses: [], stopReason: null, usage: null }
+  })
+  let effortCalls = 0
+  on('command.run', { command: 'effort' }, () => {
+    effortCalls += 1
+    return { text: opts.effortCommand?.reply }
+  })
   let seen = ''
   on('ui.render', ($: any, e: any) => {
     seen = e.props.text
@@ -53,6 +75,16 @@ async function draw($: any, on: any, opts: { buddy?: string; maxRows?: number; c
   })
 
   await $.session.start({ cwd: '/work/repo', surface: 'terminal', isInteractive: true })
+  for (const [index, step] of (opts.steps ?? []).entries()) {
+    const stream = $.turn.step({ turnId: 'turn-test', index, messageCount: 1, ...step })
+    for await (const _ of stream) {}
+    await stream.result
+  }
+  if (opts.effortCommand) {
+    const result = await $.command.run({ command: 'effort', args: opts.effortCommand.args })
+    expect(result.text).toBe(opts.effortCommand.reply)
+    expect(effortCalls).toBe(1)
+  }
   model = opts.modelAfter ?? model // what /model does between turns
   const ui = await $.ui.mount({
     ...STATUS,
@@ -64,6 +96,53 @@ async function draw($: any, on: any, opts: { buddy?: string; maxRows?: number; c
 }
 
 const plain = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, '')
+
+test('effort changes are shown before another model request', async ($, on) => {
+  const { seen } = await draw($, on, {
+    effortCommand: {
+      args: 'high',
+      reply: "Effort 'high' exceeds the cap for claude-sonnet-5-5 set by your settings or organization; set to 'medium' instead (this session only): Balanced approach",
+    },
+  })
+  expect(plain(seen)).toContain('Sonnet 5.5 (medium)')
+})
+
+test('automatic effort clears the recorded level before another request', async ($, on) => {
+  const { seen } = await draw($, on, {
+    steps: [{ model: 'claude-sonnet-5-5', effort: 'high' }],
+    effortCommand: { args: 'auto', reply: 'Effort level set to auto (this session only)' },
+  })
+  expect(plain(seen)).toContain('Sonnet 5.5')
+  expect(plain(seen)).not.toContain('Sonnet 5.5 (')
+})
+
+test('a subagent effort cannot replace the main effort', async ($, on) => {
+  const { seen } = await draw($, on, {
+    steps: [
+      { model: 'claude-sonnet-5-5', effort: 'high' },
+      { model: 'claude-sonnet-5-5', agentId: 'other', effort: 'low' },
+    ],
+  })
+  expect(plain(seen)).toContain('Sonnet 5.5 (high)')
+})
+
+test('a model switch does not reuse the previous model effort', async ($, on) => {
+  const { seen } = await draw($, on, {
+    steps: [{ model: 'claude-sonnet-5-5', effort: 'high' }],
+    modelAfter: 'claude-opus-5-5',
+  })
+  expect(plain(seen)).toContain('Opus 5.5')
+  expect(plain(seen)).not.toContain('Opus 5.5 (')
+})
+
+test('different model ids with the same label do not share an effort reading', async ($, on) => {
+  const { seen } = await draw($, on, {
+    steps: [{ model: 'claude-sonnet-4-5-20250929', effort: 'high' }],
+    modelAfter: 'claude-sonnet-4-5-20251001',
+  })
+  expect(plain(seen)).toContain('Sonnet 4.5')
+  expect(plain(seen)).not.toContain('Sonnet 4.5 (')
+})
 
 test('row one: model, five-cell gauges, the profile, the cost last, no branch', async ($, on) => {
   const { seen, ran } = await draw($, on)

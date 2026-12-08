@@ -13,7 +13,7 @@ The mod draws one row of figures, then one row for each thing the `buddy` plugin
 
 | Part | Source |
 |---|---|
-| Model badge, first on the row | `$.session.model()`, as a name: `claude-sonnet-5-5` is `Sonnet 5.5`, `claude-3-5-sonnet-20241022` is `Sonnet 3.5`, a `[1m]` suffix is `(1M)`. A name it does not know is shown as it came. Never dropped on a narrow row. |
+| Model badge, first on the row | `$.session.model()`, as a name: `claude-sonnet-5-5` is `Sonnet 5.5`, `claude-3-5-sonnet-20241022` is `Sonnet 3.5`, a `[1m]` suffix is `(1M)`. A name it does not know is shown as it came. A confirmed effort level appears in parentheses. Never dropped on a narrow row. |
 | Branch (`detached` on a detached HEAD), `✱` changed paths, `↑` ahead, `↓` behind, at the end of the `cs:` row beside the recon badge (a row of its own when buddy has nothing else) | `git status -b --porcelain` in the session folder |
 | `ctx` (with the tokens used and the window, `68k/200k`), `5h` (with its reset), `7d`, five cells each | `$.session.usage()`: the figures of the engine's status line. A figure the engine does not have is left out. |
 | `⏱ 2h14`, the time the session has run | `startedAt` of `$.session.usage()` |
@@ -50,5 +50,6 @@ Check the mod with `claude plugin validate code-status` and `claude plugin test 
 
 ## Known limits
 
+- The effort badge starts empty. It shows a concrete level when the main model starts a request or `/effort` reports a concrete level. A confirmed automatic selection clears the badge. A model change hides the previous model’s reading.
 - Gauge colors are fixed 256-color codes, not theme colors: the engine lets only `StatusLine`'s `text` hold escape sequences. Light mode is not checked.
 - It replaces the text of the engine's status line, so it does nothing where managed settings name a `statusLine` command (`isManaged`).

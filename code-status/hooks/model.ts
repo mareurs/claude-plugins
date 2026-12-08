@@ -24,3 +24,17 @@ export function prettyModel(raw: string): string {
   if (WORD.test(base)) return `${cap(base)}${tail}`
   return id
 }
+
+// Claude Code's effort command reports the chosen level, including any cap or
+// environment override. Unknown replies leave the last confirmed value alone.
+export function effortInReply(text?: string): string | null | undefined {
+  const reply = text?.trim()
+  if (!reply || /\b(?:next turn|after this turn)\b/i.test(reply)) return undefined
+
+  const explicit = /^(?:Current effort level:|Set effort level to|Effort level:|Effort level set to)\s+([a-z]+)\b/.exec(reply)
+  const capped = /^Effort '[^']+' exceeds the cap[^\n]+; set to '([a-z]+)' instead\b/.exec(reply)
+  const env = /^CLAUDE_CODE_EFFORT_LEVEL=([a-z]+) overrides this session\b/.exec(reply)
+  const level = explicit?.[1] ?? capped?.[1] ?? env?.[1]
+  if (level === 'auto' || level === 'unset') return null
+  return level && /^(?:low|medium|high|xhigh|max)$/.test(level) ? level : undefined
+}

@@ -3,10 +3,10 @@ import type { Register } from 'claude-code'
 
 import type { Buddy, Limit, Snap } from '../types'
 import { fmtDuration, fmtTokens } from './format'
-import { prettyModel } from './model'
+import { effortInReply, prettyModel } from './model'
 
 const snapAtom = atom({ plugin: 'code-status', key: 'snap' } as const, null)
-// The effort the last request carried: only `turn.step` knows it, so it lives apart from the snap.
+// The main model's most recent request or the level that its effort command confirmed.
 const effortAtom = atom({ plugin: 'code-status', key: 'effort' } as const, null)
 
 const LABEL: Record<string, string> = { five_hour: '5h', seven_day: '7d', spend_limit: 'spend' }
@@ -233,6 +233,14 @@ function compose(s: Snap, now: number, cols: number, maxRows: number, isWorking 
   return rows.join('\n')
 }
 
+async function rememberEffort($: any, model: string, level: string | null) {
+  const previous = await read($, effortAtom)
+  const reading = model && level !== null ? { model, level } : null
+  if (previous?.model !== reading?.model || previous?.level !== reading?.level) {
+    await update($, effortAtom, () => reading)
+  }
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     try {
@@ -241,14 +249,23 @@ export const register: Register = on => {
     return next(e)
   }).catch(($, e, next) => next(e))
 
-  // The effort rides on every request; written only when it changes, so a step does not redraw.
   on('turn.step', async function* ($, e, next) {
-    try {
-      const level = e.effort === undefined ? null : String(e.effort)
-      if ((await read($, effortAtom)) !== level) await update($, effortAtom, () => level)
-    } catch {}
+    if (e.agentId === undefined) {
+      try {
+        await rememberEffort($, e.model, e.effort === undefined ? null : String(e.effort))
+      } catch {}
+    }
     return yield* next(e)
   })
+
+  on('command.run', { command: 'effort' }, async ($, e, next) => {
+    const result = await next(e)
+    try {
+      const level = effortInReply(result.text)
+      if (level !== undefined) await rememberEffort($, await $.session.model(), level)
+    } catch {}
+    return result
+  }).catch(($, e, next) => next(e))
 
   on('turn.complete', async ($, e, next) => {
     try {
@@ -263,10 +280,13 @@ export const register: Register = on => {
       if (!snap || e.props.isManaged || e.props.maxRows < 1) return next(e)
       // The model is read live: /model changes it between turns, when no refresh runs.
       let model = snap.model
+      let modelId: string | undefined
       try {
-        model = prettyModel(String(await $.session.model())) || model
+        modelId = await $.session.model()
+        model = prettyModel(modelId) || model
       } catch {}
-      const effort = (await read($, effortAtom)) ?? undefined
+      const reading = await read($, effortAtom)
+      const effort = reading?.model === modelId ? reading?.level : undefined
       const text = compose({ ...snap, model, effort }, await $.clock.now(), e.props.columns, e.props.maxRows, e.props.isWorking)
       return next({ ...e, props: { ...e.props, text } })
     } catch {

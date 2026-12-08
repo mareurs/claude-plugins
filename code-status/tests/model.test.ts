@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { prettyModel } from '../hooks/model'
+import { effortInReply, prettyModel } from '../hooks/model'
 
 test('a model id reads as the family and the version', () => {
   expect(prettyModel('claude-sonnet-5-5')).toBe('Sonnet 5.5')
@@ -31,4 +31,17 @@ test('an alias is capitalized, any other name goes back as it came', () => {
   expect(prettyModel(' opus ')).toBe('Opus')
   expect(prettyModel('us.anthropic.claude-sonnet-5-5-v1:0')).toBe('us.anthropic.claude-sonnet-5-5-v1:0')
   expect(prettyModel('gpt-5')).toBe('gpt-5')
+})
+
+test('an effort reply reports the confirmed level', () => {
+  expect(effortInReply('Current effort level: low (Quick implementation)')).toBe('low')
+  expect(effortInReply('Set effort level to max (this session only): Maximum capability')).toBe('max')
+  expect(effortInReply('CLAUDE_CODE_EFFORT_LEVEL=high overrides this session — clear it and low takes over')).toBe('high')
+  expect(effortInReply('Effort level: auto')).toBeNull()
+})
+
+test('unknown or deferred effort replies preserve the previous level', () => {
+  expect(effortInReply('Unknown option: invalid. Options: low, medium, high')).toBeUndefined()
+  expect(effortInReply('Set effort level to low starting next turn')).toBeUndefined()
+  expect(effortInReply()).toBeUndefined()
 })
