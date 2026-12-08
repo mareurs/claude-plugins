@@ -291,9 +291,17 @@ def run_catalog_examples(cs, skills, ok, bad, info, covered):
                     if not got.ok or real["content"] not in got.text:
                         bad(f"{label}: written memory reads back", got.text[:300])
                         continue
-                if tool == "workspace" and reply.payload.get("read_only") is not real["read_only"]:
-                    bad(f"{label}: requested activation mode is respected", reply.text[:300])
-                    continue
+                if tool == "workspace":
+                    expected_root = cs.repo.resolve().as_posix()
+                    root = reply.payload.get("project_root")
+                    # The compact reply puts the checkout path on the activation line.
+                    active = root == expected_root if root is not None else any(
+                        line.startswith("activated ") and line.split(" · ", 1)[0].endswith(f" at {expected_root}")
+                        for line in reply.text.splitlines()
+                    )
+                    if not active:
+                        bad(f"{label}: activation names the target checkout", reply.text[:300])
+                        continue
                 ok(f"{label}: signature and runtime accepted")
         if not checked:
             bad("skill contract population is nonempty", "no action-bearing examples found")
