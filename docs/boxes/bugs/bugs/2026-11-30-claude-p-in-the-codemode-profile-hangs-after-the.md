@@ -32,3 +32,5 @@ status_since: 2026-11-30
 **Contrast 2:** the same day, the same flags (`--strict-mcp-config --mcp-config <file> --allowedTools <tool>`, `< /dev/null`, stream-json, cwd the repository) with `CLAUDE_CONFIG_DIR=~/.claude` finished in 8 s, as did a plain prompt there. So the flags alone do not hang; the codemode profile (its plugins, mods or the Code Mode variable) is the suspect.
 
 **Next step:** in ~/.claude-codemode, rerun the plain prompt from the repository cwd; then add one flag at a time.
+
+**2026-12-08 rerun (repository cwd, run from a codescout run_command in a .claude-kat session):** `CLAUDE_CONFIG_DIR=$HOME/.claude-codemode timeout 120 claude -p "Reply with the word ok." --model haiku < /dev/null` with no MCP flag was killed by timeout (exit 124) and printed `Error: No messages returned from query`. So the plain prompt hangs now, which narrows the 2026-11-29/30 contrast: the MCP flags are not the cause. The run also printed "Code Mode (experimental) isn't available: it isn't offered yet through a gateway or proxy"; the calling environment may carry a proxy variable (not checked). Still open: rerun from a clean shell outside this session.
