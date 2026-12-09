@@ -217,6 +217,20 @@ The statusline reads it to derive the companion's current mood by calling
 `derive_mood(signals, now, local_hour)` — the `derived_mood` field is written
 by `/buddy:check` but the renderer always re-derives live.
 
+### Plan detection
+
+Buddy recognizes `docs/superpowers/plans/*.md` and `docs/superpowers/specs/*.md`
+when a supported tool touches a file. To replace these patterns, write a single
+line of colon-separated globs to `buddy-plan-globs` in the active profile. For
+example, `planning/*.md:specs/*.md` selects those two directories. An absent,
+empty, unreadable, or malformed file uses the defaults.
+
+Claude Code reads the file from `$CLAUDE_CONFIG_DIR` (default `~/.claude`). The
+installed Codex plugin uses `$CODEX_HOME` (default `~/.codex`). OpenCode uses
+`$OPENCODE_CONFIG_DIR`, then `$XDG_CONFIG_HOME/opencode`, then `~/.config/opencode`.
+If you previously set `BUDDY_PLAN_GLOBS` in the environment or in `judge.env`,
+move the glob list to this file.
+
 ───────────────────────────────────────────────────────────────────
 
 ## Troubleshooting

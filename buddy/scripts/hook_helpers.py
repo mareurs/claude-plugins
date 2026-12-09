@@ -159,22 +159,23 @@ def auto_migrate_if_needed(home: Path | None = None, dest: Path | None = None) -
 
 
 def _matches_plan_glob(rel_path: str) -> bool:
-    """Match `rel_path` against BUDDY_PLAN_GLOBS (colon-separated)."""
-    raw = os.environ.get("BUDDY_PLAN_GLOBS", DEFAULT_PLAN_GLOBS)
-    for glob in raw.split(":"):
-        glob = glob.strip()
-        if not glob:
-            continue
-        if fnmatch.fnmatchcase(rel_path, glob):
-            return True
-    return False
+    """Match a relative path against the profile's plan globs."""
+    try:
+        marker = buddy_paths.hook_profile_dir() / "buddy-plan-globs"
+        raw = marker.read_text(encoding="utf-8").strip()
+    except (OSError, RuntimeError, ValueError):
+        raw = ""
+    if len(raw.splitlines()) != 1:
+        raw = ""
+    globs = [glob for part in raw.split(":") if (glob := part.strip())]
+    return any(fnmatch.fnmatchcase(rel_path, glob) for glob in (globs or DEFAULT_PLAN_GLOBS.split(":")))
 
 
 def detect_plan_touch(event: dict, project_root: Path) -> str | None:
     """Return a project-relative plan path if this tool event touched one.
 
     Returns None for any unknown tool, missing path, path outside project,
-    or path that does not match BUDDY_PLAN_GLOBS.
+    or path that does not match the profile's plan globs.
     """
     try:
         tool = event.get("tool_name", "")

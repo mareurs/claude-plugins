@@ -1,4 +1,4 @@
-"""Resolved filesystem locations for buddy's profile-agnostic global state.
+"""Resolved profile, project, and global state paths for Buddy.
 
 All global buddy state (specialists, memories, summons log, identity) lives
 under a single home shared by every CC instance — default ~/.buddy, overridable
@@ -9,6 +9,22 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+
+
+def hook_profile_dir() -> Path:
+    """Resolve the config directory for a Buddy hook."""
+    explicit = os.environ.get("BUDDY_HOOK_PROFILE_DIR")
+    if explicit:
+        return Path(explicit)
+
+    # Codex loads the plugin from its own cache, including in nested-host sessions.
+    codex_home = os.environ.get("CODEX_HOME")
+    codex_profile = Path(codex_home) if codex_home else Path.home() / ".codex"
+    if Path(__file__).absolute().is_relative_to((codex_profile / "plugins/cache").absolute()):
+        return codex_profile
+
+    claude_home = os.environ.get("CLAUDE_CONFIG_DIR")
+    return Path(claude_home) if claude_home else Path.home() / ".claude"
 
 
 def global_root() -> Path:

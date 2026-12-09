@@ -1,13 +1,19 @@
-import os
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 
+from scripts import buddy_paths
 from scripts.hook_helpers import detect_plan_touch, _matches_plan_glob
 
 
 PROJECT_ROOT = Path("/home/user/myproject")
+
+
+@pytest.fixture(autouse=True)
+def claude_profile(tmp_path, monkeypatch):
+    monkeypatch.delenv("BUDDY_HOOK_PROFILE_DIR", raising=False)
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path))
+    return tmp_path
 
 
 def make_event(tool_name, **tool_input):
@@ -114,21 +120,45 @@ def test_empty_path_returns_none():
     assert detect_plan_touch(event, PROJECT_ROOT) is None
 
 
-def test_env_override_single_glob():
-    with patch.dict(os.environ, {"BUDDY_PLAN_GLOBS": "custom/*.md"}):
-        event = make_event("Edit", file_path="/home/user/myproject/custom/foo.md")
-        assert detect_plan_touch(event, PROJECT_ROOT) == "custom/foo.md"
+def test_profile_override_single_glob(claude_profile, monkeypatch):
+    (claude_profile / "buddy-plan-globs").write_text(" custom/*.md \n")
+    monkeypatch.setenv("BUDDY_PLAN_GLOBS", "old/*.md")
+    custom = make_event("Edit", file_path="custom/foo.md")
+    legacy = make_event("Edit", file_path="old/foo.md")
+    default = make_event("Edit", file_path="docs/superpowers/plans/foo.md")
+    assert detect_plan_touch(custom, PROJECT_ROOT) == "custom/foo.md"
+    assert detect_plan_touch(legacy, PROJECT_ROOT) is None
+    assert detect_plan_touch(default, PROJECT_ROOT) is None
 
 
-def test_env_override_multi_glob():
-    with patch.dict(os.environ, {"BUDDY_PLAN_GLOBS": "a/*.md:b/*.md"}):
-        event = make_event("Edit", file_path="/home/user/myproject/b/foo.md")
-        assert detect_plan_touch(event, PROJECT_ROOT) == "b/foo.md"
+def test_profile_override_multi_glob(claude_profile):
+    (claude_profile / "buddy-plan-globs").write_text("a/*.md : b/*.md\n")
+    assert _matches_plan_glob("a/foo.md")
+    assert _matches_plan_glob("b/foo.md")
 
 
 def test_relative_native_path_passes_through():
     event = make_event("Edit", file_path="docs/superpowers/plans/foo.md")
     assert detect_plan_touch(event, PROJECT_ROOT) == "docs/superpowers/plans/foo.md"
+
+
+@pytest.mark.parametrize("content", [b"", b" : :\n", b"a/*.md\nb/*.md\n", b"\xff"])
+def test_invalid_profile_glob_uses_defaults(claude_profile, content):
+    (claude_profile / "buddy-plan-globs").write_bytes(content)
+    assert _matches_plan_glob("docs/superpowers/plans/foo.md")
+    assert not _matches_plan_glob("a/foo.md")
+
+
+def test_codex_install_uses_its_profile_instead_of_claude(claude_profile, monkeypatch):
+    (claude_profile / "buddy-plan-globs").write_text("claude/*.md")
+    codex = claude_profile / "codex"
+    codex.mkdir()
+    (codex / "buddy-plan-globs").write_text("codex/*.md")
+    monkeypatch.setenv("CODEX_HOME", str(codex))
+    module = codex / "plugins/cache/sdd-misc-plugins/buddy/1.0/scripts/buddy_paths.py"
+    monkeypatch.setattr(buddy_paths, "__file__", str(module))
+    assert _matches_plan_glob("codex/foo.md")
+    assert not _matches_plan_glob("claude/foo.md")
 
 
 def test_matches_plan_glob_default():

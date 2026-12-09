@@ -36,6 +36,7 @@
 // child's own id as agent_id: what Claude Code sends for a subagent's tool call, whose
 // session_id is its parent's.
 import { existsSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import { runProcess, resolveRuntime, resolveDir, ccInput, lastUserMessage, echoHint, codescoutBareTool, sessionFamily } from '../lib/host.mjs';
@@ -241,9 +242,12 @@ export function preToolActive(j) {
 // --- running the launcher ---------------------------------------------------------------
 export function runBuddyHook(event, payload, { runtime = resolveRuntime(), launcher = LAUNCHER } = {}) {
   if (!existsSync(launcher)) return Promise.resolve(null);
+  const xdg = process.env.XDG_CONFIG_HOME || join(homedir(), '.config');
+  const profile = resolve(process.env.OPENCODE_CONFIG_DIR || join(xdg, 'opencode'));
   return runProcess(runtime, [launcher, event], {
     input: JSON.stringify(payload),
     cwd: payload.cwd,
+    env: { ...process.env, BUDDY_HOOK_PROFILE_DIR: profile },
     timeoutMs: TIMEOUTS[event] ?? 5000,
     label: LABEL,
   });

@@ -478,17 +478,23 @@ if (!havePython) {
   execFileSync('git', ['init', '-q', proj]);
   writeFileSync(join(proj, 'app.py'), 'def main():\n    return 1\n');
   const home = join(root, 'home');
-  mkdirSync(home);
+  const profile = join(home, 'opencode');
+  mkdirSync(profile, { recursive: true });
+  mkdirSync(join(home, '.claude'));
+  writeFileSync(join(profile, 'buddy-plan-globs'), 'canary/*.md\n');
+  writeFileSync(join(home, '.claude', 'buddy-plan-globs'), 'claude/*.md\n');
   const savedEnv = {
     HOME: process.env.HOME,
     BUDDY_HOME: process.env.BUDDY_HOME,
     CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR,
+    OPENCODE_CONFIG_DIR: process.env.OPENCODE_CONFIG_DIR,
     BUDDY_JUDGE_ENABLED: process.env.BUDDY_JUDGE_ENABLED,
     BUDDY_CS_JUDGE_ENABLED: process.env.BUDDY_CS_JUDGE_ENABLED,
   };
   process.env.HOME = home;
   process.env.BUDDY_HOME = join(home, '.buddy');
   delete process.env.CLAUDE_CONFIG_DIR;
+  process.env.OPENCODE_CONFIG_DIR = profile;
   // The events that do not load judge.env (user-prompt-submit) read the judge switches from
   // the environment, so a developer's exported BUDDY_*_ENABLED=true must not reach them.
   process.env.BUDDY_JUDGE_ENABLED = 'false';
@@ -500,8 +506,8 @@ if (!havePython) {
   // made a codescout call in this suite start a real, detached LLM judge. This root holds
   // copies of the two launcher files and the suite's own judge.env, which turns both judges
   // off. Every other entry is a link to buddy/ (a junction on Windows), so the Python code
-  // under test is buddy's own. BUDDY_PLAN_GLOBS is a canary: the last case below proves the
-  // dispatcher read THIS file.
+  // under test is buddy's own. A test turns off heuristics in this file and verifies that
+  // the real dispatcher loaded the change.
   const pluginRoot = join(root, 'buddy');
   mkdirSync(join(pluginRoot, 'hooks'), { recursive: true });
   for (const e of readdirSync(BUDDY_ROOT)) {
@@ -511,10 +517,10 @@ if (!havePython) {
     else copyFileSync(src, join(pluginRoot, e));
   }
   for (const f of ['run.mjs', 'hook_dispatch.py']) copyFileSync(join(BUDDY_ROOT, 'hooks', f), join(pluginRoot, 'hooks', f));
-  writeFileSync(
-    join(pluginRoot, 'hooks', 'judge.env'),
-    'BUDDY_JUDGE_ENABLED=false\nBUDDY_CS_JUDGE_ENABLED=false\nBUDDY_JUDGE_BLOCK=false\nBUDDY_PLAN_GLOBS=canary/*.md\n',
-  );
+  const judgePath = join(pluginRoot, 'hooks', 'judge.env');
+  const judgeConfig = 'BUDDY_JUDGE_ENABLED=false\nBUDDY_CS_JUDGE_ENABLED=false\n'
+    + 'BUDDY_JUDGE_BLOCK=false\nBUDDY_PLAN_GLOBS=legacy/*.md\n';
+  writeFileSync(judgePath, judgeConfig);
   const launcher = join(pluginRoot, 'hooks', 'run.mjs');
   const run = (event, payload) => runBuddyHook(event, payload, { launcher });
   try {
@@ -565,18 +571,42 @@ if (!havePython) {
       assert.deepEqual(st.active_specialists, ['testing-snow-leopard']);
     });
 
-    await ok("real launcher: reads the suite's own judge.env, never buddy/hooks/judge.env (canary)", async () => {
-      // BUDDY_PLAN_GLOBS=canary/*.md exists only in the suite's judge.env. Read from any other
-      // file (or none), the default globs do not match, and the read is not a plan touch.
-      await b.onToolAfter({
+    await ok('real launcher: plan matching uses the OpenCode profile marker', async () => {
+      const touch = (filePath) => b.onToolAfter({
         sessionID: sid,
         tool: 'read',
-        input: { filePath: 'canary/plan.md' },
+        input: { filePath },
         result: { content: [{ type: 'text', text: '# plan' }] },
       });
-      const plan = JSON.parse(readFileSync(join(proj, '.buddy', sid, 'active_plan.json'), 'utf8'));
+      const activePlan = join(proj, '.buddy', sid, 'active_plan.json');
+      await touch('claude/plan.md');
+      assert.equal(existsSync(activePlan), false, 'the Claude Code marker must not apply');
+      await touch('legacy/plan.md');
+      assert.equal(existsSync(activePlan), false, 'the superseded judge.env key must not apply');
+      await touch('canary/plan.md');
+      const plan = JSON.parse(readFileSync(activePlan, 'utf8'));
       assert.equal(plan.path, 'canary/plan.md');
       assert.equal(plan.source, 'auto');
+    });
+
+    await ok("real launcher: honors the suite's own judge.env for heuristics", async () => {
+      const statePath = join(proj, '.buddy', sid, 'state.json');
+      const count = () => JSON.parse(readFileSync(statePath, 'utf8')).signals.tool_call_count;
+      const before = count();
+      const ev = {
+        sessionID: sid,
+        tool: 'shell',
+        input: { command: 'cat app.py' },
+        result: { content: [{ type: 'text', text: 'def main():' }] },
+      };
+      writeFileSync(judgePath, judgeConfig + 'BUDDY_CS_HEURISTICS_ENABLED=false\n');
+      try {
+        await b.onToolAfter(ev);
+        assert.equal(count(), before + 1, 'the hook ran');
+        assert.equal(ev.result.content.length, 1, 'the test fixture disabled the advisory');
+      } finally {
+        writeFileSync(judgePath, judgeConfig);
+      }
     });
   } finally {
     for (const [k, v] of Object.entries(savedEnv)) {
