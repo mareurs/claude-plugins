@@ -2,6 +2,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from scripts.hook_helpers import (
     handle_session_start,
     handle_post_tool_use,
@@ -704,6 +706,14 @@ def test_pending_migration_sources_empty_when_none(tmp_path):
     assert _pending_migration_sources(tmp_path) == []
 
 
+@pytest.fixture
+def migration_profile(tmp_path, monkeypatch):
+    profile = tmp_path / "active-profile"
+    profile.mkdir()
+    monkeypatch.setenv("BUDDY_HOOK_PROFILE_DIR", str(profile))
+    monkeypatch.delenv("BUDDY_NO_AUTO_MIGRATE", raising=False)
+
+
 def _legacy_profile(home, name):
     """Create <home>/<name>/buddy with one skill, one memory, a summons log."""
     b = home / name / "buddy"
@@ -715,9 +725,8 @@ def _legacy_profile(home, name):
     return b
 
 
-def test_auto_migrate_happy_path(tmp_path, monkeypatch):
+def test_auto_migrate_happy_path(tmp_path, migration_profile):
     from scripts.hook_helpers import auto_migrate_if_needed
-    monkeypatch.delenv("BUDDY_NO_AUTO_MIGRATE", raising=False)
     src = _legacy_profile(tmp_path, ".claude-sdd")
     dest = tmp_path / ".buddy"
     line = auto_migrate_if_needed(home=tmp_path, dest=dest)
@@ -732,7 +741,7 @@ def test_auto_migrate_happy_path(tmp_path, monkeypatch):
     assert auto_migrate_if_needed(home=tmp_path, dest=dest) is None
 
 
-def test_auto_migrate_respects_kill_switch(tmp_path, monkeypatch):
+def test_auto_migrate_respects_kill_switch(tmp_path, monkeypatch, migration_profile):
     from scripts.hook_helpers import auto_migrate_if_needed
     monkeypatch.setenv("BUDDY_NO_AUTO_MIGRATE", "1")
     src = _legacy_profile(tmp_path, ".claude-sdd")
@@ -740,9 +749,23 @@ def test_auto_migrate_respects_kill_switch(tmp_path, monkeypatch):
     assert src.exists()  # untouched
 
 
-def test_auto_migrate_preserves_unknown_files(tmp_path, monkeypatch):
+def test_auto_migrate_skips_when_profile_cannot_be_checked(tmp_path, monkeypatch):
     from scripts.hook_helpers import auto_migrate_if_needed
+
     monkeypatch.delenv("BUDDY_NO_AUTO_MIGRATE", raising=False)
+    profile = tmp_path / "profile"
+    profile.touch()
+    monkeypatch.setenv("BUDDY_HOOK_PROFILE_DIR", str(profile))
+    src = _legacy_profile(tmp_path, ".claude-sdd")
+    dest = tmp_path / ".buddy"
+
+    assert auto_migrate_if_needed(home=tmp_path, dest=dest) is None
+    assert (src / "skills" / "codescout-pika" / "SKILL.md").read_text() == "pika\n"
+    assert not dest.exists()
+
+
+def test_auto_migrate_preserves_unknown_files(tmp_path, migration_profile):
+    from scripts.hook_helpers import auto_migrate_if_needed
     src = _legacy_profile(tmp_path, ".claude-sdd")
     (src / "notes.txt").write_text("keep me\n")
     auto_migrate_if_needed(home=tmp_path, dest=tmp_path / ".buddy")
@@ -751,9 +774,8 @@ def test_auto_migrate_preserves_unknown_files(tmp_path, monkeypatch):
     assert src.exists()  # buddy dir kept (not empty)
 
 
-def test_auto_migrate_failure_leaves_sources(tmp_path, monkeypatch):
+def test_auto_migrate_failure_leaves_sources(tmp_path, monkeypatch, migration_profile):
     from scripts import hook_helpers
-    monkeypatch.delenv("BUDDY_NO_AUTO_MIGRATE", raising=False)
     src = _legacy_profile(tmp_path, ".claude-sdd")
 
     def boom(**kwargs):
@@ -764,10 +786,9 @@ def test_auto_migrate_failure_leaves_sources(tmp_path, monkeypatch):
     assert isinstance(line, str) and "failed" in line
 
 
-def test_auto_migrate_skips_when_locked(tmp_path, monkeypatch):
+def test_auto_migrate_skips_when_locked(tmp_path, migration_profile):
     import fcntl
     from scripts.hook_helpers import auto_migrate_if_needed
-    monkeypatch.delenv("BUDDY_NO_AUTO_MIGRATE", raising=False)
     _legacy_profile(tmp_path, ".claude-sdd")
     dest = tmp_path / ".buddy"
     dest.mkdir(parents=True)

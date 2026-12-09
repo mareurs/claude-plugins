@@ -306,6 +306,16 @@ Each summoned specialist has its own POV memory. Memories accumulate hard-won ju
 
 **Multiple Claude Code profiles:** Buddy uses a shared home (`BUDDY_HOME`, default `~/.buddy`) for global state.
 
+### Migration from older Buddy profiles
+
+On session start, Buddy can move legacy per-profile skills, memory, summons
+history, and identity files into its shared home. To stop a profile's
+SessionStart hook from starting this migration, create an empty
+`buddy-auto-migrate-off` file in that profile's config directory.
+
+The older `BUDDY_NO_AUTO_MIGRATE` environment variable remains an emergency veto.
+A session with that variable set skips automatic migration during upgrades.
+
 ### Consolidation auto-trigger (opt-in)
 
 Add to `.claude/buddy.json`:

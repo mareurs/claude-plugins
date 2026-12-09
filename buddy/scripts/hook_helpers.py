@@ -118,12 +118,23 @@ def auto_migrate_if_needed(home: Path | None = None, dest: Path | None = None) -
     """Detect leftover per-profile global buddy state and migrate it into the
     unified home, then delete the migrated source artifacts. Returns a one-line
     summary (or warning) for the hook to print, or None when there's nothing to
-    do / another instance is handling it / the kill-switch is set.
+    do, another instance is handling it, or automatic migration is disabled.
 
     Never raises — a SessionStart hook must not break on migration failure.
     """
+    # Keep the emergency veto for existing launches that rely on it.
     if os.environ.get("BUDDY_NO_AUTO_MIGRATE"):
         return None
+    try:
+        (buddy_paths.hook_profile_dir() / "buddy-auto-migrate-off").lstat()
+    except FileNotFoundError:
+        pass
+    except (OSError, RuntimeError, ValueError):
+        # Skip cleanup if we cannot establish whether the opt-out is set.
+        return None
+    else:
+        return None
+
     home = home or Path.home()
     dest = dest or buddy_paths.global_root()
     sources = _pending_migration_sources(home)
