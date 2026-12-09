@@ -148,6 +148,8 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
     processed_files: dict[Path, dict[Path, tuple[int, ...]]] = {}
     summons_lines: set[str] = set()
     dest_origin: dict[Path, str] = {}  # rel → profile that last wrote to dest
+    # In a dry run, remember which source supplies each planned destination file.
+    preview: dict[Path, Path] | None = None if apply else {}
 
     for src in sources:
         profile = src.parent.name
@@ -180,29 +182,24 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
                 files[srcf] = stamp
             rel = srcf.relative_to(src)
             destf = dest / rel
-            if not destf.exists():
-                _copy(srcf, destf, apply)
+            current = destf if preview is None else preview.get(destf, destf)
+            if not current.exists():
+                _copy(srcf, destf, preview)
                 dest_origin[rel] = profile
                 stats["copied"] += 1
-            elif filecmp.cmp(srcf, destf, shallow=False):
+            elif filecmp.cmp(srcf, current, shallow=False):
                 stats["skipped"] += 1
             else:
-                # Divergent: newest mtime wins; loser archived.
-                if srcf.stat().st_mtime > destf.stat().st_mtime:
-                    loser, winner = destf, srcf
-                else:
-                    loser, winner = srcf, destf
-                # Archive loser under its origin profile.
-                if winner is srcf:
-                    # destf is the loser — use whichever profile originally wrote it.
-                    backup_profile = dest_origin.get(rel, profile)
-                else:
-                    # srcf is the loser — it belongs to the current profile.
-                    backup_profile = profile
-                if _archive_conflict(loser, dest / ".migration-backup", backup_profile, rel, apply):
+                # Divergent: newest mtime wins; archive the loser under its origin.
+                source_wins = srcf.stat().st_mtime > current.stat().st_mtime
+                loser = current if source_wins else srcf
+                backup_profile = dest_origin.get(rel, profile) if source_wins else profile
+                if _archive_conflict(
+                    loser, dest / ".migration-backup", backup_profile, rel, preview
+                ):
                     stats["backups"] += 1
-                if winner is srcf:
-                    _copy(srcf, destf, apply)
+                if source_wins:
+                    _copy(srcf, destf, preview)
                     dest_origin[rel] = profile
                 stats["conflicts"] += 1
 
@@ -238,10 +235,13 @@ def _archive_digest(path: Path) -> str:
         return hashlib.file_digest(file, "sha256").hexdigest()
 
 
-def _create_archive(source: Path, target: Path, apply: bool) -> bool:
+def _create_archive(source: Path, target: Path, preview: dict[Path, Path] | None) -> bool:
     """Copy to an empty archive slot, returning false when it is occupied."""
-    if not apply:
-        return not (target.exists() or target.is_symlink())
+    if preview is not None:
+        if target in preview or target.exists() or target.is_symlink():
+            return False
+        preview[target] = source
+        return True
     target.parent.mkdir(parents=True, exist_ok=True)
     try:
         archived = target.open("xb")
@@ -259,31 +259,35 @@ def _create_archive(source: Path, target: Path, apply: bool) -> bool:
 
 
 def _archive_conflict(
-    source: Path, root: Path, profile: str, relative: Path, apply: bool
+    source: Path, root: Path, profile: str, relative: Path, preview: dict[Path, Path] | None
 ) -> bool:
     first = root / profile / relative
-    if _create_archive(source, first, apply):
+    if _create_archive(source, first, preview):
         return True
 
     digest = _archive_digest(source)
-    if first.is_file() and not first.is_symlink() and _archive_digest(first) == digest:
+    first_data = first if preview is None else preview.get(first, first)
+    if first_data.is_file() and not first.is_symlink() and _archive_digest(first_data) == digest:
         return False
 
     version = root / ".versions" / profile / digest / relative
-    if _create_archive(source, version, apply):
-        if apply and _archive_digest(version) != digest:
+    if _create_archive(source, version, preview):
+        if preview is None and _archive_digest(version) != digest:
             version.unlink()
             raise OSError(f"file changed while writing its migration backup: {source}")
         return True
-    if version.is_file() and not version.is_symlink() and _archive_digest(version) == digest:
+    version_data = version if preview is None else preview.get(version, version)
+    if version_data.is_file() and not version.is_symlink() and _archive_digest(version_data) == digest:
         return False
     raise FileExistsError(f"migration backup slot contains unexpected data: {version}")
 
 
-def _copy(src: Path, dst: Path, apply: bool) -> None:
-    if apply:
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(src, dst)
+def _copy(src: Path, dst: Path, preview: dict[Path, Path] | None) -> None:
+    if preview is not None:
+        preview[dst] = src
+        return
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(src, dst)
 
 
 def main(argv: list[str] | None = None) -> int:

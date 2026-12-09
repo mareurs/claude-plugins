@@ -176,6 +176,67 @@ def test_dry_run_writes_nothing(tmp_path):
     assert not dest.exists()
 
 
+def test_preview_matches_apply_across_legacy_profiles(tmp_path):
+    import os
+
+    relative = Path("skills/x/SKILL.md")
+    dest = tmp_path / ".buddy"
+    for profile, content, mtime in [
+        (".claude", "first version\n", 1000),
+        (".claude-kat", "newer version\n", 2000),
+        (".claude-sdd", "newer version\n", 3000),
+    ]:
+        skill = _profile(tmp_path, profile) / relative
+        skill.parent.mkdir(parents=True)
+        skill.write_text(content)
+        os.utime(skill, (mtime, mtime))
+
+    preview = migrate.run(home=tmp_path, dest=dest, apply=False)
+    assert not dest.exists()
+    applied = migrate.run(home=tmp_path, dest=dest, apply=True)
+
+    for stats in (applied, preview):
+        assert {k: stats[k] for k in ("copied", "skipped", "conflicts", "backups")} == {
+            "copied": 1, "skipped": 1, "conflicts": 1, "backups": 1,
+        }
+    assert (dest / relative).read_text() == "newer version\n"
+
+
+def test_preview_reuses_an_archive_after_planning_the_first_backup(tmp_path):
+    import hashlib
+    import os
+
+    relative = Path("identity.json")
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    existing = dest / relative
+    existing.write_text('{"label": "old"}\n')
+    os.utime(existing, (1000, 1000))
+    first = _profile(tmp_path, ".claude") / relative
+    first.write_text('{"label": "interim"}\n')
+    os.utime(first, (2000, 2000))
+    second = _profile(tmp_path, ".claude-sdd") / relative
+    second.write_text('{"label": "final"}\n')
+    os.utime(second, (3000, 3000))
+
+    digest = hashlib.sha256(first.read_bytes()).hexdigest()
+    archive = dest / ".migration-backup"
+    previous = archive / ".versions" / ".claude" / digest / relative
+    previous.parent.mkdir(parents=True)
+    previous.write_bytes(first.read_bytes())
+
+    preview = migrate.run(home=tmp_path, dest=dest, apply=False)
+    assert existing.read_text() == '{"label": "old"}\n'
+    assert sorted(archive.rglob("identity.json")) == [previous]
+    applied = migrate.run(home=tmp_path, dest=dest, apply=True)
+
+    for stats in (applied, preview):
+        assert stats["conflicts"] == 2
+        assert stats["backups"] == 1
+    assert (archive / ".claude" / relative).read_text() == '{"label": "old"}\n'
+    assert existing.read_text() == '{"label": "final"}\n'
+
+
 def test_cli_apply_respects_session_start_lock(tmp_path):
     import subprocess
     import sys

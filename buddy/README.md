@@ -322,7 +322,8 @@ reuses existing backups.
 SessionStart and `scripts/migrate-global-to-home.py --apply` share a lock for
 the destination. If a migration is already running, the manual command exits
 with an error and can be retried after it finishes. The manual dry run remains
-available during a migration.
+available during a migration. It previews how the files and backups from one
+profile affect the decisions for later profiles, without writing the changes.
 
 To stop a profile's SessionStart hook from starting this migration, create an
 empty `buddy-auto-migrate-off` file in that profile's config directory.
