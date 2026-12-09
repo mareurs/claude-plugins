@@ -19,6 +19,7 @@ index self-heals.
 from __future__ import annotations
 
 import argparse
+import errno
 import filecmp
 import hashlib
 import os
@@ -26,12 +27,41 @@ import shutil
 import stat
 import sys
 import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
+
+try:
+    import fcntl
+except ImportError:  # Windows has no fcntl.
+    fcntl = None
 
 # Per-file config trees migrated with newest-wins semantics.
 CONFIG_TREES = ("skills", "memory")
 # Single config files at the buddy/ root migrated with newest-wins semantics.
 CONFIG_FILES = ("identity.json",)
+
+
+@contextmanager
+def migration_lock(dest: Path) -> Iterator[bool]:
+    """Take the non-blocking lock shared by all migration writers."""
+    dest.mkdir(parents=True, exist_ok=True)
+    # Keep one sentinel inode for every writer, including older Buddy hooks.
+    with (dest / ".migrate.lock").open("a+b") as lock:
+        lock.seek(0)
+        try:
+            if fcntl is not None:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            else:
+                import msvcrt
+
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+        except OSError as error:
+            if error.errno not in (errno.EACCES, errno.EAGAIN):
+                raise
+            yield False
+        else:
+            yield True
 
 
 def legacy_buddy_dirs(home: Path, dest: Path) -> list[Path]:
@@ -267,10 +297,25 @@ def main(argv: list[str] | None = None) -> int:
     if args.dest:
         dest = Path(args.dest)
     else:
-        import os
         dest = Path(os.environ["BUDDY_HOME"]).expanduser() if os.environ.get("BUDDY_HOME") else home / ".buddy"
 
-    stats = run(home=home, dest=dest, apply=args.apply)
+    try:
+        if args.apply:
+            # Reject overlapping paths before the lock can create the destination.
+            legacy_buddy_dirs(home, dest)
+            with migration_lock(dest) as locked:
+                if not locked:
+                    print(
+                        f"Buddy migration is already running for {dest}. Try again when it finishes.",
+                        file=sys.stderr,
+                    )
+                    return 1
+                stats = run(home=home, dest=dest, apply=True)
+        else:
+            stats = run(home=home, dest=dest, apply=False)
+    except (OSError, ValueError) as error:
+        print(f"Buddy migration failed: {error}", file=sys.stderr)
+        return 1
     mode = "APPLIED" if args.apply else "DRY-RUN (no changes written; pass --apply)"
     print(f"[{mode}] dest={dest}")
     print(f"  sources: {', '.join(stats['sources']) or '(none)'}")

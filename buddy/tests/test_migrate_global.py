@@ -176,6 +176,47 @@ def test_dry_run_writes_nothing(tmp_path):
     assert not dest.exists()
 
 
+def test_cli_apply_respects_session_start_lock(tmp_path):
+    import subprocess
+    import sys
+
+    fcntl = pytest.importorskip("fcntl")
+    source = _profile(tmp_path, ".claude-sdd") / "identity.json"
+    source.write_text('{"label": "legacy"}\n')
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    cli = Path(migrate.__file__).with_name("migrate-global-to-home.py")
+    command = [sys.executable, str(cli), "--home", str(tmp_path), "--dest", str(dest)]
+
+    with (dest / ".migrate.lock").open("a+b") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        preview = subprocess.run(command, capture_output=True, text=True, timeout=10)
+        assert preview.returncode == 0
+        assert "[DRY-RUN " in preview.stdout
+        assert not (dest / "identity.json").exists()
+
+        blocked = subprocess.run([*command, "--apply"], capture_output=True, text=True, timeout=10)
+        assert blocked.returncode == 1
+        assert "migration is already running" in blocked.stderr
+        assert not (dest / "identity.json").exists()
+
+    applied = subprocess.run([*command, "--apply"], capture_output=True, text=True, timeout=10)
+    assert applied.returncode == 0, applied.stderr
+    assert (dest / "identity.json").read_text() == source.read_text()
+
+
+def test_cli_apply_rejects_overlap_before_creating_the_lock(tmp_path, capsys):
+    source_dir = _profile(tmp_path, ".claude-sdd")
+    source = source_dir / "identity.json"
+    source.write_text('{"label": "legacy"}\n')
+    dest = source_dir / "shared"
+
+    assert migrate.main(["--apply", "--home", str(tmp_path), "--dest", str(dest)]) == 1
+    assert "overlap" in capsys.readouterr().err
+    assert source.read_text() == '{"label": "legacy"}\n'
+    assert not dest.exists()
+
+
 def test_idempotent_rerun_is_noop(tmp_path):
     home = tmp_path
     dest = tmp_path / ".buddy"

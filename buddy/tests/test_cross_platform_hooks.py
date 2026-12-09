@@ -24,8 +24,9 @@ def test_imports_without_fcntl():
     # Simulate Windows (no fcntl) in a clean interpreter; the module must still import.
     code = (
         "import sys; sys.modules['fcntl'] = None;"
-        "import scripts.hook_helpers as hh;"
-        "assert hh.fcntl is None;"
+        "import scripts.hook_helpers;"
+        "import scripts.migrate_global as migration;"
+        "assert migration.fcntl is None;"
         "print('ok')"
     )
     r = subprocess.run(
@@ -67,11 +68,14 @@ def test_no_hardcoded_python3_spawn():
 
 
 def test_exclusive_lock_is_mutually_exclusive(tmp_path):
-    lockfile = tmp_path / ".migrate.lock"
-    with open(lockfile, "w") as f1:
-        assert hh._try_exclusive_lock(f1) is True
-        with open(lockfile, "w") as f2:
-            assert hh._try_exclusive_lock(f2) is False
+    from scripts.migrate_global import migration_lock
+
+    with migration_lock(tmp_path) as first:
+        assert first
+        with migration_lock(tmp_path) as second:
+            assert not second
+    with migration_lock(tmp_path) as acquired_after_release:
+        assert acquired_after_release
 
 
 # --- state: PPID-index start-time portability ---------------------------------

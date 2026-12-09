@@ -10,11 +10,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-try:
-    import fcntl  # POSIX advisory file locks
-except ImportError:  # Windows has no fcntl
-    fcntl = None
-
 from scripts.state import load_state, save_state
 from scripts.narrative import append_entry, read_narrative
 from scripts.judge_worker import format_action_entry
@@ -66,27 +61,6 @@ def _pending_migration_sources(home: Path, dest: Path) -> list[Path]:
         if any((buddy / a).exists() for a in _MIGRATE_ARTIFACTS):
             out.append(buddy)
     return out
-
-
-def _try_exclusive_lock(handle) -> bool:
-    """Non-blocking exclusive advisory lock on an open file handle.
-
-    True if acquired, False if another process holds it. Cross-platform:
-    fcntl.flock on POSIX, msvcrt.locking on Windows. Releases on handle close.
-    """
-    if fcntl is not None:
-        try:
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            return True
-        except OSError:
-            return False
-    try:
-        import msvcrt
-
-        msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
-        return True
-    except OSError:
-        return False
 
 
 def _spawn_detached_worker(args, *, cwd, env) -> None:
@@ -141,13 +115,9 @@ def auto_migrate_if_needed(home: Path | None = None, dest: Path | None = None) -
         sources = _pending_migration_sources(home, dest)
         if not sources:
             return None
-        dest.mkdir(parents=True, exist_ok=True)
-        # .migrate.lock is left on disk deliberately: deleting a flock'd file
-        # invites an unlink/reacquire race (two instances lock different inodes).
-        # A stable 0-byte sentinel is the safe choice.
-        with open(dest / ".migrate.lock", "w") as lock:
-            if not _try_exclusive_lock(lock):
-                return None  # another CC instance is migrating
+        with migrate_global.migration_lock(dest) as locked:
+            if not locked:
+                return None
             stats = migrate_global.run(home=home, dest=dest, apply=True)
             processed_files = stats["processed_files"]
             cleaned_sources = sum(
