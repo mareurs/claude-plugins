@@ -307,8 +307,18 @@ def _copy(src: Path, dst: Path, preview: dict[Path, Path] | None) -> None:
     if preview is not None:
         preview[dst] = src
         return
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(src, dst)
+
+    # Preserve a configured link while replacing its target on the same filesystem.
+    target = dst.resolve(strict=True) if dst.is_symlink() else dst
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, filename = tempfile.mkstemp(prefix=".migration-copy-", dir=target.parent)
+    temporary = Path(filename)
+    try:
+        os.close(fd)
+        shutil.copy2(src, temporary)
+        os.replace(temporary, target)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def main(argv: list[str] | None = None) -> int:

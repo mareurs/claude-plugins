@@ -129,6 +129,61 @@ def test_archive_write_failure_keeps_the_current_file(tmp_path, monkeypatch):
     assert not list((dest / ".migration-backup").rglob("identity.json"))
 
 
+@pytest.mark.parametrize("existing", [False, True])
+def test_partial_file_copy_keeps_the_destination_unchanged(tmp_path, monkeypatch, existing):
+    import os
+
+    source = _profile(tmp_path, ".claude-sdd") / "identity.json"
+    source.write_text('{"label": "incoming"}\n')
+    os.utime(source, (3000, 3000))
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    target = dest / "identity.json"
+    if existing:
+        target.write_text('{"label": "current"}\n')
+        os.utime(target, (1000, 1000))
+
+    def fail_copy(original, destination):
+        destination.write_bytes(b"partial")
+        raise OSError("copy interrupted")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(migrate.shutil, "copy2", fail_copy)
+        with pytest.raises(OSError, match="copy interrupted"):
+            migrate.run(home=tmp_path, dest=dest, apply=True)
+
+    assert source.read_text() == '{"label": "incoming"}\n'
+    if existing:
+        assert target.read_text() == '{"label": "current"}\n'
+        assert (dest / ".migration-backup/.claude-sdd/identity.json").read_bytes() == target.read_bytes()
+    else:
+        assert not target.exists()
+    assert not list(dest.glob(".migration-copy-*"))
+
+
+def test_replacing_a_linked_destination_keeps_the_link_and_incoming_metadata(tmp_path):
+    import os
+
+    source = _profile(tmp_path, ".claude-sdd") / "identity.json"
+    source.write_text('{"label": "incoming"}\n')
+    source.chmod(0o640)
+    os.utime(source, (3000, 3000))
+    target = tmp_path / "linked-identity.json"
+    target.write_text('{"label": "current"}\n')
+    os.utime(target, (1000, 1000))
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    link = dest / "identity.json"
+    link.symlink_to(target)
+
+    migrate.run(home=tmp_path, dest=dest, apply=True)
+
+    assert link.is_symlink()
+    assert target.read_text() == source.read_text()
+    assert target.stat().st_mtime_ns == source.stat().st_mtime_ns
+    assert target.stat().st_mode == source.stat().st_mode
+
+
 def test_summons_log_union_sorted_deduped(tmp_path):
     home = tmp_path
     dest = tmp_path / ".buddy"
