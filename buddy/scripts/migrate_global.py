@@ -3,8 +3,10 @@ single profile-agnostic home (default ~/.buddy).
 
 Config trees (skills/, memory/, plus identity.json): copy-if-absent,
 skip-if-identical, newest-mtime-wins-if-divergent (loser archived under
-<dest>/.migration-backup/<profile>/<relpath>). summons.log: sorted, deduped
-union of the destination history and every legacy profile's history.
+<dest>/.migration-backup/<profile>/<relpath>). Additional distinct versions
+use .migration-backup/.versions/<profile>/<sha256>/<relpath>.
+summons.log is the sorted, deduped union of the destination history and every
+legacy profile's history.
 
 Source profiles are left in place; delete them by hand once verified.
 Dry-run by default; pass --apply to write.
@@ -18,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import filecmp
+import hashlib
 import os
 import shutil
 import stat
@@ -166,13 +169,12 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
                 else:
                     # srcf is the loser — it belongs to the current profile.
                     backup_profile = profile
-                backup = dest / ".migration-backup" / backup_profile / rel
-                _copy(loser, backup, apply)
+                if _archive_conflict(loser, dest / ".migration-backup", backup_profile, rel, apply):
+                    stats["backups"] += 1
                 if winner is srcf:
                     _copy(srcf, destf, apply)
                     dest_origin[rel] = profile
                 stats["conflicts"] += 1
-                stats["backups"] += 1
 
     # 3. Merge the legacy history into the history already at the destination.
     if summons_lines and apply:
@@ -199,6 +201,53 @@ def _write_summons_log(path: Path, text: str) -> None:
         os.replace(temporary, path)
     finally:
         temporary.unlink(missing_ok=True)
+
+
+def _archive_digest(path: Path) -> str:
+    with path.open("rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
+
+
+def _create_archive(source: Path, target: Path, apply: bool) -> bool:
+    """Copy to an empty archive slot, returning false when it is occupied."""
+    if not apply:
+        return not (target.exists() or target.is_symlink())
+    target.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        archived = target.open("xb")
+    except FileExistsError:
+        return False
+
+    try:
+        with archived, source.open("rb") as original:
+            shutil.copyfileobj(original, archived)
+        shutil.copystat(source, target)
+    except BaseException:
+        target.unlink(missing_ok=True)
+        raise
+    return True
+
+
+def _archive_conflict(
+    source: Path, root: Path, profile: str, relative: Path, apply: bool
+) -> bool:
+    first = root / profile / relative
+    if _create_archive(source, first, apply):
+        return True
+
+    digest = _archive_digest(source)
+    if first.is_file() and not first.is_symlink() and _archive_digest(first) == digest:
+        return False
+
+    version = root / ".versions" / profile / digest / relative
+    if _create_archive(source, version, apply):
+        if apply and _archive_digest(version) != digest:
+            version.unlink()
+            raise OSError(f"file changed while writing its migration backup: {source}")
+        return True
+    if version.is_file() and not version.is_symlink() and _archive_digest(version) == digest:
+        return False
+    raise FileExistsError(f"migration backup slot contains unexpected data: {version}")
 
 
 def _copy(src: Path, dst: Path, apply: bool) -> None:

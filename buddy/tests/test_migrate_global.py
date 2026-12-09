@@ -67,6 +67,68 @@ def test_divergent_newest_wins_loser_archived(tmp_path):
     assert any(b.read_text() == "OLD\n" for b in backups)
 
 
+def test_repeated_conflicts_preserve_each_legacy_version(tmp_path):
+    import os
+
+    relative = Path("skills/x/SKILL.md")
+    source = _profile(tmp_path, ".claude-sdd") / relative
+    source.parent.mkdir(parents=True)
+    dest = tmp_path / ".buddy"
+    winner = dest / relative
+    winner.parent.mkdir(parents=True)
+    winner.write_text("current skill\n")
+    os.utime(winner, (3000, 3000))
+
+    archive = dest / ".migration-backup"
+    for older in ("first version\n", "later version\n"):
+        source.write_text(older)
+        os.utime(source, (1000, 1000))
+        before = set(archive.rglob("*"))
+        preview = migrate.run(home=tmp_path, dest=dest, apply=False)
+        assert preview["backups"] == 1
+        assert set(archive.rglob("*")) == before
+
+        stats = migrate.run(home=tmp_path, dest=dest, apply=True)
+        assert stats["conflicts"] == stats["backups"] == 1
+
+    first = archive / ".claude-sdd" / relative
+    assert first.read_text() == "first version\n"
+    paths = sorted(archive.rglob("SKILL.md"))
+    assert sorted(path.read_text() for path in paths) == ["first version\n", "later version\n"]
+    assert winner.read_text() == "current skill\n"
+
+    rerun = migrate.run(home=tmp_path, dest=dest, apply=True)
+    assert rerun["conflicts"] == 1
+    assert rerun["backups"] == 0
+    assert sorted(archive.rglob("SKILL.md")) == paths
+
+
+def test_archive_write_failure_keeps_the_current_file(tmp_path, monkeypatch):
+    import os
+
+    source = _profile(tmp_path, ".claude-sdd") / "identity.json"
+    source.write_text('{"label": "legacy"}\n')
+    os.utime(source, (3000, 3000))
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    winner = dest / "identity.json"
+    winner.write_text('{"label": "current"}\n')
+    os.utime(winner, (1000, 1000))
+
+    def fail_copy(original, archived):
+        archived.write(b"partial")
+        raise OSError("archive write failed")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(migrate.shutil, "copyfileobj", fail_copy)
+        with pytest.raises(OSError, match="archive write failed"):
+            migrate.run(home=tmp_path, dest=dest, apply=True)
+
+    assert winner.read_text() == '{"label": "current"}\n'
+    assert source.read_text() == '{"label": "legacy"}\n'
+    assert not list((dest / ".migration-backup").rglob("identity.json"))
+
+
 def test_summons_log_union_sorted_deduped(tmp_path):
     home = tmp_path
     dest = tmp_path / ".buddy"
