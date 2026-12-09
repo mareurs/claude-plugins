@@ -801,6 +801,53 @@ def test_auto_migrate_refuses_a_destination_inside_legacy_data(tmp_path, migrati
     assert not dest.exists()
 
 
+def test_auto_migrate_keeps_untransferred_links(tmp_path, migration_profile):
+    from scripts.hook_helpers import auto_migrate_if_needed
+
+    src = _legacy_profile(tmp_path, ".claude-sdd")
+    dest = tmp_path / ".buddy"
+    target = tmp_path / "linked-skills"
+    target.mkdir()
+    (target / "SKILL.md").write_text("linked skill\n")
+    directory_link = src / "skills" / "linked"
+    directory_link.symlink_to(target, target_is_directory=True)
+    dangling_link = src / "skills" / "dangling"
+    dangling_link.symlink_to(tmp_path / "not-present")
+
+    auto_migrate_if_needed(home=tmp_path, dest=dest)
+
+    assert (dest / "skills" / "codescout-pika" / "SKILL.md").read_text() == "pika\n"
+    assert directory_link.is_symlink()
+    assert dangling_link.is_symlink()
+    assert (directory_link / "SKILL.md").read_text() == "linked skill\n"
+    assert auto_migrate_if_needed(home=tmp_path, dest=dest) is None
+
+
+def test_auto_migrate_keeps_files_created_or_changed_after_copy(
+    tmp_path, monkeypatch, migration_profile
+):
+    from scripts import hook_helpers
+
+    src = _legacy_profile(tmp_path, ".claude-sdd")
+    dest = tmp_path / ".buddy"
+    skill = src / "skills" / "codescout-pika" / "SKILL.md"
+    added = src / "skills" / "late.md"
+    original_run = hook_helpers.migrate_global.run
+
+    def edit_after_copy(**kwargs):
+        stats = original_run(**kwargs)
+        skill.write_text("updated after copy\n")
+        added.write_text("appeared after copy\n")
+        return stats
+
+    monkeypatch.setattr(hook_helpers.migrate_global, "run", edit_after_copy)
+    hook_helpers.auto_migrate_if_needed(home=tmp_path, dest=dest)
+
+    assert (dest / "skills" / "codescout-pika" / "SKILL.md").read_text() == "pika\n"
+    assert skill.read_text() == "updated after copy\n"
+    assert added.read_text() == "appeared after copy\n"
+
+
 def test_auto_migrate_preserves_unknown_files(tmp_path, migration_profile):
     from scripts.hook_helpers import auto_migrate_if_needed
     src = _legacy_profile(tmp_path, ".claude-sdd")

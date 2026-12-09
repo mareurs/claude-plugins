@@ -6,7 +6,6 @@ passes the Claude Code hook event JSON. All handlers are silent on failure.
 import fnmatch
 import os
 import re
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -150,28 +149,18 @@ def auto_migrate_if_needed(home: Path | None = None, dest: Path | None = None) -
             if not _try_exclusive_lock(lock):
                 return None  # another CC instance is migrating
             stats = migrate_global.run(home=home, dest=dest, apply=True)
-            merged_sources = set(stats["sources"])
-            sources = [src for src in sources if str(src) in merged_sources]
-            if not sources:
+            processed_files = stats["processed_files"]
+            cleaned_sources = sum(
+                migrate_global.cleanup_migrated_source(src, processed_files[src])
+                for src in sources if src in processed_files
+            )
+            if not (cleaned_sources or stats["copied"] or stats["backups"]):
                 return None
-            for src in sources:
-                for tree in ("skills", "memory"):
-                    p = src / tree
-                    if p.is_dir():
-                        shutil.rmtree(p)
-                for fname in ("summons.log", "identity.json"):
-                    p = src / fname
-                    if p.is_file():
-                        p.unlink()
-                try:
-                    src.rmdir()  # only succeeds if now empty
-                except OSError:
-                    pass
-        return (f"→ buddy: migrated {stats['copied']} file(s) from "
-                f"{len(sources)} profile(s) into {dest}; removed legacy dirs")
+        return (f"→ buddy: migrated {stats['copied']} file(s) into {dest}; "
+                f"cleaned migrated entries in {cleaned_sources} profile(s)")
     except Exception as e:  # noqa: BLE001 - hook must never raise
-        return (f"→ buddy: auto-migration failed ({e}); legacy dirs left "
-                f"in place — run scripts/migrate-global-to-home.py --apply")
+        return (f"→ buddy: auto-migration failed ({e}); remaining legacy entries "
+                f"left in place — run scripts/migrate-global-to-home.py --apply")
 
 
 def _matches_plan_glob(rel_path: str) -> bool:

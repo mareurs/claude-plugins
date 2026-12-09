@@ -20,6 +20,7 @@ import argparse
 import filecmp
 import os
 import shutil
+import stat
 import sys
 import tempfile
 from pathlib import Path
@@ -54,20 +55,77 @@ def _iter_files(root: Path):
             yield p
 
 
+def _source_file_stamp(source: Path, path: Path) -> tuple[int, ...] | None:
+    try:
+        # Preserve links rather than unlinking a path through a linked directory.
+        for parent in path.parents:
+            if parent.is_symlink():
+                return None
+            if parent == source:
+                break
+        info = path.lstat()
+    except OSError:
+        return None
+
+    if not stat.S_ISREG(info.st_mode):
+        return None
+    return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
+def cleanup_migrated_source(source: Path, files: dict[Path, tuple[int, ...]]) -> bool:
+    """Remove processed regular files that still match their pre-copy metadata."""
+    if source.is_symlink():
+        return False
+
+    cleaned = False
+    for path, stamp in files.items():
+        if _source_file_stamp(source, path) == stamp:
+            path.unlink(missing_ok=True)
+            cleaned = True
+
+    for tree in CONFIG_TREES:
+        root = source / tree
+        if not root.is_dir() or root.is_symlink():
+            continue
+        directories = sorted(
+            (path for path in root.rglob("*") if path.is_dir() and not path.is_symlink()),
+            key=lambda path: len(path.parts),
+            reverse=True,
+        )
+        for directory in [*directories, root]:
+            try:
+                directory.rmdir()
+            except OSError:
+                continue
+            cleaned = True
+
+    if cleaned:
+        try:
+            source.rmdir()
+        except OSError:
+            pass
+    return cleaned
+
+
 def run(*, home: Path, dest: Path, apply: bool) -> dict:
     home = Path(home)
     dest = Path(dest)
     sources = legacy_buddy_dirs(home, dest)
     stats = {"copied": 0, "skipped": 0, "conflicts": 0, "backups": 0, "sources": [str(s) for s in sources]}
+    processed_files: dict[Path, dict[Path, tuple[int, ...]]] = {}
     summons_lines: set[str] = set()
     dest_origin: dict[Path, str] = {}  # rel → profile that last wrote to dest
 
     for src in sources:
         profile = src.parent.name
+        files = processed_files.setdefault(src, {})
 
         # 1. summons.log → collect for union.
         slog = src / "summons.log"
         if slog.is_file():
+            stamp = _source_file_stamp(src, slog) if apply else None
+            if stamp is not None:
+                files[slog] = stamp
             summons_lines.update(
                 ln for ln in slog.read_text().splitlines() if ln.strip()
             )
@@ -84,6 +142,9 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
                 members.append(f)
 
         for srcf in members:
+            stamp = _source_file_stamp(src, srcf) if apply else None
+            if stamp is not None:
+                files[srcf] = stamp
             rel = srcf.relative_to(src)
             destf = dest / rel
             if not destf.exists():
@@ -122,6 +183,7 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
         if merged != previous:
             _write_summons_log(log, merged)
 
+    stats["processed_files"] = processed_files
     return stats
 
 

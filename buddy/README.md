@@ -312,7 +312,10 @@ On session start, Buddy can move legacy per-profile skills, memory, summons
 history, and identity files into its shared home. If `BUDDY_HOME` is a legacy
 Buddy directory, it serves as the destination for the other profiles. Nested
 source and destination directories are rejected. The summons log combines
-existing history with the imported entries.
+existing history with the imported entries. Automatic cleanup removes processed
+regular files whose metadata still matches the pre-copy state and prunes empty
+directories. Links and files added or changed during the copy remain in the
+legacy profile.
 
 To stop a profile's SessionStart hook from starting this migration, create an
 empty `buddy-auto-migrate-off` file in that profile's config directory.
