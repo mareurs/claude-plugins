@@ -528,6 +528,13 @@ def handle_post_tool_use(event: dict, path: Path) -> None:
         pass
 
 
+def _cs_heuristics_enabled() -> bool:
+    try:
+        return not (buddy_paths.hook_profile_dir() / "buddy-cs-heuristics-off").is_file()
+    except (OSError, RuntimeError, ValueError):
+        return True
+
+
 def handle_cs_tool_use(
     event: dict,
     session_dir: Path,
@@ -543,12 +550,10 @@ def handle_cs_tool_use(
         from scripts.cs_heuristics import check as cs_check, is_workspace_activate
 
         tool_name = event.get("tool_name", "")
+        heuristics_enabled = _cs_heuristics_enabled()
 
         # ── Bash fast path: heuristics only ────────────────────────────────
         if tool_name == "Bash":
-            heuristics_enabled = os.environ.get(
-                "BUDDY_CS_HEURISTICS_ENABLED", "true",
-            ) == "true"
             if heuristics_enabled:
                 state = load_state(state_path)
                 root_cwd = state["signals"].get("root_cwd", "")
@@ -594,9 +599,6 @@ def handle_cs_tool_use(
         # 2. Run heuristics (sync) — inject correction into conversation via
         #    Claude Code's hookSpecificOutput.additionalContext mechanism.
         #    Plain print() is ignored; JSON output is required for injection.
-        heuristics_enabled = os.environ.get(
-            "BUDDY_CS_HEURISTICS_ENABLED", "true",
-        ) == "true"
         if heuristics_enabled:
             root_cwd = sig.get("root_cwd", "")
             correction = cs_check(event, session_log, root_cwd=root_cwd)

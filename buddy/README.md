@@ -231,6 +231,15 @@ installed Codex plugin uses `$CODEX_HOME` (default `~/.codex`). OpenCode uses
 If you previously set `BUDDY_PLAN_GLOBS` in the environment or in `judge.env`,
 move the glob list to this file.
 
+
+### CodeScout advisories
+
+Create an empty file named `buddy-cs-heuristics-off` in the active profile to
+turn off Buddy's synchronous `[cs-hint]` messages for shell and CodeScout tool
+calls. Delete the file to turn the messages back on. If you previously used
+`BUDDY_CS_HEURISTICS_ENABLED=false` in the environment or in `judge.env`,
+create the marker file in its place.
+
 ───────────────────────────────────────────────────────────────────
 
 ## Troubleshooting

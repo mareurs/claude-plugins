@@ -506,8 +506,8 @@ if (!havePython) {
   // made a codescout call in this suite start a real, detached LLM judge. This root holds
   // copies of the two launcher files and the suite's own judge.env, which turns both judges
   // off. Every other entry is a link to buddy/ (a junction on Windows), so the Python code
-  // under test is buddy's own. A test turns off heuristics in this file and verifies that
-  // the real dispatcher loaded the change.
+  // under test is buddy's own. A PreToolUse test loads a blocking verdict from disk
+  // to verify that the real dispatcher uses the fixture's judge settings.
   const pluginRoot = join(root, 'buddy');
   mkdirSync(join(pluginRoot, 'hooks'), { recursive: true });
   for (const e of readdirSync(BUDDY_ROOT)) {
@@ -589,23 +589,65 @@ if (!havePython) {
       assert.equal(plan.source, 'auto');
     });
 
-    await ok("real launcher: honors the suite's own judge.env for heuristics", async () => {
-      const statePath = join(proj, '.buddy', sid, 'state.json');
-      const count = () => JSON.parse(readFileSync(statePath, 'utf8')).signals.tool_call_count;
-      const before = count();
-      const ev = {
-        sessionID: sid,
-        tool: 'shell',
-        input: { command: 'cat app.py' },
-        result: { content: [{ type: 'text', text: 'def main():' }] },
-      };
-      writeFileSync(judgePath, judgeConfig + 'BUDDY_CS_HEURISTICS_ENABLED=false\n');
+    for (const [tool, input] of [
+      ['shell', { command: 'cat app.py' }],
+      ['codescout_edit_file', { path: 'app.py', new_string: 'def example():\n    pass' }],
+    ]) {
+      await ok(`real launcher: the profile marker suppresses advisories for ${tool}`, async () => {
+        const sessionDir = join(proj, '.buddy', sid);
+        const state = () => JSON.parse(readFileSync(join(sessionDir, 'state.json'), 'utf8')).signals;
+        const before = state();
+        const touch = async () => {
+          const ev = { sessionID: sid, tool, input, result: { content: [{ type: 'text', text: 'result' }] } };
+          await b.onToolAfter(ev);
+          return ev.result.content.slice(1).map((part) => part.text).join('\n');
+        };
+
+        assert.match(await touch(), /\[cs-hint\]/);
+        const marker = join(profile, 'buddy-cs-heuristics-off');
+        writeFileSync(marker, '');
+        try {
+          assert.equal(await touch(), '');
+          const after = state();
+          assert.equal(after.tool_call_count, before.tool_call_count + 2);
+          if (tool === 'codescout_edit_file') {
+            assert.equal(after.cs_tool_call_count, before.cs_tool_call_count + 2);
+            const log = readFileSync(join(sessionDir, 'cs_tool_log.jsonl'), 'utf8').trim().split('\n');
+            assert.equal(JSON.parse(log.at(-1)).tool, 'mcp__codescout__edit_file');
+          }
+        } finally {
+          rmSync(marker);
+        }
+
+        writeFileSync(judgePath, judgeConfig + 'BUDDY_CS_HEURISTICS_ENABLED=false\n');
+        try {
+          assert.match(await touch(), /\[cs-hint\]/, 'only the marker controls advisories');
+        } finally {
+          writeFileSync(judgePath, judgeConfig);
+        }
+      });
+    }
+
+    await ok("real launcher: honors the suite's own judge.env when reading a blocking verdict", async () => {
+      // Only invoke PreToolUse. It reads a prepared verdict and never starts a judge.
+      const verdictPath = join(proj, '.buddy', sid, 'verdicts.json');
+      writeFileSync(verdictPath, JSON.stringify({ active_verdicts: [{
+        ts: Math.floor(Date.now() / 1000), verdict: 'fixture', severity: 'blocking',
+        correction: 'fixture judge settings loaded',
+      }] }));
+      const judgeBlock = process.env.BUDDY_JUDGE_BLOCK;
+      delete process.env.BUDDY_JUDGE_ENABLED;
+      delete process.env.BUDDY_JUDGE_BLOCK;
+      writeFileSync(judgePath, 'BUDDY_JUDGE_ENABLED=true\nBUDDY_CS_JUDGE_ENABLED=false\nBUDDY_JUDGE_BLOCK=true\n');
       try {
-        await b.onToolAfter(ev);
-        assert.equal(count(), before + 1, 'the hook ran');
-        assert.equal(ev.result.content.length, 1, 'the test fixture disabled the advisory');
+        const result = await run('pre-tool-use', { cwd: proj, session_id: sid });
+        assert.equal(result?.code, 2);
+        assert.match(result.stderr, /fixture judge settings loaded/);
       } finally {
+        process.env.BUDDY_JUDGE_ENABLED = 'false';
+        if (judgeBlock !== undefined) process.env.BUDDY_JUDGE_BLOCK = judgeBlock;
         writeFileSync(judgePath, judgeConfig);
+        rmSync(verdictPath);
       }
     });
   } finally {
