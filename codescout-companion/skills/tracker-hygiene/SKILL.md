@@ -209,7 +209,7 @@ missing, a sweep was interrupted, or the target is not the session's home projec
 
 ## The box (per project)
 
-`hygiene` (`docs/boxes/hygiene/hygiene/`, template `hygiene-box`, entry templates in
+`hygiene` (`docs/boxes/codescout/hygiene/`, template `hygiene-box`, entry templates in
 `references/tracker-hygiene-log-template.md`) holds `sweep` and `meta` entries. The SessionStart
 hook reads the greatest `next_sweep_due` (the flat log's `next-sweep-due:` when no entry has one)
 and nudges when it is due. A `meta` proposal is promoted by § How to sync of the template.

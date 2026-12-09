@@ -119,7 +119,7 @@ if [ -n "$plan_target" ]; then
   printf '/.codescout/derived.db*\n' >> .gitignore
   git add .gitignore && git commit -q -m "fixture: ignore the derived index"
   codescout box new runtime --title Runtime >/dev/null
-  codescout box new "$HERE/../../codescout-companion/skills/tracker-hygiene/hygiene-box" hygiene --title "Tracker hygiene sweeps" >/dev/null
+  codescout box new "$HERE/../../codescout-companion/skills/tracker-hygiene/hygiene-box" codescout/hygiene --title "Tracker hygiene sweeps" >/dev/null
   git add -A && git commit -q -m "fixture: runtime and hygiene boxes"
   codescout box hygiene add --kind sweep --status done --title "Sweep $today" --text body - \
     "{\"fields\":{\"next_sweep_due\":\"$due\"}}" <<< "fixture sweep" >/dev/null
