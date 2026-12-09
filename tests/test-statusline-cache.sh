@@ -15,6 +15,7 @@ mkdir -p "$SANDBOX/buddy/scripts"
 cp "$(dirname "${BASH_SOURCE[0]}")/../buddy/scripts/statusline-composed.sh" "$SANDBOX/buddy/scripts/"
 COMPOSED="$SANDBOX/buddy/scripts/statusline-composed.sh"
 trap 'rm -rf "$CLAUDE_CONFIG_DIR" "$SANDBOX"' EXIT
+touch "$CLAUDE_CONFIG_DIR/buddy-statusline-self-off"
 CACHE_FILE="$CLAUDE_CONFIG_DIR/statusline-usage-cache.json"
 LOCK_FILE="$CLAUDE_CONFIG_DIR/statusline-usage-cache.lock"
 
@@ -38,7 +39,7 @@ cat > "$CACHE_FILE" <<EOF
 }
 EOF
 
-OUT=$(echo "$BASE_INPUT" | BUDDY_SKIP_SELF=1 bash "$COMPOSED" 2>/dev/null)
+OUT=$(echo "$BASE_INPUT" | bash "$COMPOSED" 2>/dev/null)
 if echo "$OUT" | grep -q "5h"; then
   pass "fresh cache: rate limits displayed"
 else
@@ -64,7 +65,7 @@ cat > "$CACHE_FILE" <<EOF
   "retry_after": 0
 }
 EOF
-PLAIN=$(echo "$BASE_INPUT" | BUDDY_SKIP_SELF=1 bash "$COMPOSED" 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g')
+PLAIN=$(echo "$BASE_INPUT" | bash "$COMPOSED" 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g')
 if echo "$PLAIN" | grep -qF "5h 0%/7d 49%"; then
   pass "zero utilization: fallback shows 0%"
 else
@@ -89,7 +90,7 @@ cat > "$CACHE_FILE" <<EOF
 }
 EOF
 
-OUT=$(echo "$BASE_INPUT" | BUDDY_SKIP_SELF=1 bash "$COMPOSED" 2>/dev/null)
+OUT=$(echo "$BASE_INPUT" | bash "$COMPOSED" 2>/dev/null)
 if echo "$OUT" | grep -qP "\x1b\[90m~"; then
   pass "stale cache: ~ prefix shown"
 else
@@ -98,7 +99,7 @@ fi
 
 # ── Test 3: no cache file → no rate limits shown, no crash ──
 cleanup
-OUT=$(echo "$BASE_INPUT" | BUDDY_SKIP_SELF=1 bash "$COMPOSED" 2>/dev/null)
+OUT=$(echo "$BASE_INPUT" | bash "$COMPOSED" 2>/dev/null)
 RC=$?
 if [ $RC -eq 0 ]; then pass "no cache: exits 0"; else fail "no cache: exits 0" "exit=$RC"; fi
 if echo "$OUT" | grep -qE "5h|7d"; then
@@ -121,7 +122,10 @@ cat > "$CACHE_FILE" <<EOF
 }
 EOF
 touch "$LOCK_FILE"  # fresh lock
-OUT=$(echo "$BASE_INPUT" | BUDDY_SKIP_SELF=1 BUDDY_SKIP_PRIMARY=1 bash "$COMPOSED" 2>/dev/null)
+PRIMARY_OFF="$CLAUDE_CONFIG_DIR/buddy-statusline-primary-off"
+touch "$PRIMARY_OFF"
+OUT=$(echo "$BASE_INPUT" | bash "$COMPOSED" 2>/dev/null)
+rm -f "$PRIMARY_OFF"
 # cache file fetched_at should NOT have changed (no fetch fired)
 NEW_TS=$(jq -r '.fetched_at' "$CACHE_FILE" 2>/dev/null)
 if [ "$NEW_TS" = "$STALE_TS" ]; then
@@ -142,7 +146,7 @@ OLD_CACHE_BODY='{"five_hour":{"utilization":46.0,"resets_at":"2099-01-01T00:00:0
 cleanup
 echo '{"claudeAiOauth":{"accessToken":"","refreshToken":"","expiresAt":0}}' > "$CREDS_FILE"
 echo "$OLD_CACHE_BODY" > "$CACHE_FILE"
-PLAIN=$(echo "$BASE_INPUT" | BUDDY_SKIP_SELF=1 bash "$COMPOSED" 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g')
+PLAIN=$(echo "$BASE_INPUT" | bash "$COMPOSED" 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g')
 if echo "$PLAIN" | grep -qE "5h|7d"; then
   fail "empty token: cached usage hidden" "got: $PLAIN"
 else
@@ -151,7 +155,7 @@ fi
 
 # Test 6: native rate_limits from CC stdin survive an empty token
 NATIVE_INPUT=$(echo "$BASE_INPUT" | jq -c '. + {rate_limits:{five_hour:{used_percentage:33,resets_at:4070908800},seven_day:{used_percentage:61,resets_at:4070908800}}}')
-PLAIN=$(echo "$NATIVE_INPUT" | BUDDY_SKIP_SELF=1 bash "$COMPOSED" 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g')
+PLAIN=$(echo "$NATIVE_INPUT" | bash "$COMPOSED" 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g')
 if echo "$PLAIN" | grep -qF "5h 33%/7d 61%"; then
   pass "empty token: native rate_limits kept"
 else
@@ -163,7 +167,7 @@ fi
 cleanup
 echo '{"claudeAiOauth":{"accessToken":"test-token","refreshToken":"x","expiresAt":4070908800000}}' > "$CREDS_FILE"
 echo "$OLD_CACHE_BODY" > "$CACHE_FILE"
-PLAIN=$(echo "$BASE_INPUT" | BUDDY_SKIP_SELF=1 bash "$COMPOSED" 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g')
+PLAIN=$(echo "$BASE_INPUT" | bash "$COMPOSED" 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g')
 if echo "$PLAIN" | grep -qF "5h 46%/7d 78%"; then
   pass "valid token: cached usage still shown"
 else

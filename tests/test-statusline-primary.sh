@@ -24,6 +24,7 @@ new_sandbox() {
   mkdir -p "$SANDBOX/checkout/buddy/scripts" "$SANDBOX/config"
   cp "$REAL_COMPOSED" "$SANDBOX/checkout/buddy/scripts/"
   export CLAUDE_CONFIG_DIR="$SANDBOX/config"
+  touch "$CLAUDE_CONFIG_DIR/buddy-statusline-self-off"
 }
 trap '[ -n "$SANDBOX" ] && rm -rf "$SANDBOX"' EXIT
 
@@ -37,7 +38,7 @@ add_sibling() { stub "$SANDBOX/checkout/statusline/bin/statusline.sh" SIBLING-PR
 add_cache()   { stub "$CLAUDE_CONFIG_DIR/plugins/cache/sdd-misc-plugins/statusline/9.9.9/bin/statusline.sh" CACHE-PRIMARY; }
 
 render() {
-  echo "$BASE_INPUT" | BUDDY_SKIP_SELF=1 bash "$SANDBOX/checkout/buddy/scripts/statusline-composed.sh" 2>/dev/null
+  echo "$BASE_INPUT" | bash "$SANDBOX/checkout/buddy/scripts/statusline-composed.sh" 2>/dev/null
 }
 
 # ── Test 1: sibling in the same checkout is used when no cache exists ──
@@ -70,7 +71,7 @@ fi
 # ── Test 4: BUDDY_PRIMARY_STATUSLINE overrides the sibling ──
 new_sandbox; add_sibling
 stub "$SANDBOX/env-primary.sh" ENV-PRIMARY
-OUT=$(echo "$BASE_INPUT" | BUDDY_SKIP_SELF=1 BUDDY_PRIMARY_STATUSLINE="$SANDBOX/env-primary.sh" \
+OUT=$(echo "$BASE_INPUT" | BUDDY_PRIMARY_STATUSLINE="$SANDBOX/env-primary.sh" \
   bash "$SANDBOX/checkout/buddy/scripts/statusline-composed.sh" 2>/dev/null)
 if echo "$OUT" | grep -q ENV-PRIMARY && ! echo "$OUT" | grep -q SIBLING-PRIMARY; then
   pass "env: BUDDY_PRIMARY_STATUSLINE overrides sibling"
@@ -92,11 +93,58 @@ fi
 # Guards the relative path against the actual tree: the fallback never prints
 # the model name, the primary always does.
 new_sandbox
-OUT=$(echo "$BASE_INPUT" | BUDDY_SKIP_SELF=1 bash "$REAL_COMPOSED" 2>/dev/null)
+OUT=$(echo "$BASE_INPUT" | bash "$REAL_COMPOSED" 2>/dev/null)
 if echo "$OUT" | grep -q "test-model"; then
   pass "repo layout: real statusline renders row 1"
 else
   fail "repo layout: real statusline renders row 1" "got: $OUT"
+fi
+
+# Observe both renderers with stable output from the checkout-shaped fixture.
+new_sandbox; add_sibling
+printf '%s\n' 'print("BUDDY-ROWS")' > "$SANDBOX/checkout/buddy/scripts/statusline.py"
+PRIMARY_OFF="$CLAUDE_CONFIG_DIR/buddy-statusline-primary-off"
+SELF_OFF="$CLAUDE_CONFIG_DIR/buddy-statusline-self-off"
+rm -f "$SELF_OFF"
+
+OUT=$(render)
+if [[ "$OUT" == *SIBLING-PRIMARY* && "$OUT" == *BUDDY-ROWS* ]]; then
+  pass "display: both renderers are on by default"
+else
+  fail "display: both renderers are on by default" "got: $OUT"
+fi
+
+touch "$PRIMARY_OFF"
+OUT=$(render)
+if [[ "$OUT" != *SIBLING-PRIMARY* && "$OUT" == *BUDDY-ROWS* ]]; then
+  pass "display: the primary marker hides only the primary"
+else
+  fail "display: the primary marker hides only the primary" "got: $OUT"
+fi
+
+rm -f "$PRIMARY_OFF"
+touch "$SELF_OFF"
+OUT=$(render)
+if [[ "$OUT" == *SIBLING-PRIMARY* && "$OUT" != *BUDDY-ROWS* ]]; then
+  pass "display: the self marker hides only the Buddy rows"
+else
+  fail "display: the self marker hides only the Buddy rows" "got: $OUT"
+fi
+
+touch "$PRIMARY_OFF"
+OUT=$(render)
+if [[ -z "$OUT" ]]; then
+  pass "display: both markers suppress both renderers"
+else
+  fail "display: both markers suppress both renderers" "got: $OUT"
+fi
+
+rm -f "$PRIMARY_OFF" "$SELF_OFF"
+OUT=$(BUDDY_SKIP_PRIMARY=1 BUDDY_SKIP_SELF=1 render)
+if [[ "$OUT" == *SIBLING-PRIMARY* && "$OUT" == *BUDDY-ROWS* ]]; then
+  pass "display: removing markers restores both renderers"
+else
+  fail "display: removing markers restores both renderers" "got: $OUT"
 fi
 
 print_summary "statusline-primary"

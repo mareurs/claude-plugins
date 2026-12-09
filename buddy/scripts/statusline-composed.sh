@@ -13,8 +13,8 @@
 #                             the same checkout, then the sdd-misc-plugins
 #                             cache, then $CLAUDE_CONFIG_DIR/statusline.sh,
 #                             then nothing.
-#   BUDDY_SKIP_PRIMARY=1      Skip the primary entirely (buddy only).
-#   BUDDY_SKIP_SELF=1         Skip the buddy row (primary only — rarely useful).
+#   buddy-statusline-primary-off and buddy-statusline-self-off are marker
+#   files in the Claude Code profile. Each hides its part of the composed display.
 
 set -u
 
@@ -236,7 +236,7 @@ _render_rate_limits_fallback() {
   done
 }
 
-if [[ "${BUDDY_SKIP_PRIMARY:-0}" != "1" ]]; then
+if [[ ! -f "$_CFG/buddy-statusline-primary-off" ]]; then
   PRIMARY=$(resolve_primary)
   if [[ -n "$PRIMARY" ]]; then
     printf '%s' "$INPUT" | "$PRIMARY" 2>/dev/null || true
@@ -248,7 +248,7 @@ fi
 
 # ── Render buddy ─────────────────────────────────────────────────────────────
 
-if [[ "${BUDDY_SKIP_SELF:-0}" != "1" ]]; then
+if [[ ! -f "$_CFG/buddy-statusline-self-off" ]]; then
   SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   command -v cygpath >/dev/null 2>&1 && SELF_DIR="$(cygpath -m "$SELF_DIR")"
   # Windows native Python is `python`, not `python3` — resolve once (no-op elsewhere).

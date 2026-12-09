@@ -67,10 +67,19 @@ Multi-line ASCII art + mood label.
 }
 ```
 
-Row 1 = primary statusline output (auto-detects `statusline` in the
-sdd-misc-plugins cache, or falls back to `~/.claude/statusline.sh`). Rows 2-6
-= bodhisattva. Override the primary with `BUDDY_PRIMARY_STATUSLINE=/path/to/cmd`,
-or suppress a row with `BUDDY_SKIP_PRIMARY=1` / `BUDDY_SKIP_SELF=1`.
+The primary statusline appears first, followed by Buddy. The wrapper looks for
+the sibling `statusline` plugin in the checkout, then the active profile's plugin
+cache, then `statusline.sh` in that profile. Override the primary command with
+`BUDDY_PRIMARY_STATUSLINE=/path/to/cmd`.
+
+Create an empty file in `${CLAUDE_CONFIG_DIR:-$HOME/.claude}` to hide part of
+the composed display:
+
+- `buddy-statusline-primary-off` hides the primary statusline and replaces
+  `BUDDY_SKIP_PRIMARY=1`.
+- `buddy-statusline-self-off` hides Buddy's rows and replaces `BUDDY_SKIP_SELF=1`.
+
+Remove the corresponding file to restore that part of the display.
 
 **Mode 3 — hooks only (no statusline change):**
 
