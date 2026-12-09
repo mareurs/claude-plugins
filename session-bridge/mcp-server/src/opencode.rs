@@ -261,6 +261,25 @@ pub async fn discover_opencode(
     Ok(out)
 }
 
+fn recent_hours(env: &dyn Fn(&str) -> Option<String>) -> u64 {
+    let get = |key| {
+        env(key)
+            .filter(|value| !value.is_empty())
+            .map(PathBuf::from)
+    };
+    let config_dir = get("OPENCODE_CONFIG_DIR").or_else(|| {
+        get("XDG_CONFIG_HOME")
+            .or_else(|| get("HOME").map(|home| home.join(".config")))
+            .map(|config| config.join("opencode"))
+    });
+    config_dir
+        .and_then(|dir| {
+            std::fs::read_to_string(dir.join("session-bridge-opencode-recent-hours")).ok()
+        })
+        .and_then(|content| content.trim().parse().ok())
+        .unwrap_or(24)
+}
+
 /// The OpenCode service did not answer and we were told not to start it.
 #[derive(Debug)]
 pub struct ServiceNotRunning;
@@ -289,12 +308,9 @@ pub async fn discover_opencode_system(
     } else if api.call("GET", "/api/session/active", None).await.is_err() {
         return Err(anyhow::Error::new(ServiceNotRunning));
     }
-    let hours = env("SESSION_BRIDGE_OPENCODE_RECENT_HOURS")
-        .and_then(|s| s.trim().parse::<u64>().ok())
-        .unwrap_or(24);
     let now_ms = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
         .unwrap_or(0);
-    discover_opencode(&api, &dir, now_ms, hours).await
+    discover_opencode(&api, &dir, now_ms, recent_hours(env)).await
 }

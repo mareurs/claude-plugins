@@ -421,6 +421,93 @@ async fn discover_all_lists_opencode_through_the_cli() {
 }
 
 #[tokio::test]
+async fn discover_reads_the_opencode_recency_marker_from_the_selected_config_dir() {
+    let d = tempfile::tempdir().unwrap();
+    let xdg_data = d.path().join("data");
+    let explicit = d.path().join("explicit");
+    let missing = d.path().join("missing");
+    let xdg_config = d.path().join("config");
+    let home = d.path().join("home");
+    let marker = "session-bridge-opencode-recent-hours";
+    fs::create_dir_all(xdg_data.join("opencode")).unwrap();
+    fs::create_dir_all(&explicit).unwrap();
+    fs::create_dir_all(xdg_config.join("opencode")).unwrap();
+    fs::create_dir_all(home.join(".config/opencode")).unwrap();
+    fs::write(explicit.join(marker), " 6\n").unwrap();
+    fs::write(xdg_config.join("opencode").join(marker), "18\n").unwrap();
+    fs::write(home.join(".config/opencode").join(marker), "0\n").unwrap();
+
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as i64;
+    let rows = [
+        row("ses_recent", now - 2 * HOUR),
+        row("ses_idle", now - 12 * HOUR),
+        row("ses_day", now - 22 * HOUR),
+        row("ses_stale", now - 30 * HOUR),
+        row("ses_running", now - 50 * HOUR),
+    ];
+    let bin = fake_bin(
+        d.path(),
+        json!({
+            "GET /api/session?limit=100": {"out": json!({"data": rows}).to_string()},
+            "GET /api/session/active": {"out": "{\"data\":{\"ses_running\":{}}}"},
+        }),
+    );
+    let invalid = d.path().join("invalid");
+    fs::create_dir_all(&invalid).unwrap();
+    fs::write(invalid.join(marker), "-1").unwrap();
+
+    for (profile, xdg, expected) in [
+        (
+            Some(explicit.as_path()),
+            Some(xdg_config.as_path()),
+            &["ses_recent", "ses_running"][..],
+        ),
+        (
+            None,
+            Some(xdg_config.as_path()),
+            &["ses_recent", "ses_idle", "ses_running"][..],
+        ),
+        (None, None, &["ses_running"][..]),
+        (
+            Some(missing.as_path()),
+            Some(xdg_config.as_path()),
+            &["ses_recent", "ses_idle", "ses_day", "ses_running"][..],
+        ),
+        (
+            Some(invalid.as_path()),
+            Some(xdg_config.as_path()),
+            &["ses_recent", "ses_idle", "ses_day", "ses_running"][..],
+        ),
+    ] {
+        let env = |k: &str| {
+            let path = match k {
+                "SESSION_BRIDGE_OPENCODE_BIN" => Some(bin.as_path()),
+                "XDG_DATA_HOME" => Some(xdg_data.as_path()),
+                "OPENCODE_CONFIG_DIR" => profile,
+                "XDG_CONFIG_HOME" => xdg,
+                "HOME" => Some(home.as_path()),
+                "SESSION_BRIDGE_OPENCODE_RECENT_HOURS" => return Some("100".into()),
+                _ => None,
+            };
+            path.map(|p| p.to_string_lossy().into_owned())
+        };
+        let (sessions, notes) = discover_sessions_all(&empty_roots(d.path()), &env).await;
+        assert!(notes.is_empty(), "{notes:?}");
+        let ids: Vec<_> = sessions
+            .iter()
+            .map(|session| match session {
+                Session::OpenCode(endpoint) => endpoint.session_id.as_str(),
+                other => panic!("unexpected session {other:?}"),
+            })
+            .collect();
+        assert_eq!(ids, expected, "profile={profile:?} xdg={xdg:?}");
+    }
+}
+
+#[tokio::test]
 async fn list_without_opencode_has_no_note() {
     let d = tempfile::tempdir().unwrap();
     let env = |k: &str| match k {

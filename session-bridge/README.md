@@ -108,7 +108,7 @@ Building needs `cargo`. Both routes run the same two commands, `build.sh` first 
 
 The canonical address is `opencode:<OpenCode data dir>:<ses_id>`, so two OpenCode installs on one machine never collide. A `ses_` id, a prefix of at least four characters or a title works only when unambiguous. Self-targeting is refused.
 
-A session is live when it is top-level (not a child, and not one of the bridge's own ask forks) and is running, or was active within `SESSION_BRIDGE_OPENCODE_RECENT_HOURS` (default 24). Deleted or archived sessions are never listed. A bridge fork is recognised by the marker the bridge sets right after forking (title `session-bridge ask <source ses_id>`, `metadata.session_bridge_fork: true`) or by its `session-bridge-reader` agent. A fork the user made in OpenCode carries no marker and is an ordinary session: it is listed, can be targeted, can call, and receives notices.
+A session is live when it is top-level (not a child, and not one of the bridge's own ask forks) and is running, or was active within the configured recency window (24 hours by default). Deleted or archived sessions are never listed. A bridge fork is recognised by the marker the bridge sets right after forking (title `session-bridge ask <source ses_id>`, `metadata.session_bridge_fork: true`) or by its `session-bridge-reader` agent. A fork the user made in OpenCode carries no marker and is an ordinary session: it is listed, can be targeted, can call, and receives notices.
 
 Discovery pages the session list (`GET /api/session?limit=100`, following `cursor.next`; the service default is only the newest 50 rows) until a page holds no row inside the recency window by max(`time.updated`, `time.viewed`) (the same measure as liveness), the cursor ends, or 2000 rows were read (at most 20 list calls). Each running session that no page held is then read with `GET /api/session/{id}` (at most 50) and passes the same top-level and bridge-fork rules. An ask reads the fork's answer back the same way, 20 messages per page and at most 10 pages, until it reaches its own prompt.
 
@@ -136,11 +136,18 @@ An OpenCode session reaches a Claude Code session through `ask_session` (a read-
 | `SESSION_BRIDGE_BIN` | absolute path of the `session-bridge` binary the OpenCode plugin runs; else `PATH`, then `~/.local/bin/session-bridge`, then `${CARGO_HOME:-~/.cargo}/bin/session-bridge` (the OpenCode service's `PATH` may lack `~/.local/bin`) |
 | `SESSION_BRIDGE_BIN_DIR` | build.sh: directory in which to link the binary (default `~/.local/bin`) |
 | `SESSION_BRIDGE_OPENCODE_BIN` | absolute path of the `opencode` executable; else `PATH` |
-| `SESSION_BRIDGE_OPENCODE_RECENT_HOURS` | how long an idle top-level session stays live (default 24) |
 
 ### Settings
 
 The wake of an idle Claude Code session is on when the file `<config-dir>/session-bridge-wake` exists, with `<config-dir>` = `${CLAUDE_CONFIG_DIR:-$HOME/.claude}`. It is a file, not an environment variable. Create it with `touch`; its content is not read. Remove it to turn the wake off: an armed watcher ends within one poll (2 s).
+
+Set the OpenCode recency window by writing a nonnegative integer in hours to
+`session-bridge-opencode-recent-hours` in the OpenCode config directory. Session Bridge
+uses `$OPENCODE_CONFIG_DIR` when set, then `$XDG_CONFIG_HOME/opencode`, then
+`~/.config/opencode`. The default is 24 hours when the selected directory's file is
+missing, unreadable, or invalid. Running sessions remain visible with any value,
+including `0`. If you previously set `SESSION_BRIDGE_OPENCODE_RECENT_HOURS`, move its
+value to this file.
 
 ### Limits
 

@@ -101,7 +101,7 @@ pub async fn list_sessions(
     if my_repo.is_none() && !args.all {
         lines.push("Repository filter not applied: the caller's repository is unknown, so every session is listed.".into());
     }
-    lines.push("Scope: local Linux, Claude native/IPC session registrations, Codex open rollouts and live OpenCode sessions (top-level, not bridge ask forks, running or active within SESSION_BRIDGE_OPENCODE_RECENT_HOURS) and agy conversations whose presence lock a live agy process holds; saved-only Codex threads and hosts without open rollouts are outside this listing.".into());
+    lines.push("Scope: local Linux, Claude native/IPC session registrations, Codex open rollouts and live OpenCode sessions (top-level, not bridge ask forks, running or active within the configured recency window) and agy conversations whose presence lock a live agy process holds; saved-only Codex threads and hosts without open rollouts are outside this listing.".into());
     for note in notes {
         lines.push(format!("Discovery note: {note}"));
     }
