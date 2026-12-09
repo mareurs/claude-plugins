@@ -140,42 +140,63 @@ def cleanup_migrated_source(source: Path, files: dict[Path, tuple[int, ...]]) ->
     return cleaned
 
 
+def _legacy_config_files(source: Path) -> list[Path]:
+    members: list[Path] = []
+    for tree in CONFIG_TREES:
+        root = source / tree
+        if root.is_dir():
+            members.extend(_iter_files(root))
+    for name in CONFIG_FILES:
+        file = source / name
+        if file.is_file():
+            members.append(file)
+    return members
+
+
+def _validate_output_layout(dest: Path, relative_files: set[Path]) -> None:
+    for relative in sorted(relative_files):
+        target = dest / relative
+        if (target.exists() or target.is_symlink()) and not target.is_file():
+            raise ValueError(f"migration path conflict: expected a file at {target}")
+        for relative_parent in relative.parents:
+            parent = dest / relative_parent
+            if relative_parent in relative_files or (
+                (parent.exists() or parent.is_symlink()) and not parent.is_dir()
+            ):
+                raise ValueError(f"migration path conflict: expected a directory at {parent}")
+
+
 def run(*, home: Path, dest: Path, apply: bool) -> dict:
     home = Path(home)
     dest = Path(dest)
     sources = legacy_buddy_dirs(home, dest)
     stats = {"copied": 0, "skipped": 0, "conflicts": 0, "backups": 0, "sources": [str(s) for s in sources]}
-    processed_files: dict[Path, dict[Path, tuple[int, ...]]] = {}
+    processed_files: dict[Path, dict[Path, tuple[int, ...]]] = {src: {} for src in sources}
+    members_by_source = {src: _legacy_config_files(src) for src in sources}
     summons_lines: set[str] = set()
     dest_origin: dict[Path, str] = {}  # rel → profile that last wrote to dest
     # In a dry run, remember which source supplies each planned destination file.
     preview: dict[Path, Path] | None = None if apply else {}
 
+    # Collect history and validate the shape of the complete set of output paths.
     for src in sources:
-        profile = src.parent.name
-        files = processed_files.setdefault(src, {})
-
-        # 1. summons.log → collect for union.
         slog = src / "summons.log"
         if slog.is_file():
             stamp = _source_file_stamp(src, slog) if apply else None
             if stamp is not None:
-                files[slog] = stamp
-            summons_lines.update(
-                ln for ln in slog.read_text().splitlines() if ln.strip()
-            )
+                processed_files[src][slog] = stamp
+            summons_lines.update(ln for ln in slog.read_text().splitlines() if ln.strip())
 
-        # 2. config trees + single config files → newest-wins per relative path.
-        members: list[Path] = []
-        for tree in CONFIG_TREES:
-            tdir = src / tree
-            if tdir.is_dir():
-                members.extend(_iter_files(tdir))
-        for fname in CONFIG_FILES:
-            f = src / fname
-            if f.is_file():
-                members.append(f)
+    relative_files = {
+        file.relative_to(src) for src, members in members_by_source.items() for file in members
+    }
+    if summons_lines:
+        relative_files.add(Path("summons.log"))
+    _validate_output_layout(dest, relative_files)
 
+    for src, members in members_by_source.items():
+        profile = src.parent.name
+        files = processed_files[src]
         for srcf in members:
             stamp = _source_file_stamp(src, srcf) if apply else None
             if stamp is not None:
@@ -203,7 +224,7 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
                     dest_origin[rel] = profile
                 stats["conflicts"] += 1
 
-    # 3. Merge the legacy history into the history already at the destination.
+    # Merge the legacy history into the history already at the destination.
     if summons_lines and apply:
         log = dest / "summons.log"
         previous = log.read_text(encoding="utf-8") if log.is_file() else ""

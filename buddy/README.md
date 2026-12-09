@@ -311,10 +311,11 @@ Each summoned specialist has its own POV memory. Memories accumulate hard-won ju
 On session start, Buddy can move legacy per-profile skills, memory, summons
 history, and identity files into its shared home. If `BUDDY_HOME` is a legacy
 Buddy directory, it serves as the destination for the other profiles. Nested
-source and destination directories are rejected. The summons log combines
-existing history with the imported entries. Automatic cleanup removes processed
-regular files whose metadata still matches the pre-copy state and prunes empty
-directories. Links and files added or changed during the copy remain in the
+source and destination directories are rejected. Both dry run and apply check
+the merged data paths for file and directory collisions before copying.
+The summons log combines existing history with the imported entries. Automatic
+cleanup removes processed regular files whose metadata still matches the
+pre-copy state and prunes empty directories. Links and files added or changed during the copy remain in the
 legacy profile. Conflicting versions are kept in `.migration-backup`. Further
 versions of the same file are archived by content so rerunning the migration
 reuses existing backups.

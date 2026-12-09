@@ -237,6 +237,54 @@ def test_preview_reuses_an_archive_after_planning_the_first_backup(tmp_path):
     assert existing.read_text() == '{"label": "final"}\n'
 
 
+@pytest.mark.parametrize("apply", [False, True])
+def test_migration_rejects_file_directory_conflict_between_profiles(tmp_path, apply):
+    as_file = _profile(tmp_path, ".claude") / "skills" / "shared"
+    as_file.parent.mkdir(parents=True)
+    as_file.write_text("first skill\n")
+    as_directory = _profile(tmp_path, ".claude-sdd") / "skills" / "shared"
+    as_directory.mkdir(parents=True)
+    nested = as_directory / "SKILL.md"
+    nested.write_text("nested skill\n")
+    dest = tmp_path / ".buddy"
+
+    with pytest.raises(ValueError, match="migration path conflict:") as error:
+        migrate.run(home=tmp_path, dest=dest, apply=apply)
+
+    assert not dest.exists()
+    assert "skills/shared" in str(error.value).replace("\\", "/")
+    assert as_file.read_text() == "first skill\n"
+    assert nested.read_text() == "nested skill\n"
+
+
+@pytest.mark.parametrize("apply", [False, True])
+@pytest.mark.parametrize("blocked_output", ["skills/shared", "skills/shared/SKILL.md", "summons.log"])
+def test_migration_rejects_conflicting_destination_before_copying(tmp_path, apply, blocked_output):
+    first = _profile(tmp_path, ".claude") / "identity.json"
+    first.write_text('{"label": "unrelated"}\n')
+    profile = _profile(tmp_path, ".claude-sdd")
+    nested = profile / "skills" / "shared" / "SKILL.md"
+    nested.parent.mkdir(parents=True)
+    nested.write_text("nested skill\n")
+    (profile / "summons.log").write_text("2026-01-02 yeti\n")
+
+    dest = tmp_path / ".buddy"
+    obstruction = dest / blocked_output
+    if blocked_output == "skills/shared":
+        obstruction.parent.mkdir(parents=True)
+        obstruction.write_text("keep this file\n")
+    else:
+        obstruction.mkdir(parents=True)
+    existing_paths = sorted(dest.rglob("*"))
+
+    with pytest.raises(ValueError, match="migration path conflict:") as error:
+        migrate.run(home=tmp_path, dest=dest, apply=apply)
+
+    assert sorted(dest.rglob("*")) == existing_paths
+    assert blocked_output in str(error.value).replace("\\", "/")
+    assert not (dest / "identity.json").exists()
+
+
 def test_cli_apply_respects_session_start_lock(tmp_path):
     import subprocess
     import sys
