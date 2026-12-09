@@ -57,13 +57,13 @@ DEFAULT_PLAN_GLOBS = "docs/superpowers/plans/*.md:docs/superpowers/specs/*.md"
 _MIGRATE_ARTIFACTS = ("skills", "memory", "summons.log", "identity.json")
 
 
-def _pending_migration_sources(home: Path) -> list[Path]:
+def _pending_migration_sources(home: Path, dest: Path) -> list[Path]:
     """Return each <home>/<profile>/buddy dir that still holds a migratable
     artifact (skills/, memory/, summons.log, identity.json). Keying on the
     artifacts — not merely the buddy dir's existence — means detection goes
     false once they are deleted, even if unrelated files linger."""
     out: list[Path] = []
-    for buddy in migrate_global.legacy_buddy_dirs(home):
+    for buddy in migrate_global.legacy_buddy_dirs(home, dest):
         if any((buddy / a).exists() for a in _MIGRATE_ARTIFACTS):
             out.append(buddy)
     return out
@@ -137,10 +137,11 @@ def auto_migrate_if_needed(home: Path | None = None, dest: Path | None = None) -
 
     home = home or Path.home()
     dest = dest or buddy_paths.global_root()
-    sources = _pending_migration_sources(home)
-    if not sources:
-        return None
+
     try:
+        sources = _pending_migration_sources(home, dest)
+        if not sources:
+            return None
         dest.mkdir(parents=True, exist_ok=True)
         # .migrate.lock is left on disk deliberately: deleting a flock'd file
         # invites an unlink/reacquire race (two instances lock different inodes).
@@ -149,6 +150,10 @@ def auto_migrate_if_needed(home: Path | None = None, dest: Path | None = None) -
             if not _try_exclusive_lock(lock):
                 return None  # another CC instance is migrating
             stats = migrate_global.run(home=home, dest=dest, apply=True)
+            merged_sources = set(stats["sources"])
+            sources = [src for src in sources if str(src) in merged_sources]
+            if not sources:
+                return None
             for src in sources:
                 for tree in ("skills", "memory"):
                     p = src / tree

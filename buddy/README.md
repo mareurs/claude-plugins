@@ -309,9 +309,13 @@ Each summoned specialist has its own POV memory. Memories accumulate hard-won ju
 ### Migration from older Buddy profiles
 
 On session start, Buddy can move legacy per-profile skills, memory, summons
-history, and identity files into its shared home. To stop a profile's
-SessionStart hook from starting this migration, create an empty
-`buddy-auto-migrate-off` file in that profile's config directory.
+history, and identity files into its shared home. If `BUDDY_HOME` is a legacy
+Buddy directory, it serves as the destination for the other profiles. Nested
+source and destination directories are rejected. The summons log combines
+existing history with the imported entries.
+
+To stop a profile's SessionStart hook from starting this migration, create an
+empty `buddy-auto-migrate-off` file in that profile's config directory.
 
 The older `BUDDY_NO_AUTO_MIGRATE` environment variable remains an emergency veto.
 A session with that variable set skips automatic migration during upgrades.

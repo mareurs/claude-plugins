@@ -3,8 +3,8 @@ single profile-agnostic home (default ~/.buddy).
 
 Config trees (skills/, memory/, plus identity.json): copy-if-absent,
 skip-if-identical, newest-mtime-wins-if-divergent (loser archived under
-<dest>/.migration-backup/<profile>/<relpath>). summons.log: union of all
-profiles, sorted, deduped.
+<dest>/.migration-backup/<profile>/<relpath>). summons.log: sorted, deduped
+union of the destination history and every legacy profile's history.
 
 Source profiles are left in place; delete them by hand once verified.
 Dry-run by default; pass --apply to write.
@@ -18,8 +18,10 @@ from __future__ import annotations
 
 import argparse
 import filecmp
+import os
 import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 # Per-file config trees migrated with newest-wins semantics.
@@ -28,10 +30,22 @@ CONFIG_TREES = ("skills", "memory")
 CONFIG_FILES = ("identity.json",)
 
 
-def legacy_buddy_dirs(home: Path) -> list[Path]:
-    """Find legacy Buddy directories in standard Claude Code profile locations."""
+def legacy_buddy_dirs(home: Path, dest: Path) -> list[Path]:
+    """Find legacy Buddy directories that can be merged into the destination."""
+    destination = dest.resolve()
     profiles = [home / ".claude", *sorted(home.glob(".claude-*"))]
-    return [profile / "buddy" for profile in profiles if (profile / "buddy").is_dir()]
+    sources: list[Path] = []
+    for profile in profiles:
+        buddy = profile / "buddy"
+        if not buddy.is_dir():
+            continue
+        source = buddy.resolve()
+        if source == destination:
+            continue
+        if source.is_relative_to(destination) or destination.is_relative_to(source):
+            raise ValueError(f"migration source and destination overlap: {source} and {destination}")
+        sources.append(buddy)
+    return sources
 
 
 def _iter_files(root: Path):
@@ -43,7 +57,7 @@ def _iter_files(root: Path):
 def run(*, home: Path, dest: Path, apply: bool) -> dict:
     home = Path(home)
     dest = Path(dest)
-    sources = legacy_buddy_dirs(home)
+    sources = legacy_buddy_dirs(home, dest)
     stats = {"copied": 0, "skipped": 0, "conflicts": 0, "backups": 0, "sources": [str(s) for s in sources]}
     summons_lines: set[str] = set()
     dest_origin: dict[Path, str] = {}  # rel → profile that last wrote to dest
@@ -99,14 +113,30 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
                 stats["conflicts"] += 1
                 stats["backups"] += 1
 
-    # 3. write unioned summons.log.
-    if summons_lines:
-        out = "\n".join(sorted(summons_lines)) + "\n"
-        if apply:
-            dest.mkdir(parents=True, exist_ok=True)
-            (dest / "summons.log").write_text(out)
+    # 3. Merge the legacy history into the history already at the destination.
+    if summons_lines and apply:
+        log = dest / "summons.log"
+        previous = log.read_text(encoding="utf-8") if log.is_file() else ""
+        summons_lines.update(line for line in previous.splitlines() if line.strip())
+        merged = "\n".join(sorted(summons_lines)) + "\n"
+        if merged != previous:
+            _write_summons_log(log, merged)
 
     return stats
+
+
+def _write_summons_log(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, filename = tempfile.mkstemp(prefix=".summons-", dir=path.parent)
+    temporary = Path(filename)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as file:
+            file.write(text)
+        if path.is_file():
+            shutil.copymode(path, temporary)
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def _copy(src: Path, dst: Path, apply: bool) -> None:

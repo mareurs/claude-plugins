@@ -2,6 +2,8 @@
 import time
 from pathlib import Path
 
+import pytest
+
 from scripts import migrate_global as migrate
 
 
@@ -68,13 +70,38 @@ def test_divergent_newest_wins_loser_archived(tmp_path):
 def test_summons_log_union_sorted_deduped(tmp_path):
     home = tmp_path
     dest = tmp_path / ".buddy"
+    dest.mkdir()
+    (dest / "summons.log").write_text("2025-12-31 lotus\n2026-01-02 yeti\n")
     a = _profile(home, ".claude")
     (a / "summons.log").write_text("2026-01-02 yeti\n2026-01-01 crane\n")
     b = _profile(home, ".claude-sdd")
     (b / "summons.log").write_text("2026-01-02 yeti\n2026-01-03 ibex\n")
     migrate.run(home=home, dest=dest, apply=True)
     lines = (dest / "summons.log").read_text().splitlines()
-    assert lines == ["2026-01-01 crane", "2026-01-02 yeti", "2026-01-03 ibex"]
+    assert lines == [
+        "2025-12-31 lotus", "2026-01-01 crane", "2026-01-02 yeti", "2026-01-03 ibex",
+    ]
+
+
+def test_summons_log_keeps_previous_history_on_replace_failure(tmp_path, monkeypatch):
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    log = dest / "summons.log"
+    log.write_text("2025-12-31 lotus\n")
+    legacy = _profile(tmp_path, ".claude") / "summons.log"
+    legacy.write_text("2026-01-02 yeti\n")
+
+    def fail_replace(source, target):
+        raise OSError("replacement failed")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(migrate.os, "replace", fail_replace)
+        with pytest.raises(OSError, match="replacement failed"):
+            migrate.run(home=tmp_path, dest=dest, apply=True)
+
+    assert log.read_text() == "2025-12-31 lotus\n"
+    assert legacy.read_text() == "2026-01-02 yeti\n"
+    assert list(dest.iterdir()) == [log]
 
 
 def test_dry_run_writes_nothing(tmp_path):

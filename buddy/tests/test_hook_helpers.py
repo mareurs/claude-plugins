@@ -696,14 +696,14 @@ def test_pending_migration_sources_detects_artifacts(tmp_path):
     (tmp_path / ".claude-kat" / "buddy" / "summons.log").write_text("x\n")
     # .claude has a buddy dir but NO known artifact -> not pending.
     (tmp_path / ".claude" / "buddy").mkdir(parents=True)
-    found = _pending_migration_sources(tmp_path)
+    found = _pending_migration_sources(tmp_path, tmp_path / ".buddy")
     names = {p.parent.name for p in found}
     assert names == {".claude-sdd", ".claude-kat"}
 
 
 def test_pending_migration_sources_empty_when_none(tmp_path):
     from scripts.hook_helpers import _pending_migration_sources
-    assert _pending_migration_sources(tmp_path) == []
+    assert _pending_migration_sources(tmp_path, tmp_path / ".buddy") == []
 
 
 @pytest.fixture
@@ -760,6 +760,43 @@ def test_auto_migrate_skips_when_profile_cannot_be_checked(tmp_path, monkeypatch
     dest = tmp_path / ".buddy"
 
     assert auto_migrate_if_needed(home=tmp_path, dest=dest) is None
+    assert (src / "skills" / "codescout-pika" / "SKILL.md").read_text() == "pika\n"
+    assert not dest.exists()
+
+
+@pytest.mark.parametrize("alias", [False, True])
+def test_auto_migrate_keeps_a_legacy_directory_used_as_destination(
+    tmp_path, migration_profile, alias
+):
+    from scripts.hook_helpers import auto_migrate_if_needed
+
+    canonical = _legacy_profile(tmp_path, ".claude")
+    dest = canonical
+    if alias:
+        dest = tmp_path / "buddy-link"
+        dest.symlink_to(canonical, target_is_directory=True)
+    src = _legacy_profile(tmp_path, ".claude-sdd")
+    (src / "skills" / "extra").mkdir()
+    (src / "skills" / "extra" / "SKILL.md").write_text("extra\n")
+
+    message = auto_migrate_if_needed(home=tmp_path, dest=dest)
+
+    assert "migrated" in message
+    assert (canonical / "skills" / "codescout-pika" / "SKILL.md").read_text() == "pika\n"
+    assert (canonical / "skills" / "extra" / "SKILL.md").read_text() == "extra\n"
+    assert not src.exists()
+    assert auto_migrate_if_needed(home=tmp_path, dest=dest) is None
+
+
+def test_auto_migrate_refuses_a_destination_inside_legacy_data(tmp_path, migration_profile):
+    from scripts.hook_helpers import auto_migrate_if_needed
+
+    src = _legacy_profile(tmp_path, ".claude-sdd")
+    dest = src / "skills" / "shared-home"
+
+    message = auto_migrate_if_needed(home=tmp_path, dest=dest)
+
+    assert "overlap" in message
     assert (src / "skills" / "codescout-pika" / "SKILL.md").read_text() == "pika\n"
     assert not dest.exists()
 
