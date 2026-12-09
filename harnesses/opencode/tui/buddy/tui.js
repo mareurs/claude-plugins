@@ -39,6 +39,11 @@ export const REPORT = join(HERE, 'report.py');
 const WIDTH = 38; // the sidebar is ~40 columns; statusline.py wraps to COLUMNS
 const PYTHONS = [['python3', []], ['python', []], ['py', ['-3']]]; // buddy/hooks/run.mjs's order
 
+function openCodeConfigDir(env) {
+  const xdg = env.XDG_CONFIG_HOME || join(env.HOME || homedir(), '.config');
+  return resolve(env.OPENCODE_CONFIG_DIR || join(xdg, 'opencode'));
+}
+
 export function statuslineInput(sid, dir) {
   return { session_id: sid || '', cwd: dir, workspace: { current_dir: dir } };
 }
@@ -75,12 +80,12 @@ async function runPython(script, args, { input = '', cwd, env = process.env, tim
 // exit, no output): the caller keeps the frame it has. [] only when statusline.py itself is
 // gone. No output counts as a failed run: statusline.py catches its own exceptions and still
 // exits 0 with nothing printed, and drawing that [] blanked the sidebar.
-export async function renderBuddy(sid, dir, { run } = {}) {
+export async function renderBuddy(sid, dir, { run, env = process.env } = {}) {
   if (!existsSync(STATUSLINE)) return [];
   const res = await runPython(STATUSLINE, [], {
     input: JSON.stringify(statuslineInput(sid, dir)),
     cwd: dir,
-    env: { ...process.env, COLUMNS: String(WIDTH) },
+    env: { ...env, COLUMNS: String(WIDTH), BUDDY_STATUSLINE_PROFILE_DIR: openCodeConfigDir(env) },
     run,
   });
   if (!res || res.code !== 0) return null;
@@ -89,12 +94,10 @@ export async function renderBuddy(sid, dir, { run } = {}) {
 }
 
 // What statusline.py reads, as a cheap key: every file in .buddy/<sid>/ (state, verdicts,
-// recon markers, skill ledger) and the identity file, by mtime and size, plus a time bucket.
-// The bucket is the minute (mood decays over minutes), or 3 s while a file changed in the
-// last 60 s, because a judge verdict's bubble lives 3–60 s (verdicts.py BUBBLE_TTL_*). The
-// sidebar used to start statusline.py every 3 s whatever happened: about 20 Python starts a
-// minute for every open TUI, idle or on the home screen.
-export const FRESH_MS = 60_000;
+// recon markers, skill ledger), the identity file and the verdict duration marker, by mtime
+// and size, plus a time bucket. Use 3 s steps for 61 s after a change so the switch back to
+// minute steps forces a redraw after the inclusive 60 s maximum verdict duration.
+export const FRESH_MS = 61_000;
 export function inputsKey(sid, dir, { now = Date.now(), env = process.env } = {}) {
   const parts = [sid || '', dir || ''];
   let newest = 0;
@@ -108,6 +111,7 @@ export function inputsKey(sid, dir, { now = Date.now(), env = process.env } = {}
     }
   };
   add(join(env.BUDDY_HOME || join(homedir(), '.buddy'), 'identity.json'));
+  add(join(openCodeConfigDir(env), 'buddy-bubble-ttl'));
   if (sid && dir) {
     const sessionDir = join(dir, '.buddy', sid);
     let names = [];

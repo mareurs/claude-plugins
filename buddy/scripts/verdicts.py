@@ -98,7 +98,10 @@ BUBBLE_TTL_MAX = 60
 
 def _bubble_ttl() -> int:
     try:
-        config_dir = os.environ.get("CLAUDE_CONFIG_DIR")
+        # The OpenCode sidebar passes its profile when it starts the renderer.
+        config_dir = os.environ.get("BUDDY_STATUSLINE_PROFILE_DIR") or os.environ.get(
+            "CLAUDE_CONFIG_DIR"
+        )
         profile = Path(config_dir) if config_dir else Path.home() / ".claude"
         raw = int((profile / "buddy-bubble-ttl").read_text(encoding="utf-8").strip())
     except (OSError, RuntimeError, ValueError):

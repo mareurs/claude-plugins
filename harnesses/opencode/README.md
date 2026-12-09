@@ -237,10 +237,16 @@ The spirit animal is the TUI part `tui/buddy/`. It runs buddy's own `statusline.
 same JSON shape Claude Code sends (`session_id`, `cwd`), translates its ANSI colours, and
 draws the rows in `sidebar.content`. It refreshes on session events, and a 3 s check starts
 `statusline.py` only when what it reads has changed: the files in `.buddy/<session id>/`,
-the identity file, or the minute (mood decays over minutes); while a file is under 60 s old,
-every 3 s (a judge verdict's bubble lasts 3–60 s). A run that prints nothing keeps the frame
-on screen: `statusline.py` exits 0 even when it fails. OpenCode reports no context limit, so
-the context-pressure mood signal does not fire.
+the identity file, the verdict duration marker, or the minute (mood decays over minutes).
+The check also refreshes every 3 s for the first 61 s after a file changes so verdicts clear
+after their display time. A run that prints nothing keeps the frame on screen because
+`statusline.py` exits 0 even when it fails. OpenCode reports no context limit, so the
+context-pressure mood signal does not fire.
+
+Set the verdict display time in seconds in `buddy-bubble-ttl` in your OpenCode config
+directory. The sidebar selects `$OPENCODE_CONFIG_DIR`, then `$XDG_CONFIG_HOME/opencode`,
+then `~/.config/opencode`. The default is 10 seconds, and configured values are limited
+to 3–60 seconds.
 
 Verified live on 2.1.3: SessionStart created `.buddy/<session id>/`; PostToolUse counted
 codescout calls; `/buddy-summon testing` spilled the payload file, tracked

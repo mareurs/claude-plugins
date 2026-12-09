@@ -268,6 +268,11 @@ await ok('buddy sidebar inputsKey: a changed session file, a new minute, and 3 s
     assert.notEqual(inputsKey('s', proj, { now: base + 1000, env }), changed, 'the identity file counts');
     utimesSync(f, base / 1000, base / 1000); // a file written at `base`
     assert.notEqual(inputsKey('s', proj, { now: base + 1000, env }), inputsKey('s', proj, { now: base + 4000, env }), 'fresh: a new key every 3 s (verdict bubbles expire in seconds)');
+    assert.notEqual(
+      inputsKey('s', proj, { now: base + 60_100, env }),
+      inputsKey('s', proj, { now: base + 63_100, env }),
+      'the sidebar rechecks after the inclusive expiry of a 60-second verdict',
+    );
     const later = base + FRESH_MS + 1000;
     assert.equal(inputsKey('s', proj, { now: later, env }), inputsKey('s', proj, { now: later + 3000, env }), 'no longer fresh: back to the minute');
   } finally {
@@ -276,7 +281,67 @@ await ok('buddy sidebar inputsKey: a changed session file, a new minute, and 3 s
   }
 });
 
+await ok('buddy sidebar inputsKey tracks the OpenCode verdict duration marker', () => {
+  const home = mkdtempSync(join(tmpdir(), 'buddy-profile-key-'));
+  try {
+    const now = 1_800_000_000_000;
+    const profile = join(home, '.config', 'opencode');
+    const marker = join(profile, 'buddy-bubble-ttl');
+    const env = { HOME: home, BUDDY_HOME: home };
+    const before = inputsKey('s', home, { now, env });
+    mkdirSync(profile, { recursive: true });
+    writeFileSync(marker, '30\n');
+    const present = inputsKey('s', home, { now, env });
+    assert.notEqual(present, before);
+    writeFileSync(marker, '6\n');
+    assert.notEqual(inputsKey('s', home, { now, env }), present);
+    rmSync(marker);
+    assert.equal(inputsKey('s', home, { now, env }), before);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
 const havePython = spawnSync('python3', ['-c', ''], { stdio: 'ignore' }).status === 0;
+if (havePython) await ok('buddy TUI: the real renderer uses the OpenCode profile for verdict duration', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'buddy-profile-render-'));
+  try {
+    const explicit = join(home, 'active');
+    const xdg = join(home, 'xdg');
+    const claude = join(home, '.claude');
+    const xdgProfile = join(xdg, 'opencode');
+    const sessionDir = join(home, '.buddy', 'ses_profile');
+    for (const dir of [explicit, xdgProfile, claude, sessionDir]) mkdirSync(dir, { recursive: true });
+    const marker = 'buddy-bubble-ttl';
+    writeFileSync(join(explicit, marker), '60\n');
+    writeFileSync(join(xdgProfile, marker), '3\n');
+    writeFileSync(join(claude, marker), '3\n');
+    writeFileSync(join(sessionDir, 'verdicts.json'), JSON.stringify({ active_verdicts: [{
+      ts: Math.floor(Date.now() / 1000) - 25,
+      verdict: 'drift',
+      severity: 'warning',
+      correction: 'profile-ttl-proof',
+    }] }));
+
+    const env = {
+      ...process.env,
+      BUDDY_HOME: join(home, '.buddy'),
+      CLAUDE_CONFIG_DIR: claude,
+      OPENCODE_CONFIG_DIR: explicit,
+      XDG_CONFIG_HOME: xdg,
+    };
+    const rendered = async () => (await renderBuddy('ses_profile', home, { env }))
+      ?.flat().map((part) => part.text).join('');
+    assert.match(await rendered(), /profile-ttl-proof/);
+    env.OPENCODE_CONFIG_DIR = '';
+    assert.doesNotMatch(await rendered(), /profile-ttl-proof/);
+    writeFileSync(join(xdgProfile, marker), '60\n');
+    assert.match(await rendered(), /profile-ttl-proof/);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
 if (havePython) {
   await ok('buddy TUI: the REAL statusline.py renders rows for an unknown session', async () => {
     const lines = await renderBuddy('ses_none', '/tmp');
