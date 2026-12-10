@@ -67,7 +67,7 @@ The title of each row ends with its `source`; the key starts with the date of th
 
 - **`box-layout` survey:** a known note makes no plan row. The Gate screen lists it in one line (`known: <note> rejected <date> [[key]]`); the operator may say "reopen" to turn it into a normal row. A deferred note is never known.
 - **D15:** a known note is not a finding. The sweep prints it as one line of the sweep text and does not count it toward the streak. `layout_notes` that are all known is no finding.
-- A rejection stands until the operator reopens it. It does not expire.
+- A rejection stands until the operator reopens it. It does not expire. On "reopen" the skill closes the rejected row `dropped` (reason "reopened <date>"); a `dropped` row does not make a note known, a row closed `mined` still does. `record` skips a row whose title was filed today, so a reopen on the UTC day of the rejection files no new row (a limit of `record.py`, which this change does not touch; added after the Task 1 review).
 
 When the `codescout/layout` collection does not exist, no note is known.
 
