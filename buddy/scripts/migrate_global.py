@@ -268,7 +268,7 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
             else:
                 # Divergent: newest mtime wins; archive the loser under its origin.
                 source_info = srcf.stat()
-                source_wins = source_info.st_mtime > current_info.st_mtime
+                source_wins = source_info.st_mtime_ns > current_info.st_mtime_ns
                 loser = current if source_wins else srcf
                 backup_profile = dest_origin.get(rel, profile) if source_wins else profile
                 if _archive_conflict(

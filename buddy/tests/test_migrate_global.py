@@ -67,6 +67,30 @@ def test_divergent_newest_wins_loser_archived(tmp_path):
     assert any(b.read_text() == "OLD\n" for b in backups)
 
 
+@pytest.mark.parametrize("delta_ns", [0, 1])
+def test_migration_picks_newest_file_at_filesystem_precision(tmp_path, delta_ns):
+    import os
+
+    incoming = _profile(tmp_path, ".claude-sdd") / "identity.json"
+    incoming.write_text('{"label": "incoming"}\n')
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    target = dest / "identity.json"
+    target.write_text('{"label": "current"}\n')
+    base = 1_700_000_000_000_000_000
+    os.utime(target, ns=(base, base))
+    os.utime(incoming, ns=(base + delta_ns, base + delta_ns))
+    if incoming.stat().st_mtime_ns - target.stat().st_mtime_ns != delta_ns:
+        pytest.skip("This filesystem cannot represent the test's timestamp difference.")
+
+    migrate.run(home=tmp_path, dest=dest, apply=True)
+
+    backup = dest / ".migration-backup" / ".claude-sdd" / "identity.json"
+    winner, loser = ("incoming", "current") if delta_ns else ("current", "incoming")
+    assert target.read_text() == f'{{"label": "{winner}"}}\n'
+    assert backup.read_text() == f'{{"label": "{loser}"}}\n'
+
+
 def test_repeated_conflicts_preserve_each_legacy_version(tmp_path):
     import os
 
