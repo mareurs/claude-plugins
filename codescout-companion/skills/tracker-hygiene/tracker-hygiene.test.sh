@@ -134,6 +134,8 @@ ln_has 'A row with status `dropped` is not a rejection that stands: skip it.' "l
 ln_has 'A row closed `mined` still makes its note known.' "layout-notes.md: a mined row still makes a note known"
 ln_has 'With no `codescout/layout` collection, no note is known: skip the call' "layout-notes.md: with no layout collection no note is known and the call is skipped"
 ln_has '`layout_notes` that are all known is no finding.' "layout-notes.md: all-known layout_notes is no finding"
+ln_has '`known: <note> rejected <date> [[key]]`' "layout-notes.md: the line format of a known note"
+ln_has 'relays each note that is not known as printed' "layout-notes.md: the sweep relays each note that is not known as printed"
 row_has D15 'a note that is not known' "the D15 row fires on a note that is not known"
 
 # One spelling of the skill directory placeholder in SKILL.md and the references.
