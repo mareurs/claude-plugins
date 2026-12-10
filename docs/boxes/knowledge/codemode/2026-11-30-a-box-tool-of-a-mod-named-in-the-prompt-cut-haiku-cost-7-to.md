@@ -11,7 +11,7 @@ status_since: 2026-11-30
 
 A mod tool box (find or list box entries as records with status, created, topics, lead) used in 15 of 15 runs when the prompt named it: scripts 3.4 to 3.0, 4.4 to 3.2, 4.8 to 2.6 and input tokens 181K to 168K, 243K to 184K, 247K to 153K on three tasks about status, created date, topics and title; on the plain text count (B4) it cost more: 86K to 127K, 3 of 5 runs used it and one ran 309 tool calls.
 
-**Setup.** Mod cbox (dev-mods/f86f7e50-b848-4a75-b974-11862c9f400e/cbox, tool mcp__cbox__box over codescout box --json plus frontmatter reads). Tasks on frozen truths: B1 open bugs with 'companion mod' in the title (2), B2 entries of codemode/codemode created before 2026-11-30 with topic mods (4), B3 open bugs created before 2026-11-29 (5), B4 files under docs/boxes that contain turn.step (1). Haiku, n=5 per cell, 40 runs in random order, all launched in one burst, control prompt names nothing, T prompt names tools.mcp__cbox__box.
+**Setup.** Mod cbox (dev-mods/f86f7e50-b848-4a75-b974-11862c9f400e/cbox, tool mcp__cbox__box over codescout box --json plus frontmatter reads). Tasks on frozen truths: B1 open bugs with 'companion mod' in the title (2), B2 entries of knowledge/codemode created before 2026-11-30 with topic mods (4), B3 open bugs created before 2026-11-29 (5), B4 files under docs/boxes that contain turn.step (1). Haiku, n=5 per cell, 40 runs in random order, all launched in one burst, control prompt names nothing, T prompt names tools.mcp__cbox__box.
 
 **Per cell (mean scripts, mean nested calls, mean input tokens, runs that used the tool, correct of 5).**
 

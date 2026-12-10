@@ -17,7 +17,7 @@ Mod `cbox`, one tool, `tools.mcp__cbox__box`. Source: `2026-11-30-box-tool-for-c
 | argument | meaning |
 |---|---|
 | query | text to find in titles and bodies; all live boxes unless box is set |
-| box | a box or collection key (`bugs`, `codemode/codemode`); with no query it lists that box, with none of the two it lists every collection |
+| box | a box or collection key (`bugs`, `knowledge/codemode`); with no query it lists that box, with none of the two it lists every collection |
 | status | a status to keep, or `all` (default: every entry; each record carries its status) |
 | topic | keep entries whose frontmatter `topics` or `tags` hold it |
 | limit | default 20 |
@@ -26,7 +26,7 @@ It returns a JSON string: `{total, shown, entries:[{box,key,status,title,kind,cr
 
 ## Evidence
 
-All entries are in the box `codemode/codemode`; every run is Haiku 5.5 or Sonnet 5.5 as a subagent, n=5 per cell, random order, one task per run.
+All entries are in the box `knowledge/codemode`; every run is Haiku 5.5 or Sonnet 5.5 as a subagent, n=5 per cell, random order, one task per run.
 
 1. `2026-11-30-a-box-tool-of-a-mod-named-in-the-prompt-cut-haiku-cost-7-to`: control against the tool named in the prompt, Haiku.
 2. `2026-11-30-the-same-box-tool-with-sonnet-named-in-the-prompt-20-of-20`: same, Sonnet.
@@ -39,7 +39,7 @@ All entries are in the box `codemode/codemode`; every run is Haiku 5.5 or Sonnet
 | task | question | truth |
 |---|---|---|
 | B1 | open entries of `bugs` with "companion mod" in the title | 2 |
-| B2 | entries of `codemode/codemode` created before 2026-11-30 with topic `mods` | 4 |
+| B2 | entries of `knowledge/codemode` created before 2026-11-30 with topic `mods` | 4 |
 | B3 | open entries of `bugs` created before 2026-11-29 | 5 |
 | B4 | files under `docs/boxes` that contain `turn.step` | 1, then 2, then 3 (other sessions add entries; score against the truth of the run) |
 

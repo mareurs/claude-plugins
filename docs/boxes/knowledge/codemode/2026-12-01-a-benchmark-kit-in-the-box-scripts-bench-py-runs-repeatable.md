@@ -9,7 +9,7 @@ log:
 status_since: 2026-12-01
 ---
 
-**What.** `docs/boxes/codemode/codemode/scripts/bench.py` and `scripts/benchlib/` (tasks, sensors, a REPL launcher). The truth of every task is computed from the checkout at prepare time, so it follows the code. Tests: `python3 -m unittest discover -s scripts/tests` (no model needed).
+**What.** `docs/boxes/knowledge/codemode/scripts/bench.py` and `scripts/benchlib/` (tasks, sensors, a REPL launcher). The truth of every task is computed from the checkout at prepare time, so it follows the code. Tests: `python3 -m unittest discover -s scripts/tests` (no model needed).
 
 **Use.**
 1. `bench.py prepare --out DIR [--tasks S1,E1]` writes DIR/tasks.json: 10 tasks (small S1 to S3, complex E1 and E2, traps T1 to T3, batch B1 and B2), the prompt of each task for each arm, and the truth. The repository under test is $BENCH_REPO (default /home/marius/work/claude/codescout); the revision is recorded.

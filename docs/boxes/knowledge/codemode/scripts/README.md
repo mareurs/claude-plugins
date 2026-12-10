@@ -19,7 +19,7 @@ What it is: a set of scripts that measure agents (cost, turns, time, tool errors
 2. Legacy arms (L1 native tools, L2 with codescout MCP): start in the background with run_command run_in_background=true, then end the turn and wait for the wake message: python3 bench.py run --out DIR --arms L1,L2 --models haiku,sonnet --n 3 --jobs 8 --tasks ... Do not pass --config-dir of the codemode profile: claude -p hangs there with no request (bug filed 2026-11-30). The default profile works.
 3. Code Mode arms (d with symbols tools, g without): from a REPL script of a session in manual permission mode (auto mode refuses to start subagents), run the code of benchlib/cm_launch.js with OUT, TASKS, ARMS, MODELS set. Waves of 16 (20 allowed at once). A script lives 10 minutes: give it 2 tasks (24 runs per task set of 2 arms x 2 models x n=3) at a time.
 4. Score: python3 bench.py analyze --out DIR --scan (through run_command: it takes a minute). It writes sensors.jsonl and summary.md. --scan finds the subagents by their description "bench TAG task arm m-i".
-5. Read the wrong runs (bench.py analyze prints them) before you believe a number. File the entry with codescout box codemode/codemode add --title T --kind fact --text body FILE --attach DIR/summary.md.
+5. Read the wrong runs (bench.py analyze prints them) before you believe a number. File the entry with codescout box knowledge/codemode add --title T --kind fact --text body FILE --attach DIR/summary.md.
 
 ## Add a task
 

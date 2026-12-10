@@ -9,7 +9,7 @@ log:
 status_since: 2026-12-01
 ---
 
-The lessons of the benchmark series (entries 1 to 14), in one place, so that the next series starts from them. The kit is in scripts/ of this collection; scripts/README.md says how to run it. Find the numbers with: codescout box codemode/codemode find bench.
+The lessons of the benchmark series (entries 1 to 14), in one place, so that the next series starts from them. The kit is in scripts/ of this collection; scripts/README.md says how to run it. Find the numbers with: codescout box knowledge/codemode find bench.
 
 **What to delegate to Haiku (the map so far).** On two small Rust crates (ledger 300 lines, depot 3195 lines, one 2849-line data file) Haiku 5.5 did as well by content as Sonnet 5.5 on 13 task kinds, at about 1 over 13 of the price (12.9 to 13.1 on the legacy arms): fix a failing test, add a method or a feature in several places (hidden test), rename with a same-name decoy, fix at the right level, review a diff for a planted defect, sum over three files, explain a call chain with 8 required facts, fix a vague bug report, find the maximum in a 400-item table with a unit trap, list the callers of a trait method with a decoy. Where Haiku trailed Sonnet: the codescout tasks on a file of 5846 lines and a count over many files (2 to 4 runs of 24 on S1, S2, E1).
 

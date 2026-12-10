@@ -23,7 +23,7 @@ An agent in Code Mode answers a question about box entries in 2 requests, not 4 
 
 1. **The tool.** Register `box` on `session.start`, answer it on `tool.run`. Resolve the codescout binary without the hash: try `$.mcp.call('codescout', 'run_command', …)` first; if it buffers a long `--json` output, glob `~/.cache/codescout/self-bin/*/codescout` and take the newest. Either way: no hash in the source. Frontmatter reads stay in the tool, 80 entries at most. A failure returns an error string and never throws into the guards.
 2. **The brief.** One `agent.spawn` hook adds one block to the subagent prompt: the name `tools.mcp__cbox__box`, the call shape, one line on when to use it, one line on when not (`grep` for counting text in files). The block is added only when the tool is registered.
-3. **The measurement.** B1 to B4 of the spec, neutral prompt, n=5, Haiku and Sonnet. File the result in the box `codemode/codemode`. Then decide the carrier.
+3. **The measurement.** B1 to B4 of the spec, neutral prompt, n=5, Haiku and Sonnet. File the result in the box `knowledge/codemode`. Then decide the carrier.
 
 ## Constraints
 

@@ -85,9 +85,9 @@
 ### Task 3: Measure and decide the carrier
 
 **Files:**
-- Create: an entry in the box `codemode/codemode` (through `codescout box codemode/codemode add`)
+- Create: an entry in the box `knowledge/codemode` (through `codescout box knowledge/codemode add`)
 
 - [ ] **Step 1: Reload the plugin** (`/reload-plugins`) in a Code Mode profile (`~/.claude-codemode`), and check that the tool is in the list.
 - [ ] **Step 2: Run B1 to B4** of the spec's table, neutral prompt (no tool named), n=5, Haiku and Sonnet, random order, one task per run. Score each answer against the truth of the day. Count requests from messages with non-zero usage.
-- [ ] **Step 3: File the result** in `codemode/codemode`: adoption per task, requests, total tokens against the control column of the spec. Record the decision: `agent.spawn` holds (adoption 30 of 30 on B1 to B3, 0 of 10 on B4 as in the shape arm), or the line moves to the SubagentStart pointer (3336 B today, cap 5000 B in `tests/test-subagent-guidance.sh`).
+- [ ] **Step 3: File the result** in `knowledge/codemode`: adoption per task, requests, total tokens against the control column of the spec. Record the decision: `agent.spawn` holds (adoption 30 of 30 on B1 to B3, 0 of 10 on B4 as in the shape arm), or the line moves to the SubagentStart pointer (3336 B today, cap 5000 B in `tests/test-subagent-guidance.sh`).
 - [ ] **Step 4: Run `./tests/run-all.sh`.** Expected: PASS. Then stop: a release is `./scripts/release.sh codescout-companion patch` with `NO_PUSH=1`, run only when the operator asks.
