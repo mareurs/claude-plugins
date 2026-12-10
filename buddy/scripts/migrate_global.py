@@ -270,9 +270,15 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
                 source_info = srcf.stat()
                 source_wins = source_info.st_mtime_ns > current_info.st_mtime_ns
                 loser = current if source_wins else srcf
+                loser_info = current_info if source_wins else source_info
                 backup_profile = dest_origin.get(rel, profile) if source_wins else profile
                 if _archive_conflict(
-                    loser, dest / ".migration-backup", backup_profile, rel, preview
+                    loser,
+                    dest / ".migration-backup",
+                    backup_profile,
+                    rel,
+                    preview,
+                    expected_stamp=_file_stamp(loser_info),
                 ):
                     stats["backups"] += 1
                 if source_wins:
@@ -319,7 +325,9 @@ def _archive_digest(path: Path) -> str:
         return hashlib.file_digest(file, "sha256").hexdigest()
 
 
-def _create_archive(source: Path, target: Path, preview: dict[Path, Path] | None) -> bool:
+def _create_archive(
+    source: Path, target: Path, preview: dict[Path, Path] | None, *, expected_stamp: tuple[int, ...]
+) -> bool:
     """Copy to an empty archive slot, returning false when it is occupied."""
     if preview is not None:
         if target in preview or target.exists() or target.is_symlink():
@@ -334,11 +342,11 @@ def _create_archive(source: Path, target: Path, preview: dict[Path, Path] | None
 
     try:
         with archived:
-            before = _file_stamp(source.stat())
+            _check_copy_source(source, expected_stamp)
             with source.open("rb") as original:
                 shutil.copyfileobj(original, archived)
         shutil.copystat(source, target)
-        _check_copy_source(source, before)
+        _check_copy_source(source, expected_stamp)
     except BaseException:
         target.unlink(missing_ok=True)
         raise
@@ -346,19 +354,27 @@ def _create_archive(source: Path, target: Path, preview: dict[Path, Path] | None
 
 
 def _archive_conflict(
-    source: Path, root: Path, profile: str, relative: Path, preview: dict[Path, Path] | None
+    source: Path,
+    root: Path,
+    profile: str,
+    relative: Path,
+    preview: dict[Path, Path] | None,
+    *,
+    expected_stamp: tuple[int, ...],
 ) -> bool:
     first = root / profile / relative
-    if _create_archive(source, first, preview):
+    if _create_archive(source, first, preview, expected_stamp=expected_stamp):
         return True
 
     digest = _archive_digest(source)
+    if preview is None:
+        _check_copy_source(source, expected_stamp)
     first_data = first if preview is None else preview.get(first, first)
     if first_data.is_file() and not first.is_symlink() and _archive_digest(first_data) == digest:
         return False
 
     version = root / ".versions" / profile / digest / relative
-    if _create_archive(source, version, preview):
+    if _create_archive(source, version, preview, expected_stamp=expected_stamp):
         if preview is None and _archive_digest(version) != digest:
             version.unlink()
             raise OSError(f"file changed while writing its migration backup: {source}")

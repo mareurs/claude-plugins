@@ -127,6 +127,57 @@ def test_repeated_conflicts_preserve_each_legacy_version(tmp_path):
     assert sorted(archive.rglob("SKILL.md")) == paths
 
 
+@pytest.mark.parametrize("existing_backup", [False, True])
+def test_migration_rejects_loser_changed_before_backup(tmp_path, monkeypatch, existing_backup):
+    import os
+
+    source = _profile(tmp_path, ".claude-sdd") / "identity.json"
+    source.write_text('{"label": "legacy"}\n')
+    os.utime(source, (1000, 1000))
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    target = dest / "identity.json"
+    target.write_text('{"label": "current"}\n')
+    os.utime(target, (2000, 2000))
+    backup = dest / ".migration-backup" / ".claude-sdd" / "identity.json"
+    edited = '{"label": "new legacy edit"}\n'
+
+    def edit_legacy():
+        source.write_text(edited)
+        os.utime(source, (3000, 3000))
+
+    archive = migrate._archive_conflict
+    digest = migrate._archive_digest
+
+    def edit_before_archive(*args, **kwargs):
+        edit_legacy()
+        return archive(*args, **kwargs)
+
+    def edit_before_digest(path):
+        if path == source:
+            edit_legacy()
+        return digest(path)
+
+    with monkeypatch.context() as patch:
+        if existing_backup:
+            backup.parent.mkdir(parents=True)
+            backup.write_text(edited)
+            patch.setattr(migrate, "_archive_digest", edit_before_digest)
+        else:
+            patch.setattr(migrate, "_archive_conflict", edit_before_archive)
+        with pytest.raises(OSError, match="changed during migration copy"):
+            migrate.run(home=tmp_path, dest=dest, apply=True)
+
+    assert source.read_text() == edited
+    assert target.read_text() == '{"label": "current"}\n'
+    archives = sorted(path.read_text() for path in backup.parent.parent.rglob("identity.json"))
+    assert archives == ([edited] if existing_backup else [])
+
+    migrate.run(home=tmp_path, dest=dest, apply=True)
+
+    assert target.read_text() == edited
+
+
 def test_archive_write_failure_keeps_the_current_file(tmp_path, monkeypatch):
     import os
 
