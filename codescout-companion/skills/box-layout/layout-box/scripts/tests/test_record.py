@@ -3,10 +3,12 @@
 The verb is loaded by path, with a fake `codescout` module in `sys.modules`: no test runs a real
 binary or touches the real collection.
 """
+import datetime
 import importlib.util
 import io
 import json
 import sys
+import time
 import types
 from pathlib import Path
 
@@ -200,13 +202,64 @@ def test_live_title_is_skipped(world, monkeypatch, capsys):
     assert world.finds and BOX_DIR in json.dumps(world.finds[0])
 
 
-def test_same_day_live_title_is_skipped(world, monkeypatch, capsys):
+def test_older_rel_path_date_is_filed_again(world, monkeypatch, capsys):
     title = f"{PROJECT}: homeless docs/trackers/a.md"
-    world.live_rows = [{"title": title, "status": "open", "key": f"{TODAY}-homeless-a"}]
+    world.live_rows = [
+        {"title": title, "status": "open", "rel_path": f"{BOX_DIR}/2026-12-01-homeless-a.md"}
+    ]
+    code, out = run(world, monkeypatch, capsys, lines(row()))
+    assert code == 0, out
+    assert "skipped" not in out
+    assert len(world.creates) == 1
+
+
+def test_undated_live_entry_blocks(world, monkeypatch, capsys):
+    title = f"{PROJECT}: homeless docs/trackers/a.md"
+    world.live_rows = [{"title": title, "status": "open", "rel_path": f"{BOX_DIR}/homeless-a.md"}]
     code, out = run(world, monkeypatch, capsys, lines(row()))
     assert code == 0, out
     assert f"skipped {title}" in out
     assert world.creates == []
+
+
+def test_today_is_the_utc_date(world, monkeypatch):
+    def load():
+        spec = importlib.util.spec_from_file_location("layout_record_clock", VERB_PATH)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    module = load()  # the fixture's module has `today` pinned; this one has the real function
+    try:
+        with monkeypatch.context() as m:
+            m.setenv("TZ", "Pacific/Kiritimati")  # UTC+14: the local date is ahead of UTC
+            time.tzset()
+            assert module.today() == datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+
+            # A frozen clock: 23:30 UTC on the 10th is the 11th in the local zone.
+            instant = datetime.datetime(2026, 12, 10, 23, 30, tzinfo=datetime.timezone.utc)
+            local = datetime.timezone(datetime.timedelta(hours=14))
+
+            class FrozenDatetime(datetime.datetime):
+                @classmethod
+                def now(cls, tz=None):
+                    return instant.astimezone(tz or local)
+
+            class FrozenDate(datetime.date):
+                @classmethod
+                def today(cls):
+                    return instant.astimezone(local).date()
+
+            m.setattr(
+                module,
+                "datetime",
+                types.SimpleNamespace(
+                    datetime=FrozenDatetime, date=FrozenDate, timezone=datetime.timezone
+                ),
+            )
+            assert module.today() == "2026-12-10"
+    finally:
+        time.tzset()
 
 
 def test_later_day_live_title_is_filed_again(world, monkeypatch, capsys):

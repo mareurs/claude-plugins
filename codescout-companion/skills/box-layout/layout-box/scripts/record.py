@@ -15,7 +15,8 @@ a `source` that starts with `<CODESCOUT_PROJECT>/` is filed without that prefix,
 `source` that starts with `/` is refused.
 
 The entry title is `<project>: <finding> <source>`. A live entry of the collection with the same
-title (case, spacing and punctuation aside) that was filed today is not filed again: the verb prints
+title (case, spacing and punctuation aside) is not filed again when that live entry was filed today
+(its key starts with today's UTC date) or has no readable date: the verb prints
 `skipped <title>: a live entry has this title`. A live entry of an earlier day does not block a row:
 a row decided again later is filed again. The same title twice in one input is filed once.
 A JSON `null` in `reason` or `proposed_target` counts as absent.
@@ -151,8 +152,8 @@ def entry_name(row):
 
 
 def today():
-    """Today's date, ISO."""
-    return datetime.date.today().isoformat()
+    """Today's date in UTC, ISO: codescout dates a key by the UTC date."""
+    return datetime.datetime.now(datetime.timezone.utc).date().isoformat()
 
 
 DATE_PREFIX = re.compile(r"\d{4}-\d{2}-\d{2}")
