@@ -1,6 +1,6 @@
 # Gate, filing and execute: details
 
-Details of three steps of `SKILL.md`: the rules of each target for section 6 (the targets `new:`, `no-box`, `archive` and the merge or refile of a collection), the bootstrap of the root ledger for section 4, and a plan of today for section 5. A command that prints a git line commits nothing: run that line, by exact name.
+Details of three steps of `SKILL.md`: the rules of each target for section 6 (the targets `new:`, `no-box`, `archive` and the merge or refile of a collection), the bootstrap of the root ledger for section 4, and, for section 5, a plan of today and a rejected box candidate. A command that prints a git line commits nothing: run that line, by exact name.
 
 ## Targets of section 6
 
@@ -22,3 +22,12 @@ The three steps of the gate, each its own approval:
 ## A plan of today
 
 - A plan titled with today's date is open: `add` refuses a second one. Change its rows with `codescout box runtime/runtime edit <key> --old '<old row>' --new '<new row>'` (one occurrence per call), then run the git line it prints. If today's plan is closed, `add` refuses and prints a reopen call (`codescout call doc '{"action":"update","id":"<id>","patch":{"status":"open"}}'`); run it as printed, then edit.
+
+## A rejected box candidate
+
+A rejected box candidate is a separate `decision`. `not_a_box` and `topics` go under `fields`, and the topics value is the candidate's own topic, so that the entry never makes another topic a candidate:
+
+```bash
+codescout box runtime/runtime add --kind decision --title "Not a box: <topic>" \
+  --text body - '{"fields":{"not_a_box":"<topic>","topics":["<topic>"]}}' <<< "Rejected YYYY-MM-DD: <reason>"
+```

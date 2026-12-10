@@ -120,13 +120,13 @@ else
 fi
 
 # not_a_box: nested under fields, topics value is the candidate's topic
-has '{"fields":{"not_a_box":"<topic>","topics":["<topic>"]}}' "not_a_box nested under fields, topics value is <topic>"
-if grep -F '"not_a_box"' "$SKILL" | grep -qF '"topics":["layout"]'; then
+hasref '{"fields":{"not_a_box":"<topic>","topics":["<topic>"]}}' "not_a_box nested under fields, topics value is <topic>"
+if grep -hF '"not_a_box"' "$SKILL" "$REF" | grep -qF '"topics":["layout"]'; then
   fail "not_a_box topics value is not a fixed word" "a fixed topic word follows not_a_box"
 else
   pass "not_a_box topics value is not a fixed word"
 fi
-hasline "not_a_box topic is the candidate's own" 'the topics value is the candidate' 'own topic'
+hasrefline "not_a_box topic is the candidate's own" 'the topics value is the candidate' 'own topic'
 
 # execute the approved rows
 has '## 6. Execute the approved rows' "execute step exists"
@@ -178,7 +178,7 @@ hasline "finding row: layout note" '| layout note |' '`layout_notes`' 'mv:<box>/
 hasline "layout note: the three shapes and the finding name" 'repeats its box name' "is a skill's collection" 'carry the same summary' '`layout-note`'
 has 'summary:<new first sentence>' "plan grammar: summary: target"
 hasline "plan grammar: mv: target" '`mv:<box>/<collection>` (move the collection'
-hasline "plan grammar: executed-row tests of mv: and summary:" 'an `mv:` row' 'its target collection exists and its source is gone' 'a `summary:` row' 'the first sentence of the readme body is the new one'
+hasline "plan grammar: executed-row tests of mv: and summary:" 'an `mv:` row' 'its target collection exists' 'a `summary:` row' 'the first sentence of the readme body is the new one'
 hasline "execute: mv: runs the dry run, then --apply" '`mv:<box>/<collection>`' 'codescout box mv <from> <to>' '--apply'
 hasline "execute: mv: leaves fixtures and says which" 'fixture' 'say which'
 hasline "execute: summary: edits the first sentence of the readme body" '`summary:' 'first sentence of the readme body'
@@ -241,6 +241,36 @@ else
   echo "SKIP: codescout not found; the layout box check was NOT run"
 fi
 
+# record and check work when another box also holds a collection named `layout` (the verb files by address)
+if command -v codescout >/dev/null 2>&1; then
+  LT="$(mktemp -d "${TMPDIR:-/tmp}/box-layout-twin-XXXXXX")"
+  OUT="$LT/record.out"
+  (
+    cd "$LT" && git init -q . && git config user.email t@t && git config user.name t
+    printf '/.codescout/derived.db*\n' > .gitignore && git add .gitignore && git commit -qm init
+    codescout box new "$SCRIPT_DIR/layout-box" --title "Layout proposals" >/dev/null 2>&1 || exit 3
+    codescout box new worklog a/layout --title X >/dev/null 2>&1 || exit 3
+    git add .gitignore docs && git commit -qm boxes || exit 4
+    BEFORE=$(git rev-parse HEAD)
+    printf '%s\n' '{"finding":"layout-note","source":"bugs/bugs","target":"mv:quality/bugs","decision":"approved","outcome":"done"}' \
+      | codescout box codescout/layout record > "$OUT" 2>&1
+    grep -q '^filed ' "$OUT" || exit 5
+    [ "$(git rev-parse HEAD)" != "$BEFORE" ] || exit 6
+    codescout box codescout/layout check >/dev/null 2>&1 || exit 7
+  )
+  rc=$?
+  case $rc in
+    0) pass "record files by address, commits it and check exits 0 while a/layout also exists";;
+    3|4) fail "twin layout setup" "could not make the boxes (rc $rc)";;
+    5) fail "record with a twin collection named layout" "no 'filed' line: $(head -c 300 "$OUT")";;
+    6) fail "record with a twin collection named layout" "no new commit";;
+    *) fail "check with a twin collection named layout" "rc $rc";;
+  esac
+  rm -rf "$LT"
+else
+  echo "SKIP: codescout not found; the twin-collection record check was NOT run"
+fi
+
 # the verbs of the layout box: their pytest folder
 if python3 -c 'import pytest' >/dev/null 2>&1; then
   if out="$(python3 -m pytest -q -p no:cacheprovider "$SCRIPT_DIR/layout-box/scripts/tests" 2>&1)"; then
@@ -260,6 +290,17 @@ hasline "rules: commit the printed paths and the by-hand files" 'Commit only the
 hasline "gate: the reference is read before the first bootstrap step" 'bootstrap' 'before the first step'
 hasrefline "the reference title covers the gate, filing and execute" '# Gate, filing and execute'
 if grep -qE 'codescout box layout (record|check)' "$SKILL" "$REF"; then fail "one spelling of the layout collection" "found 'codescout box layout record|check'"; else pass "one spelling of the layout collection (codescout/layout)"; fi
+
+# final-review wave: I2, I3, I4, M6
+hasline "Record: the source cell comes from the table decided at the gate" 'Take each row' '`source`' 'table decided at the gate' 'never from the filed plan'
+hasline "Close: an mv: row is executed when its target exists; box mv rewrites its source cell" 'an `mv:` row, when its target collection exists' 'rewrites the row' 'source cell to the target'
+if grep -F 'an `mv:` row' "$SKILL" | grep -qF 'its source is gone'; then fail "mv: close rule does not wait for the source to go" "the text still says its source is gone"; else pass "mv: close rule does not wait for the source to go"; fi
+hasline "target choice: a box not made yet has no rule, show the template's default box" 'A box not made yet has no rule' "the template's default box" '`->` in `codescout box new`'
+if grep -qF -- '--project' "$SKILL" "$REF"; then fail "record has no --project flag" "the skill text names --project"; else pass "record has no --project flag in the skill text"; fi
+FR=$(grep -nF 'lists no `codescout/layout` collection, make it first' "$SKILL" | head -1 | cut -d: -f1)
+RR=$(grep -nF 'run `record` once' "$SKILL" | head -1 | cut -d: -f1)
+if [ -n "$FR" ] && [ -n "$RR" ] && [ "$FR" -lt "$RR" ]; then pass "the box is made ($FR) before the first record call ($RR)"; else fail "make the layout box before record" "first-run line '${FR:-none}', record line '${RR:-none}'"; fi
+hasrefline "references/execute.md holds the rejected-candidate rule" 'A rejected box candidate'
 
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

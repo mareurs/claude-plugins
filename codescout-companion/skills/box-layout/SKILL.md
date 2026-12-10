@@ -76,7 +76,7 @@ One table, one row per source or box. Columns, exactly:
   - `summary:<new first sentence>` (replace the first sentence of its readme body).
 - `reason`: one line, with the finding name and the evidence (`days_idle`, record count, the candidate count).
 
-A `mv:` or `new:` row names one of the five boxes. Show its rule (`boxes[].summary` of `codescout box --json`) beside the row.
+A `mv:` or `new:` row names one of the five boxes. Show its rule (`boxes[].summary` of `codescout box --json`) beside the row. A box not made yet has no rule: show the template's default box (`->` in `codescout box new`).
 
 The plan lists only approved rows. A rejected or deferred row is not filed in the plan.
 
@@ -114,12 +114,7 @@ codescout box runtime/runtime supersede <old key>... --title "Box layout YYYY-MM
 
 - A plan titled with today's date exists: `add` refuses; see "A plan of today" in `references/execute.md`.
 
-A rejected box candidate is a separate `decision`. `not_a_box` and `topics` go under `fields`, and the topics value is the candidate's own topic, so that the entry never makes another topic a candidate:
-
-```bash
-codescout box runtime/runtime add --kind decision --title "Not a box: <topic>" \
-  --text body - '{"fields":{"not_a_box":"<topic>","topics":["<topic>"]}}' <<< "Rejected YYYY-MM-DD: <reason>"
-```
+A rejected box candidate is a separate `decision`: see "A rejected box candidate" in `references/execute.md`.
 
 ## 6. Execute the approved rows
 
@@ -134,9 +129,9 @@ A row that no run can finish (a flat file whose target is an existing collection
 
 ## 7. Record the decisions
 
-After Execute, run `record` once with the whole decided table, rejected and deferred rows too (a run that stops early records its rows). An empty table skips `record`: an empty stdin is refused.
-
 When `codescout box --json` lists no `codescout/layout` collection, make it first: `codescout box new <skill dir>/layout-box --title "Layout proposals"`, then commit the paths it prints, by exact name.
+
+After Execute, run `record` once with the whole decided table, rejected and deferred rows too (a run that stops early records its rows). An empty table skips `record`: an empty stdin is refused. Take each row's `source` from the table decided at the gate, never from the filed plan.
 
 ```bash
 codescout box codescout/layout record <<'EOF'
@@ -150,7 +145,7 @@ A bad row prints `NOT DONE — ` with the fix, exits 2 and files nothing: correc
 
 ## 8. Close the plan
 
-A row counts as executed when its source is done: a flat file is gone from its folder (moved or archived), a bug folder holds no bug file, and, for a box target, the target collection holds its entries; a collection address is retired or merged; a `topic <name>` row has its open entries promoted into the new box; an `mv:` row, when its target collection exists and its source is gone; a `summary:` row, when the first sentence of the readme body is the new one. When every row of the plan entry is executed, close it, then run the git line that `close` prints:
+A row counts as executed when its source is done: a flat file is gone from its folder (moved or archived), a bug folder holds no bug file, and, for a box target, the target collection holds its entries; a collection address is retired or merged; a `topic <name>` row has its open entries promoted into the new box; an `mv:` row, when its target collection exists (`box mv` rewrites the row's source cell to the target); a `summary:` row, when the first sentence of the readme body is the new one. When every row of the plan entry is executed, close it, then run the git line that `close` prints:
 
 ```bash
 codescout box runtime/runtime close <entry key> done --text reason - <<< "all rows executed"
