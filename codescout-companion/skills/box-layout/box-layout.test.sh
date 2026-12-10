@@ -184,9 +184,9 @@ hasline "execute: mv: leaves fixtures and says which" 'fixture' 'say which'
 hasline "execute: summary: edits the first sentence of the readme body" '`summary:' 'first sentence of the readme body'
 has '## 7. Record the decisions' "Record step exists"
 has "codescout box codescout/layout record <<'EOF'" "Record: the verb call, by the collection address"
-has 'JSON lines on stdin, one object per row' "Record: the stdin format"
-hasline "Record: row keys" '`finding`' '`source`' '`target`' '`decision`' '`outcome`' '`reason`' '`proposed_target`'
-hasline "Record: outcomes" '`done`' '`refused`' '`none`'
+hasref 'JSON lines on stdin, one object per row' "Record: the stdin format (references/execute.md)"
+hasrefline "Record: row keys" '`finding`' '`source`' '`target`' '`decision`' '`outcome`' '`reason`' '`proposed_target`'
+hasrefline "Record: outcomes" '`done`' '`refused`' '`none`'
 hasline "Record: an empty table skips record" 'empty' 'skip'
 hasline "Record: a bad row refuses the batch" 'NOT DONE' 'files nothing'
 RS=$(grep -nF '## 7. Record the decisions' "$SKILL" | head -1 | cut -d: -f1)
@@ -281,9 +281,32 @@ else
 fi
 
 # fix round 1
-hasline "Record: whole decided table, rejected and deferred rows too (the anti-goal)" 'run `record` once' 'whole decided table' 'rejected and deferred rows too'
-hasline "Record: the target forms start with the plan's own <box>/<collection>" '`target` (`<box>/<collection>`' '`mv:' '`archive` or `no-box`'
-hasline "Record: none means a row not executed" '`none` for a row not executed' 'rejected, deferred' 'flat-file `archive`'
+hasline "Record: two calls, partitioned" 'run `record` twice' 'after the Gate answers' 'after Execute'
+hasline "Record: the Gate call takes the rejected and deferred rows" 'the rejected and deferred rows' 'every other row'
+hasline "Record: a row is filed by one call only (a run across midnight UTC files no row twice)" 'Each row is filed by one `record` call only' 'run `record` twice'
+hasrefline "Record: the target forms start with the plan's own <box>/<collection>" '`target` (`<box>/<collection>`' '`mv:' '`archive` or `no-box`'
+hasrefline "Record: none means a row not executed" '`none` for a row not executed' 'rejected, deferred' 'flat-file `archive`'
+# rejected layout notes are known
+hasline "Gate: a known rejection is one line, reopen turns it into a row" 'known: <note> rejected <date> [[key]]' 'reopen'
+hasline "Gate: a rejected or deferred row is recorded at the gate, before the plan is filed" 'rejected or deferred row' '`record`' 'before the plan is filed'
+has 'codescout box codescout/layout list --all --decision rejected --finding layout-note' "survey: the call that reads rejections"
+hasline "survey: with no layout collection no note is known, and the call is skipped" 'no note is known' 'skipped' '`codescout/layout`'
+hasline "layout note: a known note makes no plan row" 'A known note makes no plan row' 'references/execute.md'
+hasref '## The five box rules' "execute: the five box rules table"
+hasref '## Known rejections' "execute: the known rejections section"
+hasref '| box | rule |' "execute: the rule table header"
+hasref '| `codescout` | A codescout skill, hook or tool writes it, or it measures codescout tool use. |' "execute: rule row codescout"
+hasref '| `quality` | A defect or a gap that someone found: something is wrong or missing. |' "execute: rule row quality"
+hasref '| `knowledge` | Read to learn what is true or what was decided. |' "execute: rule row knowledge"
+hasref '| `runtime` | Read to decide what to do next; the root ledger lives here. |' "execute: rule row runtime"
+hasref '| `knowledge-log` | The log of one work stream, kept as history. |' "execute: rule row knowledge-log"
+hasrefline "execute: the table is marked as copied from the binary" 'copied from codescout 0.15.0' 'DEFAULT_BOXES'
+hasref 'A note is known when every collection address it names has a `layout-note` row with `decision` `rejected`' "execute: the definition of known"
+hasref 'A note that names several collections is known only when every one has a rejected row.' "execute: a note of several collections needs every one rejected"
+hasref 'A deferred row is never known.' "execute: a deferred row is never known"
+hasref 'A rejection stands until the operator reopens it.' "execute: a rejection stands until reopened"
+hasrefline "execute: --all reads a row closed as mined" '`--all`' '`mined`'
+hasrefline "execute: the title of a rejected row ends with its source, its key starts with the date" 'ends with its `source`' 'key starts with the date'
 hasline "findings: a same-summary note makes one row per collection" 'Each finding becomes at most one plan row' 'same-summary note'
 hasline "execute: mv: commits the by-hand files with the printed paths" '`mv:<box>/<collection>`' 'Commit the files you fixed, by exact name' 'printed commit line' "trailer"
 hasline "rules: commit the printed paths and the by-hand files" 'Commit only the paths a command prints and the by-hand files you fixed, by exact name.'
@@ -295,10 +318,10 @@ if grep -qE 'codescout box layout (record|check)' "$SKILL" "$REF"; then fail "on
 hasline "Record: the source cell comes from the table decided at the gate" 'Take each row' '`source`' 'table decided at the gate' 'never from the filed plan'
 hasline "Close: an mv: row is executed when its target exists; box mv rewrites its source cell" 'an `mv:` row, when its target collection exists' 'rewrites the row' 'source cell to the target'
 if grep -F 'an `mv:` row' "$SKILL" | grep -qF 'its source is gone'; then fail "mv: close rule does not wait for the source to go" "the text still says its source is gone"; else pass "mv: close rule does not wait for the source to go"; fi
-hasline "target choice: a box not made yet has no rule, show the template's default box" 'A box not made yet has no rule' "the template's default box" '`->` in `codescout box new`'
+hasline "target choice: the rule of a box not made yet is in the table" 'A box not made yet has no rule' '`references/execute.md`'
 if grep -qF -- '--project' "$SKILL" "$REF"; then fail "record has no --project flag" "the skill text names --project"; else pass "record has no --project flag in the skill text"; fi
 FR=$(grep -nF 'lists no `codescout/layout` collection, make it first' "$SKILL" | head -1 | cut -d: -f1)
-RR=$(grep -nF 'run `record` once' "$SKILL" | head -1 | cut -d: -f1)
+RR=$(grep -nF 'run `record` twice' "$SKILL" | head -1 | cut -d: -f1)
 if [ -n "$FR" ] && [ -n "$RR" ] && [ "$FR" -lt "$RR" ]; then pass "the box is made ($FR) before the first record call ($RR)"; else fail "make the layout box before record" "first-run line '${FR:-none}', record line '${RR:-none}'"; fi
 hasrefline "references/execute.md holds the rejected-candidate rule" 'A rejected box candidate'
 

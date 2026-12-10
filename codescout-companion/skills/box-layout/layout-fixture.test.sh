@@ -5,6 +5,8 @@
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RECON_BOX="$SCRIPT_DIR/../reconnaissance/recon-box"
+LAYOUT_BOX="$SCRIPT_DIR/layout-box"
+REF="$SCRIPT_DIR/references/execute.md"
 PASS=0; FAIL=0
 pass() { echo "PASS: $1"; PASS=$((PASS+1)); }
 fail() { echo "FAIL: $1 -- $2"; FAIL=$((FAIL+1)); }
@@ -68,6 +70,49 @@ cd "$TMP/b" || exit 1
 JB=$(codescout box check --json 2>/dev/null)
 printf '%s' "$JB" | jq -e '.layout_notes == []' >/dev/null 2>&1 \
   && pass "a repository without such a collection has layout_notes == []" || fail "no notes expected" "$(printf '%s' "$JB" | jq -c '.layout_notes' 2>/dev/null)"
+
+# repo C: the five box rules of references/execute.md equal the rules the binary writes into the readmes
+( newrepo "$TMP/c" \
+  && mk worklog codescout/x X \
+  && mk worklog quality/x X \
+  && mk worklog knowledge/x X \
+  && mk worklog knowledge-log/x X ) || { fail "fixture repo C" "could not make the five default boxes"; echo "$PASS passed, $FAIL failed"; exit 1; }
+cd "$TMP/c" || exit 1
+SUMMARIES=$(codescout box --json 2>/dev/null | jq -r '.boxes[] | "\(.key)\t\(.summary)"' 2>/dev/null)
+for k in codescout quality knowledge runtime knowledge-log; do
+  want=$(printf '%s\n' "$SUMMARIES" | awk -F'\t' -v k="$k" '$1==k{print $2}')
+  got=$(sed -n "s/^| \`$k\` | \(.*\) |\$/\1/p" "$REF")
+  if [ -z "$got" ]; then fail "rule table: row of box $k" "no '| \`$k\` | <rule> |' row in references/execute.md"
+  elif [ "$got" = "$want" ]; then pass "rule table: box $k equals the binary's summary"
+  else fail "rule table: box $k" "table '$got' vs binary '${want:-none}'"; fi
+done
+NROWS=$(grep -cE '^\| `[a-z-]+` \| ' "$REF")
+[ "$NROWS" = "5" ] && pass "the rule table has five rows" || fail "rule table rows" "found $NROWS rows of the form '| \`box\` | rule |'"
+
+# repo D: known rejections. A rejected layout-note row is read by `list --all --decision rejected --finding layout-note`,
+# also closed as `mined`; a deferred row and a rejected row of another finding are not.
+( newrepo "$TMP/d" && mk "$LAYOUT_BOX" codescout/layout "Layout proposals" ) || { fail "fixture repo D" "could not make codescout/layout"; echo "$PASS passed, $FAIL failed"; exit 1; }
+cd "$TMP/d" || exit 1
+REC=$(cat <<'EOF' | codescout box codescout/layout record 2>&1
+{"finding":"layout-note","source":"bugs/bugs","target":"mv:quality/bugs","decision":"rejected","outcome":"none"}
+{"finding":"layout-note","source":"notes/recon","target":"mv:codescout/recon","decision":"deferred","outcome":"none"}
+{"finding":"homeless","source":"docs/trackers/x.md","target":"no-box","decision":"rejected","outcome":"none"}
+EOF
+)
+printf '%s' "$REC" | grep -q '^committed ' && pass "record files the three rows" || fail "record of the three rows" "$(printf '%s' "$REC" | head -c 300)"
+REJ="codescout box codescout/layout list --all --decision rejected --finding layout-note"
+R1=$($REJ 2>&1)
+printf '%s\n' "$R1" | grep -q 'layout-note-bugs-bugs.*layout-note bugs/bugs' && pass "the rejected layout-note row is listed" || fail "rejected layout-note listed" "$R1"
+printf '%s\n' "$R1" | grep -q 'notes/recon' && fail "a deferred layout-note row is not listed" "$R1" || pass "a deferred layout-note row is not listed"
+printf '%s\n' "$R1" | grep -q 'homeless' && fail "a rejected row of another finding is not listed" "$R1" || pass "a rejected row of another finding is not listed"
+KEY=$(printf '%s\n' "$R1" | awk '/layout-note bugs\/bugs/{print $1; exit}')
+printf '%s' "$KEY" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}-' && pass "the key starts with the date" || fail "key shape" "'$KEY'"
+codescout box codescout/layout close "$KEY" mined --text reason - <<< "mined" >/dev/null 2>&1 && git add docs && git commit -qm close \
+  || fail "close the rejected row as mined" "close or commit failed"
+R2=$(codescout box codescout/layout list 2>&1)
+printf '%s\n' "$R2" | grep -q 'bugs/bugs' && fail "list without --all hides a row closed as mined" "$R2" || pass "list without --all hides a row closed as mined"
+R3=$($REJ 2>&1)
+printf '%s\n' "$R3" | grep -q "$KEY.*mined" && pass "the call with --all still prints the row closed as mined" || fail "mined row listed with --all" "$R3"
 
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

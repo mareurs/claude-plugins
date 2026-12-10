@@ -33,6 +33,8 @@ A row with status `template` is never a plan row. A row with `last_touch` `untra
 
 Then `memory(action="list")` for the topic names, and for each collection `codescout box <address> list` and its readme.
 
+When `codescout box --json` lists the `codescout/layout` collection, read the rejected notes: `codescout box codescout/layout list --all --decision rejected --finding layout-note`. Without that collection no note is known, and the call is skipped.
+
 ## 2. Findings
 
 Each finding becomes at most one plan row (a same-summary note: one per collection). Report only the findings that fire.
@@ -48,7 +50,7 @@ Each finding becomes at most one plan row (a same-summary note: one per collecti
 | no-box source | a script row with shape `document` (a snapshot or a policy) and `archive` null | `no-box`: move it out as a report or a convention with the `doc` tool's `move` action (arguments `id` and `new_rel_path`, a path relative to the repo root) into the folder the operator names at the gate (a conventions or reports folder of the project); never make a box of it |
 | ledger in memory | a memory topic that holds dated, status-bearing items | tell the operator; no row, no move |
 
-A layout note's finding is `layout-note`, its `source` the collection address. `<a> repeats its box name; move it: codescout box mv <from> <box>/<name>`: pick the box from `codescout`, `quality`, `knowledge`, `runtime`, `knowledge-log`. `<a> is a skill's collection; move it: codescout box mv <from> <to>`: the target `mv:<to>` is given. `<list> carry the same summary; edit the readme of each`: no target, one `summary:<new first sentence>` row per collection of the list, the operator writes the sentence at the gate.
+A known note makes no plan row (`references/execute.md`, "Known rejections"). A layout note's finding is `layout-note`, its `source` the collection address. `<a> repeats its box name; move it: codescout box mv <from> <box>/<name>`: pick the box from `codescout`, `quality`, `knowledge`, `runtime`, `knowledge-log`. `<a> is a skill's collection; move it: codescout box mv <from> <to>`: the target `mv:<to>` is given. `<list> carry the same summary; edit the readme of each`: no target, one `summary:<new first sentence>` row per collection of the list, the operator writes the sentence at the gate.
 
 The `bug-file` rows of one folder whose `archive` is null make ONE plan row: `source` the folder (`docs/issues/`), shape `bug-file`, the reason with the count of files.
 
@@ -76,7 +78,7 @@ One table, one row per source or box. Columns, exactly:
   - `summary:<new first sentence>` (replace the first sentence of its readme body).
 - `reason`: one line, with the finding name and the evidence (`days_idle`, record count, the candidate count).
 
-A `mv:` or `new:` row names one of the five boxes. Show its rule (`boxes[].summary` of `codescout box --json`) beside the row. A box not made yet has no rule: show the template's default box (`->` in `codescout box new`).
+A `mv:` or `new:` row names one of the five boxes. Show its rule (`boxes[].summary` of `codescout box --json`) beside the row. A box not made yet has no rule: show its row of the table in `references/execute.md`.
 
 The plan lists only approved rows. A rejected or deferred row is not filed in the plan.
 
@@ -85,7 +87,8 @@ The plan lists only approved rows. A rejected or deferred row is not filed in th
 Show the whole plan on one screen. The operator answers per row: approve, approve with another target, reject or defer.
 
 - Another target replaces the proposed one in the filed row: a row the script marks `archive` that the operator keeps gets `no-box` or a box target.
-- A deferred row stays out; the next run proposes it again.
+- A rejected or deferred row is filed by `record` (section 7) before the plan is filed. A deferred row stays out of the plan; the next run proposes it again.
+- A known layout note is one line: `known: <note> rejected <date> [[key]]`. The operator may say `reopen`: the note becomes a normal row.
 - A rejected box candidate is filed as a decision with the field `not_a_box` (section 5), so that `codescout box check` stops listing it.
 
 When the repository has no `runtime` collection, say so on the first line of the screen and ask for the bootstrap (read `references/execute.md` before the first step). Each of its three steps is its own approval. When the operator declines, nothing is filed and the run stops.
@@ -131,7 +134,7 @@ A row that no run can finish (a flat file whose target is an existing collection
 
 When `codescout box --json` lists no `codescout/layout` collection, make it first: `codescout box new <skill dir>/layout-box --title "Layout proposals"`, then commit the paths it prints, by exact name.
 
-After Execute, run `record` once with the whole decided table, rejected and deferred rows too (a run that stops early records its rows). An empty table skips `record`: an empty stdin is refused. Take each row's `source` from the table decided at the gate, never from the filed plan.
+Each row is filed by one `record` call only, so run `record` twice: after the Gate answers, the rejected and deferred rows; after Execute, every other row. An empty table skips its call: an empty stdin is refused. Take each row's `source` from the table decided at the gate, never from the filed plan.
 
 ```bash
 codescout box codescout/layout record <<'EOF'
@@ -139,7 +142,7 @@ codescout box codescout/layout record <<'EOF'
 EOF
 ```
 
-JSON lines on stdin, one object per row: `finding` (`layout-note`, `homeless`, `unused`, `misused`, `redundant`, `candidate`, `no-box`, `other`), `source`, `target` (`<box>/<collection>`, `mv:…`, `new:…`, `summary:…`, `archive` or `no-box`), `decision` (`approved`, `changed`, `rejected`, `deferred`; `changed` needs `proposed_target`, the skill's own target), `outcome` (`done`, `refused` when a command refused, `none` for a row not executed: rejected, deferred, cut off, or an approved flat-file `archive`), optional `reason` (`null` means absent).
+The fields of a row: `references/execute.md`.
 
 A bad row prints `NOT DONE — ` with the fix, exits 2 and files nothing: correct it, run again. A row whose title (`<project>: <finding> <source>`) has a live entry filed today is skipped and named. `record` commits what it files.
 
