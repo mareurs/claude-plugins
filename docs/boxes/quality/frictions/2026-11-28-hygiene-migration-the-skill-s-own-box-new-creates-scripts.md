@@ -14,7 +14,7 @@ status_since: 2026-11-29
 tool: codescout trackers check
 ---
 
-**What happened (2026-11-28):** In MRV-poc I moved `docs/trackers/tracker-hygiene-log.md` into the box `hygiene` with the skill `tracker-hygiene`: `codescout box new <skill dir>/hygiene-box hygiene …` (it copied `scripts/check.py` and `scripts/tests/test_check.py` into `docs/boxes/hygiene/hygiene/scripts/`), then the mapping draft of `references/migration.md` (`existing = true`, 44 sections `drop`). `apply` exited 0. `trackers check` exited 1 with two blocking items: `docs/boxes/hygiene/hygiene/scripts/check.py is in the collection folder, and the plan writes no entry there.` and the same for `scripts/tests/test_check.py`.
+**What happened (2026-11-28):** In MRV-poc I moved `docs/trackers/tracker-hygiene-log.md` into the box `hygiene` with the skill `tracker-hygiene`: `codescout box new <skill dir>/hygiene-box hygiene …` (it copied `scripts/check.py` and `scripts/tests/test_check.py` into `docs/boxes/codescout/hygiene/scripts/`), then the mapping draft of `references/migration.md` (`existing = true`, 44 sections `drop`). `apply` exited 0. `trackers check` exited 1 with two blocking items: `docs/boxes/codescout/hygiene/scripts/check.py is in the collection folder, and the plan writes no entry there.` and the same for `scripts/tests/test_check.py`.
 
 **Cause:** The skill's own order creates the folder `scripts/` (step 3, `box new`), and `trackers check` blocks on any file in a collection folder that the plan does not write. So every migration that follows the skill's order ends with a red `check`.
 

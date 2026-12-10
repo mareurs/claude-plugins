@@ -47,7 +47,7 @@ The test project is `eduplanner-ui` (`~/work/mirela/eduplanner-ui`), which has n
 - Repo iron law (CLAUDE.md § IRON LAW): simplicity, natural for an agent, token economy, few turns. Adding `box-layout` costs one more skill description in every session's context (about 300 bytes) and one more skill load in a migration. It is worth it because its job (the layout of boxes) outlives the migration and has no home today.
 - Skill edits are live only after `release.sh` (CLAUDE.md § Plugin Install Path).
 - Tests that pin the text of these skills: `codescout-companion/skills/migrating-trackers/migrating-trackers.test.sh`, `tests/lib/skill_call_legality.py` (runs the hygiene box lines for real and checks the SessionStart hook reads them), `tests/lib/skill_contract_calls.py`, `codescout-companion/skills/tracker-hygiene/d10-extract.test.sh`, `d12-sizes.test.sh`, `hygiene-box/scripts/tests/test_check.py`, `codescout-companion/hooks/session-start.test.sh`. Manual scenarios: `tests/scenarios/migrating-trackers.md`, `tests/scenarios/tracker-hygiene-archive-naming.md`.
-- The SessionStart hook (`codescout-companion/hooks/session-start.mjs`, `readHygieneDue`) reads `next_sweep_due` from `docs/boxes/hygiene/hygiene/` and falls back to the flat log's `next-sweep-due:`. The box path and field name must not change.
+- The SessionStart hook (`codescout-companion/hooks/session-start.mjs`, `readHygieneDue`) reads `next_sweep_due` from `docs/boxes/codescout/hygiene/` and falls back to the flat log's `next-sweep-due:`. The box path and field name must not change.
 - eduplanner-ui is another person's project with a dirty working tree (5 dirty paths on 2026-11-29). All trial work runs in a git worktree outside the system temp directory, nothing is pushed, and the operator approves before the first write there.
 
 ## Approaches
@@ -116,7 +116,7 @@ Changed:
 - **D10 becomes opt-in.** A session log idle 21 days joins the D3 batch. Distill-then-archive runs only for a log the operator picks in the gate.
 - **D8 (bug-file discipline) enters v1 in a minimal form:** a bug file in the live `docs/issues/` whose status is terminal (`fixed`, `closed`, `wontfix`) joins the same archive batch, moved to `docs/issues/archive/`. Entry-level verify-open (D6) stays v2.
 - **Size.** `SKILL.md` keeps the loop, the detector table and the gate rules. The long procedures move to `references/`: catalog repair (precondition detail), D10 distillation, D11 reading rules, the `supersedes` direction note with its evidence. Target: `SKILL.md` at most 15 KB.
-- **Known hygiene-box items** of this repository (`docs/boxes/hygiene/hygiene/`, HY-1 to HY-7) are read during the rewrite; each one the rewrite fixes is closed with the commit.
+- **Known hygiene-box items** of this repository (`docs/boxes/codescout/hygiene/`, HY-1 to HY-7) are read during the rewrite; each one the rewrite fixes is closed with the commit.
 - `SKILL.md` does not mention `migrating-trackers`. Its own migration part (`references/migration.md`, for the old flat log) is a temporary file on the removal manifest.
 
 ### migrating-trackers (temporary)

@@ -19,7 +19,7 @@
 - Every mutation stays human-gated. "Archive by default" changes the default answer of the gate, not the gate.
 - D3 defaults: N = 45 days idle, and no live reader. D10 session logs join the batch at 21 days idle.
 - `tracker-hygiene/SKILL.md` at most 15360 bytes. `box-layout/SKILL.md` at most 12288 bytes. `migrating-trackers/SKILL.md` stays under 20480 bytes (existing test).
-- The hygiene box path `docs/boxes/hygiene/hygiene/` and field `next_sweep_due` do not change (`session-start.mjs` `readHygieneDue`).
+- The hygiene box path `docs/boxes/codescout/hygiene/` and field `next_sweep_due` do not change (`session-start.mjs` `readHygieneDue`).
 - The three fenced blocks that `tests/lib/skill_call_legality.py` `case_hygiene_box` extracts stay in `tracker-hygiene/SKILL.md`, verbatim prefix: `codescout box new <skill dir>/hygiene-box hygiene`, `codescout box hygiene add --kind sweep`, `codescout box hygiene add --kind meta`.
 - Config paths: `${CLAUDE_CONFIG_DIR:-$HOME/.claude}`, never bare `$HOME/.claude`.
 - Commit by explicit paths, never `git add -A`. Push only when the operator asks; release with `NO_PUSH=1`.
