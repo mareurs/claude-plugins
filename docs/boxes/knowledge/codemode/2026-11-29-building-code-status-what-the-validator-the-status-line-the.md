@@ -14,7 +14,7 @@ topics:
 - authoring
 ---
 
-**What:** Five refusals met while building `code-status`; each has an entry in `claude-mod/scratchpad` with the call that failed.
+**What:** Five refusals met while building `code-status`; each has an entry in `knowledge-log/claude-mod-session-log` with the call that failed.
 - `claude plugin validate` refuses `on()` with a non-literal event name: write each registration with a literal.
 - A `StatusLine` tree refuses a `Text` that holds an escape sequence. Only `e.props.text` may carry SGR colors; draw rows as one string there, within `e.props.maxRows`.
 - `claude plugin install <p>@<marketplace>` writes the install record of the profile of the running session only: a profile that is not running gets nothing, and the release roster (`.env`) must list it or `release.sh` seeds no cache for it (`~/.claude-codemode` was missing until 2026-11-29).

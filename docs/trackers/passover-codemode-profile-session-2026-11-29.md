@@ -55,6 +55,6 @@ Updated 2026-11-30 by session `4aeeff76` (`claude-plugins-b9`, same profile):
 
 ## Pointers
 
-- Box `codemode` (`codescout box codemode`), box `claude-mod/scratchpad`, bugs box.
+- Box `codemode` (`codescout box codemode`), box `knowledge-log/claude-mod-session-log`, bugs box.
 - Commits: `session-bridge` `08dc0758` (0.5.0), `92628f8b` (`uds=`), `02d09ed4` (caller fix), `66c6aeea` (reply hint), `1aba921b`; `code-status` `cdc9f46f`; box `f0cc8405`…`cf8f5dbe`.
 - Transcript: `~/.claude-codemode/projects/-home-marius-work-claude-claude-plugins/eac98f85-e112-4de3-a572-c77c448636b6.jsonl`; state `.buddy/eac98f85-e112-4de3-a572-c77c448636b6/`.

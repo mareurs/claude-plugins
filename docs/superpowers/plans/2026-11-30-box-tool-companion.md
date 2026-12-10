@@ -52,7 +52,7 @@
   - `box tool: topic filters every candidate, not the first 80` (100 entries, the 90th holds the topic; expect `total` 1).
   - `box tool: an unknown box returns an error field, not a throw`.
   - `box tool: CRLF frontmatter and a missing topics field do not throw`.
-  - `box tool: the collections of the root view are addressed by address (claude-mod/scratchpad), never by the bare key`.
+  - `box tool: the collections of the root view are addressed by address (knowledge-log/claude-mod-session-log), never by the bare key`.
   - `box tool: status "all" with a query passes --all to find, so a closed entry is found`.
   - `box tool: with no box key, each record's box is read from its path (docs/boxes/<box>/<collection>/…)`.
   - `box tool: {shown:false, not_shown:"…"} from the CLI becomes {total:0, shown:0, entries:[], error:<not_shown>}`.
