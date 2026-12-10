@@ -117,6 +117,45 @@ def test_an_empty_field_is_missing(tmp_path, monkeypatch, capsys, load):
     assert "p: missing field source" in capsys.readouterr().out
 
 
+def run_with(tmp_path, monkeypatch, load, **overrides):
+    answer = project_with(tmp_path, monkeypatch, {"p": ("proposal", {**FIELDS, **overrides})})
+    return load(FakeCodescout(answer)).main([])
+
+
+def test_block_scalar_target_is_read_by_its_text(tmp_path, monkeypatch, capsys, load):
+    # what the binary writes for a value with a newline: `target: |-` and indented lines
+    assert run_with(tmp_path, monkeypatch, load, target="|-\n  summary:line one\n  line two") == 0
+    assert capsys.readouterr().out.strip() == ""
+
+
+def test_block_scalar_with_bad_prefix_names_the_real_text(tmp_path, monkeypatch, capsys, load):
+    assert run_with(tmp_path, monkeypatch, load, target="|-\n  move it:\n  x") == 1
+    line = capsys.readouterr().out.strip()
+    assert "move it:" in line
+    assert "|-" not in line
+
+
+def test_block_scalar_header_with_indent_indicator(tmp_path, monkeypatch, capsys, load):
+    assert run_with(tmp_path, monkeypatch, load, target="|2-\n    archive\n    second line") == 0
+    assert capsys.readouterr().out.strip() == ""
+
+
+def test_block_scalar_with_trailing_newline_header(tmp_path, monkeypatch, capsys, load):
+    assert run_with(tmp_path, monkeypatch, load, target="|\n  no-box\n  more") == 0
+
+
+def test_an_empty_block_scalar_is_missing(tmp_path, monkeypatch, capsys, load):
+    assert run_with(tmp_path, monkeypatch, load, source="|-") == 1
+    assert "p: missing field source" in capsys.readouterr().out
+
+
+def test_single_quoted_value_with_escaped_quote(tmp_path, monkeypatch, capsys, load):
+    # what the binary writes for the value `'archive`
+    assert run_with(tmp_path, monkeypatch, load, target="'''archive'") == 1
+    assert "`'archive`" in capsys.readouterr().out
+    assert run_with(tmp_path, monkeypatch, load, source="'#d leading hash'") == 0
+
+
 def test_bad_target_prefix_is_a_finding(tmp_path, monkeypatch, capsys, load):
     answer = project_with(tmp_path, monkeypatch, {"p": ("proposal", {**FIELDS, "target": "move it somewhere"})})
     assert load(FakeCodescout(answer)).main([]) == 1
