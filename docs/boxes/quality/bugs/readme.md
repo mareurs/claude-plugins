@@ -50,7 +50,7 @@ template: issues
 
 # Bugs
 
-The bugs of this repository. One entry per bug. An entry ends as `fixed`, `mitigated`, `wontfix` or `superseded`.
+The bugs of the plugins, hooks and skills of this repository. One entry per bug. An entry ends as `fixed`, `mitigated`, `wontfix` or `superseded`.
 
 ## When to open a bug
 

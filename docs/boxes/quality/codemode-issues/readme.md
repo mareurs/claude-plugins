@@ -50,7 +50,7 @@ template_version: 2
 
 # Code Mode issues
 
-The bugs of this repository. One entry per bug.
+The bugs found while building on Claude Code code mode. One entry per bug.
 
 ## Entry template
 

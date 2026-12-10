@@ -23,7 +23,7 @@ template: worklog
 
 # Reconnaissance log
 
-The log of one work stream. It ends: when every entry is terminal, the stream is archived whole.
+The reconnaissance log: plan drift, wins and lessons that scouts of this repository filed. It ends: when every entry is terminal, the stream is archived whole.
 
 ## What goes here
 

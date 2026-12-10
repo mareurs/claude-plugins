@@ -6,7 +6,7 @@ created: 2026-11-29
 entry_kind: lesson
 log:
 - '2026-11-29 open created codescout:eac98f85-e112-4de3-a572-c77c448636b6'
-source: claude-mod/scratchpad entries of 2026-11-29; code-status commits 4e66fa19..cdc9f46f
+source: knowledge-log/claude-mod-session-log entries of 2026-11-29; code-status commits 4e66fa19..cdc9f46f
 status_since: 2026-11-29
 topics:
 - mods

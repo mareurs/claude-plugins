@@ -24,7 +24,7 @@ template_version: 1
 
 # Claude mod scratchpad
 
-The log of one work stream. It ends: when every entry is terminal, the stream is archived whole.
+The log of the Claude mod work stream: frictions, wins and residuals. It ends: when every entry is terminal, the stream is archived whole.
 
 ## Entry template
 
