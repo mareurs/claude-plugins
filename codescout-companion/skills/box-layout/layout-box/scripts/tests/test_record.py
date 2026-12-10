@@ -110,7 +110,7 @@ def test_files_one_entry_per_row(world, monkeypatch, capsys):
     assert code == 0, out
     assert len(world.creates) == 3
     for sent, r in zip(world.creates, rows):
-        assert sent["collection"] == "layout"
+        assert sent["collection"] == "codescout/layout"  # the address: another box may hold a collection `layout`
         assert sent["kind"] == "proposal"
         assert sent["title"] == f"{PROJECT}: {r['finding']} {r['source']}"
         assert sent["extra"] == {
@@ -137,11 +137,10 @@ def test_reason_is_the_body(world, monkeypatch, capsys):
     assert world.creates[1]["body"] == "No reason given."
 
 
-def test_project_flag_overrides_the_default(world, monkeypatch, capsys):
-    code, out = run(world, monkeypatch, capsys, lines(row()), ["--project", "other"])
-    assert code == 0, out
-    assert world.creates[0]["title"] == "other: homeless docs/trackers/a.md"
-    assert world.creates[0]["extra"]["project"] == "other"
+def test_project_flag_is_refused(world, monkeypatch, capsys):
+    # the binary reads `--project` after `box` as a path, so the verb never receives the flag
+    out = refused(world, monkeypatch, capsys, lines(row()), ["--project", "other"])
+    assert "takes no arguments" in out and "--project" in out
 
 
 def test_decision_outside_vocabulary_is_refused(world, monkeypatch, capsys):
@@ -347,7 +346,10 @@ def test_codescout_error_is_a_refusal(world, monkeypatch, capsys):
 
 def test_no_project_is_refused(world, monkeypatch, capsys):
     monkeypatch.delenv("CODESCOUT_PROJECT")
-    refused(world, monkeypatch, capsys, lines(row()))
+    out = refused(world, monkeypatch, capsys, lines(row()))
+    assert "CODESCOUT_PROJECT is not set" in out
+    assert "codescout box codescout/layout record" in out
+    assert "--project" not in out
 
 
 def git(cwd, *args):
@@ -373,10 +375,6 @@ def test_default_project_is_the_main_checkout_in_a_linked_worktree(world, monkey
     code, out = run(world, monkeypatch, capsys, lines(row()))
     assert code == 0, out
     assert world.creates[0]["extra"]["project"] == "main-repo"
-    world.creates.clear()
-    code, out = run(world, monkeypatch, capsys, lines(row()), ["--project", "other"])  # --project still wins
-    assert code == 0, out
-    assert world.creates[0]["extra"]["project"] == "other"
 
 
 def test_project_falls_back_when_git_fails(world, monkeypatch, capsys, tmp_path):
@@ -386,3 +384,40 @@ def test_project_falls_back_when_git_fails(world, monkeypatch, capsys, tmp_path)
     code, out = run(world, monkeypatch, capsys, lines(row()))
     assert code == 0, out
     assert world.creates[0]["extra"]["project"] == "plain-folder"
+
+
+def test_titles_that_differ_only_in_punctuation_are_both_filed(world, monkeypatch, capsys):
+    rows = [row(source="docs/trackers/a-b.md"), row(source="docs/trackers/ab.md")]
+    code, out = run(world, monkeypatch, capsys, lines(*rows))
+    assert code == 0, out
+    assert "skipped" not in out
+    assert [c["title"] for c in world.creates] == [
+        f"{PROJECT}: homeless docs/trackers/a-b.md",
+        f"{PROJECT}: homeless docs/trackers/ab.md",
+    ]
+    world.creates.clear()
+    world.live_rows = [  # a live title of today still blocks its own row, exactly
+        {"title": f"{PROJECT}: homeless docs/trackers/a-b.md", "status": "open", "key": f"{TODAY}-x"}
+    ]
+    code, out = run(world, monkeypatch, capsys, lines(*rows))
+    assert code == 0, out
+    assert out.count("skipped") == 1 and "a-b.md" in out
+    assert [c["title"] for c in world.creates] == [f"{PROJECT}: homeless docs/trackers/ab.md"]
+
+
+def test_case_and_spacing_of_a_live_title_still_match(world, monkeypatch, capsys):
+    world.live_rows = [
+        {"title": f"{PROJECT.upper()}:  homeless   docs/trackers/a.md", "status": "open", "key": f"{TODAY}-x"}
+    ]
+    code, out = run(world, monkeypatch, capsys, lines(row()))
+    assert code == 0, out
+    assert "skipped" in out and world.creates == []
+
+
+def test_the_docstring_lists_the_values_and_names_no_flag(world):
+    doc = world.verb.__doc__
+    for value in ("layout-note", "homeless", "candidate", "approved", "deferred", "refused", "none"):
+        assert value in doc
+    for constant in ("FINDINGS", "DECISIONS", "OUTCOMES"):
+        assert constant not in doc
+    assert "Flag:" not in doc

@@ -6,10 +6,12 @@ Input is JSON lines on stdin, one object per plan row:
 Keys `finding`, `source`, `target`, `decision` and `outcome` are required. `reason` is optional and
 becomes the body (`No reason given.` when absent). `proposed_target` is required when `decision` is
 `changed` (`target` is then the operator's, `proposed_target` the skill's) and is filed only when set.
-Flag: `--project <name>` (default: the folder name of the main checkout of `CODESCOUT_PROJECT`, so a
-linked worktree files under the repository's name; the basename of `CODESCOUT_PROJECT` when git cannot say).
+The verb takes no flag. The `project` is the folder name of the main checkout of `CODESCOUT_PROJECT`, so a
+linked worktree files under the repository's name (the basename of `CODESCOUT_PROJECT` when git cannot say).
+Run it as `codescout box codescout/layout record`: the binary sets `CODESCOUT_PROJECT`.
 
-Values: `finding` is one of FINDINGS, `decision` one of DECISIONS, `outcome` one of OUTCOMES. A
+Values: `finding` is one of layout-note, homeless, unused, misused, redundant, candidate, no-box, other;
+`decision` one of approved, changed, rejected, deferred; `outcome` one of done, refused, none. A
 `target` and a `proposed_target` are `<box>/<collection>` (an existing collection; lowercase words, digits and
 hyphens, one slash) or start with `mv:<box>/<collection>`, `new:<template> <box>/<collection>`,
 `summary:<new first sentence>`, `archive` or `no-box`. A `source` is a path relative to the checkout:
@@ -17,7 +19,7 @@ a `source` that starts with `<CODESCOUT_PROJECT>/` is filed without that prefix,
 `source` that starts with `/` is refused.
 
 The entry title is `<project>: <finding> <source>`. A live entry of the collection with the same
-title (case, spacing and punctuation aside) is not filed again when that live entry was filed today
+title (case and spacing aside) is not filed again when that live entry was filed today
 (its key starts with today's UTC date) or has no readable date: the verb prints
 `skipped <title>: a live entry has this title`. A live entry of an earlier day does not block a row:
 a row decided again later is filed again. The same title twice in one input is filed once.
@@ -29,7 +31,6 @@ A refusal prints `NOT DONE — <reason>` and exits 2. Every row is checked befor
 bad row, an input with no row or a line that is not a JSON object files nothing. An entry is created
 only through `codescout.doc.create`, the one write door.
 """
-import argparse
 import datetime
 import json
 import os
@@ -39,7 +40,6 @@ import sys
 
 import codescout
 
-COLLECTION = "layout"
 ENTRY_KIND = "proposal"
 FINDINGS = [
     "layout-note", "homeless", "unused", "misused", "redundant", "candidate", "no-box", "other",
@@ -60,14 +60,9 @@ class Refusal(Exception):
     """A reason the verb files nothing; `main` prints it after `NOT DONE — `."""
 
 
-class Parser(argparse.ArgumentParser):
-    def error(self, message):
-        raise Refusal(message)
-
-
 def normalise(title):
-    """Lowercase, punctuation removed, whitespace collapsed."""
-    return " ".join(re.sub(r"[^\w\s]", "", title.lower()).split())
+    """Case folded, whitespace collapsed: the verb builds its titles itself, so no other difference counts."""
+    return " ".join(title.casefold().split())
 
 
 def title_of(project, row):
@@ -96,13 +91,13 @@ def main_checkout_name(root):
     return os.path.basename(os.path.dirname(common)) or None
 
 
-def project_of(args):
-    if args.project:
-        return args.project
+def project_of():
     root = os.environ.get("CODESCOUT_PROJECT", "").rstrip("/")
     name = main_checkout_name(root) or os.path.basename(root)
     if not name:
-        raise Refusal("no project name: pass --project <name> or set CODESCOUT_PROJECT")
+        raise Refusal(
+            "CODESCOUT_PROJECT is not set; run the verb through `codescout box codescout/layout record`"
+        )
     return name
 
 
@@ -202,10 +197,9 @@ def live_entries():
 
 
 def file_rows(argv):
-    parser = Parser(prog="record", add_help=False)
-    parser.add_argument("--project")
-    args = parser.parse_args(argv)
-    project = project_of(args)
+    if argv:
+        raise Refusal(f"record takes no arguments, and `{argv[0]}` was given (it has no `--project` flag)")
+    project = project_of()
     root = os.environ.get("CODESCOUT_PROJECT", "").rstrip("/")
     rows = read_rows(sys.stdin.read(), root)
 
@@ -233,7 +227,7 @@ def file_rows(argv):
         if "proposed_target" in row:
             extra["proposed_target"] = row["proposed_target"]
         result = codescout.doc.create(
-            collection=COLLECTION, kind=ENTRY_KIND, title=title, extra=extra, body=row["reason"]
+            collection=codescout.box.key(), kind=ENTRY_KIND, title=title, extra=extra, body=row["reason"]
         )
         key = result.get("key") if isinstance(result, dict) else None
         if not key:

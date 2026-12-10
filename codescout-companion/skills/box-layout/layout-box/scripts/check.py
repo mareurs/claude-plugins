@@ -108,7 +108,8 @@ def main(argv=None):
             print(f"{REFUSAL}cannot read {entry.get('path')}: {e}")
             return 2
         found.extend(findings_of(entry, text))
-    print("\n".join(found))
+    if found:
+        print("\n".join(found))
     return 1 if found else 0
 
 

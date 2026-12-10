@@ -84,7 +84,7 @@ def project_with(tmp_path, monkeypatch, files):
 def test_complete_proposal_has_no_finding(tmp_path, monkeypatch, capsys, load):
     answer = project_with(tmp_path, monkeypatch, {"p": ("proposal", FIELDS)})
     assert load(FakeCodescout(answer)).main([]) == 0
-    assert capsys.readouterr().out.strip() == ""
+    assert capsys.readouterr().out == ""
 
 
 @pytest.mark.parametrize(
@@ -98,7 +98,7 @@ def test_each_target_form_is_accepted(target, tmp_path, monkeypatch, load):
 
 def test_existing_collection_target_is_accepted(tmp_path, monkeypatch, capsys, load):
     assert run_with(tmp_path, monkeypatch, load, target="knowledge/patterns", proposed_target="quality/bugs") == 0
-    assert capsys.readouterr().out.strip() == ""
+    assert capsys.readouterr().out == ""
 
 
 @pytest.mark.parametrize("bad", ["a/b/c", "knowledge patterns", "Knowledge/Patterns"])
@@ -140,7 +140,7 @@ def run_with(tmp_path, monkeypatch, load, **overrides):
 def test_block_scalar_target_is_read_by_its_text(tmp_path, monkeypatch, capsys, load):
     # what the binary writes for a value with a newline: `target: |-` and indented lines
     assert run_with(tmp_path, monkeypatch, load, target="|-\n  summary:line one\n  line two") == 0
-    assert capsys.readouterr().out.strip() == ""
+    assert capsys.readouterr().out == ""
 
 
 def test_block_scalar_with_bad_prefix_names_the_real_text(tmp_path, monkeypatch, capsys, load):
@@ -152,7 +152,7 @@ def test_block_scalar_with_bad_prefix_names_the_real_text(tmp_path, monkeypatch,
 
 def test_block_scalar_header_with_indent_indicator(tmp_path, monkeypatch, capsys, load):
     assert run_with(tmp_path, monkeypatch, load, target="|2-\n    archive\n    second line") == 0
-    assert capsys.readouterr().out.strip() == ""
+    assert capsys.readouterr().out == ""
 
 
 def test_block_scalar_with_trailing_newline_header(tmp_path, monkeypatch, capsys, load):
@@ -199,7 +199,7 @@ def test_every_finding_is_reported(tmp_path, monkeypatch, capsys, load):
 def test_friction_entries_are_ignored(tmp_path, monkeypatch, capsys, load):
     answer = project_with(tmp_path, monkeypatch, {"f": ("friction", {"project": "t"})})
     assert load(FakeCodescout(answer)).main([]) == 0
-    assert capsys.readouterr().out.strip() == ""
+    assert capsys.readouterr().out == ""
 
 
 def test_check_writes_nothing(tmp_path, monkeypatch, load):
