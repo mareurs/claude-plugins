@@ -6,8 +6,8 @@
 # working tree moves on its own.
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DIR="$ROOT/docs/boxes/frictions/frictions/scripts"
-README="$ROOT/docs/boxes/frictions/frictions/readme.md"
+DIR="$ROOT/docs/boxes/quality/frictions/scripts"
+README="$ROOT/docs/boxes/quality/frictions/readme.md"
 SRC="${CODESCOUT_REPO:-$ROOT/../codescout}/docs/boxes/quality/frictions/scripts"
 PASS=0; FAIL=0
 ok()  { echo "  PASS: $1"; PASS=$((PASS+1)); }
@@ -25,10 +25,10 @@ done
 if git -C "$ROOT" check-ignore -q "$DIR/note.py"; then
   bad ".codescout/box is ignored" "keep '!/.codescout/box/' in .gitignore"
 else ok ".codescout/box is not ignored"; fi
-if [ -n "$(git -C "$ROOT" ls-files -- docs/boxes/frictions/frictions/scripts)" ]; then ok "the scripts are tracked"
-else bad "the scripts are not tracked" "git add docs/boxes/frictions/frictions/scripts"; fi
+if [ -n "$(git -C "$ROOT" ls-files -- docs/boxes/quality/frictions/scripts)" ]; then ok "the scripts are tracked"
+else bad "the scripts are not tracked" "git add docs/boxes/quality/frictions/scripts"; fi
 # The state of the verbs is regenerable and stays out of the repository.
-if git -C "$ROOT" check-ignore -q "$ROOT/.codescout/box/state/frictions/frictions/x"; then ok ".codescout/box/state is ignored"
+if git -C "$ROOT" check-ignore -q "$ROOT/.codescout/box/state/quality/frictions/x"; then ok ".codescout/box/state is ignored"
 else bad ".codescout/box/state is not ignored" "keep '/.codescout/box/state/' in .gitignore"; fi
 
 # The scripts file an inbox entry and admit it with an FR-N: the readme must declare both.

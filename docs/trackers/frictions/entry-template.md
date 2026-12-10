@@ -9,7 +9,7 @@ tags:
 
 # Frictions — entry template and vocabularies
 
-This tracker holds the template of a friction entry and the vocabularies of its fields. The rules and the verbs are in [[frictions-frictions|the frictions ledger]].
+This tracker holds the template of a friction entry and the vocabularies of its fields. The rules and the verbs are in [[quality-frictions|the frictions ledger]].
 
 ## Vocabularies
 

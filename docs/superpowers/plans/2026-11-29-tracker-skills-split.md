@@ -164,7 +164,7 @@ git commit -m "feat(box-layout): layout_inventory.py, one survey row per flat tr
 **Files:**
 - Modify: `codescout-companion/skills/tracker-hygiene/references/migration.md`
 
-- [ ] **Step 1: Add, from the three open frictions of 2026-11-28 in `docs/boxes/frictions/frictions/` (read each with `codescout box frictions show <key> --full`):**
+- [ ] **Step 1: Add, from the three open frictions of 2026-11-28 in `docs/boxes/quality/frictions/` (read each with `codescout box frictions show <key> --full`):**
   - step 3: when `codescout box` answers `NOT DONE … box migrate`, show the dry run of `codescout box migrate`, ask, then `--apply`; never make the collection by another route.
   - Known snags: `trackers check` blocks on the box's own `scripts/`; show the item, the box is sound.
   - `[status_map]`: a word that says fixed or closed → `done`; promoted → `promoted` with a `**Promoted to:**` line; each `done` entry with no stated date needs `overrides.<token>.closed` (the `created` date or the date the text names, never the migration day).
