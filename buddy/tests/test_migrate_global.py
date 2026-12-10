@@ -161,6 +161,55 @@ def test_partial_file_copy_keeps_the_destination_unchanged(tmp_path, monkeypatch
     assert not list(dest.glob(".migration-copy-*"))
 
 
+@pytest.mark.parametrize("stage", ["destination", "archive"])
+def test_migration_refuses_data_changed_while_copying(tmp_path, monkeypatch, stage):
+    import os
+
+    incoming = _profile(tmp_path, ".claude-sdd") / "identity.json"
+    incoming.write_text('{"label": "incoming"}\n')
+    os.utime(incoming, (3000, 3000))
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    target = dest / "identity.json"
+    target.write_text('{"label": "original"}\n')
+    os.utime(target, (1000, 1000))
+    changed = incoming if stage == "destination" else target
+
+    def change_file():
+        before = changed.stat()
+        changed.write_text('{"label": "modified"}\n')
+        if os.name != "nt":
+            os.utime(changed, ns=(before.st_atime_ns, before.st_mtime_ns))
+
+    copy2 = migrate.shutil.copy2
+    copyfileobj = migrate.shutil.copyfileobj
+
+    def edit_after_copy(source, temporary):
+        result = copy2(source, temporary)
+        change_file()
+        return result
+
+    def edit_during_archive(source, backup):
+        copyfileobj(source, backup)
+        change_file()
+
+    with monkeypatch.context() as patch:
+        if stage == "destination":
+            patch.setattr(migrate.shutil, "copy2", edit_after_copy)
+        else:
+            patch.setattr(migrate.shutil, "copyfileobj", edit_during_archive)
+        with pytest.raises(OSError, match="changed during migration copy"):
+            migrate.run(home=tmp_path, dest=dest, apply=True)
+
+    assert changed.read_text() == '{"label": "modified"}\n'
+    assert not list(dest.glob(".migration-copy-*"))
+    if stage == "destination":
+        assert target.read_text() == '{"label": "original"}\n'
+    else:
+        assert incoming.read_text() == '{"label": "incoming"}\n'
+        assert not list((dest / ".migration-backup").rglob("identity.json"))
+
+
 def test_replacing_a_linked_destination_keeps_the_link_and_incoming_metadata(tmp_path):
     import os
 

@@ -314,9 +314,10 @@ Buddy directory, it serves as the destination for the other profiles. Nested
 source and destination directories are rejected. Both dry run and apply check
 the merged data paths for file and directory collisions before copying.
 Each file is copied to a temporary path before replacing its destination,
-so an interrupted copy leaves the existing file intact. The summons log
-combines existing history with the imported entries under a lock shared by
-summon, dismiss, and introspect history writes.
+so an interrupted copy leaves the existing file intact. Migration stops the
+transfer if the source metadata changes while it copies the file or its backup.
+The summons log combines existing history with the imported entries under a
+lock shared by summon, dismiss, and introspect history writes.
 
 Automatic cleanup removes processed regular files whose metadata still matches
 the pre-copy state and prunes empty directories. Links and files added or changed

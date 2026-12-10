@@ -99,6 +99,15 @@ def _iter_files(root: Path):
             yield p
 
 
+def _file_stamp(info: os.stat_result) -> tuple[int, ...]:
+    return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
+def _check_copy_source(path: Path, before: tuple[int, ...]) -> None:
+    if _file_stamp(path.stat()) != before:
+        raise OSError(f"{path} changed during migration copy")
+
+
 def _source_file_stamp(source: Path, path: Path) -> tuple[int, ...] | None:
     try:
         # Preserve links rather than unlinking a path through a linked directory.
@@ -113,7 +122,7 @@ def _source_file_stamp(source: Path, path: Path) -> tuple[int, ...] | None:
 
     if not stat.S_ISREG(info.st_mode):
         return None
-    return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+    return _file_stamp(info)
 
 
 def cleanup_migrated_source(source: Path, files: dict[Path, tuple[int, ...]]) -> bool:
@@ -282,9 +291,12 @@ def _create_archive(source: Path, target: Path, preview: dict[Path, Path] | None
         return False
 
     try:
-        with archived, source.open("rb") as original:
-            shutil.copyfileobj(original, archived)
+        with archived:
+            before = _file_stamp(source.stat())
+            with source.open("rb") as original:
+                shutil.copyfileobj(original, archived)
         shutil.copystat(source, target)
+        _check_copy_source(source, before)
     except BaseException:
         target.unlink(missing_ok=True)
         raise
@@ -323,11 +335,13 @@ def _copy(src: Path, dst: Path, preview: dict[Path, Path] | None) -> None:
     # Preserve a configured link while replacing its target on the same filesystem.
     target = dst.resolve(strict=True) if dst.is_symlink() else dst
     target.parent.mkdir(parents=True, exist_ok=True)
+    before = _file_stamp(src.stat())
     fd, filename = tempfile.mkstemp(prefix=".migration-copy-", dir=target.parent)
     temporary = Path(filename)
     try:
         os.close(fd)
         shutil.copy2(src, temporary)
+        _check_copy_source(src, before)
         os.replace(temporary, target)
     finally:
         temporary.unlink(missing_ok=True)
