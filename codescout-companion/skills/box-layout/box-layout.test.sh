@@ -88,7 +88,7 @@ has '  - `<box>/<collection>` (an existing collection takes the records),' "targ
 has '  - `new:<template> <box>/<collection>` (make it from that template),' "target form: new:<template>"
 has '  - `archive` (retire or archive whole),' "target form: archive"
 has '  - `no-box` (not a record ledger),' "target form: no-box"
-has 'The plan lists only approved rows. A rejected or deferred row is not filed.' "plan lists approved rows only"
+has 'The plan lists only approved rows. A rejected or deferred row is not filed in the plan.' "plan lists approved rows only"
 
 # gate
 has 'The operator answers per row: approve, approve with another target, reject or defer.' "gate: approve, another target, reject or defer"
@@ -110,8 +110,8 @@ has "--text body - '{\"fields\":{\"topics\":[\"box-layout\"]}}' < plan.md" "plan
 has 'Consumers read the newest open `Box layout` entry.' "consumers read the newest open plan"
 hasline "older open plan: supersede closes it as superseded" 'An older open plan' 'close the old one in one call' '`superseded`'
 has 'codescout box runtime/runtime supersede <old key>... --title "Box layout YYYY-MM-DD"' "supersede line for an older plan"
-hasline "same-day plan: add refuses, edit the rows" "A plan titled with today's date is open" '`add` refuses a second one' 'codescout box runtime/runtime edit <key> --old'
-hasline "same-day closed plan: reopen call carries status open" "If today's plan is closed" 'reopen call' '"patch":{"status":"open"}' 'run it as printed'
+hasrefline "same-day plan: add refuses, edit the rows" "A plan titled with today's date is open" '`add` refuses a second one' 'codescout box runtime/runtime edit <key> --old'
+hasrefline "same-day closed plan: reopen call carries status open" "If today's plan is closed" 'reopen call' '"patch":{"status":"open"}' 'run it as printed'
 hasline "no-box move: doc move action with id and new_rel_path, no executed doc() call" '`no-box`: move it out' "the \`doc\` tool's \`move\` action" '`id` and `new_rel_path`'
 if grep -qE 'doc\(action="move"' "$SKILL"; then
   fail "no bare doc(action=\"move\") call" "tests/test-skill-call-legality.sh would execute it against its fixture"
@@ -183,7 +183,7 @@ hasline "execute: mv: runs the dry run, then --apply" '`mv:<box>/<collection>`' 
 hasline "execute: mv: leaves fixtures and says which" 'fixture' 'say which'
 hasline "execute: summary: edits the first sentence of the readme body" '`summary:' 'first sentence of the readme body'
 has '## 7. Record the decisions' "Record step exists"
-has "codescout box layout record <<'EOF'" "Record: the verb call"
+has "codescout box codescout/layout record <<'EOF'" "Record: the verb call, by the collection address"
 has 'JSON lines on stdin, one object per row' "Record: the stdin format"
 hasline "Record: row keys" '`finding`' '`source`' '`target`' '`decision`' '`outcome`' '`reason`' '`proposed_target`'
 hasline "Record: outcomes" '`done`' '`refused`' '`none`'
@@ -197,15 +197,23 @@ hasline "first run: the layout box is made from the skill folder" 'codescout box
 hasline "execute: section 6 points to the reference" 'references/execute.md' 'new:' 'no-box' 'archive'
 [ -f "$REF" ] && pass "references/execute.md exists" || fail "references/execute.md exists" "absent"
 
-# every bare template word after `codescout box new ` is a name the binary lists
+# every bare template word after `codescout box new ` (SKILL.md and the reference) is a name the binary lists
 if command -v codescout >/dev/null 2>&1; then
   LISTED=$(codescout box new 2>/dev/null | awk '/^  [a-z]/{print $1}')
   if [ -z "$LISTED" ]; then
     echo "SKIP: codescout box new listed no templates; the template-name check was NOT run"
   else
-    for w in $(grep -oE 'codescout box new [^ `]+' "$SKILL" | awk '{print $4}' | grep -v '^<' | sort -u); do
-      printf '%s\n' "$LISTED" | grep -qx -- "$w" && pass "template word '$w' is listed by codescout box new" || fail "template word '$w'" "not listed by codescout box new"
-    done
+    WORDS=$(grep -ohE 'codescout box new [^ `]+' "$SKILL" "$REF" 2>/dev/null | awk '{print $4}' | grep -v '^<' | sort -u)
+    if [ -z "$WORDS" ]; then
+      fail "template words" "no bare word after 'codescout box new ' found in SKILL.md or references/execute.md: nothing was checked"
+    else
+      N=0
+      for w in $WORDS; do
+        N=$((N+1))
+        printf '%s\n' "$LISTED" | grep -qx -- "$w" && pass "template word '$w' is listed by codescout box new" || fail "template word '$w'" "not listed by codescout box new"
+      done
+      pass "the template-name check looked at $N word(s)"
+    fi
   fi
 else
   echo "SKIP: codescout not found; the template-name check was NOT run"
@@ -241,6 +249,17 @@ if python3 -c 'import pytest' >/dev/null 2>&1; then
 else
   echo "SKIP: pytest not found; the layout-box verb tests were NOT run"
 fi
+
+# fix round 1
+hasline "Record: whole decided table, rejected and deferred rows too (the anti-goal)" 'run `record` once' 'whole decided table' 'rejected and deferred rows too'
+hasline "Record: the target forms start with the plan's own <box>/<collection>" '`target` (`<box>/<collection>`' '`mv:' '`archive` or `no-box`'
+hasline "Record: none means a row not executed" '`none` for a row not executed' 'rejected, deferred' 'flat-file `archive`'
+hasline "findings: a same-summary note makes one row per collection" 'Each finding becomes at most one plan row' 'same-summary note'
+hasline "execute: mv: commits the by-hand files with the printed paths" '`mv:<box>/<collection>`' 'Commit the files you fixed, by exact name' 'printed commit line' "trailer"
+hasline "rules: commit the printed paths and the by-hand files" 'Commit only the paths a command prints and the by-hand files you fixed, by exact name.'
+hasline "gate: the reference is read before the first bootstrap step" 'bootstrap' 'before the first step'
+hasrefline "the reference title covers the gate, filing and execute" '# Gate, filing and execute'
+if grep -qE 'codescout box layout (record|check)' "$SKILL" "$REF"; then fail "one spelling of the layout collection" "found 'codescout box layout record|check'"; else pass "one spelling of the layout collection (codescout/layout)"; fi
 
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

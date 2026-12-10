@@ -35,7 +35,7 @@ Then `memory(action="list")` for the topic names, and for each collection `codes
 
 ## 2. Findings
 
-Each finding becomes at most one plan row. Report only the findings that fire.
+Each finding becomes at most one plan row (a same-summary note: one per collection). Report only the findings that fire.
 
 | Finding | Detect | Proposed row |
 |---|---|---|
@@ -78,7 +78,7 @@ One table, one row per source or box. Columns, exactly:
 
 A `mv:` or `new:` row names one of the five boxes. Show its rule (`boxes[].summary` of `codescout box --json`) beside the row.
 
-The plan lists only approved rows. A rejected or deferred row is not filed.
+The plan lists only approved rows. A rejected or deferred row is not filed in the plan.
 
 ## 4. Gate
 
@@ -88,7 +88,7 @@ Show the whole plan on one screen. The operator answers per row: approve, approv
 - A deferred row stays out; the next run proposes it again.
 - A rejected box candidate is filed as a decision with the field `not_a_box` (section 5), so that `codescout box check` stops listing it.
 
-When the repository has no `runtime` collection, say so on the first line of the screen and ask for the bootstrap (steps: `references/execute.md`). Each of its three steps is its own approval. When the operator declines, nothing is filed and the run stops.
+When the repository has no `runtime` collection, say so on the first line of the screen and ask for the bootstrap (read `references/execute.md` before the first step). Each of its three steps is its own approval. When the operator declines, nothing is filed and the run stops.
 
 ## 5. File the plan
 
@@ -112,7 +112,7 @@ codescout box runtime/runtime supersede <old key>... --title "Box layout YYYY-MM
   --text body - '{"fields":{"topics":["box-layout"]}}' < plan.md
 ```
 
-- A plan titled with today's date is open: `add` refuses a second one. Change its rows with `codescout box runtime/runtime edit <key> --old '<old row>' --new '<new row>'` (one occurrence per call), then run the git line it prints. If today's plan is closed, `add` refuses and prints a reopen call (`codescout call doc '{"action":"update","id":"<id>","patch":{"status":"open"}}'`); run it as printed, then edit.
+- A plan titled with today's date exists: `add` refuses; see "A plan of today" in `references/execute.md`.
 
 A rejected box candidate is a separate `decision`. `not_a_box` and `topics` go under `fields`, and the topics value is the candidate's own topic, so that the entry never makes another topic a candidate:
 
@@ -127,7 +127,7 @@ Execute the rows of the filed plan, row by row. Show each result and stop at a r
 
 The rules of the targets `new:`, `no-box`, `archive` and of a merge or refile: `references/execute.md`.
 
-- `mv:<box>/<collection>`: run `codescout box mv <from> <to>` as a dry run, show the places it lists "by hand", then run it with `--apply` (the row is approved). Fix the "by hand" places that cite this repository's own collection (a script, a CI file, a test); leave a place that models another project (a fixture), and say which. Run the commit line it prints and `codescout box check`.
+- `mv:<box>/<collection>`: run `codescout box mv <from> <to>` as a dry run, show the places it lists "by hand", then run it with `--apply` (the row is approved). Fix the "by hand" places that cite this repository's own collection (a script, a CI file); leave a place that models another project (a fixture), and say which. Commit the files you fixed, by exact name, with the paths of the printed commit line, plus the project's trailer; then run `codescout box check`.
 - `summary:<new first sentence>`: replace the first sentence of the readme body of the collection, and commit the readme by name.
 
 A row that no run can finish (a flat file whose target is an existing collection, or a retire that was refused) stays in the open plan until it is done.
@@ -139,14 +139,14 @@ After Execute, run `record` once with the whole decided table, rejected and defe
 When `codescout box --json` lists no `codescout/layout` collection, make it first: `codescout box new <skill dir>/layout-box --title "Layout proposals"`, then commit the paths it prints, by exact name.
 
 ```bash
-codescout box layout record <<'EOF'
+codescout box codescout/layout record <<'EOF'
 {"finding":"layout-note","source":"bugs/bugs","target":"mv:quality/bugs","decision":"approved","outcome":"done"}
 EOF
 ```
 
-JSON lines on stdin, one object per row: `finding` (`layout-note`, `homeless`, `unused`, `misused`, `redundant`, `candidate`, `no-box`, `other`), `source`, `target` (the row's cells), `decision` (`approved`, `changed`, `rejected`, `deferred`; `changed` needs `proposed_target`, the skill's own target), `outcome` (`done`, `refused` when a command refused, `none` for a rejected or deferred row), optional `reason` (`null` means absent).
+JSON lines on stdin, one object per row: `finding` (`layout-note`, `homeless`, `unused`, `misused`, `redundant`, `candidate`, `no-box`, `other`), `source`, `target` (`<box>/<collection>`, `mv:…`, `new:…`, `summary:…`, `archive` or `no-box`), `decision` (`approved`, `changed`, `rejected`, `deferred`; `changed` needs `proposed_target`, the skill's own target), `outcome` (`done`, `refused` when a command refused, `none` for a row not executed: rejected, deferred, cut off, or an approved flat-file `archive`), optional `reason` (`null` means absent).
 
-A bad row prints `NOT DONE — ` with the fix, exits 2 and files nothing: correct it and run again. A row whose title (`<project>: <finding> <source>`) has a live entry filed today is skipped and named. `record` commits what it files.
+A bad row prints `NOT DONE — ` with the fix, exits 2 and files nothing: correct it, run again. A row whose title (`<project>: <finding> <source>`) has a live entry filed today is skipped and named. `record` commits what it files.
 
 ## 8. Close the plan
 
@@ -163,4 +163,4 @@ Then run `codescout box check`; it must print no findings for the plan entry. Th
 - Read the output of every call before the next one. A claim about a box needs the line you read.
 - The plan names a template only if `codescout box new` or a skill folder lists it.
 - A source that the plan marks `archive` or `no-box` is never migrated into a box.
-- Commit only the paths a command prints, by exact name.
+- Commit only the paths a command prints and the by-hand files you fixed, by exact name.
