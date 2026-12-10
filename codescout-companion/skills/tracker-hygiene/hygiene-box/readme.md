@@ -1,4 +1,6 @@
 ---
+box: codescout
+collection: hygiene
 lifetime: stream
 singleton: false
 summary: the log of the tracker-hygiene sweeps and the notes about the skill itself

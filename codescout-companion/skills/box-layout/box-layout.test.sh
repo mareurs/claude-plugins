@@ -5,6 +5,7 @@
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKILL="$SCRIPT_DIR/SKILL.md"
+REF="$SCRIPT_DIR/references/execute.md"
 PASS=0; FAIL=0
 pass() { echo "PASS: $1"; PASS=$((PASS+1)); }
 fail() { echo "FAIL: $1 -- $2"; FAIL=$((FAIL+1)); }
@@ -15,6 +16,14 @@ hasline() {
   local l; l=$(cat "$SKILL")
   while [ $# -gt 0 ]; do l=$(printf '%s\n' "$l" | grep -F -- "$1" || true); shift; done
   [ -n "$l" ] && pass "$label" || fail "$label" "no single line holds all needles"
+}
+# hasref / hasrefline: the same checks against references/execute.md (section 6 keeps its per-target rules there)
+hasref() { grep -qF -- "$1" "$REF" 2>/dev/null && pass "$2" || fail "$2" "absent from references/execute.md: $1"; }
+hasrefline() {
+  local label="$1"; shift
+  local l; l=$(cat "$REF" 2>/dev/null)
+  while [ $# -gt 0 ]; do l=$(printf '%s\n' "$l" | grep -F -- "$1" || true); shift; done
+  [ -n "$l" ] && pass "$label" || fail "$label" "no single line of references/execute.md holds all needles"
 }
 
 if [ ! -f "$SKILL" ]; then
@@ -64,7 +73,7 @@ hasline "unused box skips a ledger" '| unused box |' '`lifecycle` is not `ledger
 hasline "no-box destination is asked at the gate" '`no-box`: move it out' 'into the folder the operator names at the gate'
 
 # findings, each as a table row that carries its detect and proposal cells
-for finding in 'homeless records' 'unused box' 'misused box' 'redundant boxes' 'box candidate' 'no-box source' 'ledger in memory'; do
+for finding in 'homeless records' 'unused box' 'misused box' 'redundant boxes' 'box candidate' 'layout note' 'no-box source' 'ledger in memory'; do
   grep -qE "^\| $finding \|[^|]+\|[^|]+\|$" "$SKILL" && pass "finding row: $finding" || fail "finding row: $finding" "no 3-cell table row"
 done
 hasline "unused box row holds the 60-day threshold" '| unused box |' 'older than 60 days'
@@ -78,31 +87,31 @@ has 'Box layout YYYY-MM-DD' "plan title"
 has '  - `<box>/<collection>` (an existing collection takes the records),' "target form: existing collection"
 has '  - `new:<template> <box>/<collection>` (make it from that template),' "target form: new:<template>"
 has '  - `archive` (retire or archive whole),' "target form: archive"
-has '  - `no-box` (not a record ledger).' "target form: no-box"
-has 'The plan lists only approved rows. A rejected or deferred row is not filed.' "plan lists approved rows only"
+has '  - `no-box` (not a record ledger),' "target form: no-box"
+has 'The plan lists only approved rows. A rejected or deferred row is not filed in the plan.' "plan lists approved rows only"
 
 # gate
 has 'The operator answers per row: approve, approve with another target, reject or defer.' "gate: approve, another target, reject or defer"
 hasline "gate: another target replaces an archive proposal" 'Another target replaces the proposed one in the filed row' 'marks `archive` that the operator keeps gets `no-box` or a box target'
 hasline "precedence: the gate may override archive" 'Precedence' 'unless the operator gives it another target at the gate'
 has 'Each of its three steps is its own approval. When the operator declines, nothing is filed and the run stops.' "bootstrap: per-step approval, decline stops"
-hasline "bootstrap diff guard" 'git diff -- .gitignore' 'never commit them'
-IGN=$(grep -nF 'Run `git diff -- .gitignore`' "$SKILL" | head -1 | cut -d: -f1)
-NEW=$(grep -nF 'codescout box new runtime --title Runtime' "$SKILL" | head -1 | cut -d: -f1)
+hasrefline "bootstrap diff guard" 'git diff -- .gitignore' 'never commit them'
+IGN=$(grep -nF 'Run `git diff -- .gitignore`' "$REF" | head -1 | cut -d: -f1)
+NEW=$(grep -nF 'codescout box new runtime --title Runtime' "$REF" | head -1 | cut -d: -f1)
 if [ -n "$IGN" ] && [ -n "$NEW" ] && [ "$IGN" -lt "$NEW" ]; then
   pass "the ignore step ($IGN) comes before box new runtime ($NEW)"
 else
   fail "bootstrap order" "ignore step '${IGN:-none}', box new line '${NEW:-none}'"
 fi
-has '/.codescout/derived.db*' "bootstrap names the ignore line"
+hasref '/.codescout/derived.db*' "bootstrap names the ignore line"
 
 # filing: the plan add carries topics; lifecycle
 has "--text body - '{\"fields\":{\"topics\":[\"box-layout\"]}}' < plan.md" "plan add carries the box-layout topic under fields"
 has 'Consumers read the newest open `Box layout` entry.' "consumers read the newest open plan"
 hasline "older open plan: supersede closes it as superseded" 'An older open plan' 'close the old one in one call' '`superseded`'
 has 'codescout box runtime/runtime supersede <old key>... --title "Box layout YYYY-MM-DD"' "supersede line for an older plan"
-hasline "same-day plan: add refuses, edit the rows" "A plan titled with today's date is open" '`add` refuses a second one' 'codescout box runtime/runtime edit <key> --old'
-hasline "same-day closed plan: reopen call carries status open" "If today's plan is closed" 'reopen call' '"patch":{"status":"open"}' 'run it as printed'
+hasrefline "same-day plan: add refuses, edit the rows" "A plan titled with today's date is open" '`add` refuses a second one' 'codescout box runtime/runtime edit <key> --old'
+hasrefline "same-day closed plan: reopen call carries status open" "If today's plan is closed" 'reopen call' '"patch":{"status":"open"}' 'run it as printed'
 hasline "no-box move: doc move action with id and new_rel_path, no executed doc() call" '`no-box`: move it out' "the \`doc\` tool's \`move\` action" '`id` and `new_rel_path`'
 if grep -qE 'doc\(action="move"' "$SKILL"; then
   fail "no bare doc(action=\"move\") call" "tests/test-skill-call-legality.sh would execute it against its fixture"
@@ -111,30 +120,30 @@ else
 fi
 
 # not_a_box: nested under fields, topics value is the candidate's topic
-has '{"fields":{"not_a_box":"<topic>","topics":["<topic>"]}}' "not_a_box nested under fields, topics value is <topic>"
-if grep -F '"not_a_box"' "$SKILL" | grep -qF '"topics":["layout"]'; then
+hasref '{"fields":{"not_a_box":"<topic>","topics":["<topic>"]}}' "not_a_box nested under fields, topics value is <topic>"
+if grep -hF '"not_a_box"' "$SKILL" "$REF" | grep -qF '"topics":["layout"]'; then
   fail "not_a_box topics value is not a fixed word" "a fixed topic word follows not_a_box"
 else
   pass "not_a_box topics value is not a fixed word"
 fi
-hasline "not_a_box topic is the candidate's own" 'the topics value is the candidate' 'own topic'
+hasrefline "not_a_box topic is the candidate's own" 'the topics value is the candidate' 'own topic'
 
 # execute the approved rows
 has '## 6. Execute the approved rows' "execute step exists"
 has 'Execute the rows of the filed plan, row by row. Show each result and stop at a refusal. A rejected or deferred row is not executed.' "execute: filed plan, row by row, stop at a refusal, rejected or deferred row not executed"
 has 'A command that prints a git line commits nothing: run that line, by exact name.' "execute: run the printed git line"
-has '- `new:<template> <box>/<collection>`: `codescout box new <template> <box>/<collection> --title "<title>"`.' "execute: new: row runs codescout box new with a title"
-hasline "execute: skill-folder template is a folder path" 'For a skill-folder template' 'its folder path'
-hasline "execute: NOT DONE about .gitignore means commit that line first" 'prints `NOT DONE` about the `.gitignore` line' 'commit that line first'
-hasline "execute: Grown from line is added before the commit of the printed paths, readme among them" 'add the `**Grown from:**` line to the new readme before the commit' 'Then commit the paths `box new` printed, the readme among them.'
-hasline "execute: box candidate promotes each open entry, --kind when several kinds" 'Then move each open entry of the topic' 'codescout box <from> promote <entry> --to <box>/<collection>' '--kind <kind>'
-hasline "execute: no-box row uses the doc move action in prose, id is a key, commit stage_together" '- `no-box`:' "the \`doc\` tool's \`move\` action" 'never a path' 'commit the paths of `stage_together`'
-has '- `archive` row whose source is a flat file: not executed here; the tracker hygiene sweep archives it.' "execute: flat-file archive rows are not executed here"
-hasline "execute: archive row on a collection address is retired by end" '- `archive` row whose source is a collection address:' 'codescout box <box>/<collection> end' 'a ledger and a collection with an open entry' 'tell the operator, no move'
-hasline "execute: merge or refile by promote, real refusals" '- Merge or refile:' 'codescout box <from> promote <entry> --to <box>/<collection>' 'a closed entry, the same collection as target' 'lacks the line `promoted: terminal`' 'end` the source when it is a stream with no open entry left'
-if grep -qF 'same box' "$SKILL"; then fail "no same-box refusal claim" "SKILL.md says 'same box' (a promote into another collection of the same box works)"; else pass "no same-box refusal claim"; fi
-if grep -F 'codescout box promote <entry>' "$SKILL" >/dev/null; then fail "one spelling of promote" "found 'codescout box promote <entry>'"; else pass "one spelling of promote"; fi
-has "- The move of a flat file's or a bug folder's records into an existing collection is not done by this skill. It makes sure the target collection exists." "execute: records move into an existing collection is not done here"
+hasref '- `new:<template> <box>/<collection>`: `codescout box new <template> <box>/<collection> --title "<title>"`.' "execute: new: row runs codescout box new with a title"
+hasrefline "execute: skill-folder template is a folder path" 'For a skill-folder template' 'its folder path'
+hasrefline "execute: NOT DONE about .gitignore means commit that line first" 'prints `NOT DONE` about the `.gitignore` line' 'commit that line first'
+hasrefline "execute: Grown from line is added before the commit of the printed paths, readme among them" 'add the `**Grown from:**` line to the new readme before the commit' 'Then commit the paths `box new` printed, the readme among them.'
+hasrefline "execute: box candidate promotes each open entry, --kind when several kinds" 'Then move each open entry of the topic' 'codescout box <from> promote <entry> --to <box>/<collection>' '--kind <kind>'
+hasrefline "execute: no-box row uses the doc move action in prose, id is a key, commit stage_together" '- `no-box`:' "the \`doc\` tool's \`move\` action" 'never a path' 'commit the paths of `stage_together`'
+hasref '- `archive` row whose source is a flat file: not executed here; the tracker hygiene sweep archives it.' "execute: flat-file archive rows are not executed here"
+hasrefline "execute: archive row on a collection address is retired by end" '- `archive` row whose source is a collection address:' 'codescout box <box>/<collection> end' 'a ledger and a collection with an open entry' 'tell the operator, no move'
+hasrefline "execute: merge or refile by promote, real refusals" '- Merge or refile:' 'codescout box <from> promote <entry> --to <box>/<collection>' 'a closed entry, the same collection as target' 'lacks the line `promoted: terminal`' 'end` the source when it is a stream with no open entry left'
+if grep -qF 'same box' "$SKILL" "$REF" 2>/dev/null; then fail "no same-box refusal claim" "the skill says 'same box' (a promote into another collection of the same box works)"; else pass "no same-box refusal claim"; fi
+if grep -F 'codescout box promote <entry>' "$SKILL" "$REF" >/dev/null 2>&1; then fail "one spelling of promote" "found 'codescout box promote <entry>'"; else pass "one spelling of promote"; fi
+hasref "- The move of a flat file's or a bug folder's records into an existing collection is not done by this skill. It makes sure the target collection exists." "execute: records move into an existing collection is not done here"
 has 'A row that no run can finish (a flat file whose target is an existing collection, or a retire that was refused) stays in the open plan until it is done.' "execute: an unfinishable row stays in the open plan"
 E=$(grep -nF '## 6. Execute the approved rows' "$SKILL" | head -1 | cut -d: -f1)
 F=$(grep -nF 'codescout box runtime/runtime add --kind decision --title "Box layout YYYY-MM-DD"' "$SKILL" | head -1 | cut -d: -f1)
@@ -159,6 +168,139 @@ done
 for banned in 'git add -A' 'git push'; do
   grep -qF -- "$banned" "$SKILL" && fail "does not name $banned" "found in SKILL.md" || pass "does not name $banned"
 done
+
+# default layout: templates come from the binary, layout notes, mv:/summary: rows, record, the layout box
+if grep -qF '(`constitution`, `issues`, `runtime`, `worklog`)' "$SKILL"; then fail "no hand list of the binary's templates" "the hand list is still in SKILL.md"; else pass "no hand list of the binary's templates"; fi
+hasline "Inputs: the binary lists its templates" 'Templates:' '`codescout box new` lists the binary'
+hasline "Inputs: layout_notes of the check" '`codescout box check --json`' '`layout_notes`'
+hasline "Inputs: the one-line rule of a box" '`codescout box --json`' '`boxes[].summary`'
+hasline "finding row: layout note" '| layout note |' '`layout_notes`' 'mv:<box>/<collection>'
+hasline "layout note: the three shapes and the finding name" 'repeats its box name' "is a skill's collection" 'carry the same summary' '`layout-note`'
+has 'summary:<new first sentence>' "plan grammar: summary: target"
+hasline "plan grammar: mv: target" '`mv:<box>/<collection>` (move the collection'
+hasline "plan grammar: executed-row tests of mv: and summary:" 'an `mv:` row' 'its target collection exists' 'a `summary:` row' 'the first sentence of the readme body is the new one'
+hasline "execute: mv: runs the dry run, then --apply" '`mv:<box>/<collection>`' 'codescout box mv <from> <to>' '--apply'
+hasline "execute: mv: leaves fixtures and says which" 'fixture' 'say which'
+hasline "execute: summary: edits the first sentence of the readme body" '`summary:' 'first sentence of the readme body'
+has '## 7. Record the decisions' "Record step exists"
+has "codescout box codescout/layout record <<'EOF'" "Record: the verb call, by the collection address"
+has 'JSON lines on stdin, one object per row' "Record: the stdin format"
+hasline "Record: row keys" '`finding`' '`source`' '`target`' '`decision`' '`outcome`' '`reason`' '`proposed_target`'
+hasline "Record: outcomes" '`done`' '`refused`' '`none`'
+hasline "Record: an empty table skips record" 'empty' 'skip'
+hasline "Record: a bad row refuses the batch" 'NOT DONE' 'files nothing'
+RS=$(grep -nF '## 7. Record the decisions' "$SKILL" | head -1 | cut -d: -f1)
+CS=$(grep -nF '## 8. Close the plan' "$SKILL" | head -1 | cut -d: -f1)
+if [ -n "$RS" ] && [ -n "$CS" ] && [ "$RS" -lt "$CS" ]; then pass "Record ($RS) comes before Close ($CS)"; else fail "Record before Close" "record '${RS:-none}', close '${CS:-none}'"; fi
+hasline "Close: the layout box check" 'codescout box codescout/layout check'
+hasline "first run: the layout box is made from the skill folder" 'codescout box new <skill dir>/layout-box --title "Layout proposals"'
+hasline "execute: section 6 points to the reference" 'references/execute.md' 'new:' 'no-box' 'archive'
+[ -f "$REF" ] && pass "references/execute.md exists" || fail "references/execute.md exists" "absent"
+
+# every bare template word after `codescout box new ` (SKILL.md and the reference) is a name the binary lists
+if command -v codescout >/dev/null 2>&1; then
+  LISTED=$(codescout box new 2>/dev/null | awk '/^  [a-z]/{print $1}')
+  if [ -z "$LISTED" ]; then
+    echo "SKIP: codescout box new listed no templates; the template-name check was NOT run"
+  else
+    WORDS=$(grep -ohE 'codescout box new [^ `]+' "$SKILL" "$REF" 2>/dev/null | awk '{print $4}' | grep -v '^<' | sort -u)
+    if [ -z "$WORDS" ]; then
+      fail "template words" "no bare word after 'codescout box new ' found in SKILL.md or references/execute.md: nothing was checked"
+    else
+      N=0
+      for w in $WORDS; do
+        N=$((N+1))
+        printf '%s\n' "$LISTED" | grep -qx -- "$w" && pass "template word '$w' is listed by codescout box new" || fail "template word '$w'" "not listed by codescout box new"
+      done
+      pass "the template-name check looked at $N word(s)"
+    fi
+  fi
+else
+  echo "SKIP: codescout not found; the template-name check was NOT run"
+fi
+
+# the layout box from this folder makes docs/boxes/codescout/layout and its check is clean
+if command -v codescout >/dev/null 2>&1; then
+  LT="$(mktemp -d "${TMPDIR:-/tmp}/box-layout-XXXXXX")"
+  (
+    cd "$LT" && git init -q . && git config user.email t@t && git config user.name t
+    printf '/.codescout/derived.db*\n' > .gitignore && git add .gitignore && git commit -qm init
+    codescout box new "$SCRIPT_DIR/layout-box" --title "Layout proposals" >/dev/null 2>&1
+    [ -f docs/boxes/codescout/layout/readme.md ] || exit 3
+    git add .gitignore docs/boxes && git commit -qm box || exit 4
+    codescout box codescout/layout check 2>&1 | grep -q 'no findings' || exit 5
+  )
+  rc=$?
+  case $rc in
+    0) pass "codescout box new <skill dir>/layout-box makes codescout/layout and its check prints no findings";;
+    3) fail "layout box" "docs/boxes/codescout/layout/readme.md was not made";;
+    *) fail "layout box" "step failed (rc $rc)";;
+  esac
+  rm -rf "$LT"
+else
+  echo "SKIP: codescout not found; the layout box check was NOT run"
+fi
+
+# record and check work when another box also holds a collection named `layout` (the verb files by address)
+if command -v codescout >/dev/null 2>&1; then
+  LT="$(mktemp -d "${TMPDIR:-/tmp}/box-layout-twin-XXXXXX")"
+  OUT="$LT/record.out"
+  (
+    cd "$LT" && git init -q . && git config user.email t@t && git config user.name t
+    printf '/.codescout/derived.db*\n' > .gitignore && git add .gitignore && git commit -qm init
+    codescout box new "$SCRIPT_DIR/layout-box" --title "Layout proposals" >/dev/null 2>&1 || exit 3
+    codescout box new worklog a/layout --title X >/dev/null 2>&1 || exit 3
+    git add .gitignore docs && git commit -qm boxes || exit 4
+    BEFORE=$(git rev-parse HEAD)
+    printf '%s\n' '{"finding":"layout-note","source":"bugs/bugs","target":"mv:quality/bugs","decision":"approved","outcome":"done"}' \
+      | codescout box codescout/layout record > "$OUT" 2>&1
+    grep -q '^filed ' "$OUT" || exit 5
+    [ "$(git rev-parse HEAD)" != "$BEFORE" ] || exit 6
+    codescout box codescout/layout check >/dev/null 2>&1 || exit 7
+  )
+  rc=$?
+  case $rc in
+    0) pass "record files by address, commits it and check exits 0 while a/layout also exists";;
+    3|4) fail "twin layout setup" "could not make the boxes (rc $rc)";;
+    5) fail "record with a twin collection named layout" "no 'filed' line: $(head -c 300 "$OUT")";;
+    6) fail "record with a twin collection named layout" "no new commit";;
+    *) fail "check with a twin collection named layout" "rc $rc";;
+  esac
+  rm -rf "$LT"
+else
+  echo "SKIP: codescout not found; the twin-collection record check was NOT run"
+fi
+
+# the verbs of the layout box: their pytest folder
+if python3 -c 'import pytest' >/dev/null 2>&1; then
+  if out="$(python3 -m pytest -q -p no:cacheprovider "$SCRIPT_DIR/layout-box/scripts/tests" 2>&1)"; then
+    pass "the layout-box verb tests pass ($(printf '%s' "$out" | tail -1))"
+  else fail "the layout-box verb tests" "$(printf '%s' "$out" | tail -3 | tr '\n' ' ')"; fi
+else
+  echo "SKIP: pytest not found; the layout-box verb tests were NOT run"
+fi
+
+# fix round 1
+hasline "Record: whole decided table, rejected and deferred rows too (the anti-goal)" 'run `record` once' 'whole decided table' 'rejected and deferred rows too'
+hasline "Record: the target forms start with the plan's own <box>/<collection>" '`target` (`<box>/<collection>`' '`mv:' '`archive` or `no-box`'
+hasline "Record: none means a row not executed" '`none` for a row not executed' 'rejected, deferred' 'flat-file `archive`'
+hasline "findings: a same-summary note makes one row per collection" 'Each finding becomes at most one plan row' 'same-summary note'
+hasline "execute: mv: commits the by-hand files with the printed paths" '`mv:<box>/<collection>`' 'Commit the files you fixed, by exact name' 'printed commit line' "trailer"
+hasline "rules: commit the printed paths and the by-hand files" 'Commit only the paths a command prints and the by-hand files you fixed, by exact name.'
+hasline "gate: the reference is read before the first bootstrap step" 'bootstrap' 'before the first step'
+hasrefline "the reference title covers the gate, filing and execute" '# Gate, filing and execute'
+if grep -qE 'codescout box layout (record|check)' "$SKILL" "$REF"; then fail "one spelling of the layout collection" "found 'codescout box layout record|check'"; else pass "one spelling of the layout collection (codescout/layout)"; fi
+
+# final-review wave: I2, I3, I4, M6
+hasline "Record: the source cell comes from the table decided at the gate" 'Take each row' '`source`' 'table decided at the gate' 'never from the filed plan'
+hasline "Close: an mv: row is executed when its target exists; box mv rewrites its source cell" 'an `mv:` row, when its target collection exists' 'rewrites the row' 'source cell to the target'
+if grep -F 'an `mv:` row' "$SKILL" | grep -qF 'its source is gone'; then fail "mv: close rule does not wait for the source to go" "the text still says its source is gone"; else pass "mv: close rule does not wait for the source to go"; fi
+hasline "target choice: a box not made yet has no rule, show the template's default box" 'A box not made yet has no rule' "the template's default box" '`->` in `codescout box new`'
+if grep -qF -- '--project' "$SKILL" "$REF"; then fail "record has no --project flag" "the skill text names --project"; else pass "record has no --project flag in the skill text"; fi
+FR=$(grep -nF 'lists no `codescout/layout` collection, make it first' "$SKILL" | head -1 | cut -d: -f1)
+RR=$(grep -nF 'run `record` once' "$SKILL" | head -1 | cut -d: -f1)
+if [ -n "$FR" ] && [ -n "$RR" ] && [ "$FR" -lt "$RR" ]; then pass "the box is made ($FR) before the first record call ($RR)"; else fail "make the layout box before record" "first-run line '${FR:-none}', record line '${RR:-none}'"; fi
+hasrefline "references/execute.md holds the rejected-candidate rule" 'A rejected box candidate'
 
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

@@ -60,7 +60,7 @@ when it holds changes other than the line `/.codescout/derived.db*`, stop and te
 Otherwise make sure `.gitignore` holds that line and commit it by name when it changed. Then:
 
 ```bash
-codescout box new <skill dir>/hygiene-box codescout/hygiene --title "Tracker hygiene sweeps"
+codescout box new <skill dir>/hygiene-box --title "Tracker hygiene sweeps"
 ```
 
 `<skill dir>` is the "Base directory for this skill" path printed when the skill loaded. Run the
@@ -89,12 +89,10 @@ files of `docs/trackers/` and `docs/issues/` and their archive dirs, never `docs
 - **Augmentation freshness:** D9 runs only on a binary whose `doc` tool lists the action
   `list_stale` (`codescout call doc help`; stale after 168 hours); otherwise record
   `D9: not run (no list_stale)` in the sweep entry and go on.
-- **Citation graph:** `librarian(action="link_scan")` (report mode): record `counts.dangling`
-  (a jump since the last sweep is worth a `meta`). A derived-index checkout has no
-  `counts.edges_missing` and refuses `write=true`. Never compare the count across the opt-in to
-  the derived index (`references/catalog-repair.md`, last section); note each sweep's side.
+- **Citation graph:** `references/catalog-repair.md`, § Phase 2 citation graph.
 - **Declared:** the index rows (links, claimed status) and each tracker's frontmatter `status:`.
 - **D13/D14:** `references/memory-drift.md` and `references/instruction-drift.md`.
+- **Layout:** `codescout box check --json`: relay `layout_notes` as printed; the move belongs to `box-layout`.
 
 ### Phase 3 — Diff (the detectors)
 
@@ -115,13 +113,14 @@ both sides: *"declared X; observed Y"*.
 | **D12** | oversized-tracker | A live tracker ≥150 KB or ≥300 entries (`python3 <skill dir>/d12_sizes.py docs/trackers` lists them, exit 1 when any). Evidence: "declared: active; observed: N KB, M entries" | **ask the owner**: distill-then-archive (D10 procedure) or rotate to a successor; a rendered snapshot of catalog params (`expects_augmentation`) rotates through `doc`, never by hand | low, by design |
 | **D13** | memory-drift | Anchor drift, dead refs, idle research, overlap or a ledger-like topic | `references/memory-drift.md` | low or medium |
 | **D14** | instruction-surface drift | Rule overlap, stale pointers or channel budget drift | `references/instruction-drift.md` | per evidence |
+| **D15** | layout-note | `layout_notes` of `codescout box check --json` is not empty | `references/layout-notes.md` | high |
 
 D6 (entry-level verify-open) and D7 (citation format) are **v2**: do not improvise them. A drift
 outside these detectors is a `miss` `meta` entry, which is how v2 earns its way in.
 
 D3 takes the rows that are not `session-log`, D10 the `session-log` rows; a live file already
 `archived` or `superseded` is D2's only. Read the `references/` file a row names before acting on
-its finding; D11, D13 and D14 run every sweep.
+its finding; D11, D13, D14 and D15 run every sweep.
 
 ### Phase 4 — Triage (interactive)
 

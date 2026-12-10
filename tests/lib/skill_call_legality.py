@@ -366,7 +366,7 @@ def case_hygiene_box(binary: str, env: dict, sandbox: Path) -> None:
     def box(args: list[str], stdin: str = "") -> subprocess.CompletedProcess:
         return subprocess.run([binary, *args], cwd=repo, env=env, input=stdin, text=True, capture_output=True, timeout=60)
 
-    news = hygiene_blocks("codescout box new <skill dir>/hygiene-box codescout/hygiene")
+    news = hygiene_blocks("codescout box new <skill dir>/hygiene-box --title")
     sweeps = hygiene_blocks("codescout box hygiene add --kind sweep")
     metas = hygiene_blocks("codescout box hygiene add --kind meta")
     if len(news) != 1 or len(sweeps) != 1 or len(metas) != 1:
@@ -384,10 +384,10 @@ def case_hygiene_box(binary: str, env: dict, sandbox: Path) -> None:
     readme = repo / "docs/boxes/codescout/hygiene/readme.md"
     added = re.search(r"git add (.+)", made.stdout)
     if made.returncode != 0 or not added or "docs/boxes/codescout/hygiene/readme.md" not in added.group(1):
-        return bad(f"{label}: `box new <skill dir>/hygiene-box codescout/hygiene` makes the box from the template and prints its commit lines",
+        return bad(f"{label}: `box new <skill dir>/hygiene-box --title` makes the box from the template and prints its commit lines",
                    f"rc={made.returncode} stdout={made.stdout[:300]!r}")
     printed = added.group(1).split()
-    ok(f"{label}: `box new <skill dir>/hygiene-box codescout/hygiene` makes the box from the template and prints its commit lines")
+    ok(f"{label}: `box new <skill dir>/hygiene-box --title` makes the box from the template and prints its commit lines")
 
     due = "2020-01-01"
     sweep_args, sweep_body = sweeps[0]

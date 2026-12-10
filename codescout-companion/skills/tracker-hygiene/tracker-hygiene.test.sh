@@ -11,7 +11,7 @@ PASS=0; FAIL=0
 pass() { echo "PASS: $1"; PASS=$((PASS+1)); }
 fail() { echo "FAIL: $1 -- $2"; FAIL=$((FAIL+1)); }
 
-for f in catalog-repair d10-distill d11-promotion supersedes memory-drift d9-refresh degradation; do
+for f in catalog-repair d10-distill d11-promotion supersedes memory-drift d9-refresh degradation layout-notes; do
   [ -f "$SCRIPT_DIR/references/$f.md" ] && pass "references/$f.md exists" \
     || fail "references/$f.md exists" "missing file"
   grep -q "references/$f.md" "$SKILL" && pass "SKILL.md names references/$f.md" \
@@ -43,6 +43,8 @@ d9-refresh|Fabricating into a domain registry is the
 degradation|a pinned-not-activated sweep silently runs at most half the detectors
 catalog-repair|vanished_kept_ids
 catalog-repair|439 of 457
+catalog-repair|A derived-index checkout has no
+catalog-repair|### Phase 2 citation graph
 NEEDLES
 
 # Archive by default: the inventory script, the two archive reasons, one batch gate, box checks.
@@ -83,6 +85,41 @@ row_has D13 '| memory-drift |' "D13 is in the table under its name"
 row_has D13 '`references/memory-drift.md`' "the D13 row names its reference"
 row_has D14 '| instruction-surface drift |' "D14 is in the table under its name"
 row_has D14 '`references/instruction-drift.md`' "the D14 row names its reference"
+row_has D15 '| layout-note |' "D15 is in the table under its name"
+row_has D15 '`references/layout-notes.md`' "the D15 row names its reference"
+row_has D15 '| high |' "D15 confidence is high"
+
+LN="$SCRIPT_DIR/references/layout-notes.md"
+for needle in 'box-layout' 'layout_notes' 'codescout box check --json' 'writes no move and no record' 'declared: five default boxes'; do
+  grep -qF -- "$needle" "$LN" 2>/dev/null && pass "layout-notes.md names $needle" \
+    || fail "layout-notes.md names $needle" "missing"
+done
+grep -qF -- '`codescout box check --json`: relay `layout_notes` as printed; the move belongs to `box-layout`.' "$SKILL" \
+  && pass "Phase 2 relays layout_notes of codescout box check --json" \
+  || fail "Phase 2 relays layout_notes of codescout box check --json" "missing"
+grep -qF -- 'D11, D13, D14 and D15 run every sweep.' "$SKILL" && pass "D15 runs every sweep" \
+  || fail "D15 runs every sweep" "missing"
+grep -qF -- '- **Citation graph:** `references/catalog-repair.md`, § Phase 2 citation graph.' "$SKILL" \
+  && pass "Phase 2 points to the citation graph section of catalog-repair.md by its heading" \
+  || fail "Phase 2 points to the citation graph section of catalog-repair.md by its heading" "missing"
+grep -qF -- 'across sweeps (§ Comparing `counts.dangling` across sweeps).' "$SCRIPT_DIR/references/catalog-repair.md" \
+  && pass "catalog-repair.md names the counts.dangling section by its heading" \
+  || fail "catalog-repair.md names the counts.dangling section by its heading" "missing"
+if grep -qF -- 'last section' "$SKILL" "$SCRIPT_DIR/references/catalog-repair.md"; then
+  fail "no 'last section' pointer" "a section is named by position, not by its heading"
+else
+  pass "no 'last section' pointer"
+fi
+# one spelling of the hygiene box call: the address comes from the template
+if grep -qF -- 'hygiene-box codescout/hygiene' "$SKILL" "$SCRIPT_DIR/references/migration.md" "$SCRIPT_DIR/references/tracker-hygiene-log-template.md"; then
+  fail "one spelling of box new hygiene-box" "an address follows hygiene-box"
+else
+  pass "one spelling of box new hygiene-box (no address)"
+fi
+# D15: approve means the operator runs box-layout after the sweep; Phase 5 applies nothing for D15
+grep -qF -- 'approve: the sweep entry lists the note and the operator runs `box-layout` after the sweep; Phase 5 applies nothing for D15.' "$LN" 2>/dev/null \
+  && pass "layout-notes.md says what approve means for D15" \
+  || fail "layout-notes.md says what approve means for D15" "missing"
 
 # One spelling of the skill directory placeholder in SKILL.md and the references.
 if grep -lF '<skill-dir>' "$SKILL" "$SCRIPT_DIR"/references/*.md >/dev/null 2>&1; then
@@ -114,7 +151,7 @@ grep -qF '| path | reason | decision | open entries filed |' "$TPL" && pass "the
 
 # Phase 1: the .gitignore guard comes before the `box new` block (a dirty .gitignore is never committed).
 GUARD=$(grep -nF 'make the box now. First run `git diff -- .gitignore`:' "$SKILL" | head -1 | cut -d: -f1)
-BOXNEW=$(grep -nF 'codescout box new <skill dir>/hygiene-box codescout/hygiene' "$SKILL" | head -1 | cut -d: -f1)
+BOXNEW=$(grep -nF 'codescout box new <skill dir>/hygiene-box --title "Tracker hygiene sweeps"' "$SKILL" | head -1 | cut -d: -f1)
 if [ -n "$GUARD" ] && [ -n "$BOXNEW" ] && [ "$GUARD" -lt "$BOXNEW" ]; then
   pass "Phase 1: the .gitignore guard ($GUARD) comes before box new ($BOXNEW)"
 else
@@ -278,6 +315,26 @@ if command -v codescout >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
   rm -rf "$OWNER_TMP"
 else
   echo "SKIP: cross-repository owner fixture needs codescout and jq"
+fi
+
+# The template names its default box: `box new <folder> --title X` makes docs/boxes/codescout/hygiene/.
+if command -v codescout >/dev/null 2>&1; then
+  BN_TMP=$(mktemp -d)
+  if (
+    cd "$BN_TMP" || exit 1
+    export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+    git init -q && printf '/.codescout/derived.db*\n' > .gitignore
+    git add .gitignore && git -c user.email=t@t -c user.name=t commit -qm init
+    codescout box new "$SCRIPT_DIR/hygiene-box" --title X
+    [ -f docs/boxes/codescout/hygiene/readme.md ]
+  ) >"$BN_TMP/out.log" 2>&1; then
+    pass "box new <hygiene-box> --title X makes docs/boxes/codescout/hygiene/"
+  else
+    fail "box new <hygiene-box> --title X makes docs/boxes/codescout/hygiene/" "$(tail -5 "$BN_TMP/out.log")"
+  fi
+  rm -rf "$BN_TMP"
+else
+  echo "SKIP: codescout not found; box new of the hygiene template was NOT run"
 fi
 
 SIZE=$(wc -c < "$SKILL")

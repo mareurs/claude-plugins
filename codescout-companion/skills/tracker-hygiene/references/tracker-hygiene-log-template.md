@@ -4,7 +4,7 @@ Templates for `codescout box hygiene add`, the box of the `codescout-companion:t
 
 ## Box readme
 
-The readme comes from the template `hygiene-box` (`codescout box new <skill dir>/hygiene-box codescout/hygiene …`). Its body says: a `sweep` is filed with `--status done`; its body ends with the detector trust table; its field `next_sweep_due` is the sweep date plus 30 days, as `YYYY-MM-DD`; the newest `sweep` entry is the state of the project; a `meta` entry is an observation about the skill and starts with `**Verdict:**`. `codescout box hygiene check` reports a `sweep` or a `meta` that breaks one of these.
+The readme comes from the template `hygiene-box` (`codescout box new <skill dir>/hygiene-box --title …`). Its body says: a `sweep` is filed with `--status done`; its body ends with the detector trust table; its field `next_sweep_due` is the sweep date plus 30 days, as `YYYY-MM-DD`; the newest `sweep` entry is the state of the project; a `meta` entry is an observation about the skill and starts with `**Verdict:**`. `codescout box hygiene check` reports a `sweep` or a `meta` that breaks one of these.
 
 ## Detector trust table (default)
 
