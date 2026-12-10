@@ -113,7 +113,7 @@ both sides: *"declared X; observed Y"*.
 | **D12** | oversized-tracker | A live tracker ≥150 KB or ≥300 entries (`python3 <skill dir>/d12_sizes.py docs/trackers` lists them, exit 1 when any). Evidence: "declared: active; observed: N KB, M entries" | **ask the owner**: distill-then-archive (D10 procedure) or rotate to a successor; a rendered snapshot of catalog params (`expects_augmentation`) rotates through `doc`, never by hand | low, by design |
 | **D13** | memory-drift | Anchor drift, dead refs, idle research, overlap or a ledger-like topic | `references/memory-drift.md` | low or medium |
 | **D14** | instruction-surface drift | Rule overlap, stale pointers or channel budget drift | `references/instruction-drift.md` | per evidence |
-| **D15** | layout-note | `layout_notes` of `codescout box check --json` is not empty | `references/layout-notes.md` | high |
+| **D15** | layout-note | `layout_notes` of `codescout box check --json` holds a note that is not known | `references/layout-notes.md` | high |
 
 D6 (entry-level verify-open) and D7 (citation format) are **v2**: do not improvise them. A drift
 outside these detectors is a `miss` `meta` entry, which is how v2 earns its way in.
