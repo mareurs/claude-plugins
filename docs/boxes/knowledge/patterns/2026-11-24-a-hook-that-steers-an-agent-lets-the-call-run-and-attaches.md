@@ -41,6 +41,6 @@ Output tokens come from the `result` event. Bytes: S and M count the `./boxw add
 
 **Rests on:** `CLAUDE.md` § IRON LAW rules 5 (few turns: one call that answers beats a call and a follow-up) and 6 (lenient: do what the agent meant, say what was understood).
 
-**Unanchored:** not built. The probe (mod, scripts, prompts, results and the write-up) is in `docs/boxes/patterns/patterns/scripts/hold-ack-probe/`; its `README.md` lists the files and how to rerun it.
+**Unanchored:** not built. The probe (mod, scripts, prompts, results and the write-up) is in `docs/boxes/knowledge/patterns/scripts/hold-ack-probe/`; its `README.md` lists the files and how to rerun it.
 
 **Revisit-when:** `scribe-nudge.mjs` ships this and a replay of real sessions shows how often the agent forks or edits inline afterwards; or the probe is repeated on Sonnet with a task the agent plans itself.

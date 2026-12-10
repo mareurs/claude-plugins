@@ -2,7 +2,7 @@
 
 Question: when a hook refuses a call that the agent must repeat in full, can the refusal hold the call under a handle and let the agent say `ack` instead? Does the agent choose well (short task inline, several edits another way)?
 
-## Files (this folder, `docs/boxes/patterns/patterns/scripts/hold-ack-probe/`)
+## Files (this folder, `docs/boxes/knowledge/patterns/scripts/hold-ack-probe/`)
 
 The box `patterns` holds only markdown entries (`codescout box patterns check` refuses any other file in the box folder), so the probe lives in the box's scripts folder, in a subfolder with no `.py` at the top level (a top-level `<name>.py` there would become a verb of the box).
 
