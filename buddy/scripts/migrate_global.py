@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import argparse
 import errno
-import filecmp
 import hashlib
 import os
 import shutil
@@ -171,6 +170,19 @@ def cleanup_migrated_source(source: Path, files: dict[Path, tuple[int, ...]]) ->
     return cleaned
 
 
+def _same_file_contents(left: Path, right: Path) -> bool:
+    """Compare the current bytes without a metadata-keyed cache."""
+    with left.open("rb") as first, right.open("rb") as second:
+        if os.fstat(first.fileno()).st_size != os.fstat(second.fileno()).st_size:
+            return False
+        while True:
+            chunk = first.read(64 * 1024)
+            if chunk != second.read(64 * 1024):
+                return False
+            if not chunk:
+                return True
+
+
 def _legacy_config_files(source: Path) -> list[Path]:
     members: list[Path] = []
     for tree in CONFIG_TREES:
@@ -240,7 +252,7 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
                 _copy(srcf, destf, expected=current_info, preview=preview)
                 dest_origin[rel] = profile
                 stats["copied"] += 1
-            elif filecmp.cmp(srcf, current, shallow=False):
+            elif _same_file_contents(srcf, current):
                 stats["skipped"] += 1
             else:
                 # Divergent: newest mtime wins; archive the loser under its origin.

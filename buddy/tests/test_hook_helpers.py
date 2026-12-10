@@ -848,6 +848,40 @@ def test_auto_migrate_keeps_files_created_or_changed_after_copy(
     assert added.read_text() == "appeared after copy\n"
 
 
+def test_auto_migrate_rechecks_bytes_after_a_preview(tmp_path, migration_profile):
+    import os
+
+    from scripts import hook_helpers
+
+    src = _legacy_profile(tmp_path, ".claude-sdd")
+    identity = src / "identity.json"
+    prefix = "x" * (128 * 1024)
+    unchanged = json.dumps({"label": prefix + "v1"}) + "\n"
+    edited = json.dumps({"label": prefix + "v2"}) + "\n"
+    identity.write_text(unchanged)
+    os.utime(identity, (1000, 1000))
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    current = dest / "identity.json"
+    current.write_text(unchanged)
+    os.utime(current, (2000, 2000))
+
+    preview = hook_helpers.migrate_global.run(home=tmp_path, dest=dest, apply=False)
+    assert preview["skipped"] == 1
+    before = identity.stat()
+    identity.write_text(edited)
+    os.utime(identity, ns=(before.st_atime_ns, before.st_mtime_ns))
+    after = identity.stat()
+    assert (after.st_size, after.st_mtime_ns) == (before.st_size, before.st_mtime_ns)
+
+    hook_helpers.auto_migrate_if_needed(home=tmp_path, dest=dest)
+
+    assert current.read_text() == unchanged
+    archive = dest / ".migration-backup" / ".claude-sdd" / "identity.json"
+    assert archive.read_text() == edited
+    assert not identity.exists()
+
+
 def test_auto_migrate_preserves_unknown_files(tmp_path, migration_profile):
     from scripts.hook_helpers import auto_migrate_if_needed
     src = _legacy_profile(tmp_path, ".claude-sdd")
