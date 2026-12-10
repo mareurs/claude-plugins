@@ -88,7 +88,7 @@ Show the whole plan on one screen. The operator answers per row: approve, approv
 
 - Another target replaces the proposed one in the filed row: a row the script marks `archive` that the operator keeps gets `no-box` or a box target.
 - A rejected or deferred row is filed by `record` (section 7) before the plan is filed. A deferred row stays out of the plan; the next run proposes it again.
-- A known layout note is one line: `known: <note> rejected <date> [[key]]`. The operator may say `reopen`: the note becomes a normal row.
+- A known layout note is one line: `known: <note> rejected <date> [[key]]`. On `reopen` the note is a normal row; its rejected row is closed `dropped`.
 - A rejected box candidate is filed as a decision with the field `not_a_box` (section 5), so that `codescout box check` stops listing it.
 
 When the repository has no `runtime` collection, say so on the first line of the screen and ask for the bootstrap (read `references/execute.md` before the first step). Each of its three steps is its own approval. When the operator declines, nothing is filed and the run stops.

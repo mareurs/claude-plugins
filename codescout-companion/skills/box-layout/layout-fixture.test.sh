@@ -114,5 +114,23 @@ printf '%s\n' "$R2" | grep -q 'bugs/bugs' && fail "list without --all hides a ro
 R3=$($REJ 2>&1)
 printf '%s\n' "$R3" | grep -q "$KEY.*mined" && pass "the call with --all still prints the row closed as mined" || fail "mined row listed with --all" "$R3"
 
+# repo E: a reopen closes the rejected row `dropped`. The call still prints it, with its status, so a reader can skip it.
+# `record` skips a row whose title was filed today (any status), so a same-day reopen files no new row; a row of an
+# earlier day does not block (the date prefix of the key is moved to the day before to stand for a later run).
+( newrepo "$TMP/e" && mk "$LAYOUT_BOX" codescout/layout "Layout proposals" ) || { fail "fixture repo E" "could not make codescout/layout"; echo "$PASS passed, $FAIL failed"; exit 1; }
+cd "$TMP/e" || exit 1
+ROW='{"finding":"layout-note","source":"bugs/bugs","target":"mv:quality/bugs","decision":"%s","outcome":"none"}\n'
+printf "$ROW" rejected | codescout box codescout/layout record >/dev/null 2>&1 || fail "record of the rejected row" "record failed"
+KEYE=$($REJ 2>&1 | awk '/layout-note bugs\/bugs/{print $1; exit}')
+codescout box codescout/layout close "$KEYE" dropped --text reason - <<< "reopened $(date -u +%F)" >/dev/null 2>&1 && git add docs && git commit -qm drop \
+  || fail "close the rejected row as dropped" "close or commit failed"
+E1=$($REJ 2>&1)
+printf '%s\n' "$E1" | grep -q "$KEYE.*dropped" && pass "the call with --all prints the dropped row with its status" || fail "dropped row listed with its status" "$E1"
+E2=$(printf "$ROW" deferred | codescout box codescout/layout record 2>&1)
+printf '%s\n' "$E2" | grep -q '^skipped ' && pass "a row of the same title filed the same day is skipped, also when the old row is dropped" || fail "same-day row after a drop" "$E2"
+git mv "docs/boxes/codescout/layout/$KEYE.md" "docs/boxes/codescout/layout/2000-01-01-${KEYE#????-??-??-}.md" && git commit -qm older || fail "move the dropped row to an earlier day" "git mv failed"
+E3=$(printf "$ROW" deferred | codescout box codescout/layout record 2>&1)
+printf '%s\n' "$E3" | grep -q '^filed ' && pass "after a drop, a row of a later day is filed" || fail "later-day row after a drop" "$E3"
+
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

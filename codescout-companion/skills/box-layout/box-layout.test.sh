@@ -282,7 +282,7 @@ fi
 
 # fix round 1
 hasline "Record: two calls, partitioned" 'run `record` twice' 'after the Gate answers' 'after Execute'
-hasline "Record: the Gate call takes the rejected and deferred rows" 'the rejected and deferred rows' 'every other row'
+hasline "Record: the Gate call takes the rejected and deferred rows, Execute takes every other row" 'after the Gate answers, the rejected and deferred rows' 'after Execute, every other row'
 hasline "Record: a row is filed by one call only (a run across midnight UTC files no row twice)" 'Each row is filed by one `record` call only' 'run `record` twice'
 hasrefline "Record: the target forms start with the plan's own <box>/<collection>" '`target` (`<box>/<collection>`' '`mv:' '`archive` or `no-box`'
 hasrefline "Record: none means a row not executed" '`none` for a row not executed' 'rejected, deferred' 'flat-file `archive`'
@@ -305,8 +305,13 @@ hasref 'A note is known when every collection address it names has a `layout-not
 hasref 'A note that names several collections is known only when every one has a rejected row.' "execute: a note of several collections needs every one rejected"
 hasref 'A deferred row is never known.' "execute: a deferred row is never known"
 hasref 'A rejection stands until the operator reopens it.' "execute: a rejection stands until reopened"
-hasrefline "execute: --all reads a row closed as mined" '`--all`' '`mined`'
+hasrefline "execute: --all is required, it reads a row closed as mined" '`--all` is required' '`mined`'
 hasrefline "execute: the title of a rejected row ends with its source, its key starts with the date" 'ends with its `source`' 'key starts with the date'
+hasref 'A row with status `dropped` is not a rejection that stands' "execute: a dropped row does not make a note known"
+hasref 'A row closed `mined` still makes its note known.' "execute: a mined row still makes its note known"
+hasrefline "execute: on reopen the rejected row is closed dropped with the reason reopened <date>" 'reopen' 'codescout box codescout/layout close <entry> dropped --text reason -' 'reopened <date>'
+hasrefline "execute: the call prints each row's status" 'prints each row' 'status'
+hasline "Gate: on reopen the rejected row is closed dropped" 'reopen' 'dropped'
 hasline "findings: a same-summary note makes one row per collection" 'Each finding becomes at most one plan row' 'same-summary note'
 hasline "execute: mv: commits the by-hand files with the printed paths" '`mv:<box>/<collection>`' 'Commit the files you fixed, by exact name' 'printed commit line' "trailer"
 hasline "rules: commit the printed paths and the by-hand files" 'Commit only the paths a command prints and the by-hand files you fixed, by exact name.'

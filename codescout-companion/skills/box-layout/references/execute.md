@@ -48,7 +48,9 @@ The table is copied from codescout 0.15.0 (`DEFAULT_BOXES`). Show a row's rule f
 
 A note is known when every collection address it names has a `layout-note` row with `decision` `rejected`. The addresses come from the text of the note: `<a> ...`, or the comma list of a same-summary note. A note that names several collections is known only when every one has a rejected row. A deferred row is never known. A rejection stands until the operator reopens it.
 
-The call of section 1 reads the rejected rows. `--all` is required: it includes a row closed as `mined`, which `list` without it hides, so the note would return. The title of a rejected row ends with its `source`; its key starts with the date of the rejection. Section 4 shows a known note as `known: <note> rejected <date> [[key]]`. When the operator says `reopen`, the note is a normal row of that run.
+The call of section 1 reads the rejected rows and prints each row's status. `--all` is required: it includes a row closed as `mined`, which `list` without it hides, so the note would return. A row closed `mined` still makes its note known. A row with status `dropped` is not a rejection that stands: skip it. The title of a rejected row ends with its `source`; its key starts with the date of the rejection. Section 4 shows a known note as `known: <note> rejected <date> [[key]]`.
+
+When the operator says `reopen`, close the rejected row `dropped` and run the git line it prints: `codescout box codescout/layout close <entry> dropped --text reason - <<< "reopened <date>"`. The note is then a normal row of that run, and `record` files that row like any other. A row whose title was filed today is skipped (section 7), so a reopen on the day of the rejection files no new row.
 
 ## Fields of a `record` row
 
