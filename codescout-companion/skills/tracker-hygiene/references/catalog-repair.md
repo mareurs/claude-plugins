@@ -95,3 +95,10 @@ that no document defines, and, with an empty catalog, every 16-hex id; the deriv
 neither. So **never compare the count across a sweep taken before the repository opted in to the
 derived index and one taken after**; note in each sweep entry which side of the opt-in it was
 taken on.
+
+### Phase 2 citation graph
+
+`librarian(action="link_scan")` (report mode): record `counts.dangling`
+(a jump since the last sweep is worth a `meta`). A derived-index checkout has no
+`counts.edges_missing` and refuses `write=true`. Never compare the count across the opt-in to
+the derived index (section "Comparing `counts.dangling` across sweeps" above); note each sweep's side.

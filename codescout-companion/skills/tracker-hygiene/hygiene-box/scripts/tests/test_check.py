@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 VERB_PATH = Path(__file__).resolve().parent.parent / "check.py"
-BOX = "hygiene/hygiene"
+BOX = "codescout/hygiene"
 
 
 class FakeCodescout(types.ModuleType):
@@ -49,7 +49,7 @@ def project_with(tmp_path, monkeypatch, files):
     monkeypatch.setenv("CODESCOUT_PROJECT", str(tmp_path))
     entries = []
     for key, (kind, body) in files.items():
-        rel = f"docs/boxes/hygiene/hygiene/{key}.md"
+        rel = f"docs/boxes/codescout/hygiene/{key}.md"
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / rel).write_text(body, encoding="utf-8")
         entries.append({"key": key, "kind": kind, "status": "done", "title": key, "path": rel})
