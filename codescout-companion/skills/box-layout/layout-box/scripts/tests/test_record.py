@@ -1,0 +1,241 @@
+"""Tests for the `record` verb of the `codescout/layout` collection.
+
+The verb is loaded by path, with a fake `codescout` module in `sys.modules`: no test runs a real
+binary or touches the real collection.
+"""
+import importlib.util
+import io
+import json
+import sys
+import types
+from pathlib import Path
+
+import pytest
+
+VERB_PATH = Path(__file__).resolve().parent.parent / "record.py"
+ROOT = "/home/dev/checkout"
+PROJECT = "checkout"
+BOX_DIR = "docs/boxes/codescout/layout"
+REFUSAL = "NOT DONE — "
+
+
+class FakeCodescout(types.ModuleType):
+    """A stand-in for the helper module: records every create and answers `find_iter` from rows."""
+
+    class CodescoutError(Exception):
+        pass
+
+    def __init__(self):
+        super().__init__("codescout")
+        self.creates = []
+        self.live_rows = []
+        self.finds = []
+        fake = self
+
+        class Doc:
+            def find_iter(self, *, page=200, **filters):
+                fake.finds.append(filters)
+                return iter(fake.live_rows)
+
+            def create(self, **args):
+                fake.creates.append(args)
+                return {"key": f"2026-12-10-entry-{len(fake.creates)}"}
+
+        class Box:
+            def key(self):
+                return "codescout/layout"
+
+            def dir(self):
+                return BOX_DIR
+
+        self.doc = Doc()
+        self.box = Box()
+
+
+@pytest.fixture
+def world(monkeypatch):
+    fake = FakeCodescout()
+    monkeypatch.setitem(sys.modules, "codescout", fake)
+    monkeypatch.setenv("CODESCOUT_PROJECT", ROOT)
+    spec = importlib.util.spec_from_file_location("layout_record_under_test", VERB_PATH)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    fake.verb = module
+    return fake
+
+
+def row(**over):
+    base = {
+        "finding": "homeless",
+        "source": "docs/trackers/a.md",
+        "target": "mv:quality/bugs",
+        "decision": "approved",
+        "outcome": "done",
+        "reason": "the operator agreed",
+    }
+    base.update(over)
+    return base
+
+
+def lines(*rows):
+    return "\n".join(r if isinstance(r, str) else json.dumps(r) for r in rows) + "\n"
+
+
+def run(world, monkeypatch, capsys, stdin, argv=()):
+    monkeypatch.setattr(sys, "stdin", io.StringIO(stdin))
+    code = world.verb.main(list(argv))
+    return code, capsys.readouterr().out
+
+
+def refused(world, monkeypatch, capsys, stdin, argv=()):
+    code, out = run(world, monkeypatch, capsys, stdin, argv)
+    assert code == 2, out
+    assert out.startswith(REFUSAL), out
+    assert world.creates == []
+    return out
+
+
+def test_files_one_entry_per_row(world, monkeypatch, capsys):
+    rows = [
+        row(source="docs/trackers/a.md"),
+        row(finding="unused", source="docs/boxes/x/y", target="archive", decision="rejected", outcome="none"),
+        row(finding="no-box", source="docs/notes", target="no-box", decision="deferred", outcome="none"),
+    ]
+    code, out = run(world, monkeypatch, capsys, lines(*rows))
+    assert code == 0, out
+    assert len(world.creates) == 3
+    for sent, r in zip(world.creates, rows):
+        assert sent["collection"] == "layout"
+        assert sent["kind"] == "proposal"
+        assert sent["title"] == f"{PROJECT}: {r['finding']} {r['source']}"
+        assert sent["extra"] == {
+            "project": PROJECT,
+            "finding": r["finding"],
+            "source": r["source"],
+            "target": r["target"],
+            "decision": r["decision"],
+            "outcome": r["outcome"],
+        }
+    assert [l for l in out.splitlines() if l.startswith("filed ")] == [
+        "filed 2026-12-10-entry-1",
+        "filed 2026-12-10-entry-2",
+        "filed 2026-12-10-entry-3",
+    ]
+
+
+def test_reason_is_the_body(world, monkeypatch, capsys):
+    stuff = row(source="docs/trackers/b.md")
+    del stuff["reason"]
+    code, out = run(world, monkeypatch, capsys, lines(row(reason="kept it flat"), stuff))
+    assert code == 0, out
+    assert world.creates[0]["body"] == "kept it flat"
+    assert world.creates[1]["body"] == "No reason given."
+
+
+def test_project_flag_overrides_the_default(world, monkeypatch, capsys):
+    code, out = run(world, monkeypatch, capsys, lines(row()), ["--project", "other"])
+    assert code == 0, out
+    assert world.creates[0]["title"] == "other: homeless docs/trackers/a.md"
+    assert world.creates[0]["extra"]["project"] == "other"
+
+
+def test_decision_outside_vocabulary_is_refused(world, monkeypatch, capsys):
+    refused(world, monkeypatch, capsys, lines(row(decision="maybe")))
+
+
+def test_finding_and_outcome_outside_vocabulary_are_refused(world, monkeypatch, capsys):
+    refused(world, monkeypatch, capsys, lines(row(finding="weird")))
+    refused(world, monkeypatch, capsys, lines(row(outcome="half")))
+
+
+def test_changed_needs_proposed_target(world, monkeypatch, capsys):
+    refused(world, monkeypatch, capsys, lines(row(decision="changed")))
+
+
+def test_changed_with_proposed_target_is_filed(world, monkeypatch, capsys):
+    r = row(decision="changed", proposed_target="archive")
+    code, out = run(world, monkeypatch, capsys, lines(r))
+    assert code == 0, out
+    assert world.creates[0]["extra"]["proposed_target"] == "archive"
+
+
+def test_bad_target_prefix_is_refused(world, monkeypatch, capsys):
+    refused(world, monkeypatch, capsys, lines(row(target="move it somewhere")))
+
+
+def test_empty_stdin_is_refused(world, monkeypatch, capsys):
+    refused(world, monkeypatch, capsys, "")
+    refused(world, monkeypatch, capsys, "\n\n")
+
+
+def test_non_json_line_is_refused(world, monkeypatch, capsys):
+    refused(world, monkeypatch, capsys, lines(row(), "not json"))
+
+
+def test_from_and_to_keys_are_refused(world, monkeypatch, capsys):
+    bad = row()
+    bad["from"] = bad.pop("source")
+    refused(world, monkeypatch, capsys, lines(bad))
+
+
+def test_one_bad_row_files_nothing(world, monkeypatch, capsys):
+    rows = [row(source=f"docs/trackers/{n}.md") for n in "abcde"]
+    rows[3]["decision"] = "maybe"
+    refused(world, monkeypatch, capsys, lines(*rows))
+
+
+def test_live_title_is_skipped(world, monkeypatch, capsys):
+    title = f"{PROJECT}: homeless docs/trackers/a.md"
+    world.live_rows = [{"title": title, "status": "open", "rel_path": f"{BOX_DIR}/2026-a.md"}]
+    code, out = run(
+        world, monkeypatch, capsys, lines(row(), row(source="docs/trackers/b.md"))
+    )
+    assert code == 0, out
+    assert f"skipped {title}: a live entry has this title" in out
+    assert [c["title"] for c in world.creates] == [f"{PROJECT}: homeless docs/trackers/b.md"]
+    assert world.finds and BOX_DIR in json.dumps(world.finds[0])
+
+
+def test_the_readme_is_not_a_live_entry(world, monkeypatch, capsys):
+    title = f"{PROJECT}: homeless docs/trackers/a.md"
+    world.live_rows = [{"title": title, "status": "active", "rel_path": f"{BOX_DIR}/readme.md"}]
+    code, out = run(world, monkeypatch, capsys, lines(row()))
+    assert code == 0, out
+    assert len(world.creates) == 1
+
+
+def test_same_row_twice_in_one_run_files_once(world, monkeypatch, capsys):
+    code, out = run(world, monkeypatch, capsys, lines(row(), row()))
+    assert code == 0, out
+    assert len(world.creates) == 1
+    title = f"{PROJECT}: homeless docs/trackers/a.md"
+    assert f"skipped {title}: a live entry has this title" in out
+
+
+def test_source_root_prefix_is_stripped_and_other_absolute_path_refused(
+    world, monkeypatch, capsys
+):
+    code, out = run(
+        world, monkeypatch, capsys, lines(row(source=f"{ROOT}/docs/trackers/a.md"))
+    )
+    assert code == 0, out
+    assert world.creates[0]["extra"]["source"] == "docs/trackers/a.md"
+    assert world.creates[0]["title"] == f"{PROJECT}: homeless docs/trackers/a.md"
+    world.creates.clear()
+    refused(world, monkeypatch, capsys, lines(row(source="/etc/x")))
+
+
+def test_codescout_error_is_a_refusal(world, monkeypatch, capsys):
+    def boom(**args):
+        raise world.CodescoutError("the binary said no")
+
+    world.doc.create = boom
+    code, out = run(world, monkeypatch, capsys, lines(row()))
+    assert code == 2
+    assert out.startswith(REFUSAL)
+    assert "the binary said no" in out
+
+
+def test_no_project_is_refused(world, monkeypatch, capsys):
+    monkeypatch.delenv("CODESCOUT_PROJECT")
+    refused(world, monkeypatch, capsys, lines(row()))
