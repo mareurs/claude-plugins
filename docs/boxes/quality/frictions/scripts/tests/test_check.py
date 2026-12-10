@@ -14,7 +14,7 @@ import pytest
 
 VERB_PATH = Path(__file__).resolve().parent.parent / "check.py"
 ROOT = "/home/dev/checkout"
-BOX_DIR = "docs/boxes/frictions/frictions"
+BOX_DIR = "docs/boxes/quality/frictions"
 
 
 class FakeCodescout(types.ModuleType):

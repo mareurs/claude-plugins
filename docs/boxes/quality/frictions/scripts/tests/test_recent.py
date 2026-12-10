@@ -17,7 +17,7 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parent.parent
 VERB_PATH = SCRIPTS / "recent.py"
 ROOT = "/home/dev/checkout"
-BOX_DIR = "docs/boxes/frictions/frictions"
+BOX_DIR = "docs/boxes/quality/frictions"
 SESSION = "11111111-aaaa-bbbb-cccc-222222222222"
 OTHER = "99999999-zzzz-yyyy-xxxx-000000000000"
 REFUSAL = "NOT DONE — "

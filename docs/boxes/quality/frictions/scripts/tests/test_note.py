@@ -17,8 +17,8 @@ import pytest
 
 VERB_PATH = Path(__file__).resolve().parent.parent / "note.py"
 ROOT = "/home/dev/checkout"
-BOX_DIR = "docs/boxes/frictions/frictions"
-BUGS_BOX_DIR = "docs/boxes/bugs/bugs/"
+BOX_DIR = "docs/boxes/quality/frictions"
+BUGS_BOX_DIR = "docs/boxes/quality/bugs/"
 SESSION = "11111111-aaaa-bbbb-cccc-222222222222"
 REFUSAL = "NOT DONE — "
 
