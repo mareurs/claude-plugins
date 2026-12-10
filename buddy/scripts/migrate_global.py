@@ -103,6 +103,17 @@ def _file_stamp(info: os.stat_result) -> tuple[int, ...]:
     return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
 
 
+def _stat_if_present(path: Path) -> os.stat_result | None:
+    try:
+        return path.stat()
+    except FileNotFoundError:
+        # A newly created dangling link still occupies the destination.
+        try:
+            return path.lstat()
+        except FileNotFoundError:
+            return None
+
+
 def _check_copy_source(path: Path, before: tuple[int, ...]) -> None:
     if _file_stamp(path.stat()) != before:
         raise OSError(f"{path} changed during migration copy")
@@ -224,15 +235,16 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
             rel = srcf.relative_to(src)
             destf = dest / rel
             current = destf if preview is None else preview.get(destf, destf)
-            if not current.exists():
-                _copy(srcf, destf, preview)
+            current_info = _stat_if_present(current)
+            if current_info is None:
+                _copy(srcf, destf, expected=current_info, preview=preview)
                 dest_origin[rel] = profile
                 stats["copied"] += 1
             elif filecmp.cmp(srcf, current, shallow=False):
                 stats["skipped"] += 1
             else:
                 # Divergent: newest mtime wins; archive the loser under its origin.
-                source_wins = srcf.stat().st_mtime > current.stat().st_mtime
+                source_wins = srcf.stat().st_mtime > current_info.st_mtime
                 loser = current if source_wins else srcf
                 backup_profile = dest_origin.get(rel, profile) if source_wins else profile
                 if _archive_conflict(
@@ -240,7 +252,7 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
                 ):
                     stats["backups"] += 1
                 if source_wins:
-                    _copy(srcf, destf, preview)
+                    _copy(srcf, destf, expected=current_info, preview=preview)
                     dest_origin[rel] = profile
                 stats["conflicts"] += 1
 
@@ -327,7 +339,13 @@ def _archive_conflict(
     raise FileExistsError(f"migration backup slot contains unexpected data: {version}")
 
 
-def _copy(src: Path, dst: Path, preview: dict[Path, Path] | None) -> None:
+def _copy(
+    src: Path,
+    dst: Path,
+    *,
+    expected: os.stat_result | None,
+    preview: dict[Path, Path] | None,
+) -> None:
     if preview is not None:
         preview[dst] = src
         return
@@ -342,6 +360,11 @@ def _copy(src: Path, dst: Path, preview: dict[Path, Path] | None) -> None:
         os.close(fd)
         shutil.copy2(src, temporary)
         _check_copy_source(src, before)
+        latest = _stat_if_present(dst)
+        expected_stamp = _file_stamp(expected) if expected is not None else None
+        latest_stamp = _file_stamp(latest) if latest is not None else None
+        if latest_stamp != expected_stamp:
+            raise OSError(f"{dst}: destination changed before migration replacement")
         os.replace(temporary, target)
     finally:
         temporary.unlink(missing_ok=True)

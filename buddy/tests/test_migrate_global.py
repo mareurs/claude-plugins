@@ -210,6 +210,57 @@ def test_migration_refuses_data_changed_while_copying(tmp_path, monkeypatch, sta
         assert not list((dest / ".migration-backup").rglob("identity.json"))
 
 
+@pytest.mark.parametrize("change", ["created", "created_link", "edited", "edited_after_backup"])
+def test_migration_preserves_destination_updated_before_replacement(tmp_path, monkeypatch, change):
+    import os
+
+    incoming = _profile(tmp_path, ".claude-sdd") / "identity.json"
+    incoming.write_text('{"label": "incoming"}\n')
+    os.utime(incoming, (3000, 3000))
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    target = dest / "identity.json"
+    if change.startswith("edited"):
+        target.write_text('{"label": "original"}\n')
+        os.utime(target, (1000, 1000))
+
+    link_target = tmp_path / "not-yet-created.json"
+
+    def edit_destination():
+        if change == "created_link":
+            target.symlink_to(link_target)
+        else:
+            target.write_text('{"label": "local edit"}\n')
+
+    copy2 = migrate.shutil.copy2
+    archive = migrate._archive_conflict
+
+    def edit_while_staging(source, temporary):
+        result = copy2(source, temporary)
+        edit_destination()
+        return result
+
+    def edit_after_backup(*args, **kwargs):
+        result = archive(*args, **kwargs)
+        edit_destination()
+        return result
+
+    with monkeypatch.context() as patch:
+        if change == "edited_after_backup":
+            patch.setattr(migrate, "_archive_conflict", edit_after_backup)
+        else:
+            patch.setattr(migrate.shutil, "copy2", edit_while_staging)
+        with pytest.raises(OSError, match="destination changed before migration replacement"):
+            migrate.run(home=tmp_path, dest=dest, apply=True)
+
+    if change == "created_link":
+        assert target.readlink() == link_target
+    else:
+        assert target.read_text() == '{"label": "local edit"}\n'
+    assert incoming.read_text() == '{"label": "incoming"}\n'
+    assert not list(dest.glob(".migration-copy-*"))
+
+
 def test_replacing_a_linked_destination_keeps_the_link_and_incoming_metadata(tmp_path):
     import os
 
