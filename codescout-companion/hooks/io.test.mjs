@@ -212,7 +212,7 @@ test('modIo: a hookEnv that rejects, or names no data folder, falls back to <plu
   assert.equal((await modIo(db)).tmp, `${b}/.tmp`);
 });
 
-test('pid and rename: nodeIo has both, modIo has neither', async () => {
+test('pid and rename: nodeIo has both, modIo has rename and no pid without CLAUDE_PID', async () => {
   const n = nodeIo();
   assert.equal(n.pid, process.pid);
   const root = mkdtempSync(pjoin(tmpdir(), 'io-rename-'));
@@ -223,7 +223,7 @@ test('pid and rename: nodeIo has both, modIo has neither', async () => {
   assert.equal(readFileSync(pjoin(root, 'b'), 'utf8'), 'x');
   const m = await modIo(fakeDollar(root, {}));
   assert.equal(m.pid, undefined);
-  assert.equal(m.rename, undefined);
+  assert.equal(typeof m.rename, 'function');
 });
 
 test('nodeIo.create: true then false, and an existing file is left untouched', async () => {
