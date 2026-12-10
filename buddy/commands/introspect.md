@@ -53,12 +53,13 @@ If the project memory dir does not exist or the working tree is not a git repo, 
 
 ## Step 3 — Log the introspection
 
-Append one line to `${BUDDY_HOME:-~/.buddy}/summons.log`:
+Use the Bash tool to call the shared history helper.
 
-- If target is `"ALL"`: `<unix timestamp>\tall\tintrospected`
-- Otherwise: `<unix timestamp>\t<directory>\tintrospected`
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/summons_history.py" introspected "<directory>"
+```
 
-Use bash via the `Bash` tool. Silent on failure — the log is advisory.
+Substitute the resolved specialist directory, or `all` for the `ALL` target. The history is advisory, so continue if the helper fails.
 
 ## Step 4 — Resume
 

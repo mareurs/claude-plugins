@@ -251,13 +251,13 @@ After the announcement, the full contents of the specialist's `SKILL.md` (and th
 
 **Fallback path only** — the hook already logged fast-path summons.
 
-Append one line to `${BUDDY_HOME:-~/.buddy}/summons.log`:
+Use the Bash tool to call the shared history helper.
 
-```
-<unix timestamp>\t<directory>[:<lens>]\tsummoned
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/summons_history.py" summoned "<directory>"
 ```
 
-Use bash via the `Bash` tool to append. Silent on failure — the log is advisory.
+Substitute the resolved specialist directory. Include `--lens "<lens>"` when a lens was selected. The history is advisory, so continue if the helper fails.
 
 ## Step 6 — Track the active specialist in state
 

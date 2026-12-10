@@ -28,7 +28,7 @@ import stat
 import sys
 import tempfile
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from pathlib import Path
 
 try:
@@ -43,25 +43,36 @@ CONFIG_FILES = ("identity.json",)
 
 
 @contextmanager
-def migration_lock(dest: Path) -> Iterator[bool]:
-    """Take the non-blocking lock shared by all migration writers."""
-    dest.mkdir(parents=True, exist_ok=True)
-    # Keep one sentinel inode for every writer, including older Buddy hooks.
-    with (dest / ".migrate.lock").open("a+b") as lock:
+def _advisory_lock(path: Path, *, wait: bool) -> Iterator[bool]:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # Keep one sentinel inode for every writer.
+    with path.open("a+b") as lock:
         lock.seek(0)
         try:
             if fcntl is not None:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                flags = fcntl.LOCK_EX if wait else fcntl.LOCK_EX | fcntl.LOCK_NB
+                fcntl.flock(lock, flags)
             else:
                 import msvcrt
 
-                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+                mode = msvcrt.LK_LOCK if wait else msvcrt.LK_NBLCK
+                msvcrt.locking(lock.fileno(), mode, 1)
         except OSError as error:
-            if error.errno not in (errno.EACCES, errno.EAGAIN):
+            if wait or error.errno not in (errno.EACCES, errno.EAGAIN):
                 raise
             yield False
         else:
             yield True
+
+
+def migration_lock(dest: Path) -> AbstractContextManager[bool]:
+    """Take the non-blocking lock shared by migration writers."""
+    return _advisory_lock(dest / ".migrate.lock", wait=False)
+
+
+def summons_lock(log: Path) -> AbstractContextManager[bool]:
+    """Serialize appends and migration's read/merge/replace sequence."""
+    return _advisory_lock(log.with_name(f".{log.name}.lock"), wait=True)
 
 
 def legacy_buddy_dirs(home: Path, dest: Path) -> list[Path]:
@@ -226,12 +237,13 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
 
     # Merge the legacy history into the history already at the destination.
     if summons_lines and apply:
-        log = dest / "summons.log"
-        previous = log.read_text(encoding="utf-8") if log.is_file() else ""
-        summons_lines.update(line for line in previous.splitlines() if line.strip())
-        merged = "\n".join(sorted(summons_lines)) + "\n"
-        if merged != previous:
-            _write_summons_log(log, merged)
+        log = (dest / "summons.log").resolve()
+        with summons_lock(log):
+            previous = log.read_text(encoding="utf-8") if log.is_file() else ""
+            summons_lines.update(line for line in previous.splitlines() if line.strip())
+            merged = "\n".join(sorted(summons_lines)) + "\n"
+            if merged != previous:
+                _write_summons_log(log, merged)
 
     stats["processed_files"] = processed_files
     return stats

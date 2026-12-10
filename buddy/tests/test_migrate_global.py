@@ -200,6 +200,86 @@ def test_summons_log_union_sorted_deduped(tmp_path):
     ]
 
 
+@pytest.mark.parametrize("alias", [False, True])
+def test_summon_during_history_merge_survives(tmp_path, monkeypatch, alias):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    from scripts.summon_bootstrap import log_summon
+
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    monkeypatch.setenv("BUDDY_HOME", str(dest))
+    log = dest / "summons.log"
+    if alias:
+        target = tmp_path / "linked-history.log"
+        target.touch()
+        log.symlink_to(target)
+    log.write_text("100\tdebugging-yeti\tsummoned\n")
+    legacy = _profile(tmp_path, ".claude") / "summons.log"
+    legacy.write_text("200\tplanning-crane\tsummoned\n")
+
+    merging = Event()
+    publish = Event()
+    appending = Event()
+    write = migrate._write_summons_log
+
+    def pause_before_replacing(path, content):
+        merging.set()
+        assert publish.wait(5)
+        write(path, content)
+
+    def summon():
+        appending.set()
+        log_summon("testing-snow-leopard", None)
+
+    monkeypatch.setattr(migrate, "_write_summons_log", pause_before_replacing)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        migration = pool.submit(migrate.run, home=tmp_path, dest=dest, apply=True)
+        try:
+            assert merging.wait(5)
+            append = pool.submit(summon)
+            assert appending.wait(5)
+            try:
+                append.result(timeout=0.25)
+            except TimeoutError:
+                pass  # The writer waits while migration holds the history lock.
+        finally:
+            publish.set()
+        migration.result(timeout=5)
+        append.result(timeout=5)
+
+    assert log.is_symlink() == alias
+    lines = log.read_text().splitlines()
+    assert "100\tdebugging-yeti\tsummoned" in lines
+    assert "200\tplanning-crane\tsummoned" in lines
+    assert any(line.endswith("\ttesting-snow-leopard\tsummoned") for line in lines)
+
+
+def test_history_command_records_the_same_format_as_the_summon_hook(tmp_path, monkeypatch):
+    import subprocess
+    import sys
+
+    home = tmp_path / ".buddy"
+    monkeypatch.setenv("BUDDY_HOME", str(home))
+    cli = Path(migrate.__file__).with_name("summons_history.py")
+    command = [sys.executable, str(cli)]
+    for arguments in [
+        ["summoned", "testing-snow-leopard", "--lens", "coverage"],
+        ["introspected", "all"],
+        ["dismissed", "testing-snow-leopard"],
+    ]:
+        result = subprocess.run([*command, *arguments], capture_output=True, text=True, timeout=10)
+        assert result.returncode == 0, result.stderr
+
+    events = [line.split("\t", 1)[1] for line in (home / "summons.log").read_text().splitlines()]
+    assert events == [
+        "testing-snow-leopard:coverage\tsummoned",
+        "all\tintrospected",
+        "testing-snow-leopard\tdismissed",
+    ]
+
+
 def test_summons_log_keeps_previous_history_on_replace_failure(tmp_path, monkeypatch):
     dest = tmp_path / ".buddy"
     dest.mkdir()
@@ -218,7 +298,7 @@ def test_summons_log_keeps_previous_history_on_replace_failure(tmp_path, monkeyp
 
     assert log.read_text() == "2025-12-31 lotus\n"
     assert legacy.read_text() == "2026-01-02 yeti\n"
-    assert list(dest.iterdir()) == [log]
+    assert not list(dest.glob('.summons-*'))
 
 
 def test_dry_run_writes_nothing(tmp_path):

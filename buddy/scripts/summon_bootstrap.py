@@ -26,7 +26,6 @@ import json
 import os
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 _HERE = Path(__file__).resolve().parent.parent
@@ -36,6 +35,7 @@ if str(_HERE) not in sys.path:
 from scripts import buddy_paths  # noqa: E402
 from scripts.reload import parse_frontmatter, strip_frontmatter  # noqa: E402
 from scripts.state import load_state, save_state, session_state_path  # noqa: E402
+from scripts.summons_history import append_event  # noqa: E402
 
 PLUGIN_ROOT = _HERE
 MEMORY_SOFT_CAP = 30
@@ -411,11 +411,7 @@ def track_summon(directory: str, project_root: Path, sid: str) -> None:
 
 def log_summon(directory: str, lens: str | None) -> None:
     try:
-        suffix = f":{lens}" if lens else ""
-        log = buddy_paths.summons_log()
-        log.parent.mkdir(parents=True, exist_ok=True)
-        with open(log, "a", encoding="utf-8") as f:
-            f.write(f"{int(time.time())}\t{directory}{suffix}\tsummoned\n")
+        append_event(directory, "summoned", lens=lens)
     except OSError:
         pass
 
