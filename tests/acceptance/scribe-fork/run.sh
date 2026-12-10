@@ -52,7 +52,7 @@ git add -A && git commit -q -m init
 "$bin" box new issues bugs --title "Bugs" >/dev/null
 # the seeded bugs hold no severity (scenario L asks the agent to give each one), and the issues
 # template requires one at add: this box does not
-sed -i '/^    required: true$/d' docs/boxes/bugs/bugs/readme.md
+sed -i '/^    required: true$/d' docs/boxes/quality/bugs/readme.md
 git add -A && git commit -q -m "bugs box" || true
 if [ "$scen" != "A" ]; then
   "$bin" box bugs add --title "median(xs) is missing from calc.py" --kind bug --text body - >/dev/null 2>&1 <<'EOT'

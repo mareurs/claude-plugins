@@ -14,6 +14,6 @@ status_since: 2026-11-24
 
 **Done when:** verify the adapter release, confirm each installation uses its own profile's cache, and run one smoke test in `~/.codex` and each applicable Claude Code profile.
 
-**From:** docs/boxes/bugs/bugs/2026-11-24-harness-neutral-session-identity-and-provenance-are-needed.md (closed 2026-11-24).
+**From:** docs/boxes/quality/bugs/2026-11-24-harness-neutral-session-identity-and-provenance-are-needed.md (closed 2026-11-24).
 
 **Promoted from:** [[2026-11-24-identity-the-stock-codex-adapter-is-merged-but-not-released]]

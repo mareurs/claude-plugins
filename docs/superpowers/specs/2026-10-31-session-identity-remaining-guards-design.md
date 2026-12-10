@@ -1,7 +1,7 @@
 # Harness-neutral identity for the remaining codescout commit guards — short design
 
 **Status:** approved 2026-10-31. The scope was approved ("yes") with the recommendation to build on the Codex branch, and the owner-format decision below was delegated to the assistant, which chose **option 2**. Plan: [[2026-10-31-session-identity-remaining-guards]]. Nothing in this document is built.
-**Parent:** [[2026-10-10-harness-neutral-session-identity-design|harness-neutral session identity design]] (approved 2026-10-10) and its bug, `docs/boxes/bugs/bugs/2026-11-24-harness-neutral-session-identity-and-provenance-are-needed.md`.
+**Parent:** [[2026-10-10-harness-neutral-session-identity-design|harness-neutral session identity design]] (approved 2026-10-10) and its bug, `docs/boxes/quality/bugs/2026-11-24-harness-neutral-session-identity-and-provenance-are-needed.md`.
 **Size:** small to medium. Five scripts and their tests, in the codescout repository.
 
 ## Intent and why

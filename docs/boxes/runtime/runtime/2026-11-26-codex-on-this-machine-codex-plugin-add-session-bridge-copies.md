@@ -12,4 +12,4 @@ topics:
 - machine-linux
 ---
 
-`codex plugin add session-bridge@sdd-misc-plugins` copies the whole plugin dir, `mcp-server/target` included (22G, 51k files), and `codex app-server` `hooks/list` then stalls 14 s to minutes. Measured 2026-11-26 (Codex 0.171.0); removed with `codex plugin remove`. session-bridge is installed in Codex by `session-bridge/scripts/install-codex.py` (MCP entry plus three user hooks, `--harness codex`), which is the documented way and needs no `plugin add`. Bug: docs/boxes/bugs/bugs/2026-11-26-session-bridge-codex-plugin-add-copies-the-whole-plugin-dir*.md
+`codex plugin add session-bridge@sdd-misc-plugins` copies the whole plugin dir, `mcp-server/target` included (22G, 51k files), and `codex app-server` `hooks/list` then stalls 14 s to minutes. Measured 2026-11-26 (Codex 0.171.0); removed with `codex plugin remove`. session-bridge is installed in Codex by `session-bridge/scripts/install-codex.py` (MCP entry plus three user hooks, `--harness codex`), which is the documented way and needs no `plugin add`. Bug: docs/boxes/quality/bugs/2026-11-26-session-bridge-codex-plugin-add-copies-the-whole-plugin-dir*.md

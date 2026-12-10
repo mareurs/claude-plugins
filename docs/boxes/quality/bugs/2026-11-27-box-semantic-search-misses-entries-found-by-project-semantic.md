@@ -21,7 +21,7 @@ status_since: 2026-11-27
 
 **Root cause:** The checkout had opted in to the derived document index, but none of its 7,095 chunks had a vector for the current model. The box query uses that index through doc find. Project-wide semantic search uses a separate index.
 
-**Evidence:** Project semantic search included `docs/boxes/bugs/bugs/2026-11-27-cs-test-skip-leaks-into-the-release-runner-s-synthetic.md`. `codescout box bugs find 'CS_TEST_SKIP leaks into the release runner' --all` found that title on disk. The MCP box query and the CLI semantic box query both returned no matches.
+**Evidence:** Project semantic search included `docs/boxes/quality/bugs/2026-11-27-cs-test-skip-leaks-into-the-release-runner-s-synthetic.md`. `codescout box bugs find 'CS_TEST_SKIP leaks into the release runner' --all` found that title on disk. The MCP box query and the CLI semantic box query both returned no matches.
 
 **Fix:** Run librarian reindex at project scope to populate the derived vector store. The completed run covered all 7,095 chunks with zero reported derived embedding errors.
 

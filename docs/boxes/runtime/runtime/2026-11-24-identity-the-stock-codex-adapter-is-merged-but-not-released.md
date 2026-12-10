@@ -17,7 +17,7 @@ topics:
 
 **Done when:** a release of the adapter, `installPath` of every profile under its own root, and one smoke run per profile.
 
-**From:** docs/boxes/bugs/bugs/2026-11-24-harness-neutral-session-identity-and-provenance-are-needed.md (closed 2026-11-24).
+**From:** docs/boxes/quality/bugs/2026-11-24-harness-neutral-session-identity-and-provenance-are-needed.md (closed 2026-11-24).
 
 ## Closed
 
