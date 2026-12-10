@@ -261,6 +261,44 @@ def test_migration_preserves_destination_updated_before_replacement(tmp_path, mo
     assert not list(dest.glob(".migration-copy-*"))
 
 
+def test_migration_reconsiders_the_winner_if_source_changes_after_backup(tmp_path, monkeypatch):
+    import os
+
+    incoming = _profile(tmp_path, ".claude-sdd") / "identity.json"
+    incoming.write_text('{"label": "initial candidate"}\n')
+    os.utime(incoming, (3000, 3000))
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    target = dest / "identity.json"
+    target.write_text('{"label": "current"}\n')
+    os.utime(target, (1000, 1000))
+    archive = migrate._archive_conflict
+
+    def change_source_after_backup(*args, **kwargs):
+        result = archive(*args, **kwargs)
+        incoming.write_text('{"label": "older candidate"}\n')
+        os.utime(incoming, (500, 500))
+        return result
+
+    with monkeypatch.context() as patch:
+        patch.setattr(migrate, "_archive_conflict", change_source_after_backup)
+        with pytest.raises(OSError, match="changed during migration copy"):
+            migrate.run(home=tmp_path, dest=dest, apply=True)
+
+    assert target.read_text() == '{"label": "current"}\n'
+    assert incoming.read_text() == '{"label": "older candidate"}\n'
+    assert not list(dest.glob(".migration-copy-*"))
+
+    migrate.run(home=tmp_path, dest=dest, apply=True)
+
+    assert target.read_text() == '{"label": "current"}\n'
+    archives = (dest / ".migration-backup").rglob("identity.json")
+    assert {path.read_text() for path in archives} == {
+        '{"label": "current"}\n',
+        '{"label": "older candidate"}\n',
+    }
+
+
 def test_replacing_a_linked_destination_keeps_the_link_and_incoming_metadata(tmp_path):
     import os
 

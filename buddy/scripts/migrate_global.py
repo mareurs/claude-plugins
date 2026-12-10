@@ -258,14 +258,17 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
             current = destf if preview is None else preview.get(destf, destf)
             current_info = _stat_if_present(current)
             if current_info is None:
-                _copy(srcf, destf, expected=current_info, preview=preview)
+                _copy(
+                    srcf, destf, source_info=srcf.stat(), expected_target=None, preview=preview
+                )
                 dest_origin[rel] = profile
                 stats["copied"] += 1
             elif _same_file_contents(srcf, current):
                 stats["skipped"] += 1
             else:
                 # Divergent: newest mtime wins; archive the loser under its origin.
-                source_wins = srcf.stat().st_mtime > current_info.st_mtime
+                source_info = srcf.stat()
+                source_wins = source_info.st_mtime > current_info.st_mtime
                 loser = current if source_wins else srcf
                 backup_profile = dest_origin.get(rel, profile) if source_wins else profile
                 if _archive_conflict(
@@ -273,7 +276,13 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
                 ):
                     stats["backups"] += 1
                 if source_wins:
-                    _copy(srcf, destf, expected=current_info, preview=preview)
+                    _copy(
+                        srcf,
+                        destf,
+                        source_info=source_info,
+                        expected_target=current_info,
+                        preview=preview,
+                    )
                     dest_origin[rel] = profile
                 stats["conflicts"] += 1
 
@@ -364,17 +373,19 @@ def _copy(
     src: Path,
     dst: Path,
     *,
-    expected: os.stat_result | None,
+    source_info: os.stat_result,
+    expected_target: os.stat_result | None,
     preview: dict[Path, Path] | None,
 ) -> None:
     if preview is not None:
         preview[dst] = src
         return
 
+    before = _file_stamp(source_info)
+    _check_copy_source(src, before)
     # Preserve a configured link while replacing its target on the same filesystem.
     target = dst.resolve(strict=True) if dst.is_symlink() else dst
     target.parent.mkdir(parents=True, exist_ok=True)
-    before = _file_stamp(src.stat())
     fd, filename = tempfile.mkstemp(prefix=".migration-copy-", dir=target.parent)
     temporary = Path(filename)
     try:
@@ -382,7 +393,7 @@ def _copy(
         shutil.copy2(src, temporary)
         _check_copy_source(src, before)
         latest = _stat_if_present(dst)
-        expected_stamp = _file_stamp(expected) if expected is not None else None
+        expected_stamp = _file_stamp(expected_target) if expected_target is not None else None
         latest_stamp = _file_stamp(latest) if latest is not None else None
         if latest_stamp != expected_stamp:
             raise OSError(f"{dst}: destination changed before migration replacement")

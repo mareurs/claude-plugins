@@ -316,8 +316,9 @@ the merged data paths for file and directory collisions before copying.
 Migration compares the current contents and verifies that both paths still
 refer to the files just read before treating them as duplicates.
 Each file is copied to a temporary path before replacing its destination,
-so an interrupted copy leaves the existing file intact. Migration stops the
-transfer if the source metadata changes while it copies the file or its backup.
+so an interrupted copy leaves the existing file intact. Migration rechecks
+the source selected for replacement before and after copying it. A change
+also stops the transfer while a backup is being copied.
 It also rechecks the destination before replacing it, using the state recorded
 before any backup. The summons log combines existing history with the imported
 entries under a lock shared by summon, dismiss, and introspect history writes.
