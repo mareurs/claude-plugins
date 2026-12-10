@@ -1,6 +1,6 @@
 # Repairing the librarian catalog before a sweep
 
-Read this when the Precondition check fires (why the sweep is invalid on an unbuilt catalog, and the ordered repair), before you trust a doctor count (§ Reading the doctor), and before you compare `counts.dangling` across sweeps (last section).
+Read this when the Precondition check fires (why the sweep is invalid on an unbuilt catalog, and the ordered repair), before you trust a doctor count (§ Reading the doctor), and before you compare `counts.dangling` across sweeps (§ Comparing `counts.dangling` across sweeps).
 
 ### Reading the doctor
 

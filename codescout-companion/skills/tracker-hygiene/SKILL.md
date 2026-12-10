@@ -89,7 +89,7 @@ files of `docs/trackers/` and `docs/issues/` and their archive dirs, never `docs
 - **Augmentation freshness:** D9 runs only on a binary whose `doc` tool lists the action
   `list_stale` (`codescout call doc help`; stale after 168 hours); otherwise record
   `D9: not run (no list_stale)` in the sweep entry and go on.
-- **Citation graph:** `references/catalog-repair.md`, last section.
+- **Citation graph:** `references/catalog-repair.md`, § Phase 2 citation graph.
 - **Declared:** the index rows (links, claimed status) and each tracker's frontmatter `status:`.
 - **D13/D14:** `references/memory-drift.md` and `references/instruction-drift.md`.
 - **Layout:** `codescout box check --json`: relay `layout_notes` as printed; the move belongs to `box-layout`.

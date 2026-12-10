@@ -99,9 +99,27 @@ grep -qF -- '`codescout box check --json`: relay `layout_notes` as printed; the 
   || fail "Phase 2 relays layout_notes of codescout box check --json" "missing"
 grep -qF -- 'D11, D13, D14 and D15 run every sweep.' "$SKILL" && pass "D15 runs every sweep" \
   || fail "D15 runs every sweep" "missing"
-grep -qF -- '- **Citation graph:** `references/catalog-repair.md`, last section.' "$SKILL" \
-  && pass "Phase 2 points to the citation graph section of catalog-repair.md" \
-  || fail "Phase 2 points to the citation graph section of catalog-repair.md" "missing"
+grep -qF -- '- **Citation graph:** `references/catalog-repair.md`, § Phase 2 citation graph.' "$SKILL" \
+  && pass "Phase 2 points to the citation graph section of catalog-repair.md by its heading" \
+  || fail "Phase 2 points to the citation graph section of catalog-repair.md by its heading" "missing"
+grep -qF -- 'across sweeps (§ Comparing `counts.dangling` across sweeps).' "$SCRIPT_DIR/references/catalog-repair.md" \
+  && pass "catalog-repair.md names the counts.dangling section by its heading" \
+  || fail "catalog-repair.md names the counts.dangling section by its heading" "missing"
+if grep -qF -- 'last section' "$SKILL" "$SCRIPT_DIR/references/catalog-repair.md"; then
+  fail "no 'last section' pointer" "a section is named by position, not by its heading"
+else
+  pass "no 'last section' pointer"
+fi
+# one spelling of the hygiene box call: the address comes from the template
+if grep -qF -- 'hygiene-box codescout/hygiene' "$SKILL" "$SCRIPT_DIR/references/migration.md" "$SCRIPT_DIR/references/tracker-hygiene-log-template.md"; then
+  fail "one spelling of box new hygiene-box" "an address follows hygiene-box"
+else
+  pass "one spelling of box new hygiene-box (no address)"
+fi
+# D15: approve means the operator runs box-layout after the sweep; Phase 5 applies nothing for D15
+grep -qF -- 'approve: the sweep entry lists the note and the operator runs `box-layout` after the sweep; Phase 5 applies nothing for D15.' "$LN" 2>/dev/null \
+  && pass "layout-notes.md says what approve means for D15" \
+  || fail "layout-notes.md says what approve means for D15" "missing"
 
 # One spelling of the skill directory placeholder in SKILL.md and the references.
 if grep -lF '<skill-dir>' "$SKILL" "$SCRIPT_DIR"/references/*.md >/dev/null 2>&1; then
