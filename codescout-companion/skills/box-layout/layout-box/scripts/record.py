@@ -15,8 +15,10 @@ a `source` that starts with `<CODESCOUT_PROJECT>/` is filed without that prefix,
 `source` that starts with `/` is refused.
 
 The entry title is `<project>: <finding> <source>`. A live entry of the collection with the same
-title (case, spacing and punctuation aside) is not filed again: the verb prints
-`skipped <title>: a live entry has this title`. The same title twice in one input is filed once.
+title (case, spacing and punctuation aside) that was filed today is not filed again: the verb prints
+`skipped <title>: a live entry has this title`. A live entry of an earlier day does not block a row:
+a row decided again later is filed again. The same title twice in one input is filed once.
+A JSON `null` in `reason` or `proposed_target` counts as absent.
 
 Output, one line per row: `filed <key>` or the `skipped` line.
 
@@ -25,6 +27,7 @@ bad row, an input with no row or a line that is not a JSON object files nothing.
 only through `codescout.doc.create`, the one write door.
 """
 import argparse
+import datetime
 import json
 import os
 import re
@@ -101,6 +104,8 @@ def check_row(n, raw, root):
     for key in REQUIRED:
         if not isinstance(raw.get(key), str) or not raw[key].strip():
             raise Refusal(f"row {n}: `{key}` is missing or not a non-empty string")
+    # A JSON null in an optional field means the field is absent.
+    raw = {k: v for k, v in raw.items() if v is not None or k not in OPTIONAL}
     for key in OPTIONAL:
         if key in raw and not isinstance(raw[key], str):
             raise Refusal(f"row {n}: `{key}` must be a string")
@@ -145,6 +150,24 @@ def entry_name(row):
     return os.path.basename(path) if isinstance(path, str) else ""
 
 
+def today():
+    """Today's date, ISO."""
+    return datetime.date.today().isoformat()
+
+
+DATE_PREFIX = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def filed_on(row):
+    """The ISO date at the start of the entry's key (`key_style: dated`), read from the row's `key`,
+    else from the basename of its `rel_path`; None when it has none."""
+    key = row.get("key")
+    if not isinstance(key, str) or not key:
+        key = entry_name(row)
+    match = DATE_PREFIX.match(key)
+    return match.group(0) if match else None
+
+
 def live_entries():
     """Entries of this collection that are not archived: `find` hides archived rows by default."""
     prefix = codescout.box.dir().rstrip("/") + "/"
@@ -160,7 +183,14 @@ def file_rows(argv):
     root = os.environ.get("CODESCOUT_PROJECT", "").rstrip("/")
     rows = read_rows(sys.stdin.read(), root)
 
-    seen = {normalise(str(r.get("title", ""))) for r in live_entries()}
+    # Only an entry filed today blocks a row: an older live entry (still `open`) does not, so a row
+    # decided again on a later day is a new signal. A live entry with no readable date also blocks.
+    day = today()
+    seen = {
+        normalise(str(r.get("title", "")))
+        for r in live_entries()
+        if filed_on(r) in (day, None)
+    }
     for row in rows:
         title = title_of(project, row)
         if normalise(title) in seen:

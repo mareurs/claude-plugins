@@ -17,6 +17,7 @@ ROOT = "/home/dev/checkout"
 PROJECT = "checkout"
 BOX_DIR = "docs/boxes/codescout/layout"
 REFUSAL = "NOT DONE — "
+TODAY = "2026-12-10"
 
 
 class FakeCodescout(types.ModuleType):
@@ -60,6 +61,7 @@ def world(monkeypatch):
     spec = importlib.util.spec_from_file_location("layout_record_under_test", VERB_PATH)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    monkeypatch.setattr(module, "today", lambda: TODAY)
     fake.verb = module
     return fake
 
@@ -186,7 +188,9 @@ def test_one_bad_row_files_nothing(world, monkeypatch, capsys):
 
 def test_live_title_is_skipped(world, monkeypatch, capsys):
     title = f"{PROJECT}: homeless docs/trackers/a.md"
-    world.live_rows = [{"title": title, "status": "open", "rel_path": f"{BOX_DIR}/2026-a.md"}]
+    world.live_rows = [
+        {"title": title, "status": "open", "rel_path": f"{BOX_DIR}/{TODAY}-a.md"}
+    ]
     code, out = run(
         world, monkeypatch, capsys, lines(row(), row(source="docs/trackers/b.md"))
     )
@@ -194,6 +198,35 @@ def test_live_title_is_skipped(world, monkeypatch, capsys):
     assert f"skipped {title}: a live entry has this title" in out
     assert [c["title"] for c in world.creates] == [f"{PROJECT}: homeless docs/trackers/b.md"]
     assert world.finds and BOX_DIR in json.dumps(world.finds[0])
+
+
+def test_same_day_live_title_is_skipped(world, monkeypatch, capsys):
+    title = f"{PROJECT}: homeless docs/trackers/a.md"
+    world.live_rows = [{"title": title, "status": "open", "key": f"{TODAY}-homeless-a"}]
+    code, out = run(world, monkeypatch, capsys, lines(row()))
+    assert code == 0, out
+    assert f"skipped {title}" in out
+    assert world.creates == []
+
+
+def test_later_day_live_title_is_filed_again(world, monkeypatch, capsys):
+    title = f"{PROJECT}: homeless docs/trackers/a.md"
+    world.live_rows = [{"title": title, "status": "open", "key": "2026-12-01-homeless-a"}]
+    code, out = run(world, monkeypatch, capsys, lines(row()))
+    assert code == 0, out
+    assert "filed 2026-12-10-entry-1" in out
+    assert "skipped" not in out
+    assert len(world.creates) == 1
+
+
+def test_null_optional_fields_are_absent(world, monkeypatch, capsys):
+    plain = row(reason=None, proposed_target=None)
+    code, out = run(world, monkeypatch, capsys, lines(plain))
+    assert code == 0, out
+    assert world.creates[0]["body"] == "No reason given."
+    assert "proposed_target" not in world.creates[0]["extra"]
+    world.creates.clear()
+    refused(world, monkeypatch, capsys, lines(row(decision="changed", proposed_target=None)))
 
 
 def test_the_readme_is_not_a_live_entry(world, monkeypatch, capsys):
