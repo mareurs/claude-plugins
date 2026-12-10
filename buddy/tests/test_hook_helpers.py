@@ -882,6 +882,42 @@ def test_auto_migrate_rechecks_bytes_after_a_preview(tmp_path, migration_profile
     assert not identity.exists()
 
 
+def test_auto_migrate_keeps_source_when_match_is_replaced_during_comparison(
+    tmp_path, monkeypatch, migration_profile
+):
+    import os
+
+    from scripts import hook_helpers
+
+    if os.name == "nt":
+        pytest.skip("This test replaces a file whose read handle is still open.")
+    src = _legacy_profile(tmp_path, ".claude-sdd")
+    identity = src / "identity.json"
+    identity.write_text('{"label": "old"}\n')
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    target = dest / "identity.json"
+    target.write_bytes(identity.read_bytes())
+    original = target.stat()
+    edit = dest / "edited.json"
+    edit.write_text('{"label": "new"}\n')
+    fstat = os.fstat
+
+    def replace_after_open(fd):
+        opened = fstat(fd)
+        if (opened.st_dev, opened.st_ino) == (original.st_dev, original.st_ino) and edit.exists():
+            edit.replace(target)
+        return opened
+
+    with monkeypatch.context() as patch:
+        patch.setattr(hook_helpers.migrate_global.os, "fstat", replace_after_open)
+        message = hook_helpers.auto_migrate_if_needed(home=tmp_path, dest=dest)
+
+    assert target.read_text() == '{"label": "new"}\n'
+    assert identity.read_text() == '{"label": "old"}\n'
+    assert "changed during migration comparison" in message
+
+
 def test_auto_migrate_preserves_unknown_files(tmp_path, migration_profile):
     from scripts.hook_helpers import auto_migrate_if_needed
     src = _legacy_profile(tmp_path, ".claude-sdd")

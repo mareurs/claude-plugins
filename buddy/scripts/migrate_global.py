@@ -173,14 +173,23 @@ def cleanup_migrated_source(source: Path, files: dict[Path, tuple[int, ...]]) ->
 def _same_file_contents(left: Path, right: Path) -> bool:
     """Compare the current bytes without a metadata-keyed cache."""
     with left.open("rb") as first, right.open("rb") as second:
-        if os.fstat(first.fileno()).st_size != os.fstat(second.fileno()).st_size:
+        first_info = os.fstat(first.fileno())
+        second_info = os.fstat(second.fileno())
+        if first_info.st_size != second_info.st_size:
             return False
         while True:
             chunk = first.read(64 * 1024)
             if chunk != second.read(64 * 1024):
                 return False
             if not chunk:
-                return True
+                break
+
+        # A reader can finish reading the old inode after its path was replaced.
+        for path, before in ((left, first_info), (right, second_info)):
+            current = _stat_if_present(path)
+            if current is None or _file_stamp(current) != _file_stamp(before):
+                raise OSError(f"{path} changed during migration comparison")
+        return True
 
 
 def _legacy_config_files(source: Path) -> list[Path]:
