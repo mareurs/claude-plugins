@@ -5,7 +5,8 @@
 Runs after the core check. Reads every `proposal` entry and prints one line per finding,
 `<key>: <what is wrong>`:
   - a `proposal` that lacks one of `project`, `finding`, `source`, `target`, `decision`, `outcome`;
-  - a `proposal` whose `target` starts with none of `mv:`, `new:`, `summary:`, `archive`, `no-box`.
+  - a `proposal` whose `target` (or `proposed_target`, when set) is neither `<box>/<collection>` (lowercase
+    words, digits and hyphens, one slash) nor starts with `mv:`, `new:`, `summary:`, `archive`, `no-box`.
 Entries of other kinds are not read. The fields are read from the YAML frontmatter of the entry file.
 Exit 0 when nothing is found, 1 when there are findings, 2 on `NOT DONE — <reason>` (the box cannot be read).
 The verb writes nothing.
@@ -19,6 +20,7 @@ import codescout
 REFUSAL = "NOT DONE — "
 REQUIRED = ("project", "finding", "source", "target", "decision", "outcome")
 TARGET_PREFIXES = ("mv:", "new:", "summary:", "archive", "no-box")
+COLLECTION_ADDRESS = re.compile(r"[a-z0-9][a-z0-9-]*/[a-z0-9][a-z0-9-]*")
 FRONTMATTER = re.compile(r"\A---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)", re.DOTALL)
 
 
@@ -68,9 +70,13 @@ def findings_of(entry, text):
     for name in REQUIRED:
         if not field_of(frontmatter, name):
             out.append(f"{key}: missing field {name}")
-    target = field_of(frontmatter, "target")
-    if target and not target.startswith(TARGET_PREFIXES):
-        out.append(f"{key}: target `{target}` starts with none of {', '.join(TARGET_PREFIXES)}")
+    for name in ("target", "proposed_target"):
+        value = field_of(frontmatter, name)
+        if value and not (COLLECTION_ADDRESS.fullmatch(value) or value.startswith(TARGET_PREFIXES)):
+            out.append(
+                f"{key}: {name} `{value}` is not <box>/<collection> and starts with none of "
+                f"{', '.join(TARGET_PREFIXES)}"
+            )
     return out
 
 

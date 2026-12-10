@@ -6,10 +6,12 @@ Input is JSON lines on stdin, one object per plan row:
 Keys `finding`, `source`, `target`, `decision` and `outcome` are required. `reason` is optional and
 becomes the body (`No reason given.` when absent). `proposed_target` is required when `decision` is
 `changed` (`target` is then the operator's, `proposed_target` the skill's) and is filed only when set.
-Flag: `--project <name>` (default: the basename of the environment variable `CODESCOUT_PROJECT`).
+Flag: `--project <name>` (default: the folder name of the main checkout of `CODESCOUT_PROJECT`, so a
+linked worktree files under the repository's name; the basename of `CODESCOUT_PROJECT` when git cannot say).
 
 Values: `finding` is one of FINDINGS, `decision` one of DECISIONS, `outcome` one of OUTCOMES. A
-`target` and a `proposed_target` start with `mv:<box>/<collection>`, `new:<template> <box>/<collection>`,
+`target` and a `proposed_target` are `<box>/<collection>` (an existing collection; lowercase words, digits and
+hyphens, one slash) or start with `mv:<box>/<collection>`, `new:<template> <box>/<collection>`,
 `summary:<new first sentence>`, `archive` or `no-box`. A `source` is a path relative to the checkout:
 a `source` that starts with `<CODESCOUT_PROJECT>/` is filed without that prefix, and any other
 `source` that starts with `/` is refused.
@@ -32,6 +34,7 @@ import datetime
 import json
 import os
 import re
+import subprocess
 import sys
 
 import codescout
@@ -44,6 +47,8 @@ FINDINGS = [
 DECISIONS = ["approved", "changed", "rejected", "deferred"]
 OUTCOMES = ["done", "refused", "none"]
 TARGET_PREFIXES = ["mv:", "new:", "summary:", "archive", "no-box"]
+COLLECTION_ADDRESS = re.compile(r"[a-z0-9][a-z0-9-]*/[a-z0-9][a-z0-9-]*")
+TARGET_FORMS = ["<box>/<collection>"] + TARGET_PREFIXES
 REQUIRED = ["finding", "source", "target", "decision", "outcome"]
 OPTIONAL = ["reason", "proposed_target"]
 NO_REASON = "No reason given."
@@ -70,11 +75,32 @@ def title_of(project, row):
     return f"{project}: {row['finding']} {row['source']}"
 
 
+def main_checkout_name(root):
+    """The folder name of the main checkout of the repository at `root`; None when git cannot say.
+
+    A linked worktree has its own folder name, but the repository is named by its main checkout:
+    the common git directory is `<main checkout>/.git`.
+    """
+    if not root:
+        return None
+    try:
+        done = subprocess.run(
+            ["git", "-C", root, "rev-parse", "--path-format=absolute", "--git-common-dir"],
+            capture_output=True, text=True, timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    common = done.stdout.strip().rstrip("/")
+    if done.returncode != 0 or not common.endswith("/.git"):
+        return None
+    return os.path.basename(os.path.dirname(common)) or None
+
+
 def project_of(args):
     if args.project:
         return args.project
     root = os.environ.get("CODESCOUT_PROJECT", "").rstrip("/")
-    name = os.path.basename(root)
+    name = main_checkout_name(root) or os.path.basename(root)
     if not name:
         raise Refusal("no project name: pass --project <name> or set CODESCOUT_PROJECT")
     return name
@@ -86,10 +112,9 @@ def check_value(n, row, key, allowed):
 
 
 def check_target(n, key, value):
-    if not any(value.startswith(p) for p in TARGET_PREFIXES):
-        raise Refusal(
-            f"row {n}: {key} `{value}` must start with one of {', '.join(TARGET_PREFIXES)}"
-        )
+    if COLLECTION_ADDRESS.fullmatch(value) or any(value.startswith(p) for p in TARGET_PREFIXES):
+        return
+    raise Refusal(f"row {n}: {key} `{value}` must be {' or start with '.join([TARGET_FORMS[0], ', '.join(TARGET_PREFIXES)])}")
 
 
 def check_row(n, raw, root):

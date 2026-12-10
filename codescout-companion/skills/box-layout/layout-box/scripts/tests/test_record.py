@@ -7,6 +7,7 @@ import datetime
 import importlib.util
 import io
 import json
+import subprocess
 import sys
 import time
 import types
@@ -167,6 +168,28 @@ def test_bad_target_prefix_is_refused(world, monkeypatch, capsys):
     refused(world, monkeypatch, capsys, lines(row(target="move it somewhere")))
 
 
+def test_existing_collection_target_is_accepted(world, monkeypatch, capsys):
+    # the plan's first target form: an existing collection takes the records
+    r = row(finding="misused", target="knowledge/patterns")
+    code, out = run(world, monkeypatch, capsys, lines(r))
+    assert code == 0, out
+    assert world.creates[0]["extra"]["target"] == "knowledge/patterns"
+    world.creates.clear()
+    r = row(finding="redundant", decision="changed", target="mv:quality/bugs", proposed_target="knowledge/patterns")
+    code, out = run(world, monkeypatch, capsys, lines(r))
+    assert code == 0, out
+    assert world.creates[0]["extra"]["proposed_target"] == "knowledge/patterns"
+
+
+@pytest.mark.parametrize("bad", ["a/b/c", "knowledge patterns", "Knowledge/Patterns", "knowledge/", "/patterns"])
+def test_three_segment_or_spaced_target_is_refused(bad, world, monkeypatch, capsys):
+    out = refused(world, monkeypatch, capsys, lines(row(target=bad)))
+    assert "<box>/<collection>" in out  # the refusal lists the forms, the plan's own first
+    for prefix in ("mv:", "new:", "summary:", "archive", "no-box"):
+        assert prefix in out
+    refused(world, monkeypatch, capsys, lines(row(decision="changed", proposed_target=bad)))
+
+
 def test_empty_stdin_is_refused(world, monkeypatch, capsys):
     refused(world, monkeypatch, capsys, "")
     refused(world, monkeypatch, capsys, "\n\n")
@@ -325,3 +348,41 @@ def test_codescout_error_is_a_refusal(world, monkeypatch, capsys):
 def test_no_project_is_refused(world, monkeypatch, capsys):
     monkeypatch.delenv("CODESCOUT_PROJECT")
     refused(world, monkeypatch, capsys, lines(row()))
+
+
+def git(cwd, *args):
+    subprocess.run(
+        ["git", "-c", "user.email=t@t", "-c", "user.name=t", *args], cwd=cwd, check=True, capture_output=True
+    )
+
+
+def test_default_project_is_the_main_checkout_in_a_linked_worktree(world, monkeypatch, capsys, tmp_path):
+    main = tmp_path / "main-repo"
+    main.mkdir()
+    git(main, "init", "-q", ".")
+    git(main, "commit", "-q", "--allow-empty", "-m", "i")
+    wt = tmp_path / "wt-feature"
+    git(main, "worktree", "add", "-q", str(wt))
+    monkeypatch.setenv("CODESCOUT_PROJECT", str(wt))
+    code, out = run(world, monkeypatch, capsys, lines(row()))
+    assert code == 0, out
+    assert world.creates[0]["extra"]["project"] == "main-repo"
+    assert world.creates[0]["title"] == "main-repo: homeless docs/trackers/a.md"
+    world.creates.clear()
+    monkeypatch.setenv("CODESCOUT_PROJECT", str(main))  # the main checkout itself
+    code, out = run(world, monkeypatch, capsys, lines(row()))
+    assert code == 0, out
+    assert world.creates[0]["extra"]["project"] == "main-repo"
+    world.creates.clear()
+    code, out = run(world, monkeypatch, capsys, lines(row()), ["--project", "other"])  # --project still wins
+    assert code == 0, out
+    assert world.creates[0]["extra"]["project"] == "other"
+
+
+def test_project_falls_back_when_git_fails(world, monkeypatch, capsys, tmp_path):
+    plain = tmp_path / "plain-folder"
+    plain.mkdir()
+    monkeypatch.setenv("CODESCOUT_PROJECT", str(plain))
+    code, out = run(world, monkeypatch, capsys, lines(row()))
+    assert code == 0, out
+    assert world.creates[0]["extra"]["project"] == "plain-folder"

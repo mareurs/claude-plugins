@@ -96,6 +96,21 @@ def test_each_target_form_is_accepted(target, tmp_path, monkeypatch, load):
     assert load(FakeCodescout(answer)).main([]) == 0
 
 
+def test_existing_collection_target_is_accepted(tmp_path, monkeypatch, capsys, load):
+    assert run_with(tmp_path, monkeypatch, load, target="knowledge/patterns", proposed_target="quality/bugs") == 0
+    assert capsys.readouterr().out.strip() == ""
+
+
+@pytest.mark.parametrize("bad", ["a/b/c", "knowledge patterns", "Knowledge/Patterns"])
+def test_three_segment_or_spaced_target_is_a_finding(bad, tmp_path, monkeypatch, capsys, load):
+    assert run_with(tmp_path, monkeypatch, load, target=bad) == 1
+    line = capsys.readouterr().out.strip()
+    assert bad in line
+    assert "<box>/<collection>" in line
+    assert run_with(tmp_path, monkeypatch, load, proposed_target=bad) == 1
+    assert "proposed_target" in capsys.readouterr().out
+
+
 @pytest.mark.parametrize("value", ["'archive'", '"archive"'])
 def test_a_quoted_value_is_read_without_its_quotes(value, tmp_path, monkeypatch, load):
     answer = project_with(tmp_path, monkeypatch, {"p": ("proposal", {**FIELDS, "target": value})})
