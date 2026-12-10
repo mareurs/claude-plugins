@@ -56,7 +56,7 @@ should ride the same pass rather than becoming a second, separate sweep.
 
 1. **Live tracking + promotion system for specialists.** `codescout-companion:reconnaissance` gives
    sessions a durable friction/win ledger (F-N/W-N) with a promotion path into project (and system)
-   memory — e.g. the `reconnaissance` memory topic's [[runtime-recon:R-1]], distilled from a logged friction. Buddy
+   memory — e.g. the `reconnaissance` memory topic's [[codescout-recon:R-1]], distilled from a logged friction. Buddy
    specialists have no equivalent today: whatever a specialist learns mid-session is not captured
    anywhere durable. Proposed: give specialists a comparable ledger + promotion criteria so recurring
    lessons become project- or system-level memory instead of being re-learned every summon. Needs a

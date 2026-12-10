@@ -70,7 +70,7 @@ origin_session_id: f6ae2d77-3ee3-46f9-ab0d-270afd61c592
 >   twice, **with positive evidence the control performs the behaviour under test** — all
 >   three no-skill runs re-invoked the instrument on other input unprompted, constructing a
 >   known-answer probe with no skill loaded. Its verdict: *"This harness cannot measure
->   [[runtime-recon:R-4]]"*, because the behaviour is base competence on tasks of that shape (load-bearing
+>   [[codescout-recon:R-4]]"*, because the behaviour is base competence on tasks of that shape (load-bearing
 >   verdict, reachable ground truth, one focused objective). That commit even flagged the
 >   consequence — *"Three entries are parked on a gate that cannot open"* — and explicitly
 >   left the call to a human. **So running the buddy suite would not have answered item 2;
@@ -78,9 +78,9 @@ origin_session_id: f6ae2d77-3ee3-46f9-ab0d-270afd61c592
 >   `runs:` defaulting to 1 it would have produced n=1 noise.** That is why no run was made
 >   here.
 >
-> **[[runtime-recon:R-4]] now has a real measurement — from the other suite.** `codescout 6ac368a5`
+> **[[codescout-recon:R-4]] now has a real measurement — from the other suite.** `codescout 6ac368a5`
 > (2026-09-04) records a `--paired` n=3 sweep of `reconnaissance-output.md`, whose **C2 is
-> the [[runtime-recon:R-4]] case** (*"grep undercounts construction sites (MISS, [[runtime-recon:R-4]])"*). It is **not**
+> the [[codescout-recon:R-4]] case** (*"grep undercounts construction sites (MISS, [[codescout-recon:R-4]])"*). It is **not**
 > tautological, and the result is **negative: Δ−0.67**, treatment 0/3 against control 2/3,
 > with all three treatment runs at 0.3 partial credit — a consistent partial-miss rather
 > than one bad run. C2 escapes `F-12`'s tautology precisely because its shape differs: the

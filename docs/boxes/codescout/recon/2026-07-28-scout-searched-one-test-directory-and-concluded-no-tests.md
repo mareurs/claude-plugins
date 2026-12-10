@@ -11,7 +11,7 @@ status_since: 2026-07-28
 
 **Verdict:** miss
 
-**Observed:** 2026-07-28, subagent bootstrap injection work stream — same scout as [[runtime-recon:R-1]],
+**Observed:** 2026-07-28, subagent bootstrap injection work stream — same scout as [[codescout-recon:R-1]],
 caught one stage later by a downstream gate.
 
 **Source session log:** `subagent-bootstrap-session-log:F-4` and `subagent-bootstrap-session-log:F-5`.
@@ -53,8 +53,8 @@ produced it, and 'no tests exist' is the absence claim most likely to be acted o
 
 By the routing test this is **craft-shaped** — multi-root test layouts are ubiquitous
 (`tests/` + colocated, `__tests__/` + `*.spec.ts`, `src/**/test_*.py` + `tests/`), so
-it would not mislead another project. Pairs naturally with [[runtime-recon:R-1]]'s harness bullet: [[runtime-recon:R-1]]
-says *read the exemplar you cite*, [[runtime-recon:R-2]] says *bound your absence claims by your actual
+it would not mislead another project. Pairs naturally with [[codescout-recon:R-1]]'s harness bullet: [[codescout-recon:R-1]]
+says *read the exemplar you cite*, [[codescout-recon:R-2]] says *bound your absence claims by your actual
 search*.
 
 **Promote-when:** 1 more datapoint. Lower than the default 3 because the proposal is
@@ -62,7 +62,7 @@ cheap, purely additive, and this miss cost a full task revert plus five correcte
 documents — the asymmetry between the fix's cost and the miss's cost argues for a low
 bar.
 
-**Cross-reference:** [[runtime-recon:R-1]] is the hit half of this same scout. Both concern claims about
+**Cross-reference:** [[codescout-recon:R-1]] is the hit half of this same scout. Both concern claims about
 the *test harness* rather than the production code, and the design body was correct in
 both. Two entries, one lesson: this scout's blind spot was the harness, in both
 directions — the exemplar it cited without reading, and the suite it never found.

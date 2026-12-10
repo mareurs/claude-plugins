@@ -11,7 +11,7 @@ log:
 status_since: 2026-12-06
 ---
 
-**What happened:** on 2026-11-29, `codescout box recon add --kind lesson …` in `~/work/claude/codescout` answered `NOT DONE — … box \`recon\` declares entry_kinds: friction, win, residual`. The skill `codescout-companion:reconnaissance` (§ Lessons) teaches `--kind lesson` and says Phase 1 prints open lessons with `codescout box recon lessons`. The codescout recon box (`docs/boxes/runtime/recon/`) was made before the template gained `lesson`, and a box owns its readme from its creation, so a template change does not reach it.
+**What happened:** on 2026-11-29, `codescout box recon add --kind lesson …` in `~/work/claude/codescout` answered `NOT DONE — … box \`recon\` declares entry_kinds: friction, win, residual`. The skill `codescout-companion:reconnaissance` (§ Lessons) teaches `--kind lesson` and says Phase 1 prints open lessons with `codescout box recon lessons`. The codescout recon box (`docs/boxes/codescout/recon/`) was made before the template gained `lesson`, and a box owns its readme from its creation, so a template change does not reach it.
 
 **Cost:** one refused call, and a lesson filed as `friction` that `recon lessons` will not print.
 

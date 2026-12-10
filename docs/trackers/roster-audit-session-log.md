@@ -134,7 +134,7 @@ either way. Record one of:
 > promotion working as intended, observed 2026-08-20 when `R-89`'s bullet was
 > rewritten and the tracker's stored quote had to be edited to match. The durable
 > form is the promoted text citing its own entry id —
-> *"([[runtime-recon:R-1]] + [[runtime-recon:R-7]] in codescout's `docs/trackers/reconnaissance-patterns.md`.)"* — so
+> *"([[codescout-recon:R-1]] + [[codescout-recon:R-7]] in codescout's `docs/trackers/reconnaissance-patterns.md`.)"* — so
 > verification is a `grep` for the id and survives every rewording. Keep the quote
 > as a reading aid; do not make it the predicate.
 
@@ -520,7 +520,7 @@ are a separate, bounded sweep: qualify each bare token with its file stem. Not s
 - line 123 — `` R-1 + R-7 ``
 - line 131 — `` `W-4` ``
 
-Bare tokens resolve against the *copying* repo. Here `R-1` happens to hit this project's own `reconnaissance-patterns.md` [[runtime-recon:R-1]] — a **wrong** resolution, silently — while `R-7`, `R-89` and `W-4` dangle, and `F-2`/`W-3` land in the ambiguity pool shared by eleven session logs. The qualified form the guide provides for exactly this (`codescout:R-89` — *"a qualifier naming no file in this repo is still a cross-repo reference: reported, never turned into an edge"*) is not used.
+Bare tokens resolve against the *copying* repo. Here `R-1` happens to hit this project's own `reconnaissance-patterns.md` [[codescout-recon:R-1]] — a **wrong** resolution, silently — while `R-7`, `R-89` and `W-4` dangle, and `F-2`/`W-3` land in the ambiguity pool shared by eleven session logs. The qualified form the guide provides for exactly this (`codescout:R-89` — *"a qualifier naming no file in this repo is still a cross-repo reference: reported, never turned into an edge"*) is not used.
 
 **Probable cause:** the template was written inside codescout, where those citations resolved correctly, and nothing tested it from the outside. A template is the one document whose citations are always read in a different repo than the one they were written in.
 
@@ -1200,7 +1200,7 @@ offered — which would need adapter work in `prompt-engineering`. Neither attem
 
 ### The claim
 
-[[runtime-recon:R-5]] as shipped covers checks that **cannot fail**: they read where the writer
+[[codescout-recon:R-5]] as shipped covers checks that **cannot fail**: they read where the writer
 wrote, or are computed from the thing they judge. This is a different mechanism
 with the same signature — a check with **no resolving power between the
 hypotheses under test**. It *can* fail in principle; it just returns the same
@@ -1247,7 +1247,7 @@ third instance from an independent work stream**, ideally one where the
 non-discriminating check is neither a test assertion nor an attribution, so the
 class is shown to generalise past the two shapes seen here.
 
-Until then the operational advice already exists and needs no new bullet: [[runtime-recon:R-5]]'s
+Until then the operational advice already exists and needs no new bullet: [[codescout-recon:R-5]]'s
 positive-control neighbour ("make the instrument find one case whose answer you
 already know") catches this mechanism too, because an instrument with no
 resolving power fails a positive control exactly as a tautological one does.

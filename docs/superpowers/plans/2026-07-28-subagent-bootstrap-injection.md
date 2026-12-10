@@ -29,7 +29,7 @@
 > `subagent-guidance.mjs` *does* already have a test suite (`tests/test-subagent-guidance.sh`),
 > and a per-project fixture *can* control the codescout gate — so the
 > `CS_SUBAGENT_GUIDANCE_FORCE` seam this plan originally mandated is unnecessary and
-> has been reverted. See the ledger and [[runtime-recon:R-2]] in `docs/trackers/reconnaissance-patterns.md`.
+> has been reverted. See the ledger and [[codescout-recon:R-2]] in `docs/trackers/reconnaissance-patterns.md`.
 
 - **Fail-open contract** (`hooks/lib.mjs` header): hooks MUST exit 0 even on error. A non-zero `PreToolUse` exit is itself a deny on Copilot CLI. Never let a crash block a user's tool.
 - **Node-only.** No bash, no `jq`, no Python inside hook `.mjs` files — they must run on Windows and under GitHub Copilot without Git Bash.

@@ -154,7 +154,7 @@ agent's variant is unconditional, the subagent's is soft-conditional.
 
 > **Corrected 2026-07-28** during execution, after Task 1's review. This section
 > previously claimed `subagent-guidance.mjs` had no test file and mandated a
-> `CS_SUBAGENT_GUIDANCE_FORCE` env seam. Both were wrong. See [[runtime-recon:R-2]] in
+> `CS_SUBAGENT_GUIDANCE_FORCE` env seam. Both were wrong. See [[codescout-recon:R-2]] in
 > `docs/trackers/reconnaissance-patterns.md`.
 
 **The canonical suite already exists: `tests/test-subagent-guidance.sh`** (4 cases,

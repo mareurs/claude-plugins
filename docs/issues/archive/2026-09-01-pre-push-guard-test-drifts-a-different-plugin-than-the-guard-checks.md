@@ -164,7 +164,7 @@ rather than at the ordering.
   `✗ Failed suites: test-pre-push-guard.sh` line. A summary that sits below a per-suite
   total gets read as the summary. The exit code is the only unambiguous signal.
 - **`docs/trackers/repo-remediation-backlog.md`** `RM-21`.
-- The [[runtime-recon:R-5]] self-validating-gate class: a control that reads the wrong world reports healthy
+- The [[codescout-recon:R-5]] self-validating-gate class: a control that reads the wrong world reports healthy
   by construction. Here the control read the right *world* but the wrong *subject*.
 
 ## Re-open trigger
