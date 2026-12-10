@@ -86,7 +86,7 @@ The skill makes the collection at its first run: `codescout box new <skill dir>/
 ### `tracker-hygiene`
 
 - `SKILL.md` Phase 3 gains one read-only detector, **D15** `layout-note`, confidence `high` (the binary decides). Its input is the `layout_notes` of the top-level `codescout box check --json`, which Phase 2 then also runs. A sweep lists the notes in its findings table and says "run `box-layout`". It writes no move and no record. The detector text lives in `references/layout-notes.md`; `SKILL.md` gets one table row.
-- The size cap of `tracker-hygiene/SKILL.md` stays 15360 bytes (124 left today) and the cap of `box-layout/SKILL.md` stays 12288 (1184 left). No cap is raised: text moves into `references/` when it does not fit.
+- The size cap of `tracker-hygiene/SKILL.md` stays 15360 bytes (124 left today) and the cap of `box-layout/SKILL.md` stays 12288 (1184 left). No cap is raised: text moves into `references/` when it does not fit. D15 needs about 240 bytes in `tracker-hygiene/SKILL.md` (a table row of about 126 bytes, a Phase 2 line of about 111 bytes, and `D15` in the every-sweep sentence), against 124 free. The builder therefore moves about 120 bytes of existing text into `references/` in the same change. `box-layout/` has no `references/` folder yet; the builder makes it. The cap test of `box-layout` is `-lt 12288`, so 1183 bytes are free, not 1184.
 - `hygiene-box/readme.md` gains `box: codescout` and `collection: hygiene`. The sweep entry template does not change.
 - `session-start.mjs` and `hooks/session-start.test.sh` keep reading both `codescout/hygiene` and the older `hygiene/hygiene`. `hygiene-box/scripts/tests/test_check.py` moves to `codescout/hygiene`: the verb runs in the new address.
 
@@ -107,6 +107,6 @@ The skill makes the collection at its first run: `codescout box new <skill dir>/
 
 - A rename is a `summary:` row, not a separate finding (the identical-summaries note gives no target).
 - `record` runs once, after Execute, with `decision` and `outcome` together.
-- The caps stay; text moves to `references/`.
+- The caps stay; the builder frees bytes by moving existing text of `SKILL.md` to `references/`, because the new text alone does not fit in the 124 bytes of `tracker-hygiene` (measured 2026-12-10).
 - The new detector is `D15` and runs every sweep.
 - The field names are `source` and `target`, not `from` and `to`.
