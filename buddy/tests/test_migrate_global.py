@@ -786,6 +786,52 @@ def test_migration_rejects_conflicting_destination_before_copying(tmp_path, appl
     assert not (dest / "identity.json").exists()
 
 
+@pytest.mark.parametrize("apply", [False, True])
+def test_migration_rejects_fifo_created_after_destination_validation(tmp_path, apply):
+    import os
+    import stat
+    import subprocess
+    import sys
+
+    if not hasattr(os, "mkfifo"):
+        pytest.skip("This platform does not support POSIX named pipes")
+    source = _profile(tmp_path, ".claude") / "identity.json"
+    source.write_text('{"label": "legacy"}\n', encoding="utf-8")
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    target = dest / "identity.json"
+    interpose = """
+import os
+import sys
+from scripts import migrate_global
+
+validate = migrate_global._validate_output_layout
+
+def create_fifo_after_validation(destination, paths):
+    validate(destination, paths)
+    os.mkfifo(destination / "identity.json")
+
+migrate_global._validate_output_layout = create_fifo_after_validation
+sys.exit(migrate_global.main(sys.argv[1:]))
+"""
+    command = [sys.executable, "-c", interpose, "--home", str(tmp_path), "--dest", str(dest)]
+    if apply:
+        command.append("--apply")
+    result = subprocess.run(
+        command,
+        cwd=Path(migrate.__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        timeout=3,
+    )
+
+    assert result.returncode == 1, result.stderr
+    assert "migration path conflict: expected a file at" in result.stderr
+    assert str(target) in result.stderr
+    assert stat.S_ISFIFO(target.lstat().st_mode)
+    assert source.read_text(encoding="utf-8") == '{"label": "legacy"}\n'
+
+
 def test_cli_apply_respects_session_start_lock(tmp_path):
     import subprocess
     import sys

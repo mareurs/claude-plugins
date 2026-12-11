@@ -313,7 +313,7 @@ history, and identity files into its shared home. If `BUDDY_HOME` is a legacy
 Buddy directory, it serves as the destination for the other profiles. Nested
 source and destination directories are rejected. Both dry run and apply check
 the merged data paths for file and directory collisions before copying.
-Migration compares the current contents and verifies that both paths still
+Migration compares regular files by content and verifies that both paths still
 refer to the files just read before treating them as duplicates.
 Each file is copied to a temporary path before replacing its destination,
 so an interrupted copy leaves the existing file intact. Migration rechecks

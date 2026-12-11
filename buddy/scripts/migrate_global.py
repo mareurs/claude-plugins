@@ -231,9 +231,18 @@ def cleanup_migrated_source(
 
 def _same_file_contents(left: Path, right: Path) -> bool:
     """Compare the current bytes without a metadata-keyed cache."""
-    with left.open("rb") as first, right.open("rb") as second:
+    # A path can become a named pipe after layout validation.
+    flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+    with (
+        os.fdopen(os.open(left, flags), "rb") as first,
+        os.fdopen(os.open(right, flags), "rb") as second,
+    ):
         first_info = os.fstat(first.fileno())
         second_info = os.fstat(second.fileno())
+        checked_files = ((left, first_info), (right, second_info))
+        for path, info in checked_files:
+            if not stat.S_ISREG(info.st_mode):
+                raise ValueError(f"migration path conflict: expected a file at {path}")
         if first_info.st_size != second_info.st_size:
             return False
         while True:
@@ -244,7 +253,7 @@ def _same_file_contents(left: Path, right: Path) -> bool:
                 break
 
         # A reader can finish reading the old inode after its path was replaced.
-        for path, before in ((left, first_info), (right, second_info)):
+        for path, before in checked_files:
             current = _stat_if_present(path)
             if current is None or _file_stamp(current) != _file_stamp(before):
                 raise OSError(f"{path} changed during migration comparison")
