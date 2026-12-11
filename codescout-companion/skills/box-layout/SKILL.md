@@ -50,7 +50,7 @@ Each finding becomes at most one plan row (a same-summary note: one per collecti
 | no-box source | a script row with shape `document` (a snapshot or a policy) and `archive` null | `no-box`: move it out as a report or a convention with the `doc` tool's `move` action (arguments `id` and `new_rel_path`, a path relative to the repo root) into the folder the operator names at the gate (a conventions or reports folder of the project); never make a box of it |
 | ledger in memory | a memory topic that holds dated, status-bearing items | tell the operator; no row, no move |
 
-The detail of each finding is in `references/findings.md`: layout notes, the `bug-file` folder row, `archive` precedence, the `Grown from` line. Read it before you plan such a row. A known note makes no plan row (`references/execute.md`, "Known rejections").
+Detail for some findings is in `references/findings.md`: read it when a script row has `archive` set, when the `bug-file` rows of one folder fire, when `layout_notes` has a line, or before a `new:` row for a box candidate. A known note makes no plan row (`references/execute.md`, "Known rejections").
 
 ## 3. The plan
 

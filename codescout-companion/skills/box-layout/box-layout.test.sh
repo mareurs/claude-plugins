@@ -92,7 +92,7 @@ hasfrefline "candidate topic entries move with promote" 'codescout box <from> pr
 
 # section 2 keeps the table; its per-finding detail is in references/findings.md (moved word for word, pinned there)
 has '`references/findings.md`' "findings: the per-finding detail is in references/findings.md"
-hasline "findings: the pointer line names what the file holds" '`references/findings.md`' 'layout notes' '`bug-file`' '`archive` precedence' '`Grown from`'
+hasline "findings: the pointer line names its four triggers" '`references/findings.md`' 'when a script row has `archive` set' 'when the `bug-file` rows of one folder fire' 'when `layout_notes` has a line' 'before a `new:` row for a box candidate'
 [ -f "$FREF" ] && pass "references/findings.md exists" || fail "references/findings.md exists" "absent"
 head -1 "$FREF" 2>/dev/null | grep -q '^# ' && pass "references/findings.md starts with a one-line title" || fail "findings title" "line 1 is not a '# ' heading"
 hasfref 'holds the per-finding detail of section 2 of `SKILL.md`' "findings.md says what it holds"
