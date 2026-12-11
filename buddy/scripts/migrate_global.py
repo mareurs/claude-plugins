@@ -27,7 +27,7 @@ import stat
 import sys
 import tempfile
 from collections.abc import Iterator
-from contextlib import AbstractContextManager, contextmanager
+from contextlib import AbstractContextManager, contextmanager, nullcontext
 from pathlib import Path
 from typing import IO
 
@@ -307,6 +307,7 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
         "skipped": 0,
         "conflicts": 0,
         "backups": 0,
+        "history_added": 0,
         "sources": [str(s) for s in sources],
     }
     processed_files: dict[Path, dict[Path, tuple[int, ...]]] = {src: {} for src in sources}
@@ -399,19 +400,21 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
                     pending_by_destination.setdefault(destf, []).append(srcf)
 
     # Merge the legacy history into the history already at the destination.
-    if summons_lines and apply:
+    if summons_lines:
         log = history_path.resolve()
-        with summons_lock(log):
+        with (summons_lock(log) if apply else nullcontext()):
             expected = _stat_if_present(log)
             previous = (
                 _read_summons_log(log, encoding="utf-8")
                 if expected is not None and stat.S_ISREG(expected.st_mode)
                 else ""
             )
-            summons_lines.update(_summons_entries(previous))
-            merged = "\n".join(sorted(summons_lines)) + "\n"
-            if merged != previous:
-                _write_summons_log(log, merged, destination=history_path, expected_target=expected)
+            existing = _summons_entries(previous)
+            stats["history_added"] = len(summons_lines - existing)
+            if apply:
+                merged = "\n".join(sorted(summons_lines | existing)) + "\n"
+                if merged != previous:
+                    _write_summons_log(log, merged, destination=history_path, expected_target=expected)
 
     stats["processed_files"] = processed_files
     stats["retained_files"] = retained_files
@@ -621,5 +624,6 @@ def main(argv: list[str] | None = None) -> int:
     print(f"[{mode}] dest={dest}")
     print(f"  sources: {', '.join(stats['sources']) or '(none)'}")
     print(f"  copied={stats['copied']} skipped={stats['skipped']} "
-          f"conflicts={stats['conflicts']} backups={stats['backups']} replaced={stats['replaced']}")
+          f"conflicts={stats['conflicts']} backups={stats['backups']} "
+          f"replaced={stats['replaced']} history_added={stats['history_added']}")
     return 0

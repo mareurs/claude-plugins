@@ -775,6 +775,31 @@ def test_auto_migrate_reports_replacement_when_backup_is_reused(tmp_path, migrat
     assert auto_migrate_if_needed(home=tmp_path, dest=dest) is None
 
 
+def test_auto_migrate_reports_history_without_configuration_changes(tmp_path, migration_profile):
+    from scripts.hook_helpers import auto_migrate_if_needed
+
+    src = tmp_path / ".claude-sdd" / "buddy"
+    src.mkdir(parents=True)
+    imported = tmp_path / "linked-history.log"
+    new_event = "200\tplanning-crane\tsummoned\n"
+    old_event = "100\tdebugging-yeti\tsummoned\n"
+    imported.write_text(old_event + new_event + new_event, encoding="utf-8")
+    source = src / "summons.log"
+    source.symlink_to(imported)
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    target = dest / "summons.log"
+    target.write_text(old_event, encoding="utf-8")
+
+    message = auto_migrate_if_needed(home=tmp_path, dest=dest)
+
+    assert target.read_text(encoding="utf-8") == old_event + new_event
+    assert source.is_symlink()
+    assert message is not None
+    assert "imported 1 summons event(s)" in message
+    assert auto_migrate_if_needed(home=tmp_path, dest=dest) is None
+
+
 def test_auto_migrate_respects_kill_switch(tmp_path, monkeypatch, migration_profile):
     from scripts.hook_helpers import auto_migrate_if_needed
     monkeypatch.setenv("BUDDY_NO_AUTO_MIGRATE", "1")

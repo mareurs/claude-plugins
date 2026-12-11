@@ -127,10 +127,13 @@ def auto_migrate_if_needed(home: Path | None = None, dest: Path | None = None) -
                 for src in sources if src in processed_files
             )
             migrated = stats["copied"] + stats["replaced"]
-            if not (cleaned_sources or migrated or stats["backups"]):
+            history_added = stats["history_added"]
+            if not (cleaned_sources or migrated or stats["backups"] or history_added):
                 return None
-        return (f"→ buddy: migrated {migrated} file(s) into {dest}; "
-                f"cleaned migrated entries in {cleaned_sources} profile(s)")
+        summary = f"→ buddy: migrated {migrated} file(s) into {dest}, "
+        if history_added:
+            summary += f"imported {history_added} summons event(s), "
+        return summary + f"cleaned migrated entries in {cleaned_sources} profile(s)"
     except Exception as e:  # noqa: BLE001 - hook must never raise
         return (f"→ buddy: auto-migration failed ({e}); remaining legacy entries "
                 f"left in place — run scripts/migrate-global-to-home.py --apply")

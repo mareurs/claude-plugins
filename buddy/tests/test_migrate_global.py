@@ -862,7 +862,7 @@ def test_migration_rejects_retargeted_backup_directory_during_recovery(
     assert [path.read_bytes() for path in saved] == ([partial] if linked_prefix else [])
 
 
-def test_summons_log_union_sorted_deduped(tmp_path):
+def test_summons_log_union_sorted_deduped(tmp_path, capsys):
     home = tmp_path
     dest = tmp_path / ".buddy"
     dest.mkdir()
@@ -870,12 +870,25 @@ def test_summons_log_union_sorted_deduped(tmp_path):
     a = _profile(home, ".claude")
     (a / "summons.log").write_text("2026-01-02 yeti\n2026-01-01 crane\n")
     b = _profile(home, ".claude-sdd")
-    (b / "summons.log").write_text("2026-01-02 yeti\n2026-01-03 ibex\n")
-    migrate.run(home=home, dest=dest, apply=True)
-    lines = (dest / "summons.log").read_text().splitlines()
+    (b / "summons.log").write_text("2026-01-02 yeti\n2026-01-01 crane\n\n2026-01-03 ibex\n")
+    log = dest / "summons.log"
+    original = log.read_bytes()
+    existing_paths = sorted(dest.iterdir())
+    command = ["--home", str(home), "--dest", str(dest)]
+    assert migrate.main(command) == 0
+    assert "history_added=2" in capsys.readouterr().out
+    assert log.read_bytes() == original
+    assert sorted(dest.iterdir()) == existing_paths
+
+    assert migrate.main([*command, "--apply"]) == 0
+    assert "history_added=2" in capsys.readouterr().out
+    lines = log.read_text().splitlines()
     assert lines == [
         "2025-12-31 lotus", "2026-01-01 crane", "2026-01-02 yeti", "2026-01-03 ibex",
     ]
+
+    assert migrate.main(command) == 0
+    assert "history_added=0" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("alias", [False, True])

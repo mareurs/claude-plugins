@@ -346,7 +346,8 @@ with an error and can be retried after it finishes. The manual dry run remains
 available during a migration. It previews how the files and backups from one
 profile affect the decisions for later profiles, without writing the changes.
 The CLI reports writes to new destinations as `copied` and writes over existing
-files as `replaced`.
+files as `replaced`. The `history_added` count covers distinct entries imported
+from legacy summons logs that were absent from the shared log.
 
 To stop a profile's SessionStart hook from starting this migration, create an
 empty `buddy-auto-migrate-off` file in that profile's config directory.
