@@ -18,10 +18,17 @@ Nothing is made, moved or filed before approval. Specs, plans, ADRs and memories
 
 ## 1. Survey
 
-Run `codescout box check --json` first. When `codescout box check --json` answers `done:false` with `not_done`, the repository has no root ledger. Stop the survey and go to the bootstrap of section 4. After it, start the survey again. With no root ledger, `codescout box --json` and `codescout box` write into the tree and commit nothing. They add `.codescout/`. When `.gitignore` holds the derived-db line, they also add `docs/` and change `.gitignore`. `codescout box check --json` and `codescout box new` write nothing. Run these, read the output, and ask the operator nothing yet.
+Run `codescout box check --json` first, alone, in its own call.
 
 ```bash
 codescout box check --json
+```
+
+When `codescout box check --json` answers `done:false` with a `not_done` that names the root ledger, the repository has no root ledger. Stop the survey and go to the bootstrap of section 4. After it, start the survey again. With no root ledger, `codescout box --json` and `codescout box` write into the tree and commit nothing. They add `.codescout/`. When `.gitignore` holds the committed line `/.codescout/derived.db*`, they also add `docs/`, and add `.hidden/` to `.gitignore` when it lacks that line. `codescout box check --json` and `codescout box new` write nothing.
+
+Otherwise run these, read the output, and ask the operator nothing yet.
+
+```bash
 python3 <skill dir>/layout_inventory.py <repo> --json
 codescout box --json
 codescout box new
@@ -85,7 +92,7 @@ Show the whole plan on one screen. The operator answers per row: approve, approv
 - A known layout note is one line: `known: <note> rejected <date> [[key]]`. On `reopen` the note is a normal row; its rejected row is closed `dropped`.
 - A rejected box candidate is filed as a decision with the field `not_a_box` (section 5), so that `codescout box check` stops listing it.
 
-When `codescout box check --json` answers `done:false` with `not_done`, say so on the first line of the screen and ask for the bootstrap (read `references/execute.md` before the first step). Each of its three steps is its own approval. When the operator declines, nothing is filed and the run stops. After the bootstrap, start the survey again.
+When `codescout box check --json` answers `done:false` with a `not_done` that names the root ledger, show only that line and ask for the bootstrap. Read `references/execute.md` before the first step of the bootstrap. Each of its three steps is its own approval. When the operator declines, nothing is filed and the run stops. After the bootstrap, start the survey again.
 
 ## 5. File the plan
 

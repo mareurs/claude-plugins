@@ -68,7 +68,7 @@ SIZE=$(wc -c < "$SKILL")
 has 'layout_inventory.py <repo> --json' "survey runs layout_inventory.py with --json"
 has 'codescout box --json' "survey reads codescout box --json"
 has 'codescout box check' "survey reads codescout box check"
-N1='When `codescout box check --json` answers `done:false` with `not_done`'
+N1='When `codescout box check --json` answers `done:false` with a `not_done` that names the root ledger'
 CK=$(grep -nxF 'codescout box check --json' "$SKILL" | head -1 | cut -d: -f1)
 BJ=$(grep -nxF 'codescout box --json' "$SKILL" | head -1 | cut -d: -f1)
 INV=$(grep -nF 'layout_inventory.py <repo> --json' "$SKILL" | head -1 | cut -d: -f1)
@@ -77,9 +77,15 @@ if [ -n "$CK" ] && [ -n "$BJ" ] && [ -n "$INV" ] && [ "$CK" -lt "$BJ" ] && [ "$C
 else
   fail "survey order" "check '${CK:-none}', inventory '${INV:-none}', box --json '${BJ:-none}'"
 fi
-hasline "survey: check --json runs first and stops on not_done, then the bootstrap" 'Run `codescout box check --json` first.' "$N1" 'Stop the survey' 'bootstrap of section 4'
+# the check is alone in its own fenced block: an agent that runs a block as one shell call must not reach a writing call after exit 2
+CKB=$(awk '/^```/{if(inb){if(hit)print blk; inb=0; hit=0; blk=""} else {inb=1}; next} inb{blk=blk $0 "\n"; if($0=="codescout box check --json")hit=1}' "$SKILL")
+if [ "$CKB" = "codescout box check --json" ]; then pass "survey: codescout box check --json sits alone in its own fenced block"; else fail "survey: check block alone" "the fenced block holding the check holds: $(printf '%s' "$CKB" | tr '\n' '|')"; fi
+hasline "survey: check --json runs first, alone, in its own call" 'Run `codescout box check --json` first, alone, in its own call.'
+hasline "survey: the survey stops on not_done and goes to the bootstrap" "$N1" 'Stop the survey' 'bootstrap of section 4'
+hasline "survey: the rest of the survey runs only when check answers no not_done" 'Otherwise run these' 'ask the operator nothing yet'
 hasline "survey: the survey starts again after the bootstrap" "$N1" 'bootstrap of section 4' 'start the survey again'
-hasline "survey: box --json and box write into the tree when there is no root ledger (measured, layout-fixture.test.sh repo F)" 'With no root ledger, `codescout box --json` and `codescout box` write into the tree' 'commit nothing' '`.codescout/`' '`docs/`' '`.gitignore`'
+hasline "survey: box --json and box write into the tree when there is no root ledger (measured, layout-fixture.test.sh repo F)" 'With no root ledger, `codescout box --json` and `codescout box` write into the tree' 'commit nothing' 'They add `.codescout/`.'
+hasline "survey: docs/ and the .hidden/ line come only when .gitignore holds the committed line (measured)" 'When `.gitignore` holds the committed line `/.codescout/derived.db*`' 'they also add `docs/`' 'add `.hidden/` to `.gitignore` when it lacks that line'
 hasline "survey: check --json and box new write nothing (measured)" '`codescout box check --json` and `codescout box new` write nothing.'
 grep -qF 'The survey writes nothing' "$SKILL" && fail "survey: no blanket 'writes nothing' claim" "found 'The survey writes nothing'" || pass "survey: no blanket 'writes nothing' claim"
 grep -qF 'may create' "$SKILL" && fail "survey: no guess about what the binary writes" "found 'may create'" || pass "survey: no guess about what the binary writes"
@@ -136,7 +142,8 @@ has 'The operator answers per row: approve, approve with another target, reject 
 hasline "gate: another target replaces an archive proposal" 'Another target replaces the proposed one in the filed row' 'marks `archive` that the operator keeps gets `no-box` or a box target'
 hasfrefline "precedence: the gate may override archive" 'Precedence' 'unless the operator gives it another target at the gate'
 has 'Each of its three steps is its own approval. When the operator declines, nothing is filed and the run stops.' "bootstrap: per-step approval, decline stops"
-hasline "gate: the bootstrap is asked when check answers not_done, and the survey starts again after it" "$N1" 'on the first line of the screen' 'ask for the bootstrap' 'start the survey again'
+hasline "gate: the bootstrap is asked when check answers not_done, and the survey starts again after it" "$N1" 'show only that line' 'ask for the bootstrap' 'start the survey again'
+grep -F -- "$N1" "$SKILL" | grep -qF 'on the first line of the screen' && fail "gate: no plan screen exists before the bootstrap" "the text still says 'on the first line of the screen'" || pass "gate: no plan screen exists before the bootstrap"
 [ "$(grep -cF -- "$N1" "$SKILL")" = "2" ] && pass "survey and gate use the same not_done test (2 lines hold it)" || fail "same not_done test" "$(grep -cF -- "$N1" "$SKILL") lines hold: $N1"
 grep -qF 'no `runtime` collection' "$SKILL" && fail "gate: the bootstrap test is not 'no runtime collection'" "the old test is still in SKILL.md" || pass "gate: the bootstrap test is not 'no runtime collection'"
 hasrefline "bootstrap diff guard" 'git diff -- .gitignore' 'never commit them'
