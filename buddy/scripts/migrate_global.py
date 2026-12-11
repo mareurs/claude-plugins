@@ -139,23 +139,30 @@ def cleanup_migrated_source(
     source: Path,
     files: dict[Path, tuple[int, ...]],
     *,
-    duplicate_destinations: dict[Path, tuple[Path, tuple[int, ...]]],
+    retained_files: dict[Path, Path],
 ) -> bool:
-    """Remove processed regular files that still match their pre-copy metadata."""
+    """Remove unchanged legacy files whose retained copies still match."""
     if source.is_symlink():
         return False
 
     cleaned = False
     for path, stamp in files.items():
-        duplicate = duplicate_destinations.get(path)
-        if duplicate is not None:
-            destination, expected = duplicate
-            current = _stat_if_present(destination)
-            if current is None or _file_stamp(current) != expected:
+        if _source_file_stamp(source, path) != stamp:
+            continue
+        destination = retained_files.get(path)
+        if destination is not None:
+            try:
+                current = _stat_if_present(destination)
+                if current is None or not stat.S_ISREG(current.st_mode):
+                    continue
+                if not _same_file_contents(path, destination):
+                    continue
+            except (FileNotFoundError, IsADirectoryError, NotADirectoryError):
                 continue
-        if _source_file_stamp(source, path) == stamp:
-            path.unlink(missing_ok=True)
-            cleaned = True
+            if _source_file_stamp(source, path) != stamp:
+                continue
+        path.unlink(missing_ok=True)
+        cleaned = True
 
     for tree in CONFIG_TREES:
         root = source / tree
@@ -181,17 +188,17 @@ def cleanup_migrated_source(
     return cleaned
 
 
-def _matching_destination_stamp(left: Path, right: Path) -> tuple[int, ...] | None:
-    """Return the destination stamp if both files contain the same bytes."""
+def _same_file_contents(left: Path, right: Path) -> bool:
+    """Compare the current bytes without a metadata-keyed cache."""
     with left.open("rb") as first, right.open("rb") as second:
         first_info = os.fstat(first.fileno())
         second_info = os.fstat(second.fileno())
         if first_info.st_size != second_info.st_size:
-            return None
+            return False
         while True:
             chunk = first.read(64 * 1024)
             if chunk != second.read(64 * 1024):
-                return None
+                return False
             if not chunk:
                 break
 
@@ -200,7 +207,7 @@ def _matching_destination_stamp(left: Path, right: Path) -> tuple[int, ...] | No
             current = _stat_if_present(path)
             if current is None or _file_stamp(current) != _file_stamp(before):
                 raise OSError(f"{path} changed during migration comparison")
-        return _file_stamp(second_info)
+        return True
 
 
 def _legacy_config_files(source: Path) -> list[Path]:
@@ -235,7 +242,8 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
     sources = legacy_buddy_dirs(home, dest)
     stats = {"copied": 0, "skipped": 0, "conflicts": 0, "backups": 0, "sources": [str(s) for s in sources]}
     processed_files: dict[Path, dict[Path, tuple[int, ...]]] = {src: {} for src in sources}
-    duplicate_destinations: dict[Path, tuple[Path, tuple[int, ...]]] = {}
+    retained_files: dict[Path, Path] = {}
+    pending_by_destination: dict[Path, list[Path]] = {}
     members_by_source = {src: _legacy_config_files(src) for src in sources}
     summons_lines: set[str] = set()
     dest_origin: dict[Path, str] = {}  # rel → profile that last wrote to dest
@@ -269,15 +277,14 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
             destf = dest / rel
             current = destf if preview is None else preview.get(destf, destf)
             current_info = _stat_if_present(current)
+            retained_at = destf
             if current_info is None:
                 _copy(
                     srcf, destf, source_info=srcf.stat(), expected_target=None, preview=preview
                 )
                 dest_origin[rel] = profile
                 stats["copied"] += 1
-            elif (matched_stamp := _matching_destination_stamp(srcf, current)) is not None:
-                if stamp is not None:
-                    duplicate_destinations[srcf] = (current, matched_stamp)
+            elif _same_file_contents(srcf, current):
                 stats["skipped"] += 1
             else:
                 # Divergent: newest mtime wins; archive the loser under its origin.
@@ -286,14 +293,15 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
                 loser = current if source_wins else srcf
                 loser_info = current_info if source_wins else source_info
                 backup_profile = dest_origin.get(rel, profile) if source_wins else profile
-                if _archive_conflict(
+                archived_at, backup_created = _archive_conflict(
                     loser,
                     dest / ".migration-backup",
                     backup_profile,
                     rel,
                     preview,
                     expected_stamp=_file_stamp(loser_info),
-                ):
+                )
+                if backup_created:
                     stats["backups"] += 1
                 if source_wins:
                     _copy(
@@ -304,11 +312,18 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
                         preview=preview,
                     )
                     dest_origin[rel] = profile
+                    for earlier_source in pending_by_destination.pop(destf, []):
+                        retained_files[earlier_source] = archived_at
                 elif apply:
+                    retained_at = archived_at
                     retained_info = _stat_if_present(current)
                     if retained_info is None or _file_stamp(retained_info) != _file_stamp(current_info):
                         raise OSError(f"{current}: destination changed during migration backup")
                 stats["conflicts"] += 1
+            if stamp is not None:
+                retained_files[srcf] = retained_at
+                if retained_at == destf:
+                    pending_by_destination.setdefault(destf, []).append(srcf)
 
     # Merge the legacy history into the history already at the destination.
     if summons_lines and apply:
@@ -321,7 +336,7 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
                 _write_summons_log(log, merged)
 
     stats["processed_files"] = processed_files
-    stats["duplicate_destinations"] = duplicate_destinations
+    stats["retained_files"] = retained_files
     return stats
 
 
@@ -397,30 +412,30 @@ def _archive_conflict(
     preview: dict[Path, Path] | None,
     *,
     expected_stamp: tuple[int, ...],
-) -> bool:
+) -> tuple[Path, bool]:
     first = root / profile / relative
     if _create_archive(source, first, preview, expected_stamp=expected_stamp):
-        return True
+        return first, True
 
     digest = _archive_digest(source)
     if preview is None:
         _check_copy_source(source, expected_stamp)
     first_data = first if preview is None else preview.get(first, first)
     if first_data.is_file() and not first.is_symlink() and _archive_digest(first_data) == digest:
-        return False
+        return first, False
 
     version = root / ".versions" / profile / digest / relative
     if _create_archive(
         source, version, preview, expected_stamp=expected_stamp, expected_digest=digest
     ):
-        return True
+        return version, True
     version_data = version if preview is None else preview.get(version, version)
     message = f"migration backup slot contains unexpected data: {version}"
     version_info = _stat_if_present(version_data)
     if version.is_symlink() or version_info is None or not stat.S_ISREG(version_info.st_mode):
         raise FileExistsError(message)
     if _archive_digest(version_data) == digest:
-        return False
+        return version, False
     if (
         version_data != version
         or version_info.st_size >= source.stat().st_size
@@ -429,7 +444,7 @@ def _archive_conflict(
         raise FileExistsError(message)
     if preview is not None:
         preview[version] = source
-        return True
+        return version, True
 
     _check_copy_source(source, expected_stamp)
     saved = Path(tempfile.mkdtemp(prefix=".migration-incomplete-", dir=version.parent))
@@ -443,7 +458,7 @@ def _archive_conflict(
     if _create_archive(
         source, version, preview, expected_stamp=expected_stamp, expected_digest=digest
     ):
-        return True
+        return version, True
     raise FileExistsError(message)
 
 

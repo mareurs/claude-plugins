@@ -918,9 +918,10 @@ def test_auto_migrate_keeps_source_when_match_is_replaced_during_comparison(
     assert "changed during migration comparison" in message
 
 
+@pytest.mark.parametrize("initial", ["duplicate", "absent", "older"])
 @pytest.mark.parametrize("change", ["unchanged", "replace", "remove"])
-def test_auto_migrate_rechecks_duplicate_destination_before_cleanup(
-    tmp_path, monkeypatch, migration_profile, change
+def test_auto_migrate_rechecks_destination_before_cleanup(
+    tmp_path, monkeypatch, migration_profile, initial, change
 ):
     import os
 
@@ -935,13 +936,20 @@ def test_auto_migrate_rechecks_duplicate_destination_before_cleanup(
     dest = tmp_path / ".buddy"
     dest.mkdir()
     target = dest / "identity.json"
-    target.write_text(old)
+    older = '{"label": "older destination"}\n'
+    if initial == "duplicate":
+        target.write_text(old)
+    elif initial == "older":
+        target.write_text(older)
+        os.utime(target, (500, 500))
     run = hook_helpers.migrate_global.run
     new = '{"label": "new"}\n'
 
+    observed = []
+
     def change_destination_after_migration(**kwargs):
         stats = run(**kwargs)
-        assert stats["skipped"] == 1
+        observed.append((stats, target.read_text()))
         if change == "replace":
             edited = dest / "edited.json"
             edited.write_text(new)
@@ -955,6 +963,11 @@ def test_auto_migrate_rechecks_duplicate_destination_before_cleanup(
         patch.setattr(hook_helpers.migrate_global, "run", change_destination_after_migration)
         hook_helpers.auto_migrate_if_needed(home=tmp_path, dest=dest)
 
+    [(stats, published)] = observed
+    expected_stat = {"duplicate": "skipped", "absent": "copied", "older": "conflicts"}[initial]
+    assert stats[expected_stat] == 1
+    assert published == old
+
     if change == "unchanged":
         assert not identity.exists()
         assert target.read_text() == old
@@ -962,17 +975,61 @@ def test_auto_migrate_rechecks_duplicate_destination_before_cleanup(
 
     assert identity.exists()
     assert identity.read_text() == old
-    backup = dest / ".migration-backup" / ".claude-sdd" / "identity.json"
-    assert not backup.exists()
+    archives = dest / ".migration-backup"
+    expected_backups = {older} if initial == "older" else set()
+    assert {path.read_text() for path in archives.rglob("identity.json")} == expected_backups
 
     hook_helpers.auto_migrate_if_needed(home=tmp_path, dest=dest)
 
     assert not identity.exists()
     if change == "replace":
         assert target.read_text() == new
-        assert backup.read_text() == old
+        expected_backups.add(old)
     else:
         assert target.read_text() == old
+    assert {path.read_text() for path in archives.rglob("identity.json")} == expected_backups
+
+
+@pytest.mark.parametrize("remove_archive", [False, True])
+def test_auto_migrate_checks_backup_when_a_later_profile_replaces_a_copy(
+    tmp_path, monkeypatch, migration_profile, remove_archive
+):
+    import os
+
+    from scripts import hook_helpers
+
+    earlier = tmp_path / ".claude-kat" / "buddy" / "identity.json"
+    later = tmp_path / ".claude-sdd" / "buddy" / "identity.json"
+    earlier.parent.mkdir(parents=True)
+    later.parent.mkdir(parents=True)
+    earlier.write_text("first legacy\n")
+    later.write_text("newer legacy\n")
+    os.utime(earlier, (1000, 1000))
+    os.utime(later, (2000, 2000))
+    dest = tmp_path / ".buddy"
+    target = dest / "identity.json"
+    backup = dest / ".migration-backup" / ".claude-kat" / "identity.json"
+    run = hook_helpers.migrate_global.run
+
+    def change_backup_after_migration(**kwargs):
+        stats = run(**kwargs)
+        if remove_archive:
+            backup.unlink()
+        return stats
+
+    with monkeypatch.context() as patch:
+        patch.setattr(hook_helpers.migrate_global, "run", change_backup_after_migration)
+        hook_helpers.auto_migrate_if_needed(home=tmp_path, dest=dest)
+
+    assert target.read_text() == "newer legacy\n"
+    assert not later.exists()
+    assert earlier.exists() == remove_archive
+    if remove_archive:
+        assert earlier.read_text() == "first legacy\n"
+        hook_helpers.auto_migrate_if_needed(home=tmp_path, dest=dest)
+
+    assert not earlier.exists()
+    assert backup.read_text() == "first legacy\n"
 
 
 @pytest.mark.parametrize("change", ["replace", "remove"])
