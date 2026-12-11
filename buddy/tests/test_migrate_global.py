@@ -204,6 +204,58 @@ def test_archive_write_failure_keeps_the_current_file(tmp_path, monkeypatch):
     assert not list((dest / ".migration-backup").rglob("identity.json"))
 
 
+def test_interrupted_version_archive_can_be_retried(tmp_path):
+    import os
+    import subprocess
+    import sys
+
+    home = tmp_path
+    source = _profile(home, ".claude-sdd") / "identity.json"
+    dest = home / ".buddy"
+    dest.mkdir()
+    target = dest / "identity.json"
+    target.write_text("current\n")
+    os.utime(target, (3000, 3000))
+    source.write_text("first legacy\n")
+    os.utime(source, (1000, 1000))
+    migrate.run(home=home, dest=dest, apply=True)
+
+    source.write_text("second legacy\n")
+    os.utime(source, (1000, 1000))
+    interrupt = """
+import os
+import sys
+from scripts import migrate_global
+
+def stop_during_copy(original, archived):
+    archived.write(b"partial")
+    archived.flush()
+    os._exit(73)
+
+migrate_global.shutil.copyfileobj = stop_during_copy
+sys.exit(migrate_global.main(sys.argv[1:]))
+"""
+    child = subprocess.run(
+        [sys.executable, "-c", interrupt, "--home", str(home), "--dest", str(dest), "--apply"],
+        cwd=Path(migrate.__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    assert child.returncode == 73, child.stderr
+    assert target.read_text() == "current\n"
+    assert source.read_text() == "second legacy\n"
+    archives = dest / ".migration-backup"
+    first = archives / ".claude-sdd" / "identity.json"
+    assert first.read_text() == "first legacy\n"
+
+    assert migrate.main(["--home", str(home), "--dest", str(dest), "--apply"]) == 0
+
+    assert first.read_text() == "first legacy\n"
+    versions = sorted(path.read_text() for path in (archives / ".versions").rglob("identity.json"))
+    assert versions == ["second legacy\n"]
+
+
 @pytest.mark.parametrize("existing", [False, True])
 def test_partial_file_copy_keeps_the_destination_unchanged(tmp_path, monkeypatch, existing):
     import os

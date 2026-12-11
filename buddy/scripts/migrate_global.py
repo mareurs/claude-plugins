@@ -330,30 +330,39 @@ def _archive_digest(path: Path) -> str:
 
 
 def _create_archive(
-    source: Path, target: Path, preview: dict[Path, Path] | None, *, expected_stamp: tuple[int, ...]
+    source: Path,
+    target: Path,
+    preview: dict[Path, Path] | None,
+    *,
+    expected_stamp: tuple[int, ...],
+    expected_digest: str | None = None,
 ) -> bool:
-    """Copy to an empty archive slot, returning false when it is occupied."""
+    """Publish a complete archive under the migration lock if its slot is free."""
+    if target.is_symlink() or target.exists():
+        return False
     if preview is not None:
-        if target in preview or target.exists() or target.is_symlink():
+        if target in preview:
             return False
         preview[target] = source
         return True
-    target.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        archived = target.open("xb")
-    except FileExistsError:
-        return False
 
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, filename = tempfile.mkstemp(prefix=".migration-archive-", dir=target.parent)
+    temporary = Path(filename)
     try:
-        with archived:
+        with os.fdopen(fd, "wb") as archived:
             _check_copy_source(source, expected_stamp)
             with source.open("rb") as original:
                 shutil.copyfileobj(original, archived)
-        shutil.copystat(source, target)
+        shutil.copystat(source, temporary)
         _check_copy_source(source, expected_stamp)
-    except BaseException:
-        target.unlink(missing_ok=True)
-        raise
+        if expected_digest is not None and _archive_digest(temporary) != expected_digest:
+            raise OSError(f"file changed while writing its migration backup: {source}")
+        if target.is_symlink() or target.exists():
+            return False
+        os.replace(temporary, target)
+    finally:
+        temporary.unlink(missing_ok=True)
     return True
 
 
@@ -378,10 +387,9 @@ def _archive_conflict(
         return False
 
     version = root / ".versions" / profile / digest / relative
-    if _create_archive(source, version, preview, expected_stamp=expected_stamp):
-        if preview is None and _archive_digest(version) != digest:
-            version.unlink()
-            raise OSError(f"file changed while writing its migration backup: {source}")
+    if _create_archive(
+        source, version, preview, expected_stamp=expected_stamp, expected_digest=digest
+    ):
         return True
     version_data = version if preview is None else preview.get(version, version)
     if version_data.is_file() and not version.is_symlink() and _archive_digest(version_data) == digest:
