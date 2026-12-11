@@ -1,6 +1,6 @@
 # `record` skips a row only for an open entry — Design
 
-Date: 2026-12-11. Status: approved by the operator in conversation ("da", 2026-12-11).
+Date: 2026-12-11. Status: ABANDONED 2026-12-11 (the operator chose "renounce the change" after Task 1 stopped at Step 5). The premise was false: the key of an entry is the UTC date plus a slug of its title, and `close … dropped` leaves the file in place, so the real binary refuses a same-title row of the same day (`path exists: …`). The skip in `record.py` is a guard, not a defect. Evidence: `docs/sdd/2026-12-11-record-skips-only-open-entries/task-1-report.md`. Nothing from this design was merged. Originally approved by the operator in conversation ("da", 2026-12-11).
 Parent: `2026-12-10-box-layout-record-timing-and-rejected-notes-design.md` (its line "a reopen on the UTC day of the rejection files no new row" is the limit this design removes).
 
 ## Intent

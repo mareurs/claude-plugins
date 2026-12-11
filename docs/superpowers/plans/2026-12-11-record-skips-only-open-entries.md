@@ -1,5 +1,7 @@
 # `record` skips a row only for an open entry — Implementation Plan
 
+> **ABANDONED 2026-12-11.** Task 1 stopped at Step 5: the real binary refuses a same-title row of the same UTC day (`path exists`), so the change cannot work. See the spec's Status line and `docs/sdd/2026-12-11-record-skips-only-open-entries/task-1-report.md`. Nothing was merged.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** `layout-box/scripts/record.py` stops skipping a row because of a terminal entry (`dropped`, `mined`) of the same title filed today, so a same-day `reopen` files its row.
