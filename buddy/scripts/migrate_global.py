@@ -559,8 +559,11 @@ def _copy(
     fd, filename = tempfile.mkstemp(prefix=".migration-copy-", dir=target.parent)
     temporary = Path(filename)
     try:
-        os.close(fd)
-        shutil.copy2(src, temporary)
+        with os.fdopen(fd, "wb") as staged, _open_regular_file(src, "rb") as (original, opened):
+            if _file_stamp(opened) != before:
+                raise OSError(f"{src} changed during migration copy")
+            shutil.copyfileobj(original, staged)
+        shutil.copystat(src, temporary)
         _check_copy_source(src, before)
         if not _destination_matches(dst, expected_target):
             raise OSError(f"{dst}: destination changed before migration replacement")

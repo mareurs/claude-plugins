@@ -399,6 +399,12 @@ sys.exit(migrate_global.main(sys.argv[3:]))
     assert not list(archives.rglob(".migration-archive-*"))
 
 
+def _reads_fixture(original, source: Path) -> bool:
+    data = original.read()
+    original.seek(0)
+    return data == source.read_bytes()
+
+
 @pytest.mark.parametrize("existing", [False, True])
 def test_partial_file_copy_keeps_the_destination_unchanged(tmp_path, monkeypatch, existing):
     import os
@@ -413,12 +419,16 @@ def test_partial_file_copy_keeps_the_destination_unchanged(tmp_path, monkeypatch
         target.write_text('{"label": "current"}\n')
         os.utime(target, (1000, 1000))
 
+    copyfileobj = migrate.shutil.copyfileobj
+
     def fail_copy(original, destination):
-        destination.write_bytes(b"partial")
-        raise OSError("copy interrupted")
+        if _reads_fixture(original, source):
+            destination.write(b"partial")
+            raise OSError("copy interrupted")
+        copyfileobj(original, destination)
 
     with monkeypatch.context() as patch:
-        patch.setattr(migrate.shutil, "copy2", fail_copy)
+        patch.setattr(migrate.shutil, "copyfileobj", fail_copy)
         with pytest.raises(OSError, match="copy interrupted"):
             migrate.run(home=tmp_path, dest=dest, apply=True)
 
@@ -429,6 +439,85 @@ def test_partial_file_copy_keeps_the_destination_unchanged(tmp_path, monkeypatch
     else:
         assert not target.exists()
     assert not list(dest.glob(".migration-copy-*"))
+
+
+@pytest.mark.parametrize("existing", [False, True])
+def test_migration_copy_rejects_source_fifo_inserted_at_open(tmp_path, existing):
+    import os
+    import stat
+    import subprocess
+    import sys
+
+    if not hasattr(os, "mkfifo"):
+        pytest.skip("This platform does not support POSIX named pipes")
+    source = _profile(tmp_path, ".claude") / "identity.json"
+    original = b'{"label": "incoming"}\n'
+    source.write_bytes(original)
+    os.utime(source, (3000, 3000))
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    target = dest / "identity.json"
+    previous = b'{"label": "current"}\n'
+    if existing:
+        target.write_bytes(previous)
+        os.utime(target, (1000, 1000))
+    interpose = """
+import builtins
+import os
+from pathlib import Path
+import sys
+from scripts import migrate_global
+
+source = Path(sys.argv[1])
+staged = False
+swapped = False
+mkstemp = migrate_global.tempfile.mkstemp
+
+def track_staging(**kwargs):
+    global staged
+    result = mkstemp(**kwargs)
+    if kwargs.get("prefix") == ".migration-copy-":
+        staged = True
+    return result
+
+def replace_at_open(open_file):
+    def intercepted(path, *args, **kwargs):
+        global swapped
+        if staged and not swapped and path == source:
+            source.replace(source.with_suffix(".before-fifo"))
+            os.mkfifo(source)
+            swapped = True
+        return open_file(path, *args, **kwargs)
+    return intercepted
+
+migrate_global.tempfile.mkstemp = track_staging
+builtins.open = replace_at_open(builtins.open)
+os.open = replace_at_open(os.open)
+sys.exit(migrate_global.main(sys.argv[2:]))
+"""
+    child = subprocess.run(
+        [
+            sys.executable, "-c", interpose, str(source),
+            "--home", str(tmp_path), "--dest", str(dest), "--apply",
+        ],
+        cwd=Path(migrate.__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        timeout=3,
+    )
+
+    assert child.returncode == 1, child.stderr
+    assert "migration path conflict: expected a file at" in child.stderr
+    assert str(source) in child.stderr
+    assert stat.S_ISFIFO(source.lstat().st_mode)
+    assert source.with_suffix(".before-fifo").read_bytes() == original
+    assert not list(dest.glob(".migration-copy-*"))
+    if existing:
+        assert target.read_bytes() == previous
+        backup = dest / ".migration-backup" / ".claude" / "identity.json"
+        assert backup.read_bytes() == previous
+    else:
+        assert not target.exists()
 
 
 @pytest.mark.parametrize("stage", ["destination", "archive"])
@@ -451,23 +540,16 @@ def test_migration_refuses_data_changed_while_copying(tmp_path, monkeypatch, sta
         if os.name != "nt":
             os.utime(changed, ns=(before.st_atime_ns, before.st_mtime_ns))
 
-    copy2 = migrate.shutil.copy2
     copyfileobj = migrate.shutil.copyfileobj
 
     def edit_after_copy(source, temporary):
-        result = copy2(source, temporary)
-        change_file()
-        return result
-
-    def edit_during_archive(source, backup):
-        copyfileobj(source, backup)
-        change_file()
+        copied_changed_file = _reads_fixture(source, changed)
+        copyfileobj(source, temporary)
+        if copied_changed_file:
+            change_file()
 
     with monkeypatch.context() as patch:
-        if stage == "destination":
-            patch.setattr(migrate.shutil, "copy2", edit_after_copy)
-        else:
-            patch.setattr(migrate.shutil, "copyfileobj", edit_during_archive)
+        patch.setattr(migrate.shutil, "copyfileobj", edit_after_copy)
         with pytest.raises(OSError, match="changed during migration copy"):
             migrate.run(home=tmp_path, dest=dest, apply=True)
 
@@ -502,13 +584,14 @@ def test_migration_preserves_destination_updated_before_replacement(tmp_path, mo
         else:
             target.write_text('{"label": "local edit"}\n')
 
-    copy2 = migrate.shutil.copy2
+    copyfileobj = migrate.shutil.copyfileobj
     archive = migrate._archive_conflict
 
     def edit_while_staging(source, temporary):
-        result = copy2(source, temporary)
-        edit_destination()
-        return result
+        copied_incoming = _reads_fixture(source, incoming)
+        copyfileobj(source, temporary)
+        if copied_incoming:
+            edit_destination()
 
     def edit_after_backup(*args, **kwargs):
         result = archive(*args, **kwargs)
@@ -519,7 +602,7 @@ def test_migration_preserves_destination_updated_before_replacement(tmp_path, mo
         if change == "edited_after_backup":
             patch.setattr(migrate, "_archive_conflict", edit_after_backup)
         else:
-            patch.setattr(migrate.shutil, "copy2", edit_while_staging)
+            patch.setattr(migrate.shutil, "copyfileobj", edit_while_staging)
         with pytest.raises(OSError, match="destination changed before migration replacement"):
             migrate.run(home=tmp_path, dest=dest, apply=True)
 
