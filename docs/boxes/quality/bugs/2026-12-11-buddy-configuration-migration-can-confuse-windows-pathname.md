@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: Buddy configuration migration can confuse Windows pathname and descriptor change times
+closed: 2026-12-11
 created: 2026-12-11
 entry_kind: bug
 log:
 - '2026-12-11 open created codescout:anonymous'
+- '2026-12-11 open -> fixed codescout:anonymous'
 severity: medium
 status_since: 2026-12-11
 ---
@@ -18,4 +20,17 @@ status_since: 2026-12-11
 
 **Root cause:** The acquisition check for configuration copies and the completion check for byte comparisons mix two metadata views in a full-stamp equality test.
 
-**Resume:** Compare path-to-path and descriptor-to-descriptor stamps and compare file identity between views. Reproduce the compatibility condition in a regression and preserve detection of same-size edits with restored mtime.
+**Fix:** Compare file identity, size and mtime between pathname and descriptor metadata. Compare ctime only within the same API. Check the descriptor before and after copying or archiving, and verify both descriptors again at the end of a successful duplicate comparison.
+
+**Tests added:** Simulated Windows change times cover unchanged files, edited copies, edited archives, and an edit during duplicate comparison with restored mtime. Four focused cases failed before the fix. All 11 final focused cases passed. A temporary runtime mutation that removed ctime comparisons made all five edit-detection cases fail. Buddy passed 756 tests and OpenCode passed 216 checks on Linux. Native Windows execution remains unverified.
+
+**Resume:** Fixed in the checkout, verified with a simulated Windows metadata difference.
+
+## Fix provenance
+
+- **SHA:** d6108b6a47013c9c22df001798f3f95a9fb3118f (main)
+- **patch-id:** 67372c32df6ae5723d3ddc1141cf789b45a06674
+
+## Closed
+
+Commit `d6108b6a` separates cross-API file identity and metadata from same-API change-time checks. The simulated Windows discrepancy and real concurrent edits are covered by regression tests on Linux.
