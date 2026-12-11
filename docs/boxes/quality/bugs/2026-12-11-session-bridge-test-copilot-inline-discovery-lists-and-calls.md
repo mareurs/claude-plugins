@@ -25,3 +25,7 @@ status_since: 2026-12-11
 **Tests added:** the regression test and its `path:line`, or why there is none.
 
 **Resume:** the next concrete action.
+
+## Now
+
+Found 2026-12-11 while releasing session-bridge 0.8.2 from a Claude Code session. Test mcp-server/tests/discover.rs::copilot_inline_discovery_lists_and_calls_tools expects the error "Codex caller is not a loaded thread in its CODEX_HOME" but gets "no live session matches missing-session". Cause: caller_session (src/sessions.rs) walks the process tree upward from the server pid. A Claude Code ancestor makes it return that Claude session before the CODEX_THREAD_ID branch runs. The test removes CLAUDE_CODE_SESSION_ID and sets CODEX_*, but env vars do not change the ancestry. Verified: fails with all CLAUDE* vars unset under Claude Code; passes (2 passed) when started with setsid -f from outside the tree. Effect: scripts/release.sh session-bridge aborts at the build step from any Claude session. Workaround used: run release.sh in an orphan process (setsid -f) and wait on a done file. Fix direction: make the test hermetic (an isolated Roots or pid root with no Claude ancestor), or move the Codex-branch assertion to a unit test of caller_session.
