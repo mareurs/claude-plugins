@@ -553,8 +553,8 @@ def _copy(
 
     before = _file_stamp(source_info)
     _check_copy_source(src, before)
-    # Preserve a configured link while replacing its target on the same filesystem.
-    target = dst.resolve(strict=True) if dst.is_symlink() else dst
+    # Resolve links before staging so cleanup still reaches the original directory.
+    target = dst.resolve(strict=dst.is_symlink())
     target.parent.mkdir(parents=True, exist_ok=True)
     fd, filename = tempfile.mkstemp(prefix=".migration-copy-", dir=target.parent)
     temporary = Path(filename)
@@ -565,7 +565,7 @@ def _copy(
             shutil.copyfileobj(original, staged)
         shutil.copystat(src, temporary)
         _check_copy_source(src, before)
-        if not _destination_matches(dst, expected_target):
+        if dst.resolve() != target or not _destination_matches(dst, expected_target):
             raise OSError(f"{dst}: destination changed before migration replacement")
         os.replace(temporary, target)
     finally:

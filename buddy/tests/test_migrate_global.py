@@ -675,6 +675,64 @@ def test_replacing_a_linked_destination_keeps_the_link_and_incoming_metadata(tmp
     assert target.stat().st_mode == source.stat().st_mode
 
 
+@pytest.mark.parametrize("linked", ["file", "directory"])
+def test_migration_rejects_retargeted_destination_links_before_publication(
+    tmp_path, monkeypatch, linked
+):
+    import os
+
+    relative = Path("skills") / "note.md"
+    incoming = _profile(tmp_path, ".claude-sdd") / relative
+    incoming.parent.mkdir()
+    incoming.write_text("incoming\n", encoding="utf-8")
+    os.utime(incoming, (3000, 3000))
+
+    previous = tmp_path / "previous" / "note.md"
+    replacement = tmp_path / "replacement" / "note.md"
+    previous.parent.mkdir()
+    replacement.parent.mkdir()
+    previous.write_text("existing\n", encoding="utf-8")
+    os.utime(previous, (1000, 1000))
+    os.link(previous, replacement)
+
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    target = dest / relative
+    if linked == "file":
+        target.parent.mkdir()
+        link, first_location, next_location = target, previous, replacement
+    else:
+        link, first_location, next_location = target.parent, previous.parent, replacement.parent
+    link.symlink_to(first_location, target_is_directory=linked == "directory")
+    copyfileobj = migrate.shutil.copyfileobj
+
+    def redirect_while_staging(original, staged):
+        copying_incoming = _reads_fixture(original, incoming)
+        copyfileobj(original, staged)
+        if copying_incoming:
+            link.unlink()
+            link.symlink_to(next_location, target_is_directory=linked == "directory")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(migrate.shutil, "copyfileobj", redirect_while_staging)
+        with pytest.raises(OSError) as error:
+            migrate.run(home=tmp_path, dest=dest, apply=True)
+
+    assert not list(previous.parent.glob(".migration-copy-*"))
+    assert "destination changed before migration replacement" in str(error.value)
+    assert link.readlink() == next_location
+    assert previous.read_text(encoding="utf-8") == "existing\n"
+    assert replacement.read_text(encoding="utf-8") == "existing\n"
+
+    migrate.run(home=tmp_path, dest=dest, apply=True)
+
+    assert link.readlink() == next_location
+    assert target.read_text(encoding="utf-8") == "incoming\n"
+    assert previous.read_text(encoding="utf-8") == "existing\n"
+    backup = dest / ".migration-backup" / ".claude-sdd" / relative
+    assert backup.read_text(encoding="utf-8") == "existing\n"
+
+
 def test_summons_log_union_sorted_deduped(tmp_path):
     home = tmp_path
     dest = tmp_path / ".buddy"
