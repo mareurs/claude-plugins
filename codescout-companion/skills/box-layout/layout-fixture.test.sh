@@ -132,5 +132,43 @@ git mv "docs/boxes/codescout/layout/$KEYE.md" "docs/boxes/codescout/layout/2000-
 E3=$(printf "$ROW" deferred | codescout box codescout/layout record 2>&1)
 printf '%s\n' "$E3" | grep -q '^filed ' && pass "after a drop, a row of a later day is filed" || fail "later-day row after a drop" "$E3"
 
+# repo F: a git repository with one commit and NO root ledger (not newrepo: it makes the root ledger). Each of the four
+# survey calls runs alone, in a fresh copy of the repository, and `git status --short` is read after it. F1 holds a
+# committed .gitignore with the derived-db line; F2 holds a README only.
+mkf() {  # mkf DIR derived|plain
+  mkdir -p "$1" && cd "$1" || return 1
+  git init -q . && git config user.email t@t && git config user.name t
+  if [ "$2" = derived ]; then printf '/.codescout/derived.db*\n' > .gitignore && git add .gitignore
+  else printf 'x\n' > README && git add README; fi
+  git commit -qm init
+}
+# surveycall BASE LABEL ARGS...: a fresh copy of BASE, one call; sets RC, OUT, ST (the status lines joined by '|')
+surveycall() {
+  local base="$1" label="$2"; shift 2
+  rm -rf "$TMP/w-$label" && cp -a "$base" "$TMP/w-$label" && cd "$TMP/w-$label" || return 1
+  OUT=$(codescout "$@" 2>&1); RC=$?
+  ST=$(git status --short | tr '\n' '|')
+  echo "F survey call: codescout $* -> exit $RC, git status --short: '${ST:-}'"
+}
+( mkf "$TMP/f1" derived && mkf "$TMP/f2" plain ) || { fail "fixture repo F" "could not make the repositories"; echo "$PASS passed, $FAIL failed"; exit 1; }
+surveycall "$TMP/f1" f1c box check --json
+printf '%s' "$OUT" | jq -e '.done == false and (.not_done | contains("root ledger"))' >/dev/null 2>&1 \
+  && pass "F: box check --json answers done false with a not_done text that names the root ledger" || fail "F: check --json answer" "rc $RC: $(printf '%s' "$OUT" | head -c 300)"
+[ -z "$ST" ] && pass "F: box check --json leaves git status --short empty" || fail "F: box check --json wrote into the tree" "'$ST'"
+surveycall "$TMP/f1" f1j box --json
+[ "$RC" = "0" ] && [ "$ST" = ' M .gitignore|?? .codescout/|?? docs/|' ] \
+  && pass "F: box --json makes an uncommitted skeleton (' M .gitignore', '?? .codescout/', '?? docs/') where .gitignore holds the derived-db line" || fail "F: box --json writes" "rc $RC, status '$ST'"
+surveycall "$TMP/f1" f1n box new
+[ "$RC" = "0" ] && [ -z "$ST" ] && pass "F: box new (the list) leaves git status --short empty" || fail "F: box new writes" "rc $RC, status '$ST'"
+surveycall "$TMP/f1" f1b box
+[ "$RC" = "0" ] && [ "$ST" = ' M .gitignore|?? .codescout/|?? docs/|' ] \
+  && pass "F: box (no argument) makes the same uncommitted skeleton" || fail "F: box writes" "rc $RC, status '$ST'"
+surveycall "$TMP/f2" f2j box --json
+[ "$RC" = "0" ] && [ "$ST" = '?? .codescout/|' ] \
+  && pass "F: box --json in a repository without the derived-db line adds only '?? .codescout/'" || fail "F: box --json, plain repository" "rc $RC, status '$ST'"
+cd "$TMP/w-f1j" || exit 1
+printf '%s' "$(codescout box check --json 2>&1)" | jq -e 'has("not_done") | not' >/dev/null 2>&1 \
+  && pass "F: after box --json made the skeleton, check --json no longer reports the missing root ledger" || fail "F: check after box --json" "still not_done"
+
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

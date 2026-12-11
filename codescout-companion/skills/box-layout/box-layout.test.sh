@@ -68,7 +68,21 @@ SIZE=$(wc -c < "$SKILL")
 has 'layout_inventory.py <repo> --json' "survey runs layout_inventory.py with --json"
 has 'codescout box --json' "survey reads codescout box --json"
 has 'codescout box check' "survey reads codescout box check"
-has 'The survey writes nothing to the project tree' "survey states what it writes"
+N1='When `codescout box check --json` answers `done:false` with `not_done`'
+CK=$(grep -nxF 'codescout box check --json' "$SKILL" | head -1 | cut -d: -f1)
+BJ=$(grep -nxF 'codescout box --json' "$SKILL" | head -1 | cut -d: -f1)
+INV=$(grep -nF 'layout_inventory.py <repo> --json' "$SKILL" | head -1 | cut -d: -f1)
+if [ -n "$CK" ] && [ -n "$BJ" ] && [ -n "$INV" ] && [ "$CK" -lt "$BJ" ] && [ "$CK" -lt "$INV" ]; then
+  pass "survey: the block lists box check --json ($CK) before layout_inventory.py ($INV) and box --json ($BJ)"
+else
+  fail "survey order" "check '${CK:-none}', inventory '${INV:-none}', box --json '${BJ:-none}'"
+fi
+hasline "survey: check --json runs first and stops on not_done, then the bootstrap" 'Run `codescout box check --json` first.' "$N1" 'Stop the survey' 'bootstrap of section 4'
+hasline "survey: the survey starts again after the bootstrap" "$N1" 'bootstrap of section 4' 'start the survey again'
+hasline "survey: box --json and box write into the tree when there is no root ledger (measured, layout-fixture.test.sh repo F)" 'With no root ledger, `codescout box --json` and `codescout box` write into the tree' 'commit nothing' '`.codescout/`' '`docs/`' '`.gitignore`'
+hasline "survey: check --json and box new write nothing (measured)" '`codescout box check --json` and `codescout box new` write nothing.'
+grep -qF 'The survey writes nothing' "$SKILL" && fail "survey: no blanket 'writes nothing' claim" "found 'The survey writes nothing'" || pass "survey: no blanket 'writes nothing' claim"
+grep -qF 'may create' "$SKILL" && fail "survey: no guess about what the binary writes" "found 'may create'" || pass "survey: no guess about what the binary writes"
 has 'A row with status `template` is never a plan row.' "a template row is never a plan row"
 hasline "an untracked row is not a plan row" '`last_touch` `untracked` is not a plan row' 'commit it first, or leave it out of the plan'
 hasfrefline "the live bug files of one folder are one plan row" 'The `bug-file` rows of one folder whose `archive` is null make ONE plan row' '`source` the folder' 'shape `bug-file`' 'count of files'
@@ -122,6 +136,9 @@ has 'The operator answers per row: approve, approve with another target, reject 
 hasline "gate: another target replaces an archive proposal" 'Another target replaces the proposed one in the filed row' 'marks `archive` that the operator keeps gets `no-box` or a box target'
 hasfrefline "precedence: the gate may override archive" 'Precedence' 'unless the operator gives it another target at the gate'
 has 'Each of its three steps is its own approval. When the operator declines, nothing is filed and the run stops.' "bootstrap: per-step approval, decline stops"
+hasline "gate: the bootstrap is asked when check answers not_done, and the survey starts again after it" "$N1" 'on the first line of the screen' 'ask for the bootstrap' 'start the survey again'
+[ "$(grep -cF -- "$N1" "$SKILL")" = "2" ] && pass "survey and gate use the same not_done test (2 lines hold it)" || fail "same not_done test" "$(grep -cF -- "$N1" "$SKILL") lines hold: $N1"
+grep -qF 'no `runtime` collection' "$SKILL" && fail "gate: the bootstrap test is not 'no runtime collection'" "the old test is still in SKILL.md" || pass "gate: the bootstrap test is not 'no runtime collection'"
 hasrefline "bootstrap diff guard" 'git diff -- .gitignore' 'never commit them'
 IGN=$(grep -nF 'Run `git diff -- .gitignore`' "$REF" | head -1 | cut -d: -f1)
 NEW=$(grep -nF 'codescout box new runtime --title Runtime' "$REF" | head -1 | cut -d: -f1)
