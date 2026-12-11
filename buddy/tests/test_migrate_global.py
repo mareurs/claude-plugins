@@ -769,6 +769,29 @@ def test_migration_refuses_backup_writes_into_another_legacy_profile(
         assert first.read_bytes() == b"earlier backup\n"
 
 
+@pytest.mark.parametrize("apply", [False, True])
+def test_migration_refuses_history_writes_into_another_legacy_profile(tmp_path, apply):
+    incoming = _profile(tmp_path, ".claude") / "summons.log"
+    other = _profile(tmp_path, ".claude-sdd") / "summons.log"
+    imported = "200\tplanning-crane\tsummoned\n"
+    resident = "100\tdebugging-yeti\tsummoned\n"
+    incoming.write_text(imported, encoding="utf-8")
+    other.write_text(resident, encoding="utf-8")
+    original_paths = sorted(other.parent.iterdir())
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    target = dest / "summons.log"
+    target.symlink_to(other)
+
+    with pytest.raises(ValueError, match="destination resolves inside legacy data"):
+        migrate.run(home=tmp_path, dest=dest, apply=apply)
+
+    assert incoming.read_text(encoding="utf-8") == imported
+    assert target.readlink() == other
+    assert other.read_text(encoding="utf-8") == resident
+    assert sorted(other.parent.iterdir()) == original_paths
+
+
 @pytest.mark.parametrize("linked", ["file", "directory"])
 def test_migration_rejects_retargeted_destination_links_before_publication(
     tmp_path, monkeypatch, linked

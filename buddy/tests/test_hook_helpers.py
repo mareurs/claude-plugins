@@ -882,6 +882,32 @@ def test_auto_migrate_does_not_remove_a_legacy_destination_link_target(
     assert target.read_text(encoding="utf-8") == content
 
 
+def test_auto_migrate_keeps_legacy_histories_when_shared_log_points_to_one(
+    tmp_path, migration_profile
+):
+    from scripts.hook_helpers import auto_migrate_if_needed
+
+    a = tmp_path / ".claude" / "buddy" / "summons.log"
+    b = tmp_path / ".claude-sdd" / "buddy" / "summons.log"
+    event = "200\tplanning-crane\tsummoned\n"
+    for path in (a, b):
+        path.parent.mkdir(parents=True)
+        path.write_text(event, encoding="utf-8")
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    target = dest / "summons.log"
+    target.symlink_to(b)
+
+    message = auto_migrate_if_needed(home=tmp_path, dest=dest)
+
+    assert a.read_text(encoding="utf-8") == event
+    assert b.read_text(encoding="utf-8") == event
+    assert target.readlink() == b
+    assert list(a.parent.iterdir()) == [a]
+    assert list(b.parent.iterdir()) == [b]
+    assert message is None
+
+
 def test_auto_migrate_refuses_a_destination_inside_legacy_data(tmp_path, migration_profile):
     from scripts.hook_helpers import auto_migrate_if_needed
 

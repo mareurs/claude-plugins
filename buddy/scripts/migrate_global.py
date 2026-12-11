@@ -322,6 +322,7 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
     pending_by_destination: dict[Path, list[Path]] = {}
     members_by_source = {src: _legacy_config_files(src) for src in sources}
     summons_lines: set[str] = set()
+    history_stamps: dict[Path, tuple[int, ...]] = {}
     history_path = dest / "summons.log"
     dest_origin: dict[Path, str] = {}  # rel → profile that last wrote to dest
     # In a dry run, remember which source supplies each planned destination file.
@@ -335,8 +336,7 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
             imported = _summons_entries(_read_summons_log(slog))
             summons_lines.update(imported)
             if stamp is not None:
-                processed_files[src][slog] = stamp
-                retained_files[slog] = history_path
+                history_stamps[slog] = stamp
 
     relative_files = {
         file.relative_to(src) for src, members in members_by_source.items() for file in members
@@ -413,20 +413,29 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
                 if retained_at == destf:
                     pending_by_destination.setdefault(destf, []).append(srcf)
 
-    # Merge the legacy history into the history already at the destination.
-    if summons_lines:
+    # Only an independent shared log can receive history and make legacy logs safe to clean up.
+    if summons_lines or history_stamps:
         log = history_path.resolve()
-        with (summons_lock(log) if apply else nullcontext()):
-            expected = _stat_if_present(history_path)
-            if expected is not None and not stat.S_ISREG(expected.st_mode):
-                raise ValueError(f"migration path conflict: expected a file at {history_path}")
-            previous = _read_summons_log(log, encoding="utf-8") if expected is not None else ""
-            existing = _summons_entries(previous)
-            stats["history_added"] = len(summons_lines - existing)
-            if apply:
+        in_legacy = _inside_legacy_data(log, legacy_roots)
+        if summons_lines:
+            with (summons_lock(log) if apply and not in_legacy else nullcontext()):
+                expected = _stat_if_present(history_path)
+                if expected is not None and not stat.S_ISREG(expected.st_mode):
+                    raise ValueError(f"migration path conflict: expected a file at {history_path}")
+                previous = _read_summons_log(log, encoding="utf-8") if expected is not None else ""
+                existing = _summons_entries(previous)
+                stats["history_added"] = len(summons_lines - existing)
                 merged = "\n".join(sorted(summons_lines | existing)) + "\n"
                 if merged != previous:
-                    _write_summons_log(log, merged, destination=history_path, expected_target=expected)
+                    _validate_output_location(history_path, log, legacy_roots)
+                    if apply:
+                        _write_summons_log(
+                            log, merged, destination=history_path, expected_target=expected
+                        )
+        if not in_legacy:
+            for slog, stamp in history_stamps.items():
+                processed_files[slog.parent][slog] = stamp
+                retained_files[slog] = history_path
 
     stats["processed_files"] = processed_files
     stats["retained_files"] = retained_files
@@ -576,8 +585,12 @@ def _archive_conflict(
     raise FileExistsError(message)
 
 
+def _inside_legacy_data(path: Path, legacy_roots: list[Path]) -> bool:
+    return any(path.is_relative_to(root) for root in legacy_roots)
+
+
 def _validate_output_location(path: Path, target: Path, legacy_roots: list[Path]) -> None:
-    if any(target.is_relative_to(root) for root in legacy_roots):
+    if _inside_legacy_data(target, legacy_roots):
         raise ValueError(f"{path}: migration destination resolves inside legacy data: {target}")
 
 
