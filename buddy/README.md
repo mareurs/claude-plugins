@@ -324,10 +324,12 @@ before any backup. The summons log combines existing history with the imported
 entries under a lock shared by summon, dismiss, and introspect history writes.
 
 Automatic cleanup removes processed regular files whose metadata still matches
-the pre-copy state and prunes empty directories. Links and files added or changed
-during the copy remain in the legacy profile. When files differ, Buddy keeps the
-newest version using the filesystem's timestamp precision. Equal timestamps
-keep the current destination. Buddy stores the other version in `.migration-backup`.
+the pre-copy state and prunes empty directories. A duplicate stays in its legacy
+profile if the matching destination changes before cleanup. Links and files
+added or changed during the copy remain in the legacy profile. When files differ,
+Buddy keeps the newest version using the filesystem's timestamp precision.
+Equal timestamps keep the current destination. Buddy stores the other version in
+`.migration-backup`.
 Further versions are archived by content so another run can reuse existing backups.
 If a version archive from an older interrupted run contains only the beginning of
 its source file, Buddy saves it in a neighboring `.migration-incomplete-*`

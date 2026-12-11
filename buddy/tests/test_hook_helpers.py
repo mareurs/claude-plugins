@@ -918,6 +918,63 @@ def test_auto_migrate_keeps_source_when_match_is_replaced_during_comparison(
     assert "changed during migration comparison" in message
 
 
+@pytest.mark.parametrize("change", ["unchanged", "replace", "remove"])
+def test_auto_migrate_rechecks_duplicate_destination_before_cleanup(
+    tmp_path, monkeypatch, migration_profile, change
+):
+    import os
+
+    from scripts import hook_helpers
+
+    src = tmp_path / ".claude-sdd" / "buddy"
+    src.mkdir(parents=True)
+    identity = src / "identity.json"
+    old = '{"label": "old"}\n'
+    identity.write_text(old)
+    os.utime(identity, (1000, 1000))
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    target = dest / "identity.json"
+    target.write_text(old)
+    run = hook_helpers.migrate_global.run
+    new = '{"label": "new"}\n'
+
+    def change_destination_after_migration(**kwargs):
+        stats = run(**kwargs)
+        assert stats["skipped"] == 1
+        if change == "replace":
+            edited = dest / "edited.json"
+            edited.write_text(new)
+            os.utime(edited, (2000, 2000))
+            edited.replace(target)
+        elif change == "remove":
+            target.unlink()
+        return stats
+
+    with monkeypatch.context() as patch:
+        patch.setattr(hook_helpers.migrate_global, "run", change_destination_after_migration)
+        hook_helpers.auto_migrate_if_needed(home=tmp_path, dest=dest)
+
+    if change == "unchanged":
+        assert not identity.exists()
+        assert target.read_text() == old
+        return
+
+    assert identity.exists()
+    assert identity.read_text() == old
+    backup = dest / ".migration-backup" / ".claude-sdd" / "identity.json"
+    assert not backup.exists()
+
+    hook_helpers.auto_migrate_if_needed(home=tmp_path, dest=dest)
+
+    assert not identity.exists()
+    if change == "replace":
+        assert target.read_text() == new
+        assert backup.read_text() == old
+    else:
+        assert target.read_text() == old
+
+
 @pytest.mark.parametrize("change", ["replace", "remove"])
 def test_auto_migrate_retries_if_retained_destination_changes_during_backup(
     tmp_path, monkeypatch, migration_profile, change

@@ -135,13 +135,24 @@ def _source_file_stamp(source: Path, path: Path) -> tuple[int, ...] | None:
     return _file_stamp(info)
 
 
-def cleanup_migrated_source(source: Path, files: dict[Path, tuple[int, ...]]) -> bool:
+def cleanup_migrated_source(
+    source: Path,
+    files: dict[Path, tuple[int, ...]],
+    *,
+    duplicate_destinations: dict[Path, tuple[Path, tuple[int, ...]]],
+) -> bool:
     """Remove processed regular files that still match their pre-copy metadata."""
     if source.is_symlink():
         return False
 
     cleaned = False
     for path, stamp in files.items():
+        duplicate = duplicate_destinations.get(path)
+        if duplicate is not None:
+            destination, expected = duplicate
+            current = _stat_if_present(destination)
+            if current is None or _file_stamp(current) != expected:
+                continue
         if _source_file_stamp(source, path) == stamp:
             path.unlink(missing_ok=True)
             cleaned = True
@@ -170,17 +181,17 @@ def cleanup_migrated_source(source: Path, files: dict[Path, tuple[int, ...]]) ->
     return cleaned
 
 
-def _same_file_contents(left: Path, right: Path) -> bool:
-    """Compare the current bytes without a metadata-keyed cache."""
+def _matching_destination_stamp(left: Path, right: Path) -> tuple[int, ...] | None:
+    """Return the destination stamp if both files contain the same bytes."""
     with left.open("rb") as first, right.open("rb") as second:
         first_info = os.fstat(first.fileno())
         second_info = os.fstat(second.fileno())
         if first_info.st_size != second_info.st_size:
-            return False
+            return None
         while True:
             chunk = first.read(64 * 1024)
             if chunk != second.read(64 * 1024):
-                return False
+                return None
             if not chunk:
                 break
 
@@ -189,7 +200,7 @@ def _same_file_contents(left: Path, right: Path) -> bool:
             current = _stat_if_present(path)
             if current is None or _file_stamp(current) != _file_stamp(before):
                 raise OSError(f"{path} changed during migration comparison")
-        return True
+        return _file_stamp(second_info)
 
 
 def _legacy_config_files(source: Path) -> list[Path]:
@@ -224,6 +235,7 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
     sources = legacy_buddy_dirs(home, dest)
     stats = {"copied": 0, "skipped": 0, "conflicts": 0, "backups": 0, "sources": [str(s) for s in sources]}
     processed_files: dict[Path, dict[Path, tuple[int, ...]]] = {src: {} for src in sources}
+    duplicate_destinations: dict[Path, tuple[Path, tuple[int, ...]]] = {}
     members_by_source = {src: _legacy_config_files(src) for src in sources}
     summons_lines: set[str] = set()
     dest_origin: dict[Path, str] = {}  # rel → profile that last wrote to dest
@@ -263,7 +275,9 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
                 )
                 dest_origin[rel] = profile
                 stats["copied"] += 1
-            elif _same_file_contents(srcf, current):
+            elif (matched_stamp := _matching_destination_stamp(srcf, current)) is not None:
+                if stamp is not None:
+                    duplicate_destinations[srcf] = (current, matched_stamp)
                 stats["skipped"] += 1
             else:
                 # Divergent: newest mtime wins; archive the loser under its origin.
@@ -307,6 +321,7 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
                 _write_summons_log(log, merged)
 
     stats["processed_files"] = processed_files
+    stats["duplicate_destinations"] = duplicate_destinations
     return stats
 
 
