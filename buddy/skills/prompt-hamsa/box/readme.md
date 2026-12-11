@@ -1,4 +1,6 @@
 ---
+box: codescout
+collection: prompt-hamsa
 lifetime: ledger
 singleton: false
 summary: prompt audits of a repository, each with a falsifiable prediction that a later outcome scores

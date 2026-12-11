@@ -1,4 +1,6 @@
 ---
+box: codescout
+collection: pika
 lifetime: ledger
 singleton: false
 summary: the codescout tool misuse that the Pika observed, and the hookify rules proposed from it

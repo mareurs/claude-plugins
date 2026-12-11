@@ -1,4 +1,6 @@
 ---
+box: codescout
+collection: recon
 lifetime: stream
 singleton: false
 summary: the reconnaissance log of plan drift, wins, residuals and the lessons the next scout reads
