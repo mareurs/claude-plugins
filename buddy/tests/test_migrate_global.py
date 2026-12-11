@@ -1165,7 +1165,16 @@ def test_migration_rejects_conflicting_destination_before_copying(tmp_path, appl
 
 
 @pytest.mark.parametrize("apply", [False, True])
-def test_migration_rejects_fifo_created_after_destination_validation(tmp_path, apply):
+@pytest.mark.parametrize(
+    ("filename", "content"),
+    [
+        pytest.param("identity.json", '{"label": "legacy"}\n', id="configuration"),
+        pytest.param("summons.log", "200\tplanning-crane\tsummoned\n", id="history"),
+    ],
+)
+def test_migration_rejects_fifo_created_after_destination_validation(
+    tmp_path, apply, filename, content
+):
     import os
     import stat
     import subprocess
@@ -1173,11 +1182,11 @@ def test_migration_rejects_fifo_created_after_destination_validation(tmp_path, a
 
     if not hasattr(os, "mkfifo"):
         pytest.skip("This platform does not support POSIX named pipes")
-    source = _profile(tmp_path, ".claude") / "identity.json"
-    source.write_text('{"label": "legacy"}\n', encoding="utf-8")
+    source = _profile(tmp_path, ".claude") / filename
+    source.write_text(content, encoding="utf-8")
     dest = tmp_path / ".buddy"
     dest.mkdir()
-    target = dest / "identity.json"
+    target = dest / filename
     interpose = """
 import os
 import sys
@@ -1187,12 +1196,12 @@ validate = migrate_global._validate_output_layout
 
 def create_fifo_after_validation(destination, paths):
     validate(destination, paths)
-    os.mkfifo(destination / "identity.json")
+    os.mkfifo(destination / sys.argv[1])
 
 migrate_global._validate_output_layout = create_fifo_after_validation
-sys.exit(migrate_global.main(sys.argv[1:]))
+sys.exit(migrate_global.main(sys.argv[2:]))
 """
-    command = [sys.executable, "-c", interpose, "--home", str(tmp_path), "--dest", str(dest)]
+    command = [sys.executable, "-c", interpose, filename, "--home", str(tmp_path), "--dest", str(dest)]
     if apply:
         command.append("--apply")
     result = subprocess.run(
@@ -1207,7 +1216,7 @@ sys.exit(migrate_global.main(sys.argv[1:]))
     assert "migration path conflict: expected a file at" in result.stderr
     assert str(target) in result.stderr
     assert stat.S_ISFIFO(target.lstat().st_mode)
-    assert source.read_text(encoding="utf-8") == '{"label": "legacy"}\n'
+    assert source.read_text(encoding="utf-8") == content
 
 
 @pytest.mark.parametrize("stage", ["legacy_preview", "shared_merge", "shared_cleanup"])

@@ -403,12 +403,10 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
     if summons_lines:
         log = history_path.resolve()
         with (summons_lock(log) if apply else nullcontext()):
-            expected = _stat_if_present(log)
-            previous = (
-                _read_summons_log(log, encoding="utf-8")
-                if expected is not None and stat.S_ISREG(expected.st_mode)
-                else ""
-            )
+            expected = _stat_if_present(history_path)
+            if expected is not None and not stat.S_ISREG(expected.st_mode):
+                raise ValueError(f"migration path conflict: expected a file at {history_path}")
+            previous = _read_summons_log(log, encoding="utf-8") if expected is not None else ""
             existing = _summons_entries(previous)
             stats["history_added"] = len(summons_lines - existing)
             if apply:
