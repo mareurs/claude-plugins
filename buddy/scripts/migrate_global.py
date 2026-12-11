@@ -29,6 +29,7 @@ import tempfile
 from collections.abc import Iterator
 from contextlib import AbstractContextManager, contextmanager
 from pathlib import Path
+from typing import IO
 
 try:
     import fcntl
@@ -142,6 +143,24 @@ def _source_file_stamp(source: Path, path: Path) -> tuple[int, ...] | None:
     return _file_stamp(info)
 
 
+@contextmanager
+def _open_regular_file(
+    path: Path, mode: str, *, encoding: str | None = None
+) -> Iterator[tuple[IO, os.stat_result]]:
+    # A path can become a named pipe after layout validation.
+    flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+    with os.fdopen(os.open(path, flags), mode, encoding=encoding) as file:
+        info = os.fstat(file.fileno())
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError(f"migration path conflict: expected a file at {path}")
+        yield file, info
+
+
+def _read_summons_log(path: Path, *, encoding: str | None = None) -> str:
+    with _open_regular_file(path, "r", encoding=encoding) as (log, _):
+        return log.read()
+
+
 def _summons_entries(text: str) -> set[str]:
     return {line for line in text.splitlines() if line.strip()}
 
@@ -157,8 +176,8 @@ def _cleanup_migrated_history(
             before = _stat_if_present(log)
             if before is None or not stat.S_ISREG(before.st_mode):
                 return False
-            imported = _summons_entries(path.read_text())
-            retained = _summons_entries(log.read_text(encoding="utf-8"))
+            imported = _summons_entries(_read_summons_log(path))
+            retained = _summons_entries(_read_summons_log(log, encoding="utf-8"))
             if not imported <= retained:
                 return False
             latest = _stat_if_present(destination)
@@ -231,18 +250,10 @@ def cleanup_migrated_source(
 
 def _same_file_contents(left: Path, right: Path) -> bool:
     """Compare the current bytes without a metadata-keyed cache."""
-    # A path can become a named pipe after layout validation.
-    flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
     with (
-        os.fdopen(os.open(left, flags), "rb") as first,
-        os.fdopen(os.open(right, flags), "rb") as second,
+        _open_regular_file(left, "rb") as (first, first_info),
+        _open_regular_file(right, "rb") as (second, second_info),
     ):
-        first_info = os.fstat(first.fileno())
-        second_info = os.fstat(second.fileno())
-        checked_files = ((left, first_info), (right, second_info))
-        for path, info in checked_files:
-            if not stat.S_ISREG(info.st_mode):
-                raise ValueError(f"migration path conflict: expected a file at {path}")
         if first_info.st_size != second_info.st_size:
             return False
         while True:
@@ -253,7 +264,7 @@ def _same_file_contents(left: Path, right: Path) -> bool:
                 break
 
         # A reader can finish reading the old inode after its path was replaced.
-        for path, before in checked_files:
+        for path, before in ((left, first_info), (right, second_info)):
             current = _stat_if_present(path)
             if current is None or _file_stamp(current) != _file_stamp(before):
                 raise OSError(f"{path} changed during migration comparison")
@@ -306,7 +317,7 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
         slog = src / "summons.log"
         if slog.is_file():
             stamp = _source_file_stamp(src, slog) if apply else None
-            imported = _summons_entries(slog.read_text())
+            imported = _summons_entries(_read_summons_log(slog))
             summons_lines.update(imported)
             if stamp is not None:
                 processed_files[src][slog] = stamp
@@ -385,7 +396,7 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
         with summons_lock(log):
             expected = _stat_if_present(log)
             previous = (
-                log.read_text(encoding="utf-8")
+                _read_summons_log(log, encoding="utf-8")
                 if expected is not None and stat.S_ISREG(expected.st_mode)
                 else ""
             )

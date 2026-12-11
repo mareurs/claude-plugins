@@ -832,6 +832,103 @@ sys.exit(migrate_global.main(sys.argv[1:]))
     assert source.read_text(encoding="utf-8") == '{"label": "legacy"}\n'
 
 
+@pytest.mark.parametrize("stage", ["legacy_preview", "shared_merge", "shared_cleanup"])
+def test_summons_migration_rejects_a_fifo_inserted_just_before_reading(tmp_path, stage):
+    import os
+    import stat
+    import subprocess
+    import sys
+
+    if not hasattr(os, "mkfifo"):
+        pytest.skip("This platform does not support POSIX named pipes")
+    legacy = _profile(tmp_path, ".claude") / "summons.log"
+    legacy_text = "200\tplanning-crane\tsummoned\n"
+    legacy.write_text(legacy_text, encoding="utf-8")
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    target = dest / "summons.log"
+    resident = "100\tdebugging-yeti\tsummoned\n"
+    target.write_text(resident, encoding="utf-8")
+    interpose = """
+import os
+from pathlib import Path
+import sys
+from scripts import hook_helpers, migrate_global
+
+stage, home, dest = sys.argv[1:]
+home, dest = Path(home), Path(dest)
+legacy = home / ".claude" / "buddy" / "summons.log"
+target = dest / "summons.log"
+swap_path = legacy if stage == "legacy_preview" else target
+ready = stage != "shared_cleanup"
+swapped = False
+
+def swap_before_read(path):
+    global swapped
+    if ready and not swapped and path == swap_path:
+        path.replace(path.with_suffix(".before-fifo"))
+        os.mkfifo(path)
+        swapped = True
+
+if stage == "legacy_preview":
+    is_file = Path.is_file
+
+    def replace_checked_source(path):
+        result = is_file(path)
+        if result:
+            swap_before_read(path)
+        return result
+
+    Path.is_file = replace_checked_source
+else:
+    stat_if_present = migrate_global._stat_if_present
+
+    def replace_checked_destination(path):
+        result = stat_if_present(path)
+        if result is not None:
+            swap_before_read(path)
+        return result
+
+    migrate_global._stat_if_present = replace_checked_destination
+
+if stage == "shared_cleanup":
+    os.environ["BUDDY_HOOK_PROFILE_DIR"] = str(home / "active-profile")
+    os.environ.pop("BUDDY_NO_AUTO_MIGRATE", None)
+    run = migrate_global.run
+
+    def start_cleanup(**kwargs):
+        global ready
+        stats = run(**kwargs)
+        ready = True
+        return stats
+
+    migrate_global.run = start_cleanup
+    message = hook_helpers.auto_migrate_if_needed(home=home, dest=dest)
+    print(message, file=sys.stderr)
+    sys.exit(1 if message and "auto-migration failed" in message else 0)
+
+args = ["--home", str(home), "--dest", str(dest)]
+if stage == "shared_merge":
+    args.append("--apply")
+sys.exit(migrate_global.main(args))
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", interpose, stage, str(tmp_path), str(dest)],
+        cwd=Path(migrate.__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        timeout=3,
+    )
+
+    assert result.returncode == 1, result.stderr
+    assert "migration path conflict: expected a file at" in result.stderr
+    replaced = legacy if stage == "legacy_preview" else target
+    assert str(replaced) in result.stderr
+    assert stat.S_ISFIFO(replaced.lstat().st_mode)
+    kept_legacy = replaced.with_suffix(".before-fifo") if replaced == legacy else legacy
+    assert kept_legacy.read_text(encoding="utf-8") == legacy_text
+
+
 def test_cli_apply_respects_session_start_lock(tmp_path):
     import subprocess
     import sys
