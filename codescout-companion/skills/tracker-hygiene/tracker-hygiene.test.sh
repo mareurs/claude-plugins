@@ -120,6 +120,23 @@ fi
 grep -qF -- 'approve: the sweep entry lists the note and the operator runs `box-layout` after the sweep; Phase 5 applies nothing for D15.' "$LN" 2>/dev/null \
   && pass "layout-notes.md says what approve means for D15" \
   || fail "layout-notes.md says what approve means for D15" "missing"
+# D15 skips a known note: the call, the definition, the status rules, the streak rule
+ln_has() {  # needle, label
+  grep -qF -- "$1" "$LN" 2>/dev/null && pass "$2" || fail "$2" "layout-notes.md lacks: $1"
+}
+ln_has 'codescout box codescout/layout list --all --decision rejected --finding layout-note' "layout-notes.md gives the exact call with --all"
+ln_has 'A known note is not a finding' "layout-notes.md: a known note is not a finding"
+ln_has 'does not count toward the streak' "layout-notes.md: a known note does not count toward the streak"
+ln_has 'prints it as one line' "layout-notes.md: the sweep prints a known note as one line"
+ln_has 'A note is known when every collection address it names has a `layout-note` row with `decision` `rejected`.' "layout-notes.md defines a known note"
+ln_has 'A deferred row is never known.' "layout-notes.md: a deferred row is never known"
+ln_has 'A row with status `dropped` is not a rejection that stands: skip it.' "layout-notes.md: a dropped row is skipped"
+ln_has 'A row closed `mined` still makes its note known.' "layout-notes.md: a mined row still makes a note known"
+ln_has 'With no `codescout/layout` collection, no note is known: skip the call' "layout-notes.md: with no layout collection no note is known and the call is skipped"
+ln_has '`layout_notes` that are all known is no finding.' "layout-notes.md: all-known layout_notes is no finding"
+ln_has '`known: <note> rejected <date> [[key]]`' "layout-notes.md: the line format of a known note"
+ln_has 'relays each note that is not known as printed' "layout-notes.md: the sweep relays each note that is not known as printed"
+row_has D15 'a note that is not known' "the D15 row fires on a note that is not known"
 
 # One spelling of the skill directory placeholder in SKILL.md and the references.
 if grep -lF '<skill-dir>' "$SKILL" "$SCRIPT_DIR"/references/*.md >/dev/null 2>&1; then

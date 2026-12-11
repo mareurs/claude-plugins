@@ -1,6 +1,6 @@
 # Gate, filing and execute: details
 
-Details of three steps of `SKILL.md`: the rules of each target for section 6 (the targets `new:`, `no-box`, `archive` and the merge or refile of a collection), the bootstrap of the root ledger for section 4, and, for section 5, a plan of today and a rejected box candidate. A command that prints a git line commits nothing: run that line, by exact name.
+Details of `SKILL.md`: the rules of each target for section 6 (the targets `new:`, `no-box`, `archive` and the merge or refile of a collection), the bootstrap of the root ledger for section 4, for section 5 a plan of today and a rejected box candidate, the rule of each box for section 3, the known rejections for sections 2 and 4, and the fields of a `record` row for section 7. A command that prints a git line commits nothing: run that line, by exact name.
 
 ## Targets of section 6
 
@@ -31,3 +31,29 @@ A rejected box candidate is a separate `decision`. `not_a_box` and `topics` go u
 codescout box runtime/runtime add --kind decision --title "Not a box: <topic>" \
   --text body - '{"fields":{"not_a_box":"<topic>","topics":["<topic>"]}}' <<< "Rejected YYYY-MM-DD: <reason>"
 ```
+
+## The five box rules
+
+The table is copied from codescout 0.15.0 (`DEFAULT_BOXES`). Show a row's rule from this table when its box is not made yet; once the box exists, its rule is `boxes[].summary` of `codescout box --json`. `layout-fixture.test.sh` fails when a rule differs from the binary.
+
+| box | rule |
+|---|---|
+| `codescout` | A codescout skill, hook or tool writes it, or it measures codescout tool use. |
+| `quality` | A defect or a gap that someone found: something is wrong or missing. |
+| `knowledge` | Read to learn what is true or what was decided. |
+| `runtime` | Read to decide what to do next; the root ledger lives here. |
+| `knowledge-log` | The log of one work stream, kept as history. |
+
+## Known rejections
+
+A note is known when every collection address it names has a `layout-note` row with `decision` `rejected`. The addresses come from the text of the note: `<a> ...`, or the comma list of a same-summary note. A note that names several collections is known only when every one has a rejected row. A deferred row is never known. A rejection stands until the operator reopens it.
+
+The call of section 1 reads the rejected rows and prints each row's status. `--all` is required: it includes a row closed as `mined`, which `list` without it hides, so the note would return. A row closed `mined` still makes its note known. A row with status `dropped` is not a rejection that stands: skip it. The title of a rejected row ends with its `source`; its key starts with the date of the rejection. Section 4 shows a known note as `known: <note> rejected <date> [[key]]`.
+
+When the operator says `reopen`, close the rejected row `dropped` and run the git line it prints: `codescout box codescout/layout close <entry> dropped --text reason - <<< "reopened <date>"`. The note is then a normal row of that run, and `record` files that row like any other. A row whose title was filed today is skipped (section 7), so a reopen on the day of the rejection files no new row.
+
+## Fields of a `record` row
+
+JSON lines on stdin, one object per row: `finding` (`layout-note`, `homeless`, `unused`, `misused`, `redundant`, `candidate`, `no-box`, `other`), `source`, `target` (`<box>/<collection>`, `mv:…`, `new:…`, `summary:…`, `archive` or `no-box`), `decision` (`approved`, `changed`, `rejected`, `deferred`; `changed` needs `proposed_target`, the skill's own target), `outcome` (`done`, `refused` when a command refused, `none` for a row not executed: rejected, deferred, cut off, or an approved flat-file `archive`), optional `reason` (`null` means absent).
+
+A run that stops at a refusal still makes the call after Execute; a row not run gets `none`.
