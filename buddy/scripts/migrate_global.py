@@ -384,6 +384,7 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
                     backup_profile,
                     rel,
                     preview,
+                    legacy_roots=legacy_roots,
                     expected_stamp=_file_stamp(loser_info),
                 )
                 if backup_created:
@@ -460,20 +461,23 @@ def _create_archive(
     target: Path,
     preview: dict[Path, Path] | None,
     *,
+    legacy_roots: list[Path],
     expected_stamp: tuple[int, ...],
     expected_digest: str | None = None,
 ) -> bool:
     """Publish a complete archive under the migration lock if its slot is free."""
     if target.is_symlink() or target.exists():
         return False
+    if preview is not None and target in preview:
+        return False
+
+    archive = target.parent.resolve() / target.name
+    _validate_output_location(target, archive, legacy_roots)
     if preview is not None:
-        if target in preview:
-            return False
         preview[target] = source
         return True
 
-    target.parent.mkdir(parents=True, exist_ok=True)
-    archive = target.parent.resolve(strict=True) / target.name
+    archive.parent.mkdir(parents=True, exist_ok=True)
     fd, filename = tempfile.mkstemp(prefix=".migration-archive-", dir=archive.parent)
     temporary = Path(filename)
     try:
@@ -513,10 +517,11 @@ def _archive_conflict(
     relative: Path,
     preview: dict[Path, Path] | None,
     *,
+    legacy_roots: list[Path],
     expected_stamp: tuple[int, ...],
 ) -> tuple[Path, bool]:
     first = root / profile / relative
-    if _create_archive(source, first, preview, expected_stamp=expected_stamp):
+    if _create_archive(source, first, preview, legacy_roots=legacy_roots, expected_stamp=expected_stamp):
         return first, True
 
     digest = _archive_digest(source)
@@ -528,7 +533,8 @@ def _archive_conflict(
 
     version = root / ".versions" / profile / digest / relative
     if _create_archive(
-        source, version, preview, expected_stamp=expected_stamp, expected_digest=digest
+        source, version, preview, legacy_roots=legacy_roots,
+        expected_stamp=expected_stamp, expected_digest=digest
     ):
         return version, True
     version_data = version if preview is None else preview.get(version, version)
@@ -544,12 +550,13 @@ def _archive_conflict(
         or not _is_archive_prefix(version, source)
     ):
         raise FileExistsError(message)
+    physical_version = version.parent.resolve(strict=True) / version.name
+    _validate_output_location(version, physical_version, legacy_roots)
     if preview is not None:
         preview[version] = source
         return version, True
 
     _check_copy_source(source, expected_stamp)
-    physical_version = version.parent.resolve(strict=True) / version.name
     saved = Path(tempfile.mkdtemp(prefix=".migration-incomplete-", dir=physical_version.parent))
     try:
         if (
@@ -562,16 +569,21 @@ def _archive_conflict(
         saved.rmdir()
         raise
     if _create_archive(
-        source, version, preview, expected_stamp=expected_stamp, expected_digest=digest
+        source, version, preview, legacy_roots=legacy_roots,
+        expected_stamp=expected_stamp, expected_digest=digest
     ):
         return version, True
     raise FileExistsError(message)
 
 
-def _copy_destination(path: Path, legacy_roots: list[Path]) -> Path:
-    target = path.resolve(strict=path.is_symlink())
+def _validate_output_location(path: Path, target: Path, legacy_roots: list[Path]) -> None:
     if any(target.is_relative_to(root) for root in legacy_roots):
         raise ValueError(f"{path}: migration destination resolves inside legacy data: {target}")
+
+
+def _copy_destination(path: Path, legacy_roots: list[Path]) -> Path:
+    target = path.resolve(strict=path.is_symlink())
+    _validate_output_location(path, target, legacy_roots)
     return target
 
 

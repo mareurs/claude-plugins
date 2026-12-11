@@ -718,6 +718,57 @@ def test_migration_refuses_configuration_writes_into_another_legacy_profile(
     assert not (dest / ".migration-backup").exists()
 
 
+@pytest.mark.parametrize("apply", [False, True])
+@pytest.mark.parametrize("operation", ["first", "version", "recover"])
+def test_migration_refuses_backup_writes_into_another_legacy_profile(
+    tmp_path, apply, operation
+):
+    import hashlib
+    import os
+
+    incoming = _profile(tmp_path, ".claude") / "identity.json"
+    old = b"legacy configuration\n"
+    incoming.write_bytes(old)
+    os.utime(incoming, (1000, 1000))
+    other_profile = _profile(tmp_path, ".claude-sdd")
+    sentinel = other_profile / "unmanaged.txt"
+    sentinel.write_bytes(b"later profile\n")
+
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    target = dest / "identity.json"
+    target.write_bytes(b"current\n")
+    os.utime(target, (3000, 3000))
+
+    backups = dest / ".migration-backup"
+    first = backups / ".claude" / "identity.json"
+    if operation == "first":
+        backups.symlink_to(other_profile, target_is_directory=True)
+    else:
+        first.parent.mkdir(parents=True)
+        first.write_bytes(b"earlier backup\n")
+        (backups / ".versions").symlink_to(other_profile, target_is_directory=True)
+    if operation == "recover":
+        digest = hashlib.sha256(old).hexdigest()
+        partial = other_profile / ".claude" / digest / "identity.json"
+        partial.parent.mkdir(parents=True)
+        partial.write_bytes(b"legacy")
+    before_paths = sorted(other_profile.rglob("*"))
+    before = {
+        path.relative_to(other_profile): path.read_bytes() for path in before_paths if path.is_file()
+    }
+
+    with pytest.raises(ValueError, match="destination resolves inside legacy data"):
+        migrate.run(home=tmp_path, dest=dest, apply=apply)
+
+    assert sorted(other_profile.rglob("*")) == before_paths
+    assert {path: (other_profile / path).read_bytes() for path in before} == before
+    assert incoming.read_bytes() == old
+    assert target.read_bytes() == b"current\n"
+    if operation != "first":
+        assert first.read_bytes() == b"earlier backup\n"
+
+
 @pytest.mark.parametrize("linked", ["file", "directory"])
 def test_migration_rejects_retargeted_destination_links_before_publication(
     tmp_path, monkeypatch, linked
