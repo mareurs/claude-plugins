@@ -366,6 +366,14 @@ def _create_archive(
     return True
 
 
+def _is_archive_prefix(archive: Path, source: Path) -> bool:
+    with archive.open("rb") as partial, source.open("rb") as original:
+        while chunk := partial.read(64 * 1024):
+            if original.read(len(chunk)) != chunk:
+                return False
+    return True
+
+
 def _archive_conflict(
     source: Path,
     root: Path,
@@ -392,9 +400,36 @@ def _archive_conflict(
     ):
         return True
     version_data = version if preview is None else preview.get(version, version)
-    if version_data.is_file() and not version.is_symlink() and _archive_digest(version_data) == digest:
+    message = f"migration backup slot contains unexpected data: {version}"
+    version_info = _stat_if_present(version_data)
+    if version.is_symlink() or version_info is None or not stat.S_ISREG(version_info.st_mode):
+        raise FileExistsError(message)
+    if _archive_digest(version_data) == digest:
         return False
-    raise FileExistsError(f"migration backup slot contains unexpected data: {version}")
+    if (
+        version_data != version
+        or version_info.st_size >= source.stat().st_size
+        or not _is_archive_prefix(version, source)
+    ):
+        raise FileExistsError(message)
+    if preview is not None:
+        preview[version] = source
+        return True
+
+    _check_copy_source(source, expected_stamp)
+    saved = Path(tempfile.mkdtemp(prefix=".migration-incomplete-", dir=version.parent))
+    try:
+        if _file_stamp(version.lstat()) != _file_stamp(version_info):
+            raise OSError(f"{version}: migration backup changed during recovery")
+        version.replace(saved / version.name)
+    except OSError:
+        saved.rmdir()
+        raise
+    if _create_archive(
+        source, version, preview, expected_stamp=expected_stamp, expected_digest=digest
+    ):
+        return True
+    raise FileExistsError(message)
 
 
 def _copy(

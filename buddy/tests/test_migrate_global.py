@@ -256,6 +256,55 @@ sys.exit(migrate_global.main(sys.argv[1:]))
     assert versions == ["second legacy\n"]
 
 
+@pytest.mark.parametrize("old_bytes", [b"", b"second", b"unrelated"])
+def test_migration_recovers_a_truncated_legacy_version_archive(tmp_path, old_bytes):
+    import hashlib
+    import os
+
+    source = _profile(tmp_path, ".claude-sdd") / "identity.json"
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    target = dest / "identity.json"
+    target.write_bytes(b"current\n")
+    os.utime(target, (3000, 3000))
+    content = b"second legacy\n"
+    source.write_bytes(content)
+    os.utime(source, (1000, 1000))
+
+    archives = dest / ".migration-backup"
+    first = archives / ".claude-sdd" / "identity.json"
+    first.parent.mkdir(parents=True)
+    first.write_bytes(b"first legacy\n")
+    digest = hashlib.sha256(content).hexdigest()
+    version = archives / ".versions" / ".claude-sdd" / digest / "identity.json"
+    version.parent.mkdir(parents=True)
+    version.write_bytes(old_bytes)
+
+    if old_bytes == b"unrelated":
+        for apply in [False, True]:
+            with pytest.raises(FileExistsError, match="backup slot contains unexpected data"):
+                migrate.run(home=tmp_path, dest=dest, apply=apply)
+        assert version.read_bytes() == old_bytes
+        assert list(version.parent.iterdir()) == [version]
+        return
+
+    preview = migrate.run(home=tmp_path, dest=dest, apply=False)
+    assert preview["backups"] == 1
+    assert version.read_bytes() == old_bytes
+    assert list(version.parent.iterdir()) == [version]
+
+    stats = migrate.run(home=tmp_path, dest=dest, apply=True)
+
+    assert stats["backups"] == 1
+    assert version.read_bytes() == content
+    saved = list(version.parent.glob(".migration-incomplete-*/identity.json"))
+    assert [path.read_bytes() for path in saved] == [old_bytes]
+    assert first.read_bytes() == b"first legacy\n"
+    assert target.read_bytes() == b"current\n"
+    assert migrate.run(home=tmp_path, dest=dest, apply=True)["backups"] == 0
+    assert list(version.parent.glob(".migration-incomplete-*/identity.json")) == saved
+
+
 @pytest.mark.parametrize("existing", [False, True])
 def test_partial_file_copy_keeps_the_destination_unchanged(tmp_path, monkeypatch, existing):
     import os

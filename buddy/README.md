@@ -329,6 +329,10 @@ during the copy remain in the legacy profile. When files differ, Buddy keeps the
 newest version using the filesystem's timestamp precision. Equal timestamps
 keep the current destination. Buddy stores the other version in `.migration-backup`.
 Further versions are archived by content so another run can reuse existing backups.
+If a version archive from an older interrupted run contains only the beginning of
+its source file, Buddy saves it in a neighboring `.migration-incomplete-*`
+directory and writes the complete backup. A version archive with other
+unexpected contents stops the migration.
 
 SessionStart and `scripts/migrate-global-to-home.py --apply` share a lock for
 the destination. If a migration is already running, the manual command exits
