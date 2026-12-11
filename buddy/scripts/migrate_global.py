@@ -398,6 +398,10 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
                 source_info = srcf.stat()
                 source_wins = source_info.st_mtime_ns > current_info.st_mtime_ns
                 target = _copy_destination(destf, legacy_roots) if source_wins else None
+                source_descriptor = target_descriptor = None
+                if target is not None and apply:
+                    source_descriptor = _descriptor_stamp(srcf)
+                    target_descriptor = _descriptor_stamp(current)
                 loser = current if source_wins else srcf
                 loser_info = current_info if source_wins else source_info
                 backup_profile = dest_origin.get(rel, profile) if source_wins else profile
@@ -420,6 +424,8 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
                         source_info=source_info,
                         expected_target=current_info,
                         preview=preview,
+                        source_descriptor=source_descriptor,
+                        target_descriptor=target_descriptor,
                     )
                     stats["replaced"] += 1
                     dest_origin[rel] = profile
@@ -489,9 +495,22 @@ def _archive_digest(path: Path) -> str:
         return hashlib.file_digest(file, "sha256").hexdigest()
 
 
-def _copy_verified_bytes(source: Path, staged: IO[bytes], source_info: os.stat_result) -> None:
+def _descriptor_stamp(path: Path) -> tuple[int, ...]:
+    with _open_regular_file(path, "rb") as (_, info):
+        return _file_stamp(info)
+
+
+def _copy_verified_bytes(
+    source: Path,
+    staged: IO[bytes],
+    source_info: os.stat_result,
+    *,
+    descriptor_stamp: tuple[int, ...] | None = None,
+) -> None:
     with _open_regular_file(source, "rb") as (original, opened):
-        if _file_state(opened) != _file_state(source_info):
+        if _file_state(opened) != _file_state(source_info) or (
+            descriptor_stamp is not None and _file_stamp(opened) != descriptor_stamp
+        ):
             raise OSError(f"{source} changed during migration copy")
         shutil.copyfileobj(original, staged)
         if _file_stamp(os.fstat(original.fileno())) != _file_stamp(opened):
@@ -642,6 +661,8 @@ def _copy(
     source_info: os.stat_result,
     expected_target: os.stat_result | None,
     preview: dict[Path, Path] | None,
+    source_descriptor: tuple[int, ...] | None = None,
+    target_descriptor: tuple[int, ...] | None = None,
 ) -> None:
     if preview is not None:
         preview[dst] = src
@@ -656,10 +677,14 @@ def _copy(
     temporary = Path(filename)
     try:
         with os.fdopen(fd, "wb") as staged:
-            _copy_verified_bytes(src, staged, source_info)
+            _copy_verified_bytes(src, staged, source_info, descriptor_stamp=source_descriptor)
         shutil.copystat(src, temporary)
         _check_copy_source(src, before)
-        if dst.resolve() != target or not _destination_matches(dst, expected_target):
+        if (
+            dst.resolve() != target
+            or not _destination_matches(dst, expected_target)
+            or (target_descriptor is not None and _descriptor_stamp(dst) != target_descriptor)
+        ):
             raise OSError(f"{dst}: destination changed before migration replacement")
         os.replace(temporary, target)
     finally:

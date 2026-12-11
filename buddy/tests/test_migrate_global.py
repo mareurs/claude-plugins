@@ -734,6 +734,53 @@ def test_migration_reconsiders_the_winner_if_source_changes_after_backup(tmp_pat
     }
 
 
+@pytest.mark.parametrize("changed", ["source", "destination"])
+def test_migration_detects_same_size_edit_after_backup_with_split_times(
+    tmp_path, monkeypatch, changed
+):
+    import os
+
+    incoming = _profile(tmp_path, ".claude-sdd") / "identity.json"
+    incoming.write_bytes(b"incoming\n")
+    os.utime(incoming, (3000, 3000))
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    target = dest / "identity.json"
+    target.write_bytes(b"original\n")
+    os.utime(target, (1000, 1000))
+    edited_file = incoming if changed == "source" else target
+    archive = migrate._archive_conflict
+
+    def edit_after_backup(*args, **kwargs):
+        result = archive(*args, **kwargs)
+        before = edited_file.stat()
+        edited_file.write_bytes(b"modified\n")
+        os.utime(edited_file, ns=(before.st_atime_ns, before.st_mtime_ns))
+        return result
+
+    message = (
+        "changed during migration copy" if changed == "source"
+        else "destination changed before migration replacement"
+    )
+    with monkeypatch.context() as patch:
+        _simulate_windows_path_change_time(patch, edited_file)
+        patch.setattr(migrate, "_archive_conflict", edit_after_backup)
+        with pytest.raises(OSError, match=message):
+            migrate.run(home=tmp_path, dest=dest, apply=True)
+
+    assert incoming.read_bytes() == (b"modified\n" if changed == "source" else b"incoming\n")
+    assert target.read_bytes() == (b"modified\n" if changed == "destination" else b"original\n")
+    assert not list(dest.glob(".migration-copy-*"))
+    backups = dest / ".migration-backup"
+    assert {path.read_bytes() for path in backups.rglob("identity.json")} == {b"original\n"}
+
+    migrate.run(home=tmp_path, dest=dest, apply=True)
+
+    assert target.read_bytes() == incoming.read_bytes()
+    expected = {b"original\n", b"modified\n"} if changed == "destination" else {b"original\n"}
+    assert {path.read_bytes() for path in backups.rglob("identity.json")} == expected
+
+
 def test_replacing_a_linked_destination_keeps_the_link_and_incoming_metadata(tmp_path):
     import os
 
