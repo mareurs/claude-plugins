@@ -113,6 +113,13 @@ def _stat_if_present(path: Path) -> os.stat_result | None:
             return None
 
 
+def _destination_matches(path: Path, expected: os.stat_result | None) -> bool:
+    current = _stat_if_present(path)
+    if current is None or expected is None:
+        return current is None and expected is None
+    return _file_stamp(current) == _file_stamp(expected)
+
+
 def _check_copy_source(path: Path, before: tuple[int, ...]) -> None:
     if _file_stamp(path.stat()) != before:
         raise OSError(f"{path} changed during migration copy")
@@ -367,26 +374,35 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
     if summons_lines and apply:
         log = history_path.resolve()
         with summons_lock(log):
-            previous = log.read_text(encoding="utf-8") if log.is_file() else ""
+            expected = _stat_if_present(log)
+            previous = (
+                log.read_text(encoding="utf-8")
+                if expected is not None and stat.S_ISREG(expected.st_mode)
+                else ""
+            )
             summons_lines.update(_summons_entries(previous))
             merged = "\n".join(sorted(summons_lines)) + "\n"
             if merged != previous:
-                _write_summons_log(log, merged)
+                _write_summons_log(log, merged, destination=history_path, expected_target=expected)
 
     stats["processed_files"] = processed_files
     stats["retained_files"] = retained_files
     return stats
 
 
-def _write_summons_log(path: Path, text: str) -> None:
+def _write_summons_log(
+    path: Path, text: str, *, destination: Path, expected_target: os.stat_result | None
+) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, filename = tempfile.mkstemp(prefix=".summons-", dir=path.parent)
     temporary = Path(filename)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as file:
             file.write(text)
-        if path.is_file():
-            shutil.copymode(path, temporary)
+        if expected_target is not None and stat.S_ISREG(expected_target.st_mode):
+            temporary.chmod(stat.S_IMODE(expected_target.st_mode))
+        if destination.resolve() != path or not _destination_matches(destination, expected_target):
+            raise OSError(f"{destination}: destination changed during summons migration")
         os.replace(temporary, path)
     finally:
         temporary.unlink(missing_ok=True)
@@ -523,10 +539,7 @@ def _copy(
         os.close(fd)
         shutil.copy2(src, temporary)
         _check_copy_source(src, before)
-        latest = _stat_if_present(dst)
-        expected_stamp = _file_stamp(expected_target) if expected_target is not None else None
-        latest_stamp = _file_stamp(latest) if latest is not None else None
-        if latest_stamp != expected_stamp:
+        if not _destination_matches(dst, expected_target):
             raise OSError(f"{dst}: destination changed before migration replacement")
         os.replace(temporary, target)
     finally:

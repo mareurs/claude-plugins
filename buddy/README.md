@@ -322,6 +322,8 @@ also stops the transfer while a backup is being copied.
 It also rechecks the destination before replacing it, using the state recorded
 before any backup. The summons log combines existing history with the imported
 entries under a lock shared by summon, dismiss, and introspect history writes.
+Buddy checks that the shared log is still the file it read before publishing the
+merged history.
 
 Automatic cleanup removes processed regular files whose metadata still matches
 the pre-copy state and prunes empty directories. Before removing a configuration

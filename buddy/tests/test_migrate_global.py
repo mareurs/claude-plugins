@@ -538,10 +538,10 @@ def test_summon_during_history_merge_survives(tmp_path, monkeypatch, alias):
     appending = Event()
     write = migrate._write_summons_log
 
-    def pause_before_replacing(path, content):
+    def pause_before_replacing(path, content, **kwargs):
         merging.set()
         assert publish.wait(5)
-        write(path, content)
+        write(path, content, **kwargs)
 
     def summon():
         appending.set()
@@ -613,6 +613,58 @@ def test_summons_log_keeps_previous_history_on_replace_failure(tmp_path, monkeyp
     assert log.read_text() == "2025-12-31 lotus\n"
     assert legacy.read_text() == "2026-01-02 yeti\n"
     assert not list(dest.glob('.summons-*'))
+
+
+@pytest.mark.parametrize("change", ["create", "replace", "remove", "retarget"])
+def test_summons_merge_keeps_a_destination_changed_while_staging(tmp_path, monkeypatch, change):
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    target = dest / "summons.log"
+    original_target = tmp_path / "linked-history.log" if change == "retarget" else target
+    previous = "100\tdebugging-yeti\tsummoned\n"
+    concurrent = "150\ttesting-snow-leopard\tsummoned\n"
+    imported = "200\tplanning-crane\tsummoned\n"
+    if change != "create":
+        original_target.write_text(previous, encoding="utf-8")
+    if change == "retarget":
+        target.symlink_to(original_target)
+    legacy = _profile(tmp_path, ".claude") / "summons.log"
+    legacy.write_text(imported, encoding="utf-8")
+    staged_edit = tmp_path / "edited-history.log"
+    staged_edit.write_text(concurrent, encoding="utf-8")
+    mkstemp = migrate.tempfile.mkstemp
+
+    def change_destination(**kwargs):
+        result = mkstemp(**kwargs)
+        if kwargs["prefix"] == ".summons-":
+            if change == "retarget":
+                target.unlink()
+                target.symlink_to(staged_edit)
+            elif change == "remove":
+                target.unlink()
+            else:
+                staged_edit.replace(target)
+        return result
+
+    with monkeypatch.context() as patch:
+        patch.setattr(migrate.tempfile, "mkstemp", change_destination)
+        with pytest.raises(OSError, match="destination changed during summons migration"):
+            migrate.run(home=tmp_path, dest=dest, apply=True)
+
+    assert legacy.read_text(encoding="utf-8") == imported
+    assert not list(original_target.parent.glob(".summons-*"))
+    if change == "remove":
+        assert not target.exists()
+    else:
+        assert target.read_text(encoding="utf-8") == concurrent
+    if change == "retarget":
+        assert target.readlink() == staged_edit
+        assert original_target.read_text(encoding="utf-8") == previous
+
+    migrate.run(home=tmp_path, dest=dest, apply=True)
+
+    expected = imported if change == "remove" else concurrent + imported
+    assert target.read_text(encoding="utf-8") == expected
 
 
 def test_dry_run_writes_nothing(tmp_path):
