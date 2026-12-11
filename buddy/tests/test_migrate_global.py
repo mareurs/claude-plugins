@@ -1064,6 +1064,78 @@ def test_summon_during_history_merge_survives(tmp_path, monkeypatch, alias):
     assert any(line.endswith("\ttesting-snow-leopard\tsummoned") for line in lines)
 
 
+def test_history_writer_retries_when_waiting_on_a_replaced_lock(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    import os
+    from queue import Queue
+
+    from scripts.summons_history import append_event
+
+    fcntl = pytest.importorskip("fcntl")
+    flock = fcntl.flock
+    monkeypatch.setenv("BUDDY_HOME", str(tmp_path))
+    log = tmp_path / "summons.log"
+    sentinel = tmp_path / ".summons.log.lock"
+    events = Queue()
+
+    def append():
+        append_event("testing-snow-leopard", "summoned")
+        events.put("appended")
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with sentinel.open("a+b") as old_lock:
+            flock(old_lock, fcntl.LOCK_EX)
+            original = os.fstat(old_lock.fileno())
+
+            def observe_wait(lock, flags):
+                waiting_on_old = os.path.samestat(os.fstat(lock.fileno()), original)
+                events.put("old lock" if waiting_on_old else "current lock")
+                return flock(lock, flags)
+
+            monkeypatch.setattr(fcntl, "flock", observe_wait)
+            writer = pool.submit(append)
+            assert events.get(timeout=5) == "old lock"
+
+            sentinel.rename(tmp_path / "old-history-lock")
+            with sentinel.open("a+b") as current_lock:
+                flock(current_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                flock(old_lock, fcntl.LOCK_UN)
+                assert events.get(timeout=5) == "current lock"
+                assert not log.exists()
+
+        writer.result(timeout=5)
+        assert events.get(timeout=5) == "appended"
+
+    assert log.read_text(encoding="utf-8").endswith("\ttesting-snow-leopard\tsummoned\n")
+
+
+def test_migration_lock_rejects_replaced_lock_while_current_lock_is_held(tmp_path, monkeypatch):
+    from contextlib import ExitStack
+
+    fcntl = pytest.importorskip("fcntl")
+    flock = fcntl.flock
+    sentinel = tmp_path / ".migrate.lock"
+    swapped = False
+
+    with ExitStack() as held_locks, monkeypatch.context() as patch:
+        def replace_lock_after_acquiring(lock, flags):
+            nonlocal swapped
+            result = flock(lock, flags)
+            if not swapped:
+                swapped = True
+                sentinel.rename(tmp_path / "old-migration-lock")
+                current = held_locks.enter_context(sentinel.open("a+b"))
+                flock(current, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return result
+
+        patch.setattr(fcntl, "flock", replace_lock_after_acquiring)
+        with migrate.migration_lock(tmp_path) as locked:
+            assert not locked
+
+    with migrate.migration_lock(tmp_path) as locked:
+        assert locked
+
+
 def test_history_command_records_the_same_format_as_the_summon_hook(tmp_path, monkeypatch):
     import subprocess
     import sys

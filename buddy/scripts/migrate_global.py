@@ -45,24 +45,33 @@ CONFIG_FILES = ("identity.json",)
 @contextmanager
 def _advisory_lock(path: Path, *, wait: bool) -> Iterator[bool]:
     path.parent.mkdir(parents=True, exist_ok=True)
-    # Keep one sentinel inode for every writer.
-    with path.open("a+b") as lock:
-        lock.seek(0)
-        try:
-            if fcntl is not None:
-                flags = fcntl.LOCK_EX if wait else fcntl.LOCK_EX | fcntl.LOCK_NB
-                fcntl.flock(lock, flags)
-            else:
-                import msvcrt
+    while True:
+        with path.open("a+b") as lock:
+            lock.seek(0)
+            try:
+                if fcntl is not None:
+                    flags = fcntl.LOCK_EX if wait else fcntl.LOCK_EX | fcntl.LOCK_NB
+                    fcntl.flock(lock, flags)
+                else:
+                    import msvcrt
 
-                mode = msvcrt.LK_LOCK if wait else msvcrt.LK_NBLCK
-                msvcrt.locking(lock.fileno(), mode, 1)
-        except OSError as error:
-            if wait or error.errno not in (errno.EACCES, errno.EAGAIN):
-                raise
-            yield False
-        else:
+                    mode = msvcrt.LK_LOCK if wait else msvcrt.LK_NBLCK
+                    msvcrt.locking(lock.fileno(), mode, 1)
+            except OSError as error:
+                if wait or error.errno not in (errno.EACCES, errno.EAGAIN):
+                    raise
+                yield False
+                return
+
+            # Another process can replace the lock file while this descriptor waits.
+            try:
+                current = path.stat()
+            except FileNotFoundError:
+                continue
+            if not os.path.samestat(os.fstat(lock.fileno()), current):
+                continue
             yield True
+            return
 
 
 def migration_lock(dest: Path) -> AbstractContextManager[bool]:
