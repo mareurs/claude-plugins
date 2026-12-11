@@ -18,12 +18,19 @@ Nothing is made, moved or filed before approval. Specs, plans, ADRs and memories
 
 ## 1. Survey
 
-The survey writes nothing to the project tree. The binary may create its own `.codescout/` skeleton. Run these, read the output, and ask the operator nothing yet.
+Run `codescout box check --json` first, alone, in its own call.
+
+```bash
+codescout box check --json
+```
+
+When `codescout box check --json` answers `done:false` with a `not_done` that names the root ledger, the repository has no root ledger. Stop the survey and go to the bootstrap of section 4. After it, start the survey again. With no root ledger, `codescout box --json` and `codescout box` write into the tree and commit nothing. They add `.codescout/`. When `.gitignore` holds the committed line `/.codescout/derived.db*`, they also add `docs/`, and add `.hidden/` to `.gitignore` when it lacks that line. `codescout box check --json` and `codescout box new` with no argument write nothing.
+
+When it answers no such `not_done`, run these, read the output, and ask the operator nothing yet.
 
 ```bash
 python3 <skill dir>/layout_inventory.py <repo> --json
 codescout box --json
-codescout box check --json
 codescout box new
 ```
 
@@ -50,13 +57,7 @@ Each finding becomes at most one plan row (a same-summary note: one per collecti
 | no-box source | a script row with shape `document` (a snapshot or a policy) and `archive` null | `no-box`: move it out as a report or a convention with the `doc` tool's `move` action (arguments `id` and `new_rel_path`, a path relative to the repo root) into the folder the operator names at the gate (a conventions or reports folder of the project); never make a box of it |
 | ledger in memory | a memory topic that holds dated, status-bearing items | tell the operator; no row, no move |
 
-A known note makes no plan row (`references/execute.md`, "Known rejections"). A layout note's finding is `layout-note`, its `source` the collection address. `<a> repeats its box name; move it: codescout box mv <from> <box>/<name>`: pick the box from `codescout`, `quality`, `knowledge`, `runtime`, `knowledge-log`. `<a> is a skill's collection; move it: codescout box mv <from> <to>`: the target `mv:<to>` is given. `<list> carry the same summary; edit the readme of each`: no target, one `summary:<new first sentence>` row per collection of the list, the operator writes the sentence at the gate.
-
-The `bug-file` rows of one folder whose `archive` is null make ONE plan row: `source` the folder (`docs/issues/`), shape `bug-file`, the reason with the count of files.
-
-Precedence: a script row with `archive` set (`idle-no-reader` or `terminal-status`) gets target `archive`, also when its shape is `document`, unless the operator gives it another target at the gate; its reason is the `archive` value. The archive move itself belongs to the tracker hygiene sweep. `no-box` is the plan's own verdict for a source that fits no box; the script never prints it.
-
-A `new:` row for a box candidate adds the line `**Grown from:** [[runtime-runtime]]` to the new readme. The topic's open entries move with `codescout box <from> promote <entry> --to <box>/<collection>`, one call per entry.
+`references/findings.md` holds the detail of four findings. Read it when a script row has `archive` set, or when the `bug-file` rows of one folder fire. Read it also when `layout_notes` has a line, and before a `new:` row for a box candidate. A known note makes no plan row (`references/execute.md`, "Known rejections").
 
 ## 3. The plan
 
@@ -91,7 +92,7 @@ Show the whole plan on one screen. The operator answers per row: approve, approv
 - A known layout note is one line: `known: <note> rejected <date> [[key]]`. On `reopen` the note is a normal row; its rejected row is closed `dropped`.
 - A rejected box candidate is filed as a decision with the field `not_a_box` (section 5), so that `codescout box check` stops listing it.
 
-When the repository has no `runtime` collection, say so on the first line of the screen and ask for the bootstrap (read `references/execute.md` before the first step). Each of its three steps is its own approval. When the operator declines, nothing is filed and the run stops.
+When `codescout box check --json` answers `done:false` with a `not_done` that names the root ledger, show only that line and ask for the bootstrap. Read `references/execute.md` before the first step of the bootstrap. Each of its three steps is its own approval. When the operator declines, nothing is filed and the run stops. After the bootstrap, start the survey again.
 
 ## 5. File the plan
 
