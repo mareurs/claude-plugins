@@ -165,30 +165,38 @@ def _summons_entries(text: str) -> set[str]:
     return {line for line in text.splitlines() if line.strip()}
 
 
+def _unlink_migrated_file(
+    source: Path, path: Path, stamp: tuple[int, ...], destination: Path | None
+) -> bool:
+    if _source_file_stamp(source, path) != stamp:
+        return False
+    if destination is not None and destination.resolve() == path.resolve():
+        return False
+    path.unlink(missing_ok=True)
+    return True
+
+
 def _cleanup_migrated_history(
     source: Path, path: Path, stamp: tuple[int, ...], destination: Path
 ) -> bool:
-    log = destination.resolve()
-    with summons_lock(log):
-        if _source_file_stamp(source, path) != stamp:
-            return False
-        try:
+    try:
+        imported = _summons_entries(_read_summons_log(path))
+        if not imported:
+            return _unlink_migrated_file(source, path, stamp, destination)
+        log = destination.resolve()
+        with summons_lock(log):
             before = _stat_if_present(log)
             if before is None or not stat.S_ISREG(before.st_mode):
                 return False
-            imported = _summons_entries(_read_summons_log(path))
             retained = _summons_entries(_read_summons_log(log, encoding="utf-8"))
             if not imported <= retained:
                 return False
             latest = _stat_if_present(destination)
             if latest is None or _file_stamp(latest) != _file_stamp(before):
                 return False
-        except (FileNotFoundError, IsADirectoryError, NotADirectoryError):
-            return False
-        if _source_file_stamp(source, path) != stamp:
-            return False
-        path.unlink(missing_ok=True)
-        return True
+            return _unlink_migrated_file(source, path, stamp, destination)
+    except (FileNotFoundError, IsADirectoryError, NotADirectoryError):
+        return False
 
 
 def cleanup_migrated_source(
@@ -219,10 +227,8 @@ def cleanup_migrated_source(
                     continue
             except (FileNotFoundError, IsADirectoryError, NotADirectoryError):
                 continue
-            if _source_file_stamp(source, path) != stamp:
-                continue
-        path.unlink(missing_ok=True)
-        cleaned = True
+        if _unlink_migrated_file(source, path, stamp, destination):
+            cleaned = True
 
     for tree in CONFIG_TREES:
         root = source / tree
@@ -329,8 +335,7 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
             summons_lines.update(imported)
             if stamp is not None:
                 processed_files[src][slog] = stamp
-                if imported:
-                    retained_files[slog] = history_path
+                retained_files[slog] = history_path
 
     relative_files = {
         file.relative_to(src) for src, members in members_by_source.items() for file in members

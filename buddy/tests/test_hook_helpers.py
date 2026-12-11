@@ -847,6 +847,41 @@ def test_auto_migrate_keeps_a_legacy_directory_used_as_destination(
     assert auto_migrate_if_needed(home=tmp_path, dest=dest) is None
 
 
+@pytest.mark.parametrize("linked", [True, False], ids=["symbolic-link", "hard-link"])
+@pytest.mark.parametrize(
+    ("filename", "content"),
+    [
+        pytest.param("identity.json", '{"label": "legacy"}\n', id="configuration"),
+        pytest.param("summons.log", "200\tplanning-crane\tsummoned\n", id="history"),
+        pytest.param("summons.log", "", id="empty-history"),
+    ],
+)
+def test_auto_migrate_does_not_remove_a_legacy_destination_link_target(
+    tmp_path, migration_profile, linked, filename, content
+):
+    import os
+
+    from scripts.hook_helpers import auto_migrate_if_needed
+
+    src = tmp_path / ".claude-sdd" / "buddy"
+    src.mkdir(parents=True)
+    source = src / filename
+    source.write_text(content, encoding="utf-8")
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    target = dest / filename
+    if linked:
+        target.symlink_to(source)
+    else:
+        os.link(source, target)
+
+    auto_migrate_if_needed(home=tmp_path, dest=dest)
+
+    assert source.exists() == linked
+    assert target.is_symlink() == linked
+    assert target.read_text(encoding="utf-8") == content
+
+
 def test_auto_migrate_refuses_a_destination_inside_legacy_data(tmp_path, migration_profile):
     from scripts.hook_helpers import auto_migrate_if_needed
 
