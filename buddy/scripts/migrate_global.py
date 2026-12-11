@@ -307,6 +307,7 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
     home = Path(home)
     dest = Path(dest)
     sources = legacy_buddy_dirs(home, dest)
+    legacy_roots = [source.resolve() for source in sources]
     stats = {
         "copied": 0,
         "replaced": 0,
@@ -358,7 +359,12 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
             retained_at = destf
             if current_info is None:
                 _copy(
-                    srcf, destf, source_info=srcf.stat(), expected_target=None, preview=preview
+                    srcf,
+                    destf,
+                    target=_copy_destination(destf, legacy_roots),
+                    source_info=srcf.stat(),
+                    expected_target=None,
+                    preview=preview,
                 )
                 dest_origin[rel] = profile
                 stats["copied"] += 1
@@ -368,6 +374,7 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
                 # Divergent: newest mtime wins; archive the loser under its origin.
                 source_info = srcf.stat()
                 source_wins = source_info.st_mtime_ns > current_info.st_mtime_ns
+                target = _copy_destination(destf, legacy_roots) if source_wins else None
                 loser = current if source_wins else srcf
                 loser_info = current_info if source_wins else source_info
                 backup_profile = dest_origin.get(rel, profile) if source_wins else profile
@@ -381,10 +388,11 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
                 )
                 if backup_created:
                     stats["backups"] += 1
-                if source_wins:
+                if target is not None:
                     _copy(
                         srcf,
                         destf,
+                        target=target,
                         source_info=source_info,
                         expected_target=current_info,
                         preview=preview,
@@ -560,10 +568,18 @@ def _archive_conflict(
     raise FileExistsError(message)
 
 
+def _copy_destination(path: Path, legacy_roots: list[Path]) -> Path:
+    target = path.resolve(strict=path.is_symlink())
+    if any(target.is_relative_to(root) for root in legacy_roots):
+        raise ValueError(f"{path}: migration destination resolves inside legacy data: {target}")
+    return target
+
+
 def _copy(
     src: Path,
     dst: Path,
     *,
+    target: Path,
     source_info: os.stat_result,
     expected_target: os.stat_result | None,
     preview: dict[Path, Path] | None,
@@ -574,8 +590,8 @@ def _copy(
 
     before = _file_stamp(source_info)
     _check_copy_source(src, before)
-    # Resolve links before staging so cleanup still reaches the original directory.
-    target = dst.resolve(strict=dst.is_symlink())
+    if dst.resolve() != target:
+        raise OSError(f"{dst}: destination changed before migration replacement")
     target.parent.mkdir(parents=True, exist_ok=True)
     fd, filename = tempfile.mkstemp(prefix=".migration-copy-", dir=target.parent)
     temporary = Path(filename)

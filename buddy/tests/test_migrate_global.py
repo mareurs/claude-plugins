@@ -675,6 +675,49 @@ def test_replacing_a_linked_destination_keeps_the_link_and_incoming_metadata(tmp
     assert target.stat().st_mode == source.stat().st_mode
 
 
+@pytest.mark.parametrize("apply", [False, True])
+@pytest.mark.parametrize("linked", ["file", "directory"])
+def test_migration_refuses_configuration_writes_into_another_legacy_profile(
+    tmp_path, apply, linked
+):
+    import os
+
+    incoming_profile = _profile(tmp_path, ".claude")
+    linked_profile = _profile(tmp_path, ".claude-sdd")
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    if linked == "file":
+        relative = Path("identity.json")
+        other = linked_profile / relative
+        other.write_text("later profile\n", encoding="utf-8")
+        os.utime(other, (1000, 1000))
+        link = dest / relative
+        link.symlink_to(other)
+    else:
+        relative = Path("skills/note.md")
+        other = linked_profile / relative
+        other.parent.mkdir()
+        (other.parent / "existing.md").write_text("later skill\n", encoding="utf-8")
+        link = dest / relative.parent
+        link.symlink_to(other.parent, target_is_directory=True)
+    incoming = incoming_profile / relative
+    incoming.parent.mkdir(exist_ok=True)
+    incoming.write_text("incoming\n", encoding="utf-8")
+    os.utime(incoming, (3000, 3000))
+
+    with pytest.raises(ValueError, match="destination resolves inside legacy data"):
+        migrate.run(home=tmp_path, dest=dest, apply=apply)
+
+    assert incoming.read_text(encoding="utf-8") == "incoming\n"
+    if linked == "file":
+        assert other.read_text(encoding="utf-8") == "later profile\n"
+    else:
+        assert not other.exists()
+        assert (other.parent / "existing.md").read_text(encoding="utf-8") == "later skill\n"
+    assert link.is_symlink()
+    assert not (dest / ".migration-backup").exists()
+
+
 @pytest.mark.parametrize("linked", ["file", "directory"])
 def test_migration_rejects_retargeted_destination_links_before_publication(
     tmp_path, monkeypatch, linked
