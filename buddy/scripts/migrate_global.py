@@ -108,8 +108,13 @@ def _iter_files(root: Path):
             yield p
 
 
+def _file_state(info: os.stat_result) -> tuple[int, ...]:
+    # Path stat and descriptor fstat can report different ctimes on Windows.
+    return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
+
+
 def _file_stamp(info: os.stat_result) -> tuple[int, ...]:
-    return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+    return (*_file_state(info), info.st_ctime_ns)
 
 
 def _stat_if_present(path: Path) -> os.stat_result | None:
@@ -284,9 +289,13 @@ def _same_file_contents(left: Path, right: Path) -> bool:
                 break
 
         # A reader can finish reading the old inode after its path was replaced.
-        for path, before in ((left, first_info), (right, second_info)):
+        for path, file, before in ((left, first, first_info), (right, second, second_info)):
             current = _stat_if_present(path)
-            if current is None or _file_stamp(current) != _file_stamp(before):
+            if (
+                current is None
+                or _file_state(current) != _file_state(before)
+                or _file_stamp(os.fstat(file.fileno())) != _file_stamp(before)
+            ):
                 raise OSError(f"{path} changed during migration comparison")
         return True
 
@@ -399,7 +408,7 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
                     rel,
                     preview,
                     legacy_roots=legacy_roots,
-                    expected_stamp=_file_stamp(loser_info),
+                    source_info=loser_info,
                 )
                 if backup_created:
                     stats["backups"] += 1
@@ -480,13 +489,22 @@ def _archive_digest(path: Path) -> str:
         return hashlib.file_digest(file, "sha256").hexdigest()
 
 
+def _copy_verified_bytes(source: Path, staged: IO[bytes], source_info: os.stat_result) -> None:
+    with _open_regular_file(source, "rb") as (original, opened):
+        if _file_state(opened) != _file_state(source_info):
+            raise OSError(f"{source} changed during migration copy")
+        shutil.copyfileobj(original, staged)
+        if _file_stamp(os.fstat(original.fileno())) != _file_stamp(opened):
+            raise OSError(f"{source} changed during migration copy")
+
+
 def _create_archive(
     source: Path,
     target: Path,
     preview: dict[Path, Path] | None,
     *,
     legacy_roots: list[Path],
-    expected_stamp: tuple[int, ...],
+    source_info: os.stat_result,
     expected_digest: str | None = None,
 ) -> bool:
     """Publish a complete archive under the migration lock if its slot is free."""
@@ -504,11 +522,11 @@ def _create_archive(
     archive.parent.mkdir(parents=True, exist_ok=True)
     fd, filename = tempfile.mkstemp(prefix=".migration-archive-", dir=archive.parent)
     temporary = Path(filename)
+    expected_stamp = _file_stamp(source_info)
     try:
         with os.fdopen(fd, "wb") as archived:
             _check_copy_source(source, expected_stamp)
-            with _open_regular_file(source, "rb") as (original, _):
-                shutil.copyfileobj(original, archived)
+            _copy_verified_bytes(source, archived, source_info)
         shutil.copystat(source, temporary)
         _check_copy_source(source, expected_stamp)
         if expected_digest is not None and _archive_digest(temporary) != expected_digest:
@@ -542,10 +560,11 @@ def _archive_conflict(
     preview: dict[Path, Path] | None,
     *,
     legacy_roots: list[Path],
-    expected_stamp: tuple[int, ...],
+    source_info: os.stat_result,
 ) -> tuple[Path, bool]:
+    expected_stamp = _file_stamp(source_info)
     first = root / profile / relative
-    if _create_archive(source, first, preview, legacy_roots=legacy_roots, expected_stamp=expected_stamp):
+    if _create_archive(source, first, preview, legacy_roots=legacy_roots, source_info=source_info):
         return first, True
 
     digest = _archive_digest(source)
@@ -558,7 +577,7 @@ def _archive_conflict(
     version = root / ".versions" / profile / digest / relative
     if _create_archive(
         source, version, preview, legacy_roots=legacy_roots,
-        expected_stamp=expected_stamp, expected_digest=digest
+        source_info=source_info, expected_digest=digest
     ):
         return version, True
     version_data = version if preview is None else preview.get(version, version)
@@ -594,7 +613,7 @@ def _archive_conflict(
         raise
     if _create_archive(
         source, version, preview, legacy_roots=legacy_roots,
-        expected_stamp=expected_stamp, expected_digest=digest
+        source_info=source_info, expected_digest=digest
     ):
         return version, True
     raise FileExistsError(message)
@@ -636,10 +655,8 @@ def _copy(
     fd, filename = tempfile.mkstemp(prefix=".migration-copy-", dir=target.parent)
     temporary = Path(filename)
     try:
-        with os.fdopen(fd, "wb") as staged, _open_regular_file(src, "rb") as (original, opened):
-            if _file_stamp(opened) != before:
-                raise OSError(f"{src} changed during migration copy")
-            shutil.copyfileobj(original, staged)
+        with os.fdopen(fd, "wb") as staged:
+            _copy_verified_bytes(src, staged, source_info)
         shutil.copystat(src, temporary)
         _check_copy_source(src, before)
         if dst.resolve() != target or not _destination_matches(dst, expected_target):

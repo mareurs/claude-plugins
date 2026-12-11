@@ -520,8 +520,88 @@ sys.exit(migrate_global.main(sys.argv[2:]))
         assert not target.exists()
 
 
+def _simulate_windows_path_change_time(patch, changed: Path) -> None:
+    from types import SimpleNamespace
+
+    path_stat = Path.stat
+    creation_time = path_stat(changed).st_ctime_ns - 1
+
+    def stat_with_creation_time(path, *args, **kwargs):
+        info = path_stat(path, *args, **kwargs)
+        if path != changed:
+            return info
+        return SimpleNamespace(
+            st_mode=info.st_mode,
+            st_dev=info.st_dev,
+            st_ino=info.st_ino,
+            st_size=info.st_size,
+            st_atime_ns=info.st_atime_ns,
+            st_mtime_ns=info.st_mtime_ns,
+            st_ctime_ns=creation_time,
+        )
+
+    patch.setattr(Path, "stat", stat_with_creation_time)
+
+
+@pytest.mark.parametrize("stage", ["copy", "duplicate", "archive"])
+def test_migration_accepts_unchanged_files_with_split_change_times(tmp_path, monkeypatch, stage):
+    import os
+
+    incoming = _profile(tmp_path, ".claude-sdd") / "identity.json"
+    content = b'{"label": "legacy"}\n'
+    incoming.write_bytes(content)
+    os.utime(incoming, (1000, 1000))
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    target = dest / "identity.json"
+    if stage != "copy":
+        target.write_bytes(content if stage == "duplicate" else b'{"label": "current"}\n')
+        os.utime(target, (3000, 3000))
+
+    with monkeypatch.context() as patch:
+        _simulate_windows_path_change_time(patch, incoming)
+        stats = migrate.run(home=tmp_path, dest=dest, apply=True)
+
+    counter = {"copy": "copied", "duplicate": "skipped", "archive": "backups"}[stage]
+    assert stats[counter] == 1
+    assert target.read_bytes() == (b'{"label": "current"}\n' if stage == "archive" else content)
+    if stage == "archive":
+        assert (dest / ".migration-backup/.claude-sdd/identity.json").read_bytes() == content
+
+
+def test_duplicate_comparison_detects_edit_with_split_change_times(tmp_path, monkeypatch):
+    import os
+
+    incoming = _profile(tmp_path, ".claude-sdd") / "identity.json"
+    original = b'{"label": "old"}\n'
+    edited = b'{"label": "new"}\n'
+    incoming.write_bytes(original)
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    target = dest / "identity.json"
+    target.write_bytes(original)
+    stat_if_present = migrate._stat_if_present
+
+    def change_after_read(path):
+        if path == incoming:
+            before = path.stat()
+            path.write_bytes(edited)
+            os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
+        return stat_if_present(path)
+
+    with monkeypatch.context() as patch:
+        _simulate_windows_path_change_time(patch, incoming)
+        patch.setattr(migrate, "_stat_if_present", change_after_read)
+        with pytest.raises(OSError, match="changed during migration comparison"):
+            migrate.run(home=tmp_path, dest=dest, apply=True)
+
+    assert incoming.read_bytes() == edited
+    assert target.read_bytes() == original
+
+
 @pytest.mark.parametrize("stage", ["destination", "archive"])
-def test_migration_refuses_data_changed_while_copying(tmp_path, monkeypatch, stage):
+@pytest.mark.parametrize("split_timestamps", [False, True], ids=["native", "split-timestamps"])
+def test_migration_refuses_data_changed_while_copying(tmp_path, monkeypatch, stage, split_timestamps):
     import os
 
     incoming = _profile(tmp_path, ".claude-sdd") / "identity.json"
@@ -549,6 +629,8 @@ def test_migration_refuses_data_changed_while_copying(tmp_path, monkeypatch, sta
             change_file()
 
     with monkeypatch.context() as patch:
+        if split_timestamps:
+            _simulate_windows_path_change_time(patch, changed)
         patch.setattr(migrate.shutil, "copyfileobj", edit_after_copy)
         with pytest.raises(OSError, match="changed during migration copy"):
             migrate.run(home=tmp_path, dest=dest, apply=True)
