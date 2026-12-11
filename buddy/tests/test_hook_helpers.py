@@ -741,6 +741,40 @@ def test_auto_migrate_happy_path(tmp_path, migration_profile):
     assert auto_migrate_if_needed(home=tmp_path, dest=dest) is None
 
 
+def test_auto_migrate_reports_replacement_when_backup_is_reused(tmp_path, migration_profile):
+    import os
+
+    from scripts.hook_helpers import auto_migrate_if_needed
+
+    src = tmp_path / ".claude-sdd" / "buddy"
+    src.mkdir(parents=True)
+    incoming = tmp_path / "linked-identity.json"
+    incoming.write_text('{"label": "newer"}\n', encoding="utf-8")
+    os.utime(incoming, (2000, 2000))
+    source = src / "identity.json"
+    source.symlink_to(incoming)
+
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    target = dest / "identity.json"
+    older = '{"label": "older"}\n'
+    target.write_text(older, encoding="utf-8")
+    os.utime(target, (1000, 1000))
+    backup = dest / ".migration-backup" / ".claude-sdd" / "identity.json"
+    backup.parent.mkdir(parents=True)
+    backup.write_text(older, encoding="utf-8")
+
+    message = auto_migrate_if_needed(home=tmp_path, dest=dest)
+
+    assert target.read_text(encoding="utf-8") == incoming.read_text(encoding="utf-8")
+    assert backup.read_text(encoding="utf-8") == older
+    assert source.is_symlink()
+    assert message is not None
+    assert "migrated 1 file(s)" in message
+    assert "cleaned migrated entries in 0 profile(s)" in message
+    assert auto_migrate_if_needed(home=tmp_path, dest=dest) is None
+
+
 def test_auto_migrate_respects_kill_switch(tmp_path, monkeypatch, migration_profile):
     from scripts.hook_helpers import auto_migrate_if_needed
     monkeypatch.setenv("BUDDY_NO_AUTO_MIGRATE", "1")

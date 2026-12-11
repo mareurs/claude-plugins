@@ -301,7 +301,14 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
     home = Path(home)
     dest = Path(dest)
     sources = legacy_buddy_dirs(home, dest)
-    stats = {"copied": 0, "skipped": 0, "conflicts": 0, "backups": 0, "sources": [str(s) for s in sources]}
+    stats = {
+        "copied": 0,
+        "replaced": 0,
+        "skipped": 0,
+        "conflicts": 0,
+        "backups": 0,
+        "sources": [str(s) for s in sources],
+    }
     processed_files: dict[Path, dict[Path, tuple[int, ...]]] = {src: {} for src in sources}
     retained_files: dict[Path, Path] = {}
     pending_by_destination: dict[Path, list[Path]] = {}
@@ -376,6 +383,7 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
                         expected_target=current_info,
                         preview=preview,
                     )
+                    stats["replaced"] += 1
                     dest_origin[rel] = profile
                     for earlier_source in pending_by_destination.pop(destf, []):
                         retained_files[earlier_source] = archived_at
@@ -613,5 +621,5 @@ def main(argv: list[str] | None = None) -> int:
     print(f"[{mode}] dest={dest}")
     print(f"  sources: {', '.join(stats['sources']) or '(none)'}")
     print(f"  copied={stats['copied']} skipped={stats['skipped']} "
-          f"conflicts={stats['conflicts']} backups={stats['backups']}")
+          f"conflicts={stats['conflicts']} backups={stats['backups']} replaced={stats['replaced']}")
     return 0

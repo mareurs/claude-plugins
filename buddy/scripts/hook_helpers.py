@@ -126,9 +126,10 @@ def auto_migrate_if_needed(home: Path | None = None, dest: Path | None = None) -
                 )
                 for src in sources if src in processed_files
             )
-            if not (cleaned_sources or stats["copied"] or stats["backups"]):
+            migrated = stats["copied"] + stats["replaced"]
+            if not (cleaned_sources or migrated or stats["backups"]):
                 return None
-        return (f"→ buddy: migrated {stats['copied']} file(s) into {dest}; "
+        return (f"→ buddy: migrated {migrated} file(s) into {dest}; "
                 f"cleaned migrated entries in {cleaned_sources} profile(s)")
     except Exception as e:  # noqa: BLE001 - hook must never raise
         return (f"→ buddy: auto-migration failed ({e}); remaining legacy entries "

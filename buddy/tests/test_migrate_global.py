@@ -1041,7 +1041,7 @@ def test_dry_run_writes_nothing(tmp_path):
     assert not dest.exists()
 
 
-def test_preview_matches_apply_across_legacy_profiles(tmp_path):
+def test_preview_matches_apply_across_legacy_profiles(tmp_path, capsys):
     import os
 
     relative = Path("skills/x/SKILL.md")
@@ -1056,14 +1056,15 @@ def test_preview_matches_apply_across_legacy_profiles(tmp_path):
         skill.write_text(content)
         os.utime(skill, (mtime, mtime))
 
-    preview = migrate.run(home=tmp_path, dest=dest, apply=False)
+    command = ["--home", str(tmp_path), "--dest", str(dest)]
+    assert migrate.main(command) == 0
+    preview = capsys.readouterr().out
     assert not dest.exists()
-    applied = migrate.run(home=tmp_path, dest=dest, apply=True)
 
-    for stats in (applied, preview):
-        assert {k: stats[k] for k in ("copied", "skipped", "conflicts", "backups")} == {
-            "copied": 1, "skipped": 1, "conflicts": 1, "backups": 1,
-        }
+    assert migrate.main([*command, "--apply"]) == 0
+    applied = capsys.readouterr().out
+    for report in (preview, applied):
+        assert "copied=1 skipped=1 conflicts=1 backups=1 replaced=1" in report
     assert (dest / relative).read_text() == "newer version\n"
 
 
