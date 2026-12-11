@@ -367,7 +367,7 @@ if (autoIndex && !inWorktree && existsSync(indexState) && d.CS_BINARY) {
   }
 } else if (autoIndex && !inWorktree && !existsSync(indexState)) {
   // A project that was never indexed: search_by_description returns nothing, and nothing else says why.
-  msg += `INDEX: none — search_by_description returns nothing here. Run \`codescout index\` (about 2 min), or set auto_index false in the routing config to silence this.
+  msg += `INDEX: none. Run \`codescout index\` (about 2 min).
 
 `;
 }
