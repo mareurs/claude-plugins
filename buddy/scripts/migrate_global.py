@@ -527,11 +527,15 @@ def _archive_conflict(
         return version, True
 
     _check_copy_source(source, expected_stamp)
-    saved = Path(tempfile.mkdtemp(prefix=".migration-incomplete-", dir=version.parent))
+    physical_version = version.parent.resolve(strict=True) / version.name
+    saved = Path(tempfile.mkdtemp(prefix=".migration-incomplete-", dir=physical_version.parent))
     try:
-        if _file_stamp(version.lstat()) != _file_stamp(version_info):
+        if (
+            version.parent.resolve() != physical_version.parent
+            or _file_stamp(physical_version.lstat()) != _file_stamp(version_info)
+        ):
             raise OSError(f"{version}: migration backup changed during recovery")
-        version.replace(saved / version.name)
+        physical_version.replace(saved / version.name)
     except OSError:
         saved.rmdir()
         raise

@@ -795,6 +795,73 @@ def test_migration_rejects_retargeted_backup_directory_before_publication(
         assert (replacement / first).read_bytes() == b"earlier backup\n"
 
 
+@pytest.mark.parametrize("linked_prefix", [False, True])
+def test_migration_rejects_retargeted_backup_directory_during_recovery(
+    tmp_path, monkeypatch, linked_prefix
+):
+    import hashlib
+    import os
+
+    incoming = _profile(tmp_path, ".claude-sdd") / "identity.json"
+    legacy_text = b"legacy configuration\n"
+    partial = b"legacy"
+    incoming.write_bytes(legacy_text)
+    os.utime(incoming, (1000, 1000))
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    target = dest / "identity.json"
+    target.write_bytes(b"current\n")
+    os.utime(target, (3000, 3000))
+
+    previous = tmp_path / "previous-backups"
+    replacement = tmp_path / "replacement-backups"
+    first = Path(".claude-sdd") / "identity.json"
+    digest = hashlib.sha256(legacy_text).hexdigest()
+    archive = Path(".versions") / ".claude-sdd" / digest / "identity.json"
+    for directory in (previous, replacement):
+        (directory / first).parent.mkdir(parents=True)
+        (directory / first).write_bytes(b"earlier backup\n")
+        (directory / archive).parent.mkdir(parents=True)
+    (previous / archive).write_bytes(partial)
+    if linked_prefix:
+        os.link(previous / archive, replacement / archive)
+
+    link = dest / ".migration-backup"
+    link.symlink_to(previous, target_is_directory=True)
+    mkdtemp = migrate.tempfile.mkdtemp
+
+    def redirect_while_reserving(**kwargs):
+        location = mkdtemp(**kwargs)
+        if kwargs.get("prefix") == ".migration-incomplete-":
+            link.unlink()
+            link.symlink_to(replacement, target_is_directory=True)
+        return location
+
+    with monkeypatch.context() as patch:
+        patch.setattr(migrate.tempfile, "mkdtemp", redirect_while_reserving)
+        with pytest.raises(OSError) as error:
+            migrate.run(home=tmp_path, dest=dest, apply=True)
+
+    assert not list(previous.rglob(".migration-incomplete-*"))
+    assert not list(replacement.rglob(".migration-incomplete-*"))
+    assert "migration backup changed during recovery" in str(error.value)
+    assert (previous / archive).read_bytes() == partial
+    if linked_prefix:
+        assert (replacement / archive).read_bytes() == partial
+    else:
+        assert not (replacement / archive).exists()
+    assert incoming.read_bytes() == legacy_text
+    assert target.read_bytes() == b"current\n"
+
+    migrate.run(home=tmp_path, dest=dest, apply=True)
+
+    assert link.readlink() == replacement
+    assert (previous / archive).read_bytes() == partial
+    assert (replacement / archive).read_bytes() == legacy_text
+    saved = list((replacement / archive).parent.glob(".migration-incomplete-*/identity.json"))
+    assert [path.read_bytes() for path in saved] == ([partial] if linked_prefix else [])
+
+
 def test_summons_log_union_sorted_deduped(tmp_path):
     home = tmp_path
     dest = tmp_path / ".buddy"
