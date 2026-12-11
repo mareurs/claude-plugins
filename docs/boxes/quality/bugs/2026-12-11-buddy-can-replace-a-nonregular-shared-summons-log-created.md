@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: Buddy can replace a nonregular shared summons log created after layout validation
+closed: 2026-12-11
 created: 2026-12-11
 entry_kind: bug
 log:
 - '2026-12-11 open created codescout:anonymous'
+- '2026-12-11 open -> fixed codescout:anonymous'
 severity: medium
 status_since: 2026-12-11
 ---
@@ -18,4 +20,17 @@ status_since: 2026-12-11
 
 **Root cause:** The summons merge treats a nonregular destination like missing history while saving its metadata as the expected publication state. The write guard subsequently accepts the same FIFO.
 
-**Resume:** Add a regression for a FIFO appearing between preflight and the history stat. Reject any present nonregular destination before previewing or merging.
+**Fix:** Inspect the configured history path before previewing or merging. A present nonregular object reports a migration path conflict. Only an absent path supplies empty existing history.
+
+**Tests added:** `buddy/tests/test_migrate_global.py:1168` verifies that a FIFO created after preflight is rejected for both configuration and history in preview and apply, preserving the original source and the FIFO. The two history cases failed before the fix. Ten focused cases, 726 Buddy tests and 216 OpenCode checks passed afterward.
+
+**Resume:** Fixed in the checkout.
+
+## Fix provenance
+
+- **SHA:** 82ebf86c128fdf51bcf0ac653afd3fa1263c58be (main)
+- **patch-id:** e4590a719d479eb54a49e33176520290a25f3d60
+
+## Closed
+
+Commit `82ebf86c` rejects any present nonregular shared summons destination before reading or publishing. Preview and apply both report the conflict and preserve the FIFO and the source.
