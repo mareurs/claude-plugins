@@ -918,6 +918,59 @@ def test_auto_migrate_keeps_source_when_match_is_replaced_during_comparison(
     assert "changed during migration comparison" in message
 
 
+@pytest.mark.parametrize("change", ["replace", "remove"])
+def test_auto_migrate_retries_if_retained_destination_changes_during_backup(
+    tmp_path, monkeypatch, migration_profile, change
+):
+    import os
+
+    from scripts import hook_helpers
+
+    src = _legacy_profile(tmp_path, ".claude-sdd")
+    identity = src / "identity.json"
+    legacy_text = '{"label": "legacy"}\n'
+    identity.write_text(legacy_text)
+    os.utime(identity, (2000, 2000))
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    target = dest / "identity.json"
+    target.write_text('{"label": "newer destination"}\n')
+    os.utime(target, (3000, 3000))
+    edit = dest / "edited.json"
+    if change == "replace":
+        edit.write_text('{"label": "older edit"}\n')
+        os.utime(edit, (1000, 1000))
+
+    archive = hook_helpers.migrate_global._archive_conflict
+
+    def change_destination_after_backup(*args, **kwargs):
+        result = archive(*args, **kwargs)
+        if change == "replace":
+            edit.replace(target)
+        else:
+            target.unlink()
+        return result
+
+    with monkeypatch.context() as patch:
+        patch.setattr(hook_helpers.migrate_global, "_archive_conflict", change_destination_after_backup)
+        message = hook_helpers.auto_migrate_if_needed(home=tmp_path, dest=dest)
+
+    assert identity.exists(), message
+    assert identity.read_text() == legacy_text
+    assert "auto-migration failed" in message
+    backup = dest / ".migration-backup" / ".claude-sdd" / "identity.json"
+    assert backup.read_text() == legacy_text
+    if change == "replace":
+        assert target.read_text() == '{"label": "older edit"}\n'
+    else:
+        assert not target.exists()
+
+    hook_helpers.auto_migrate_if_needed(home=tmp_path, dest=dest)
+
+    assert target.read_text() == legacy_text
+    assert not identity.exists()
+
+
 def test_auto_migrate_preserves_unknown_files(tmp_path, migration_profile):
     from scripts.hook_helpers import auto_migrate_if_needed
     src = _legacy_profile(tmp_path, ".claude-sdd")

@@ -290,6 +290,10 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
                         preview=preview,
                     )
                     dest_origin[rel] = profile
+                elif apply:
+                    retained_info = _stat_if_present(current)
+                    if retained_info is None or _file_stamp(retained_info) != _file_stamp(current_info):
+                        raise OSError(f"{current}: destination changed during migration backup")
                 stats["conflicts"] += 1
 
     # Merge the legacy history into the history already at the destination.
