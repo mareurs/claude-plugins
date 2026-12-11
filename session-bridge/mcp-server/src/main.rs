@@ -98,6 +98,18 @@ struct OperatorArgs {
     key: String,
     session_id: String,
     text: String,
+    #[serde(default)]
+    model: Option<String>,
+}
+
+/// The `ask` request for an operator call: the model is the caller's, or the tool's default.
+fn operator_ask_args(args: OperatorArgs) -> session_bridge_mcp::tools::AskArgs {
+    session_bridge_mcp::tools::AskArgs {
+        target: args.key,
+        question: args.text,
+        model: args.model,
+        timeout_s: Some(90),
+    }
 }
 
 async fn operator_output(action: OperatorAction) -> anyhow::Result<String> {
@@ -134,12 +146,7 @@ async fn operator_output(action: OperatorAction) -> anyhow::Result<String> {
     match action {
         OperatorAction::Ask => {
             let state = state_dir(&|k| std::env::var(k).ok())?;
-            let request = tools::AskArgs {
-                target: args.key,
-                question: args.text,
-                model: None,
-                timeout_s: Some(90),
-            };
+            let request = operator_ask_args(args);
             tools::ask_target(target, "overseer-operator:0", &request, &roots, &state).await
         }
         OperatorAction::Send => {
@@ -685,5 +692,32 @@ mod mcp_input_tests {
             actual["params"]["_meta"]["io.modelcontextprotocol/protocolVersion"],
             "2026-07-28"
         );
+    }
+}
+
+#[cfg(test)]
+mod operator_tests {
+    use super::{operator_ask_args, OperatorArgs};
+
+    #[test]
+    fn operator_ask_args_pass_the_model() {
+        let args: OperatorArgs = serde_json::from_str(
+            r#"{"key":"k","sessionId":"s","text":"q","model":"claude-opus-5-5"}"#,
+        )
+        .unwrap();
+        let ask = operator_ask_args(args);
+        assert_eq!(ask.model.as_deref(), Some("claude-opus-5-5"));
+        assert_eq!(ask.timeout_s, Some(90));
+        assert_eq!(ask.target, "k");
+        assert_eq!(ask.question, "q");
+    }
+
+    #[test]
+    fn operator_ask_args_without_model_leave_it_unset() {
+        let args: OperatorArgs =
+            serde_json::from_str(r#"{"key":"k","sessionId":"s","text":"q"}"#).unwrap();
+        let ask = operator_ask_args(args);
+        assert_eq!(ask.model, None);
+        assert_eq!(ask.timeout_s, Some(90));
     }
 }
