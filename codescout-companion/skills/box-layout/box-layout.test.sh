@@ -82,11 +82,11 @@ CKB=$(awk '/^```/{if(inb){if(hit)print blk; inb=0; hit=0; blk=""} else {inb=1}; 
 if [ "$CKB" = "codescout box check --json" ]; then pass "survey: codescout box check --json sits alone in its own fenced block"; else fail "survey: check block alone" "the fenced block holding the check holds: $(printf '%s' "$CKB" | tr '\n' '|')"; fi
 hasline "survey: check --json runs first, alone, in its own call" 'Run `codescout box check --json` first, alone, in its own call.'
 hasline "survey: the survey stops on not_done and goes to the bootstrap" "$N1" 'Stop the survey' 'bootstrap of section 4'
-hasline "survey: the rest of the survey runs only when check answers no not_done" 'Otherwise run these' 'ask the operator nothing yet'
+hasline "survey: the rest of the survey runs only when check answers no such not_done" 'When it answers no such `not_done`, run these' 'ask the operator nothing yet'
 hasline "survey: the survey starts again after the bootstrap" "$N1" 'bootstrap of section 4' 'start the survey again'
 hasline "survey: box --json and box write into the tree when there is no root ledger (measured, layout-fixture.test.sh repo F)" 'With no root ledger, `codescout box --json` and `codescout box` write into the tree' 'commit nothing' 'They add `.codescout/`.'
 hasline "survey: docs/ and the .hidden/ line come only when .gitignore holds the committed line (measured)" 'When `.gitignore` holds the committed line `/.codescout/derived.db*`' 'they also add `docs/`' 'add `.hidden/` to `.gitignore` when it lacks that line'
-hasline "survey: check --json and box new write nothing (measured)" '`codescout box check --json` and `codescout box new` write nothing.'
+hasline "survey: check --json and box new with no argument write nothing (measured)" '`codescout box check --json` and `codescout box new` with no argument write nothing.'
 grep -qF 'The survey writes nothing' "$SKILL" && fail "survey: no blanket 'writes nothing' claim" "found 'The survey writes nothing'" || pass "survey: no blanket 'writes nothing' claim"
 grep -qF 'may create' "$SKILL" && fail "survey: no guess about what the binary writes" "found 'may create'" || pass "survey: no guess about what the binary writes"
 has 'A row with status `template` is never a plan row.' "a template row is never a plan row"

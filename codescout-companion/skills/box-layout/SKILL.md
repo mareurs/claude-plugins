@@ -24,9 +24,9 @@ Run `codescout box check --json` first, alone, in its own call.
 codescout box check --json
 ```
 
-When `codescout box check --json` answers `done:false` with a `not_done` that names the root ledger, the repository has no root ledger. Stop the survey and go to the bootstrap of section 4. After it, start the survey again. With no root ledger, `codescout box --json` and `codescout box` write into the tree and commit nothing. They add `.codescout/`. When `.gitignore` holds the committed line `/.codescout/derived.db*`, they also add `docs/`, and add `.hidden/` to `.gitignore` when it lacks that line. `codescout box check --json` and `codescout box new` write nothing.
+When `codescout box check --json` answers `done:false` with a `not_done` that names the root ledger, the repository has no root ledger. Stop the survey and go to the bootstrap of section 4. After it, start the survey again. With no root ledger, `codescout box --json` and `codescout box` write into the tree and commit nothing. They add `.codescout/`. When `.gitignore` holds the committed line `/.codescout/derived.db*`, they also add `docs/`, and add `.hidden/` to `.gitignore` when it lacks that line. `codescout box check --json` and `codescout box new` with no argument write nothing.
 
-Otherwise run these, read the output, and ask the operator nothing yet.
+When it answers no such `not_done`, run these, read the output, and ask the operator nothing yet.
 
 ```bash
 python3 <skill dir>/layout_inventory.py <repo> --json
@@ -57,7 +57,7 @@ Each finding becomes at most one plan row (a same-summary note: one per collecti
 | no-box source | a script row with shape `document` (a snapshot or a policy) and `archive` null | `no-box`: move it out as a report or a convention with the `doc` tool's `move` action (arguments `id` and `new_rel_path`, a path relative to the repo root) into the folder the operator names at the gate (a conventions or reports folder of the project); never make a box of it |
 | ledger in memory | a memory topic that holds dated, status-bearing items | tell the operator; no row, no move |
 
-Detail for some findings is in `references/findings.md`: read it when a script row has `archive` set, when the `bug-file` rows of one folder fire, when `layout_notes` has a line, or before a `new:` row for a box candidate. A known note makes no plan row (`references/execute.md`, "Known rejections").
+`references/findings.md` holds the detail of four findings. Read it when a script row has `archive` set, or when the `bug-file` rows of one folder fire. Read it also when `layout_notes` has a line, and before a `new:` row for a box candidate. A known note makes no plan row (`references/execute.md`, "Known rejections").
 
 ## 3. The plan
 
