@@ -305,6 +305,100 @@ def test_migration_recovers_a_truncated_legacy_version_archive(tmp_path, old_byt
     assert list(version.parent.glob(".migration-incomplete-*/identity.json")) == saved
 
 
+@pytest.mark.parametrize("stage", ["copy", "hash", "prefix"])
+def test_migration_archive_rejects_a_fifo_inserted_before_reading(tmp_path, stage):
+    import hashlib
+    import os
+    import stat
+    import subprocess
+    import sys
+
+    if not hasattr(os, "mkfifo"):
+        pytest.skip("This platform does not support POSIX named pipes")
+    legacy = _profile(tmp_path, ".claude") / "identity.json"
+    legacy_text = b"second legacy\n"
+    legacy.write_bytes(legacy_text)
+    os.utime(legacy, (1000, 1000))
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    target = dest / "identity.json"
+    target.write_bytes(b"current\n")
+    os.utime(target, (3000, 3000))
+    archives = dest / ".migration-backup"
+    first = archives / ".claude" / "identity.json"
+    digest = hashlib.sha256(legacy_text).hexdigest()
+    version = archives / ".versions" / ".claude" / digest / "identity.json"
+    if stage != "copy":
+        first.parent.mkdir(parents=True)
+        first.write_bytes(b"first legacy\n")
+    if stage == "prefix":
+        version.parent.mkdir(parents=True)
+        version.write_bytes(b"second")
+    swapped_path = {"copy": legacy, "hash": first, "prefix": version}[stage]
+    original_bytes = swapped_path.read_bytes()
+    interpose = """
+import os
+from pathlib import Path
+import sys
+from scripts import migrate_global
+
+stage, replaced = sys.argv[1:3]
+replaced = Path(replaced)
+
+def swap_for_fifo(path):
+    if path == replaced:
+        path.replace(path.with_suffix(".before-fifo"))
+        os.mkfifo(path)
+
+if stage == "copy":
+    validate = migrate_global._check_copy_source
+
+    def replace_checked_source(path, expected):
+        validate(path, expected)
+        swap_for_fifo(path)
+
+    migrate_global._check_copy_source = replace_checked_source
+elif stage == "hash":
+    digest = migrate_global._archive_digest
+
+    def replace_before_hash(path):
+        swap_for_fifo(path)
+        return digest(path)
+
+    migrate_global._archive_digest = replace_before_hash
+else:
+    is_prefix = migrate_global._is_archive_prefix
+
+    def replace_before_prefix_check(path, source):
+        swap_for_fifo(path)
+        return is_prefix(path, source)
+
+    migrate_global._is_archive_prefix = replace_before_prefix_check
+
+sys.exit(migrate_global.main(sys.argv[3:]))
+"""
+    child = subprocess.run(
+        [
+            sys.executable, "-c", interpose, stage, str(swapped_path),
+            "--home", str(tmp_path), "--dest", str(dest), "--apply",
+        ],
+        cwd=Path(migrate.__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        timeout=3,
+    )
+
+    assert child.returncode == 1, child.stderr
+    assert "migration path conflict: expected a file at" in child.stderr
+    assert str(swapped_path) in child.stderr
+    assert stat.S_ISFIFO(swapped_path.lstat().st_mode)
+    assert swapped_path.with_suffix(".before-fifo").read_bytes() == original_bytes
+    assert target.read_bytes() == b"current\n"
+    if stage != "copy":
+        assert legacy.read_bytes() == legacy_text
+    assert not list(archives.rglob(".migration-archive-*"))
+
+
 @pytest.mark.parametrize("existing", [False, True])
 def test_partial_file_copy_keeps_the_destination_unchanged(tmp_path, monkeypatch, existing):
     import os

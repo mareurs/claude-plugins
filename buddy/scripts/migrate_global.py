@@ -429,7 +429,7 @@ def _write_summons_log(
 
 
 def _archive_digest(path: Path) -> str:
-    with path.open("rb") as file:
+    with _open_regular_file(path, "rb") as (file, _):
         return hashlib.file_digest(file, "sha256").hexdigest()
 
 
@@ -456,7 +456,7 @@ def _create_archive(
     try:
         with os.fdopen(fd, "wb") as archived:
             _check_copy_source(source, expected_stamp)
-            with source.open("rb") as original:
+            with _open_regular_file(source, "rb") as (original, _):
                 shutil.copyfileobj(original, archived)
         shutil.copystat(source, temporary)
         _check_copy_source(source, expected_stamp)
@@ -471,7 +471,10 @@ def _create_archive(
 
 
 def _is_archive_prefix(archive: Path, source: Path) -> bool:
-    with archive.open("rb") as partial, source.open("rb") as original:
+    with (
+        _open_regular_file(archive, "rb") as (partial, _),
+        _open_regular_file(source, "rb") as (original, _),
+    ):
         while chunk := partial.read(64 * 1024):
             if original.read(len(chunk)) != chunk:
                 return False
