@@ -1032,6 +1032,61 @@ def test_auto_migrate_checks_backup_when_a_later_profile_replaces_a_copy(
     assert backup.read_text() == "first legacy\n"
 
 
+@pytest.mark.parametrize("change", ["append", "drop_entry", "remove"])
+def test_auto_migrate_rechecks_imported_summons_before_cleanup(
+    tmp_path, monkeypatch, migration_profile, change
+):
+    from scripts import hook_helpers
+    from scripts.summons_history import append_event
+
+    src = tmp_path / ".claude-sdd" / "buddy"
+    src.mkdir(parents=True)
+    legacy = src / "summons.log"
+    imported = {"100\tdebugging-yeti\tsummoned", "200\tplanning-crane\tdismissed"}
+    legacy.write_text("\n".join(sorted(imported)) + "\n", encoding="utf-8")
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    target = dest / "summons.log"
+    resident = "50\tdocs-lotus-frog\tsummoned"
+    target.write_text(resident + "\n", encoding="utf-8")
+    monkeypatch.setenv("BUDDY_HOME", str(dest))
+    run = hook_helpers.migrate_global.run
+    observed = []
+
+    def change_history_after_migration(**kwargs):
+        stats = run(**kwargs)
+        observed.append(set(target.read_text(encoding="utf-8").splitlines()))
+        if change == "append":
+            append_event("testing-snow-leopard", "summoned")
+        elif change == "drop_entry":
+            remaining = {resident, min(imported)}
+            target.write_text("\n".join(sorted(remaining)) + "\n", encoding="utf-8")
+        else:
+            target.unlink()
+        return stats
+
+    with monkeypatch.context() as patch:
+        patch.setattr(hook_helpers.migrate_global, "run", change_history_after_migration)
+        hook_helpers.auto_migrate_if_needed(home=tmp_path, dest=dest)
+
+    assert observed == [imported | {resident}]
+    if change == "append":
+        assert not legacy.exists()
+        lines = set(target.read_text(encoding="utf-8").splitlines())
+        assert imported | {resident} <= lines
+        assert any(line.endswith("\ttesting-snow-leopard\tsummoned") for line in lines)
+        return
+
+    assert legacy.exists()
+    assert set(legacy.read_text(encoding="utf-8").splitlines()) == imported
+
+    hook_helpers.auto_migrate_if_needed(home=tmp_path, dest=dest)
+
+    assert not legacy.exists()
+    expected = imported | {resident} if change == "drop_entry" else imported
+    assert set(target.read_text(encoding="utf-8").splitlines()) == expected
+
+
 @pytest.mark.parametrize("change", ["replace", "remove"])
 def test_auto_migrate_retries_if_retained_destination_changes_during_backup(
     tmp_path, monkeypatch, migration_profile, change

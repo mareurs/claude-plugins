@@ -326,7 +326,9 @@ entries under a lock shared by summon, dismiss, and introspect history writes.
 Automatic cleanup removes processed regular files whose metadata still matches
 the pre-copy state and prunes empty directories. Before removing a configuration
 file, Buddy compares its bytes with the copy in the shared home or migration
-backup. Links and files added or changed during the copy remain in the legacy profile. When files differ,
+backup. Before removing a legacy summons log, Buddy checks under the history
+lock that every imported entry remains in the shared log. Links and files added
+or changed during the copy remain in the legacy profile. When files differ,
 Buddy keeps the newest version using the filesystem's timestamp precision.
 Equal timestamps keep the current destination. Buddy stores the other version in
 `.migration-backup`.

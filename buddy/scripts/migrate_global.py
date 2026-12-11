@@ -135,6 +135,36 @@ def _source_file_stamp(source: Path, path: Path) -> tuple[int, ...] | None:
     return _file_stamp(info)
 
 
+def _summons_entries(text: str) -> set[str]:
+    return {line for line in text.splitlines() if line.strip()}
+
+
+def _cleanup_migrated_history(
+    source: Path, path: Path, stamp: tuple[int, ...], destination: Path
+) -> bool:
+    log = destination.resolve()
+    with summons_lock(log):
+        if _source_file_stamp(source, path) != stamp:
+            return False
+        try:
+            before = _stat_if_present(log)
+            if before is None or not stat.S_ISREG(before.st_mode):
+                return False
+            imported = _summons_entries(path.read_text())
+            retained = _summons_entries(log.read_text(encoding="utf-8"))
+            if not imported <= retained:
+                return False
+            latest = _stat_if_present(destination)
+            if latest is None or _file_stamp(latest) != _file_stamp(before):
+                return False
+        except (FileNotFoundError, IsADirectoryError, NotADirectoryError):
+            return False
+        if _source_file_stamp(source, path) != stamp:
+            return False
+        path.unlink(missing_ok=True)
+        return True
+
+
 def cleanup_migrated_source(
     source: Path,
     files: dict[Path, tuple[int, ...]],
@@ -151,6 +181,10 @@ def cleanup_migrated_source(
             continue
         destination = retained_files.get(path)
         if destination is not None:
+            if path == source / "summons.log":
+                if _cleanup_migrated_history(source, path, stamp, destination):
+                    cleaned = True
+                continue
             try:
                 current = _stat_if_present(destination)
                 if current is None or not stat.S_ISREG(current.st_mode):
@@ -246,6 +280,7 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
     pending_by_destination: dict[Path, list[Path]] = {}
     members_by_source = {src: _legacy_config_files(src) for src in sources}
     summons_lines: set[str] = set()
+    history_path = dest / "summons.log"
     dest_origin: dict[Path, str] = {}  # rel → profile that last wrote to dest
     # In a dry run, remember which source supplies each planned destination file.
     preview: dict[Path, Path] | None = None if apply else {}
@@ -255,9 +290,12 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
         slog = src / "summons.log"
         if slog.is_file():
             stamp = _source_file_stamp(src, slog) if apply else None
+            imported = _summons_entries(slog.read_text())
+            summons_lines.update(imported)
             if stamp is not None:
                 processed_files[src][slog] = stamp
-            summons_lines.update(ln for ln in slog.read_text().splitlines() if ln.strip())
+                if imported:
+                    retained_files[slog] = history_path
 
     relative_files = {
         file.relative_to(src) for src, members in members_by_source.items() for file in members
@@ -327,10 +365,10 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
 
     # Merge the legacy history into the history already at the destination.
     if summons_lines and apply:
-        log = (dest / "summons.log").resolve()
+        log = history_path.resolve()
         with summons_lock(log):
             previous = log.read_text(encoding="utf-8") if log.is_file() else ""
-            summons_lines.update(line for line in previous.splitlines() if line.strip())
+            summons_lines.update(_summons_entries(previous))
             merged = "\n".join(sorted(summons_lines)) + "\n"
             if merged != previous:
                 _write_summons_log(log, merged)
