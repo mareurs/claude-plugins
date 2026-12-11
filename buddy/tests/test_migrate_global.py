@@ -733,6 +733,68 @@ def test_migration_rejects_retargeted_destination_links_before_publication(
     assert backup.read_text(encoding="utf-8") == "existing\n"
 
 
+@pytest.mark.parametrize("existing", [False, True])
+def test_migration_rejects_retargeted_backup_directory_before_publication(
+    tmp_path, monkeypatch, existing
+):
+    import hashlib
+    import os
+
+    incoming = _profile(tmp_path, ".claude-sdd") / "identity.json"
+    old = b"legacy\n"
+    incoming.write_bytes(old)
+    os.utime(incoming, (1000, 1000))
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    target = dest / "identity.json"
+    target.write_bytes(b"current\n")
+    os.utime(target, (3000, 3000))
+
+    previous = tmp_path / "previous-backups"
+    replacement = tmp_path / "replacement-backups"
+    previous.mkdir()
+    replacement.mkdir()
+    first = Path(".claude-sdd") / "identity.json"
+    if existing:
+        for directory in (previous, replacement):
+            (directory / first).parent.mkdir()
+            (directory / first).write_bytes(b"earlier backup\n")
+        digest = hashlib.sha256(old).hexdigest()
+        archive = Path(".versions") / ".claude-sdd" / digest / "identity.json"
+    else:
+        archive = first
+    link = dest / ".migration-backup"
+    link.symlink_to(previous, target_is_directory=True)
+    copyfileobj = migrate.shutil.copyfileobj
+
+    def redirect_while_staging(original, staged):
+        copyfileobj(original, staged)
+        link.unlink()
+        link.symlink_to(replacement, target_is_directory=True)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(migrate.shutil, "copyfileobj", redirect_while_staging)
+        with pytest.raises(OSError) as error:
+            migrate.run(home=tmp_path, dest=dest, apply=True)
+
+    assert not list(previous.rglob(".migration-archive-*"))
+    assert not list(replacement.rglob(".migration-archive-*"))
+    assert "migration backup directory changed before publication" in str(error.value)
+    assert incoming.read_bytes() == old
+    assert target.read_bytes() == b"current\n"
+    assert not (previous / archive).exists()
+    assert not (replacement / archive).exists()
+
+    migrate.run(home=tmp_path, dest=dest, apply=True)
+
+    assert link.readlink() == replacement
+    assert not (previous / archive).exists()
+    assert (replacement / archive).read_bytes() == old
+    if existing:
+        assert (previous / first).read_bytes() == b"earlier backup\n"
+        assert (replacement / first).read_bytes() == b"earlier backup\n"
+
+
 def test_summons_log_union_sorted_deduped(tmp_path):
     home = tmp_path
     dest = tmp_path / ".buddy"

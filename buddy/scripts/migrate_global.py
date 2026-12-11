@@ -451,7 +451,8 @@ def _create_archive(
         return True
 
     target.parent.mkdir(parents=True, exist_ok=True)
-    fd, filename = tempfile.mkstemp(prefix=".migration-archive-", dir=target.parent)
+    archive = target.parent.resolve(strict=True) / target.name
+    fd, filename = tempfile.mkstemp(prefix=".migration-archive-", dir=archive.parent)
     temporary = Path(filename)
     try:
         with os.fdopen(fd, "wb") as archived:
@@ -462,9 +463,11 @@ def _create_archive(
         _check_copy_source(source, expected_stamp)
         if expected_digest is not None and _archive_digest(temporary) != expected_digest:
             raise OSError(f"file changed while writing its migration backup: {source}")
-        if target.is_symlink() or target.exists():
+        if target.parent.resolve() != archive.parent:
+            raise OSError(f"{target}: migration backup directory changed before publication")
+        if archive.is_symlink() or archive.exists():
             return False
-        os.replace(temporary, target)
+        os.replace(temporary, archive)
     finally:
         temporary.unlink(missing_ok=True)
     return True
