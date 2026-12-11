@@ -6,6 +6,7 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKILL="$SCRIPT_DIR/SKILL.md"
 REF="$SCRIPT_DIR/references/execute.md"
+FREF="$SCRIPT_DIR/references/findings.md"
 PASS=0; FAIL=0
 pass() { echo "PASS: $1"; PASS=$((PASS+1)); }
 fail() { echo "FAIL: $1 -- $2"; FAIL=$((FAIL+1)); }
@@ -24,6 +25,14 @@ hasrefline() {
   local l; l=$(cat "$REF" 2>/dev/null)
   while [ $# -gt 0 ]; do l=$(printf '%s\n' "$l" | grep -F -- "$1" || true); shift; done
   [ -n "$l" ] && pass "$label" || fail "$label" "no single line of references/execute.md holds all needles"
+}
+# hasfref / hasfrefline: the same checks against references/findings.md (section 2 keeps its per-finding detail there)
+hasfref() { grep -qF -- "$1" "$FREF" 2>/dev/null && pass "$2" || fail "$2" "absent from references/findings.md: $1"; }
+hasfrefline() {
+  local label="$1"; shift
+  local l; l=$(cat "$FREF" 2>/dev/null)
+  while [ $# -gt 0 ]; do l=$(printf '%s\n' "$l" | grep -F -- "$1" || true); shift; done
+  [ -n "$l" ] && pass "$label" || fail "$label" "no single line of references/findings.md holds all needles"
 }
 
 if [ ! -f "$SKILL" ]; then
@@ -62,7 +71,7 @@ has 'codescout box check' "survey reads codescout box check"
 has 'The survey writes nothing to the project tree' "survey states what it writes"
 has 'A row with status `template` is never a plan row.' "a template row is never a plan row"
 hasline "an untracked row is not a plan row" '`last_touch` `untracked` is not a plan row' 'commit it first, or leave it out of the plan'
-hasline "the live bug files of one folder are one plan row" 'The `bug-file` rows of one folder whose `archive` is null make ONE plan row' '`source` the folder' 'shape `bug-file`' 'count of files'
+hasfrefline "the live bug files of one folder are one plan row" 'The `bug-file` rows of one folder whose `archive` is null make ONE plan row' '`source` the folder' 'shape `bug-file`' 'count of files'
 hasline "a bug folder row is executed when it holds no bug file" 'A row counts as executed' 'a bug folder holds no bug file, and,'
 grep -qF 'but its template' "$SKILL" && fail "no template kept in a migrated bug folder" "found 'but its template'" || pass "no template kept in a migrated bug folder"
 for t in 'the `recon-box` folder of skill `codescout-companion:reconnaissance`' 'the `hygiene-box` folder of `codescout-companion:tracker-hygiene`' 'the `pika-box` folder of the `buddy` skill `codescout-pika`'; do
@@ -77,9 +86,27 @@ for finding in 'homeless records' 'unused box' 'misused box' 'redundant boxes' '
   grep -qE "^\| $finding \|[^|]+\|[^|]+\|$" "$SKILL" && pass "finding row: $finding" || fail "finding row: $finding" "no 3-cell table row"
 done
 hasline "unused box row holds the 60-day threshold" '| unused box |' 'older than 60 days'
-hasline "precedence: archive set beats shape document" 'Precedence' '`archive` set' 'also when its shape is `document`'
-hasline "no-box is the plan's verdict, not a script value" '`no-box` is the plan' 'the script never prints it'
-hasline "candidate topic entries move with promote" 'codescout box <from> promote <entry> --to <box>/<collection>' 'one call per entry'
+hasfrefline "precedence: archive set beats shape document" 'Precedence' '`archive` set' 'also when its shape is `document`'
+hasfrefline "no-box is the plan's verdict, not a script value" '`no-box` is the plan' 'the script never prints it'
+hasfrefline "candidate topic entries move with promote" 'codescout box <from> promote <entry> --to <box>/<collection>' 'one call per entry'
+
+# section 2 keeps the table; its per-finding detail is in references/findings.md (moved word for word, pinned there)
+has '`references/findings.md`' "findings: the per-finding detail is in references/findings.md"
+hasline "findings: the pointer line names what the file holds" '`references/findings.md`' 'layout notes' '`bug-file`' '`archive` precedence' '`Grown from`'
+[ -f "$FREF" ] && pass "references/findings.md exists" || fail "references/findings.md exists" "absent"
+head -1 "$FREF" 2>/dev/null | grep -q '^# ' && pass "references/findings.md starts with a one-line title" || fail "findings title" "line 1 is not a '# ' heading"
+hasfref 'holds the per-finding detail of section 2 of `SKILL.md`' "findings.md says what it holds"
+for moved in 'make ONE plan row' 'Precedence:' '**Grown from:**' 'repeats its box name'; do
+  grep -qF -- "$moved" "$SKILL" && fail "moved, not copied: $moved" "still in SKILL.md" || pass "moved, not copied: $moved is not in SKILL.md"
+done
+hasfrefline "findings.md: a known note makes no plan row, the rule is in execute.md" 'A known note makes no plan row' '`references/execute.md`' '"Known rejections"'
+hasfrefline "findings.md: a layout note is finding layout-note, source the collection address" "A layout note's finding is \`layout-note\`" 'its `source` the collection address'
+hasfrefline "findings.md: repeats its box name, pick the box from the five" 'repeats its box name' 'codescout box mv <from> <box>/<name>' 'pick the box from `codescout`, `quality`, `knowledge`, `runtime`, `knowledge-log`'
+hasfrefline "findings.md: a skill's collection, the target mv:<to> is given" "is a skill's collection" 'codescout box mv <from> <to>' 'the target `mv:<to>` is given'
+hasfrefline "findings.md: same summary, no target, one row per collection, the operator writes the sentence" 'carry the same summary' 'no target' 'one `summary:<new first sentence>` row per collection of the list' 'the operator writes the sentence at the gate'
+hasfrefline "findings.md: archive set gets target archive, reason is the archive value" 'a script row with `archive` set (`idle-no-reader` or `terminal-status`) gets target `archive`' 'its reason is the `archive` value'
+hasfrefline "findings.md: the archive move belongs to the hygiene sweep" 'The archive move itself belongs to the tracker hygiene sweep.'
+hasfrefline "findings.md: a candidate row adds the Grown from line to the new readme" 'A `new:` row for a box candidate adds the line `**Grown from:** [[runtime-runtime]]` to the new readme.'
 
 # the plan contract
 has 'source | shape | target | reason' "plan columns"
@@ -93,7 +120,7 @@ has 'The plan lists only approved rows. A rejected or deferred row is not filed 
 # gate
 has 'The operator answers per row: approve, approve with another target, reject or defer.' "gate: approve, another target, reject or defer"
 hasline "gate: another target replaces an archive proposal" 'Another target replaces the proposed one in the filed row' 'marks `archive` that the operator keeps gets `no-box` or a box target'
-hasline "precedence: the gate may override archive" 'Precedence' 'unless the operator gives it another target at the gate'
+hasfrefline "precedence: the gate may override archive" 'Precedence' 'unless the operator gives it another target at the gate'
 has 'Each of its three steps is its own approval. When the operator declines, nothing is filed and the run stops.' "bootstrap: per-step approval, decline stops"
 hasrefline "bootstrap diff guard" 'git diff -- .gitignore' 'never commit them'
 IGN=$(grep -nF 'Run `git diff -- .gitignore`' "$REF" | head -1 | cut -d: -f1)
@@ -141,8 +168,8 @@ hasrefline "execute: no-box row uses the doc move action in prose, id is a key, 
 hasref '- `archive` row whose source is a flat file: not executed here; the tracker hygiene sweep archives it.' "execute: flat-file archive rows are not executed here"
 hasrefline "execute: archive row on a collection address is retired by end" '- `archive` row whose source is a collection address:' 'codescout box <box>/<collection> end' 'a ledger and a collection with an open entry' 'tell the operator, no move'
 hasrefline "execute: merge or refile by promote, real refusals" '- Merge or refile:' 'codescout box <from> promote <entry> --to <box>/<collection>' 'a closed entry, the same collection as target' 'lacks the line `promoted: terminal`' 'end` the source when it is a stream with no open entry left'
-if grep -qF 'same box' "$SKILL" "$REF" 2>/dev/null; then fail "no same-box refusal claim" "the skill says 'same box' (a promote into another collection of the same box works)"; else pass "no same-box refusal claim"; fi
-if grep -F 'codescout box promote <entry>' "$SKILL" "$REF" >/dev/null 2>&1; then fail "one spelling of promote" "found 'codescout box promote <entry>'"; else pass "one spelling of promote"; fi
+if grep -qF 'same box' "$SKILL" "$REF" "$FREF" 2>/dev/null; then fail "no same-box refusal claim" "the skill says 'same box' (a promote into another collection of the same box works)"; else pass "no same-box refusal claim"; fi
+if grep -F 'codescout box promote <entry>' "$SKILL" "$REF" "$FREF" >/dev/null 2>&1; then fail "one spelling of promote" "found 'codescout box promote <entry>'"; else pass "one spelling of promote"; fi
 hasref "- The move of a flat file's or a bug folder's records into an existing collection is not done by this skill. It makes sure the target collection exists." "execute: records move into an existing collection is not done here"
 has 'A row that no run can finish (a flat file whose target is an existing collection, or a retire that was refused) stays in the open plan until it is done.' "execute: an unfinishable row stays in the open plan"
 E=$(grep -nF '## 6. Execute the approved rows' "$SKILL" | head -1 | cut -d: -f1)
@@ -175,7 +202,7 @@ hasline "Inputs: the binary lists its templates" 'Templates:' '`codescout box ne
 hasline "Inputs: layout_notes of the check" '`codescout box check --json`' '`layout_notes`'
 hasline "Inputs: the one-line rule of a box" '`codescout box --json`' '`boxes[].summary`'
 hasline "finding row: layout note" '| layout note |' '`layout_notes`' 'mv:<box>/<collection>'
-hasline "layout note: the three shapes and the finding name" 'repeats its box name' "is a skill's collection" 'carry the same summary' '`layout-note`'
+hasfrefline "layout note: the three shapes and the finding name" 'repeats its box name' "is a skill's collection" 'carry the same summary' '`layout-note`'
 has 'summary:<new first sentence>' "plan grammar: summary: target"
 hasline "plan grammar: mv: target" '`mv:<box>/<collection>` (move the collection'
 hasline "plan grammar: executed-row tests of mv: and summary:" 'an `mv:` row' 'its target collection exists' 'a `summary:` row' 'the first sentence of the readme body is the new one'
