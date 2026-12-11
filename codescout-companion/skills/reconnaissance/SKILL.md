@@ -84,12 +84,12 @@ This is a check on the sentence you are about to write, not on your choice of to
 **Make the box (first run only).** Run `codescout box` (in a linked worktree, `codescout box --project <main>`, below). If it does not list `recon`, make it once, then run the two commit lines the command prints:
 
 ```bash
-codescout box new <skill dir>/recon-box codescout/recon --title "Reconnaissance log"
+codescout box new <skill dir>/recon-box --title "Reconnaissance log"
 ```
 
 If `docs/trackers/reconnaissance-patterns.md` exists, read `references/migration.md` and move it into the box before the first entry.
 
-**In a linked worktree** `<main>` is the main checkout, the first line of `git worktree list`, and every recon-box call takes `--project <main>` right after `box`: `codescout box --project <main>` to list, `codescout box new --project <main> <skill dir>/recon-box codescout/recon ...` to make the box (without it, `box new` writes the box into the worktree, where `<main>` cannot see it), and `codescout box --project <main> recon add|close|promote ...` to write (without it, a write is refused).
+**In a linked worktree** `<main>` is the main checkout, the first line of `git worktree list`, and every recon-box call takes `--project <main>` right after `box`: `codescout box --project <main>` to list, `codescout box new --project <main> <skill dir>/recon-box ...` to make the box (without it, `box new` writes the box into the worktree, where `<main>` cannot see it), and `codescout box --project <main> recon add|close|promote ...` to write (without it, a write is refused).
 
 **One call per entry.**
 

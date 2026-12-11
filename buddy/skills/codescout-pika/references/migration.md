@@ -7,7 +7,7 @@ Read this only when `docs/trackers/codescout-usage-frictions.md` or `docs/tracke
 0. **Layout plan.** Before step 1, load `codescout-companion:migrating-trackers` and run its Step 0.5 (hygiene sweep and box-layout plan). Stop when this tracker's plan row is `archive` or `no-box`: the migration skill refuses it, naming the row; make no box. When the plan row's target is a box and that box exists already (box-layout made it for a `new:` row), skip step 3 and go on.
 1. **Ignore line.** If `.gitignore` lacks `/.codescout/derived.db*`, add it and commit that file alone, before `box new`.
 2. **Worktree.** Test in a worktree that is not under the system temp directory (core refuses one there). A shared checkout may hold other sessions' work.
-3. **Box.** If `codescout box` does not list `pika`, run `codescout box new <skill dir>/pika-box codescout/pika --title "Codescout usage"` and the two commit lines it prints. `<skill dir>` is the "Base directory for this skill" path.
+3. **Box.** If `codescout box` does not list `pika`, run `codescout box new <skill dir>/pika-box --title "Codescout usage"` and the two commit lines it prints. `<skill dir>` is the "Base directory for this skill" path.
 4. **Inventory and mapping** for the first tracker. Draft the mapping below, show the one screen, and wait for the user.
 5. **Apply, check, review, commit** (Steps 5 to 8 of the loop). `check` before the commit, never after. Then the second tracker.
 

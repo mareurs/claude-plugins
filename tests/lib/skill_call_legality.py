@@ -262,7 +262,7 @@ def case_recon_box(binary: str, env: dict, sandbox: Path) -> None:
     def box(args: list[str], stdin: str = "") -> subprocess.CompletedProcess:
         return subprocess.run([binary, *args], cwd=repo, env=env, input=stdin, text=True, capture_output=True, timeout=60)
 
-    new_blocks = [b for b in BASH_BLOCK_RE.findall(skill_text) if b.startswith("codescout box new <skill dir>/recon-box codescout/recon")]
+    new_blocks = [b for b in BASH_BLOCK_RE.findall(skill_text) if b.startswith("codescout box new <skill dir>/recon-box")]
     adds = recon_add_blocks(RECON_SKILL) + recon_add_blocks(RECON_SKILL.parent / "references" / "worked-examples.md")
     if len(new_blocks) != 1 or len(adds) < 3:
         return bad(f"{label} extracted", f"want 1 `box new` block and >=3 `box recon add` blocks, got {len(new_blocks)} and {len(adds)}")
@@ -272,9 +272,9 @@ def case_recon_box(binary: str, env: dict, sandbox: Path) -> None:
     made = box(new_args)
     readme = "docs/boxes/codescout/recon/readme.md"
     if made.returncode != 0 or f"git add docs/boxes/codescout/readme.md {readme}" not in made.stdout:
-        return bad(f"{label}: `box new <skill dir>/recon-box codescout/recon` makes the box and prints its commit lines",
+        return bad(f"{label}: `box new <skill dir>/recon-box` makes the box and prints its commit lines",
                    f"rc={made.returncode} stdout={made.stdout[:200]!r} stderr={made.stderr[:200]!r}")
-    ok(f"{label}: `box new <skill dir>/recon-box codescout/recon` makes the box from the template and prints its commit lines")
+    ok(f"{label}: `box new <skill dir>/recon-box` makes the box from the template and prints its commit lines")
     printed = ["docs/boxes/codescout/readme.md", readme, "docs/boxes/codescout/recon/scripts", ".gitignore"]
     subprocess.run(["git", "-C", str(repo), "add", "--", *printed], check=True)
     subprocess.run(["git", "-C", str(repo), "commit", "-qm", "box", "--", *printed], check=True)

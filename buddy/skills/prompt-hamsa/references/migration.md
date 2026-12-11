@@ -7,7 +7,7 @@ Read this only when `docs/trackers/prompt-hamsa-audit-log.md` exists in the repo
 0. **Layout plan.** Before step 1, load `codescout-companion:migrating-trackers` and run its Step 0.5 (hygiene sweep and box-layout plan). Stop when this tracker's plan row is `archive` or `no-box`: the migration skill refuses it, naming the row; make no box. When the plan row's target is a box and that box exists already (box-layout made it for a `new:` row), skip step 3 and go on.
 1. **Ignore line.** If `.gitignore` lacks `/.codescout/derived.db*`, add it and commit that file alone, before `box new`.
 2. **Worktree.** Do the move in a worktree that is not under the system temp directory. A shared checkout may hold other sessions' work.
-3. **Box.** If `codescout box` does not list `prompt-hamsa`, run `codescout box new <skill dir>/box codescout/prompt-hamsa --title "Prompt Hamsa audits"` and the commit lines it prints. `<skill dir>` is the "Base directory for this skill" path.
+3. **Box.** If `codescout box` does not list `prompt-hamsa`, run `codescout box new <skill dir>/box --title "Prompt Hamsa audits"` and the commit lines it prints. `<skill dir>` is the "Base directory for this skill" path.
 4. **Inventory and mapping.** Draft the mapping below, show the one screen, wait for the user.
 5. **Apply, check, review, commit** (Steps 5 to 8 of the loop). `check` before the commit, never after.
 

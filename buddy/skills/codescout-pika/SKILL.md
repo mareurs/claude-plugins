@@ -132,7 +132,7 @@ The Pika keeps what it finds in the box `pika` of the project. Two entry kinds:
 
 **First call: serve the box.** Run `codescout box`. If it does not list `pika`, create it from the template that this skill carries, once per project:
 
-`codescout box new <skill dir>/pika-box codescout/pika --title "Codescout usage"`
+`codescout box new <skill dir>/pika-box --title "Codescout usage"`
 
 `<skill dir>` is the "Base directory for this skill" that printed when the skill loaded.
 

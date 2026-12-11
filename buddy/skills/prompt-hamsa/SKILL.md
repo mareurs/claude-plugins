@@ -52,7 +52,7 @@ Evidence: `skills/prompt-hamsa/references/evidence.md` in the buddy plugin; read
 **Record the audit.** Every audit — spoken or written — is an entry in the `prompt-hamsa` box of the project it concerns (`claude-plugins` for craft reflections; ambiguous → project).
 
 1. **Look first.** Run `codescout box` and check that the key `prompt-hamsa` is listed.
-2. **No box.** Make it before any `add`: `codescout box new <skill dir>/box codescout/prompt-hamsa --title "Prompt Hamsa audits"` (`<skill dir>` is the "Base directory for this skill"), then run the commit lines it prints.
+2. **No box.** Make it before any `add`: `codescout box new <skill dir>/box --title "Prompt Hamsa audits"` (`<skill dir>` is the "Base directory for this skill"), then run the commit lines it prints.
 3. **File.** `codescout box prompt-hamsa add --title "<gap>" --text body -` with the Critique Format fields on stdin; `close` it with the outcome.
 
 If `docs/trackers/prompt-hamsa-audit-log.md` exists, read `references/migration.md` and move it into the box before the first entry.
