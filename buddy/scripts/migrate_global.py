@@ -166,24 +166,28 @@ def _summons_entries(text: str) -> set[str]:
 
 
 def _unlink_migrated_file(
-    source: Path, path: Path, stamp: tuple[int, ...], destination: Path | None
+    source: Path, path: Path, stamp: tuple[int, ...], destination: Path | None, legacy_roots: list[Path]
 ) -> bool:
     if _source_file_stamp(source, path) != stamp:
         return False
-    if destination is not None and destination.resolve() == path.resolve():
-        return False
+    if destination is not None:
+        retained = destination.resolve()
+        if retained == path.resolve() or _inside_legacy_data(retained, legacy_roots):
+            return False
     path.unlink(missing_ok=True)
     return True
 
 
 def _cleanup_migrated_history(
-    source: Path, path: Path, stamp: tuple[int, ...], destination: Path
+    source: Path, path: Path, stamp: tuple[int, ...], destination: Path, legacy_roots: list[Path]
 ) -> bool:
     try:
+        log = destination.resolve()
+        if _inside_legacy_data(log, legacy_roots):
+            return False
         imported = _summons_entries(_read_summons_log(path))
         if not imported:
-            return _unlink_migrated_file(source, path, stamp, destination)
-        log = destination.resolve()
+            return _unlink_migrated_file(source, path, stamp, destination, legacy_roots)
         with summons_lock(log):
             before = _stat_if_present(log)
             if before is None or not stat.S_ISREG(before.st_mode):
@@ -194,7 +198,7 @@ def _cleanup_migrated_history(
             latest = _stat_if_present(destination)
             if latest is None or _file_stamp(latest) != _file_stamp(before):
                 return False
-            return _unlink_migrated_file(source, path, stamp, destination)
+            return _unlink_migrated_file(source, path, stamp, destination, legacy_roots)
     except (FileNotFoundError, IsADirectoryError, NotADirectoryError):
         return False
 
@@ -204,6 +208,7 @@ def cleanup_migrated_source(
     files: dict[Path, tuple[int, ...]],
     *,
     retained_files: dict[Path, Path],
+    legacy_roots: list[Path],
 ) -> bool:
     """Remove unchanged legacy files whose retained copies still match."""
     if source.is_symlink():
@@ -216,7 +221,7 @@ def cleanup_migrated_source(
         destination = retained_files.get(path)
         if destination is not None:
             if path == source / "summons.log":
-                if _cleanup_migrated_history(source, path, stamp, destination):
+                if _cleanup_migrated_history(source, path, stamp, destination, legacy_roots):
                     cleaned = True
                 continue
             try:
@@ -227,7 +232,7 @@ def cleanup_migrated_source(
                     continue
             except (FileNotFoundError, IsADirectoryError, NotADirectoryError):
                 continue
-        if _unlink_migrated_file(source, path, stamp, destination):
+        if _unlink_migrated_file(source, path, stamp, destination, legacy_roots):
             cleaned = True
 
     for tree in CONFIG_TREES:
@@ -437,6 +442,7 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
                 processed_files[slog.parent][slog] = stamp
                 retained_files[slog] = history_path
 
+    stats["legacy_roots"] = legacy_roots
     stats["processed_files"] = processed_files
     stats["retained_files"] = retained_files
     return stats

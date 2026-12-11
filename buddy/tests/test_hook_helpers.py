@@ -908,6 +908,47 @@ def test_auto_migrate_keeps_legacy_histories_when_shared_log_points_to_one(
     assert message is None
 
 
+@pytest.mark.parametrize(
+    ("filename", "content"),
+    [
+        pytest.param("identity.json", '{"label": "legacy"}\n', id="configuration"),
+        pytest.param("summons.log", "200\tplanning-crane\tsummoned\n", id="history"),
+        pytest.param("summons.log", "", id="empty-history"),
+    ],
+)
+def test_auto_migrate_rechecks_if_retained_data_is_still_outside_legacy_profiles(
+    tmp_path, monkeypatch, migration_profile, filename, content
+):
+    from scripts import hook_helpers
+
+    earlier = tmp_path / ".claude" / "buddy" / filename
+    later = tmp_path / ".claude-sdd" / "buddy" / filename
+    for path in (earlier, later):
+        path.parent.mkdir(parents=True)
+        path.write_text(content, encoding="utf-8")
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    target = dest / filename
+    target.write_text(content, encoding="utf-8")
+    run = hook_helpers.migrate_global.run
+
+    def redirect_before_cleanup(**kwargs):
+        stats = run(**kwargs)
+        target.unlink()
+        target.symlink_to(later)
+        return stats
+
+    with monkeypatch.context() as patch:
+        patch.setattr(hook_helpers.migrate_global, "run", redirect_before_cleanup)
+        hook_helpers.auto_migrate_if_needed(home=tmp_path, dest=dest)
+
+    assert target.readlink() == later
+    assert earlier.read_text(encoding="utf-8") == content
+    assert later.read_text(encoding="utf-8") == content
+    assert list(earlier.parent.iterdir()) == [earlier]
+    assert list(later.parent.iterdir()) == [later]
+
+
 def test_auto_migrate_refuses_a_destination_inside_legacy_data(tmp_path, migration_profile):
     from scripts.hook_helpers import auto_migrate_if_needed
 

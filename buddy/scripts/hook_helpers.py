@@ -122,7 +122,10 @@ def auto_migrate_if_needed(home: Path | None = None, dest: Path | None = None) -
             processed_files = stats["processed_files"]
             cleaned_sources = sum(
                 migrate_global.cleanup_migrated_source(
-                    src, processed_files[src], retained_files=stats["retained_files"]
+                    src,
+                    processed_files[src],
+                    retained_files=stats["retained_files"],
+                    legacy_roots=stats["legacy_roots"],
                 )
                 for src in sources if src in processed_files
             )

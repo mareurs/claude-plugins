@@ -333,9 +333,10 @@ the pre-copy state and prunes empty directories. Before removing a configuration
 file, Buddy compares its bytes with the copy in the shared home or migration
 backup. Before removing a legacy summons log, Buddy checks under the history
 lock that every imported entry remains in the shared log. A legacy file stays
-in place if the retained path resolves to that file. Links and files added or
-changed during the copy remain in the legacy profile. When files differ,
-Buddy keeps the newest version using the filesystem's timestamp precision.
+in place if its retained location resolves into a legacy Buddy directory.
+Links and files added or changed during the copy remain in the legacy profile.
+When files differ, Buddy keeps the newest version using the filesystem's
+timestamp precision.
 Equal timestamps keep the current destination. Buddy stores the other version in
 `.migration-backup`.
 Further versions are archived by content so another run can reuse existing backups.
