@@ -59,24 +59,20 @@ Hook: `on('prompt.attachment', async ($, e, next) => ...)`.
 - `e.type === 'invoked_skills'`: split the text at `### Skill:` lines. Keep the header and
   every block whose `Path:` matches the allowlist. If no block matches, return `{ text: null }`.
   If the text holds no `### Skill:` block, return it unchanged.
-- `e.type === 'hook_additional_context'` and the text starts with
-  `SessionStart hook additional context: <EXTREMELY_IMPORTANT>` and mentions `using-superpowers`
-  or `You have superpowers`: return `{ text: null }`. It must not touch any other
-  `hook_additional_context` text (the codescout and buddy hooks use the same type).
-- Every other type: `return next(e)`.
+- Every other type, the superpowers `SessionStart` text included: `return next(e)`.
 
 Allowlist (one constant): `plugin:codescout-companion:` prefix, and `plugin:buddy:codescout-pika`.
 
 Boundary change scenario: if Claude Code changes the `invoked_skills` text, the parser finds
 no block and passes the text through. The cost is the old behaviour, not a broken context.
 
-## Open point, for the builder
+## Decision: channel 1 stays
 
-- Checked in the mod types: `e.origin` of a hook row holds `kind: 'hook'` and `event:
-  'SessionStart'`, with no `startup`/`compact` source. The mod therefore sets a flag on the
-  `session.compact` event and drops the superpowers text only while the flag is set. The
-  plan's Task 2 step 1 finds the event that clears the flag. If the flag cannot be cleared
-  safely, the mod filters channel 2 only and leaves channel 1 as is.
+The first build also dropped the superpowers `using-superpowers` text (channel 1) while a flag,
+set on `session.compact`, was armed. The live check showed that Claude Code builds the
+attachments of one compaction in more than one pass, so the flag had to survive the first
+drop. The user then ruled that the `using-superpowers` text is worth keeping. The mod
+therefore filters channel 2 only: no flag, no `session.compact` or `session.load` hook.
 
 ## Test
 
@@ -84,3 +80,13 @@ no block and passes the text through. The cost is the old behaviour, not a broke
   only allowlisted blocks; a text with no block comes back unchanged.
 - Live check: run `/compact` and read the probe-style log. Expected: `invoked_skills` is absent
   or holds codescout skills only.
+
+## Result
+
+- Live check, 2026-12-12, `/compact` run twice. Every `invoked_skills` text with no allowlisted
+  skill came back as `{ text: null }`.
+- Finding: Claude Code attaches the post-compact rows in two passes, about 30 s apart. A filter
+  state that clears after the first drop misses the second pass. The final mod holds no state.
+- The wiring of `prompt.attachment` has no automated test, because the test kit cannot raise
+  it. The unit tests cover the splitter and `decide`.
+- The probe mod `compact-skill-probe` is deleted.
