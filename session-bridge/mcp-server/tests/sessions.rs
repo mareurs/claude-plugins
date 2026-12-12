@@ -147,6 +147,33 @@ fn caller_uses_exact_metadata_and_profile_and_never_selects_first_thread() {
     assert_eq!(sessions[0].cwd(), Some(Path::new("/repo")));
 }
 
+/// A Codex caller that no loaded thread matches is refused with a message that names the cause.
+/// The proc root is absent, so no host process (a Claude Code ancestor of the test run, for one)
+/// can answer first: the result does not depend on where the test runs.
+#[test]
+fn a_codex_caller_that_is_not_a_loaded_thread_is_refused() {
+    let sessions = vec![cx("/left/.codex", "11111111-1111-7111-8111-111111111111")];
+    let roots = Roots {
+        proc_root: PathBuf::from("/absent-proc"),
+        socks: PathBuf::from("/absent-socks"),
+    };
+    let env: HashMap<String, String> = HashMap::from([
+        (
+            "CODEX_THREAD_ID".into(),
+            "00000000-0000-0000-0000-000000000000".into(),
+        ),
+        ("CODEX_HOME".into(), "/nonexistent".into()),
+    ]);
+    let get = |k: &str| env.get(k).cloned();
+    let err = caller_session(&sessions, &roots, 999, &serde_json::json!({}), &get)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        err.contains("Codex caller is not a loaded thread in its CODEX_HOME"),
+        "{err}"
+    );
+}
+
 #[test]
 fn request_metadata_wins_over_inherited_thread_and_invalid_metadata_is_not_ignored() {
     let a = "11111111-1111-7111-8111-111111111111";
