@@ -1,10 +1,13 @@
 ---
 kind: entry
-status: open
+status: promoted
 title: An instrument that validates its own write is not a check — four found in one session
+closed: 2026-12-12
 created: 2026-08-26
 entry_kind: friction
-status_since: 2026-08-26
+log:
+- '2026-12-12 open -> promoted codescout:6a1812b9-9030-4cc7-b643-d3635ab5af6c'
+status_since: 2026-12-12
 ---
 
 ## R-5 — An instrument that validates its own write is not a check — four found in one session
@@ -123,3 +126,7 @@ its own write gets past a session with this bullet loaded, that is the signal th
 failed, and it costs nothing to collect.
 
 **Index row:** | R-5 | 2026-08-26 | promoted | A check that reads where the writer wrote, or is computed from what it judges, cannot fail — four instruments in one session. **PROMOTED 2026-08-26 on evidence**, shipped in the Phase 1 bullet adjacent to the positive-control law. The unprimed control measured 0/3 — the behaviour is absent by default — but per `roster-audit-session-log:F-13` the harness cannot validate the promotion itself | `roster-audit-session-log:F-6` `roster-audit-session-log:F-7` `roster-audit-session-log:F-8` `roster-audit-session-log:W-2` |
+
+## Closed
+
+**Promoted to:** codescout-companion/skills/reconnaissance/references/seam-classes.md line 20 (the bullet "A check that reads where the writer wrote ... cannot fail", which cites R-5). Its Verdict was promoted since 2026-08-26 and the status had stayed open; checked on 2026-12-12 that the bullet is in the file.

@@ -1,10 +1,13 @@
 ---
 kind: entry
-status: open
+status: promoted
 title: The positive-control law was in context and still did not fire — it is framed for searches, and the instrument was a report
+closed: 2026-12-12
 created: 2026-08-26
 entry_kind: friction
-status_since: 2026-08-26
+log:
+- '2026-12-12 open -> promoted codescout:6a1812b9-9030-4cc7-b643-d3635ab5af6c'
+status_since: 2026-12-12
 ---
 
 ## R-4 — The positive-control law was in context and still did not fire — it is framed for searches, and the instrument was a report
@@ -150,3 +153,7 @@ re-specify what it waits for. Deliberately not taken unilaterally. See
 `roster-audit-session-log:F-12`.
 
 **Index row:** | R-4 | 2026-08-26 | promoted | Positive-control law was loaded and still missed — framed for searches, instrument was a report. 6th recurrence; placement fix applied `f53aaea`; **TWO** scenarios were built to score it, both **measured tautological** (treat 3/3, ctrl 3/3, Δ+0.00 each), and all six control runs probed unprompted — the behaviour is base competence, so this harness cannot measure the effect at all | `roster-audit-session-log:F-4` `roster-audit-session-log:F-6` |
+
+## Closed
+
+**Promoted to:** codescout-companion/skills/reconnaissance/references/seam-classes.md line 19 (the positive-control bullet, which now fires on a report, scan, linter or diagnostic, not only on an empty search: the placement fix of f53aaea). Its Verdict was promoted since 2026-08-26 and the status had stayed open; checked on 2026-12-12 that the bullet is in the file. The effect stays unmeasured: two eval scenarios came out tautological (treat 3/3, ctrl 3/3).
