@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# session-bridge/scripts/build.sh — test, lint, install the binary, link it onto PATH.
+# session-bridge/scripts/build.sh — check formatting, test, lint, install the binary, link it onto PATH.
 #
 # cargo installs to ${CARGO_HOME:-$HOME/.cargo}/bin (the Claude plugin and hooks/run.sh read it
 # there). The OpenCode plugin and Codex find `session-bridge` through SESSION_BRIDGE_BIN or PATH,
@@ -17,6 +17,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/session-bridge/target}"
 if [ -z "${SB_BUILD_SKIP_CARGO:-}" ]; then
   cd "$ROOT/mcp-server"
+  cargo fmt --check
   cargo test --quiet
   cargo clippy --all-targets --quiet -- -D warnings
   cargo install --path . --locked --quiet

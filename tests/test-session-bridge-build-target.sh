@@ -34,4 +34,16 @@ sys.exit(0 if '${' not in json.dumps(c) and c['command']=='sh' else 1)
 PY
 then pass "plugin MCP command needs no variable expansion by the host"; else fail "plugin MCP command" "uses \${...}"; fi
 
+# Unformatted Rust must stop a release before anything is installed.
+printf '#!/bin/sh\necho "$1 $2" >> "%s/seen"\n[ "$1" = fmt ] && [ "$FAKE_FMT" = fail ] && exit 1\n[ "$1" = install ] && : > "$HOME/.cargo/bin/session-bridge" && chmod +x "$HOME/.cargo/bin/session-bridge"\nexit 0\n' "$TMP" > "$TMP/bin/cargo"
+runrc() { env -u CARGO_TARGET_DIR HOME="$TMP/home" XDG_CACHE_HOME= PATH="$TMP/bin:$PATH" SESSION_BRIDGE_BIN_DIR="$TMP/home/.local/bin" "$@" bash "$BUILD" >/dev/null 2>&1; }
+
+: > "$TMP/seen"; runrc env FAKE_FMT=ok
+grep -qx 'fmt --check' "$TMP/seen" && pass "build.sh runs cargo fmt --check" || fail "fmt --check" "not run: $(cat "$TMP/seen")"
+
+: > "$TMP/seen"; runrc env FAKE_FMT=fail; rc=$?
+if [ "$rc" -ne 0 ] && ! grep -q '^install' "$TMP/seen" && ! grep -q '^test' "$TMP/seen"; then
+  pass "a failing cargo fmt --check stops the build before test and install"
+else fail "fmt gate" "rc=$rc seen: $(cat "$TMP/seen")"; fi
+
 echo "$PASS passed, $FAIL failed"; [ "$FAIL" -eq 0 ]
