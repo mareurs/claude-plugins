@@ -86,6 +86,17 @@
       "category": "ui"
     },
     {
+      "name": "compact-skill-filter",
+      "source": "./compact-skill-filter",
+      "description": "Claude Code mod: after /compact, drops the earlier-invoked skill bodies that Claude Code attaches, except the codescout ones.",
+      "author": {
+        "name": "Marius"
+      },
+      "license": "MIT",
+      "keywords": ["hooks", "mod", "compact", "skills"],
+      "category": "ui"
+    },
+    {
       "name": "codescout-display",
       "source": "./codescout-display",
       "description": "Claude Code mod: draws each codescout tool call as one compact card in verbose mode, with a colored diff for edits and a fold for long results.",
