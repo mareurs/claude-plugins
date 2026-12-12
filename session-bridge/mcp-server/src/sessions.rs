@@ -333,14 +333,14 @@ fn resolve_agy_caller<'a>(
             .iter()
             .filter(|s| {
                 matches!(s, Session::Agy(e) if e.session_id == sid
-                    && data_dir.as_ref().is_none_or(|d| {
-                        &e.data_dir == d
-                            || data_dir_canon.as_ref().is_some_and(|c| {
-                                let ec = std::fs::canonicalize(&e.data_dir)
-                                    .unwrap_or_else(|_| e.data_dir.clone());
-                                &ec == c
-                            })
-                    }))
+                && data_dir.as_ref().is_none_or(|d| {
+                    &e.data_dir == d
+                        || data_dir_canon.as_ref().is_some_and(|c| {
+                            let ec = std::fs::canonicalize(&e.data_dir)
+                                .unwrap_or_else(|_| e.data_dir.clone());
+                            &ec == c
+                        })
+                }))
             })
             .collect();
         return match hits.as_slice() {
