@@ -25,3 +25,7 @@ status_since: 2026-12-12
 **Tests added:** the regression test and its `path:line`, or why there is none.
 
 **Resume:** the next concrete action.
+
+## Now
+
+Found 2026-12-12 while fixing the session-bridge discover test. cargo fmt --check in session-bridge/mcp-server reports a diff in src/sessions.rs near line 333 (the agy data_dir filter closure, in the code of commit f492e5ba). scripts/build.sh runs cargo test, clippy and install, never cargo fmt, so release.sh does not catch it. Low severity: formatting only. Fix: run cargo fmt on that file in its own commit, and decide whether build.sh should run cargo fmt --check.
