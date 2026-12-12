@@ -72,11 +72,11 @@ no block and passes the text through. The cost is the old behaviour, not a broke
 
 ## Open point, for the builder
 
-- The hook cannot tell a compact reload of channel 1 from a fresh `startup`. Dropping the
-  superpowers text on `startup` would remove `using-superpowers` for good. The builder must
-  check whether the event carries the source (for example `e.origin` or a `session.start`
-  flag set by the mod), and drop only after a compact. If it cannot tell, the mod filters
-  channel 2 only and leaves channel 1 as is.
+- Checked in the mod types: `e.origin` of a hook row holds `kind: 'hook'` and `event:
+  'SessionStart'`, with no `startup`/`compact` source. The mod therefore sets a flag on the
+  `session.compact` event and drops the superpowers text only while the flag is set. The
+  plan's Task 2 step 1 finds the event that clears the flag. If the flag cannot be cleared
+  safely, the mod filters channel 2 only and leaves channel 1 as is.
 
 ## Test
 
