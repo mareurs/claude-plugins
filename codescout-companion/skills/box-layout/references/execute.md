@@ -4,7 +4,7 @@ Details of `SKILL.md`: the rules of each target for section 6 (the targets `new:
 
 ## Targets of section 6
 
-- `new:<template> <box>/<collection>`: `codescout box new <template> <box>/<collection> --title "<title>"`. For a skill-folder template, `<template>` is its folder path. When it prints `NOT DONE` about the `.gitignore` line, commit that line first (the bootstrap check) and repeat. For a box candidate, add the `**Grown from:**` line to the new readme before the commit. Then commit the paths `box new` printed, the readme among them. Then move each open entry of the topic: `codescout box <from> promote <entry> --to <box>/<collection>`, and add `--kind <kind>` when the target declares several kinds.
+- `new:<template> <box>/<collection>`: `codescout box new <template> <box>/<collection> --title "<title>"`. For a skill-folder template, `<template>` is its folder path. When it prints `NOT DONE` about the `.gitignore` line, commit that line first (the bootstrap check) and repeat. For a box candidate, add the `**Grown from:**` line to the new readme before the commit. Then commit the paths `box new` printed, the readme among them. Then move each open entry of the topic: `codescout box <from> promote <entry> --to <box>/<collection>`, and add `--kind <kind>` when the target lists several kinds (`kinds:` of `codescout box <address>`); a typed target also needs the fields of its type (`references/boxes.md`, "Typed collections").
 - `no-box`: the `doc` tool's `move` action, as the findings table says. Its `id` is the document key (the `find` action on the path returns it), never a path. It prints no git line: commit the paths of `stage_together`.
 - `archive` row whose source is a flat file: not executed here; the tracker hygiene sweep archives it.
 - `archive` row whose source is a collection address: `codescout box <box>/<collection> end`. It refuses a ledger and a collection with an open entry; then tell the operator, no move.
@@ -58,6 +58,6 @@ When the operator says `reopen`, close the rejected row `dropped` and run the gi
 
 ## Fields of a `record` row
 
-JSON lines on stdin, one object per row: `finding` (`layout-note`, `homeless`, `unused`, `misused`, `redundant`, `candidate`, `no-box`, `unplanned`, `other`), `source`, `target` (`<box>/<collection>`, `mv:…`, `new:…`, `summary:…`, `archive` or `no-box`), `decision` (`approved`, `changed`, `rejected`, `deferred`; `changed` needs `proposed_target`, the skill's own target), `outcome` (`done`, `refused` when a command refused, `none` for a row not executed: rejected, deferred, cut off, or an approved flat-file `archive`), optional `reason` (`null` means absent).
+JSON lines on stdin, one object per row: `finding` (`layout-note`, `homeless`, `unused`, `misused`, `redundant`, `candidate`, `no-box`, `unplanned`, `empty-box`, `no-rule`, `other`), `source`, `target` (`<box>/<collection>`, `mv:…`, `new:…`, `summary:…`, `archive` or `no-box`), `decision` (`approved`, `changed`, `rejected`, `deferred`; `changed` needs `proposed_target`, the skill's own target), `outcome` (`done`, `refused` when a command refused, `none` for a row not executed: rejected, deferred, cut off, or an approved flat-file `archive`), optional `reason` (`null` means absent).
 
 A run that stops at a refusal still makes the call after Execute; a row not run gets `none`.

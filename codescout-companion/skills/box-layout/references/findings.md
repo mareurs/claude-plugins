@@ -18,6 +18,6 @@ A `new:` row for a box candidate adds the line `**Grown from:** [[runtime-runtim
 |---|---|---|
 | box without a rule | a key of `boxes[]` with no rule by the order of `references/boxes.md` ("The rule of a box") | `summary:<sentence>` with the box key as `source`; the operator writes the sentence at the gate |
 | empty box | a key of `boxes[]` whose `collections` is empty in `codescout box --json` | `archive` with the box key as `source`: remove its readme (`references/execute.md`) |
-| unplanned change | a change that `layout_changes.py` lists and no row of the newest plan entry names | no plan row: one gate line per change (`references/boxes.md`, "Unplanned changes") |
+| unplanned change | a change that `layout_changes.py` lists and no row of the newest plan entry made | no plan row: one gate line per change (`references/boxes.md`, "Unplanned changes") |
 
-An empty box gets the `archive` row only. In `record`, an `empty box` row has finding `unused` and a `box without a rule` row has finding `other`.
+An empty box gets no `box without a rule` row. In `record`, an `empty box` row has finding `empty-box` and a `box without a rule` row has finding `no-rule`.

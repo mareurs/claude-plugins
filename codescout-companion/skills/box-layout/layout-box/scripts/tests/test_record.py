@@ -408,6 +408,27 @@ def test_unplanned_finding_is_filed(world, monkeypatch, capsys):
     assert world.creates[0]["extra"]["finding"] == "unplanned"
 
 
+@pytest.mark.parametrize("finding,source,target", [
+    ("empty-box", "frictions", "archive"),
+    ("no-rule", "system", "summary:The memory of the system as it runs."),
+])
+def test_box_findings_are_filed(finding, source, target, world, monkeypatch, capsys):
+    code, out = run(
+        world, monkeypatch, capsys,
+        lines(row(finding=finding, source=source, target=target)),
+    )
+    assert code == 0, out
+    assert world.creates[0]["extra"]["finding"] == finding
+    assert world.creates[0]["title"] == f"{PROJECT}: {finding} {source}"
+
+
+def test_the_readme_enum_is_the_verb_findings(world):
+    readme = (VERB_PATH.parent.parent / "readme.md").read_text()
+    block = readme.split("  finding:\n", 1)[1].split("  source:\n", 1)[0]
+    values = [l.strip()[2:] for l in block.splitlines() if l.strip().startswith("- ")]
+    assert values == world.verb.FINDINGS
+
+
 def test_the_verb_has_no_banned_import():
     import ast
 

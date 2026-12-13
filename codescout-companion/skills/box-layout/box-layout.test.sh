@@ -456,7 +456,15 @@ hasbrefline "boxes.md: the scripts index gap is in the collection check" 'codesc
 hasbrefline "boxes.md: the skill fixes no scripts index" 'fix nothing'
 hasbref 'python3 <skill dir>/layout_changes.py <repo> --json' "boxes.md: unplanned changes come from layout_changes.py"
 hasbrefline "boxes.md: the skill collections are left out" '`codescout/recon`, `codescout/hygiene`, `codescout/pika`, `codescout/prompt-hamsa` and `codescout/layout`'
-hasbrefline "boxes.md: drop the changes the newest plan names before the gate" 'Before the gate, drop each change' 'a row of the newest plan entry names'
+hasbrefline "boxes.md: drop only a change a row of the newest plan made, matched on its target address" 'Before the gate, drop a change that a row of the newest plan entry made' 'its target address' 'is the target address of a row'
+hasbrefline "boxes.md: an archive change is dropped only for a row of that source with target archive" 'an `archive` of the `source` of a row whose target is `archive`'
+if grep -qF 'a row of the newest plan entry names' "$BREF" "$FREF" 2>/dev/null; then fail "no drop by a mentioned address" "boxes.md or findings.md drops a change for any address the plan names"; else pass "no drop by a mentioned address"; fi
+hasbrefline "boxes.md: two changes of one source make one row naming both SHAs" 'Two changes of one `source` in one run make one row' 'the newest change' 'both SHAs'
+inorder "$BREF" "boxes.md: a typed target takes --kind, else the type's kind" 'pass `--kind` (a kind the target lists)' 'each field the type requires' 'without `--kind` the entry takes the type' 
+if grep -qF 'and the entry takes the type' "$BREF" 2>/dev/null; then fail "one --kind rule" "boxes.md still says the entry always takes the type's kind"; else pass "one --kind rule"; fi
+hasrefline "execute: --kind when the target lists several kinds, typed fields in boxes.md" '`--kind <kind>` when the target lists several kinds' '`references/boxes.md`'
+if grep -qF 'in the order they come' "$BREF" 2>/dev/null; then fail "templates: no order claim" "boxes.md claims an order of the refusals"; else pass "templates: no order claim"; fi
+hasbrefline "templates: write the whole contract at once" 'Write the whole contract' 'at once'
 hasbref 'made without a plan: <sha> <date> <source> -> <target>' "boxes.md: the gate line of an unplanned change"
 hasbrefline "boxes.md: an unplanned change is recorded with finding unplanned and the SHA" 'finding `unplanned`' '`reason` naming the SHA'
 hasbrefline "boxes.md: keep is approved done, a mistake rejected none" 'decision `approved`, outcome `done`' 'decision `rejected`, outcome `none`'
@@ -465,6 +473,9 @@ hasbrefline "boxes.md: a run of unplanned changes only files no plan" 'only rows
 for finding in 'box without a rule' 'empty box' 'unplanned change'; do
   grep -qE "^\| $finding \|[^|]+\|[^|]+\|$" "$FREF" 2>/dev/null && pass "findings.md row: $finding" || fail "findings.md row: $finding" "no 3-cell table row"
 done
+hasfref 'An empty box gets no `box without a rule` row.' "findings.md: an empty box gets no box-without-a-rule row"
+hasfrefline "findings.md: record finding values of the box findings" 'an `empty box` row has finding `empty-box`' 'a `box without a rule` row has finding `no-rule`'
+hasrefline "execute: record findings list empty-box and no-rule" 'JSON lines on stdin' '`empty-box`' '`no-rule`'
 hasfrefline "findings.md: unused box skips a folder git ignores" '`unused box` skips a collection' '`git check-ignore -q <dir>`'
 hasref 'NOT DONE — box `<box>` holds no collection' "execute quotes: no verb removes an empty box"
 # execute.md: the table is the rule of a default box not made yet; the box-key rows

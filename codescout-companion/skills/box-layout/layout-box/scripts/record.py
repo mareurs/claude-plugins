@@ -10,7 +10,8 @@ The verb takes no flag. The `project` is the folder name of the main checkout of
 linked worktree files under the repository's name (the basename of `CODESCOUT_PROJECT` when git cannot say).
 Run it as `codescout box codescout/layout record`: the binary sets `CODESCOUT_PROJECT`.
 
-Values: `finding` is one of layout-note, homeless, unused, misused, redundant, candidate, no-box, unplanned, other;
+Values: `finding` is one of layout-note, homeless, unused, misused, redundant, candidate, no-box, unplanned, empty-box, no-rule,
+other;
 `decision` one of approved, changed, rejected, deferred; `outcome` one of done, refused, none. A
 `target` and a `proposed_target` are `<box>/<collection>` (an existing collection; lowercase words, digits and
 hyphens, one slash) or start with `mv:<box>/<collection>`, `new:<template> <box>/<collection>`,
@@ -41,7 +42,8 @@ import codescout
 
 ENTRY_KIND = "proposal"
 FINDINGS = [
-    "layout-note", "homeless", "unused", "misused", "redundant", "candidate", "no-box", "unplanned", "other",
+    "layout-note", "homeless", "unused", "misused", "redundant", "candidate", "no-box", "unplanned", "empty-box", "no-rule",
+    "other",
 ]
 DECISIONS = ["approved", "changed", "rejected", "deferred"]
 OUTCOMES = ["done", "refused", "none"]
