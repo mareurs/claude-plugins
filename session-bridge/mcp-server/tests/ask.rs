@@ -115,13 +115,19 @@ fn fork_argv_keeps_the_parents_tool_list_so_the_fork_reads_its_cache() {
     // by a permission rule instead.
     let argv = fork_argv("S", "m", "Q");
     for flag in ["--tools", "--disallowedTools", "--disallowed-tools"] {
-        assert!(!argv.iter().any(|a| a == flag), "{flag} removes a tool from the list");
+        assert!(
+            !argv.iter().any(|a| a == flag),
+            "{flag} removes a tool from the list"
+        );
     }
     let at = |flag: &str| argv.iter().position(|a| a == flag).unwrap();
     assert_eq!(argv[at("--permission-mode") + 1], "dontAsk");
     assert_eq!(argv[at("--allowedTools") + 1], "Read,Grep,Glob");
     let sep = argv.iter().position(|a| a == "--").unwrap();
-    assert!(at("--allowedTools") < sep, "the rule goes before the question");
+    assert!(
+        at("--allowedTools") < sep,
+        "the rule goes before the question"
+    );
 }
 
 #[test]
