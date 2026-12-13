@@ -81,7 +81,7 @@ Findings go into the repository's one **recon box**, key `recon`, a stream that 
 
 This is a check on the sentence you are about to write, not on your choice of tool — which is why it lives here and not in Phase 1. Both recorded failures happened in sessions that had already invoked this skill, while writing up a result (`codescout:R-125`, `codescout:bug-fix-session-log:F-78`).
 
-**Make the box (first run only).** Run `codescout box` (in a linked worktree, `codescout box --project <main>`, below). If it does not list `recon`, make it once, then run the two commit lines the command prints:
+**Make the box (first run only).** Run `codescout box recon list` (in a linked worktree, `codescout box --project <main> recon list`, below). If it answers `NOT SHOWN`, make the box once, then run the two commit lines the command prints:
 
 ```bash
 codescout box new <skill dir>/recon-box --title "Reconnaissance log"

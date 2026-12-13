@@ -55,7 +55,7 @@ directory, the status vocabularies and the staleness threshold N (default **45 d
 No convention docs: say so, run the **thin sweep** (every detector but D1 and D5, which read the
 index), and emit a finding recommending a conventions bootstrap.
 
-If `codescout box` does not list `hygiene`, make the box now. First run `git diff -- .gitignore`:
+If `codescout box hygiene list` answers `NOT SHOWN`, make the box now. First run `git diff -- .gitignore`:
 when it holds changes other than the line `/.codescout/derived.db*`, stop and tell the operator.
 Otherwise make sure `.gitignore` holds that line and commit it by name when it changed. Then:
 
