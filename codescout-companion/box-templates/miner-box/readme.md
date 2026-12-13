@@ -30,7 +30,7 @@ The log of the context miner of this repository. It ends when every entry is ter
 
 - `friction`: a search that cost calls. The answer was in one place and the miner looked in another first, a memory was stale, or `box find` missed what `search_by_description` found. Say what the miner searched and where the answer was.
 - `win`: a search route that found the answer fast. Say which route and what it saved.
-- `lesson`: one rule that the next miner run must follow, written after a friction or a win. The miner reads every open lesson before it searches (`codescout box miner lessons`).
+- `lesson`: one rule that the next miner run must follow, written after a friction or a win. The miner reads every open lesson before it searches (`codescout box miner lessons`). In a linked worktree every `codescout box miner ...` command takes `--project <main>` after `box`; the hook prints the right command.
 
 File at most one friction or win and one lesson per run, and only when the search cost at least 3 calls more than the shortest route, or two sources disagreed.
 
@@ -38,7 +38,7 @@ File at most one friction or win and one lesson per run, and only when the searc
 
 File a lesson when a friction or a win taught a rule that the next run can apply without reading that entry. One lesson holds one rule. Cite the entry that taught it.
 
-`codescout box miner add --kind lesson --title "<topic>: <rule in one line>" --text body -`, with the body from the entry template below.
+`codescout box miner add --kind lesson --title "<topic>: <rule in one line>" --text body -`, with the body from the entry template below. In a linked worktree add `--project <main>` after `box`.
 
 A lesson stays `open` while the miner must read it. The operator or a main agent ends it, not the miner:
 
@@ -49,7 +49,7 @@ Keep lessons short. The miner reads all open lessons on every run, so a lesson t
 
 ## How an entry ends
 
-The operator or a main agent ends an entry during mining. The miner leaves its entries `open`.
+The operator or a main agent ends an entry when it reviews the box. The miner leaves its entries `open`.
 
 - `done`: finished, and nothing is worth keeping.
 - `promoted`: the content went to a box that lasts, or to a file. The entry names it in a `**Promoted to:**` line.
@@ -59,7 +59,7 @@ A confirmed win stays `open` until it is promoted or dropped.
 
 ## Check
 
-`codescout box miner check` reports a `lesson` that lacks a `**Rule:**` line, an `**Applies when:**` line, or a `[[key]]` in its `**Because:**` line.
+`codescout box miner check` (in a linked worktree `codescout box --project <main> miner check`) reports a `lesson` that lacks a `**Rule:**` line, an `**Applies when:**` line, or a `[[key]]` in its `**Because:**` line.
 
 ## Entry template
 
@@ -67,7 +67,7 @@ Friction and win:
 
 **Searched:** <what the miner looked for and the route it took, with the calls it cost>
 
-**Found in:** <where the answer was, with path:line or a box key>
+**Found in:** <where the answer was, with path:line or a box key, or "nowhere">
 
 **Worth keeping:** <the lesson in one line, or the route that worked, or "nothing">
 
