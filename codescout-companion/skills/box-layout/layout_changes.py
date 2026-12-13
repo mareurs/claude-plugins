@@ -38,7 +38,7 @@ SEP = "\x01"
 
 
 def git(repo, *args):
-    done = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
+    done = subprocess.run(["git", "-c", "core.quotePath=false", "-C", str(repo), *args], capture_output=True, text=True)
     return done.stdout if done.returncode == 0 else ""
 
 
@@ -74,7 +74,7 @@ def changes_since(repo, mark):
         repo, "log", f"{mark}..HEAD", "--reverse", "--name-status", "-M", "--date=short",
         f"--format={SEP}%H{SEP}%ad{SEP}%s", "--", *READMES,
     )
-    changes = []
+    changes = []  # (head, status, source address, target)
     head = None
     for line in out.split("\n"):
         if line.startswith(SEP):
@@ -86,17 +86,33 @@ def changes_since(repo, mark):
             continue
         status, paths = parts[0][0], parts[1:]
         if status == "R" and len(paths) == 2:
-            source, new = address(paths[0]), address(paths[1])
-            if source and new:
-                changes.append((head, source, f"mv:{new}"))
+            old, new = address(paths[0]), address(paths[1])
+            if old and new:
+                changes.append((head, "R", old, f"mv:{new}"))
+            elif old:
+                changes.append((head, "D", old, "archive"))
+            elif new:
+                changes.append((head, "A", new, f"new:{template_of(repo, head[0], paths[1])} {new}"))
         elif status == "A":
             new = address(paths[0])
             if new:
-                changes.append((head, new, f"new:{template_of(repo, head[0], paths[0])} {new}"))
+                changes.append((head, "A", new, f"new:{template_of(repo, head[0], paths[0])} {new}"))
         elif status == "D":
             old = address(paths[0])
             if old:
-                changes.append((head, old, "archive"))
+                changes.append((head, "D", old, "archive"))
+    # A move plus a readme edit in one commit reads as D + A: pair them when exactly one
+    # D and one A of that commit share the collection name.
+    paired = []
+    for sha in dict.fromkeys(c[0][0] for c in changes):
+        mine = [c for c in changes if c[0][0] == sha]
+        ds = [c for c in mine if c[1] == "D"]
+        as_ = [c for c in mine if c[1] == "A"]
+        if len(ds) == 1 and len(as_) == 1 and ds[0][2].split("/")[1] == as_[0][2].split("/")[1]:
+            paired.append(((sha, ds[0][0][1], ds[0][0][2]), ds[0][2], f"mv:{as_[0][2]}"))
+            mine = [c for c in mine if c[1] not in ("D", "A")]
+        paired += [(c[0], c[2], c[3]) for c in mine]
+    changes = paired
     result = []
     for (sha, date, subject), source, target in changes:
         named = target.rsplit(" ", 1)[-1].removeprefix("mv:")
@@ -114,6 +130,10 @@ def main(argv=None):
         args = ap.parse_args(argv)
     except SystemExit as e:
         return 2 if e.code else 0
+    top = subprocess.run(["git", "-C", args.repo, "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    if top.returncode != 0 or Path(top.stdout.strip()).resolve() != Path(args.repo).resolve():
+        print(f"layout_changes.py: {args.repo} is not the top of a git repository", file=sys.stderr)
+        return 2
     mark = find_mark(args.repo)
     changes = changes_since(args.repo, mark) if mark else []
     json.dump({"mark": mark, "changes": changes}, sys.stdout, indent=2)

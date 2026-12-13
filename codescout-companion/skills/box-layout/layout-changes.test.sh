@@ -79,6 +79,34 @@ check "later layout record moves the mark" "d['mark'] == '$MARK2' and d['changes
 put docs/boxes/quality/after/readme.md "after"; commit "after the record"
 check "only changes after the new mark" "[c['source'] for c in d['changes']] == ['quality/after']"
 
+# 8. fix round 1
+# 8a. move plus a readme edit in one commit (git reports D + A) is one mv
+new_repo moveedit; put README.md; commit init
+put docs/boxes/k/debug/readme.md "debug rule"; commit "boxes"
+put "$PLAN" "plan"; commit "plan"
+mkdir -p "$R/docs/boxes/s/debug"; git -C "$R" rm -q docs/boxes/k/debug/readme.md
+put docs/boxes/s/debug/readme.md $'---\ntemplate: notes\n---\ncompletely different words'; commit "move and edit"
+check "test_move_plus_edit_pairs_as_mv" \
+  "len(d['changes']) == 1 and d['changes'][0]['source'] == 'k/debug' and d['changes'][0]['target'] == 'mv:s/debug'"
+# 8b. a rename with one side at collection level
+new_repo halfrename; put README.md; commit init
+put docs/boxes/a/b/readme.md "rule"; put docs/boxes/c/d/readme.md "rule two"; commit "boxes"
+put "$PLAN" "plan"; commit "plan"
+git -C "$R" mv docs/boxes/a/b/readme.md docs/boxes/a/readme.md
+mkdir -p "$R/docs/boxes/c/d/x"; git -C "$R" mv docs/boxes/c/d/readme.md docs/boxes/c/d/x/readme.md
+commit "half renames"
+check "test_rename_with_one_collection_side" \
+  "[(c['source'], c['target']) for c in d['changes']] == [('a/b', 'archive'), ('c/d', 'archive')]"
+# 8c. non-ASCII path
+new_repo ascii; put README.md; commit init
+put "$PLAN" "plan"; commit "plan"
+put "docs/boxes/quality/séance/readme.md" "r"
+commit "non-ascii collection"
+check "test_non_ascii_collection_is_listed" "[c['source'] for c in d['changes']] == ['quality/séance']"
+# 8d. not a repository
+python3 "$X" "$TMP" --json >/dev/null 2>"$TMP/err"; rc=$?
+{ [ "$rc" = 2 ] && [ -s "$TMP/err" ]; } && pass "test_bad_repo_path_exits_2_with_reason" || fail "bad repo path" "rc=$rc"
+
 # 7. usage
 python3 "$X" "$R" >/dev/null 2>&1; rc=$?
 [ "$rc" = 2 ] && pass "no --json is a usage error (exit 2)" || fail "usage exit" "rc=$rc"

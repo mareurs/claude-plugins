@@ -93,7 +93,7 @@ Detection reads the diff, not the commit subject. The binary commits nothing; it
 - **The read:** `git log <mark>..HEAD --name-status -M --format='%h %cs %s' -- 'docs/boxes/*/readme.md' 'docs/boxes/*/*/readme.md'`. A renamed collection readme is a move (`mv:<to>`), an added one a new collection (`new:<template> <address>`, the template from the readme's `template:` key, else `unknown`), a deleted one a removal (`archive`). A box readme added alone makes no row: the collections moved or made into it carry the box, and a box that holds none is the `empty box` finding.
 - **Not counted:** a collection that a skill of this repository makes in its normal flow (the addresses of `recon-box`, `hygiene-box`, `pika-box`, the prompt-hamsa box and `layout-box`, listed in the reference), and a change that a row of the newest plan names.
 - The gate lists them as one block: "made without a plan: <sha> <date> <change>". The operator answers per line: keep (recorded `approved`, `done`) or mark as a mistake (recorded `rejected`, `none`, with a reason; the operator decides by hand whether to undo it).
-- They are recorded by the same `record` call as the other rows, with the new finding value `unplanned`, `source` the old address (or the template for a new collection), `target` as above, and `reason` naming the SHA.
+- They are recorded by the same `record` call as the other rows, with the new finding value `unplanned`, `source` the old address (the address itself for a new collection; its template is in `target`), `target` as above, and `reason` naming the SHA.
 - A run whose only rows are unplanned changes files no plan: `record` moves the mark.
 
 ### `codescout/layout` and `record`
