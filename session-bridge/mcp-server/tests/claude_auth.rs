@@ -202,7 +202,6 @@ PY
         &target,
         "main:1",
         "auth probe",
-        "haiku",
         5,
         &state,
         None,

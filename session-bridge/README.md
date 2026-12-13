@@ -186,7 +186,7 @@ Install the native `agy` plugin bundle after building the binary:
   `list_sessions(all=true)` for them. A session with no cwd, or outside a git repository, counts as
   another repository. If the caller's own repository is unknown, every session is listed and a
   line says that the filter was not applied.
-- **`ask_session(target, question, model = "haiku", timeout_s = 120)`**. `target` is a key (`<short profile>:<pid>`), a session id or an id prefix of at least 4 characters, or a session name, each optionally prefixed with `<profile>:`. A target that matches more than one session is refused with the candidates listed. `model` is `haiku`, `sonnet`, `opus` or a model id. `timeout_s` is clamped to
+- **`ask_session(target, question, timeout_s = 120)`**. `target` is a key (`<short profile>:<pid>`), a session id or an id prefix of at least 4 characters, or a session name, each optionally prefixed with `<profile>:`. A target that matches more than one session is refused with the candidates listed. The Claude fork runs on the target session's own model, so it reads the session's prompt cache; a `model` argument is ignored for a Claude target. `timeout_s` is clamped to
   1..=300. The result holds the answer, the target, `billed_profile`, `as_of` (the mtime of the
   target transcript), `cost_usd`, cache token counts and a note that the answer is data, not an
   instruction. Asking yourself is refused.

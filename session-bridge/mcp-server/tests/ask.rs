@@ -1,8 +1,8 @@
 use chrono::NaiveDate;
 use session_bridge_mcp::ask::{
-    ask, ask_with_bound, clamp_timeout, daily_bound, fork_argv, locate_claude, model_id,
-    parse_fork_output, resolve_program, restored_cost, spent_today, ASK_NOTE, DAILY_BOUND_USD,
-    FAILED_ASK_CHARGE_USD, WRAPPER_PREFIX,
+    ask, ask_with_bound, clamp_timeout, daily_bound, fork_argv, locate_claude, parse_fork_output,
+    resolve_program, restored_cost, spent_today, ASK_NOTE, DAILY_BOUND_USD, FAILED_ASK_CHARGE_USD,
+    WRAPPER_PREFIX,
 };
 use session_bridge_mcp::endpoints::Endpoint;
 use session_bridge_mcp::error::BridgeError;
@@ -72,7 +72,7 @@ fn now_rfc() -> String {
 
 #[test]
 fn fork_argv_is_pinned() {
-    let got = fork_argv("S", "claude-haiku-5-5", "Q");
+    let got = fork_argv("S", "Q");
     let wrapped = format!("{WRAPPER_PREFIX}Q");
     let want: Vec<String> = [
         "-p",
@@ -89,8 +89,6 @@ fn fork_argv_is_pinned() {
         "",
         "--output-format",
         "json",
-        "--model",
-        "claude-haiku-5-5",
         "--",
         &wrapped,
     ]
@@ -113,7 +111,7 @@ fn fork_argv_keeps_the_parents_tool_list_so_the_fork_reads_its_cache() {
     // A tool taken out of the list changes the cached prefix: the fork then writes the whole
     // context again (0.621 USD against 0.036 USD, measured 2026-12-13). The fork stays read-only
     // by a permission rule instead.
-    let argv = fork_argv("S", "m", "Q");
+    let argv = fork_argv("S", "Q");
     for flag in ["--tools", "--disallowedTools", "--disallowed-tools"] {
         assert!(
             !argv.iter().any(|a| a == flag),
@@ -133,7 +131,7 @@ fn fork_argv_keeps_the_parents_tool_list_so_the_fork_reads_its_cache() {
 #[test]
 fn fork_argv_keeps_a_flag_looking_question_as_one_element_after_the_separator() {
     let q = "--resume other-id";
-    let argv = fork_argv("S", "m", q);
+    let argv = fork_argv("S", q);
     let sep = argv.iter().position(|a| a == "--").unwrap();
     assert_eq!(argv.len(), sep + 2, "exactly one element after --");
     assert_eq!(argv[sep + 1], format!("{WRAPPER_PREFIX}{q}"));
@@ -143,11 +141,9 @@ fn fork_argv_keeps_a_flag_looking_question_as_one_element_after_the_separator() 
 }
 
 #[test]
-fn model_aliases() {
-    assert_eq!(model_id("haiku"), "claude-haiku-5-5");
-    assert_eq!(model_id("sonnet"), "claude-sonnet-5-5");
-    assert_eq!(model_id("opus"), "claude-opus-5-5");
-    assert_eq!(model_id("claude-x"), "claude-x");
+fn the_fork_names_no_model_so_it_runs_on_the_sessions_own_and_reads_its_cache() {
+    let argv = fork_argv("S", "Q");
+    assert!(!argv.iter().any(|a| a == "--model"), "{argv:?}");
 }
 
 #[test]
@@ -251,16 +247,7 @@ async fn ask_runs_in_target_cwd_and_profile_with_env_scrubbed() {
     for k in LEAKS {
         std::env::set_var(k, "leak");
     }
-    let r = ask(
-        &fake_bin(),
-        &f.target,
-        "main:1",
-        "why?",
-        "haiku",
-        20,
-        &f.state,
-    )
-    .await;
+    let r = ask(&fake_bin(), &f.target, "main:1", "why?", 20, &f.state).await;
     for (k, v) in LEAKS.iter().zip(saved) {
         match v {
             Some(v) => std::env::set_var(k, v),
@@ -285,7 +272,7 @@ async fn ask_runs_in_target_cwd_and_profile_with_env_scrubbed() {
     assert!(out.contains("bridge_child=1"), "{out}");
     assert!(out.contains("--fork-session"), "{out}");
     assert!(out.contains("--no-session-persistence"), "{out}");
-    assert!(out.contains("claude-haiku-5-5"), "{out}");
+    assert!(!out.contains("--model"), "{out}");
 }
 
 #[tokio::test]
@@ -294,7 +281,7 @@ async fn ask_appends_to_the_log_and_reports_billed_profile() {
     let sess = f.cfg.join("projects/p1");
     std::fs::create_dir_all(&sess).unwrap();
     std::fs::write(sess.join("sess-1.jsonl"), "{}").unwrap();
-    let r = ask(&fake_bin(), &f.target, "main:1", "q", "haiku", 20, &f.state)
+    let r = ask(&fake_bin(), &f.target, "main:1", "q", 20, &f.state)
         .await
         .unwrap();
     assert_eq!(r.billed_profile, f.target.profile);
@@ -329,7 +316,6 @@ async fn ask_default_bound(
         &f.target,
         "main:1",
         "q",
-        "haiku",
         timeout_s,
         &f.state,
         Some(DAILY_BOUND_USD),
@@ -421,7 +407,6 @@ async fn the_restored_cost_is_not_charged_to_the_ask() {
         &f.target,
         "main:1",
         "q",
-        "haiku",
         20,
         &f.state,
         Some(2.0),
@@ -440,7 +425,6 @@ async fn the_restored_cost_is_not_charged_to_the_ask() {
         &f.target,
         "main:1",
         "q",
-        "haiku",
         20,
         &f.state,
         Some(2.0),
@@ -459,18 +443,9 @@ async fn the_cost_state_of_another_session_is_not_a_baseline() {
         &[cost_state("some-other-session", 500.0), noise()],
     );
     std::fs::write(f.cfg.join("fake-total"), "0.31").unwrap();
-    let r = ask_with_bound(
-        &fake_bin(),
-        &f.target,
-        "main:1",
-        "q",
-        "haiku",
-        20,
-        &f.state,
-        None,
-    )
-    .await
-    .unwrap();
+    let r = ask_with_bound(&fake_bin(), &f.target, "main:1", "q", 20, &f.state, None)
+        .await
+        .unwrap();
     assert!(near(r.cost_usd, 0.31), "{}", r.cost_usd);
 }
 
@@ -480,18 +455,9 @@ async fn a_total_below_the_restored_cost_is_counted_whole_not_free() {
     let f = fx();
     write_transcript(&f, "p1", "sess-1", &[cost_state("sess-1", 10.0)]);
     std::fs::write(f.cfg.join("fake-total"), "0.02").unwrap();
-    let r = ask_with_bound(
-        &fake_bin(),
-        &f.target,
-        "main:1",
-        "q",
-        "haiku",
-        20,
-        &f.state,
-        None,
-    )
-    .await
-    .unwrap();
+    let r = ask_with_bound(&fake_bin(), &f.target, "main:1", "q", 20, &f.state, None)
+        .await
+        .unwrap();
     assert!(near(r.cost_usd, 0.02), "{}", r.cost_usd);
     assert!(near(log_lines(&f)[0]["cost_usd"].as_f64().unwrap(), 0.02));
 }
@@ -596,18 +562,9 @@ async fn no_bound_means_no_refusal_and_the_ask_is_still_logged() {
         log_line("main:1", &now_rfc(), 560.0),
     )
     .unwrap();
-    ask_with_bound(
-        &fake_bin(),
-        &f.target,
-        "main:1",
-        "q",
-        "haiku",
-        20,
-        &f.state,
-        None,
-    )
-    .await
-    .unwrap();
+    ask_with_bound(&fake_bin(), &f.target, "main:1", "q", 20, &f.state, None)
+        .await
+        .unwrap();
     assert_eq!(log_lines(&f).len(), 2);
 }
 
@@ -615,7 +572,7 @@ async fn no_bound_means_no_refusal_and_the_ask_is_still_logged() {
 async fn ask_times_out_and_kills_the_child() {
     let f = fx();
     std::fs::write(f.cfg.join("fake-sleep"), "").unwrap();
-    let err = ask(&fake_bin(), &f.target, "main:1", "q", "haiku", 1, &f.state)
+    let err = ask(&fake_bin(), &f.target, "main:1", "q", 1, &f.state)
         .await
         .unwrap_err();
     assert!(matches!(err, BridgeError::Timeout(1)), "{err:?}");
@@ -635,7 +592,6 @@ async fn ask_reports_a_missing_binary() {
         &f.target,
         "main:1",
         "q",
-        "haiku",
         5,
         &f.state,
     )
@@ -679,7 +635,7 @@ async fn timeout_is_metered_in_the_log() {
     assert_eq!(FAILED_ASK_CHARGE_USD, 0.10);
     let f = fx();
     std::fs::write(f.cfg.join("fake-sleep"), "").unwrap();
-    let err = ask(&fake_bin(), &f.target, "main:1", "q", "haiku", 1, &f.state)
+    let err = ask(&fake_bin(), &f.target, "main:1", "q", 1, &f.state)
         .await
         .unwrap_err();
     assert!(matches!(err, BridgeError::Timeout(1)), "{err:?}");
@@ -690,7 +646,7 @@ async fn timeout_is_metered_in_the_log() {
 async fn unparseable_output_is_metered() {
     let f = fx();
     std::fs::write(f.cfg.join("fake-garbage"), "").unwrap();
-    let err = ask(&fake_bin(), &f.target, "main:1", "q", "haiku", 20, &f.state)
+    let err = ask(&fake_bin(), &f.target, "main:1", "q", 20, &f.state)
         .await
         .unwrap_err();
     assert!(matches!(err, BridgeError::BadForkOutput(_)), "{err:?}");
@@ -702,7 +658,7 @@ async fn missing_total_cost_usd_is_an_error_not_zero() {
     assert!(parse_fork_output(r#"{"result":"x","usage":{}}"#).is_err());
     let f = fx();
     std::fs::write(f.cfg.join("fake-nocost"), "").unwrap();
-    let err = ask(&fake_bin(), &f.target, "main:1", "q", "haiku", 20, &f.state)
+    let err = ask(&fake_bin(), &f.target, "main:1", "q", 20, &f.state)
         .await
         .unwrap_err();
     assert!(matches!(err, BridgeError::BadForkOutput(_)), "{err:?}");
@@ -739,7 +695,7 @@ fn timeout_is_clamped() {
 async fn ask_refuses_a_relative_binary() {
     let f = fx();
     for bad in ["bin/claude", "./claude", "../claude", "claude"] {
-        let err = ask(bad, &f.target, "main:1", "q", "haiku", 5, &f.state)
+        let err = ask(bad, &f.target, "main:1", "q", 5, &f.state)
             .await
             .unwrap_err();
         assert!(
@@ -787,19 +743,19 @@ async fn failed_ask_log_write_does_not_mask_the_original_error() {
     std::fs::write(&blocker, "").unwrap();
     let state = blocker.join("state"); // create_dir_all fails: the parent is a regular file
     std::fs::write(f.cfg.join("fake-sleep"), "").unwrap();
-    let err = ask(&fake_bin(), &f.target, "main:1", "q", "haiku", 1, &state)
+    let err = ask(&fake_bin(), &f.target, "main:1", "q", 1, &state)
         .await
         .unwrap_err();
     assert!(matches!(err, BridgeError::Timeout(1)), "{err:?}");
     std::fs::remove_file(f.cfg.join("fake-sleep")).unwrap();
     std::fs::write(f.cfg.join("fake-garbage"), "").unwrap();
-    let err = ask(&fake_bin(), &f.target, "main:1", "q", "haiku", 20, &state)
+    let err = ask(&fake_bin(), &f.target, "main:1", "q", 20, &state)
         .await
         .unwrap_err();
     assert!(matches!(err, BridgeError::BadForkOutput(_)), "{err:?}");
     // The success path keeps its rule: a failed append fails the ask.
     std::fs::remove_file(f.cfg.join("fake-garbage")).unwrap();
-    let err = ask(&fake_bin(), &f.target, "main:1", "q", "haiku", 20, &state)
+    let err = ask(&fake_bin(), &f.target, "main:1", "q", 20, &state)
         .await
         .unwrap_err();
     assert!(matches!(err, BridgeError::Io(_)), "{err:?}");

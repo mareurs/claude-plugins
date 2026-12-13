@@ -33,7 +33,7 @@ pub struct AskArgs {
     pub target: String,
     /// The question to ask the target session.
     pub question: String,
-    /// Claude alias, Codex model id or OpenCode `provider/model`; defaults to haiku for Claude, the target thread's model and reasoning effort for Codex, and the target's own default for OpenCode.
+    /// Claude alias, Codex model id or OpenCode `provider/model`; ignored for Claude (the fork runs on the session's own model); defaults to the target thread's model and reasoning effort for Codex, and the target's own default for OpenCode.
     #[serde(default)]
     pub model: Option<String>,
     /// Seconds to wait for the answer (default 120, clamped to 1..=300).
@@ -142,7 +142,6 @@ pub async fn ask_target(
                 target,
                 asker,
                 &args.question,
-                args.model.as_deref().unwrap_or("haiku"),
                 timeout,
                 state,
             )

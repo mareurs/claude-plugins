@@ -74,18 +74,12 @@ pub(crate) fn configure_target_auth(
     Ok(())
 }
 
-/// `haiku`, `sonnet` and `opus` name a model id; any other value passes through.
-pub fn model_id(alias: &str) -> String {
-    match alias {
-        "haiku" => "claude-haiku-5-5",
-        "sonnet" => "claude-sonnet-5-5",
-        "opus" => "claude-opus-5-5",
-        other => other,
-    }
-    .to_string()
-}
-
-/// The argv for `claude` (binary excluded). The question and the model are the only inputs.
+/// The argv for `claude` (binary excluded). The question is the only input.
+///
+/// The fork names no `--model`: `claude --resume --fork-session` runs on the session's own model
+/// (measured 2026-12-13: a haiku session forked on haiku while the account default was sonnet).
+/// The prompt cache is per model, so any other model reads none of the parent's cache and pays the
+/// whole context as a cache write.
 ///
 /// The fork is read-only by a permission rule, not by a smaller tool list: `--permission-mode dontAsk`
 /// with `--allowedTools Read,Grep,Glob` denies the calls outside the three reads and the shell
@@ -94,7 +88,7 @@ pub fn model_id(alias: &str) -> String {
 /// cache prefix: `--tools Read,Grep,Glob` made every fork write the whole context again (0.621 USD
 /// against 0.036 USD, measured 2026-12-13). Never remove a tool from the list (`--tools`,
 /// `--disallowedTools`, also as `Bash(*)`): it costs the cache.
-pub fn fork_argv(session_id: &str, model: &str, question: &str) -> Vec<String> {
+pub fn fork_argv(session_id: &str, question: &str) -> Vec<String> {
     [
         "-p",
         "--resume",
@@ -110,8 +104,6 @@ pub fn fork_argv(session_id: &str, model: &str, question: &str) -> Vec<String> {
         "",
         "--output-format",
         "json",
-        "--model",
-        model,
         "--",
         &format!("{WRAPPER_PREFIX}{question}"),
     ]
@@ -433,25 +425,22 @@ pub async fn ask(
     target: &Endpoint,
     asker: &str,
     question: &str,
-    model: &str,
     timeout_s: u64,
     state: &Path,
 ) -> Result<AskResult> {
     let claude = profile_dir("CLAUDE_CONFIG_DIR", ".claude");
     let codex = profile_dir("CODEX_HOME", ".codex");
     let bound = daily_bound(&|_| bound_file_content(claude.as_deref(), codex.as_deref()));
-    ask_with_bound(bin, target, asker, question, model, timeout_s, state, bound).await
+    ask_with_bound(bin, target, asker, question, timeout_s, state, bound).await
 }
 
 /// `ask` with the daily bound given: `None` means no bound, and nothing is refused. The ask is
 /// logged either way, so the spend stays visible.
-#[allow(clippy::too_many_arguments)]
 pub async fn ask_with_bound(
     bin: &str,
     target: &Endpoint,
     asker: &str,
     question: &str,
-    model: &str,
     timeout_s: u64,
     state: &Path,
     bound: Option<f64>,
@@ -472,7 +461,7 @@ pub async fn ask_with_bound(
     let restored = restored_cost(target);
     let started = Instant::now();
     let mut cmd = Command::new(bin);
-    cmd.args(fork_argv(&target.session_id, &model_id(model), question))
+    cmd.args(fork_argv(&target.session_id, question))
         .current_dir(&target.launch_cwd)
         .env("CLAUDE_CONFIG_DIR", &target.config_dir)
         .env("SESSION_BRIDGE_CHILD", "1")
