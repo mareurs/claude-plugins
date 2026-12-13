@@ -100,6 +100,17 @@ struct OperatorArgs {
     text: String,
     #[serde(default)]
     model: Option<String>,
+    /// Who a `send` is signed as. Absent or blank: the operator itself.
+    #[serde(default)]
+    sender: Option<String>,
+}
+
+/// The sender label of an operator `send`: the caller's name when it gives one, else the operator.
+fn operator_sender(args: &OperatorArgs) -> String {
+    match args.sender.as_deref().map(str::trim) {
+        Some(name) if !name.is_empty() => name.to_owned(),
+        _ => "overseer (operator)".to_owned(),
+    }
 }
 
 /// The `ask` request for an operator call: the model is the caller's, or the tool's default.
@@ -150,12 +161,13 @@ async fn operator_output(action: OperatorAction) -> anyhow::Result<String> {
             tools::ask_target(target, "overseer-operator:0", &request, &roots, &state).await
         }
         OperatorAction::Send => {
+            let sender = operator_sender(&args);
             let request = tools::SendMessageArgs {
                 target: args.key,
                 message: args.text,
                 timeout_s: None,
             };
-            tools::send_target(target, "overseer (operator)", &request, &roots).await
+            tools::send_target(target, &sender, &request, &roots).await
         }
     }
 }
@@ -697,7 +709,29 @@ mod mcp_input_tests {
 
 #[cfg(test)]
 mod operator_tests {
-    use super::{operator_ask_args, OperatorArgs};
+    use super::{operator_ask_args, operator_sender, OperatorArgs};
+
+    fn parsed(json: &str) -> OperatorArgs {
+        serde_json::from_str(json).unwrap()
+    }
+
+    #[test]
+    fn operator_send_without_sender_signs_as_the_operator() {
+        let args = parsed(r#"{"key":"k","sessionId":"s","text":"t"}"#);
+        assert_eq!(operator_sender(&args), "overseer (operator)");
+    }
+
+    #[test]
+    fn operator_send_signs_as_the_named_sender() {
+        let args = parsed(r#"{"key":"k","sessionId":"s","text":"t","sender":"  investigator "}"#);
+        assert_eq!(operator_sender(&args), "investigator");
+    }
+
+    #[test]
+    fn operator_send_with_blank_sender_signs_as_the_operator() {
+        let args = parsed(r#"{"key":"k","sessionId":"s","text":"t","sender":"   "}"#);
+        assert_eq!(operator_sender(&args), "overseer (operator)");
+    }
 
     #[test]
     fn operator_ask_args_pass_the_model() {
