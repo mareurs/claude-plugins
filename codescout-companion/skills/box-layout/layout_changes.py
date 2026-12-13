@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""List the layout changes made since the last layout plan or record (source 3).
+
+usage: layout_changes.py REPO --json
+
+Prints {"mark": "<sha>" | null, "changes": [...]} and exits 0 (2 on a usage error).
+The mark is the last commit that touched the newest layout plan file
+(docs/boxes/runtime/runtime/*-box-layout-*.md) or docs/boxes/codescout/layout. With no
+plan file, or a plan file with no commit, the mark is null and nothing is listed.
+Each change, oldest first, has the keys:
+  sha, date (YYYY-MM-DD), subject
+  source   the collection that went away or came to be, as <box>/<collection>
+  target   mv:<box>/<collection> | new:<template> <box>/<collection> | archive
+A change is a collection readme (docs/boxes/<box>/<collection>/readme.md) that was
+renamed (mv), added (new) or deleted (archive). Box-level readmes and edits make none.
+The skill collections (recon, hygiene, pika, prompt-hamsa, layout of the codescout box)
+are never counted.
+"""
+import argparse
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+PLAN_GLOB = "docs/boxes/runtime/runtime/*-box-layout-*.md"
+LAYOUT_DIR = "docs/boxes/codescout/layout"
+READMES = ("docs/boxes/*/readme.md", "docs/boxes/*/*/readme.md")
+SKILL_COLLECTIONS = {
+    "codescout/recon",
+    "codescout/hygiene",
+    "codescout/pika",
+    "codescout/prompt-hamsa",
+    "codescout/layout",
+}
+COLLECTION_README = re.compile(r"docs/boxes/([^/]+)/([^/]+)/readme\.md")
+SEP = "\x01"
+
+
+def git(repo, *args):
+    done = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
+    return done.stdout if done.returncode == 0 else ""
+
+
+def address(path):
+    m = COLLECTION_README.fullmatch(path)
+    return f"{m[1]}/{m[2]}" if m else None
+
+
+def template_of(repo, sha, path):
+    """The `template:` value of the readme's frontmatter at `sha`, else \"unknown\"."""
+    lines = git(repo, "show", f"{sha}:{path}").split("\n")
+    if lines and lines[0].strip() == "---":
+        for line in lines[1:]:
+            if line.strip() == "---":
+                break
+            m = re.match(r"^template:\s*(.*?)\s*$", line)
+            if m and m[1].strip("\"'").strip():
+                return m[1].strip("\"'").strip()
+    return "unknown"
+
+
+def find_mark(repo):
+    plans = sorted(Path(repo).glob(PLAN_GLOB))
+    if not plans:
+        return None
+    plan = plans[-1].relative_to(repo).as_posix()
+    sha = git(repo, "log", "-1", "--format=%H", "--", plan, LAYOUT_DIR).strip()
+    return sha or None
+
+
+def changes_since(repo, mark):
+    out = git(
+        repo, "log", f"{mark}..HEAD", "--reverse", "--name-status", "-M", "--date=short",
+        f"--format={SEP}%H{SEP}%ad{SEP}%s", "--", *READMES,
+    )
+    changes = []
+    head = None
+    for line in out.split("\n"):
+        if line.startswith(SEP):
+            _, sha, date, subject = line.split(SEP, 3)
+            head = (sha, date, subject)
+            continue
+        parts = line.split("\t")
+        if head is None or len(parts) < 2:
+            continue
+        status, paths = parts[0][0], parts[1:]
+        if status == "R" and len(paths) == 2:
+            source, new = address(paths[0]), address(paths[1])
+            if source and new:
+                changes.append((head, source, f"mv:{new}"))
+        elif status == "A":
+            new = address(paths[0])
+            if new:
+                changes.append((head, new, f"new:{template_of(repo, head[0], paths[0])} {new}"))
+        elif status == "D":
+            old = address(paths[0])
+            if old:
+                changes.append((head, old, "archive"))
+    result = []
+    for (sha, date, subject), source, target in changes:
+        named = target.rsplit(" ", 1)[-1].removeprefix("mv:")
+        if source in SKILL_COLLECTIONS or named in SKILL_COLLECTIONS:
+            continue
+        result.append({"sha": sha, "date": date, "subject": subject, "source": source, "target": target})
+    return result
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="List layout changes since the last plan or record.")
+    ap.add_argument("repo")
+    ap.add_argument("--json", action="store_true", required=True)
+    try:
+        args = ap.parse_args(argv)
+    except SystemExit as e:
+        return 2 if e.code else 0
+    mark = find_mark(args.repo)
+    changes = changes_since(args.repo, mark) if mark else []
+    json.dump({"mark": mark, "changes": changes}, sys.stdout, indent=2)
+    sys.stdout.write("\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
