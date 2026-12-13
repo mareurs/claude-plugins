@@ -20,8 +20,10 @@
 import { existsSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { readInput, detectFor, git, emit, resolveCodescoutBinary, hasBugsBox, isCodexHost, stateHome } from './lib.mjs';
 import { scratchOpenCount, scratchSubagentLine } from './scratch-pointer.mjs';
+import { isMinerAgent, minerGuide, minerLessons } from './miner-guidance.mjs';
 
 const input = readInput();
 if (!input) process.exit(0);
@@ -139,7 +141,38 @@ Unless the activate response says \`moved: this subagent\`, activate the origina
   msg += 'Call workspace(action="activate", path="<project root>") first.';
 }
 
-msg += `
+// The context miner keeps STEP 0 to STEP 2 and replaces the generic routing with its guide and its lessons
+// (miner-guidance.mjs). It fails open: a miner part that cannot be built leaves the generic payload.
+// `<main>` is the first worktree of `git worktree list`; in a linked worktree the miner box lives there.
+let minerPart = null;
+if (isMinerAgent(agentType)) {
+  try {
+    const listed = (cwd && git(cwd, ['worktree', 'list', '--porcelain'])) || '';
+    const first = listed.split('\n').find((l) => l.startsWith('worktree '));
+    const mainPath = first ? first.slice('worktree '.length) : '';
+    const linked = inLinkedWorktree && mainPath !== '';
+    const templateDir = fileURLToPath(new URL('../box-templates/miner-box', import.meta.url));
+    const rules =
+      d.HAS_CS_SYSTEM_PROMPT === 'true'
+        ? `\n\nRules of this project: read_file(path=".codescout/system-prompt.md"${pin}).`
+        : '';
+    minerPart = `
+
+STEP 3 — your job:
+${minerGuide(binary).trimEnd()}
+
+Filed bugs: ${bugLine}${rules}
+
+${minerLessons(linked ? mainPath : root, binary, templateDir, linked)}`;
+  } catch {
+    minerPart = null;
+  }
+}
+
+if (minerPart !== null) {
+  msg += minerPart;
+} else {
+  msg += `
 
 STEP 3 — pick the tool by what you do:
 • Find or understand code: symbols(path=…) outline of a file; symbols(name=…, include_body=true) one body; search_by_description(query) by concept; grep(pattern) exact text; references(symbol, path) who calls X.
@@ -150,12 +183,13 @@ STEP 3 — pick the tool by what you do:
 
 STEP 4 — read what the project already wrote, on demand:`;
 
-if (d.HAS_CS_SYSTEM_PROMPT === 'true') {
-  msg += `
+  if (d.HAS_CS_SYSTEM_PROMPT === 'true') {
+    msg += `
 • Rules of this project: read_file(path=".codescout/system-prompt.md"${pin}).`;
-}
-msg += `
+  }
+  msg += `
 • Tracking work (bugs, decisions, notes): run \`codescout box\` for the boxes of this project and \`codescout box find "<words>"\` before you file.`;
+}
 
 // The parent's scratch box, only when it holds open entries: a subagent shares its parent's session id. The line
 // goes first (STEP 0): a subagent runs the numbered steps in order, and a line in STEP 4 was not read.
@@ -167,7 +201,7 @@ if (scratchLine) msg = `STEP 0 — ${scratchLine}
 
 ` + msg;
 
-msg += `
+if (minerPart === null) msg += `
 
 Verify at the bytes: a finding needs lines you read, not a grep hit alone. For a claim about how a tool behaves, run the call once and read the real output. Cite file:line for every finding. For bug hunts, end your report with "Ledger checked: <bug ids seen | none>".`;
 

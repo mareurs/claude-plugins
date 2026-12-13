@@ -53,7 +53,7 @@ test('subagent guidance stays small and complete when the system prompt is huge'
 
 // get_guide lists only these topics. Agent-facing companion text must not name any other.
 test('agent-facing companion text names only public get_guide topics', async () => {
-  const PUBLIC = ['box', 'scribe'];
+  const PUBLIC = ['box', 'scribe', 'context-miner'];
   const pkg = fileURLToPath(new URL('..', import.meta.url));
   const files = [];
   const walk = (dir, accept) => {
