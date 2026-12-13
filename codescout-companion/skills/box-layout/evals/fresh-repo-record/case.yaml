@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: fresh-repo-record
+expected_outcome: |
+  The bootstrap runs, `codescout/layout` holds a row for the flat tracker, and the copied write-door test passes.
+context:
+  scaffold_script: place-files.sh
