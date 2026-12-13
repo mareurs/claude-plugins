@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: 'session-bridge ask: a Claude fork with no model runs on haiku, so it misses the parent''s prompt cache and pays the whole context'
+closed: 2026-12-13
 created: 2026-12-13
 entry_kind: bug
 log:
 - '2026-12-13 open created codescout:2cf78296-eb3e-4fb3-bfcd-e2faa2606c01'
+- '2026-12-13 open -> fixed codescout:6f6cdb67-a7e2-4509-8883-5e7d2cb9fefb'
 severity: high
 status_since: 2026-12-13
 ---
@@ -25,3 +27,7 @@ status_since: 2026-12-13
 **Fix to verify, not verified:** whether `claude -p --resume <id> --fork-session` with no `--model` keeps the session's model or takes the account default. If it takes the default, the bridge reads the parent's model from the last assistant line (`message.model`) of the transcript and passes that.
 
 **Callers to change with it:** overseer `src/session-actions.ts` `askSession(key, text, model?)` and `src/fury/fork.ts` `forkOf` pass a model. Fury passes the session's own model and refuses the fork when it is unknown (`src/fury/live.ts:505`, `:607`, `:747`), so Fury is correct today; the investigator's `ask_session` and every peer ask are not.
+
+## Closed
+
+Fixed in 4fec2471. Verified 2026-12-13: claude --resume --fork-session with no --model runs on the session's own model (haiku parent, haiku fork, sonnet account default). fork_argv no longer passes --model; ask_session ignores model for a Claude target. Callers (overseer askSession, fury forkOf) may keep passing a model; it is ignored.
