@@ -19,6 +19,8 @@ The three steps of the gate, each its own approval:
 2. `codescout box new runtime --title Runtime`
 3. Commit the paths it prints, by exact name.
 
+When the operator approves step 2 and declines step 3, name the paths step 2 left uncommitted (`docs/boxes/runtime/runtime/readme.md`, `.codescout/`) and say that the next `codescout box check --json` will not report them: it answers without `not_done` once the skeleton exists, and an `add` then leaves its entry uncommitted.
+
 ## A plan of today
 
 - A plan titled with today's date is open: `add` refuses a second one. Change its rows with `codescout box runtime/runtime edit <key> --old '<old row>' --new '<new row>'` (one occurrence per call), then run the git line it prints. If today's plan is closed, `add` refuses and prints a reopen call (`codescout call doc '{"action":"update","id":"<id>","patch":{"status":"open"}}'`); run it as printed, then edit.
