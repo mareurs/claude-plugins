@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: tracker-hygiene Phase 2 checks each collection by its bare key, so a name that several boxes hold checks only one
+closed: 2026-12-13
 created: 2026-12-13
 entry_kind: bug
 log:
 - '2026-12-13 open created codescout:581c036b-ff07-4884-b1bc-581260ce2bc0'
+- '2026-12-13 open -> fixed codescout:581c036b-ff07-4884-b1bc-581260ce2bc0'
 severity: medium
 status_since: 2026-12-13
 ---
@@ -15,3 +17,7 @@ status_since: 2026-12-13
 **Fix (skill text):** use the collection's `address` (`<box>/<collection>`), not `key`.
 
 **Seen by:** the box-layout and tracker-hygiene review of 2026-12-13.
+
+## Closed
+
+Fixed in 218b0ff4 (merged in a4c3af60): tracker-hygiene Phase 2 runs `codescout box <address> check` with each collection's `address`; the pins in tracker-hygiene.test.sh require `<address>` and forbid the bare `<key> check` form.
