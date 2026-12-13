@@ -234,9 +234,12 @@ works across repositories and profiles, for Claude Code sessions and Codex threa
 
 ### Who pays, and the daily bound
 
-An ask is `claude -p --resume <target session> --fork-session --no-session-persistence --tools
-Read,Grep,Glob`, started with the **target's** `CLAUDE_CONFIG_DIR`. The fork reads and cannot
-write, and the **target's profile pays**, whichever profile asks.
+An ask is `claude -p --resume <target session> --fork-session --no-session-persistence
+--permission-mode dontAsk --allowedTools Read,Grep,Glob`, started with the **target's**
+`CLAUDE_CONFIG_DIR`. The fork reads and cannot write, and the **target's profile pays**, whichever
+profile asks. The fork keeps the parent's tool list and is held read-only by the permission rule:
+a tool taken out of the list (`--tools`, `--disallowedTools`) would change the prompt cache prefix,
+and the fork would write the whole context of the session again instead of reading its cache.
 
 The bridge clears inherited authentication before starting a child. It loads only
 `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN` and

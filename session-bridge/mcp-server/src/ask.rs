@@ -86,6 +86,14 @@ pub fn model_id(alias: &str) -> String {
 }
 
 /// The argv for `claude` (binary excluded). The question and the model are the only inputs.
+///
+/// The fork is read-only by a permission rule, not by a smaller tool list: `--permission-mode dontAsk`
+/// with `--allowedTools Read,Grep,Glob` denies the calls outside the three reads and the shell
+/// commands that write (six kinds tried on 2026-12-13: all refused), and the fork keeps the parent's
+/// tool list. The list is part of the prompt
+/// cache prefix: `--tools Read,Grep,Glob` made every fork write the whole context again (0.621 USD
+/// against 0.036 USD, measured 2026-12-13). Never remove a tool from the list (`--tools`,
+/// `--disallowedTools`, also as `Bash(*)`): it costs the cache.
 pub fn fork_argv(session_id: &str, model: &str, question: &str) -> Vec<String> {
     [
         "-p",
@@ -93,7 +101,9 @@ pub fn fork_argv(session_id: &str, model: &str, question: &str) -> Vec<String> {
         session_id,
         "--fork-session",
         "--no-session-persistence",
-        "--tools",
+        "--permission-mode",
+        "dontAsk",
+        "--allowedTools",
         "Read,Grep,Glob",
         "--strict-mcp-config",
         "--setting-sources",
