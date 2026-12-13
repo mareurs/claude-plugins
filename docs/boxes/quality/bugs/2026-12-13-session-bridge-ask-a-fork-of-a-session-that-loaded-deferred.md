@@ -1,0 +1,43 @@
+---
+kind: entry
+status: open
+title: 'session-bridge ask: a fork of a session that loaded deferred tools rebuilds another tool list, so it misses the parent''s prompt cache (cache_read 0 of an 84k context)'
+created: 2026-12-13
+entry_kind: bug
+log:
+- '2026-12-13 open created codescout:2cf78296-eb3e-4fb3-bfcd-e2faa2606c01'
+severity: high
+status_since: 2026-12-13
+---
+
+**Severity high:** a Claude fork (`session-bridge operator ask`, `ask_session`) of a long-lived session that used `ToolSearch` to load deferred tools reads little or none of the parent's prompt cache. It pays the whole context as a cache write (87 k tokens, 0.70 USD per fork on opus) instead of about 0.05 USD. This blocks the overseer's "oracle" (a kept, primed project agent that is forked for answers), and every fork of a session that loaded a deferred tool.
+
+**Measured (OBSERVED 2026-12-14, overseer branch `oracle`, script `scripts/oracle-measure.ts` at 862602f7, command `node scripts/oracle-measure.ts /home/marius/work/claude/overseer --max-usd 3`):** the parent is an Agent SDK session (model `claude-opus-5-5`, TTL 1h, `settingSources: []`, the codescout MCP server and plugin, no `tools` option), primed by reading a repository. Context 83,979 tokens. Two forks through `session-bridge operator ask`, seconds apart, no model named:
+
+| fork | cache_read | cache_write | cost |
+|---|---|---|---|
+| 1 | 0 | 87,207 | 0.698 USD |
+| 2 | 23,533 | 63,739 | 0.515 USD |
+
+The same fork argv re-run by hand without `--no-session-persistence` (so the fork wrote its own transcript) gave cache_read 0, cache_creation 83,840.
+
+**Cause found in the transcripts (`api-request-shape` records; OBSERVED, not yet confirmed as the only cause):**
+
+- The parent's tool list, requests 1 to 10: `...,search_by_description,symbols,DeferredToolPlaceholder,tree,advisor`. The parent loaded `symbols` and `tree` with `ToolSearch` while it read the project.
+- The fork's tool list: `...,search_by_description,tree,DeferredToolPlaceholder,symbols`, with no `advisor`. A resume rebuilds the list in another order. Tools are the first block of the cache prefix, so everything after the 20th tool misses.
+- The system prompt has the same text but another block layout: parent 3 blocks (94, 2025, 8326 chars, `cache_control` on `system.1` global scope and `system.2`), fork 2 blocks (94, 10353).
+- NOT explained: why fork 2 read only 23,533 of the 87,207 tokens that fork 1 wrote.
+
+**What does NOT reproduce it (OBSERVED 2026-12-14, spikes outside the repo, same parent options):**
+
+- A parent primed with text only (no deferred tool loaded), opus or haiku: fork cache_read 121,597 of a 121,600 parent; 28,079 of about 31 k with one `ToolSearch` + `tree` call on opus (cache_write 3 k, the fork's own addition). So the bridge's fork shares the cache when the tool lists match.
+- A parent with a restricted `tools` option: cache_read 0 (already known, lesson in the overseer box `context-engineering/lessons`).
+- `ENABLE_TOOL_SEARCH=false` in the parent's env and in the env of the `session-bridge operator ask` process: it does NOT repair it. Fork 1 read 0 and wrote 34,916; fork 2 read 33,926 (a first-fork miss, then a hit). Whether the variable reaches the fork at all is unknown: the bridge builds the fork's env.
+
+**Where to look:** `session-bridge/mcp-server/src/ask.rs` `fork_argv` (`claude -p --resume <id> --fork-session --no-session-persistence --permission-mode dontAsk --allowedTools Read,Grep,Glob --strict-mcp-config --setting-sources ""`). Candidates, to test, not verified: `--allowedTools Read,Grep,Glob` changes the fork's deferred-tool set against the parent's; `--strict-mcp-config` or `--setting-sources ""` changes the prefix once the parent holds deferred tools; the resume rebuilds the list from the transcript's `tool_reference` blocks in another order.
+
+**Expected (the operator, 2026-12-14):** a fork of a session reads the parent's cache (cache_read at least 90 % of the parent's context, as in the text-only spike), whatever tools the parent loaded.
+
+**Done when:** `node scripts/oracle-measure.ts <repo> --max-usd 3` on overseer branch `oracle` (or a text-plus-`ToolSearch` parent of 80 k tokens) exits 0: both forks read at least 90 % of the parent's context.
+
+**Evidence:** overseer box `overseer/design`, entry `2026-12-13-oracle-measurement-no-go-fork-cacheread-0-and-23533-of-a`; the earlier bug `2026-12-13-session-bridge-ask-a-claude-fork-with-no-model-runs-on-haiku` (fixed in 4fec2471) is the model-name cause of the same symptom.
