@@ -8,7 +8,7 @@ Read this when D15 fires (checked every sweep). D15 only reports; the move belon
 - `<a> is a skill's collection; move it: codescout box mv <from> <to>`
 - `<list> carry the same summary; edit the readme of each`
 
-**Finding.** Evidence pair: "declared: five default boxes (`codescout`, `quality`, `knowledge`, `runtime`, `knowledge-log`); observed: <the note>". Proposed fix: run `codescout-companion:box-layout`. Confidence: high.
+**Finding.** Evidence pair: "declared: the layout of `codescout box --json`; observed: <the note>". Proposed fix: run `codescout-companion:box-layout`. Confidence: high.
 
 The sweep writes no move and no record: it relays each note that is not known as printed and never runs `codescout box mv`. An empty `layout_notes` is no finding.
 

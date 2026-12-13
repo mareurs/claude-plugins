@@ -10,7 +10,7 @@ project already holds; this skill diffs them and a human gates every fix.
 
 | State | What it is | Where it lives |
 |---|---|---|
-| **Convention** | The local dialect: status vocabularies, archive dir, index format | `CONVENTIONS.md`, `TAXONOMY.md`, archive policy docs, the box readmes (`codescout box <key>` prints a box's statuses, fields and rules) |
+| **Convention** | The local dialect: status vocabularies, archive dir, index format | `CONVENTIONS.md`, `TAXONOMY.md`, archive policy docs, the box readmes (`codescout box <key>` prints a box's statuses, fields and rules; a typed collection's card prints its type and natural verbs) |
 | **Declared** | What the project *says* is true | index/README cluster maps, frontmatter `status:` |
 | **Observed** | What *is* true | `git log -1` per file, actual directory, librarian catalog, the `doc` tool's `list_stale` action |
 
@@ -78,8 +78,8 @@ files of `docs/trackers/` and `docs/issues/` and their archive dirs, never `docs
   (`--stale-days N` for another N): per flat file `shape`, `status`, `days_idle`, `readers`
   (repository files and installed skills under `${CLAUDE_CONFIG_DIR:-$HOME/.claude}` that name
   it) and `archive` (`idle-no-reader`, `terminal-status` or null). Archive dirs: `git ls-files`.
-- **Boxes:** for each collection of `codescout box --json`, run `codescout box <key> check` and
-  relay its findings as printed; never re-derive them. Unused, misused and redundant boxes
+- **Boxes:** for each collection of `codescout box --json`, run `codescout box <address> check` by its `address` (`<box>/<collection>`) and relay
+  its findings as printed, the `scripts_index` gap included; never re-derive them. Unused, misused and redundant boxes
   belong to the `box-layout` skill.
 - **Catalog:** `doc(action="find", kind="tracker", include_archived=true)`: rows whose `status`
   or `rel_path` disagree with disk. It is project-wide: a tracker outside `docs/trackers/` is a

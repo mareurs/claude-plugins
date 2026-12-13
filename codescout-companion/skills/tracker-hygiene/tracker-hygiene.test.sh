@@ -52,7 +52,9 @@ while IFS='|' read -r what needle; do
   grep -qF -- "$needle" "$SKILL" && pass "SKILL.md: $what" || fail "SKILL.md: $what" "missing: $needle"
 done <<'NEEDLES'
 Phase 2 runs the inventory script of box-layout|python3 <skill dir>/../box-layout/layout_inventory.py <repo> --json
-Phase 2 relays each box's own check|codescout box <key> check
+Phase 2 relays each collection's own check by address|codescout box <address> check
+Phase 2 names the address|its `address`
+the Convention row names a typed collection's verbs|prints its type and natural verbs
 Phase 4 names the archive batch|archive batch
 the archive batch is outside trust graduation|outside trust graduation
 the archive gate names the finding owner reference|references/finding-owner.md
@@ -90,7 +92,7 @@ row_has D15 '`references/layout-notes.md`' "the D15 row names its reference"
 row_has D15 '| high |' "D15 confidence is high"
 
 LN="$SCRIPT_DIR/references/layout-notes.md"
-for needle in 'box-layout' 'layout_notes' 'codescout box check --json' 'writes no move and no record' 'declared: five default boxes'; do
+for needle in 'box-layout' 'layout_notes' 'codescout box check --json' 'writes no move and no record' 'declared: the layout of `codescout box --json`'; do
   grep -qF -- "$needle" "$LN" 2>/dev/null && pass "layout-notes.md names $needle" \
     || fail "layout-notes.md names $needle" "missing"
 done
