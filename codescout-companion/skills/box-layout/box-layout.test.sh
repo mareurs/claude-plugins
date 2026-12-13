@@ -331,6 +331,35 @@ else
   echo "SKIP: pytest not found; the layout-box verb tests were NOT run"
 fi
 
+# every shipped box template's verbs pass codescout's write-door scan (no subprocess, shutil, writes)
+CS_REPO="${CODESCOUT_REPO:-$SCRIPT_DIR/../../../../codescout}"
+GUARD="$CS_REPO/tests/test_box_verbs_write_only_through_the_door.py"
+if [ -f "$GUARD" ]; then
+  REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
+  if out="$(python3 -c '
+import importlib.util, os, sys
+spec = importlib.util.spec_from_file_location("write_door_guard", sys.argv[1])
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+root = sys.argv[2]
+bad = {}
+for rel in ["codescout-companion/skills/box-layout/layout-box/scripts",
+            "codescout-companion/skills/tracker-hygiene/hygiene-box/scripts",
+            "codescout-companion/skills/reconnaissance/recon-box/scripts",
+            "buddy/skills/codescout-pika/pika-box/scripts"]:
+    p = os.path.join(root, rel)
+    if os.path.isdir(p):
+        bad.update(mod.scan(p))
+if bad:
+    print(bad)
+    sys.exit(1)
+' "$GUARD" "$REPO_ROOT" 2>&1)"; then
+    pass "every shipped box template passes the codescout write-door scan"
+  else fail "write-door scan of the box templates" "$(printf '%s' "$out" | tail -3 | tr '\n' ' ')"; fi
+else
+  echo "SKIP: codescout checkout not found; the write-door scan was NOT run"
+fi
+
 # fix round 1
 hasline "Record: two calls, partitioned" 'run `record` twice' 'after the Gate answers' 'after Execute'
 hasline "Record: the Gate call takes the rejected and deferred rows, Execute takes every other row" 'after the Gate answers, the rejected and deferred rows' 'after Execute, every other row'

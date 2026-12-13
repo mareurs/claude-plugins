@@ -386,6 +386,42 @@ def test_project_falls_back_when_git_fails(world, monkeypatch, capsys, tmp_path)
     assert world.creates[0]["extra"]["project"] == "plain-folder"
 
 
+def test_relative_gitdir_names_the_main_checkout(world, monkeypatch, capsys, tmp_path):
+    wtgit = tmp_path / "main" / ".git" / "worktrees" / "wt"
+    wtgit.mkdir(parents=True)
+    (wtgit / "commondir").write_text("../..\n")
+    wt = tmp_path / "wt"
+    wt.mkdir()
+    (wt / ".git").write_text("gitdir: ../main/.git/worktrees/wt\n")
+    monkeypatch.setenv("CODESCOUT_PROJECT", str(wt))
+    code, out = run(world, monkeypatch, capsys, lines(row()))
+    assert code == 0, out
+    assert world.creates[0]["extra"]["project"] == "main"
+
+
+def test_unplanned_finding_is_filed(world, monkeypatch, capsys):
+    code, out = run(
+        world, monkeypatch, capsys,
+        lines(row(finding="unplanned", target="mv:system/debug", reason="4bcdbc63f")),
+    )
+    assert code == 0, out
+    assert world.creates[0]["extra"]["finding"] == "unplanned"
+
+
+def test_the_verb_has_no_banned_import():
+    import ast
+
+    banned = {"subprocess", "shutil"}
+    for node in ast.walk(ast.parse(VERB_PATH.read_text())):
+        if isinstance(node, ast.Import):
+            names = {a.name.split(".")[0] for a in node.names}
+        elif isinstance(node, ast.ImportFrom):
+            names = {(node.module or "").split(".")[0]}
+        else:
+            continue
+        assert not names & banned, names
+
+
 def test_titles_that_differ_only_in_punctuation_are_both_filed(world, monkeypatch, capsys):
     rows = [row(source="docs/trackers/a-b.md"), row(source="docs/trackers/ab.md")]
     code, out = run(world, monkeypatch, capsys, lines(*rows))

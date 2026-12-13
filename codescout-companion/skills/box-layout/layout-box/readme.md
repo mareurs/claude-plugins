@@ -21,6 +21,7 @@ fields:
     - redundant
     - candidate
     - no-box
+    - unplanned
     - other
   source:
     type: scalar
