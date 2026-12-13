@@ -107,14 +107,16 @@ grep -qF 'may create' "$SKILL" && fail "survey: no guess about what the binary w
 has 'A row with status `template` is never a plan row.' "a template row is never a plan row"
 hasline "an untracked row is not a plan row" '`last_touch` `untracked` is not a plan row' 'commit it first, or leave it out of the plan'
 hasfrefline "the live bug files of one folder are one plan row" 'The `bug-file` rows of one folder whose `archive` is null make ONE plan row' '`source` the folder' 'shape `bug-file`' 'count of files'
-hasline "a bug folder row is executed when it holds no bug file" 'A row counts as executed' 'a bug folder holds no bug file, and,'
+hasrefline "a bug folder row is executed when it holds no bug file" 'Such a row is executed when the flat file is gone from its folder' 'or the bug folder holds no bug file' 'the target collection holds its entries'
 grep -qF 'but its template' "$SKILL" && fail "no template kept in a migrated bug folder" "found 'but its template'" || pass "no template kept in a migrated bug folder"
 for t in 'the `recon-box` folder of skill `codescout-companion:reconnaissance`' 'the `hygiene-box` folder of `codescout-companion:tracker-hygiene`' 'the `pika-box` folder of the `buddy` skill `codescout-pika`'; do
-  has "$t" "template folder named by its owner skill: ${t%% folder*}"
+  hasbref "$t" "template folder named by its owner skill (boxes.md): ${t%% folder*}"
+  grep -qF -- "$t" "$SKILL" && fail "moved, not copied: $t" "still in SKILL.md" || pass "moved, not copied: ${t%% folder*} is not in SKILL.md"
 done
-grep -qF '<skill dir>/recon-box' "$SKILL" && fail "no <skill dir>/recon-box" "it resolves to box-layout/recon-box" || pass "no <skill dir>/recon-box"
+grep -qF '<skill dir>/recon-box' "$SKILL" "$BREF" && fail "no <skill dir>/recon-box" "it resolves to box-layout/recon-box" || pass "no <skill dir>/recon-box"
 hasline "unused box skips a ledger" '| unused box |' '`lifecycle` is not `ledger`'
-hasline "no-box destination is asked at the gate" '`no-box`: move it out' 'into the folder the operator names at the gate'
+hasrefline "no-box destination is asked at the gate" '`no-box`: move it out' 'into the folder the operator names at the gate'
+grep -qE '^\| no-box source \|[^|]+\| `no-box` \(move it out, never make a box of it\) \|$' "$SKILL" && pass "findings: the no-box cell holds no procedure" || fail "findings: no-box cell" "not '\`no-box\` (move it out, never make a box of it)'"
 
 # findings, each as a table row that carries its detect and proposal cells
 for finding in 'homeless records' 'unused box' 'misused box' 'redundant boxes' 'box candidate' 'layout note' 'no-box source' 'ledger in memory'; do
@@ -155,7 +157,7 @@ has 'The plan lists only approved rows. A rejected or deferred row is not filed 
 
 # gate
 has 'The operator answers per row: approve, approve with another target, reject or defer.' "gate: approve, another target, reject or defer"
-hasline "gate: another target replaces an archive proposal" 'Another target replaces the proposed one in the filed row' 'marks `archive` that the operator keeps gets `no-box` or a box target'
+hasfrefline "gate: another target replaces an archive proposal" 'Another target replaces the proposed one in the filed row' 'marks `archive` that the operator keeps gets `no-box` or a box target'
 hasfrefline "precedence: the gate may override archive" 'Precedence' 'unless the operator gives it another target at the gate'
 has 'Each of its three steps is its own approval. When the operator declines, nothing is filed and the run stops.' "bootstrap: per-step approval, decline stops"
 hasline "gate: the bootstrap is asked when check answers not_done, and the survey starts again after it" "$N1" 'show only that line' 'ask for the bootstrap' 'start the survey again'
@@ -179,7 +181,7 @@ hasline "older open plan: supersede closes it as superseded" 'An older open plan
 has 'codescout box runtime/runtime supersede <old key>... --title "Box layout YYYY-MM-DD"' "supersede line for an older plan"
 hasrefline "same-day plan: add refuses, edit the rows" "A plan titled with today's date is open" '`add` refuses a second one' 'codescout box runtime/runtime edit <key> --old'
 hasrefline "same-day closed plan: reopen call carries status open" "If today's plan is closed" 'reopen call' '"patch":{"status":"open"}' 'run it as printed'
-hasline "no-box move: doc move action with id and new_rel_path, no executed doc() call" '`no-box`: move it out' "the \`doc\` tool's \`move\` action" '`id` and `new_rel_path`'
+hasrefline "no-box move: doc move action with id and new_rel_path, no executed doc() call" '`no-box`: move it out' "the \`doc\` tool's \`move\` action" '`id` and `new_rel_path`'
 if grep -qE 'doc\(action="move"' "$SKILL"; then
   fail "no bare doc(action=\"move\") call" "tests/test-skill-call-legality.sh would execute it against its fixture"
 else
@@ -222,7 +224,15 @@ else
 fi
 
 # executed and close
-hasline "executed: flat file, collection address and topic rows" 'A row counts as executed when its source is done' 'a flat file is gone from its folder' 'the target collection holds its entries' 'a collection address is retired or merged' 'a `topic <name>` row has its open entries promoted'
+hasline "executed: section 8 points to the test of each target" 'A row counts as executed by the test of its target' '`references/execute.md`'
+hasrefline "executed: an archived collection is retired" '`archive` row whose source is a collection address' 'Executed when the collection is retired'
+hasrefline "executed: a merge or refile source is retired or merged" '- Merge or refile:' 'Executed when the source collection is retired or merged'
+hasrefline "executed: a topic row has its open entries promoted" '- `new:<template>' 'A `topic <name>` row is executed when its open entries are promoted'
+hasrefline "executed: a no-box file is gone" '- `no-box`:' 'Executed when the file is gone from its folder'
+hasrefline "executed: a flat-file archive row is gone" '- `archive` row whose source is a flat file' 'Executed when the file is gone from its folder'
+for moved in 'a bug folder holds no bug file' 'its target collection exists' 'the first sentence of the readme body is the new one' 'known: <note> rejected'; do
+  grep -qF -- "$moved" "$SKILL" && fail "moved, not copied: $moved" "still in SKILL.md" || pass "moved, not copied: $moved is not in SKILL.md"
+done
 hasline "close step: close then the printed git line" 'When every row of the plan entry is executed, close it' 'run the git line that `close` prints'
 has 'codescout box runtime/runtime close <entry key> done --text reason -' "close line"
 
@@ -245,7 +255,8 @@ hasline "finding row: layout note" '| layout note |' '`layout_notes`' 'mv:<box>/
 hasfrefline "layout note: the three shapes and the finding name" 'repeats its box name' "is a skill's collection" 'carry the same summary' '`layout-note`'
 has 'summary:<new first sentence>' "plan grammar: summary: target"
 hasline "plan grammar: mv: target" '`mv:<box>/<collection>` (move the collection'
-hasline "plan grammar: executed-row tests of mv: and summary:" 'an `mv:` row' 'its target collection exists' 'a `summary:` row' 'the first sentence of the readme body is the new one'
+hasrefline "plan grammar: executed-row test of mv:" '- `mv:<box>/<collection>`' 'Executed when its target collection exists'
+hasrefline "plan grammar: executed-row test of summary:" '- `summary:<new first sentence>` of a collection' 'Executed when the first sentence of the readme body is the new one'
 hasrefline "execute: mv: runs the dry run, then --apply" '`mv:<box>/<collection>`' 'codescout box mv <from> <to>' '--apply'
 hasrefline "execute: mv: leaves fixtures and says which" 'fixture' 'say which'
 hasrefline "execute: summary: edits the first sentence of the readme body" '`summary:' 'first sentence of the readme body'
@@ -379,11 +390,12 @@ fi
 # fix round 1
 hasline "Record: two calls, partitioned" 'run `record` twice' 'after the Gate answers' 'after Execute'
 hasline "Record: the Gate call takes the rejected and deferred rows, Execute takes every other row" 'after the Gate answers, the rejected and deferred rows' 'after Execute, every other row'
+hasline "Record: with no plan filed, the second call comes after the Gate" 'after Execute, every other row' 'after the Gate when no plan is filed'
 hasline "Record: a row is filed by one call only (a run across midnight UTC files no row twice)" 'Each row is filed by one `record` call only' 'run `record` twice'
 hasrefline "Record: the target forms start with the plan's own <box>/<collection>" '`target` (`<box>/<collection>`' '`mv:' '`archive` or `no-box`'
 hasrefline "Record: none means a row not executed" '`none` for a row not executed' 'rejected, deferred' 'flat-file `archive`'
 # rejected layout notes are known
-hasline "Gate: a known rejection is one line, reopen turns it into a row" 'known: <note> rejected <date> [[key]]' 'reopen'
+hasrefline "Gate: a known rejection is one line, reopen turns it into a row" 'known: <note> rejected <date> [[key]]' 'reopen'
 hasline "Gate: a rejected or deferred row is recorded at the gate, before the plan is filed" 'rejected or deferred row' '`record`' 'before the plan is filed'
 has 'codescout box codescout/layout list --all --decision rejected --finding layout-note' "survey: the call that reads rejections"
 hasline "survey: with no layout collection no note is known, and the call is skipped" 'no note is known' 'skipped' '`codescout/layout`'
@@ -409,7 +421,7 @@ hasrefline "execute: on reopen the rejected row is closed dropped with the reaso
 hasrefline "execute: the call prints each row's status" 'prints each row' 'status'
 hasref 'A run that stops at a refusal still makes the call after Execute; a row not run gets `none`.' "execute: a run that stops at a refusal still records"
 hasref 'so a reopen on the day of the rejection files no new row' "execute: a same-day reopen files no new row"
-hasline "Gate: on reopen the rejected row is closed dropped" 'reopen' 'dropped'
+hasrefline "Gate: on reopen the rejected row is closed dropped" 'reopen' 'dropped'
 hasline "findings: a same-summary note makes one row per collection" 'Each finding becomes at most one plan row' 'same-summary note'
 hasrefline "execute: mv: commits the by-hand files with the printed paths" '`mv:<box>/<collection>`' 'Commit the files you fixed, by exact name' 'printed commit line' "trailer"
 hasline "rules: commit the printed paths and the by-hand files" 'Commit only the paths a command prints and the by-hand files you fixed, by exact name.'
@@ -419,8 +431,8 @@ if grep -qE 'codescout box layout (record|check)' "$SKILL" "$REF"; then fail "on
 
 # final-review wave: I2, I3, I4, M6
 hasline "Record: the source cell comes from the table decided at the gate" 'Take each row' '`source`' 'table decided at the gate' 'never from the filed plan'
-hasline "Close: an mv: row is executed when its target exists; box mv rewrites its source cell" 'an `mv:` row, when its target collection exists' 'rewrites the row' 'source cell to the target'
-if grep -F 'an `mv:` row' "$SKILL" | grep -qF 'its source is gone'; then fail "mv: close rule does not wait for the source to go" "the text still says its source is gone"; else pass "mv: close rule does not wait for the source to go"; fi
+hasrefline "Close: an mv: row is executed when its target exists; box mv rewrites its source cell" 'Executed when its target collection exists' 'rewrites the row' 'source cell to the target'
+if grep -F -- '- `mv:<box>/<collection>`' "$REF" | grep -qF 'its source is gone'; then fail "mv: close rule does not wait for the source to go" "the text still says its source is gone"; else pass "mv: close rule does not wait for the source to go"; fi
 hasline "target choice: the rule of a box not made yet is in the table" 'A box not made yet has no rule' '`references/execute.md`'
 if grep -qF -- '--project' "$SKILL" "$REF"; then fail "record has no --project flag" "the skill text names --project"; else pass "record has no --project flag in the skill text"; fi
 FR=$(grep -nF 'lists no `codescout/layout` collection, make it first' "$SKILL" | head -1 | cut -d: -f1)
@@ -494,11 +506,18 @@ hasline "source 3: layout changes since the last record" 'Source 3, layout chang
 has 'python3 <skill dir>/layout_changes.py <repo> --json' "survey runs layout_changes.py with --json"
 LC=$(grep -nF 'layout_changes.py <repo> --json' "$SKILL" | head -1 | cut -d: -f1)
 if [ -n "$CK" ] && [ -n "$LC" ] && [ "$CK" -lt "$LC" ]; then pass "survey: layout_changes.py ($LC) runs after the check ($CK)"; else fail "survey: layout_changes.py order" "check '${CK:-none}', layout_changes '${LC:-none}'"; fi
-hasline "pointer: references/boxes.md and its trigger, on one line" 'Read `references/boxes.md` when' 'a box has no `summary`' 'a box that `boxes[]` does not list' 'a typed collection' 'a `scripts/` folder' '`layout_changes.py` lists a change'
+hasline "pointer: references/boxes.md and its trigger, on one line" 'Read `references/boxes.md` before a `new:` row, and when' 'a box that `boxes[]` does not list' 'a collection readme with `type:`' 'a `new:` row' 'a `scripts/` folder' '`layout_changes.py` lists a change'
+if grep -F 'Read `references/' "$SKILL" | grep -qF 'a box has no `summary`'; then fail "pointers: no trigger that fires on every run" "a pointer still reads 'a box has no \`summary\`'"; else pass "pointers: no trigger that fires on every run"; fi
+hasline "idea: lines no row fixes are relayed as printed" '`root_problems`' '`scripts_index`' 'relayed as printed'
+has 'The JSON gives the entry its topic, which `codescout box check` requires.' "file: the plan's JSON gives the entry its topic"
 hasline "survey: the scripts index comes from the collection check of each collection with scripts/" 'for each collection with a `scripts/` folder' 'codescout box <address> check --json' '`scripts_index`'
 hasline "survey: the readme of each box with no summary is read" 'for each box with no `summary`, its readme'
-hasline "findings: the pointer names the three findings of boxes and changes" '`references/findings.md`' '`box without a rule`' '`empty box`' '`unplanned change`'
-hasline "findings: the pointer names the triggers of the new findings" '`references/findings.md`' 'an `unused box` row' 'no `summary` or no collection' '`layout_changes.py` lists a change'
+for finding in 'box without a rule' 'empty box' 'unplanned change'; do
+  grep -qE "^\| $finding \|[^|]+\|[^|]+\|$" "$SKILL" && pass "finding row in SKILL.md: $finding" || fail "finding row in SKILL.md: $finding" "no 3-cell table row"
+done
+hasline "finding row: box without a rule holds the rule order" '| box without a rule |' 'outside the five' '`summary` is null' 'readme body'
+hasline "finding row: unplanned change points to boxes.md" '| unplanned change |' '`references/boxes.md`'
+hasline "findings: the pointer names the unused box trigger" '`references/findings.md`' 'an `unused box` row'
 if grep -qF 'holds the detail of four findings' "$SKILL"; then fail "findings: no stale count of findings" "SKILL.md still says 'holds the detail of four findings'"; else pass "findings: no stale count of findings"; fi
 if grep -qF 'A `mv:` or `new:` row names one of the five boxes' "$SKILL"; then fail "plan: no row limited to the five boxes" "the five-box rule is still in SKILL.md"; else pass "plan: no row limited to the five boxes"; fi
 hasline "plan: a row may name any box, its rule beside it" 'A row may name any box' '`references/boxes.md`' '"The rule of a box"'
@@ -509,9 +528,9 @@ hasline "gate: root_problems and scripts_index lines are relayed, not fixed" '`r
 hasline "file: a run with no plan row files no plan" 'A run with no plan row files no plan'
 hasline "execute: a row to a box not listed writes the rule of the box" 'A row into a box not in `boxes[]` also writes its rule' '"A row to a new box"'
 hasline "execute: section 6 points to execute.md for every target, mv: and summary: included" 'The rules of each target' '`mv:`' '`summary:`' '`references/execute.md`'
-hasline "close: a summary: row of a box key is executed by its summary: line" 'a `summary:` row' 'for a box key its `summary:` line'
-hasline "close: an archive row of a box key is executed when its readme is gone" "a box key's \`archive\` row" 'its readme is gone'
-hasline "close: the run has a done-condition" 'The run is done when' 'recorded'
+hasrefline "close: a summary: row of a box key is executed by its summary: line" '`summary:` row whose source is a box key' 'Executed when the readme has the new `summary:` line'
+hasrefline "close: an archive row of a box key is executed when its readme is gone" '`archive` row whose source is a box key' 'Executed when its readme is gone'
+hasline "close: the run has a done-condition" 'The run is done when' 'recorded' 'if one was filed' 'closed'
 hasline "rules: a template is listed by the binary or a template folder" 'The plan names a template only if' '`codescout box new`' 'template folder'
 if grep -qF 'must pass `--kind`' "$BREF" 2>/dev/null; then fail "boxes.md: one --kind verb" "boxes.md still says 'must pass'"; else pass "boxes.md: one --kind verb"; fi
 

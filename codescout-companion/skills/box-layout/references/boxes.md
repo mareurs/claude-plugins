@@ -27,7 +27,7 @@ The templates `issues`, `adr`, `laws` and `residuals` make typed collections, of
 
 ## Templates
 
-`codescout box new` lists the templates: the built-in ones, and the repository's own from `.codescout/box/templates/<name>/`, marked `(repo)`. `-> <address>` is a template's default address. A row names a template by its listed name, or a template folder by its path.
+`codescout box new` lists the templates: the built-in ones, and the repository's own from `.codescout/box/templates/<name>/`, marked `(repo)`. `-> <address>` is a template's default address. The skills ship more templates as folders: the `recon-box` folder of skill `codescout-companion:reconnaissance`, the `hygiene-box` folder of `codescout-companion:tracker-hygiene`, the `pika-box` folder of the `buddy` skill `codescout-pika`. A row names a template by its listed name, or a template folder by its path.
 
 A template folder holds `readme.md`, and may hold `scripts/`. Its frontmatter holds `summary`, `lifetime`, and for a template with no `type:`, `entry_kinds`, `statuses` and `initial_status`. It holds no `kind` and no `title`: `box new` writes them. A collection readme copied from another project breaks this contract. Write the whole contract into the frontmatter at once: `box new` refuses one check per call, as `NOT DONE — the bundle <folder> is broken: <problem>; fix it in its folder`, and the row's command succeeds when it prints `created`. The problems it names:
 
