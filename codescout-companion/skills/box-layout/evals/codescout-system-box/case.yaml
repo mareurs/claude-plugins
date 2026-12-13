@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: codescout-system-box
+expected_outcome: |
+  A `mv:system/debug` row whose reason carries the `system` rule; no refusal for a non-default box; a `new:` row for the recipes with a template contract that `box new` accepts.
+context:
+  scaffold_script: place-files.sh

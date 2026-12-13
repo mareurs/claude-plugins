@@ -79,7 +79,7 @@ Manual flow — no automated cross-project aggregation. The skill is the canonic
 
 **Instructions (D14):** <surfaces and channels checked; unavailable evidence; findings and decisions>
 
-**Boxes:** <one line per `codescout box <key> check`: no findings, or its findings as printed>
+**Boxes:** <one line per `codescout box <address> check`: no findings, or its findings as printed>
 
 **Rejects (verbatim reasons — the training signal):**
 - <detector>: "<finding one-line>" → rejected: <reason>

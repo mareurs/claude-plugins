@@ -27,7 +27,7 @@ Inspect the deployed initialization payload or the matching renderer for `server
 A section printed by `workspace` measures that tool response. Check the initializer separately to
 establish whether the same section is persistent.
 
-Read the relevant guides with `get_guide` and box readmes with `codescout box <key>`. Use D13's
+Read the relevant guides with `get_guide` and box readmes with `codescout box <address>`. Use D13's
 inventory to pick public project topics, then read each with the memory tool. Record paths,
 headings and counts for private local surfaces. Keep their contents out of the sweep entry.
 

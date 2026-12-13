@@ -10,7 +10,8 @@ The verb takes no flag. The `project` is the folder name of the main checkout of
 linked worktree files under the repository's name (the basename of `CODESCOUT_PROJECT` when git cannot say).
 Run it as `codescout box codescout/layout record`: the binary sets `CODESCOUT_PROJECT`.
 
-Values: `finding` is one of layout-note, homeless, unused, misused, redundant, candidate, no-box, other;
+Values: `finding` is one of layout-note, homeless, unused, misused, redundant, candidate, no-box, unplanned, empty-box, no-rule,
+other;
 `decision` one of approved, changed, rejected, deferred; `outcome` one of done, refused, none. A
 `target` and a `proposed_target` are `<box>/<collection>` (an existing collection; lowercase words, digits and
 hyphens, one slash) or start with `mv:<box>/<collection>`, `new:<template> <box>/<collection>`,
@@ -35,14 +36,14 @@ import datetime
 import json
 import os
 import re
-import subprocess
 import sys
 
 import codescout
 
 ENTRY_KIND = "proposal"
 FINDINGS = [
-    "layout-note", "homeless", "unused", "misused", "redundant", "candidate", "no-box", "other",
+    "layout-note", "homeless", "unused", "misused", "redundant", "candidate", "no-box", "unplanned", "empty-box", "no-rule",
+    "other",
 ]
 DECISIONS = ["approved", "changed", "rejected", "deferred"]
 OUTCOMES = ["done", "refused", "none"]
@@ -71,22 +72,29 @@ def title_of(project, row):
 
 
 def main_checkout_name(root):
-    """The folder name of the main checkout of the repository at `root`; None when git cannot say.
+    """The folder name of the main checkout of the repository at `root`; None when it cannot be read.
 
     A linked worktree has its own folder name, but the repository is named by its main checkout:
-    the common git directory is `<main checkout>/.git`.
+    the common git directory is `<main checkout>/.git`. Read from the files git writes (`.git`,
+    `<gitdir>/commondir`), without running git; a relative path is relative to the file's folder.
     """
     if not root:
         return None
+    dot_git = os.path.join(root, ".git")
     try:
-        done = subprocess.run(
-            ["git", "-C", root, "rev-parse", "--path-format=absolute", "--git-common-dir"],
-            capture_output=True, text=True, timeout=10,
-        )
-    except (OSError, subprocess.SubprocessError):
+        if os.path.isdir(dot_git):
+            return os.path.basename(os.path.abspath(root)) or None
+        with open(dot_git, encoding="utf-8") as f:
+            first = f.readline().strip()
+        if not first.startswith("gitdir:"):
+            return None
+        gitdir = os.path.join(root, first[len("gitdir:"):].strip())
+        with open(os.path.join(gitdir, "commondir"), encoding="utf-8") as f:
+            common = f.readline().strip()
+    except OSError:
         return None
-    common = done.stdout.strip().rstrip("/")
-    if done.returncode != 0 or not common.endswith("/.git"):
+    common = os.path.normpath(os.path.join(gitdir, common))
+    if os.path.basename(common) != ".git":
         return None
     return os.path.basename(os.path.dirname(common)) or None
 
