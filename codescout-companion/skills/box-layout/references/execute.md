@@ -8,7 +8,9 @@ Details of `SKILL.md`: the rules of each target for section 6 (the targets `new:
 - `no-box`: the `doc` tool's `move` action, as the findings table says. Its `id` is the document key (the `find` action on the path returns it), never a path. It prints no git line: commit the paths of `stage_together`.
 - `archive` row whose source is a flat file: not executed here; the tracker hygiene sweep archives it.
 - `archive` row whose source is a collection address: `codescout box <box>/<collection> end`. It refuses a ledger and a collection with an open entry; then tell the operator, no move.
-- Merge or refile: `codescout box <from> promote <entry> --to <box>/<collection>` for each open entry (`--kind <kind>` as above). It refuses a closed entry, the same collection as target, and a source whose readme lacks the line `promoted: terminal`; then tell the operator, no move. After a merge, `end` the source when it is a stream with no open entry left. A `summary` widened in a readme is the operator's edit.
+- `archive` row whose source is a box key (an empty box): no verb removes a box; `end` refuses it with ``NOT DONE — box `<box>` holds no collection``. Run `git rm -- docs/boxes/<box>/readme.md` and commit that path.
+- `summary:` row whose source is a box key: write the sentence as the `summary:` line in the frontmatter of `docs/boxes/<box>/readme.md`, then commit that path.
+- Merge or refile: `codescout box <from> promote <entry> --to <box>/<collection>` for each open entry (`--kind <kind>` as above). It refuses a closed entry, the same collection as target, and a source whose readme lacks the line `promoted: terminal`; then tell the operator, no move. A typed collection cannot declare that line (`references/boxes.md`, "Typed collections"). After a merge, `end` the source when it is a stream with no open entry left. A `summary` widened in a readme is the operator's edit.
 - The move of a flat file's or a bug folder's records into an existing collection is not done by this skill. It makes sure the target collection exists.
 
 ## Bootstrap of the root ledger
@@ -36,7 +38,7 @@ codescout box runtime/runtime add --kind decision --title "Not a box: <topic>" \
 
 ## The five box rules
 
-The table is copied from codescout 0.15.0 (`DEFAULT_BOXES`). Show a row's rule from this table when its box is not made yet; once the box exists, its rule is `boxes[].summary` of `codescout box --json`. `layout-fixture.test.sh` fails when a rule differs from the binary.
+The table is copied from codescout 0.15.0 (`DEFAULT_BOXES`). The table is the rule of a default box not made yet; the rule of every listed box follows the order in `references/boxes.md` ("The rule of a box"). `layout-fixture.test.sh` fails when a rule differs from the binary.
 
 | box | rule |
 |---|---|
