@@ -50,3 +50,7 @@ A plugin setting lives in the relevant host's profile directory. In Claude Code 
 - **Not settings.** Identity, loop guards, test hooks, and paths or binaries stay environment variables.
 
 Migration examples: `codescout-companion-scribe-nudge-off` (was `CS_SCRIBE_NUDGE=false`) and `codescout-companion-privacy-off` (was `CS_PRIVACY=off`; Python, `export_feedback.py` checks the Claude Code and the Codex profile directory, because it cannot tell its host) and `session-bridge-ask-bound-usd` (was `SESSION_BRIDGE_ASK_BOUND_USD`; a valued setting: one trimmed line, `off` or a positive number; Rust `ask.rs` looks in both profile directories). Valued example: absent or empty file means the default, and an unparseable line means the default plus a note. Inventory and open choices: bugs box entry `2026-11-25-plugin-settings-are-env-vars-a-plugin-file-and-a-profile`.
+
+## Skill and prompt work loads prompt-hamsa and skill-creator
+
+When a task designs, reviews or rewrites a prompt or a skill, load `buddy:prompt-hamsa` and `anthropic-skills:skill-creator` as well as the other process skills (brainstorming, architecture-snow-lion). File the hamsa audit in `codescout/prompt-hamsa`; measure the change with skill-creator's eval loop (test prompts against an old-skill baseline), not by inspection. Operator's request, 2026-12-13.
