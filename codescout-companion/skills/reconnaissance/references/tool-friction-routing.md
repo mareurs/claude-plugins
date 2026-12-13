@@ -43,5 +43,5 @@ gives it the next `FR-N`.
 
 ## When there is no frictions box
 
-A project that has no `frictions` box (`codescout box` does not list it) has nowhere to file
+A project that has no `frictions` box (`codescout box frictions list` answers `NOT SHOWN`) has nowhere to file
 the inbox entry. In that project a tool friction takes a `friction` entry in the recon box.

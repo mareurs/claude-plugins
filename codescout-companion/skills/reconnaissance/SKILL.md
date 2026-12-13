@@ -81,7 +81,7 @@ Findings go into the repository's one **recon box**, key `recon`, a stream that 
 
 This is a check on the sentence you are about to write, not on your choice of tool — which is why it lives here and not in Phase 1. Both recorded failures happened in sessions that had already invoked this skill, while writing up a result (`codescout:R-125`, `codescout:bug-fix-session-log:F-78`).
 
-**Make the box (first run only).** Run `codescout box recon list` (in a linked worktree, `codescout box --project <main> recon list`, below). If it answers `NOT SHOWN`, make the box once, then run the two commit lines the command prints:
+**Make the box (first run only).** Run `codescout box recon list` (linked worktree: `codescout box --project <main> recon list`, below). If it answers `NOT SHOWN`, make the box once, then run the two commit lines the command prints:
 
 ```bash
 codescout box new <skill dir>/recon-box --title "Reconnaissance log"
@@ -89,7 +89,7 @@ codescout box new <skill dir>/recon-box --title "Reconnaissance log"
 
 If `docs/trackers/reconnaissance-patterns.md` exists, read `references/migration.md` and move it into the box before the first entry.
 
-**In a linked worktree** `<main>` is the main checkout, the first line of `git worktree list`, and every recon-box call takes `--project <main>` right after `box`: `codescout box --project <main>` to list, `codescout box new --project <main> <skill dir>/recon-box ...` to make the box (without it, `box new` writes the box into the worktree, where `<main>` cannot see it), and `codescout box --project <main> recon add|close|promote ...` to write (without it, a write is refused).
+**In a linked worktree** `<main>` is the main checkout, the first line of `git worktree list`, and every recon-box call takes `--project <main>` right after `box`: `codescout box --project <main> recon list` to list, `codescout box new --project <main> <skill dir>/recon-box ...` to make the box (without it, `box new` writes the box into the worktree, where `<main>` cannot see it), and `codescout box --project <main> recon add|close|promote ...` to write (without it, a write is refused).
 
 **One call per entry.**
 

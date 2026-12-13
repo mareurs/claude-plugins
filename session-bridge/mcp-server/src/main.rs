@@ -105,11 +105,27 @@ struct OperatorArgs {
     sender: Option<String>,
 }
 
-/// The sender label of an operator `send`: the caller's name when it gives one, else the operator.
+/// The sender label of an operator `send`. A caller's name is marked `(via operator)`, so it never
+/// reads as a session's own identity. Control characters and the header separators `;`, `[` and `]`
+/// become spaces, and the name is cut at 60 characters. Absent or blank: the operator itself.
 fn operator_sender(args: &OperatorArgs) -> String {
-    match args.sender.as_deref().map(str::trim) {
-        Some(name) if !name.is_empty() => name.to_owned(),
-        _ => "overseer (operator)".to_owned(),
+    let name: String = args
+        .sender
+        .as_deref()
+        .unwrap_or("")
+        .chars()
+        .map(|c| {
+            if c.is_control() || matches!(c, ';' | '[' | ']') {
+                ' '
+            } else {
+                c
+            }
+        })
+        .take(60)
+        .collect();
+    match name.trim() {
+        "" => "overseer (operator)".to_owned(),
+        name => format!("{name} (via operator)"),
     }
 }
 
@@ -724,7 +740,27 @@ mod operator_tests {
     #[test]
     fn operator_send_signs_as_the_named_sender() {
         let args = parsed(r#"{"key":"k","sessionId":"s","text":"t","sender":"  investigator "}"#);
-        assert_eq!(operator_sender(&args), "investigator");
+        assert_eq!(operator_sender(&args), "investigator (via operator)");
+    }
+
+    #[test]
+    fn operator_send_strips_header_separators_and_control_characters() {
+        let args = parsed(r#"{"key":"k","sessionId":"s","text":"t","sender":"a;b]c[d\ne"}"#);
+        assert_eq!(operator_sender(&args), "a b c d e (via operator)");
+    }
+
+    #[test]
+    fn operator_send_cuts_a_long_sender_at_sixty_characters() {
+        let long = "x".repeat(200);
+        let json = format!(r#"{{"key":"k","sessionId":"s","text":"t","sender":"{long}"}}"#);
+        let label = operator_sender(&parsed(&json));
+        assert_eq!(label, format!("{} (via operator)", "x".repeat(60)));
+    }
+
+    #[test]
+    fn operator_send_with_only_separators_signs_as_the_operator() {
+        let args = parsed(r#"{"key":"k","sessionId":"s","text":"t","sender":" ; [] "}"#);
+        assert_eq!(operator_sender(&args), "overseer (operator)");
     }
 
     #[test]
