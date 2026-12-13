@@ -24,7 +24,9 @@ else fail "default target dir" "$(cat "$TMP/seen")"; fi
 : > "$TMP/seen"; run env CARGO_TARGET_DIR="$TMP/mine"
 [ "$(sed 's/^[a-z]*=//' "$TMP/seen" | sort -u)" = "$TMP/mine" ] && pass "a caller's CARGO_TARGET_DIR wins" || fail "caller dir" "$(cat "$TMP/seen")"
 
-[ ! -e "$HERE/../session-bridge/mcp-server/target" ] && pass "no target/ inside the plugin directory" || fail "plugin dir" "target/ exists"
+STRAY="$HERE/../session-bridge/mcp-server/target"
+[ ! -e "$STRAY" ] && pass "no target/ inside the plugin directory" \
+  || fail "no target/ inside the plugin directory" "$(cd "$STRAY" && pwd) exists, left by a cargo run without CARGO_TARGET_DIR; delete or move it (it is git-ignored), or build with CARGO_TARGET_DIR=\$HOME/.cache/session-bridge/target"
 
 # Codex starts a plugin MCP command without expanding ${VAR}; the shell must do it.
 if python3 - "$HERE/../session-bridge/.claude-plugin/plugin.json" <<'PY'
