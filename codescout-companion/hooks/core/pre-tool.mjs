@@ -603,20 +603,25 @@ function* sddRemovalPaths(command, cwd) {
 
 const SDD_RECORD = /^(?:progress\.md|task-.+-(?:brief|report)\.md)$/;
 
+// An archived record counts when a blob of the same bytes sits in docs/sdd/<plan>/ under the record's
+// own name or under `<prefix>-<name>`. The prefix lets a repository that keys its documents by file
+// stem keep two plans apart; the hash, not the name, is the proof that the copy is the record.
 async function sddArchiveMatches(io, root, plan, files) {
   const workspace = join(root, '.superpowers', 'sdd', plan);
-  const archives = files.map(name => 'docs/sdd/' + plan + '/' + name);
+  const dir = 'docs/sdd/' + plan + '/';
   const actual = await git(io, root, ['hash-object', '--no-filters', '--', ...files.map(name => join(workspace, name))]);
   if (!actual) return false;
   const hashes = actual.split(/\r?\n/);
-  const tree = await git(io, root, ['ls-tree', '-z', 'HEAD', '--', ...archives]);
+  if (hashes.length !== files.length) return false;
+  const tree = await git(io, root, ['ls-tree', '-z', 'HEAD', '--', dir]);
   if (!tree) return false;
-  const committed = new Map();
+  const committed = [];
   for (const entry of tree.split('\0')) {
     const m = entry.match(/^100(?:644|755) blob ([a-f0-9]+)\t([\s\S]+)$/);
-    if (m) committed.set(m[2], m[1]);
+    if (m && m[2].startsWith(dir)) committed.push({ name: m[2].slice(dir.length), hash: m[1] });
   }
-  return hashes.length === archives.length && archives.every((path, i) => committed.get(path) === hashes[i]);
+  return files.every((name, i) => committed.some(c =>
+    c.hash === hashes[i] && (c.name === name || c.name.endsWith('-' + name))));
 }
 
 export async function sddCleanupGuard(input, io) {
@@ -647,7 +652,8 @@ export async function sddCleanupGuard(input, io) {
       if (!await sddArchiveMatches(io, root, name, files)) {
         const destination = join(root, 'docs', 'sdd', name);
         return { deny: 'Archive the SDD plan before cleanup. Copy progress.md, task-*-brief.md and task-*-report.md ' +
-          'that exist in ' + workspaceDir + ' to ' + destination + '. Commit those copies in ' + root +
+          'that exist in ' + workspaceDir + ' to ' + destination + ' (a name may carry a "<prefix>-" before it). ' +
+          'Commit those copies in ' + root +
           ', then retry cleanup.' };
       }
     }

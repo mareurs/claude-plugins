@@ -65,6 +65,26 @@ test('SDD cleanup requires matching committed copies of every plan record', (t) 
   assert.match(result(command), deny, 'a committed but stale archive is insufficient');
 });
 
+test('SDD cleanup accepts a committed copy whose name carries a prefix', (t) => {
+  const { root, git, result } = fixture(t);
+  const command = 'rm -rf -- "' + plan + '"';
+  const deny = /Archive the SDD plan/;
+  const destination = join(root, archive);
+  mkdirSync(destination, { recursive: true });
+  for (const name of records) cpSync(join(root, plan, name), join(destination, 'work-stream-' + name));
+  git('add', '--', archive);
+  git('commit', '-qm', 'prefixed archive');
+  assert.doesNotMatch(result(command), deny, 'prefixed copies of the same bytes allow cleanup');
+
+  writeFileSync(join(root, plan, 'progress.md'), 'updated ledger\n');
+  assert.match(result(command), deny, 'a prefixed copy of other bytes is insufficient');
+
+  cpSync(join(root, plan, 'progress.md'), join(destination, 'unrelated.md'));
+  git('add', '--', archive);
+  git('commit', '-qm', 'copy under a name that does not end with the record');
+  assert.match(result(command), deny, 'the name must end with the record name');
+});
+
 test('SDD cleanup recognizes literal paths without treating shell text as cleanup', (t) => {
   const { root, result } = fixture(t);
   const deny = /Archive the SDD plan/;
