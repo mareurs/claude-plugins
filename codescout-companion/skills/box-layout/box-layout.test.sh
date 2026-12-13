@@ -76,7 +76,7 @@ else
   fail "PyYAML importable" "python3 cannot import yaml; install PyYAML (this check never skips)"
 fi
 SIZE=$(wc -c < "$SKILL")
-[ "$SIZE" -lt 12288 ] && pass "SKILL.md is $SIZE bytes (< 12288)" || fail "size" "$SIZE bytes"
+[ "$SIZE" -lt 11903 ] && pass "SKILL.md is $SIZE bytes (< 11903, its size on 2026-12-13)" || fail "size" "$SIZE bytes, not under 11903"
 
 # survey calls
 has 'layout_inventory.py <repo> --json' "survey runs layout_inventory.py with --json"
@@ -98,9 +98,10 @@ hasline "survey: check --json runs first, alone, in its own call" 'Run `codescou
 hasline "survey: the survey stops on not_done and goes to the bootstrap" "$N1" 'Stop the survey' 'bootstrap of section 4'
 hasline "survey: the rest of the survey runs only when check answers no such not_done" 'When it answers no such `not_done`, run these' 'ask the operator nothing yet'
 hasline "survey: the survey starts again after the bootstrap" "$N1" 'bootstrap of section 4' 'start the survey again'
-hasline "survey: box --json and box write into the tree when there is no root ledger (measured, layout-fixture.test.sh repo F)" 'With no root ledger, `codescout box --json` and `codescout box` write into the tree' 'commit nothing' 'They add `.codescout/`.'
-hasline "survey: docs/ and the .hidden/ line come only when .gitignore holds the committed line (measured)" 'When `.gitignore` holds the committed line `/.codescout/derived.db*`' 'they also add `docs/`' 'add `.hidden/` to `.gitignore` when it lacks that line'
-hasline "survey: check --json and box new with no argument write nothing (measured)" '`codescout box check --json` and `codescout box new` with no argument write nothing.'
+hasline "survey: the survey names why it stops: box --json writes into the tree, detail in execute.md" 'Until then `codescout box --json` writes into the tree' '`references/execute.md`'
+hasrefline "bootstrap: box --json and box write into the tree when there is no root ledger (measured, layout-fixture.test.sh repo F)" 'With no root ledger, `codescout box --json` and `codescout box` write into the tree' 'commit nothing' 'They add `.codescout/`.'
+hasrefline "bootstrap: docs/ and the .hidden/ line come only when .gitignore holds the committed line (measured)" 'When `.gitignore` holds the committed line `/.codescout/derived.db*`' 'they also add `docs/`' 'add `.hidden/` to `.gitignore` when it lacks that line'
+hasrefline "bootstrap: check --json and box new with no argument write nothing (measured)" '`codescout box check --json` and `codescout box new` with no argument write nothing.'
 grep -qF 'The survey writes nothing' "$SKILL" && fail "survey: no blanket 'writes nothing' claim" "found 'The survey writes nothing'" || pass "survey: no blanket 'writes nothing' claim"
 grep -qF 'may create' "$SKILL" && fail "survey: no guess about what the binary writes" "found 'may create'" || pass "survey: no guess about what the binary writes"
 has 'A row with status `template` is never a plan row.' "a template row is never a plan row"
@@ -245,9 +246,9 @@ hasfrefline "layout note: the three shapes and the finding name" 'repeats its bo
 has 'summary:<new first sentence>' "plan grammar: summary: target"
 hasline "plan grammar: mv: target" '`mv:<box>/<collection>` (move the collection'
 hasline "plan grammar: executed-row tests of mv: and summary:" 'an `mv:` row' 'its target collection exists' 'a `summary:` row' 'the first sentence of the readme body is the new one'
-hasline "execute: mv: runs the dry run, then --apply" '`mv:<box>/<collection>`' 'codescout box mv <from> <to>' '--apply'
-hasline "execute: mv: leaves fixtures and says which" 'fixture' 'say which'
-hasline "execute: summary: edits the first sentence of the readme body" '`summary:' 'first sentence of the readme body'
+hasrefline "execute: mv: runs the dry run, then --apply" '`mv:<box>/<collection>`' 'codescout box mv <from> <to>' '--apply'
+hasrefline "execute: mv: leaves fixtures and says which" 'fixture' 'say which'
+hasrefline "execute: summary: edits the first sentence of the readme body" '`summary:' 'first sentence of the readme body'
 has '## 7. Record the decisions' "Record step exists"
 has "codescout box codescout/layout record <<'EOF'" "Record: the verb call, by the collection address"
 hasref 'JSON lines on stdin, one object per row' "Record: the stdin format (references/execute.md)"
@@ -410,7 +411,7 @@ hasref 'A run that stops at a refusal still makes the call after Execute; a row 
 hasref 'so a reopen on the day of the rejection files no new row' "execute: a same-day reopen files no new row"
 hasline "Gate: on reopen the rejected row is closed dropped" 'reopen' 'dropped'
 hasline "findings: a same-summary note makes one row per collection" 'Each finding becomes at most one plan row' 'same-summary note'
-hasline "execute: mv: commits the by-hand files with the printed paths" '`mv:<box>/<collection>`' 'Commit the files you fixed, by exact name' 'printed commit line' "trailer"
+hasrefline "execute: mv: commits the by-hand files with the printed paths" '`mv:<box>/<collection>`' 'Commit the files you fixed, by exact name' 'printed commit line' "trailer"
 hasline "rules: commit the printed paths and the by-hand files" 'Commit only the paths a command prints and the by-hand files you fixed, by exact name.'
 hasline "gate: the reference is read before the first bootstrap step" 'bootstrap' 'before the first step'
 hasrefline "the reference title covers the gate, filing and execute" '# Gate, filing and execute'
@@ -460,7 +461,7 @@ hasbrefline "boxes.md: drop only a change a row of the newest plan made, matched
 hasbrefline "boxes.md: an archive change is dropped only for a row of that source with target archive" 'an `archive` of the `source` of a row whose target is `archive`'
 if grep -qF 'a row of the newest plan entry names' "$BREF" "$FREF" 2>/dev/null; then fail "no drop by a mentioned address" "boxes.md or findings.md drops a change for any address the plan names"; else pass "no drop by a mentioned address"; fi
 hasbrefline "boxes.md: two changes of one source make one row naming both SHAs" 'Two changes of one `source` in one run make one row' 'the newest change' 'both SHAs'
-inorder "$BREF" "boxes.md: a typed target takes --kind, else the type's kind" 'pass `--kind` (a kind the target lists)' 'each field the type requires' 'without `--kind` the entry takes the type' 
+inorder "$BREF" "boxes.md: a typed target takes --kind, else the type's kind" 'passes `--kind` (a kind the target lists)' 'each field the type requires' 'without `--kind` the entry takes the type' 
 if grep -qF 'and the entry takes the type' "$BREF" 2>/dev/null; then fail "one --kind rule" "boxes.md still says the entry always takes the type's kind"; else pass "one --kind rule"; fi
 hasrefline "execute: --kind when the target lists several kinds, typed fields in boxes.md" '`--kind <kind>` when the target lists several kinds' '`references/boxes.md`'
 if grep -qF 'in the order they come' "$BREF" 2>/dev/null; then fail "templates: no order claim" "boxes.md claims an order of the refusals"; else pass "templates: no order claim"; fi
@@ -482,6 +483,37 @@ hasref 'NOT DONE — box `<box>` holds no collection' "execute quotes: no verb r
 hasrefline "execute: the table is the rule of a default box not made yet" 'The table is the rule of a default box not made yet'
 hasrefline "execute: an archive row of a box key removes its readme by path" '`archive` row whose source is a box key' 'git rm -- docs/boxes/<box>/readme.md'
 hasrefline "execute: a summary row of a box key writes the frontmatter" '`summary:` row whose source is a box key' 'frontmatter of `docs/boxes/<box>/readme.md`'
+
+# SKILL.md around one idea: the layout, three sources, a pointer per reference (task 5)
+has 'The layout is what `codescout box --json` lists' "idea: the layout is what codescout box --json lists"
+hasline "idea: every key of boxes[] is a box, default or not" 'each key of `boxes[]` is a box' 'one of the five default boxes or not'
+hasline "idea: reconcile, one row per disagreement, gate, execute, record" 'three sources' 'one plan row' 'gate every row' 'records every row in `codescout/layout`'
+hasline "source 1: what the binary reports" 'Source 1, what the binary reports' '`codescout box check --json`' '`root_problems`'
+hasline "source 2: records with no box" 'Source 2, records with no box' '`layout_inventory.py`'
+hasline "source 3: layout changes since the last record" 'Source 3, layout changes since the last record' '`layout_changes.py`'
+has 'python3 <skill dir>/layout_changes.py <repo> --json' "survey runs layout_changes.py with --json"
+LC=$(grep -nF 'layout_changes.py <repo> --json' "$SKILL" | head -1 | cut -d: -f1)
+if [ -n "$CK" ] && [ -n "$LC" ] && [ "$CK" -lt "$LC" ]; then pass "survey: layout_changes.py ($LC) runs after the check ($CK)"; else fail "survey: layout_changes.py order" "check '${CK:-none}', layout_changes '${LC:-none}'"; fi
+hasline "pointer: references/boxes.md and its trigger, on one line" 'Read `references/boxes.md` when' 'a box has no `summary`' 'a box that `boxes[]` does not list' 'a typed collection' 'a `scripts/` folder' '`layout_changes.py` lists a change'
+hasline "survey: the scripts index comes from the collection check of each collection with scripts/" 'for each collection with a `scripts/` folder' 'codescout box <address> check --json' '`scripts_index`'
+hasline "survey: the readme of each box with no summary is read" 'for each box with no `summary`, its readme'
+hasline "findings: the pointer names the three findings of boxes and changes" '`references/findings.md`' '`box without a rule`' '`empty box`' '`unplanned change`'
+hasline "findings: the pointer names the triggers of the new findings" '`references/findings.md`' 'an `unused box` row' 'no `summary` or no collection' '`layout_changes.py` lists a change'
+if grep -qF 'holds the detail of four findings' "$SKILL"; then fail "findings: no stale count of findings" "SKILL.md still says 'holds the detail of four findings'"; else pass "findings: no stale count of findings"; fi
+if grep -qF 'A `mv:` or `new:` row names one of the five boxes' "$SKILL"; then fail "plan: no row limited to the five boxes" "the five-box rule is still in SKILL.md"; else pass "plan: no row limited to the five boxes"; fi
+hasline "plan: a row may name any box, its rule beside it" 'A row may name any box' '`references/boxes.md`' '"The rule of a box"'
+hasline "plan: a box not made yet outside the five carries its rule in the reason" 'A box not made yet has no rule' 'for another box the `reason` cell carries its rule in one sentence'
+hasline "plan: a box key is a source" '`source`:' 'a box key'
+hasline "gate: unplanned changes show below the table as one block" 'made without a plan' '`references/boxes.md`' '"Unplanned changes"'
+hasline "gate: root_problems and scripts_index lines are relayed, not fixed" '`root_problems`' '`scripts_index`' 'fixes neither'
+hasline "file: a run with no plan row files no plan" 'A run with no plan row files no plan'
+hasline "execute: a row to a box not listed writes the rule of the box" 'A row into a box not in `boxes[]` also writes its rule' '"A row to a new box"'
+hasline "execute: section 6 points to execute.md for every target, mv: and summary: included" 'The rules of each target' '`mv:`' '`summary:`' '`references/execute.md`'
+hasline "close: a summary: row of a box key is executed by its summary: line" 'a `summary:` row' 'for a box key its `summary:` line'
+hasline "close: an archive row of a box key is executed when its readme is gone" "a box key's \`archive\` row" 'its readme is gone'
+hasline "close: the run has a done-condition" 'The run is done when' 'recorded'
+hasline "rules: a template is listed by the binary or a template folder" 'The plan names a template only if' '`codescout box new`' 'template folder'
+if grep -qF 'must pass `--kind`' "$BREF" 2>/dev/null; then fail "boxes.md: one --kind verb" "boxes.md still says 'must pass'"; else pass "boxes.md: one --kind verb"; fi
 
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
