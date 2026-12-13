@@ -7,19 +7,19 @@ printf '/.codescout/derived.db*\n' > .gitignore
 cat > docs/trackers/open-questions.md <<'MD'
 # Open questions
 
-## Q1: Which database for the cache?
+## Q-1 — Which database for the cache?
 
 status: open
 
 Redis or SQLite; undecided.
 
-## Q2: Do we version the export format?
+## Q-2 — Do we version the export format?
 
 status: answered
 
 Yes, with a `format` field.
 
-## Q3: Who owns the nightly job?
+## Q-3 — Who owns the nightly job?
 
 status: open
 
