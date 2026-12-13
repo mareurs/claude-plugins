@@ -250,7 +250,8 @@ done
 if grep -qF '(`constitution`, `issues`, `runtime`, `worklog`)' "$SKILL"; then fail "no hand list of the binary's templates" "the hand list is still in SKILL.md"; else pass "no hand list of the binary's templates"; fi
 hasline "Inputs: the binary lists its templates" 'Templates:' '`codescout box new` lists the binary'
 hasline "Inputs: layout_notes of the check" '`codescout box check --json`' '`layout_notes`'
-hasline "Inputs: the one-line rule of a box" '`codescout box --json`' '`boxes[].summary`'
+hasline "Inputs: boxes[].summary is the summary: line, the rule of a box is in boxes.md" '`codescout box --json`' '`boxes[].summary` is the `summary:` line of a box readme, often null' '`references/boxes.md`' 'The rule of a box'
+if grep -qF 'is the one-line rule of a box' "$SKILL"; then fail "Inputs: summary is not the rule of a box" "SKILL.md calls boxes[].summary the one-line rule of a box"; else pass "Inputs: summary is not the rule of a box"; fi
 hasline "finding row: layout note" '| layout note |' '`layout_notes`' 'mv:<box>/<collection>'
 hasfrefline "layout note: the three shapes and the finding name" 'repeats its box name' "is a skill's collection" 'carry the same summary' '`layout-note`'
 has 'summary:<new first sentence>' "plan grammar: summary: target"
@@ -453,6 +454,8 @@ hasbrefline "boxes.md: the binary reads summary from the frontmatter only" '"sum
 hasbrefline "boxes.md: a row to a missing box carries its rule in the reason" '`reason` cell' 'rule of that box in one sentence'
 hasbrefline "boxes.md: the made box readme gets summary in its frontmatter" 'summary: <the rule>' 'frontmatter'
 hasbrefline "boxes.md: the four typed templates and their types" '`issues`, `adr`, `laws` and `residuals`' '`bug`, `decision`, `law` and `task`'
+hasbrefline "boxes.md: the kinds, required fields and values are the card's" 'passes `--kind`' 'the kinds, fields and values its card (`codescout box <address>`) lists'
+if grep -qF -e '--severity <high|med|low>' -e 'lists the kinds `bug` and `friction`' "$BREF"; then fail "boxes.md: no universal severity or kind values" "boxes.md states this repository's values as the type's"; else pass "boxes.md: no universal severity or kind values"; fi
 hasbref 'NOT DONE — the target fields are invalid: field "severity" is required by the collection readme and the entry has none (one of "high", "med", "low")' "boxes.md quotes: promote into a bug collection without severity"
 hasbref 'NOT DONE — box `quality/bugs` does not declare the status `promoted`, so an entry cannot be promoted out of it' "boxes.md quotes: promote out of a typed collection"
 hasbref '`statuses` belongs to the type, and the readme names bug, delete `statuses`' "boxes.md quotes: a typed readme cannot declare statuses"

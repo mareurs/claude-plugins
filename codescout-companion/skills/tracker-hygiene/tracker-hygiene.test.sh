@@ -54,6 +54,7 @@ done <<'NEEDLES'
 Phase 2 runs the inventory script of box-layout|python3 <skill dir>/../box-layout/layout_inventory.py <repo> --json
 Phase 2 relays each collection's own check by address|codescout box <address> check
 Phase 2 names the address|its `address`
+the card sentence names the address, not a key|(`codescout box <address>` prints a box's statuses, fields and rules
 the Convention row names a typed collection's verbs|prints its type and natural verbs
 Phase 4 names the archive batch|archive batch
 the archive batch is outside trust graduation|outside trust graduation
@@ -355,6 +356,10 @@ if command -v codescout >/dev/null 2>&1; then
 else
   echo "SKIP: codescout not found; box new of the hygiene template was NOT run"
 fi
+
+if grep -rnE 'codescout box <key>( check)?([^a-z<]|$)' "$SCRIPT_DIR" --include='*.md' --include='*.sh' --exclude=tracker-hygiene.test.sh >/dev/null; then
+  fail "the skill folder prints a card by <address>, never <key>" "$(grep -rnE 'codescout box <key>( check)?([^a-z<]|$)' "$SCRIPT_DIR" --include='*.md' --include='*.sh' --exclude=tracker-hygiene.test.sh | head -3)"
+else pass "the skill folder prints a card by <address>, never <key>"; fi
 
 SIZE=$(wc -c < "$SKILL")
 [ "$SIZE" -le 15360 ] && pass "SKILL.md is at most 15360 bytes ($SIZE)" \

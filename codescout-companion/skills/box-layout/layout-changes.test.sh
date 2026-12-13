@@ -107,6 +107,40 @@ check "test_non_ascii_collection_is_listed" "[c['source'] for c in d['changes']]
 python3 "$X" "$TMP" --json >/dev/null 2>"$TMP/err"; rc=$?
 { [ "$rc" = 2 ] && [ -s "$TMP/err" ]; } && pass "test_bad_repo_path_exits_2_with_reason" || fail "bad repo path" "rc=$rc"
 
+# 9. final-review fixes
+# 9a. a root-ledger entry whose key holds -box-layout- is not a plan: it must not move the mark
+new_repo ledgerkey; put README.md; commit init
+put docs/boxes/knowledge/a/readme.md "a"; commit "boxes"
+put "$PLAN" "plan"; commit "plan"
+mkdir -p "$R/docs/boxes/system"
+git -C "$R" mv docs/boxes/knowledge/a docs/boxes/system/a
+commit "hand move"
+put docs/boxes/runtime/runtime/2026-12-20-run-box-layout-on-mrv-poc.md "a task, not a plan"; commit "task with box-layout in its key"
+check "test_root_ledger_entry_with_box_layout_in_key_is_not_a_plan" \
+  "[c['target'] for c in d['changes']] == ['mv:system/a']"
+# 9b. a skill collection other than codescout/hygiene is never counted
+new_repo recon; put README.md; commit init
+put "$PLAN" "plan"; commit "plan"
+put docs/boxes/codescout/recon/readme.md $'---\ntemplate: recon\n---\nrule'; commit "recon collection"
+put docs/boxes/quality/real/readme.md "real"; commit "real collection"
+check "test_codescout_recon_is_never_counted" "[c['source'] for c in d['changes']] == ['quality/real']"
+# 9c. SKILL_COLLECTIONS equals the five collections that references/boxes.md names
+BOXES="$SCRIPT_DIR/references/boxes.md"
+LISTED="$(python3 - "$BOXES" <<'PY'
+import re, sys
+text = open(sys.argv[1]).read()
+sec = text.split("## Unplanned changes", 1)[1]
+line = next(l for l in sec.split("\n") if "It leaves out the collections of the skills" in l)
+print(" ".join(sorted("codescout/" + m for m in re.findall(r"`codescout/([^`]+)`", line))))
+PY
+)"
+CODE="$(python3 -c "
+import importlib.util, sys
+s = importlib.util.spec_from_file_location('lc', sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+print(' '.join(sorted(m.SKILL_COLLECTIONS)))" "$X")"
+[ -n "$LISTED" ] && [ "$LISTED" = "$CODE" ] && [ "$(echo "$LISTED" | wc -w)" = 5 ] \
+  && pass "test_skill_collections_match_boxes_md" || fail "SKILL_COLLECTIONS vs boxes.md" "boxes.md: [$LISTED] code: [$CODE]"
+
 # 7. usage
 python3 "$X" "$R" >/dev/null 2>&1; rc=$?
 [ "$rc" = 2 ] && pass "no --json is a usage error (exit 2)" || fail "usage exit" "rc=$rc"

@@ -10,7 +10,7 @@ project already holds; this skill diffs them and a human gates every fix.
 
 | State | What it is | Where it lives |
 |---|---|---|
-| **Convention** | The local dialect: status vocabularies, archive dir, index format | `CONVENTIONS.md`, `TAXONOMY.md`, archive policy docs, the box readmes (`codescout box <key>` prints a box's statuses, fields and rules; a typed collection's card prints its type and natural verbs) |
+| **Convention** | The local dialect: status vocabularies, archive dir, index format | `CONVENTIONS.md`, `TAXONOMY.md`, archive policy docs, the box readmes (`codescout box <address>` prints a box's statuses, fields and rules; a typed collection's card prints its type and natural verbs) |
 | **Declared** | What the project *says* is true | index/README cluster maps, frontmatter `status:` |
 | **Observed** | What *is* true | `git log -1` per file, actual directory, librarian catalog, the `doc` tool's `list_stale` action |
 

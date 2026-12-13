@@ -11,7 +11,7 @@ Nothing is made, moved or filed before approval. Specs, plans, ADRs and memories
 
 ## Inputs
 
-- The layout: `codescout box --json`. `boxes[].summary` is the one-line rule of a box, often null.
+- The layout: `codescout box --json`. `boxes[].summary` is the `summary:` line of a box readme, often null. The rule of a box: `references/boxes.md`, "The rule of a box".
 - Source 1, what the binary reports: `codescout box check --json`, with `candidates`, `layout_notes` and `root_problems`, and the `not_done` of a missing root ledger.
 - Source 2, records with no box: the `*.md` files directly in `docs/trackers/` and `docs/issues/` (not `archive/`), one row each from `layout_inventory.py`.
 - Source 3, layout changes since the last record: collections made, moved or removed under `docs/boxes/`, from `layout_changes.py`.

@@ -5,7 +5,7 @@ usage: layout_changes.py REPO --json
 
 Prints {"mark": "<sha>" | null, "changes": [...]} and exits 0 (2 on a usage error).
 The mark is the last commit that touched the newest layout plan file
-(docs/boxes/runtime/runtime/*-box-layout-*.md) or docs/boxes/codescout/layout. With no
+(docs/boxes/runtime/runtime/YYYY-MM-DD-box-layout-YYYY-MM-DD.md) or docs/boxes/codescout/layout. With no
 plan file, or a plan file with no commit, the mark is null and nothing is listed.
 Each change, oldest first, has the keys:
   sha, date (YYYY-MM-DD), subject
@@ -24,6 +24,7 @@ import sys
 from pathlib import Path
 
 PLAN_GLOB = "docs/boxes/runtime/runtime/*-box-layout-*.md"
+PLAN_NAME = re.compile(r"\d{4}-\d{2}-\d{2}-box-layout-\d{4}-\d{2}-\d{2}\.md")
 LAYOUT_DIR = "docs/boxes/codescout/layout"
 READMES = ("docs/boxes/*/readme.md", "docs/boxes/*/*/readme.md")
 SKILL_COLLECTIONS = {
@@ -61,7 +62,7 @@ def template_of(repo, sha, path):
 
 
 def find_mark(repo):
-    plans = sorted(Path(repo).glob(PLAN_GLOB))
+    plans = sorted(p for p in Path(repo).glob(PLAN_GLOB) if PLAN_NAME.fullmatch(p.name))
     if not plans:
         return None
     plan = plans[-1].relative_to(repo).as_posix()
