@@ -1,8 +1,8 @@
 """Cross-platform portability guards for the buddy Python layer.
 
 Regression tests for the Windows-safety fixes across three modules:
-- hook_helpers: import without fcntl, OS-specific detached-spawn kwargs, spawn
-  via the running interpreter (not a literal "python3"), mutually-exclusive lock.
+- hook_helpers: import without fcntl, no literal "python3" in the source,
+  mutually-exclusive lock.
 - state: `pid_started_at` returns None where start-time is unsupported (Windows),
   and the by-ppid resolver trusts the PPID mapping alone there while still
   requiring a start-time match on POSIX.
@@ -37,25 +37,8 @@ def test_imports_without_fcntl():
     assert "ok" in r.stdout
 
 
-def test_spawn_detached_posix_uses_new_session(monkeypatch):
-    captured = {}
-    monkeypatch.setattr(hh.subprocess, "Popen", lambda a, **k: captured.update(kwargs=k))
-    monkeypatch.setattr(hh.os, "name", "posix")
-    hh._spawn_detached_worker(["x"], cwd="/", env={})
-    assert captured["kwargs"].get("start_new_session") is True
-    assert "creationflags" not in captured["kwargs"]
 
 
-def test_spawn_detached_windows_uses_creationflags(monkeypatch):
-    captured = {}
-    monkeypatch.setattr(hh.subprocess, "Popen", lambda a, **k: captured.update(kwargs=k))
-    monkeypatch.setattr(hh.os, "name", "nt")
-    # These constants exist only on Windows; inject them so the nt branch runs on Linux CI.
-    monkeypatch.setattr(hh.subprocess, "DETACHED_PROCESS", 0x8, raising=False)
-    monkeypatch.setattr(hh.subprocess, "CREATE_NEW_PROCESS_GROUP", 0x200, raising=False)
-    hh._spawn_detached_worker(["x"], cwd="/", env={})
-    assert captured["kwargs"].get("creationflags") == (0x8 | 0x200)
-    assert "start_new_session" not in captured["kwargs"]
 
 
 def test_no_hardcoded_python3_spawn():

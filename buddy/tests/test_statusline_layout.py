@@ -535,3 +535,20 @@ def test_render_fallback_no_form_returns_single_line(monkeypatch):
     )
     assert "\n" not in output
     assert "Lin" in output
+
+
+def test_compose_rows_truncation_priority_caps_slots_3_4_1_and_leaves_2_5_free():
+    """Slots 1 (form), 3 (recon), 4 (cs skills) are capped to the right column; slot 2
+    (specialists) and slot 5 (other skills, the bottom row) overflow instead."""
+    base = "env\nA\nB\nC\nD\nE"
+    long = "x" * 120
+    segments = ["", "f" + long, "s" + long, "r" + long, "c" + long, "k" + long]
+    output = _compose_rows(base, segments, term_w=40)
+    lines = output.split("\n")
+    # lines[i] is slot i; the art column is 3 wide + 2 gap, so the budget is 35.
+    for capped in (1, 3, 4):
+        assert "…" in lines[capped], f"slot {capped} must be capped"
+        assert _visible_width(lines[capped]) <= 40
+    for free in (2, 5):
+        assert "…" not in lines[free], f"slot {free} must overflow uncapped"
+        assert long in lines[free]

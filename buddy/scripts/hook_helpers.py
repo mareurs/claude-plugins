@@ -6,7 +6,6 @@ passes the Claude Code hook event JSON. All handlers are silent on failure.
 import fnmatch
 import os
 import re
-import subprocess
 from pathlib import Path
 
 from scripts.state import load_state, save_state
@@ -59,28 +58,6 @@ def _pending_migration_sources(home: Path, dest: Path) -> list[Path]:
     return out
 
 
-def _spawn_detached_worker(args, *, cwd, env) -> None:
-    """Fire-and-forget a detached background worker, cross-platform.
-
-    POSIX starts a new session (setsid); Windows uses DETACHED_PROCESS +
-    CREATE_NEW_PROCESS_GROUP. Best-effort: silent on failure.
-    """
-    kwargs = {
-        "cwd": cwd,
-        "env": env,
-        "stdout": subprocess.DEVNULL,
-        "stderr": subprocess.DEVNULL,
-    }
-    if os.name == "nt":
-        kwargs["creationflags"] = (
-            subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
-        )
-    else:
-        kwargs["start_new_session"] = True
-    try:
-        subprocess.Popen(args, **kwargs)
-    except Exception:
-        pass
 
 
 def auto_migrate_if_needed(home: Path | None = None, dest: Path | None = None) -> str | None:

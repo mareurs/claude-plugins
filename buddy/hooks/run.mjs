@@ -20,6 +20,10 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const dispatch = join(HERE, 'hook_dispatch.py');
 const event = process.argv[2] || '';
 
+// The events hook_dispatch.py handles (the keys of hook_entry.DISPATCH, pinned by
+// buddy/tests/test_no_judge.py). Any other event exits 0 before an interpreter starts.
+const EVENTS = ['session-start', 'user-prompt-submit', 'post-tool-use', 'session-end'];
+
 // Interpreter candidates, in preference order.
 const candidates = [
   ['python3', []],
@@ -28,7 +32,7 @@ const candidates = [
 ];
 
 function run() {
-  if (!event || !existsSync(dispatch)) return 0;
+  if (!event || !EVENTS.includes(event) || !existsSync(dispatch)) return 0;
   // Run the dispatcher DIRECTLY with each candidate in turn; there is no separate
   // probe spawn. A probe costs one full interpreter start per hook call, and where
   // `python3` is a version-manager shim (pyenv) that start is ~55 ms of pure shim

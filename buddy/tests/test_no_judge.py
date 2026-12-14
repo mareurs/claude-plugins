@@ -134,3 +134,18 @@ def test_statusline_draws_no_bubble_from_a_verdict_file(tmp_path):
     assert proc.returncode == 0, proc.stderr
     assert proc.stdout.strip() != "", "statusline rendered nothing: the test proves nothing"
     assert "BUBBLE-MARKER" not in proc.stdout
+
+
+def test_launcher_event_list_matches_the_dispatcher():
+    """hooks/run.mjs exits 0 for an event outside its EVENTS list; that list is the
+    dispatcher's DISPATCH keys, so a handler added to one and not the other fails here."""
+    import re
+
+    sys.path.insert(0, str(PLUGIN_ROOT))
+    from scripts.hook_entry import DISPATCH as HANDLERS
+
+    src = (PLUGIN_ROOT / "hooks" / "run.mjs").read_text()
+    m = re.search(r"const EVENTS = \[([^\]]*)\]", src)
+    assert m, "run.mjs has no EVENTS list"
+    events = re.findall(r"'([^']+)'", m.group(1))
+    assert sorted(events) == sorted(HANDLERS)
