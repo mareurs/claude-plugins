@@ -524,7 +524,6 @@ msg += `CODESCOUT RULES (compression-resilient reminder):
 • Shell commands: run_command, NOT Bash — output buffers save tokens
 • Markdown: read_file returns the heading map (heading= for a section); edit_file edits by heading — managed trackers go through doc
 • Never pipe unbounded run_command output — run bare, query @cmd_* buffer (bounded LHS like ls, cat, awk, sed, find -maxdepth N is OK)
-• Before real work, when other sessions are busy on the shared branch (see the coordinator notice) → open a git worktree first; the shared checkout's index is swept by peers' commits
 
 `;
 
