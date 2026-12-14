@@ -8,11 +8,11 @@ The operator wants to see the codescout boxes and read their entries without ask
 
 ## Goals
 
-- `/boxes` opens a pane with two parts: a tree on the left and a reader on the right.
+- `/boxes` opens a pane with two views, one at a time: the tree and the reader. A press on a file opens the reader, and a `back` button returns to the tree with its state kept. (One column, because a scrolling `Box` in a pane allows nothing beside it.)
 - The tree has two roots:
   - **Boxes**: box, then collection, then entry. A collection shows its lifecycle and its hot count. An entry shows its title and its status.
   - **docs**: the folders and the `.md` files of `docs/`, except `docs/boxes`, which the Boxes root already shows.
-- Selecting an `.md` file or an entry draws it in the reader with the `Markdown` element. The reader strips the frontmatter and shows the title and the status above the body.
+- Pressing an `.md` file or an entry draws it in the reader with the `Markdown` element. The reader strips the frontmatter and shows the title and the status above the body.
 - The pane is read-only.
 
 ## Non-goals (this version)
