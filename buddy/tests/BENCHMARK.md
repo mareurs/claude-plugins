@@ -458,34 +458,23 @@ routing map against `buddy/scripts/buddha.py::derive_mood` (re-read 2026-06-19, 
 | Mood | Route | Driven by |
 |---|---|---|
 | full-context (ctx ≥80%) | planning-crane | heuristic |
-| drifting (plan/doc/scope-creep) | planning-crane | **LLM judge** |
-| broken (missed-callers / missed-consideration) | debugging-yeti | **LLM judge** |
-| correction (cs_judge blocking) | — (no specialist) | **LLM judge** |
 | stuck (≥3 test fails / 15 min) | debugging-yeti | heuristic |
 | long-session (>2h) | planning-crane | heuristic |
 | racing (high edit velocity) | refactoring-yak | heuristic |
 | exploratory (old session, many calls, low ctx) | architecture-snow-lion | heuristic |
 
-`derive_mood` is a pure deterministic priority-ladder — **no LLM in buddha itself**. The only
-LLM in the buddy system is the judge layer (`judge.py` / `cs_judge.py` → an OpenAI-compatible
-`/chat/completions` endpoint, env-configured `BUDDY_JUDGE_API_URL` / `MODEL` / `KEY`), which
-produces the `judge_verdict` + `cs_judge_severity` that buddha routes on.
+`derive_mood` is a pure deterministic priority-ladder — **no LLM in buddha or anywhere in the
+buddy runtime**.
 
 **Effect on the cut recommendations:**
 
-- **debugging-yeti (CUT candidate) is the one load-bearing case.** It is the destination for
-  *both* an LLM-judged signal (broken) and a heuristic signal (stuck). Cutting it orphans two
-  routes → **not a clean cut; rewire buddha's broken/stuck route first** (redirect to a KEEP
-  skill, or drop the moods).
+- **debugging-yeti (CUT candidate) is the one load-bearing case.** It is the destination of the
+  heuristic stuck route. Cutting it orphans that route → **not a clean cut; rewire buddha's
+  stuck route first** (redirect to a KEEP skill, or drop the mood).
 - **security-ibex, testing-snow-leopard, ml-training-takin, docs-lotus-frog — no routing
   dependency.** Clean cuts from buddha's standpoint.
 - **architecture-snow-lion** has a *soft* route only (exploratory, heuristic) — weak dependency.
 - planning-crane and refactoring-yak are routing targets too, but already KEEP.
-
-**Operational status (2026-06-19): the external judge is OFF.** The LLM-judged routes
-(drifting, broken, correction) are **dormant** right now — only the heuristic routes fire.
-debugging-yeti's `broken` route is therefore currently unexercised; its `stuck` (heuristic)
-route still fires. Re-confirm the judge-dependent value once the judge is back on.
 
 **Lesson:** the isolation harness sees advice-value only; a skill can carry orthogonal
 *system-integration* value (being a routing target) the eval structurally cannot measure — the

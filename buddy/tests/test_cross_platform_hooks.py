@@ -1,18 +1,15 @@
 """Cross-platform portability guards for the buddy Python layer.
 
 Regression tests for the Windows-safety fixes across three modules:
-- hook_helpers: import without fcntl, OS-specific detached-spawn kwargs, spawn
-  via the running interpreter (not a literal "python3"), mutually-exclusive lock.
+- hook_helpers: import without fcntl, no literal "python3" in the source,
+  mutually-exclusive lock.
 - state: `pid_started_at` returns None where start-time is unsupported (Windows),
   and the by-ppid resolver trusts the PPID mapping alone there while still
   requiring a start-time match on POSIX.
-- judge / cs_judge: LLM calls go through stdlib urllib, with no `requests` dep.
 """
-import json
 import os
 import subprocess
 import sys
-import urllib.request
 from pathlib import Path
 
 import scripts.hook_helpers as hh
@@ -40,29 +37,12 @@ def test_imports_without_fcntl():
     assert "ok" in r.stdout
 
 
-def test_spawn_detached_posix_uses_new_session(monkeypatch):
-    captured = {}
-    monkeypatch.setattr(hh.subprocess, "Popen", lambda a, **k: captured.update(kwargs=k))
-    monkeypatch.setattr(hh.os, "name", "posix")
-    hh._spawn_detached_worker(["x"], cwd="/", env={})
-    assert captured["kwargs"].get("start_new_session") is True
-    assert "creationflags" not in captured["kwargs"]
 
 
-def test_spawn_detached_windows_uses_creationflags(monkeypatch):
-    captured = {}
-    monkeypatch.setattr(hh.subprocess, "Popen", lambda a, **k: captured.update(kwargs=k))
-    monkeypatch.setattr(hh.os, "name", "nt")
-    # These constants exist only on Windows; inject them so the nt branch runs on Linux CI.
-    monkeypatch.setattr(hh.subprocess, "DETACHED_PROCESS", 0x8, raising=False)
-    monkeypatch.setattr(hh.subprocess, "CREATE_NEW_PROCESS_GROUP", 0x200, raising=False)
-    hh._spawn_detached_worker(["x"], cwd="/", env={})
-    assert captured["kwargs"].get("creationflags") == (0x8 | 0x200)
-    assert "start_new_session" not in captured["kwargs"]
 
 
 def test_no_hardcoded_python3_spawn():
-    # The judge spawns must use sys.executable, never a literal "python3".
+    # Worker spawns must use sys.executable, never a literal "python3".
     src = Path(hh.__file__).read_text()
     assert '"python3"' not in src
 
@@ -126,124 +106,6 @@ def test_resolve_rejects_mismatched_start_time_when_supported(monkeypatch, tmp_p
     (ppid_dir / "session_id").write_text("sess-stale\n")
     (ppid_dir / "started_at").write_text("OLD TIME\n")
     assert state.resolve_session_id_for_command(tmp_path, ppid) is None
-
-
-# --- judge / cs_judge: stdlib urllib, no `requests` dependency -----------------
-
-def test_judge_modules_use_urllib_not_requests():
-    import scripts.judge as judge
-    import scripts.cs_judge as cs_judge
-    for mod in (judge, cs_judge):
-        src = Path(mod.__file__).read_text()
-        assert "import requests" not in src, f"{mod.__name__} still imports requests"
-        assert "requests." not in src, f"{mod.__name__} still calls requests.*"
-        assert "urllib.request" in src, f"{mod.__name__} should use urllib.request"
-
-
-class _FakeResp:
-    def __init__(self, payload):
-        self._payload = payload
-
-    def read(self):
-        return json.dumps(self._payload).encode("utf-8")
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *a):
-        return False
-
-
-def test_call_judge_llm_posts_via_urllib(monkeypatch):
-    import scripts.judge as judge
-    monkeypatch.setenv("BUDDY_JUDGE_API_URL", "http://example.test/v1")
-    monkeypatch.setenv("BUDDY_JUDGE_MODEL", "test-model")
-    monkeypatch.setenv("BUDDY_JUDGE_API_KEY", "secret")
-
-    captured = {}
-
-    def fake_urlopen(req, timeout=None):
-        captured["url"] = req.full_url
-        captured["method"] = req.get_method()
-        captured["body"] = json.loads(req.data.decode("utf-8"))
-        captured["auth"] = req.headers.get("Authorization")
-        # urllib capitalizes header keys: "Content-Type" -> "Content-type".
-        captured["ctype"] = req.headers.get("Content-type")
-        captured["timeout"] = timeout
-        return _FakeResp({"choices": [{"message": {"content": "VERDICT-OK"}}]})
-
-    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
-    out = judge.call_judge_llm("hello")
-
-    assert out == "VERDICT-OK"
-    assert captured["url"] == "http://example.test/v1/chat/completions"
-    assert captured["method"] == "POST"
-    assert captured["body"]["model"] == "test-model"
-    assert captured["auth"] == "Bearer secret"
-    assert captured["ctype"] == "application/json"
-    assert captured["timeout"] == 30
-
-
-def test_call_cs_judge_llm_posts_via_urllib(monkeypatch):
-    import scripts.cs_judge as cs_judge
-    monkeypatch.setenv("BUDDY_JUDGE_API_URL", "http://example.test/v1/")
-    monkeypatch.setenv("BUDDY_JUDGE_MODEL", "cs-model")
-    monkeypatch.delenv("BUDDY_JUDGE_API_KEY", raising=False)
-    monkeypatch.setattr(cs_judge, "load_rules", lambda: "RULES")
-
-    captured = {}
-
-    def fake_urlopen(req, timeout=None):
-        captured["url"] = req.full_url
-        captured["method"] = req.get_method()
-        captured["auth"] = req.headers.get("Authorization")
-        captured["ctype"] = req.headers.get("Content-type")
-        return _FakeResp({"choices": [{"message": {"content": "CS-OK"}}]})
-
-    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
-    out = cs_judge.call_cs_judge_llm("hi")
-
-    assert out == "CS-OK"
-    # trailing slash on the base URL must not double up
-    assert captured["url"] == "http://example.test/v1/chat/completions"
-    assert captured["method"] == "POST"
-    assert captured["ctype"] == "application/json"
-    # no API key set → no Authorization header
-    assert captured["auth"] is None
-
-
-def test_call_judge_llm_raises_on_http_error(monkeypatch):
-    # The requests->urllib swap must preserve the raises-on-failure contract:
-    # a non-2xx must propagate (urllib raises HTTPError), never be swallowed.
-    import urllib.error
-    import pytest
-    import scripts.judge as judge
-    monkeypatch.setenv("BUDDY_JUDGE_API_URL", "http://example.test/v1")
-    monkeypatch.setenv("BUDDY_JUDGE_MODEL", "test-model")
-
-    def boom(req, timeout=None):
-        raise urllib.error.HTTPError(req.full_url, 500, "Server Error", {}, None)
-
-    monkeypatch.setattr(urllib.request, "urlopen", boom)
-    with pytest.raises(urllib.error.HTTPError):
-        judge.call_judge_llm("hello")
-
-
-def test_call_cs_judge_llm_raises_on_url_error(monkeypatch):
-    # Connection failures (URLError) must also propagate, not be swallowed.
-    import urllib.error
-    import pytest
-    import scripts.cs_judge as cs_judge
-    monkeypatch.setenv("BUDDY_JUDGE_API_URL", "http://example.test/v1")
-    monkeypatch.setenv("BUDDY_JUDGE_MODEL", "cs-model")
-    monkeypatch.setattr(cs_judge, "load_rules", lambda: "RULES")
-
-    def boom(req, timeout=None):
-        raise urllib.error.URLError("connection refused")
-
-    monkeypatch.setattr(urllib.request, "urlopen", boom)
-    with pytest.raises(urllib.error.URLError):
-        cs_judge.call_cs_judge_llm("hi")
 
 
 def test_resolve_rejects_dead_pid_when_supported(monkeypatch, tmp_path):
@@ -310,43 +172,6 @@ def test_remove_ppid_entry(tmp_path):
     state.remove_ppid_entry(tmp_path, 321)
     assert not entry.exists()
     state.remove_ppid_entry(tmp_path, 321)  # missing entry → no-op, no raise
-
-
-# --- hook_helpers: judge.env loader (Python port of `. judge.env`) ------------
-
-def test_load_judge_env_parses_and_respects_override(tmp_path, monkeypatch):
-    from scripts.hook_helpers import load_judge_env
-    hooks = tmp_path / "hooks"
-    hooks.mkdir()
-    (hooks / "judge.env").write_text(
-        "# comment line\n"
-        "\n"
-        "export BUDDY_JUDGE_ENABLED=false\n"
-        "export BUDDY_JUDGE_MODEL=qwen\n"
-        "export BUDDY_JUDGE_API_KEY=\n"
-        'export BUDDY_JUDGE_BLOCK="${BUDDY_JUDGE_BLOCK:-false}"\n'
-    )
-    monkeypatch.setenv("BUDDY_JUDGE_ENABLED", "true")  # caller value must win
-    monkeypatch.delenv("BUDDY_JUDGE_MODEL", raising=False)
-    monkeypatch.delenv("BUDDY_JUDGE_API_KEY", raising=False)
-    monkeypatch.delenv("BUDDY_JUDGE_BLOCK", raising=False)
-
-    load_judge_env(tmp_path)
-
-    assert os.environ["BUDDY_JUDGE_ENABLED"] == "true"   # override=False → caller wins
-    assert os.environ["BUDDY_JUDGE_MODEL"] == "qwen"     # taken from the file
-    assert os.environ["BUDDY_JUDGE_API_KEY"] == ""       # empty value handled
-    assert os.environ["BUDDY_JUDGE_BLOCK"] == "false"    # ${VAR:-default} resolved
-
-
-def test_load_judge_env_override_true_clobbers(tmp_path, monkeypatch):
-    from scripts.hook_helpers import load_judge_env
-    hooks = tmp_path / "hooks"
-    hooks.mkdir()
-    (hooks / "judge.env").write_text("export BUDDY_JUDGE_MODEL=fromfile\n")
-    monkeypatch.setenv("BUDDY_JUDGE_MODEL", "caller")
-    load_judge_env(tmp_path, override=True)
-    assert os.environ["BUDDY_JUDGE_MODEL"] == "fromfile"
 
 
 # --- summon_bootstrap.discover: pure-Python scope precedence (no bash) ---------

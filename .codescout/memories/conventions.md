@@ -18,7 +18,7 @@ Both plugins share the same Claude Code hook output protocol:
 - Inject guidance: `{hookSpecificOutput: {additionalContext: "..."}}`
 - Hard block: `{hookSpecificOutput: {permissionDecision: "deny", permissionDecisionReason: "..."}}`
 - codescout-companion: always exit 0 (hooks must not break sessions)
-- buddy: exit 2 allowed for hard judge block (`BUDDY_JUDGE_BLOCK=true`)
+- buddy: always exit 0 (no PreToolUse hook, no blocking)
 
 ## Fail-Open Principle
 

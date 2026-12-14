@@ -6,8 +6,7 @@ Invoked by hooks/run.mjs (the Node launcher that resolves a Python interpreter):
     <python> ${CLAUDE_PLUGIN_ROOT}/hooks/hook_dispatch.py <event-name>
 
 Reads the hook event JSON on stdin, runs the matching scripts.hook_entry
-function, and exits 0 (fail-open) — except pre-tool-use, which may exit 2 to
-request an intentional judge block. PPID is taken from BUDDY_HOOK_PPID (the
+function, and exits 0 (fail-open). PPID is taken from BUDDY_HOOK_PPID (the
 launcher forwards Claude Code's PID, since this process's own parent is the
 launcher), falling back to os.getppid().
 """
@@ -35,23 +34,6 @@ def main() -> int:
     if len(sys.argv) < 2:
         return 0
     event_name = sys.argv[1]
-
-    # judge.env supplies BUDDY_JUDGE_* config. Match the bash wrappers' precedence
-    # per event: session-start / post-tool-use sourced it unconditionally (file
-    # wins → override=True), pre-tool-use preserved any caller/test vars (caller
-    # wins → override=False), and user-prompt-submit / session-end did not source
-    # it at all.
-    judge_env_override = {
-        "session-start": True,
-        "post-tool-use": True,
-        "pre-tool-use": False,
-    }
-    if event_name in judge_env_override:
-        try:
-            from scripts.hook_helpers import load_judge_env
-            load_judge_env(PLUGIN_ROOT, override=judge_env_override[event_name])
-        except Exception:
-            pass
 
     try:
         event = json.loads(sys.stdin.read() or "{}")

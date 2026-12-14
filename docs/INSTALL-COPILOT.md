@@ -122,7 +122,7 @@ rough order of robustness — **all UNCONFIRMED until tested on a real Copilot i
    `~/.copilot/installed-plugins/<marketplace>/<name>/` — reference that absolute path.
    *Unknown:* whether Copilot injects an env var naming it for the plugin's own hooks.
 2. **An env var set in the hook's `env` block** (or the user's shell) pointing at the install
-   dir, e.g. `"bash": "node \"$BUDDY_ROOT/hooks/run.mjs\" pre-tool-use"` with
+   dir, e.g. `"bash": "node \"$BUDDY_ROOT/hooks/run.mjs\" post-tool-use"` with
    `"env": {"BUDDY_ROOT": "/abs/path"}`. Portable but requires per-machine setup.
 3. **`cwd`-relative**, only if the plugin is vendored inside the repo (not the installed-plugin
    case).

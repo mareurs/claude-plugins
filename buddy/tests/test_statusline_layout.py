@@ -129,7 +129,7 @@ from scripts.statusline import _compose_rows
 
 def test_compose_rows_basic_side_by_side():
     base = "env\n   .~~.\n  (°‿°)\n   \\_/\n  ~~~~~"
-    segments = ["", "Owl · flow", "tester", "", "[ok] plan"]
+    segments = ["", "Owl · flow", "tester", "", "cs: recon"]
     output = _compose_rows(base, segments, term_w=200)
     lines = output.split("\n")
     assert lines[0].rstrip() == "env"
@@ -137,7 +137,7 @@ def test_compose_rows_basic_side_by_side():
     assert "tester" in lines[2]
     # slot 3 empty but art row 3 present → art piece padded, empty right column
     assert lines[3].rstrip() == "   \\_/"
-    assert "[ok] plan" in lines[4]
+    assert "cs: recon" in lines[4]
 
 
 def test_compose_rows_trailing_empty_segments_dropped():
@@ -212,12 +212,12 @@ def test_compose_rows_no_trailing_newline():
 
 def test_compose_rows_empty_middle_slot_preserves_pinning():
     base = "env\nA\nB\nC\nD"
-    segments = ["", "form", "", "[recon]", "[ok]"]
+    segments = ["", "form", "", "[recon]", "cs: recon"]
     output = _compose_rows(base, segments, term_w=200)
     lines = output.split("\n")
     assert lines[2].rstrip() == "B"
     assert "[recon]" in lines[3]
-    assert "[ok]" in lines[4]
+    assert "cs: recon" in lines[4]
 
 
 
@@ -249,7 +249,7 @@ def test_truncate_visible_preserves_trailing_reset_when_csi_present():
 
 
 def test_truncate_visible_appends_reset_when_csi_is_mid_string():
-    src = "\x1b[32m[ok] verdict: text\x1b[0m (+3)"
+    src = "\x1b[32m[ok] status: text\x1b[0m (+3)"
     result = _truncate_visible(src, 12)
     assert result.endswith("\x1b[0m")
     assert _visible_width(result) == 12
@@ -272,8 +272,6 @@ def test_compose_segments_slot_0_always_empty():
         suggested=None,
         specialists_line="",
         recon_badge="",
-        verdict_bubble="",
-        cs_verdict_bubble="",
     )
     assert segs[0] == ""
 
@@ -285,8 +283,6 @@ def test_compose_segments_slot_1_always_form_mood():
         suggested=None,
         specialists_line="",
         recon_badge="",
-        verdict_bubble="",
-        cs_verdict_bubble="",
     )
     assert segs[1] == "Owl · flow"
 
@@ -298,8 +294,6 @@ def test_compose_segments_specialists_slot_2():
         suggested=None,
         specialists_line="architect, tester",
         recon_badge="",
-        verdict_bubble="",
-        cs_verdict_bubble="",
     )
     assert segs[2] == "architect, tester"
 
@@ -311,8 +305,6 @@ def test_compose_segments_suggested_and_recon_combined_slot_3():
         suggested="debugging-yeti",
         specialists_line="",
         recon_badge="[recon]",
-        verdict_bubble="",
-        cs_verdict_bubble="",
     )
     assert "yeti nearby" in segs[3]
     assert "[recon]" in segs[3]
@@ -325,8 +317,6 @@ def test_compose_segments_suggested_only_slot_3():
         suggested="debugging-yeti",
         specialists_line="",
         recon_badge="",
-        verdict_bubble="",
-        cs_verdict_bubble="",
     )
     assert segs[3] == "yeti nearby"
 
@@ -338,57 +328,37 @@ def test_compose_segments_recon_only_slot_3():
         suggested=None,
         specialists_line="",
         recon_badge="[recon]",
-        verdict_bubble="",
-        cs_verdict_bubble="",
     )
     assert segs[3] == "[recon]"
 
 
-def test_compose_segments_verdict_slot_4_cs_verdict_slot_5():
+def test_compose_segments_returns_6_slots_always():
+    # Slot 4 = cs skills, slot 5 = other skills.
     segs = _compose_segments(
         form_label="Owl",
         mood="flow",
         suggested=None,
         specialists_line="",
         recon_badge="",
-        verdict_bubble="[ok] plan",
-        cs_verdict_bubble="[cs!] iron",
     )
-    assert segs[4] == "[ok] plan"
-    assert segs[5] == "[cs!] iron"
-
-
-def test_compose_segments_returns_7_slots_always():
-    # Historical name; the contract is now 8 slots (slot 6 = cs skills, slot 7 = other).
-    segs = _compose_segments(
-        form_label="Owl",
-        mood="flow",
-        suggested=None,
-        specialists_line="",
-        recon_badge="",
-        verdict_bubble="",
-        cs_verdict_bubble="",
-    )
-    assert len(segs) == 8
-    assert segs[6] == ""  # codescout-skills slot defaults empty
-    assert segs[7] == ""  # other-skills slot defaults empty
+    assert len(segs) == 6
+    assert segs[4] == ""  # codescout-skills slot defaults empty
+    assert segs[5] == ""  # other-skills slot defaults empty
 
 
 def test_compose_segments_skills_slot_carries_ledger_line():
-    # cs skills land in slot 6, other skills in slot 7.
+    # cs skills land in slot 4, other skills in slot 5.
     segs = _compose_segments(
         form_label="Owl",
         mood="flow",
         suggested=None,
         specialists_line="",
         recon_badge="",
-        verdict_bubble="",
-        cs_verdict_bubble="",
         cs_skills_line="cs: reconnaissance",
         skills_line="skills: tdd",
     )
-    assert segs[6] == "cs: reconnaissance"
-    assert segs[7] == "skills: tdd"
+    assert segs[4] == "cs: reconnaissance"
+    assert segs[5] == "skills: tdd"
 
 
 def test_format_skills_short_names_and_cap():
@@ -565,3 +535,20 @@ def test_render_fallback_no_form_returns_single_line(monkeypatch):
     )
     assert "\n" not in output
     assert "Lin" in output
+
+
+def test_compose_rows_truncation_priority_caps_slots_3_4_1_and_leaves_2_5_free():
+    """Slots 1 (form), 3 (recon), 4 (cs skills) are capped to the right column; slot 2
+    (specialists) and slot 5 (other skills, the bottom row) overflow instead."""
+    base = "env\nA\nB\nC\nD\nE"
+    long = "x" * 120
+    segments = ["", "f" + long, "s" + long, "r" + long, "c" + long, "k" + long]
+    output = _compose_rows(base, segments, term_w=40)
+    lines = output.split("\n")
+    # lines[i] is slot i; the art column is 3 wide + 2 gap, so the budget is 35.
+    for capped in (1, 3, 4):
+        assert "…" in lines[capped], f"slot {capped} must be capped"
+        assert _visible_width(lines[capped]) <= 40
+    for free in (2, 5):
+        assert "…" not in lines[free], f"slot {free} must overflow uncapped"
+        assert long in lines[free]

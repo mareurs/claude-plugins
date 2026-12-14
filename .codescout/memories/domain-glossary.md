@@ -28,9 +28,5 @@
 |---|---|
 | bodhisattva / specialist | Named expert persona (e.g., debugging-yeti) summoned via `/buddy:summon` |
 | mood | Derived session state (13 moods; priority order in the `derive_mood()` docstring) driving statusline expression |
-| judge | Async LLM subprocess checking plan drift (`judge.py`) or codescout tool violations (`cs_judge.py`) |
-| verdict | Judge output written to `verdicts.json` / `cs_verdicts.json`; read by PreToolUse |
 | PPID chain | 4-step session resolution: by-ppid index → .current_session_id → lone dir → None |
-| narrative | JSONL action log per session; feeds the plan judge |
-| `judge.env` | Authoritative judge config file (sourced by hooks; NOT settings.json) |
 | CS heuristics | 5 sync checks in `cs_heuristics.check()` run after every codescout/Bash call (first hit wins); inject corrections inline |

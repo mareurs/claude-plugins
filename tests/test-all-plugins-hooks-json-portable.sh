@@ -85,14 +85,14 @@ if [ "$FOUND" -eq 0 ]; then
   fail "at least one plugin hooks.json was discovered" "found none"
 fi
 
-# Buddy-specific: all five hooks route through the same run.mjs dispatcher,
+# Buddy-specific: all four hooks route through the same run.mjs dispatcher,
 # distinguished only by the event-name argument folded into the command
 # string — a copy-paste error there (wrong or missing event name) would not
 # be caught by the generic "no args array" check above, since the string
 # would still have no args key. Assert the mapping directly.
 BUDDY_HOOKS="$REPO_ROOT/buddy/hooks/hooks.json"
 if [ -f "$BUDDY_HOOKS" ]; then
-  for pair in "PreToolUse:pre-tool-use" "SessionStart:session-start" "SessionEnd:session-end" \
+  for pair in "SessionStart:session-start" "SessionEnd:session-end" \
               "PostToolUse:post-tool-use" "UserPromptSubmit:user-prompt-submit"; do
     event="${pair%%:*}"
     arg="${pair##*:}"
@@ -103,6 +103,11 @@ if [ -f "$BUDDY_HOOKS" ]; then
       fail "buddy $event: command names run.mjs $arg" "got: $cmd"
     fi
   done
+  if [ -z "$(jq -r '.hooks.PreToolUse // empty' "$BUDDY_HOOKS")" ]; then
+    pass "buddy registers no PreToolUse hook"
+  else
+    fail "buddy registers no PreToolUse hook" "hooks.json still has PreToolUse"
+  fi
 fi
 
 print_summary "all-plugins hooks.json portable"

@@ -129,32 +129,15 @@ def test_user_prompt_submit_increments_prompt_count(tmp_path):
     assert result["signals"]["idle_ts"] == 2100
 
 
-from scripts.narrative import append_entry, read_narrative
-from scripts.verdicts import write_verdict, read_verdicts
-
-
-def test_session_start_clears_narrative_and_verdicts(tmp_path):
+def test_session_start_clears_the_codescout_tool_log(tmp_path):
     state_path = tmp_path / "state.json"
-    narrative_path = tmp_path / "narrative.jsonl"
-    verdicts_path = tmp_path / "verdicts.json"
+    log_path = tmp_path / "cs_tool_log.jsonl"
+    log_path.write_text('{"tool": "mcp__codescout__read_file"}\n')
 
-    # Pre-fill narrative and verdicts
-    append_entry(narrative_path, "action", "old stuff")
-    write_verdict(verdicts_path, {
-        "ts": 1, "verdict": "plan-drift", "severity": "blocking",
-        "evidence": "x", "correction": "y", "affected_files": [],
-        "acknowledged": False,
-    }, session_id="old-sess")
-
-    event = {"timestamp": 1_000_000}
     from scripts.hook_helpers import handle_session_start
-    handle_session_start(event, path=state_path,
-                         narrative_path=narrative_path,
-                         verdicts_path=verdicts_path)
+    handle_session_start({"timestamp": 1_000_000}, path=state_path)
 
-    assert read_narrative(narrative_path) == []
-    assert read_verdicts(verdicts_path)["active_verdicts"] == []
-
+    assert not log_path.exists()
 
 
 def test_cs_active_project_clears_on_absolute_home_path(tmp_path):
@@ -258,7 +241,7 @@ def test_post_tool_use_cs_path_uses_event_cwd_not_root_cwd(tmp_path):
 
     root_cwd is a shared global signal overwritten by every concurrent session.
     If PostToolUse used it for path derivation, Session B's activate_project
-    would redirect Session A's verdicts into Session B's project tree.
+    would redirect Session A's tool log into Session B's project tree.
     """
     from scripts.hook_helpers import handle_post_tool_use
     from scripts.state import load_state, save_state, default_state
@@ -291,7 +274,7 @@ def test_post_tool_use_cs_path_uses_event_cwd_not_root_cwd(tmp_path):
     log_in_b = project_b / ".buddy" / "sess-a" / "cs_tool_log.jsonl"
 
     assert log_in_a.exists(), "cs_tool_log must land under event['cwd'], not root_cwd"
-    assert not log_in_b.exists(), "verdicts must not leak into another session's project dir"
+    assert not log_in_b.exists(), "the tool log must not leak into another session's project dir"
 
 
 def test_session_start_subagent_does_not_reset_parent_signals(tmp_path):
@@ -313,7 +296,7 @@ def test_session_start_subagent_does_not_reset_parent_signals(tmp_path):
     # Simulate active parent session
     state["current_session_id"] = parent_sid
     state["signals"]["session_start_ts"] = parent_ts
-    state["signals"]["cs_tool_call_count"] = 50
+    state["signals"]["tool_call_count"] = 50
     state["signals"]["recent_errors"] = [{"ts": 1, "tool": "Bash", "error": "x"}]
     save_state(state_path, state)
 
@@ -328,8 +311,8 @@ def test_session_start_subagent_does_not_reset_parent_signals(tmp_path):
     # Parent session signals must NOT be reset
     assert result["signals"]["session_start_ts"] == parent_ts, \
         "subagent must not reset parent session_start_ts"
-    assert result["signals"]["cs_tool_call_count"] == 50, \
-        "subagent must not reset parent cs_tool_call_count"
+    assert result["signals"]["tool_call_count"] == 50, \
+        "subagent must not reset parent tool_call_count"
     assert result["signals"]["recent_errors"] != [], \
         "subagent must not clear parent recent_errors"
     # current_session_id must remain the parent's
@@ -349,7 +332,7 @@ def test_session_start_new_top_level_session_still_resets(tmp_path):
     old_ts = 1_000_000
     state["current_session_id"] = "old-session-id"
     state["signals"]["session_start_ts"] = old_ts
-    state["signals"]["cs_tool_call_count"] = 99
+    state["signals"]["tool_call_count"] = 99
     save_state(state_path, state)
 
     # New session starts 2 hours later
@@ -362,8 +345,8 @@ def test_session_start_new_top_level_session_still_resets(tmp_path):
     result = load_state(state_path)
     assert result["signals"]["session_start_ts"] == new_ts, \
         "real new session must update session_start_ts"
-    assert result["signals"]["cs_tool_call_count"] == 0, \
-        "real new session must reset cs_tool_call_count"
+    assert result["signals"]["tool_call_count"] == 0, \
+        "real new session must reset tool_call_count"
     assert result.get("current_session_id") == "new-session-id"
 
 
@@ -382,7 +365,7 @@ def test_session_start_resume_within_600s_is_not_treated_as_subagent(tmp_path):
     parent_ts = 1_000_000
     state["current_session_id"] = "session-a"
     state["signals"]["session_start_ts"] = parent_ts
-    state["signals"]["cs_tool_call_count"] = 42
+    state["signals"]["tool_call_count"] = 42
     save_state(state_path, state)
 
     # User quickly resumes a different session (within 600s)
@@ -393,7 +376,7 @@ def test_session_start_resume_within_600s_is_not_treated_as_subagent(tmp_path):
     )
 
     result = load_state(state_path)
-    assert result["signals"]["cs_tool_call_count"] == 0, \
+    assert result["signals"]["tool_call_count"] == 0, \
         "resume must reset signals regardless of time gap"
     assert result["signals"]["session_start_ts"] == resume_ts
     assert result.get("current_session_id") == "session-b"

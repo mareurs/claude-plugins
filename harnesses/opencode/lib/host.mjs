@@ -93,8 +93,8 @@ export function resolveDir(ctx) {
 
 // The raw sibling of runHook, for hooks that do not answer in one JSON object. buddy's
 // launcher (buddy/hooks/run.mjs) is one: SessionStart and UserPromptSubmit print PLAIN text
-// that Claude Code injects as context, PostToolUse prints one JSON object per advisory line,
-// and PreToolUse asks for a block by EXITING 2 with the reason on stderr. runHook can carry
+// that Claude Code injects as context, and PostToolUse prints one JSON object per advisory line.
+// runHook can carry
 // none of those (it parses one JSON object and drops stderr), so this returns
 // {code, stdout, stderr} and leaves the reading to the bridge. Same failure rules: async,
 // bounded by a timeout, a spawn failure or a timeout resolves null and is reported once.
@@ -193,7 +193,7 @@ export function ccInput(input) {
 
 // The bare codescout tool name in any spelling OpenCode may give an MCP tool, else null.
 // Shared by codescout-companion.js (proof-of-life, guard routing) and buddy.js (the codescout
-// log, heuristics and judge), so the two bridges agree on which calls are codescout's. Which
+// log and heuristics), so the two bridges agree on which calls are codescout's. Which
 // spellings are accepted, and why the tolerance is safe: see codescout-companion.js.
 const CODESCOUT_BARE = /^(?:mcp[._]+)?codescout[._/]+([a-z][a-z0-9_]*)$/i;
 export function codescoutBareTool(name) {

@@ -93,25 +93,20 @@ export async function renderBuddy(sid, dir, { run, env = process.env } = {}) {
   return lines.length ? lines : null;
 }
 
-// What statusline.py reads, as a cheap key: every file in .buddy/<sid>/ (state, verdicts,
-// recon markers, skill ledger), the identity file and the verdict duration marker, by mtime
-// and size, plus a time bucket. Use 3 s steps for 61 s after a change so the switch back to
-// minute steps forces a redraw after the inclusive 60 s maximum verdict duration.
-export const FRESH_MS = 61_000;
+// What statusline.py reads, as a cheap key: every file in .buddy/<sid>/ (state, recon
+// markers, skill ledger) and the identity file, by mtime and size, plus a minute bucket
+// (mood decays over minutes).
 export function inputsKey(sid, dir, { now = Date.now(), env = process.env } = {}) {
   const parts = [sid || '', dir || ''];
-  let newest = 0;
   const add = (p) => {
     try {
       const st = statSync(p);
       parts.push(`${p}:${st.mtimeMs}:${st.size}`);
-      newest = Math.max(newest, st.mtimeMs);
     } catch {
       parts.push(`${p}:-`);
     }
   };
   add(join(env.BUDDY_HOME || join(homedir(), '.buddy'), 'identity.json'));
-  add(join(openCodeConfigDir(env), 'buddy-bubble-ttl'));
   if (sid && dir) {
     const sessionDir = join(dir, '.buddy', sid);
     let names = [];
@@ -122,7 +117,7 @@ export function inputsKey(sid, dir, { now = Date.now(), env = process.env } = {}
     }
     for (const n of names) add(join(sessionDir, n));
   }
-  parts.push(now - newest < FRESH_MS ? `s${Math.floor(now / 3000)}` : `m${Math.floor(now / 60_000)}`);
+  parts.push(`m${Math.floor(now / 60_000)}`);
   return parts.join('|');
 }
 

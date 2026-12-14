@@ -1,7 +1,7 @@
 """Per-session log of codescout MCP tool calls.
 
 Rolling JSONL file capped at MAX_ENTRIES. Written by handle_cs_tool_use,
-read by cs_heuristics (recent look-back) and cs_judge_worker (LLM context).
+read by cs_heuristics (recent look-back).
 """
 from __future__ import annotations
 
