@@ -54,6 +54,12 @@ test('context-miner agent: the description tells the caller to send the size lin
   assert.ok(!fm.description.includes('reconnaissance'));
 });
 
+test('context-miner agent: the description tells the caller to file one friction when a brief cost a turn', () => {
+  const { fm } = parse(agentPath);
+  assert.ok(fm.description.includes('file one friction: codescout box miner add --kind friction'));
+  assert.ok(!/(^|[^\\])"/.test(fm.description.slice(1, -1)), 'an unescaped " inside the quoted description');
+});
+
 test('context-miner agent: read-only tools, no edit tool', () => {
   const { fm } = parse(agentPath);
   const codescout = ['symbols', 'references', 'read_file', 'grep', 'search_by_description',

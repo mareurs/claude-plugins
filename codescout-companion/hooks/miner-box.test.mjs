@@ -52,6 +52,20 @@ test('the miner box readme declares the miner collection', () => {
   assert.deepEqual(fm.statuses, { open: 'open', done: 'terminal', promoted: 'terminal', dropped: 'terminal' });
 });
 
+// Two authors file in this box: the miner (its routes) and the main agent that gets the brief. The readme is
+// printed once per session by every open of the box, so its body stays under the budget of codescout
+// (README_BODY_BUDGET, 3000 bytes) and it carries the template of the caller's friction (2026-12-14).
+test('the miner box readme is version 2, within the readme budget, and has the main-agent friction template', () => {
+  const path = join(minerBox, 'readme.md');
+  const fm = frontmatter(path);
+  assert.equal(fm.version, '2');
+  const body = readFileSync(path, 'utf8').replace(/^---\n[\s\S]*?\n---\n/, '');
+  assert.ok(Buffer.byteLength(body, 'utf8') <= 3000, `readme body is ${Buffer.byteLength(body, 'utf8')} bytes, over 3000`);
+  for (const line of ['Main-agent friction:', '**Asked:**', '**Got:**', '**Truth:**']) {
+    assert.ok(body.includes(line), `the readme lacks ${line}`);
+  }
+});
+
 const binary = resolveCodescoutBinary(pluginRoot);
 
 // The environment of every codescout child. codescout writes a Python venv under XDG_STATE_HOME, a
