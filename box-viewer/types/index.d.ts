@@ -16,7 +16,6 @@ declare module 'claude-code' {
   interface PluginState {
     'box-viewer': {
       expanded: Shaped<string[]>
-      selected: Shaped<string | null>
       children: Shaped<Record<string, TreeNode[]>>
       roots: Shaped<TreeNode[]>
       error: Shaped<string | null>

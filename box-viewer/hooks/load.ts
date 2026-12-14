@@ -21,14 +21,16 @@ export type Io = {
   read: (path: string) => Promise<string>
 }
 
-export const ioOf = ($: Dollar): Io => ({
-  run: argv => $.process.run(argv),
-  list: path => $.fs.list(path),
-  read: async path => {
-    const text = await $.fs.read(path)
-    return typeof text === 'string' ? text : ''
-  },
-})
+export function ioOf($: Dollar): Io {
+  return {
+    run: argv => $.process.run(argv),
+    list: path => $.fs.list(path),
+    read: async path => {
+      const text = await $.fs.read(path)
+      return typeof text === 'string' ? text : ''
+    },
+  }
+}
 
 export type LoadedRoots = {
   roots: TreeNode[]
