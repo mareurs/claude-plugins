@@ -86,6 +86,17 @@
       "category": "ui"
     },
     {
+      "name": "box-viewer",
+      "source": "./box-viewer",
+      "description": "Claude Code mod: /boxes opens a pane that browses the codescout boxes and docs/ and reads their Markdown files.",
+      "author": {
+        "name": "Marius"
+      },
+      "license": "MIT",
+      "keywords": ["mod", "boxes", "markdown", "pane"],
+      "category": "ui"
+    },
+    {
       "name": "compact-skill-filter",
       "source": "./compact-skill-filter",
       "description": "Claude Code mod: after /compact, drops the earlier-invoked skill bodies that Claude Code attaches, except the codescout ones.",
