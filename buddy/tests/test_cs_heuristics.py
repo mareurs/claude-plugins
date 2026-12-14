@@ -124,7 +124,7 @@ def test_forgot_restore_detected():
     log = [_activate_entry("/other"), _activate_entry("/another")]
     result = check(_activate_event("/another"), log)
     assert result is not None
-    assert "Iron Law 4" in result
+    assert "workspace gate" in result
     assert "`workspace" in result
 
 

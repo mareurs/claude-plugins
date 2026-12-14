@@ -544,8 +544,8 @@ def handle_cs_tool_use(
             # Capture home project root from the workspace(activate) response.
             # Two triggers:
             # 1. path="." always means home — update root_cwd unconditionally
-            # 2. First activation in session (root_cwd empty) — per Iron Law 5,
-            #    the first activation IS the home project
+            # 2. First activation in session (root_cwd empty) — the first
+            #    activation IS the home project
             if resp_root and (path_arg == "." or not sig.get("root_cwd")):
                 sig["root_cwd"] = resp_root
 
