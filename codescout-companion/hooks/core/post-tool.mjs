@@ -36,7 +36,7 @@ const evalFacts = async (facts) => (typeof facts === 'function' ? facts() : fact
 // The tool names whose answer counts as proof of life (the matcher of the hook entry, as a test).
 // Any MCP server that exposes one of them counts (`mcp__<server>__<tool>`, or the `codescout-<tool>` /
 // `codescout/<tool>` / `codescout_<tool>` form VS Code and Codex report); the entry's matcher in hooks.json must cover this list.
-export const LIVENESS_TOOL = /^(?:mcp__.*__|codescout[-/_])(symbols|run_command|read_file|create_file|grep|semantic_search|search_by_description|edit_code|edit_file|tree|references|call_graph|symbol_at|workspace|memory)$/;
+export const LIVENESS_TOOL = /^(?:mcp__.*__|codescout[-/_])(symbols|run_command|read_file|create_file|grep|semantic_search|search_by_description|edit_code|edit_file|tree|references|symbol_at|workspace|memory)$/;
 
 // The logical tool name behind any host's spelling of a codescout tool name.
 const logicalToolName = (name) => String(name || '').replace(/^codescout[-/_]/, '').split('__').pop();
