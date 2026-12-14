@@ -1442,6 +1442,54 @@ test('native_tools off: the same native Edit is refused by the guard beneath, as
   expect(w.calls.length).toBe(0)
 })
 
+// A worktree-isolated subagent's calls carry the agent's own folder (toHookInput takes `info.cwd` from
+// $.agent.list()). The handler and the guard must read native_tools from that one folder: the key file is
+// git-ignored, so a worktree checkout has none unless it was put there.
+test('native_tools: a worktree subagent follows its own folder, not the session\'s: session on, worktree off -> redirected', async ($, on) => {
+  const WT = `${W}/wt`
+  const w = world(on, {
+    env: ENV,
+    files: {
+      [`${W}/solo/.git/HEAD`]: 'ref',
+      [`${W}/solo/.claude/codescout-companion.json`]: '{"native_tools": true}',
+      [`${WT}/.git/HEAD`]: 'ref',
+    },
+  })
+  on('agent.list', () => ({ value: [{ id: 'a1', type: 'general-purpose', description: 'd', status: 'running', cwd: WT }] }))
+  on('mcp.call', () => ok('1 lines\nalpha'))
+
+  const sub_: any = await $.tool.call({ tool: 'Read', file_path: `${WT}/src/a.rs`, agentId: 'a1' } as any)
+  const main: any = await $.tool.call({ tool: 'Read', file_path: `${W}/solo/src/a.rs` })
+
+  // the subagent's folder has no key: answered by read_file as today, nothing refused beneath
+  expect(sub_.deny).toBeUndefined()
+  expect(sub_.result.file.content).toBe('alpha')
+  // the main agent, in the session's folder, stands aside
+  expect(main.deny).toBeUndefined()
+  expect(main.result).toEqual({ ok: true })
+  expect(w.calls.length).toBe(1)
+})
+
+test('native_tools: a worktree subagent follows its own folder, not the session\'s: session off, worktree on -> stands aside, guard lets it through', async ($, on) => {
+  const WT = `${W}/wt`
+  const w = world(on, {
+    env: ENV,
+    files: {
+      [`${W}/solo/.git/HEAD`]: 'ref',
+      [`${WT}/.git/HEAD`]: 'ref',
+      [`${WT}/.claude/codescout-companion.json`]: '{"native_tools": true}',
+    },
+  })
+  on('agent.list', () => ({ value: [{ id: 'a1', type: 'general-purpose', description: 'd', status: 'running', cwd: WT }] }))
+  on('mcp.call', () => ok('1 lines\nalpha'))
+
+  const sub_: any = await $.tool.call({ tool: 'Read', file_path: `${WT}/src/a.rs`, agentId: 'a1' } as any)
+
+  expect(sub_.deny).toBeUndefined()
+  expect(sub_.result).toEqual({ ok: true })
+  expect(w.calls.length).toBe(1)
+})
+
 test('agent group: the first dispatch gets the reconnaissance pointer as context, and runs', async ($, on) => {
   const w = world(on, { env: ENV, files: { [`${W}/solo/.git/HEAD`]: 'ref' } })
 

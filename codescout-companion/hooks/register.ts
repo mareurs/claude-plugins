@@ -244,37 +244,49 @@ async function getEnv($: any): Promise<Env | null> {
   return env ?? null
 }
 
-// The guard's rule (`blockReadsOffOf`): the FIRST config file that exists decides; `false` or "false" opts out.
-async function blockReadsOff($: any, cwd: string): Promise<boolean> {
+// The text of the FIRST routing config file of `cwd` that can be read (the guard's rule), else null.
+async function firstRoutingText($: any, cwd: string): Promise<string | null> {
   for (const f of ROUTING_FILES) {
-    let text: string
     try {
-      text = await $.fs.read(`${cwd}/.claude/${f}`)
+      return await $.fs.read(`${cwd}/.claude/${f}`)
     } catch {
       continue
     }
-    return blockReadsOffOf(text)
   }
-  return false
+  return null
+}
+
+// The guard's rule (`blockReadsOffOf`): the FIRST config file that exists decides; `false` or "false" opts out.
+async function blockReadsOff($: any, cwd: string): Promise<boolean> {
+  const text = await firstRoutingText($, cwd)
+  return text === null ? false : blockReadsOffOf(text)
 }
 
 // The guard's rule (`nativeToolsOnOf`): the FIRST config file that exists decides; `true` or "true" is on.
-// A file that cannot be read counts as absent; no file, or any error, is off.
+// No file, or any error, is off.
 async function nativeToolsOn($: any, cwd: string): Promise<boolean> {
   try {
-    for (const f of ROUTING_FILES) {
-      let text: string
-      try {
-        text = await $.fs.read(`${cwd}/.claude/${f}`)
-      } catch {
-        continue
-      }
-      return nativeToolsOnOf(text)
-    }
+    const text = await firstRoutingText($, cwd)
+    return text === null ? false : nativeToolsOnOf(text)
   } catch {
-    /* off */
+    return false
   }
-  return false
+}
+
+// The folder a call works in, resolved as `toHookInput` resolves `input.cwd` (the guard's folder): a
+// subagent's own folder (a worktree-isolated one differs from the session's) when `$.agent.list()` names
+// it, else the session's. The handlers read native_tools from this one folder so they agree with the
+// guard's `factsOf`.
+async function callCwd($: any, e: { agentId?: string }): Promise<string> {
+  if (typeof e.agentId === 'string' && e.agentId) {
+    try {
+      const info = (await $.agent.list()).find((a: { id: string }) => a.id === e.agentId)
+      if (info && typeof info.cwd === 'string' && info.cwd) return info.cwd
+    } catch {
+      // the session's folder
+    }
+  }
+  return String(await $.session.cwd())
 }
 
 // The environment when the mod may answer this call, else null.
@@ -304,7 +316,8 @@ async function describeAdvice($: any, tool: string): Promise<string | null> {
   const [name, call] = entry
   try {
     // native_tools: the native Read, Edit and Write stay the tool to use, so no pointer away from them.
-    if ((tool === 'Read' || tool === 'Edit' || tool === 'Write') && (await nativeToolsOn($, await $.session.cwd()))) return null
+    // A description is the session's, not an agent's: `callCwd` with no agent is the session's folder.
+    if ((tool === 'Read' || tool === 'Edit' || tool === 'Write') && (await nativeToolsOn($, await callCwd($, {})))) return null
     const pool: Array<{ name: string }> = await $.tool.list()
     if (!pool.some(t => t.name === `mcp__codescout__${name}`)) return null
     if (await blockReadsOff($, await $.session.cwd())) return null
@@ -564,7 +577,7 @@ export const register: Register = on => {
   // ---- Read -> codescout read_file ------------------------------------
   on('tool.call', { tool: 'Read' }, async ($, e, next) => {
     try {
-      if (await nativeToolsOn($, await $.session.cwd())) return next(e)
+      if (await nativeToolsOn($, await callCwd($, e))) return next(e)
       const g = await gate($, e)
       if (g && isRepl(e) && !exemptReason('Read', norm(e.file_path), g)) return (await readViaShell($, e)) as any
       if (!g || exemptReason('Read', norm(e.file_path), g)) return next(e)
@@ -689,7 +702,7 @@ export const register: Register = on => {
   // ---- Write -> codescout create_file (sandbox only) -------------------
   on('tool.call', { tool: 'Write' }, async ($, e, next) => {
     try {
-      if (await nativeToolsOn($, await $.session.cwd())) return next(e)
+      if (await nativeToolsOn($, await callCwd($, e))) return next(e)
       const g = await gate($, e)
       if (!g || !(SANDBOX_RE.test(e.file_path) || isRepl(e))) return next(e)
       let original: string | null = null
@@ -729,7 +742,7 @@ export const register: Register = on => {
   // ---- Edit -> codescout edit_file (sandbox only) ----------------------
   on('tool.call', { tool: 'Edit' }, async ($, e, next) => {
     try {
-      if (await nativeToolsOn($, await $.session.cwd())) return next(e)
+      if (await nativeToolsOn($, await callCwd($, e))) return next(e)
       const g = await gate($, e)
       if (!g || !(SANDBOX_RE.test(e.file_path) || isRepl(e))) return next(e)
       let original: string
