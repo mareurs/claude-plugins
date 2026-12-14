@@ -6,6 +6,9 @@
 //
 // The guard denies every call to Bash, Grep, Glob, Read, Edit and Write except the ones below.
 // A source-file extension never exempts a call; it only picks the wording of the deny.
+// `env.nativeTools` (the project's `native_tools` key, honoured only by a host that lists codescout's
+// tools) also lets Read, Edit and Write through: the host delivers the box itself. Grep, Glob and Bash
+// never consult it.
 
 // Windows backslash paths become forward slashes, so every check below can be written with `/`.
 export const norm = (p) => (p || '').replace(/\\/g, '/');
@@ -36,7 +39,7 @@ export const GUARDED_TOOLS = ['Bash', 'Grep', 'Glob', 'Read', 'Edit', 'Write'];
 
 // Why the guard lets this call through, or null when it denies it.
 // `target` is what the tool names: the file path for Read, Edit and Write, `path` for Grep, `pattern`
-// for Glob. It must already be normalized with `norm`. A tool the guard has no branch for is
+// for Glob. It must already be normalized with `norm`. `env` is `{home, configDir, nativeTools?}`. A tool the guard has no branch for is
 // 'unguarded-tool'. Bash is never exempt here: see isSandboxEscalation.
 export function exemptReason(tool, target, env) {
   if (!GUARDED_TOOLS.includes(tool)) return 'unguarded-tool';
@@ -46,10 +49,11 @@ export function exemptReason(tool, target, env) {
       if (isSkillPayload(target)) return 'skill-payload';
       if (isHarnessOutput(target)) return 'harness-output';
       if (isConfigDir(target, env)) return 'config-dir';
-      return null;
+      return env.nativeTools ? 'native-tools' : null;
     case 'Edit':
     case 'Write':
-      return isBinaryImage(target) ? 'image' : null;
+      if (isBinaryImage(target)) return 'image';
+      return env.nativeTools ? 'native-tools' : null;
     case 'Grep':
     case 'Glob':
       return isConfigDir(target, env) ? 'config-dir' : null;

@@ -268,3 +268,53 @@ test('without the host list the stand-down still opens (a host that cannot list 
   for (let n = 1; n <= 4; n++) got = await preToolGuard(rd(`${root}/u${n}`, { session_id: 's-unlisted' }), io, facts);
   assert.match(got.context ?? '', /stood its guard down/);
 });
+
+// native_tools (Phase 2): the key lifts the refusal of Read, Edit and Write only, and only for a host that lists the tools.
+const NATIVE_ON = { HAS_CODESCOUT: 'true', BLOCK_READS: 'true', NATIVE_TOOLS: 'true', TOOLS_LISTED: 'true' };
+const nativeCalls = (cwd) => [
+  { cwd, tool_name: 'Read', tool_input: { file_path: `${cwd}/src/a.rs` } },
+  { cwd, tool_name: 'Edit', tool_input: { file_path: `${cwd}/src/a.rs`, old_string: 'a', new_string: 'b' } },
+  { cwd, tool_name: 'Write', tool_input: { file_path: `${cwd}/src/a.rs`, content: 'x' } },
+];
+
+test('native_tools with the host listing tools: native Read, Edit and Write run unrefused', async () => {
+  const root = mkRoot();
+  const io = worldIo(root, { CS_COMPANION_HOST_ARMED: '1' });
+  for (const input of nativeCalls(`${root}/p`)) {
+    assert.deepEqual(await preToolGuard(input, io, NATIVE_ON), {}, input.tool_name);
+    assert.deepEqual(await preToolGuard({ ...input, agent_id: 'a' }, io, NATIVE_ON), {}, `${input.tool_name} from a subagent`);
+  }
+});
+
+test('native_tools without TOOLS_LISTED (Codex, OpenCode) still denies Read, Edit and Write', async () => {
+  const root = mkRoot();
+  const io = worldIo(root, { CS_COMPANION_HOST_ARMED: '1' });
+  const { TOOLS_LISTED, ...facts } = NATIVE_ON;
+  for (const input of nativeCalls(`${root}/p`)) {
+    assert.ok((await preToolGuard(input, io, facts)).deny, input.tool_name);
+    assert.ok((await preToolGuard(input, io, { ...facts, TOOLS_LISTED: 'false' })).deny, `${input.tool_name} TOOLS_LISTED false`);
+  }
+});
+
+test('native_tools off (false or absent) still denies Read, Edit and Write with the tools listed', async () => {
+  const root = mkRoot();
+  const io = worldIo(root, { CS_COMPANION_HOST_ARMED: '1' });
+  const off = { ...NATIVE_ON, NATIVE_TOOLS: 'false' };
+  const { NATIVE_TOOLS, ...absent } = NATIVE_ON;
+  for (const input of nativeCalls(`${root}/p`)) {
+    assert.ok((await preToolGuard(input, io, off)).deny, `${input.tool_name} off`);
+    assert.ok((await preToolGuard(input, io, absent)).deny, `${input.tool_name} absent`);
+  }
+});
+
+test('native_tools on still denies Grep, Glob and Bash', async () => {
+  const root = mkRoot();
+  const io = worldIo(root, { CS_COMPANION_HOST_ARMED: '1' });
+  const cwd = `${root}/p`;
+  const calls = [
+    { cwd, tool_name: 'Grep', tool_input: { pattern: 'x', path: `${cwd}/src` } },
+    { cwd, tool_name: 'Glob', tool_input: { pattern: '**/*.rs' } },
+    { cwd, tool_name: 'Bash', tool_input: { command: 'cat src/a.rs' } },
+  ];
+  for (const input of calls) assert.ok((await preToolGuard(input, io, NATIVE_ON)).deny, input.tool_name);
+});

@@ -664,7 +664,8 @@ export async function sddCleanupGuard(input, io) {
 /**
  * The PreToolUse routing guard: deny a native Bash, Grep, Glob, Read, Edit or Write call that a codescout
  * tool answers better, or say why the guard stands down. Pure over `io`: no process, file or clock of
- * its own. `facts` is `{ HAS_CODESCOUT, BLOCK_READS, TOOLS_LISTED? }` of detectFacts (the mod adds `TOOLS_LISTED: 'true'`), or a function returning it
+ * its own. `facts` is `{ HAS_CODESCOUT, BLOCK_READS, NATIVE_TOOLS?, TOOLS_LISTED? }` of detectFacts (the mod adds `TOOLS_LISTED: 'true'`;
+ * `NATIVE_TOOLS: 'true'` lets Read, Edit and Write through only with `TOOLS_LISTED: 'true'`), or a function returning it
  * (detection reads config files; it runs only when no Bash guard has already refused).
  * @param {object} input the hook payload
  * @param {object} io the Io port (core/io.mjs)
@@ -713,6 +714,8 @@ export async function preToolGuard(input, io, facts) {
   const env = {
     home: norm(io.env('HOME') || io.env('USERPROFILE') || io.home),
     configDir: io.env('CLAUDE_CONFIG_DIR') || '',
+    // The project's `native_tools` key counts only where the host lists codescout's tools (the Claude Code mod).
+    nativeTools: d.NATIVE_TOOLS === 'true' && d.TOOLS_LISTED === 'true',
   };
 
   // Relative path when under CWD; absolute (cross-repo) otherwise.

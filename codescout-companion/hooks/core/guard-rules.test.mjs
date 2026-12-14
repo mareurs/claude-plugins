@@ -94,3 +94,28 @@ test('exemptReason: Bash is never exempt here; an unguarded tool is reported as 
   assert.equal(exemptReason('WebFetch', 'https://x', ENV), 'unguarded-tool');
   assert.equal(exemptReason('mcp__codescout__grep', '', ENV), 'unguarded-tool');
 });
+
+test('exemptReason: native_tools lets Read, Edit and Write through after the other reasons', () => {
+  const ON = { ...ENV, nativeTools: true };
+  for (const tool of ['Read', 'Edit', 'Write'])
+    assert.equal(exemptReason(tool, '/p/src/a.rs', ON), 'native-tools', tool);
+  assert.equal(exemptReason('Read', '/a/x.png', ON), 'image', 'an image keeps its own reason first');
+  assert.equal(exemptReason('Read', '/home/u/.claude/settings.json', ON), 'config-dir');
+  assert.equal(exemptReason('Read', '/x/skills/foo/SKILL.md', ON), 'skill-payload');
+  assert.equal(exemptReason('Write', '/a/x.png', ON), 'image');
+});
+
+test('exemptReason: without native_tools Read, Edit and Write stay denied', () => {
+  for (const env of [ENV, { ...ENV, nativeTools: false }, { ...ENV, nativeTools: undefined }])
+    for (const tool of ['Read', 'Edit', 'Write'])
+      assert.equal(exemptReason(tool, '/p/src/a.rs', env), null, `${tool} ${JSON.stringify(env)}`);
+});
+
+test('exemptReason: native_tools never touches Grep, Glob or Bash', () => {
+  const ON = { ...ENV, nativeTools: true };
+  assert.equal(exemptReason('Grep', '/p/src', ON), null);
+  assert.equal(exemptReason('Glob', '**/*.rs', ON), null);
+  assert.equal(exemptReason('Bash', 'cat a.rs', ON), null);
+  assert.equal(exemptReason('Grep', '/home/u/.claude/plugins', ON), 'config-dir', 'a config-dir Grep keeps its reason');
+  assert.equal(exemptReason('WebFetch', 'https://x', ON), 'unguarded-tool');
+});
