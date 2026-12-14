@@ -50,8 +50,12 @@ without it neither posts nor receives notices. It can still be listed and asked:
 not check that the plugin is enabled, and an ask forks the session under its own profile, which
 pays (see the cost section).
 
-`claude` is found through `SESSION_BRIDGE_CLAUDE_BIN`, then on `PATH`, then at the standard
-per-user install `~/.local/bin/claude`. The override must be an absolute path; a bare name is
+A Claude fork runs the program that its target session runs (`/proc/<pid>/exe`): the cache of
+the target is shared only when the fork builds the same request, and the request depends on the
+client build (an Agent SDK session runs the build that its package bundles). Otherwise `claude` is
+found through `SESSION_BRIDGE_CLAUDE_BIN`, then on `PATH`, then at the standard
+per-user install `~/.local/bin/claude`. `SESSION_BRIDGE_CLAUDE_BIN` wins over the target's program.
+The override must be an absolute path; a bare name is
 refused. The child runs in the target's repository with the target's credentials, so a
 relative program is never resolved.
 

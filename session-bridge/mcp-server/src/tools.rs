@@ -3,9 +3,9 @@
 //! resolved caller; how the caller was identified is the entry point's job.
 
 use crate::agy_ask::ask_agy;
-use crate::ask::{ask, clamp_timeout, locate_claude};
+use crate::ask::{ask, clamp_timeout, fork_binary};
 use crate::codex_process::{ask_codex, locate_codex};
-use crate::endpoints::{repo_of, Roots};
+use crate::endpoints::{repo_of, target_exe, Roots};
 use crate::opencode_api::{locate_opencode, CliApi};
 use crate::opencode_ask::ask_opencode;
 use crate::opencode_send::send_opencode;
@@ -136,7 +136,7 @@ pub async fn ask_target(
     let timeout = clamp_timeout(args.timeout_s);
     match target {
         Session::Claude(target) => {
-            let bin = locate_claude(&|k| std::env::var(k).ok())?;
+            let bin = fork_binary(&|k| std::env::var(k).ok(), target_exe(target))?;
             let result = ask(
                 &bin.to_string_lossy(),
                 target,

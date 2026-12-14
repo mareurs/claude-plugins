@@ -1,13 +1,14 @@
 ---
 kind: entry
-status: open
+status: landed
 title: 'session-bridge ask: a fork of a session that loaded deferred tools rebuilds another tool list, so it misses the parent''s prompt cache (cache_read 0 of an 84k context)'
 created: 2026-12-13
 entry_kind: bug
 log:
 - '2026-12-13 open created codescout:2cf78296-eb3e-4fb3-bfcd-e2faa2606c01'
+- '2026-12-14 open -> landed codescout:4d967597-d8b8-4428-a36a-0f76d744d8d6'
 severity: high
-status_since: 2026-12-13
+status_since: 2026-12-14
 ---
 
 **Severity high:** a Claude fork (`session-bridge operator ask`, `ask_session`) of a long-lived session that used `ToolSearch` to load deferred tools reads little or none of the parent's prompt cache. It pays the whole context as a cache write (87 k tokens, 0.70 USD per fork on opus) instead of about 0.05 USD. This blocks the overseer's "oracle" (a kept, primed project agent that is forked for answers), and every fork of a session that loaded a deferred tool.
@@ -58,6 +59,14 @@ The same fork argv re-run by hand without `--no-session-persistence` (so the for
 - **Haiku forks hit; opus forks miss.** With the bridge argv, the forks of a haiku parent keep the parent's layout and `advisor` and read about 92 % (38,273 of 41.8 k). The forks of an opus parent read 23,577 tokens (about 50 %) and write 17 k.
 - **Opus fork vs parent, same run (tool lists):** parent `…search_by_description, symbols, DeferredToolPlaceholder, tree, advisor`; fork `…search_by_description, tree, DeferredToolPlaceholder, symbols, advisor`. The two tools that the parent loaded with `ToolSearch` swap places. The real transcripts show the same swap (parent `22fff2cf-…`: `symbols, DeferredToolPlaceholder, tree, advisor`; fork `b274bc80-…`: `tree, DeferredToolPlaceholder, symbols`). The first differing tool ends the shared prefix, which fits the 23.5 k that opus forks read.
 - **`ANTHROPIC_BASE_URL` is a second way to miss, not the cause in the real flow.** A fork with `ANTHROPIC_BASE_URL=http://localhost:8082` (llm-proxy) loses the system block split and `advisor` (`[94, 13003]`, cache_read 0 then 34,831). `https://api.anthropic.com` does not change the shape. In the real flow, a wrapper that I put in `SESSION_BRIDGE_CLAUDE_BIN` showed that the bridge hands the fork no `ANTHROPIC_BASE_URL`, no API key and no token. So the real fork's lost split and `advisor` are NOT explained yet.
-- **Not the cause:** the version of the SDK-bundled `claude` (2.1.332) against the CLI (2.1.346); `CLAUDE_AGENT_SDK_VERSION` in the fork's environment; `--model` on the fork; `ENABLE_TOOL_SEARCH=false` (fork 1 still reads 0).
+- **Not the cause:** `CLAUDE_AGENT_SDK_VERSION` in the fork's environment; `--model` on the fork; `ENABLE_TOOL_SEARCH=false` (fork 1 still reads 0); the order of the loaded tools (a parent that loads no deferred tool has the same tool list as its fork, and the fork still misses); `thinking.display` (`updates` in the SDK parent, `omitted` in the fork: the fork misses with the parent set to `omitted`, and hits with the same client). An earlier line of this entry said that the client version was not the cause; that was a wrong reading of single runs (see the next section).
 - **Acceptance command, run 2026-12-14:** `no-go`, shares `[0, 0.2756]`, priming 0.99 USD.
 - **Next:** find why a resume orders the loaded tools differently from the parent (the client rebuilds the list from the `tool_reference` blocks of the transcript), and why the real fork has no split and no `advisor`. A fix in `fork_argv` is not known yet.
+
+**Root cause and fix 2026-12-14 (OBSERVED on raw request bodies, `OTEL_LOG_RAW_API_BODIES=file:<dir>`):**
+
+- **The fork runs another client build than the target.** An Agent SDK session runs the `claude` that its package bundles (here `@anthropic-ai/claude-agent-sdk-linux-x64/claude`, 2.1.332). The bridge started `claude` from PATH (2.1.346). The two builds send other `anthropic-beta` lists (`message-threads-2026-08-12` against `message-threads-2026-12-01`, and `thread` `continue` against `create`). Tools, the system blocks (but the billing header, which changes on every request and carries no `cache_control`) and the first four messages were byte-identical, yet the fork read only the `tools` and `system` floor (23,577 tokens) and rewrote the messages.
+- **Measured, opus, same prompt, the fork with the bridge argv:** fork on PATH 2.1.346: cache_read 23,577 of 40,617 (miss). Fork on the SDK's own 2.1.332: 37,167 of 39,660 (93 %), with the parent's `thinking.display` at its default or at `omitted` (no difference).
+- **Acceptance, run in the real flow 2026-12-14:** `SESSION_BRIDGE_CLAUDE_BIN` set to the SDK's `claude`: verdict `go`, forks read 88,730 and 90,944 of a 88,732-token context (0.036 and 0.018 USD, against 0.70). With the fixed bridge and no override: verdict `go`, 78,556 and 80,759 of 78,558 (0.033 and 0.016 USD).
+- **Fix:** `fork_binary` in `session-bridge/mcp-server/src/ask.rs`: `SESSION_BRIDGE_CLAUDE_BIN` wins, else the program that the target session runs (`target_exe` in `endpoints.rs`: `/proc/<pid>/exe`, read only while the process still matches its registration), else `claude` on PATH as before. A program that is gone (` (deleted)`), a relative path and an interpreter (`node`, `bun`) fall back. Test: `a_fork_runs_the_binary_that_the_target_runs`.
+- **Open:** the installed `~/.cargo/bin/session-bridge` is still the old build until a release (`./scripts/release.sh session-bridge`). A target whose program an update removed falls back to PATH, so its fork may still miss. Upstream knows resume cache misses and has no cause or fix for them (anthropics/claude-code issues 42338, 67497, 63930, 88444).

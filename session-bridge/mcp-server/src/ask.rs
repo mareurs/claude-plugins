@@ -383,6 +383,36 @@ pub fn locate_claude(env: &dyn Fn(&str) -> Option<String>) -> Result<PathBuf> {
     }
 }
 
+/// The `claude` binary of a fork of a session: `SESSION_BRIDGE_CLAUDE_BIN` when set, else the program
+/// that the target session runs (`target_exe`), else what `locate_claude` finds.
+///
+/// A fork reads the target's prompt cache only when its client builds the same request, and the
+/// request depends on the client build: the `anthropic-beta` list differs between versions. A session
+/// of the Agent SDK runs the build that its package bundles, which `claude` on PATH is not. A program
+/// that is gone (an update removed it), a relative path and an interpreter (`node cli.js`, where the
+/// version is not in the program) are not the target's client, so the lookup falls back.
+pub fn fork_binary(
+    env: &dyn Fn(&str) -> Option<String>,
+    target_exe: Option<PathBuf>,
+) -> Result<PathBuf> {
+    let overridden = env("SESSION_BRIDGE_CLAUDE_BIN").is_some_and(|s| !s.is_empty());
+    match target_exe.filter(|p| !overridden && is_clients_own_program(p)) {
+        Some(exe) => Ok(exe),
+        None => locate_claude(env),
+    }
+}
+
+/// An absolute, executable regular file that is not a script interpreter.
+fn is_clients_own_program(path: &Path) -> bool {
+    const INTERPRETERS: [&str; 5] = ["node", "nodejs", "bun", "deno", "python3"];
+    path.is_absolute()
+        && path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|n| !INTERPRETERS.contains(&n))
+        && is_executable_file(path)
+}
+
 /// Assumed charge for an ask that ended without a readable cost (timeout, garbled output).
 /// An estimate: the fork may have cost more or less, but it must not be metered as free.
 pub const FAILED_ASK_CHARGE_USD: f64 = 0.10;

@@ -1,8 +1,8 @@
 use chrono::NaiveDate;
 use session_bridge_mcp::ask::{
-    ask, ask_with_bound, clamp_timeout, daily_bound, fork_argv, locate_claude, parse_fork_output,
-    resolve_program, restored_cost, spent_today, ASK_NOTE, DAILY_BOUND_USD, FAILED_ASK_CHARGE_USD,
-    WRAPPER_PREFIX,
+    ask, ask_with_bound, clamp_timeout, daily_bound, fork_argv, fork_binary, locate_claude,
+    parse_fork_output, resolve_program, restored_cost, spent_today, ASK_NOTE, DAILY_BOUND_USD,
+    FAILED_ASK_CHARGE_USD, WRAPPER_PREFIX,
 };
 use session_bridge_mcp::endpoints::Endpoint;
 use session_bridge_mcp::error::BridgeError;
@@ -815,4 +815,62 @@ fn claude_binary_resolution_is_absolute() {
         .unwrap(),
         local_exe
     );
+}
+
+/// A fork reads the target's prompt cache only when its client builds the same request, and the
+/// request depends on the client build (its `anthropic-beta` list). A session of the Agent SDK
+/// runs the build that its package bundles, which `claude` on PATH is not (measured 2026-12-14:
+/// bundled 2.1.332 against PATH 2.1.346, cache_read 23,577 of 40,617 against 37,167 of 39,660).
+#[test]
+fn a_fork_runs_the_binary_that_the_target_runs() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = TempDir::new().unwrap();
+    let exe = |name: &str| {
+        let p = dir.path().join(name);
+        std::fs::write(&p, "#!/bin/sh\n").unwrap();
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+        p
+    };
+    let on_path = dir.path().join("bin");
+    std::fs::create_dir_all(&on_path).unwrap();
+    let path_claude = on_path.join("claude");
+    std::fs::write(&path_claude, "#!/bin/sh\n").unwrap();
+    std::fs::set_permissions(&path_claude, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let path = on_path.to_string_lossy().into_owned();
+    let env = |over: Option<&str>| {
+        let over = over.map(str::to_string);
+        let path = path.clone();
+        move |k: &str| match k {
+            "PATH" => Some(path.clone()),
+            "SESSION_BRIDGE_CLAUDE_BIN" => over.clone(),
+            _ => None,
+        }
+    };
+
+    // the target's own program beats `claude` on PATH (a versioned install is named by its version)
+    let target = exe("2.1.332");
+    assert_eq!(
+        fork_binary(&env(None), Some(target.clone())).unwrap(),
+        target
+    );
+    // an explicit SESSION_BRIDGE_CLAUDE_BIN beats the target's program
+    assert_eq!(
+        fork_binary(&env(Some("/opt/claude")), Some(target.clone())).unwrap(),
+        PathBuf::from("/opt/claude")
+    );
+    // no program known for the target: PATH, as before
+    assert_eq!(fork_binary(&env(None), None).unwrap(), path_claude);
+    // a program that is gone, a relative one and an interpreter are not the target's client
+    for unusable in [
+        PathBuf::from(format!("{} (deleted)", target.display())),
+        PathBuf::from("2.1.332"),
+        exe("node"),
+        dir.path().join("missing"),
+    ] {
+        assert_eq!(
+            fork_binary(&env(None), Some(unusable.clone())).unwrap(),
+            path_claude,
+            "{unusable:?}"
+        );
+    }
 }

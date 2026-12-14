@@ -130,6 +130,21 @@ pub(crate) fn target_launch_env(target: &Endpoint) -> Option<Vec<(String, String
     (process_start_ticks(&roots, target.pid) == Some(start)).then_some(env)
 }
 
+/// The program that the target session runs: `/proc/<pid>/exe`, read only while the process still
+/// matches its registration (the same rule as `target_launch_env`). `None` when it does not match,
+/// when the link is unreadable, or when the file is gone (the link then ends in ` (deleted)`).
+pub(crate) fn target_exe(target: &Endpoint) -> Option<PathBuf> {
+    target_launch_env(target)?;
+    let exe = std::fs::read_link(
+        Roots::system()
+            .proc_root
+            .join(target.pid.to_string())
+            .join("exe"),
+    )
+    .ok()?;
+    (!exe.to_string_lossy().ends_with(" (deleted)")).then_some(exe)
+}
+
 /// The one parser of `<config>/sessions/<pid>.json`. `None` when the file is absent,
 /// unreadable, malformed, lacks `sessionId`, or names a different pid.
 fn read_registration(config_dir: &Path, pid: u32) -> Option<Registration> {
