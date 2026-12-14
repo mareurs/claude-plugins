@@ -93,8 +93,8 @@ export function resolveDir(ctx) {
 
 // The raw sibling of runHook, for hooks that do not answer in one JSON object. buddy's
 // launcher (buddy/hooks/run.mjs) is one: SessionStart and UserPromptSubmit print PLAIN text
-// that Claude Code injects as context, PostToolUse prints one JSON object per advisory line,
-// and PreToolUse asks for a block by EXITING 2 with the reason on stderr. runHook can carry
+// that Claude Code injects as context, and PostToolUse prints one JSON object per advisory line.
+// runHook can carry
 // none of those (it parses one JSON object and drops stderr), so this returns
 // {code, stdout, stderr} and leaves the reading to the bridge. Same failure rules: async,
 // bounded by a timeout, a spawn failure or a timeout resolves null and is reported once.

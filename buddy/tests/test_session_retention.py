@@ -31,7 +31,7 @@ def project(tmp_path, monkeypatch):
 def make_session(project, *, name=None, days=31):
     session = project / ".buddy" / (name or str(uuid4()))
     session.mkdir(parents=True)
-    activity = session / "narrative.jsonl"
+    activity = session / "activity.jsonl"
     activity.write_text("session activity\n")
     modified = time.time() - days * 86400
     os.utime(activity, (modified, modified))
@@ -58,7 +58,7 @@ def test_session_start_prunes_expired_directories_from_project_root(project):
 
 def test_session_start_keeps_recent_activity_inside_an_old_directory(project):
     session = make_session(project)
-    (session / "narrative.jsonl").touch()
+    (session / "activity.jsonl").touch()
 
     start(project)
 
@@ -105,7 +105,7 @@ def test_session_start_preserves_git_tracked_state(project):
 
     start(project)
 
-    assert (tracked / "narrative.jsonl").is_file()
+    assert (tracked / "activity.jsonl").is_file()
 
 
 def test_session_start_keeps_other_buddy_directories(project):
@@ -113,7 +113,7 @@ def test_session_start_keeps_other_buddy_directories(project):
 
     start(project)
 
-    assert (memory / "narrative.jsonl").is_file()
+    assert (memory / "activity.jsonl").is_file()
 
 
 def test_session_start_keeps_symlinks(project, tmp_path):
@@ -128,7 +128,7 @@ def test_session_start_keeps_symlinks(project, tmp_path):
     start(project)
 
     assert link.is_symlink()
-    assert (target / "narrative.jsonl").is_file()
+    assert (target / "activity.jsonl").is_file()
 
 
 def test_session_start_keeps_the_old_session_being_resumed(project):

@@ -5,7 +5,7 @@
 | Project | Purpose |
 |---|---|
 | `root` (claude-plugins) | Claude Code plugin marketplace: `codescout-companion` (tool routing + codescout MCP companion) and `sdd` (SDD governance). Bash + Markdown. |
-| `buddy` | Himalayan companion plugin: mood-reactive statusline, 12 specialist personas, async LLM judges for plan drift + codescout tool violations. Bash + Python. |
+| `buddy` | Himalayan companion plugin: mood-reactive statusline, 12 specialist personas, codescout `[cs-hint]` heuristics. Bash + Python. |
 
 ## Repository Layout
 

@@ -439,8 +439,8 @@ def handle_post_tool_use(event: dict, path: Path) -> None:
             # Use event["cwd"] directly — not state.signals.root_cwd.
             # root_cwd is a shared global signal overwritten by every concurrent
             # session; using it here causes cross-session path corruption.
-            # pre-tool-use.sh and session-start.sh both use event["cwd"], so
-            # using the same source here keeps all three hooks on the same path.
+            # The post-tool-use and session-start hooks both use event["cwd"], so
+            # using the same source here keeps both hooks on the same path.
             session_dir = buddy_paths.resolve_project_root(event.get("cwd")) / ".buddy" / session_id
             handle_cs_tool_use(event, session_dir, path, session_id)
     except Exception:
