@@ -20,6 +20,13 @@ const VIEW = JSON.stringify({
   collections: [],
 })
 
+const VIEW_WITH_COLLECTION = JSON.stringify({
+  boxes: [{ key: 'quality', title: 'Quality' }],
+  collections: [
+    { box: 'quality', address: 'quality/bugs', key: 'bugs', lifecycle: 'ledger', hot: 1, dir: 'docs/boxes/quality/bugs' },
+  ],
+})
+
 const entry = (name: string, kind: 'file' | 'dir' = 'file') => ({
   name,
   kind,
@@ -34,9 +41,15 @@ type Stand = {
   opened: string[]
 }
 
+const DEFAULT_LISTING = () => Promise.resolve([entry('plans', 'dir'), entry('README.md')])
+
 // What the engine answers beneath the mod: `codescout box --json`, one
 // listing of docs/, and one file.
-const stand = (on: On, run: () => ProcessRunResult): Stand => {
+const stand = (
+  on: On,
+  run: () => ProcessRunResult,
+  listing: () => Promise<ReturnType<typeof entry>[]> = DEFAULT_LISTING,
+): Stand => {
   const seen: Stand = { runs: 0, registered: [], opened: [] }
   on('command.register', (_, e) => {
     seen.registered.push(e.name)
@@ -51,7 +64,7 @@ const stand = (on: On, run: () => ProcessRunResult): Stand => {
     seen.runs += 1
     return { value: run() }
   })
-  on('fs.list', () => ({ value: [entry('plans', 'dir'), entry('README.md')] }))
+  on('fs.list', async () => ({ value: await listing() }))
   on('fs.read', () => ({ value: '---\nstatus: open\ntitle: Readme title\n---\n\nbody text' }))
   return seen
 }
@@ -145,5 +158,49 @@ test('refresh runs codescout again and collapses the tree', async ($, on) => {
   expect(seen.runs).toBe(2)
   expect(await ui.find({ type: 'Button', key: 'row:docs' })).toBeDefined()
   expect(await ui.find({ type: 'Button', key: 'row:docs/plans' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('pressing a box shows its collections, and a collection shows its entries', async ($, on) => {
+  stand(on, () => result(0, VIEW_WITH_COLLECTION, ''))
+  const ui = await open($)
+
+  await ui.press({ key: 'row:box:quality' })
+  expect(await ui.find({ type: 'Button', key: 'row:collection:quality/bugs' })).toBeDefined()
+
+  await ui.press({ key: 'row:collection:quality/bugs' })
+  expect(
+    await ui.find({ type: 'Button', key: 'row:docs/boxes/quality/bugs/README.md' }),
+  ).toBeDefined()
+
+  await ui.press({ key: 'row:box:quality' })
+  expect(await ui.find({ type: 'Button', key: 'row:collection:quality/bugs' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('a listing that finishes after a refresh is not kept', async ($, on) => {
+  let release!: () => void
+  const gate = new Promise<void>(resolve => {
+    release = resolve
+  })
+  let calls = 0
+  stand(on, ok, async () => {
+    calls += 1
+    if (calls === 1) {
+      await gate
+      return [entry('stale', 'dir')]
+    }
+    return [entry('fresh', 'dir')]
+  })
+  const ui = await open($)
+
+  const pending = ui.press({ key: 'row:docs' })
+  await ui.press({ key: 'refresh' })
+  release()
+  await pending
+
+  await ui.press({ key: 'row:docs' })
+  expect(await ui.find({ type: 'Button', key: 'row:docs/fresh' })).toBeDefined()
+  expect(await ui.find({ type: 'Button', key: 'row:docs/stale' })).toBeUndefined()
   await ui.unmount()
 })

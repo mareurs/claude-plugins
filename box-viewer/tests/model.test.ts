@@ -161,13 +161,18 @@ test('visibleRows adds the children of an expanded node one level deeper', async
   ])
 })
 
-test('clipForReader cuts a text over the limit and says so', async () => {
-  const long = 'x'.repeat(200000)
-  const clipped = clipForReader(long)
+test('clipForReader keeps a text over the limit within the limit and says so', async () => {
+  const clipped = clipForReader('x'.repeat(200000))
 
-  expect(clipped.length).toBeLessThan(long.length)
-  expect(clipped.startsWith('x'.repeat(100000))).toBe(true)
-  expect(clipped.startsWith('x'.repeat(100001))).toBe(false)
-  expect(clipped).toContain('… cut at 100000 characters')
+  expect(clipped.length).toBeLessThanOrEqual(100000)
+  expect(clipped.endsWith('… cut at 100000 characters')).toBe(true)
+  expect(clipped.startsWith('xxxx')).toBe(true)
+})
+
+test('clipForReader leaves a text of exactly the limit alone', async () => {
+  const exact = 'x'.repeat(100000)
+
+  expect(clipForReader(exact)).toBe(exact)
+  expect(clipForReader('x'.repeat(100001)).length).toBeLessThanOrEqual(100000)
   expect(clipForReader('short')).toBe('short')
 })

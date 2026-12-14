@@ -137,5 +137,10 @@ export const visibleRows = (
   return rows
 }
 
-export const clipForReader = (text: string, max: number = DEFAULT_MAX): string =>
-  text.length <= max ? text : `${text.slice(0, max)}\n\n… cut at ${max} characters`
+// The Markdown element draws 100000 characters in all, so the note must sit
+// inside that count or it is cut off with the rest.
+export const clipForReader = (text: string, max: number = DEFAULT_MAX): string => {
+  if (text.length <= max) return text
+  const note = `\n\n… cut at ${max} characters`
+  return `${text.slice(0, max - note.length)}${note}`
+}

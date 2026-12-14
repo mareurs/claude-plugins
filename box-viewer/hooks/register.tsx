@@ -25,17 +25,21 @@ const refresh = async ($: Dollar): Promise<void> => {
 }
 
 const press = async ($: Dollar, node: TreeNode): Promise<void> => {
-  if (node.path === undefined) return
   if (node.kind === 'file') {
-    const text = await loadDoc(ioOf($), node.path)
-    await update($, doc, () => ({ path: node.path as string, text }))
+    if (node.path === undefined) return
+    const path = node.path
+    const text = await loadDoc(ioOf($), path)
+    await update($, doc, () => ({ path, text }))
     return
   }
   const isOpen = (await read($, expanded)).includes(node.id)
   await update($, expanded, list => (isOpen ? list.filter(id => id !== node.id) : [...list, node.id]))
   if (!isOpen && (await read($, children))[node.id] === undefined) {
     const loaded = await loadChildren(ioOf($), node)
-    await update($, children, map => ({ ...map, [node.id]: loaded }))
+    // A refresh or a collapse while the listing was read: it is out of date.
+    if ((await read($, expanded)).includes(node.id)) {
+      await update($, children, map => ({ ...map, [node.id]: loaded }))
+    }
   }
 }
 
