@@ -723,6 +723,134 @@ test('Read of an exempt path from a REPL script goes on: a config dir keeps the 
   expect(r.deny).toBe(FALLTHROUGH)
 })
 
+// ---- native_tools: the mod stands aside for native Read, Edit and Write ----------------------------
+// With {"native_tools": true} the redirect hands native Read, Edit and Write on (the Phase 1 hook
+// delivers the box there); Grep, Glob and Bash are redirected as before. The guard beneath is covered
+// further down (the pre-tool group tests): a handler that stands aside is not enough when the facts
+// the guard reads drop the key.
+
+const NATIVE_ON = '{"native_tools": true}'
+const SANDBOX_FILE = '/x/claude-plugins/redirect-probe-sandbox/p.txt'
+
+test('native_tools: a native Read goes on, with no codescout call', async ($, on) => {
+  setup(on, { config: NATIVE_ON })
+  const seen: string[] = []
+  on('mcp.call', (_, e) => {
+    seen.push(e.tool)
+    return ok('444 lines\n\nalpha')
+  })
+
+  const r: any = await $.tool.call({ tool: 'Read', file_path: '/x/notes.txt' })
+
+  expect(r.deny).toBe(FALLTHROUGH)
+  expect(seen).toEqual([])
+})
+
+test('native_tools: a native Write and Edit in the sandbox go on, with no codescout call', async ($, on) => {
+  setup(on, { config: NATIVE_ON, files: { [SANDBOX_FILE]: 'a\n' } })
+  const seen: string[] = []
+  on('mcp.call', (_, e) => {
+    seen.push(e.tool)
+    return ok(JSON.stringify({ status: 'ok' }))
+  })
+
+  const w: any = await $.tool.call({ tool: 'Write', file_path: SANDBOX_FILE, content: 'x' })
+  const ed: any = await $.tool.call({ tool: 'Edit', file_path: SANDBOX_FILE, old_string: 'a', new_string: 'b' })
+
+  expect(w.deny).toBe(FALLTHROUGH)
+  expect(ed.deny).toBe(FALLTHROUGH)
+  expect(seen).toEqual([])
+})
+
+test('native_tools: a subagent follows the key like the main agent', async ($, on) => {
+  setup(on, { config: NATIVE_ON, files: { [SANDBOX_FILE]: 'a\n' } })
+  const seen: string[] = []
+  on('mcp.call', (_, e) => {
+    seen.push(e.tool)
+    return ok('1 lines\nx')
+  })
+
+  const r: any = await $.tool.call({ tool: 'Read', file_path: '/x/notes.txt', agentId: 'agent-1' } as any)
+  const w: any = await $.tool.call({ tool: 'Write', file_path: SANDBOX_FILE, content: 'x', agentId: 'agent-1' } as any)
+  const ed: any = await $.tool.call({ tool: 'Edit', file_path: SANDBOX_FILE, old_string: 'a', new_string: 'b', agentId: 'agent-1' } as any)
+
+  expect(r.deny).toBe(FALLTHROUGH)
+  expect(w.deny).toBe(FALLTHROUGH)
+  expect(ed.deny).toBe(FALLTHROUGH)
+  expect(seen).toEqual([])
+})
+
+test('native_tools: a REPL script\'s Read, Write and Edit run natively', async ($, on) => {
+  setup(on, { config: NATIVE_ON, files: { '/x/claude-plugins/src/a.rs': 'a\nb\n' } })
+  const seen: string[] = []
+  on('mcp.call', (_, e) => {
+    seen.push(e.tool)
+    return ok(JSON.stringify({ status: 'ok' }))
+  })
+
+  const r: any = await $.tool.call({ tool: 'Read', file_path: '/x/claude-plugins/src/a.rs', tool_use_id: 'repl_1' } as any)
+  const w: any = await $.tool.call({ tool: 'Write', file_path: '/etc/z/a.txt', content: 'x', tool_use_id: 'repl_2' } as any)
+  const ed: any = await $.tool.call({ tool: 'Edit', file_path: '/x/claude-plugins/src/a.rs', old_string: 'b', new_string: 'B', tool_use_id: 'repl_3' } as any)
+
+  expect(r.deny).toBe(FALLTHROUGH)
+  expect(w.deny).toBe(FALLTHROUGH)
+  expect(ed.deny).toBe(FALLTHROUGH)
+  expect(seen).toEqual([])
+})
+
+test('native_tools: Grep, Glob and Bash are still redirected', async ($, on) => {
+  setup(on, { config: NATIVE_ON })
+  const seen: string[] = []
+  on('mcp.call', (_, e) => {
+    seen.push(e.tool)
+    return ok(JSON.stringify({ exit_code: 0, stdout: '', stderr: '' }))
+  })
+
+  await $.tool.call({ tool: 'Grep', pattern: 'x', path: '/x/src' } as any)
+  await $.tool.call({ tool: 'Glob', pattern: '**/*.rs', path: '/x' } as any)
+  await $.tool.call({ tool: 'Bash', command: 'ls x' } as any)
+
+  expect(seen).toEqual(['grep', 'tree', 'run_command'])
+})
+
+test('native_tools off ("false"): a native Read is still answered by read_file', async ($, on) => {
+  setup(on, { config: '{"native_tools": "false"}' })
+  on('mcp.call', () => ok('1 lines\nx'))
+  const off: any = await $.tool.call({ tool: 'Read', file_path: '/x/notes.txt' })
+  expect(off.result.file.content).toBe('x')
+})
+
+test('native_tools: the routing file decides when the config file is absent', async ($, on) => {
+  setup(on, { config: null, routing: NATIVE_ON })
+  on('mcp.call', () => ok('1 lines\nx'))
+
+  const r: any = await $.tool.call({ tool: 'Read', file_path: '/x/notes.txt' })
+
+  expect(r.deny).toBe(FALLTHROUGH)
+})
+
+test('native_tools: the first existing file decides, as for block_reads', async ($, on) => {
+  setup(on, { config: '{"block_reads": true}', routing: NATIVE_ON })
+  on('mcp.call', () => ok('1 lines\nx'))
+
+  const r: any = await $.tool.call({ tool: 'Read', file_path: '/x/notes.txt' })
+
+  expect(r.result.file.content).toBe('x')
+})
+
+test('native_tools: describe adds no advice for Read, Edit and Write, and still does for Grep and Bash', async ($, on) => {
+  describeSetup(on, { config: NATIVE_ON })
+
+  for (const tool of ['Read', 'Edit', 'Write']) {
+    const r: any = await describe_($, tool)
+    expect(r.description, tool).toBe(ORIG)
+  }
+  for (const tool of ['Grep', 'Glob', 'Bash']) {
+    const r: any = await describe_($, tool)
+    expect(r.description, tool).toContain('IN THIS PROJECT call the codescout tool')
+  }
+})
+
 // ---- tool.describe: the native tools' descriptions point at the codescout tool -----------------
 
 const ORIG = 'Native description.'
@@ -1277,6 +1405,40 @@ test('order: the redirect answers a native Read before the guard sees it', async
 
   expect(r.deny).toBeUndefined()
   expect(r.result.file.content).toBe('alpha')
+  expect(w.calls.length).toBe(0)
+})
+
+test('native_tools: the guard beneath the stand-aside gets the key through its facts, so a native Read, Edit and Write are not refused', async ($, on) => {
+  const key = `${W}/solo/.claude/codescout-companion.json`
+  const w = world(on, { env: ENV, files: { [`${W}/solo/.git/HEAD`]: 'ref', [key]: '{"native_tools": true}' }, run: DIRTY })
+
+  const r: any = await $.tool.call({ tool: 'Read', file_path: `${W}/solo/src/a.rs` })
+  const ed: any = await $.tool.call({ tool: 'Edit', file_path: `${W}/solo/src/a.ts`, old_string: 'a', new_string: 'b' })
+  const wr: any = await $.tool.call({ tool: 'Write', file_path: `${W}/solo/src/b.ts`, content: 'x' })
+  const sub_: any = await $.tool.call({ tool: 'Read', file_path: `${W}/solo/src/a.rs`, agentId: 'a1' } as any)
+
+  expect(r.deny).toBeUndefined()
+  expect(ed.deny).toBeUndefined()
+  expect(wr.deny).toBeUndefined()
+  expect(sub_.deny).toBeUndefined()
+  expect(w.calls.length).toBe(4)
+
+  // the key lifts Read, Edit and Write only: Grep, Glob and Bash are still refused by the guard
+  const before = w.calls.length
+  for (const c of [
+    { tool: 'Grep', pattern: 'x', path: `${W}/solo/src` },
+    { tool: 'Glob', pattern: '**/*.rs', path: `${W}/solo` },
+  ]) expect(((await $.tool.call(c as any)) as any).deny, c.tool).toBeDefined()
+  expect(w.calls.length).toBe(before)
+})
+
+test('native_tools off: the same native Edit is refused by the guard beneath, as today', async ($, on) => {
+  const key = `${W}/solo/.claude/codescout-companion.json`
+  const w = world(on, { env: ENV, files: { [`${W}/solo/.git/HEAD`]: 'ref', [key]: '{"native_tools": false}' }, run: DIRTY })
+
+  const ed: any = await $.tool.call({ tool: 'Edit', file_path: `${W}/solo/src/a.ts`, old_string: 'a', new_string: 'b' })
+
+  expect(ed.deny).toContain('edit_code')
   expect(w.calls.length).toBe(0)
 })
 
