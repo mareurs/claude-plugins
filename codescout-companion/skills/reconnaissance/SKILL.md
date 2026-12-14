@@ -42,7 +42,7 @@ A **seam** is a place where your next action depends on the current shape of cod
 For each symbol, type, or contract about to be touched:
 
 - Read the symbol body: `symbols(name=..., include_body=true)`
-- Read callers if shape changes: `references(symbol, ...)` or `call_graph(symbol, direction="callers")`
+- Read callers if shape changes: `references(symbol, ...)`
 - For tools / external APIs: read the actual response shape, not docs. Run the call once, inspect output.
 **Seam-class case law lives in a reference file, not here.** When the seam you are
 scouting is one this project has already paid for, read

@@ -77,7 +77,6 @@ These are non-negotiable. Any violation is a **blocking** verdict.
 | `symbols(name=...)` | Search by name; add `include_body=true` for the body |
 | `symbol_at(path, line)` | LSP definition + hover at a position |
 | `references(symbol, path)` | All call/use sites of a symbol |
-| `call_graph(symbol, path)` | Transitive callers or callees |
 | `tree(path)` | Directory listing |
 | `tree(path, glob=...)` | Find files by pattern |
 | `grep(pattern, path)` | Regex search across files |

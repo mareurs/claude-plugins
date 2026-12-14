@@ -38,11 +38,9 @@ Avoid: "task" (dispatch tool is `Agent`, not `Task`), "sdd-misc-plugins" as a re
 
 1. Hook behavior question → `symbols(path="codescout-companion/hooks/register.ts")` for the Claude Code tool hooks (the mod), `codescout-companion/hooks/codex-hooks.json` and `hooks/hooks.json` for command hooks → `symbols(path=<script>)` for that hook's structure
 2. Trace a hook's logic → `semantic_search(query, project_id="root")` → `symbols(name=<fn>, include_body=true)`
-3. Blast-radius before editing a shared function → `call_graph(symbol, path, direction="callers")`
-4. Trace data/control flow through a function → `call_graph(symbol, path, direction="callees")`
-5. Find who uses a specific symbol → `references(symbol, path)`
-6. Docs, specs, SKILL.md, CLAUDE.md → `read_file(path)` for the heading map, then `read_file(path, heading="## …")`; edit with `edit_file(path, heading=…, action=…)`; managed trackers go through `doc`
-7. Version/release work → `read_file("<plugin>/.claude-plugin/plugin.json")` → `read_file("README.md")` → `run_command("./scripts/check-versions.sh")`
+3. Blast-radius before editing a shared function, or find who uses a symbol → `references(symbol, path)`, then `grep(pattern, whole_word=true)` to confirm a zero
+4. Docs, specs, SKILL.md, CLAUDE.md → `read_file(path)` for the heading map, then `read_file(path, heading="## …")`; edit with `edit_file(path, heading=…, action=…)`; managed trackers go through `doc`
+5. Version/release work → `read_file("<plugin>/.claude-plugin/plugin.json")` → `read_file("README.md")` → `run_command("./scripts/check-versions.sh")`
 
 ## Project Rules
 

@@ -463,11 +463,11 @@ def test_check_exception_safe():
 # A hint that names a tool the agent cannot call costs it a failed lookup or a
 # wrong guess (claude-plugins:docs/issues/2026-11-04-buddy-native-bash-hint-names-
 # find-symbol-which-no-longer-exists.md). The pinned list is the codescout
-# server's tool list as served on 2026-11-09; update it when the server's tools
+# server's tool list as served on 2026-12-14; update it when the server's tools
 # change.
 
 CODESCOUT_TOOLS = frozenset({
-    "call_graph", "create_file", "edit_code", "edit_file", "get_guide",
+    "create_file", "edit_code", "edit_file", "get_guide",
     "grep", "library", "memory", "read_file", "references", "run_command",
     "search_by_description", "symbol_at", "symbols", "tree", "workspace",
 })
