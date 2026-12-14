@@ -69,10 +69,12 @@ for host in codex claude none; do
     check "session-start/codex: no Skill() advice" "$out" not "Skill('codescout-companion"
     check "session-start/codex: no ToolSearch" "$out" not "ToolSearch"
     check "session-start/codex: names codex mcp list" "$out" has "codex mcp list"
+    check "session-start/codex: no context-miner block (v1 is Claude Code only)" "$out" not "CONTEXT MINER"
   else
     check "session-start/$host: keeps the Skill() advice" "$out" has "Skill('codescout-companion:reconnaissance')"
     check "session-start/$host: keeps ToolSearch" "$out" has "ToolSearch"
     check "session-start/$host: names claude mcp list" "$out" has "claude mcp list"
+    check "session-start/$host: names the context miner and how to dispatch it" "$out" has 'subagent_type="codescout-companion:context-miner"'
     check "session-start/$host: offers only deferred tools to ToolSearch" "$out" has "select:mcp__codescout__references,mcp__codescout__workspace"
     check "session-start/$host: does not offer a pinned tool to ToolSearch" "$out" not "select:mcp__codescout__symbols"
     if [ $host = claude ]; then

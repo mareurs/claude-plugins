@@ -699,10 +699,26 @@ HV_POS_RULES=$(echo "$HV_START" | grep -n "CODESCOUT RULES" | head -1 | cut -d: 
 # the 2 KB for the lines a project adds (memory names, skills: 1995 bytes in all, measured in
 # codescout on 2026-11-27).
 HV_HEAD_LIMIT=1500  # fixture head is 1428 bytes (2026-11-27)
-HV_HEAD_BYTES=$(printf '%s\n' "$HV_START" | awk '/^HOT VIEW \(codescout hot-view;/ {exit} {print}' | wc -c)
+# The head ends where the context-miner block starts: that block follows the rules on purpose, so it
+# cannot push them out of the preview, and its own size is pinned below.
+HV_HEAD_BYTES=$(printf '%s\n' "$HV_START" | awk '/^(HOT VIEW \(codescout hot-view;|CONTEXT MINER)/ {exit} {print}' | wc -c)
 [ "$HV_HEAD_BYTES" -le "$HV_HEAD_LIMIT" ] \
   && pass "hot view: the head before the view is $HV_HEAD_BYTES bytes, within $HV_HEAD_LIMIT" \
   || fail "hot view: the head before the view is $HV_HEAD_BYTES bytes, over $HV_HEAD_LIMIT: the rules may fall outside the 2 KB preview"
+# --- context miner block: what it is, how to run it, what it returns; short, after the rules, before the view ---
+CM_POS=$(echo "$HV_START" | grep -n "^CONTEXT MINER" | head -1 | cut -d: -f1)
+CM_BYTES=$(printf '%s\n' "$HV_START" | awk '/^CONTEXT MINER/ {on=1} on && /^$/ {exit} on {print}' | wc -c)
+{ [ -n "$CM_POS" ] && [ "$CM_POS" -gt "$HV_POS_RULES" ] && [ "$CM_POS" -lt "$HV_POS_VIEW" ]; } \
+  && pass "context miner: the block comes after the rules and before the view" \
+  || fail "context miner: block position $CM_POS (rules $HV_POS_RULES, view $HV_POS_VIEW)"
+echo "$HV_START" | grep -q -F 'Agent(subagent_type="codescout-companion:context-miner", prompt="Depth: fast|deep. Question:' \
+  && echo "$HV_START" | grep -q -F 'Returns: Answer, Evidence' \
+  && pass "context miner: the block says how to run it and what it returns" \
+  || fail "context miner: the block lacks the dispatch call or the return shape"
+CM_LIMIT=700
+[ "${CM_BYTES:-0}" -gt 0 ] && [ "$CM_BYTES" -le "$CM_LIMIT" ] \
+  && pass "context miner: the block is $CM_BYTES bytes, within $CM_LIMIT" \
+  || fail "context miner: the block is ${CM_BYTES:-0} bytes (want 1 to $CM_LIMIT)"
 # Many large views: the payload stays under the ~10 KB at which Claude Code cuts it to a preview.
 HV_BIG="$TMP/hv-big-codescout"
 cat > "$HV_BIG" <<'EOF'
