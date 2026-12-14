@@ -134,9 +134,11 @@ export function hasAgyCodescout(env = process.env) {
   return false;
 }
 
+// `native_tools` is a Claude Code mod key: the guard honours it when `TOOLS_LISTED` is 'true', and this
+// bridge always sets that, so the bridge must never pass the key on.
 export async function detectFactsForAgy(cwd, io, env = process.env) {
   const facts = await detectFacts(norm(cwd || '') || process.cwd(), io);
-  const base = { ...facts, TOOLS_LISTED: 'true' };
+  const base = { ...facts, TOOLS_LISTED: 'true', NATIVE_TOOLS: 'false' };
   if (base.HAS_CODESCOUT !== 'true' && hasAgyCodescout(env)) {
     return {
       ...base,

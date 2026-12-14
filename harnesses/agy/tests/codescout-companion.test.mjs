@@ -6,10 +6,13 @@ import { join, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+import { nodeIo } from '../../../codescout-companion/hooks/io-node.mjs';
+import { detectFacts } from '../../../codescout-companion/hooks/core/lib-core.mjs';
 import {
   translateToolCall,
   handlePreToolUse,
   hasAgyCodescout,
+  detectFactsForAgy,
   emitInjectSteps,
   resolveCwd,
 } from '../codescout-companion/hooks/agy-bridge.mjs';
@@ -103,6 +106,30 @@ test('hasAgyCodescout detects codescout from agy mcp dir or mcp_config.json', ()
       JSON.stringify({ mcpServers: { cs: { command: '/usr/local/bin/codescout' } } }),
     );
     assert.equal(hasAgyCodescout(emptyEnv), true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('detectFactsForAgy never carries native_tools: the key is Claude Code mod only', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agy-cs-native-'));
+  try {
+    mkdirSync(join(dir, 'proj', '.claude'), { recursive: true });
+    writeFileSync(join(dir, 'proj', '.claude', 'codescout-companion.json'), JSON.stringify({ native_tools: true }));
+    const proj = join(dir, 'proj');
+    const io = nodeIo();
+    // The project config does set the key: detectFacts reads it, the bridge must not pass it on.
+    assert.equal((await detectFacts(proj, io)).NATIVE_TOOLS, 'true');
+    const env = { HOME: dir, ANTIGRAVITY_APP_DATA_DIR: join(dir, 'app'), AGY_CONFIG_DIR: join(dir, 'cfg') };
+    // Path 1: no codescout found by detectFacts and none in the agy config.
+    const plain = await detectFactsForAgy(proj, io, env);
+    assert.equal(plain.NATIVE_TOOLS, 'false');
+    assert.equal(plain.TOOLS_LISTED, 'true');
+    // Path 2: codescout found only through the agy config.
+    mkdirSync(join(dir, 'app', 'mcp', 'codescout'), { recursive: true });
+    const viaAgy = await detectFactsForAgy(proj, io, env);
+    assert.equal(viaAgy.NATIVE_TOOLS, 'false');
+    assert.equal(viaAgy.TOOLS_LISTED, 'true');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
