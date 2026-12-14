@@ -712,10 +712,12 @@ CM_BYTES=$(printf '%s\n' "$HV_START" | awk '/^CONTEXT MINER/ {on=1} on && /^$/ {
   && pass "context miner: the block comes after the rules and before the view" \
   || fail "context miner: block position $CM_POS (rules $HV_POS_RULES, view $HV_POS_VIEW)"
 echo "$HV_START" | grep -q -F 'Agent(subagent_type="codescout-companion:context-miner", prompt="Depth: fast|deep. Question:' \
-  && echo "$HV_START" | grep -q -F 'Returns: Answer, Evidence' \
+  && echo "$HV_START" | grep -q -F 'Returns: Answer, Evidence (quotes), Known, Not searched.' \
   && pass "context miner: the block says how to run it and what it returns" \
   || fail "context miner: the block lacks the dispatch call or the return shape"
-CM_LIMIT=700
+# The whole payload of a bare project must stay within 2048 (tests/test-session-start-payload.sh): the block
+# had 297 characters of room there on 2026-12-14, so it stays short.
+CM_LIMIT=280
 [ "${CM_BYTES:-0}" -gt 0 ] && [ "$CM_BYTES" -le "$CM_LIMIT" ] \
   && pass "context miner: the block is $CM_BYTES bytes, within $CM_LIMIT" \
   || fail "context miner: the block is ${CM_BYTES:-0} bytes (want 1 to $CM_LIMIT)"

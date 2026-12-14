@@ -531,9 +531,9 @@ msg += `CODESCOUT RULES (compression-resilient reminder):
 // the rules so it cannot push them out of the 2 KB preview, and before the hot view, which must stay last.
 // Claude Code only: the agent and the hook branch that feeds it are not built for Codex.
 if (!isCodexHost()) {
-  msg += `CONTEXT MINER: a Haiku agent that searches this project's memories, boxes, docs and code and returns a short cited brief, so the files stay out of your context.
-Run: Agent(subagent_type="codescout-companion:context-miner", prompt="Depth: fast|deep. Question: <one question>. For: <what you will do with the answer>.")
-Returns: Answer, Evidence (claim - path:line or [[key]] - "exact quote"), Known (filed bugs and decisions that cover it), Not searched / empty. fast: about 8 calls, 1.5 KB. deep: about 30 calls, 4 KB. This project only. Verify a quote before you rely on it.
+  msg += `CONTEXT MINER (Haiku): a cited brief from this project's memories, boxes, docs and code.
+Run: Agent(subagent_type="codescout-companion:context-miner", prompt="Depth: fast|deep. Question: <q>. For: <use>.")
+Returns: Answer, Evidence (quotes), Known, Not searched.
 
 `;
 }
