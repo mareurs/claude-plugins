@@ -28,3 +28,16 @@ status_since: 2026-12-08
 **Reproduction:** `sqlite3 <repo>/.codescout/usage.db "select count(*), sum(latency_ms) from tool_calls where called_at >= '2026-12-05 21:00' and tool_name='call:doc' and input_json like '%\"goal\"%'"`; the same with `tool_name='call:box' and input_json like '%\"caller\":\"hook\"%'`.
 
 **Evidence record:** codescout box entry `2026-12-08-box-v2-evidence-what-agents-did-with-boxes-in-the-last-3` (codescout `be0055d38`).
+
+## Progress 2026-12-14: a no-spawn prefilter for goal-stop-hook was built and not shipped
+
+A prefilter that skips `codescout doc find` when no file can carry the `goal` tag was built and tested. It is saved on branch `wip/goal-stop-prefilter` (commit `d80875f3`, +196 lines in `goal-stop-hook.mjs` and `goal-stop-hook.matrix.test.sh`). It is provably safe (differential run over 42 repositories, seven mutations each killed by a test) but it does not pay:
+
+- The candidate set must follow git (`git ls-files --cached --others --exclude-standard`, about 20-35 ms), then each `*.md` frontmatter is read. Reading dominates the cost.
+- End to end, 5 runs each: claude-plugins (930 md) 118-125 ms before, 88-94 ms after; MRV-poc (2156 md) 155-160 ms before, 113-120 ms after; the codescout repo (5649 md) 196-209 ms before, **306-326 ms after** (slower).
+- The codescout repo falls through anyway: `docs/superpowers/plans/2026-03-01-show-the-data-impl.md` opens with `---` and holds `**Goal:**` body lines before a later `---`, so the prefilter cannot prove "no tags" and pays scan plus spawn. That repo has the most Stop calls (731).
+- Warm `codescout doc find` alone measures 105 ms (claude-plugins) and 165-185 ms (codescout repo), below the logged 215-427 ms averages; the logged figures probably include machine load.
+
+**Decision:** do not ship. About 30-40 ms per Stop in a clean repository does not justify 89 lines of frontmatter parsing in a hook (CLAUDE.md IRON LAW: simplicity, one method per job).
+
+**Resume:** the fix belongs on the codescout side: a cheaper `doc find`, or a negative answer for `--tag goal --status active` cached in the derived index. The SessionStart half of this bug (box calls) is untouched.
