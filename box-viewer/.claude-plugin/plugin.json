@@ -1,7 +1,7 @@
 {
   "name": "box-viewer",
   "description": "Claude Code mod: /boxes opens a pane that browses the codescout boxes and docs/ and reads their Markdown files.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "types": "./types/index.d.ts",
   "author": {
     "name": "Marius"
