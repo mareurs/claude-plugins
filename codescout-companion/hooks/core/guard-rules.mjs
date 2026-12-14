@@ -39,8 +39,9 @@ export const GUARDED_TOOLS = ['Bash', 'Grep', 'Glob', 'Read', 'Edit', 'Write'];
 
 // Why the guard lets this call through, or null when it denies it.
 // `target` is what the tool names: the file path for Read, Edit and Write, `path` for Grep, `pattern`
-// for Glob. It must already be normalized with `norm`. `env` is `{home, configDir, nativeTools?}`. A tool the guard has no branch for is
-// 'unguarded-tool'. Bash is never exempt here: see isSandboxEscalation.
+// for Glob. It must already be normalized with `norm`. `env` is `{home, configDir, nativeTools?}`.
+// A tool the guard has no branch for is 'unguarded-tool'. Bash is never exempt here: see
+// isSandboxEscalation.
 export function exemptReason(tool, target, env) {
   if (!GUARDED_TOOLS.includes(tool)) return 'unguarded-tool';
   switch (tool) {

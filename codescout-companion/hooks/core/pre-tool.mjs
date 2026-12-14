@@ -669,7 +669,7 @@ export async function sddCleanupGuard(input, io) {
  * (detection reads config files; it runs only when no Bash guard has already refused).
  * @param {object} input the hook payload
  * @param {object} io the Io port (core/io.mjs)
- * @param {{HAS_CODESCOUT: string, BLOCK_READS: string}|(() => Promise<{HAS_CODESCOUT: string, BLOCK_READS: string}>)} facts
+ * @param {{HAS_CODESCOUT: string, BLOCK_READS: string, NATIVE_TOOLS?: string, TOOLS_LISTED?: string}|(() => Promise<{HAS_CODESCOUT: string, BLOCK_READS: string, NATIVE_TOOLS?: string, TOOLS_LISTED?: string}>)} facts
  * @returns {Promise<{deny?: string, context?: string}>}
  */
 export async function preToolGuard(input, io, facts) {

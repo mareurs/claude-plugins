@@ -117,17 +117,23 @@ test('detectFactsForAgy never carries native_tools: the key is Claude Code mod o
     mkdirSync(join(dir, 'proj', '.claude'), { recursive: true });
     writeFileSync(join(dir, 'proj', '.claude', 'codescout-companion.json'), JSON.stringify({ native_tools: true }));
     const proj = join(dir, 'proj');
-    const io = nodeIo();
+    // detectFacts must not see this machine's codescout: HOME and CLAUDE_CONFIG_DIR point into the temp dir.
+    const real = nodeIo();
+    const isolated = { HOME: dir, CLAUDE_CONFIG_DIR: join(dir, 'claude-config') };
+    const io = { ...real, home: dir, env: (k) => (k in isolated ? isolated[k] : real.env(k)) };
     // The project config does set the key: detectFacts reads it, the bridge must not pass it on.
     assert.equal((await detectFacts(proj, io)).NATIVE_TOOLS, 'true');
+    assert.equal((await detectFacts(proj, io)).HAS_CODESCOUT, 'false');
     const env = { HOME: dir, ANTIGRAVITY_APP_DATA_DIR: join(dir, 'app'), AGY_CONFIG_DIR: join(dir, 'cfg') };
     // Path 1: no codescout found by detectFacts and none in the agy config.
     const plain = await detectFactsForAgy(proj, io, env);
+    assert.equal(plain.HAS_CODESCOUT, 'false');
     assert.equal(plain.NATIVE_TOOLS, 'false');
     assert.equal(plain.TOOLS_LISTED, 'true');
     // Path 2: codescout found only through the agy config.
     mkdirSync(join(dir, 'app', 'mcp', 'codescout'), { recursive: true });
     const viaAgy = await detectFactsForAgy(proj, io, env);
+    assert.equal(viaAgy.HAS_CODESCOUT, 'true');
     assert.equal(viaAgy.NATIVE_TOOLS, 'false');
     assert.equal(viaAgy.TOOLS_LISTED, 'true');
   } finally {
