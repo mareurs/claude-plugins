@@ -2,7 +2,7 @@
 # imports `yaml` at module level; hook_entry.run_session_start guards that
 # import, so a missing PyYAML costs only consolidation nudges, not the rest of
 # SessionStart — see CLAUDE.md § buddy). Everything else runs on the Python
-# standard library alone (urllib for the judge HTTP calls, not `requests`).
+# standard library alone.
 # Requires Python 3.13+. Version is owned by .claude-plugin/plugin.json
 # (single source of truth — not duplicated here). Not declared as a
 # [project.dependencies] table here because this file has no [project]

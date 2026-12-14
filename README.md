@@ -72,7 +72,7 @@ Or open `/plugin`, choose **Marketplaces**, select `sdd-misc-plugins` and turn a
 | **[sdd](./sdd/)** | 3.0.5 | Specification-Driven Development: governance, workflow commands, and enforcement hooks |
 | **[codescout-companion](./codescout-companion/)** | 1.26.21 | Companion plugin for [codescout](https://github.com/mareurs/codescout) MCP server: injects tool guidance, redirects Read/Grep/Glob/Edit/Write to symbol-aware tools, auto-reindex + drift warnings, worktree shared-asset symlinking |
 | **[statusline](./statusline/)** | 1.2.3 | **Superseded by `code-status` in code mode; kept for profiles without it.** Rich, color-coded terminal status line: model, context %, rate limits (incl. per-model weekly), git info, duration. Self-heals orphan `statusLine` settings when sibling plugins are uninstalled. |
-| **[buddy](./buddy/)** | 0.12.14 | Himalayan-aesthetic bodhisattva companion: 12 specialist masters on demand, AI judge, focus tracking, statusline integration |
+| **[buddy](./buddy/)** | 0.12.14 | Himalayan-aesthetic bodhisattva companion: 12 specialist masters on demand, `[cs-hint]` advisories, focus tracking, statusline integration |
 | **[Pi harness](./harnesses/pi/)** | 0.1.0 | Companion for [pi](https://github.com/earendil-works/pi-mono): Codescout routing, skill-load tracker, recon badge, MCP status widget, and local read-only session snapshots |
 | **[OpenCode harness](./harnesses/opencode/)** | — | OpenCode v2 adapter for codescout-companion, sdd, legible, session-bridge, buddy (hooks, specialists, `/buddy-*` commands, sidebar spirit animal), a statusline under the prompt, and hint-echo toasts |
 | **[session-bridge](./session-bridge/)** | 0.8.7 | Channel between Claude Code sessions: ask a live session through a read-only fork, and post notices that reach the sessions they matter to. One Rust binary, `session-bridge`, with the subcommands `serve`, `hook`, `filter` and `notices`. |
@@ -177,7 +177,7 @@ For [OpenCode](https://opencode.ai) v2, the adapter in [`harnesses/opencode/`](.
 | sdd | spec and review guards, approvals, banner, skill and commands |
 | legible | an agent with the Explanatory STE style, its skill |
 | session-bridge | list and ask other OpenCode sessions through a read-only fork |
-| buddy | its hooks (session start, prompt, tool advisories, optional judge block), specialist skills, `/buddy-*` commands, the spirit animal in the sidebar, and `/buddy-status` / `/buddy-legend` dialogs |
+| buddy | its hooks (session start, prompt, tool advisories), specialist skills, `/buddy-*` commands, the spirit animal in the sidebar, and `/buddy-status` / `/buddy-legend` dialogs |
 | statusline | one row under the prompt: model, agent, branch, working-tree diff, cache, cost, duration |
 | hint-echo | a toast for each advisory a plugin hands the model after a tool call |
 

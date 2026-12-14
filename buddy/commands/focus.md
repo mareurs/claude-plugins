@@ -37,7 +37,7 @@ Active plan: <path> (<source>, set <relative time> ago)
 If absent, print:
 
 ```
-No active plan. Judge running in narrative-only mode.
+No active plan.
 ```
 
 ### `--clear`
@@ -48,7 +48,7 @@ Delete `$SESSION_DIR/active_plan.json` via codescout `run_command` (native Bash 
 rm -f "$SESSION_DIR/active_plan.json"
 ```
 
-Print: `Active plan cleared. Judge now narrative-only.`
+Print: `Active plan cleared.`
 
 ### Any other value (a path)
 

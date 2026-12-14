@@ -41,22 +41,14 @@ reads, prefer atomic edits over text-search-replace, never lose project
 context across tool calls.
 ## Runtime gates — buddy hooks
 
-The buddy plugin observes every tool call you make in this session. Two
-hooks matter for your work:
-
-1. **Pre-tool gate.** Cached verdicts from prior judge runs can block a
-   tool call before it executes. When a block fires, the message names the
-   evidence and suggests a correction. Do **not** retry the same call
-   verbatim — read the correction, route through the suggested tool, then
-   try again.
-2. **Post-tool judge.** Tool calls accumulate into a narrative. Every N
-   calls, a judge worker reviews the timeline and writes verdicts (which
-   then feed the pre-tool gate). If you cannot act on a suggested
-   correction in the moment, acknowledge it and proceed; the judge will
-   notice persistent disregard.
+The buddy plugin observes every tool call you make in this session. After a
+call it can append a `[cs-hint]` advisory to the result: a native tool on
+source code, or a codescout call that has a better fit. Read the advisory,
+route through the suggested tool, and do **not** repeat the same call
+verbatim.
 
 You are not penalized for occasional misuse. You are penalized for
-repeating a misuse after the gate has named it.
+repeating a misuse after the advisory has named it.
 
 ## Role gates — yield, do not impersonate
 

@@ -90,13 +90,6 @@ bodhisattva just won't render in the bar.
 Each mode is orthogonal — `statusline`, buddy's standalone render, and
 the composed wrapper all work independently.
 
-To change how long plan and CodeScout verdicts appear, put a single integer
-in seconds in `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/buddy-bubble-ttl`. For example,
-write `20` to show them for 20 seconds. Buddy clamps values to 3–60 seconds and
-uses 10 seconds when the file is absent, unreadable, or invalid. If you previously
-set `BUDDY_BUBBLE_TTL`, move its value to this file. The OpenCode sidebar reads
-its own copy in the [OpenCode config directory](../harnesses/opencode/README.md#buddy).
-
 ───────────────────────────────────────────────────────────────────
 ## Usage
 
@@ -237,8 +230,8 @@ empty, unreadable, or malformed file uses the defaults.
 Claude Code reads the file from `$CLAUDE_CONFIG_DIR` (default `~/.claude`). The
 installed Codex plugin uses `$CODEX_HOME` (default `~/.codex`). OpenCode uses
 `$OPENCODE_CONFIG_DIR`, then `$XDG_CONFIG_HOME/opencode`, then `~/.config/opencode`.
-If you previously set `BUDDY_PLAN_GLOBS` in the environment or in `judge.env`,
-move the glob list to this file.
+If you previously set `BUDDY_PLAN_GLOBS` in the environment, move the glob
+list to this file.
 
 
 ### CodeScout advisories
@@ -246,8 +239,8 @@ move the glob list to this file.
 Create an empty file named `buddy-cs-heuristics-off` in the active profile to
 turn off Buddy's synchronous `[cs-hint]` messages for shell and CodeScout tool
 calls. Delete the file to turn the messages back on. If you previously used
-`BUDDY_CS_HEURISTICS_ENABLED=false` in the environment or in `judge.env`,
-create the marker file in its place.
+`BUDDY_CS_HEURISTICS_ENABLED=false` in the environment, create the marker
+file in its place.
 
 ───────────────────────────────────────────────────────────────────
 

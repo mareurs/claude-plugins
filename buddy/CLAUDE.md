@@ -20,8 +20,6 @@ Read relevant memories before exploring code:
 
 Break things silently if violated:
 
-- **Judge config lives in `hooks/judge.env`**: this file is sourced by all hook subprocesses and overrides any `settings.json` env vars — edit only `judge.env` to change model, URL, or intervals
-
 - **Silent-on-failure**: all hook handlers wrap in `except Exception: pass`; shell wrappers end with `|| true`
 - **Atomic writes**: `save_state` must use `mkstemp + os.replace` — never `open(path, 'w')`
 - **Live mood**: `render()` always calls `derive_mood()` directly — never reads `state["derived_mood"]`

@@ -10,7 +10,7 @@ into what the Claude Code side already does, and the plugin's own files stay the
 | `sdd` | `sdd.js` | spec-guard and review-guard, the session banner, approvals through `/sdd-approve`, subagent plan pointers; the `sdd-flow` skill, `/sdd-review`, `/sdd-init` |
 | `legible` | `legible.js` | A `legible` agent that writes in the Explanatory STE style; the `explain` skill and `/legible-explain` |
 | `session-bridge` | `session-bridge.js` | `session_bridge_list_sessions` and `session_bridge_ask_session`: ask another OpenCode session from a read-only fork |
-| `buddy` | `buddy.js` + `tui/buddy/` | buddy's hooks (mood signals, narrative, `[cs-hint]` advisories, memory nudges, the judge block, the summon fast path), the 12 specialist skills, `/buddy-*` commands, and the spirit animal in the sidebar |
+| `buddy` | `buddy.js` + `tui/buddy/` | buddy's hooks (mood signals, `[cs-hint]` advisories, memory nudges, the summon fast path), the 12 specialist skills, `/buddy-*` commands, and the spirit animal in the sidebar |
 | `statusline` | `tui/statusline/` | Model · variant, agent, git branch, working-tree +/-, cache tokens, cost, duration, under the prompt |
 | `hint-echo` | `tui/hint-echo/` | A toast showing each advisory a tool hook handed the model |
 
@@ -185,8 +185,8 @@ callbacks, as `sdd.js` does for sdd. buddy's logic stays in Python.
 | SessionStart (startup) | `session.hook("context")`, first request of a top-level session. The text is cached and pushed on every request, because OpenCode rebuilds the system prompt each time. The newest 500 texts are kept; a session whose text was dropped gets none, and is not sent SessionStart again (buddy resets a session's signals on every SessionStart) |
 | SessionStart (compact) | `session.hook("compaction")` runs it. Its text (reload block, release notice) replaces the cached text for the **next turn only**: the requests of the turn after the compaction, up to the next user message. It speaks to one turn ("Your FIRST user-facing line of this turn MUST be …"), so as a lasting banner it made the model repeat the arrival and release lines every turn. It is not pushed onto the summary request |
 | UserPromptSubmit | `session.hook("context")`: the latest user message of a top-level session, once per message id |
-| PreToolUse (judge block) | `execute.before`, only when `judge.env` turns on a judge **and** `BUDDY_JUDGE_BLOCK`. Exit 2 denies the call with buddy's stderr message |
-| PostToolUse | `execute.after`: signals, narrative, codescout log and judge spawn. `[cs-hint]` advisories are appended to `result.content` |
+| PreToolUse | none. buddy registers no PreToolUse hook |
+| PostToolUse | `execute.after`: signals and the codescout log. `[cs-hint]` advisories are appended to `result.content` |
 | SessionEnd | none. OpenCode has no session-end hook. The next SessionStart removes stale by-ppid entries |
 
 - **Tool names.** buddy reads Claude Code's names. The bridge maps `shell` → `Bash`,
@@ -202,7 +202,7 @@ callbacks, as `sdd.js` does for sdd. buddy's logic stays in Python.
   Before that, a command run in one session changed the state of the session that
   prompted last.
 - **Subagents.** Child sessions get no context injection, as on Claude Code. Their tool
-  calls still reach PreToolUse and PostToolUse, with the family ROOT's id as `session_id`
+  calls still reach PostToolUse, with the family ROOT's id as `session_id`
   and the child's own id as `agent_id`, as Claude Code sends a subagent's tool call. So a
   subagent's work is counted in `.buddy/<root id>/`; there is no `.buddy/<child id>/`.
 - **Session lookups.** Whether a session is a child comes from `session.get`. A lookup that
@@ -237,27 +237,16 @@ The spirit animal is the TUI part `tui/buddy/`. It runs buddy's own `statusline.
 same JSON shape Claude Code sends (`session_id`, `cwd`), translates its ANSI colours, and
 draws the rows in `sidebar.content`. It refreshes on session events, and a 3 s check starts
 `statusline.py` only when what it reads has changed: the files in `.buddy/<session id>/`,
-the identity file, the verdict duration marker, or the minute (mood decays over minutes).
-The check also refreshes every 3 s for the first 61 s after a file changes so verdicts clear
-after their display time. A run that prints nothing keeps the frame on screen because
-`statusline.py` exits 0 even when it fails. OpenCode reports no context limit, so the
+the identity file, or the minute (mood decays over minutes). A run that prints nothing
+keeps the frame on screen because `statusline.py` exits 0 even when it fails. OpenCode reports no context limit, so the
 context-pressure mood signal does not fire.
-
-Set the verdict display time in seconds in `buddy-bubble-ttl` in your OpenCode config
-directory. The sidebar selects `$OPENCODE_CONFIG_DIR`, then `$XDG_CONFIG_HOME/opencode`,
-then `~/.config/opencode`. The default is 10 seconds, and configured values are limited
-to 3–60 seconds.
 
 Verified live on 2.1.3: SessionStart created `.buddy/<session id>/`; PostToolUse counted
 codescout calls; `/buddy-summon testing` spilled the payload file, tracked
 `testing-snow-leopard` in `active_specialists`, and the model read the payload file
 instead of running the fallback; the Lotus rendered in the sidebar. Tests:
 `node harnesses/opencode/tests/test-buddy.mjs`: unit cases with a fake launcher, and cases
-against the real launcher, which need Python with PyYAML. The real-launcher cases run buddy
-from a plugin root the suite builds, with its own `judge.env` that turns both judges off:
-`hook_dispatch.py` loads `judge.env` with the file winning over the environment for
-SessionStart and PostToolUse, so a developer's own `buddy/hooks/judge.env` could otherwise
-start a real LLM judge from the test.
+against the real launcher, which need Python with PyYAML.
 
 ## statusline
 
@@ -574,8 +563,7 @@ own sections. The suites `test-buddy.mjs`, `test-tui.mjs` and `test-hint-echo.mj
 mutation-checked: 18 deliberate breaks across the bridge, the TUI parts, the channel and
 the installer, each one failed its suite except one (removing `echoHint`'s directory
 check, which is equivalent: the append fails without the directory anyway). NOT verified
-live for these parts: buddy's judge block (exit 2, unit-tested only: it needs judge
-verdicts), buddy's compaction notice, a `[cs-hint]` produced by a model's own shell call
+live for these parts: buddy's compaction notice, a `[cs-hint]` produced by a model's own shell call
 (the real-launcher test produces one; live, the codescout guard denied the shell call
 first), and how the sidebar behaves on a terminal too narrow to show it.
 
@@ -604,10 +592,6 @@ on purpose in a scratch copy, and its test failed.
 - `sessionFamily` cached a lookup that never settled, and every later hook for that session
   waited on it. A lookup now times out after 3 s and is not cached. Breaks checked: a timer
   that never fires (the case hangs, the suite exits non-zero), a timeout kept in the cache.
-- The real-launcher cases of `test-buddy.mjs` set the judge switches in the environment,
-  which `judge.env` overrides for SessionStart and PostToolUse. They now run from a plugin
-  root with the suite's own `judge.env`; a canary key in it proves that file is the one read.
-  Break checked: the real launcher instead of that root.
 - A bare `install.sh` installed seven plugins instead of four, and a bare `--check` failed on
   an existing 4-plugin install. buddy, statusline and hint-echo are opt-in now
   (`--plugins …` or `--plugins all`), and the installer warns when buddy's Python has no
