@@ -128,7 +128,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     mut('C: Edit|Write dropped from the edit-guards group', s => once(s, 'tool: /^(Edit|Write|mcp__codescout__.*)$/', 'tool: /^(mcp__codescout__.*)$/'))
     mut('D: the Agent group deleted', s => once(s, 'guard($, e, next, agentHooks)', 'next(e)'))
     mut('E: the post group stops building PostToolUse input', s => once(s, "toHookInput($, e, 'PostToolUse')", "toHookInput($, e, 'PostTool')"))
-    mut('F: the post group loses Bash', s => once(s, 'tool: /^(Bash|EnterWorktree|', 'tool: /^(EnterWorktree|'))
+    mut('F: the post group loses Bash', s => once(s, 'tool: /^(Bash|Read|Edit|Write|EnterWorktree|', 'tool: /^(Read|Edit|Write|EnterWorktree|'))
     const hookWith = (event, matcher, script) => ({ hooks: { [event]: [{ matcher, hooks: [{ type: 'command', command: `node \${CLAUDE_PLUGIN_ROOT}/hooks/${script}` }] }] } })
     const extra = [
       ['a tool no group names (NoSuchTool)', hookWith('PreToolUse', 'NoSuchTool', 'pre-tool-guard.mjs')],
