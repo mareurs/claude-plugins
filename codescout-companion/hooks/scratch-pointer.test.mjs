@@ -98,7 +98,8 @@ const tests = {
     assert.ok(one.startsWith('Earlier sessions left 1 open scratch entry in this repository.'));
     assert.ok(scratchEarlierLine(4).startsWith('Earlier sessions left 4 open scratch entries in this repository.'));
     assert.ok(one.includes('Before you tell the operator what is still open, run `codescout box`'));
-    assert.ok(one.includes('it lists them by kind (note, todo, question, ruling, plan, friction, residual)'));
+    assert.ok(one.includes('it lists them, and `codescout box scratch --session <id> list` shows one.'));
+    assert.ok(!one.includes('by kind'));
     assert.ok(one.length < 400);
   },
   child_env_under_claude_code_holds_only_the_claude_id() {
@@ -167,7 +168,7 @@ const tests = {
   },
   session_text_teaches_the_seven_kinds_the_expiry_and_the_end_of_work_duty() {
     const t = SCRATCH_SESSION_TEXT;
-    assert.ok(t.includes('`codescout box scratch add --kind'));
+    assert.ok(t.includes('`codescout box scratch add --kind note|todo|question|ruling|plan|friction|residual --title T`'));
     for (const kind of ['note', 'todo', 'question', 'ruling', 'plan', 'friction', 'residual']) {
       assert.ok(t.includes(kind), kind);
     }
@@ -176,7 +177,11 @@ const tests = {
     assert.ok(t.includes('a `friction` when a call cost you a turn'));
     assert.ok(t.includes('a `residual` when you leave work undone'));
     assert.ok(t.includes('14 days after the session stops'));
-    assert.ok(t.includes('are promoted by the next `codescout box`'));
+    assert.ok(
+      t.includes(
+        '`friction` and `residual` entries left open are promoted by the next `codescout box` in the main checkout, an hour after the last write;',
+      ),
+    );
     assert.ok(
       t.includes(
         'When you have no work left, run `codescout box scratch list`: do, close or promote each open entry; when none is open, tell the operator the session can end and propose it.',

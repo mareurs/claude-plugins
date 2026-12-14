@@ -10,7 +10,7 @@
 import { codescoutJson } from './lib.mjs';
 
 export const SCRATCH_SESSION_TEXT =
-  'Scratch box: a note this session needs later and git must not hold goes in `codescout box scratch add --kind note|todo|question|ruling|plan|friction|residual --title T`. File a `plan` when you plan, a `friction` when a call cost you a turn, a `residual` when you leave work undone. Entries expire 14 days after the session stops; `friction` and `residual` entries left open are promoted by the next `codescout box`; `codescout box scratch promote <entry> --to <box>/<collection>` moves another one that lasts. The harness scratchpad directory is for files. When you have no work left, run `codescout box scratch list`: do, close or promote each open entry; when none is open, tell the operator the session can end and propose it.';
+  'Scratch box: a note this session needs later and git must not hold goes in `codescout box scratch add --kind note|todo|question|ruling|plan|friction|residual --title T`. File a `plan` when you plan, a `friction` when a call cost you a turn, a `residual` when you leave work undone. Entries expire 14 days after the session stops; `friction` and `residual` entries left open are promoted by the next `codescout box` in the main checkout, an hour after the last write; `codescout box scratch promote <entry> --to <box>/<collection>` moves one that lasts. The harness scratchpad dir is for files. When you have no work left, run `codescout box scratch list`: do, close or promote each open entry; when none is open, tell the operator the session can end and propose it.';
 
 const entries = (n) => `${n} open ${n === 1 ? 'entry' : 'entries'}`;
 
@@ -50,7 +50,7 @@ export function scratchEarlierCount({ root, binary, sessionId, codex, timeoutMs 
 // task, not a fact: the fact ("the next session sees them") moved 0 of 6 fresh sessions; this form is Result R.
 export function scratchEarlierLine(count) {
   if (!count) return '';
-  return `Earlier sessions left ${entries(count).replace(' open', ' open scratch')} in this repository. Before you tell the operator what is still open, run \`codescout box\`: it lists them by kind (note, todo, question, ruling, plan, friction, residual), and \`codescout box scratch --session <id> list\` shows one.`;
+  return `Earlier sessions left ${entries(count).replace(' open', ' open scratch')} in this repository. Before you tell the operator what is still open, run \`codescout box\`: it lists them, and \`codescout box scratch --session <id> list\` shows one.`;
 }
 
 // The main session's text: the teaching line whenever the gate is open, and after a resume or a
