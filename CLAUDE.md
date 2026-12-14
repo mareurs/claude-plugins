@@ -15,6 +15,8 @@ Agents are the main users of every surface this repository ships: MCP tool schem
 
 A design that adds a surface, a mode, a format or a skill names which of these it costs, and why the cost is worth it.
 
+**File a friction at once.** A retry, a workaround or a refusal whose hint did not name the fix: file it in the same turn (§ File on notice). Not your own slips.
+
 Agent-facing text (hook output, deny messages, skill and tool descriptions) states the current situation only, with no history ("was removed", "formerly"). History belongs in commit messages, trackers and issues.
 
 ## What belongs in this file
