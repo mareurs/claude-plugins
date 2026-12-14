@@ -245,6 +245,13 @@ test('detectFacts reads native_tools from the deciding config file', async () =>
     writeFileSync(join(off, '.claude', 'codescout-companion.json'), JSON.stringify({ native_tools: false }));
     assert.equal((await detectFacts(off, io)).NATIVE_TOOLS, 'false');
     assert.equal((await detectFacts(tmp(), io)).NATIVE_TOOLS, 'false');
+    // Every other value is off, as is a file that does not parse.
+    for (const text of ['{"native_tools": 1}', '{"native_tools": null}', '{"native_tools": "false"}', 'not json']) {
+      const dir = tmp();
+      mkdirSync(join(dir, '.claude'));
+      writeFileSync(join(dir, '.claude', 'codescout-companion.json'), text);
+      assert.equal((await detectFacts(dir, io)).NATIVE_TOOLS, 'false', text);
+    }
     // The first existing file decides: a companion file without the key beats a routing file that sets it.
     const first = tmp();
     mkdirSync(join(first, '.claude'));
