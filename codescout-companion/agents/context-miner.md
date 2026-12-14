@@ -1,6 +1,6 @@
 ---
 name: context-miner
-description: "Gathers what this project already knows about one question (memory topics, boxes, docs, code) and returns a cited brief: the answer, an exact quote with path:line or entry key for each claim, the filed bugs or decisions that already cover it, and where it searched and found nothing. Use it when you need what this project already recorded (memories, boxes, filed bugs, decisions) about one question. Send the question, the depth (fast or deep) and what you will do with the answer, then these lines: 'Load the skill codescout-companion:reconnaissance first.' and, for fast, 'Hard limit: 2,000 bytes in all; at most 4 Evidence lines; every field except Evidence is one line of 200 characters or fewer.' This project only."
+description: "Gathers what this project already knows about one question (memory topics, boxes, docs, code) and returns a cited brief: the answer, an exact quote with path:line or entry key for each claim, the filed bugs or decisions that already cover it, and where it searched and found nothing. Use it when you need what this project already recorded (memories, boxes, filed bugs, decisions) about one question. Send the question, the depth (fast or deep) and what you will do with the answer, then, for fast, this line: 'Hard limit: 2,000 bytes in all; at most 4 Evidence lines; every field except Evidence is one line of 200 characters or fewer.' This project only."
 model: haiku
 tools:
   - Skill

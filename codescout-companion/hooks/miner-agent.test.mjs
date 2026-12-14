@@ -46,11 +46,12 @@ test('context-miner agent: the description is one double-quoted YAML scalar that
 });
 
 // The caller reads the description, so the two lines it must put in the dispatch prompt live there: the size
-// sentence that the evals (runs 3 and 4, 2026-12-14) showed holds a Haiku miner under the limit, and the skill load.
-test('context-miner agent: the description tells the caller to send the size line and the reconnaissance load', () => {
+// sentence that the evals (runs 3 and 4, 2026-12-14) showed holds a Haiku miner under the limit. The reconnaissance
+// load is not sent: run 6 (2026-12-14, N=36 per arm) showed no gain in answers and fewer right Known lines, for 40% more tokens.
+test('context-miner agent: the description tells the caller to send the size line and no reconnaissance load', () => {
   const { fm } = parse(agentPath);
   assert.ok(fm.description.includes('Hard limit: 2,000 bytes in all; at most 4 Evidence lines; every field except Evidence is one line of 200 characters or fewer.'));
-  assert.ok(fm.description.includes('Load the skill codescout-companion:reconnaissance first.'));
+  assert.ok(!fm.description.includes('reconnaissance'));
 });
 
 test('context-miner agent: read-only tools, no edit tool', () => {
