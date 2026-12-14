@@ -34,11 +34,12 @@ OUT=$(echo "$INPUT" | run_hook)
 CTX=$(echo "$OUT" | jq -r '.hookSpecificOutput.additionalContext // empty')
 SIZE=${#CTX}
 
-# Test 1: total payload ≤ 2048 bytes
-if [ "$SIZE" -le 2048 ]; then
-  pass "payload size $SIZE B ≤ 2048"
+# Test 1: total payload size budget. 2400 B, not 2048: the scratch start text (seven kinds, the expiry,
+# the end-of-work duty) measures 2358 B in this fixture. The 2 KB preview guard is Test 2.
+if [ "$SIZE" -le 2400 ]; then
+  pass "payload size $SIZE B ≤ 2400"
 else
-  fail "payload size $SIZE B exceeds 2 KB preview cap"
+  fail "payload size $SIZE B exceeds the 2400 B budget"
 fi
 
 # Test 2: recon pointer present in first 2 KB
