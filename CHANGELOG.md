@@ -11,6 +11,7 @@ Companion plugin for the [codescout](https://github.com/mareurs/codescout) MCP s
 
 ### [Unreleased]
 
+- **The scratch-box start text teaches seven kinds** (`note`, `todo`, `question`, `ruling`, `plan`, `friction`, `residual`), the 14-day expiry, that an open `friction` or `residual` is promoted by the next `codescout box`, and what to do when work runs out. It needs a codescout binary that knows the kinds: an older binary refuses `plan`, `friction` and `residual`.
 - **Claude Code tool hooks run in a mod on `tool.call`** (`hooks/register.ts`): no process per tool call in Claude Code.
 - **Codex** reads `.codex-plugin/plugin.json` and `hooks/codex-hooks.json`: every Codex user approves the 20 companion hooks again once.
 - **`codescout-redirect` is part of the companion's mod.** Uninstall the `codescout-redirect` plugin (if installed) after updating.

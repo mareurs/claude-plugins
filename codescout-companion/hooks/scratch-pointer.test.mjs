@@ -98,6 +98,7 @@ const tests = {
     assert.ok(one.startsWith('Earlier sessions left 1 open scratch entry in this repository.'));
     assert.ok(scratchEarlierLine(4).startsWith('Earlier sessions left 4 open scratch entries in this repository.'));
     assert.ok(one.includes('Before you tell the operator what is still open, run `codescout box`'));
+    assert.ok(one.includes('it lists them by kind (note, todo, question, ruling, plan, friction, residual)'));
     assert.ok(one.length < 400);
   },
   child_env_under_claude_code_holds_only_the_claude_id() {
@@ -162,14 +163,33 @@ const tests = {
     );
     assert.ok(scratchSessionText(1, 'compact').endsWith("This session's scratch box has 1 open entry: `codescout box scratch list`."));
     assert.ok(SCRATCH_SESSION_TEXT.startsWith('Scratch box: a note this session needs later and git must not hold'));
-    assert.ok(SCRATCH_SESSION_TEXT.endsWith('The harness scratchpad directory is for files.'));
+    assert.ok(SCRATCH_SESSION_TEXT.endsWith('tell the operator the session can end and propose it.'));
+  },
+  session_text_teaches_the_seven_kinds_the_expiry_and_the_end_of_work_duty() {
+    const t = SCRATCH_SESSION_TEXT;
+    assert.ok(t.includes('`codescout box scratch add --kind'));
+    for (const kind of ['note', 'todo', 'question', 'ruling', 'plan', 'friction', 'residual']) {
+      assert.ok(t.includes(kind), kind);
+    }
+    // Instructions tied to a step of the task, not bare facts.
+    assert.ok(t.includes('File a `plan` when you plan'));
+    assert.ok(t.includes('a `friction` when a call cost you a turn'));
+    assert.ok(t.includes('a `residual` when you leave work undone'));
+    assert.ok(t.includes('14 days after the session stops'));
+    assert.ok(t.includes('are promoted by the next `codescout box`'));
+    assert.ok(
+      t.includes(
+        'When you have no work left, run `codescout box scratch list`: do, close or promote each open entry; when none is open, tell the operator the session can end and propose it.',
+      ),
+    );
+    assert.ok(Buffer.byteLength(t) <= 900, `${Buffer.byteLength(t)} bytes`);
   },
   subagent_line_only_above_zero() {
     assert.equal(scratchSubagentLine(null), '');
     assert.equal(scratchSubagentLine(0), '');
     assert.equal(
       scratchSubagentLine(2),
-      "Before anything else, run `codescout box scratch list`: the parent session's scratch box has 2 open entries (its todos, questions and rulings); a ruling is a rule the parent fixed for this project. When you finish a listed todo, run `codescout box scratch close <entry> done`; a ruling stays open. When you meet something the parent or the next session must decide, run `codescout box scratch add --kind question --title T`.",
+      "Before anything else, run `codescout box scratch list`: the parent session's scratch box has 2 open entries (its notes, todos, questions, rulings, plans, frictions and residuals); a ruling is a rule the parent fixed for this project. When you finish a listed todo, run `codescout box scratch close <entry> done`; a ruling stays open. When you meet something the parent or the next session must decide, run `codescout box scratch add --kind question --title T`.",
     );
     assert.ok(scratchSubagentLine(1).includes('has 1 open entry ('));
   },

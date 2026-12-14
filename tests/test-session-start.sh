@@ -245,7 +245,7 @@ scratch_answer() { rm -f "$SF/exit" "$SF/calls.log" "$SF/env.log"; printf '%s' "
 
 scratch_answer '{"shown":true,"key":"scratch","entries":[]}'
 OUT=$(ss_run claude startup s-1)
-if assert_context_contains "$OUT" 'codescout box scratch add --kind todo|question|ruling|note' && ! assert_context_contains "$OUT" 'open entr'; then
+if assert_context_contains "$OUT" 'codescout box scratch add --kind note|todo|question|ruling|plan|friction|residual' && ! assert_context_contains "$OUT" "This session's scratch box has"; then
   pass "scratch: an empty own box at startup gives the teaching text and no count"
 else fail "scratch: an empty own box at startup gives the teaching text" "$OUT"; fi
 
