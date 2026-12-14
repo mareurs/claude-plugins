@@ -45,11 +45,19 @@ test('context-miner agent: the description is one double-quoted YAML scalar that
   assert.ok(!inner.includes('before you plan or edit'));
 });
 
+// The caller reads the description, so the two lines it must put in the dispatch prompt live there: the size
+// sentence that the evals (runs 3 and 4, 2026-12-14) showed holds a Haiku miner under the limit, and the skill load.
+test('context-miner agent: the description tells the caller to send the size line and the reconnaissance load', () => {
+  const { fm } = parse(agentPath);
+  assert.ok(fm.description.includes('Hard limit: 2,000 bytes in all; at most 4 Evidence lines; every field except Evidence is one line of 200 characters or fewer.'));
+  assert.ok(fm.description.includes('Load the skill codescout-companion:reconnaissance first.'));
+});
+
 test('context-miner agent: read-only tools, no edit tool', () => {
   const { fm } = parse(agentPath);
   const codescout = ['symbols', 'references', 'read_file', 'grep', 'search_by_description',
     'run_command', 'memory', 'workspace', 'get_guide'].map((t) => `mcp__codescout__${t}`);
-  assert.deepEqual([...fm.tools].sort(), ['ToolSearch', ...codescout].sort());
+  assert.deepEqual([...fm.tools].sort(), ['Skill', 'ToolSearch', ...codescout].sort());
   assert.ok(!fm.tools.some((t) => /edit|create_file|Write|Edit/.test(t)));
 });
 
