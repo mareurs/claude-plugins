@@ -33,6 +33,18 @@ test('context-miner agent: name and model', () => {
   assert.ok(fm.description.length > 0);
 });
 
+// The regex reader above takes the value as written, so it cannot see invalid YAML: a description holding `: `
+// or `"` outside quotes. The line must be one double-quoted scalar, and hold no unescaped quote inside.
+test('context-miner agent: the description is one double-quoted YAML scalar that routes by need', () => {
+  const { fm } = parse(agentPath);
+  assert.ok(fm.description.startsWith('"') && fm.description.endsWith('"'), 'the description line must start and end with "');
+  const inner = fm.description.slice(1, -1);
+  assert.ok(!/(^|[^\\])"/.test(inner), 'an unescaped " inside the quoted description');
+  assert.ok(inner.includes('Send the question, the depth (fast or deep)'));
+  assert.ok(inner.includes('Use it when you need what this project already recorded (memories, boxes, filed bugs, decisions) about one question.'));
+  assert.ok(!inner.includes('before you plan or edit'));
+});
+
 test('context-miner agent: read-only tools, no edit tool', () => {
   const { fm } = parse(agentPath);
   const codescout = ['symbols', 'references', 'read_file', 'grep', 'search_by_description',

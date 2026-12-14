@@ -9,7 +9,7 @@
 //
 // No `node:` import here: the cores run in a Node command hook and in a Claude Code mod.
 import { join, dirname, relative } from './io.mjs';
-import { repoLayout, skillHintText } from './lib-core.mjs';
+import { isMinerAgent, repoLayout, skillHintText } from './lib-core.mjs';
 
 const evalFacts = async (facts) => (typeof facts === 'function' ? facts() : facts);
 
@@ -146,8 +146,9 @@ function buildDirective(root, agentType) {
 /**
  * The tool input of an Agent dispatch with the bootstrap directive prepended to its prompt, or null
  * when nothing applies: not an Agent call, no cwd or prompt, codescout absent (unless
- * `CS_EXPLORE_INJECT_FORCE=1`), the prompt already bootstrapped or activating a workspace itself, or
- * no foreign repo named.
+ * `CS_EXPLORE_INJECT_FORCE=1`), the prompt already bootstrapped or activating a workspace itself,
+ * the subagent is the context miner (it searches its own project only, and the directive names an
+ * editing tool), or no foreign repo named.
  * @param {object} input the hook payload
  * @param {object} io the Io port (core/io.mjs)
  * @param {{HAS_CODESCOUT: string}|(() => Promise<{HAS_CODESCOUT: string}>)} facts
@@ -159,6 +160,9 @@ export async function exploreInjectInput(input, io, facts) {
   const cwd = input.cwd || '';
   const prompt = (input.tool_input && input.tool_input.prompt) || '';
   if (!cwd || !prompt) return null;
+
+  // The context miner searches its own project only: no foreign bootstrap, and no edit_code in its prompt.
+  if (isMinerAgent(input.tool_input && input.tool_input.subagent_type)) return null;
 
   // codescout gate (the injected directive only helps codescout-active sessions).
   if (io.env('CS_EXPLORE_INJECT_FORCE') !== '1') {
