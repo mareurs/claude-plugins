@@ -117,9 +117,15 @@ test('detectFactsForAgy never carries native_tools: the key is Claude Code mod o
     mkdirSync(join(dir, 'proj', '.claude'), { recursive: true });
     writeFileSync(join(dir, 'proj', '.claude', 'codescout-companion.json'), JSON.stringify({ native_tools: true }));
     const proj = join(dir, 'proj');
-    // detectFacts must not see this machine's codescout: HOME and CLAUDE_CONFIG_DIR point into the temp dir.
+    // detectFacts must not see this machine's codescout: HOME, CLAUDE_CONFIG_DIR and the two switches that
+    // force presence or ignore the project config are pinned.
     const real = nodeIo();
-    const isolated = { HOME: dir, CLAUDE_CONFIG_DIR: join(dir, 'claude-config') };
+    const isolated = {
+      HOME: dir,
+      CLAUDE_CONFIG_DIR: join(dir, 'claude-config'),
+      CS_COMPANION_HOST_ARMED: '',
+      CS_COMPANION_IGNORE_PROJECT_CONFIG: '',
+    };
     const io = { ...real, home: dir, env: (k) => (k in isolated ? isolated[k] : real.env(k)) };
     // The project config does set the key: detectFacts reads it, the bridge must not pass it on.
     assert.equal((await detectFacts(proj, io)).NATIVE_TOOLS, 'true');
