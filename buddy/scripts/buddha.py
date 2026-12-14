@@ -28,35 +28,19 @@ def derive_mood(signals: dict, now: int, local_hour: int):
 
     Priority order (highest first):
         1. full-context  (≥80% context usage — most actionable)
-        2. drifting      (judge detected plan/doc/scope issues)
-        3. broken        (judge detected structural issues)
-        4. stuck         (≥3 test failures in last 15 min)
-        5. victorious    (recent green after red)
-        6. test-streak   (recent green, no prior red)
-        7. long-session  (session age >2h)
-        8. racing        (high edit velocity in young session)
-        9. exploratory   (moderate session, lots of calls, low context)
-       10. idle          (no user input for 5+ min)
-       11. late-night    (hour ≥23 or ≤5)
-       12. flow          (default)
+        2. stuck         (≥3 test failures in last 15 min)
+        3. victorious    (recent green after red)
+        4. test-streak   (recent green, no prior red)
+        5. long-session  (session age >2h)
+        6. racing        (high edit velocity in young session)
+        7. exploratory   (moderate session, lots of calls, low context)
+        8. idle          (no user input for 5+ min)
+        9. late-night    (hour ≥23 or ≤5)
+       10. flow          (default)
     """
     ctx = signals.get("context_pct", 0)
     if ctx >= FULL_CONTEXT_THRESHOLD:
         return ("full-context", "planning-crane")
-
-    # Priority 2: drifting — judge detected plan/doc/scope issues
-    judge_verdict = signals.get("judge_verdict")
-    if judge_verdict in ("plan-drift", "doc-drift", "scope-creep"):
-        return ("drifting", "planning-crane")
-
-    # Priority 3: broken — judge detected structural issues
-    if judge_verdict in ("missed-callers", "missed-consideration"):
-        return ("broken", "debugging-yeti")
-
-    # Priority 3b: correction — codescout judge detected blocking misuse
-    cs_severity = signals.get("cs_judge_severity")
-    if cs_severity == "blocking":
-        return ("correction", None)
 
     last_test = signals.get("last_test_result")
     if last_test and last_test.get("failed", 0) >= STUCK_FAIL_THRESHOLD:

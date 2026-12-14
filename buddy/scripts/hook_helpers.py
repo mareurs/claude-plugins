@@ -7,12 +7,9 @@ import fnmatch
 import os
 import re
 import subprocess
-import sys
 from pathlib import Path
 
 from scripts.state import load_state, save_state
-from scripts.narrative import append_entry, read_narrative
-from scripts.judge_worker import format_action_entry
 from scripts import buddy_paths
 from scripts import migrate_global
 
@@ -26,7 +23,6 @@ _SESSION_SCOPED_FIELDS = {
     "idle_ts",
     "context_pct",
     "last_test_result",
-    "cs_tool_call_count",
 }
 
 
@@ -183,12 +179,7 @@ def detect_plan_touch(event: dict, project_root: Path) -> str | None:
         return None
 
 
-def handle_session_start(
-    event: dict,
-    path: Path,
-    narrative_path: Path | None = None,
-    verdicts_path: Path | None = None,
-) -> None:
+def handle_session_start(event: dict, path: Path) -> None:
     try:
         state = load_state(path)
         ts = int(event.get("timestamp") or 0)
@@ -217,7 +208,7 @@ def handle_session_start(
         #
         # `startup` is deliberately excluded: a subagent startup carries its OWN
         # session_id, and the heuristic below is meant to clear that subagent's own
-        # narrative/verdict files. Routing startup here would leak those.
+        # tool log. Routing startup here would leak it.
         if str(event.get("agent_id") or "").strip() and source != "startup":
             try:
                 trace_root = buddy_paths.resolve_project_root(event.get("cwd")) / ".buddy"
@@ -252,22 +243,10 @@ def handle_session_start(
             )
         )
         if is_subagent:
-            if narrative_path:
-                try:
-                    narrative_path.unlink(missing_ok=True)
-                except Exception:
-                    pass
-            if verdicts_path:
-                from scripts.verdicts import clear_verdicts
-                clear_verdicts(verdicts_path)
-                try:
-                    clear_verdicts(verdicts_path.parent / "cs_verdicts.json")
-                except Exception:
-                    pass
-                try:
-                    (verdicts_path.parent / "cs_tool_log.jsonl").unlink(missing_ok=True)
-                except Exception:
-                    pass
+            try:
+                (path.parent / "cs_tool_log.jsonl").unlink(missing_ok=True)
+            except Exception:
+                pass
             return
 
         # Real new top-level session (startup with gap, resume, clear, compact) —
@@ -285,15 +264,6 @@ def handle_session_start(
             else:
                 state["signals"][field] = 0
 
-        # Clear judge signals
-        state["signals"]["judge_verdict"] = None
-        state["signals"]["judge_severity"] = None
-        state["signals"]["judge_block_count"] = 0
-        state["signals"]["judge_last_ts"] = 0
-
-        # Clear codescout judge signals
-        state["signals"]["cs_judge_verdict"] = None
-        state["signals"]["cs_judge_severity"] = None
         state["signals"]["cs_active_project"] = None
 
         state["signals"]["root_cwd"] = ""
@@ -443,23 +413,11 @@ def handle_session_start(
             except Exception:
                 pass
 
-        # Clear narrative and verdicts for new session
-        if narrative_path:
-            try:
-                narrative_path.unlink(missing_ok=True)
-            except Exception:
-                pass
-        if verdicts_path:
-            from scripts.verdicts import clear_verdicts
-            clear_verdicts(verdicts_path)
-            try:
-                clear_verdicts(verdicts_path.parent / "cs_verdicts.json")
-            except Exception:
-                pass
-            try:
-                (verdicts_path.parent / "cs_tool_log.jsonl").unlink(missing_ok=True)
-            except Exception:
-                pass
+        # Clear the codescout tool log for the new session
+        try:
+            (path.parent / "cs_tool_log.jsonl").unlink(missing_ok=True)
+        except Exception:
+            pass
     except Exception:
         pass
 
@@ -498,7 +456,7 @@ def handle_post_tool_use(event: dict, path: Path) -> None:
 
         # Codescout tool usage observer — covers both codescout MCP calls and
         # Bash (for native-tool-on-source heuristic). Bash takes a fast path
-        # inside handle_cs_tool_use (heuristics only, no log/count/judge).
+        # inside handle_cs_tool_use (heuristics only, no log).
         if tool_name.startswith("mcp__codescout__") or tool_name == "Bash":
             session_id = event.get("session_id", "unknown")
             # Use event["cwd"] directly — not state.signals.root_cwd.
@@ -525,10 +483,10 @@ def handle_cs_tool_use(
     state_path: Path,
     session_id: str,
 ) -> None:
-    """Handle codescout MCP tool calls: log, heuristics, async judge spawn.
+    """Handle codescout MCP tool calls: log and sync heuristics.
 
     Called from handle_post_tool_use for mcp__codescout__* tools AND Bash.
-    Bash events take the fast path: heuristics only, no log/count/judge spawn.
+    Bash events take the fast path: heuristics only, no log.
     """
     try:
         from scripts.cs_heuristics import check as cs_check, is_workspace_activate
@@ -552,7 +510,7 @@ def handle_cs_tool_use(
                     }))
             return
 
-        # ── Codescout tool path: log + heuristics + count + judge spawn ─────
+        # ── Codescout tool path: log + heuristics ───────────────────────────
         from scripts.cs_tool_log import append_entry as cs_append, summarize_args
 
         tool_input = event.get("tool_input") or {}
@@ -630,33 +588,8 @@ def handle_cs_tool_use(
             )
             sig["cs_active_project"] = None if is_home else path_arg
 
-        # 4. Increment cs_tool_call_count + maybe spawn judge
-        sig["cs_tool_call_count"] = int(sig.get("cs_tool_call_count", 0)) + 1
+        # 4. Persist root_cwd / cs_active_project.
         save_state(state_path, state)
-
-        cs_judge_enabled = os.environ.get(
-            "BUDDY_CS_JUDGE_ENABLED", "false",
-        ) == "true"
-        if not cs_judge_enabled:
-            return
-
-        interval = int(os.environ.get("BUDDY_CS_JUDGE_INTERVAL", "4"))
-        count = sig["cs_tool_call_count"]
-        if count > 0 and count % interval == 0:
-            cs_verdicts_path = session_dir / "cs_verdicts.json"
-            project_root = session_dir.parent.parent  # .buddy/<sid> → project
-            plugin_root = str(Path(__file__).parent.parent)
-            _spawn_detached_worker(
-                [
-                    sys.executable, "-m", "scripts.cs_judge_worker",
-                    str(cs_log_path),
-                    str(cs_verdicts_path),
-                    str(project_root),
-                    session_id,
-                ],
-                cwd=plugin_root,
-                env={**os.environ, "PYTHONPATH": plugin_root},
-            )
     except Exception:
         pass
 
@@ -693,92 +626,22 @@ def _parse_test_result(output: str, ts: int):
     return None
 
 
-def accumulate_narrative(
-    event: dict,
-    narrative_path: Path,
-    project_root: Path,
-    session_id: str,
-) -> None:
-    """Append a narrative entry and maybe spawn the judge worker."""
+def track_active_plan(event: dict, session_dir: Path, project_root: Path) -> None:
+    """Record the plan or spec file a tool call touched as the session's active plan.
+
+    Silent on failure. `session_dir` is `.buddy/<sid>`; /buddy:focus reads and
+    overrides the file this writes (active_plan.json).
+    """
     try:
-        action_text = format_action_entry(event)
-        append_entry(narrative_path, "action", action_text)
-
-        # Plan-focus auto-detection (silent on failure)
-        try:
-            from scripts.state import save_active_plan
-            import time as _time
-            touched = detect_plan_touch(event, project_root)
-            if touched:
-                save_active_plan(
-                    session_dir=narrative_path.parent,
-                    path=touched,
-                    source="auto",
-                    now=int(_time.time()),
-                )
-        except Exception:
-            pass
-
-        # Check if we should spawn the judge
-        judge_enabled = os.environ.get("BUDDY_JUDGE_ENABLED", "false") == "true"
-        if not judge_enabled:
-            return
-
-        interval = int(os.environ.get("BUDDY_JUDGE_INTERVAL", "5"))
-        entry_count = len(read_narrative(narrative_path))
-        if entry_count > 0 and entry_count % interval == 0:
-            verdicts_path = narrative_path.parent / "verdicts.json"
-            state_path = project_root / ".buddy" / session_id / "state.json"
-            plugin_root = str(Path(__file__).parent.parent)
-            _spawn_detached_worker(
-                [
-                    sys.executable, "-m", "scripts.judge_worker",
-                    str(narrative_path),
-                    str(verdicts_path),
-                    str(project_root),
-                    session_id,
-                    str(state_path),
-                ],
-                cwd=plugin_root,
-                env={**os.environ, "PYTHONPATH": plugin_root},
+        from scripts.state import save_active_plan
+        import time as _time
+        touched = detect_plan_touch(event, project_root)
+        if touched:
+            save_active_plan(
+                session_dir=session_dir,
+                path=touched,
+                source="auto",
+                now=int(_time.time()),
             )
     except Exception:
         pass
-
-
-def load_judge_env(plugin_root, *, override: bool = False) -> None:
-    """Load hooks/judge.env (KEY=VALUE, optional `export`) into os.environ.
-
-    Cross-platform replacement for the bash `. judge.env` step. With
-    override=False (default) a variable already present in the environment is
-    left untouched, so a caller/test that set BUDDY_* wins over the file —
-    matching the precedence the pre-tool-use wrapper took pains to preserve.
-    Resolves the one `${VAR:-default}` form used in judge.env; does not do
-    general shell expansion. Best-effort: never raises.
-    """
-    env_file = Path(plugin_root) / "hooks" / "judge.env"
-    if not env_file.is_file():
-        return
-    try:
-        text = env_file.read_text()
-    except OSError:
-        return
-    for raw in text.splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        if line.startswith("export "):
-            line = line[len("export "):]
-        key, val = line.split("=", 1)
-        key = key.strip()
-        val = val.strip()
-        if not key:
-            continue
-        if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
-            val = val[1:-1]
-        m = re.fullmatch(r"\$\{(\w+):-(.*)\}", val)
-        if m:
-            val = os.environ.get(m.group(1), m.group(2))
-        if not override and key in os.environ:
-            continue
-        os.environ[key] = val

@@ -42,9 +42,6 @@ MEMORY_SOFT_CAP = 30
 BINDING_LINE_CAP = 500
 
 # Exactly what build_payload read before fragments existed, in that order.
-# NOTE: data/cs_rules.md is deliberately absent — its only consumer is
-# cs_judge.py, which embeds it in the codescout judge's system prompt. Adding
-# it here would change the payload rather than preserve it.
 DEFAULT_FRAGMENTS = ("memory-protocol", "gates")
 
 FRAGMENT_TITLES = {

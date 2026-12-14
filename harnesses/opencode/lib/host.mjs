@@ -193,7 +193,7 @@ export function ccInput(input) {
 
 // The bare codescout tool name in any spelling OpenCode may give an MCP tool, else null.
 // Shared by codescout-companion.js (proof-of-life, guard routing) and buddy.js (the codescout
-// log, heuristics and judge), so the two bridges agree on which calls are codescout's. Which
+// log and heuristics), so the two bridges agree on which calls are codescout's. Which
 // spellings are accepted, and why the tolerance is safe: see codescout-companion.js.
 const CODESCOUT_BARE = /^(?:mcp[._]+)?codescout[._/]+([a-z][a-z0-9_]*)$/i;
 export function codescoutBareTool(name) {

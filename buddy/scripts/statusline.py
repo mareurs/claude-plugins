@@ -128,15 +128,15 @@ def _compose_rows(base: str, segments: list[str], term_w: int) -> str:
     # term width detection falsely reports 80 cols inside CC's statusline
     # subprocess, so capping specialists eats visible names even on wide
     # terminals. Let slot 2 overflow and wrap; that's better than always
-    # ellipsizing roles when there's actually space. Bubbles/recon stay
-    # capped because they're short-by-design and a wrap onto art rows
-    # below would look worse than truncation. Slot 6 (cs skills) is capped
-    # too — it now sits ABOVE slot 7, so an overflow would wrap into the
-    # other-skills line. Slot 7 (other skills) is the bottom row with nothing
-    # beneath it, so its overflow wraps onto the next terminal row harmlessly;
-    # left OMITTED so it can use that room. Both skills lines are content-bounded
-    # to a generous short-name cap by _format_skills (recon always leads the cs line).
-    priority = [3, 4, 5, 6, 1]
+    # ellipsizing roles when there's actually space. Recon stays capped because
+    # it is short-by-design and a wrap onto art rows below would look worse than
+    # truncation. Slot 4 (cs skills) is capped too — it sits ABOVE slot 5, so an
+    # overflow would wrap into the other-skills line. Slot 5 (other skills) is the
+    # bottom row with nothing beneath it, so its overflow wraps onto the next
+    # terminal row harmlessly; left OMITTED so it can use that room. Both skills
+    # lines are content-bounded to a generous short-name cap by _format_skills
+    # (recon always leads the cs line).
+    priority = [3, 4, 1]
     for idx in priority:
         if idx >= len(work):
             continue
@@ -164,17 +164,14 @@ def _compose_segments(
     suggested: str | None,
     specialists_line: str,
     recon_badge: str,
-    verdict_bubble: str,
-    cs_verdict_bubble: str,
     cs_skills_line: str = "",
     skills_line: str = "",
 ) -> list[str]:
-    """Build the 8-slot segment list for the right column of the statusline.
+    """Build the 6-slot segment list for the right column of the statusline.
 
     Slot 0 is always empty (env strip row). Slot 1 is form · mood (always). Slot 2 is the
     specialists line (or empty). Slot 3 combines `<short> nearby` and the recon badge.
-    Slots 4 and 5 carry the plan verdict and codescout verdict bubbles respectively.
-    Slot 6 lists loaded codescout skills (`cs: …`); slot 7 lists other Skill-tool loads
+    Slot 4 lists loaded codescout skills (`cs: …`); slot 5 lists other Skill-tool loads
     (`skills: …`) — both from the session skill ledger, either may be empty.
     """
     slot1 = f"{form_label} · {mood}" if form_label else mood
@@ -185,8 +182,7 @@ def _compose_segments(
     if recon_badge:
         parts.append(recon_badge)
     slot3 = " ".join(parts)
-    return ["", slot1, specialists_line, slot3, verdict_bubble,
-            cs_verdict_bubble, cs_skills_line, skills_line]
+    return ["", slot1, specialists_line, slot3, cs_skills_line, skills_line]
 
 
 def _partition_skills(skill_ids: list[str]) -> tuple[list[str], list[str]]:
@@ -270,69 +266,6 @@ def parse_stdin_session(raw: str):
     if not session_id or not project_root:
         return None, None
     return session_id, project_root
-
-
-SEVERITY_FORMAT = {
-    "info": ("\033[32m", "[ok]"),
-    "warning": ("\033[33m", "[!]"),
-    "blocking": ("\033[31m", "[X]"),
-}
-RESET = "\033[0m"
-
-
-def _render_bubble(session_id, project_root, now):
-    if not session_id or session_id == "unknown" or project_root is None:
-        return ""
-    try:
-        from scripts.verdicts import fresh_verdict
-        session_dir = project_root / ".buddy" / session_id
-        result = fresh_verdict(session_dir, now or int(time.time()))
-        if result is None:
-            return ""
-        latest, count = result
-        color, icon = SEVERITY_FORMAT.get(
-            latest.get("severity", ""), ("", "[?]")
-        )
-        correction = (latest.get("correction") or "")[:60]
-        verdict_name = latest.get("verdict", "")
-        suffix = f" (+{count - 1})" if count > 1 else ""
-        return f"{color}{icon} {verdict_name}: {correction}{RESET}{suffix}"
-    except Exception:
-        return ""
-
-
-CS_SEVERITY_FORMAT = {
-    "info": ("\033[36m", "[cs]"),       # cyan
-    "warning": ("\033[33m", "[cs!]"),    # yellow
-    "blocking": ("\033[31m", "[csX]"),   # red
-}
-
-
-def _render_cs_bubble(session_id, project_root, now):
-    """Render codescout judge verdict badge (separate from plan verdicts)."""
-    if not session_id or session_id == "unknown" or project_root is None:
-        return ""
-    try:
-        from scripts.verdicts import fresh_verdict
-        session_dir = project_root / ".buddy" / session_id
-        cs_verdicts_path = session_dir / "cs_verdicts.json"
-        if not cs_verdicts_path.exists():
-            return ""
-        result = fresh_verdict(session_dir, now or int(time.time()),
-                               verdicts_file="cs_verdicts.json")
-        if result is None:
-            return ""
-        latest, count = result
-        color, icon = CS_SEVERITY_FORMAT.get(
-            latest.get("severity", ""), ("", "[cs?]"),
-        )
-        correction = (latest.get("correction") or "")[:60]
-        suffix = f" (+{count - 1})" if count > 1 else ""
-        return f"{color}{icon} {correction}{RESET}{suffix}"
-    except Exception:
-        return ""
-
-
 
 
 RECON_FRESH_SECS = 30 * 60
@@ -445,8 +378,6 @@ def render(
         specialists_line = _format_specialists(active, pairs)
 
     recon_badge = _render_recon_badge(project_root, now, session_id=session_id)
-    verdict_bubble = _render_bubble(session_id, project_root, now)
-    cs_verdict_bubble = _render_cs_bubble(session_id, project_root, now)
 
     cs_skills_line = ""
     skills_line = ""
@@ -468,8 +399,6 @@ def render(
         suggested=suggested,
         specialists_line=specialists_line,
         recon_badge=recon_badge,
-        verdict_bubble=verdict_bubble,
-        cs_verdict_bubble=cs_verdict_bubble,
         cs_skills_line=cs_skills_line,
         skills_line=skills_line,
     )

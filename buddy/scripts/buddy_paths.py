@@ -80,11 +80,9 @@ def resolve_project_root(cwd: "str | os.PathLike | None") -> Path:
     across two directories, and every consumer that derived a project root back
     out of it resolved against the subdirectory.
 
-    Two consequences, both silent: a nested `.buddy/` is untracked rather than
-    ignored (`.gitignore` is root-anchored `/.buddy/*`), so a peer's `git add -A`
-    commits another session's tool log; and the judge's plan read and constraints
-    read are both `exists()`-guarded, so a wrong root degrades it to no plan and
-    no constraints without raising.
+    A consequence, silent: a nested `.buddy/` is untracked rather than ignored
+    (`.gitignore` is root-anchored `/.buddy/*`), so a peer's `git add -A` commits
+    another session's tool log.
 
     Keeping `event["cwd"]` as the per-session *source* is correct — the
     alternative, `state.signals.root_cwd`, is a shared global that concurrent

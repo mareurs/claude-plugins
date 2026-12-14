@@ -1,10 +1,10 @@
 // buddy for OpenCode — the host bridge (server part).
 //
-// buddy's behaviour lives in five Claude Code hooks (buddy/hooks/hooks.json), all routed
+// buddy's behaviour lives in four Claude Code hooks (buddy/hooks/hooks.json), all routed
 // through one launcher, buddy/hooks/run.mjs <event>, which resolves a Python interpreter
 // and runs scripts/hook_entry.py. This plugin runs THAT launcher from OpenCode's plugin
-// callbacks and translates the answers. Nothing about buddy's mood, narrative, memory,
-// judges or summon logic is reimplemented here.
+// callbacks and translates the answers. Nothing about buddy's mood, memory or summon
+// logic is reimplemented here.
 //
 //   Claude Code event                 OpenCode channel (2.1.3)
 //   ───────────────────────────────── ─────────────────────────────────────────────────────
@@ -14,10 +14,8 @@
 //                                     the cached text for the NEXT turn only
 //   UserPromptSubmit                  session.hook("context"): the latest USER message of a
 //                                     top-level session, once per message id
-//   PreToolUse (judge block, exit 2)  tool.hook("execute.before") — only when judge.env asks
-//                                     for blocking, because otherwise the hook is a no-op
-//   PostToolUse                       tool.hook("execute.after"): signals, narrative, and
-//                                     the [cs-hint] advisories, appended to result.content
+//   PostToolUse                       tool.hook("execute.after"): signals, and the
+//                                     [cs-hint] advisories, appended to result.content
 //   SessionEnd                        none — OpenCode has no session-end hook. The by-ppid
 //                                     entry it would remove is GC'd at the next SessionStart
 //
@@ -32,10 +30,10 @@
 //
 // SUBAGENTS. Claude Code fires no buddy hook for a subagent's start, and buddy's state is
 // per main session, so child sessions (a parentID) are skipped by the context hook. Their
-// tool calls still reach PreToolUse/PostToolUse, under the family ROOT's session id with the
+// tool calls still reach PostToolUse, under the family ROOT's session id with the
 // child's own id as agent_id: what Claude Code sends for a subagent's tool call, whose
 // session_id is its parent's.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
@@ -45,16 +43,15 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..', '..', '..');
 export const BUDDY_ROOT = join(REPO, 'buddy');
 export const LAUNCHER = join(BUDDY_ROOT, 'hooks', 'run.mjs');
-export const JUDGE_ENV = join(BUDDY_ROOT, 'hooks', 'judge.env');
 const LABEL = 'buddy';
 // SessionStart can run memory consolidation nudges and a migration; give it more room than
 // a per-tool hook, which sits on the critical path of every call.
-const TIMEOUTS = { 'session-start': 15000, 'user-prompt-submit': 8000, 'pre-tool-use': 5000, 'post-tool-use': 5000 };
+const TIMEOUTS = { 'session-start': 15000, 'user-prompt-submit': 8000, 'post-tool-use': 5000 };
 
 // --- tool names -------------------------------------------------------------------------
 // buddy reads Claude Code's tool names: Edit/Write/NotebookEdit stamp last_edit_ts, Bash is
 // parsed for commits and test runs and is the input of the native-tool-on-source [cs-hint],
-// and mcp__codescout__* drives the codescout log, heuristics and judge. OpenCode's own
+// and mcp__codescout__* drives the codescout log and heuristics. OpenCode's own
 // spellings (measured for sdd.js/codescout-companion.js) map onto those.
 const NATIVE = {
   shell: 'Bash',
@@ -199,46 +196,6 @@ export function hookPrompt(text) {
   return t;
 }
 
-// --- judge.env --------------------------------------------------------------------------
-// PreToolUse does something only when a judge is enabled AND blocking is on; otherwise
-// hook_entry.run_pre_tool_use returns 0 without reading anything. Spawning Python before
-// every tool call to learn that would cost ~100 ms per call for nothing, so the same two
-// switches are read here first. Precedence matches hook_dispatch.py for pre-tool-use:
-// the caller's environment wins over the file (load_judge_env(override=False)).
-export function readJudgeEnv(file = JUDGE_ENV, env = process.env) {
-  const vals = {};
-  try {
-    for (const raw of readFileSync(file, 'utf8').split(/\r?\n/)) {
-      const line = raw.trim();
-      if (!line || line.startsWith('#')) continue;
-      const m = line.match(/^(?:export\s+)?([A-Z0-9_]+)\s*=\s*(.*)$/);
-      if (!m) continue;
-      let v = m[2].replace(/^(['"])(.*)\1$/, '$2');
-      // judge.env writes its switches as `export BUDDY_JUDGE_BLOCK="${BUDDY_JUDGE_BLOCK:-true}"`.
-      // Read literally that never equals 'true', so the judge block never ran on OpenCode.
-      // Same rule as Python's load_judge_env: the named variable when it is set (even to ''),
-      // from the environment or an earlier line of the file, else the default.
-      const d = v.match(/^\$\{(\w+):-(.*)\}$/);
-      if (d) {
-        const cur = env[d[1]] !== undefined ? env[d[1]] : vals[d[1]];
-        v = cur !== undefined ? cur : d[2];
-      }
-      vals[m[1]] = v;
-    }
-  } catch {
-    /* no judge.env: everything off */
-  }
-  const get = (k) => (env[k] !== undefined ? env[k] : vals[k]);
-  return {
-    judge: get('BUDDY_JUDGE_ENABLED') === 'true',
-    csJudge: get('BUDDY_CS_JUDGE_ENABLED') === 'true',
-    block: get('BUDDY_JUDGE_BLOCK') === 'true',
-  };
-}
-export function preToolActive(j) {
-  return Boolean(j && j.block && (j.judge || j.csJudge));
-}
-
 // --- running the launcher ---------------------------------------------------------------
 export function runBuddyHook(event, payload, { runtime = resolveRuntime(), launcher = LAUNCHER } = {}) {
   if (!existsSync(launcher)) return Promise.resolve(null);
@@ -257,7 +214,7 @@ export function runBuddyHook(event, payload, { runtime = resolveRuntime(), launc
 // All state is per bridge instance: one long-lived `opencode serve` hosts many projects.
 // At most this many SessionStart texts are kept (see bannerFor), as prompts is capped at 500.
 export const BANNER_CAP = 500;
-export function buildBuddyBridge(dir, { getSession = async () => ({}), run = runBuddyHook, judgeEnv = readJudgeEnv, echo = echoHint, bannerCap = BANNER_CAP } = {}) {
+export function buildBuddyBridge(dir, { getSession = async () => ({}), run = runBuddyHook, echo = echoHint, bannerCap = BANNER_CAP } = {}) {
   // Both Maps hold PROMISES, stored before the first await. Two context events of one session
   // can overlap (a side request beside the main step); with the text stored only after the
   // await, both saw an empty slot and both ran the hook, so prompt_count was counted twice
@@ -305,7 +262,7 @@ export function buildBuddyBridge(dir, { getSession = async () => ({}), run = run
 
   // The ids a tool hook carries. Claude Code gives a subagent's tool call its PARENT's
   // session_id (and the subagent's own id as agent_id), and buddy keeps state, mood, the
-  // codescout log and judge verdicts per main session. OpenCode gives the child's id, which
+  // codescout log per main session. OpenCode gives the child's id, which
   // used to grow a `.buddy/<child>/` per subagent that nothing GCs (no SessionEnd here) while
   // the main session never saw the work. A failed lookup keeps the id it has.
   async function toolIds(event) {
@@ -384,20 +341,6 @@ export function buildBuddyBridge(dir, { getSession = async () => ({}), run = run
       await text; // the release is written before the next turn reads state
     },
 
-    async onToolBefore(event) {
-      if (!preToolActive(judgeEnv())) return;
-      const res = await hook('pre-tool-use', {
-        hook_event_name: 'PreToolUse',
-        ...(await toolIds(event)),
-        tool_name: ccToolName(event?.tool),
-        tool_input: ccInput(event?.input),
-      });
-      // Exit 2 is buddy's one intentional block; the correction message is on stderr.
-      // Throwing is the only way to stop an OpenCode tool call: the host turns the throw
-      // into a failed call whose message reaches the model.
-      if (res?.code === 2) throw new Error(rehostBuddy(res.stderr.trim() || 'buddy: a judge verdict blocks this call'));
-    },
-
     async onToolAfter(event) {
       const res = await hook('post-tool-use', { ...postToolPayload(event, dir), ...(await toolIds(event)) });
       const advice = adviceOf(res?.stdout).map(rehostBuddy);
@@ -431,7 +374,6 @@ export async function Buddy(ctx) {
   };
   await reg('session', 'context', b.onContext);
   await reg('session', 'compaction', b.onCompaction);
-  await reg('tool', 'execute.before', b.onToolBefore);
   await reg('tool', 'execute.after', b.onToolAfter);
 }
 

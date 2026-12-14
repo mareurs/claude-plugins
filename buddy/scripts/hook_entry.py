@@ -1,20 +1,17 @@
 """Cross-platform Python entry points for the buddy hooks.
 
 Each run_* function replaces the corresponding bash wrapper (session-start.sh,
-user-prompt-submit.sh, pre-tool-use.sh, post-tool-use.sh, session-end.sh),
+user-prompt-submit.sh, post-tool-use.sh, session-end.sh),
 folding the wrappers' jq / ps / sed / mkdir / echo and multiple `python -c`
 blocks into one Python call. They are invoked by hooks/hook_dispatch.py, which
 is in turn launched by hooks/run.mjs — so no bash, jq, ps, or sed is required
 and the hooks run wherever Python does (Windows included).
 
-Every function is fail-open: it must never raise into the dispatcher. The one
-exception is run_pre_tool_use, which returns 2 to request an intentional block
-(only when BUDDY_JUDGE_BLOCK=true and a blocking verdict is present).
+Every function is fail-open: it must never raise into the dispatcher.
 """
 from __future__ import annotations
 
 import os
-import sys
 import time
 from pathlib import Path
 
@@ -133,12 +130,7 @@ def run_session_start(event: dict, plugin_root: Path, ppid: int) -> int:
     _ensure_timestamp(event)
     session_dir = project_root / ".buddy" / sid
     try:
-        handle_session_start(
-            event,
-            path=session_dir / "state.json",
-            narrative_path=session_dir / "narrative.jsonl",
-            verdicts_path=session_dir / "verdicts.json",
-        )
+        handle_session_start(event, path=session_dir / "state.json")
     except Exception:
         pass
     if not event.get("agent_id"):
@@ -183,42 +175,8 @@ def run_user_prompt_submit(event: dict, plugin_root: Path, ppid: int) -> int:
     return 0
 
 
-def run_pre_tool_use(event: dict, plugin_root: Path, ppid: int) -> int:
-    judge_on = os.environ.get("BUDDY_JUDGE_ENABLED") == "true"
-    cs_judge_on = os.environ.get("BUDDY_CS_JUDGE_ENABLED") == "true"
-    if not judge_on and not cs_judge_on:
-        return 0
-
-    from scripts.pre_tool_gate import build_correction_message, should_block
-
-    project_root = _project_root(event)
-    sid = _session_id(event)
-    session_dir = project_root / ".buddy" / sid
-
-    all_blocking = []
-    if judge_on:
-        blocked, verdicts = should_block(session_dir / "verdicts.json")
-        if blocked:
-            all_blocking.extend(verdicts)
-    if cs_judge_on:
-        cs_blocked, cs_verdicts = should_block(
-            session_dir / "cs_verdicts.json", min_severity="blocking"
-        )
-        if cs_blocked:
-            all_blocking.extend(cs_verdicts)
-
-    if all_blocking and os.environ.get("BUDDY_JUDGE_BLOCK") == "true":
-        try:
-            msg = build_correction_message(all_blocking)
-            print(msg, file=sys.stderr)
-        except Exception:
-            return 0
-        return 2
-    return 0
-
-
 def run_post_tool_use(event: dict, plugin_root: Path, ppid: int) -> int:
-    from scripts.hook_helpers import accumulate_narrative, handle_post_tool_use
+    from scripts.hook_helpers import handle_post_tool_use, track_active_plan
 
     project_root = _project_root(event)
     sid = _session_id(event)
@@ -229,12 +187,7 @@ def run_post_tool_use(event: dict, plugin_root: Path, ppid: int) -> int:
     except Exception:
         pass
     try:
-        accumulate_narrative(
-            event,
-            session_dir / "narrative.jsonl",
-            project_root=project_root,
-            session_id=sid,
-        )
+        track_active_plan(event, session_dir, project_root)
     except Exception:
         pass
     return 0
@@ -249,7 +202,6 @@ def run_session_end(event: dict, plugin_root: Path, ppid: int) -> int:
 DISPATCH = {
     "session-start": run_session_start,
     "user-prompt-submit": run_user_prompt_submit,
-    "pre-tool-use": run_pre_tool_use,
     "post-tool-use": run_post_tool_use,
     "session-end": run_session_end,
 }
