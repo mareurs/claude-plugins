@@ -680,6 +680,9 @@ def _copy(
             _copy_verified_bytes(src, staged, source_info, descriptor_stamp=source_descriptor)
         shutil.copystat(src, temporary)
         _check_copy_source(src, before)
+        # Pathname ctime can stay stable on Windows; the descriptor stamp cannot.
+        if source_descriptor is not None and _descriptor_stamp(src) != source_descriptor:
+            raise OSError(f"{src} changed during migration copy")
         if (
             dst.resolve() != target
             or not _destination_matches(dst, expected_target)
