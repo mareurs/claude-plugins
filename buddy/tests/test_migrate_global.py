@@ -1,39 +1,4 @@
-def test_migration_detects_same_size_source_edit_after_metadata_staging(tmp_path, monkeypatch):
-    import os
-
-    incoming = _profile(tmp_path, ".claude-sdd") / "identity.json"
-    incoming.write_bytes(b"incoming\n")
-    os.utime(incoming, (3000, 3000))
-    dest = tmp_path / ".buddy"
-    dest.mkdir()
-    target = dest / "identity.json"
-    target.write_bytes(b"original\n")
-    os.utime(target, (1000, 1000))
-    copystat = migrate.shutil.copystat
-    edits = []
-
-    def edit_after_metadata_staging(src, dst, *args, **kwargs):
-        result = copystat(src, dst, *args, **kwargs)
-        if Path(src) == incoming and Path(dst).name.startswith(".migration-copy-"):
-            before = incoming.stat()
-            incoming.write_bytes(b"modified\n")
-            os.utime(incoming, ns=(before.st_atime_ns, before.st_mtime_ns))
-            edits.append(dst)
-        return result
-
-    with monkeypatch.context() as patch:
-        _simulate_windows_path_change_time(patch, incoming)
-        patch.setattr(migrate.shutil, "copystat", edit_after_metadata_staging)
-        with pytest.raises(OSError, match="changed during migration copy"):
-            migrate.run(home=tmp_path, dest=dest, apply=True)
-
-    assert len(edits) == 1
-    assert incoming.read_bytes() == b"modified\n"
-    assert target.read_bytes() == b"original\n"
-    assert not list(dest.glob(".migration-copy-*"))
-
-
-def test_replacing_a_linked_destination_keeps_the_link_and_incoming_metadata(tmp_path):"""Tests for scripts/migrate_global.py — per-profile → ~/.buddy merge."""
+"""Tests for scripts/migrate_global.py — per-profile → ~/.buddy merge."""
 import time
 from pathlib import Path
 
@@ -814,6 +779,76 @@ def test_migration_detects_same_size_edit_after_backup_with_split_times(
     assert target.read_bytes() == incoming.read_bytes()
     expected = {b"original\n", b"modified\n"} if changed == "destination" else {b"original\n"}
     assert {path.read_bytes() for path in backups.rglob("identity.json")} == expected
+
+
+def test_migration_detects_same_size_source_edit_after_metadata_staging(tmp_path, monkeypatch):
+    import os
+
+    incoming = _profile(tmp_path, ".claude-sdd") / "identity.json"
+    incoming.write_bytes(b"incoming\n")
+    os.utime(incoming, (3000, 3000))
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    target = dest / "identity.json"
+    target.write_bytes(b"original\n")
+    os.utime(target, (1000, 1000))
+    copystat = migrate.shutil.copystat
+    edits = []
+
+    def edit_after_metadata_staging(src, dst, *args, **kwargs):
+        result = copystat(src, dst, *args, **kwargs)
+        if Path(src) == incoming and Path(dst).name.startswith(".migration-copy-"):
+            before = incoming.stat()
+            incoming.write_bytes(b"modified\n")
+            os.utime(incoming, ns=(before.st_atime_ns, before.st_mtime_ns))
+            edits.append(dst)
+        return result
+
+    with monkeypatch.context() as patch:
+        _simulate_windows_path_change_time(patch, incoming)
+        patch.setattr(migrate.shutil, "copystat", edit_after_metadata_staging)
+        with pytest.raises(OSError, match="changed during migration copy"):
+            migrate.run(home=tmp_path, dest=dest, apply=True)
+
+    assert len(edits) == 1
+    assert incoming.read_bytes() == b"modified\n"
+    assert target.read_bytes() == b"original\n"
+    assert not list(dest.glob(".migration-copy-*"))
+
+
+def test_migration_detects_same_size_source_edit_after_metadata_staging_without_destination(
+    tmp_path, monkeypatch
+):
+    import os
+
+    incoming = _profile(tmp_path, ".claude-sdd") / "identity.json"
+    incoming.write_bytes(b"incoming\n")
+    os.utime(incoming, (3000, 3000))
+    dest = tmp_path / ".buddy"
+    dest.mkdir()
+    target = dest / "identity.json"
+    copystat = migrate.shutil.copystat
+    edits = []
+
+    def edit_after_metadata_staging(src, dst, *args, **kwargs):
+        result = copystat(src, dst, *args, **kwargs)
+        if Path(src) == incoming and Path(dst).name.startswith(".migration-copy-"):
+            before = incoming.stat()
+            incoming.write_bytes(b"modified\n")
+            os.utime(incoming, ns=(before.st_atime_ns, before.st_mtime_ns))
+            edits.append(dst)
+        return result
+
+    with monkeypatch.context() as patch:
+        _simulate_windows_path_change_time(patch, incoming)
+        patch.setattr(migrate.shutil, "copystat", edit_after_metadata_staging)
+        with pytest.raises(OSError, match="changed during migration copy"):
+            migrate.run(home=tmp_path, dest=dest, apply=True)
+
+    assert len(edits) == 1
+    assert incoming.read_bytes() == b"modified\n"
+    assert not target.exists()
+    assert not list(dest.glob(".migration-copy-*"))
 
 
 def test_replacing_a_linked_destination_keeps_the_link_and_incoming_metadata(tmp_path):

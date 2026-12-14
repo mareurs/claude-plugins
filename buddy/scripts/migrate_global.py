@@ -388,6 +388,7 @@ def run(*, home: Path, dest: Path, apply: bool) -> dict:
                     source_info=srcf.stat(),
                     expected_target=None,
                     preview=preview,
+                    source_descriptor=_descriptor_stamp(srcf) if apply else None,
                 )
                 dest_origin[rel] = profile
                 stats["copied"] += 1
