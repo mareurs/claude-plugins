@@ -1,14 +1,16 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: 'Plugin settings are env vars, a plugin file and a profile JSON: every setting should be one marker file in the profile directory'
+closed: 2026-12-14
 created: 2026-11-25
 entry_kind: bug
 last_observed: 2026-11-26
 log:
 - '2026-11-25 open created codescout:6bb10174-8084-4777-b7ef-38b92a18572d'
+- '2026-12-14 open -> fixed codescout:b6cb7046-0bad-49f7-a04c-d2be95c0e6cb'
 severity: low
-status_since: 2026-11-25
+status_since: 2026-12-14
 ---
 
 ## Summary
@@ -73,3 +75,7 @@ Do the wake opt-in as a marker file first (the spec). Then pick one existing swi
 - Moved `BUDDY_CS_HEURISTICS_ENABLED` to `buddy-cs-heuristics-off` in `cc50996f`. A marker file in the active profile disables synchronous `[cs-hint]` messages from both the shell and CodeScout tool paths. CodeScout tool logging and counts still work with the marker present. Verified both paths through the real OpenCode launcher, which also still loads fixture judge settings for blocking verdicts. Verified the Buddy suite and a scratch Codex plugin cache.
 - Moved `BUDDY_SKIP_PRIMARY` and `BUDDY_SKIP_SELF` to `buddy-statusline-primary-off` and `buddy-statusline-self-off` in `224ba0de`. The readers and Buddy README establish that these are display switches for the composed Claude Code statusline. They were grouped with loop guards in the initial inventory. Verified each switch independently, the default with both renderers, and the cache suite.
 - Added `buddy-auto-migrate-off` in `7d010740` as the profile opt-out for SessionStart's legacy-file migration. Retained `BUDDY_NO_AUTO_MIGRATE` as an emergency veto so an upgrade cannot silently re-enable a move that deletes legacy copies after copying them. The real SessionStart fixture leaves the legacy data intact with the marker, and a unit test verifies that failure to check the profile also skips migration.
+
+## Closed
+
+Done as far as it pays. The switches and valued settings that are real settings moved to marker files (buddy bubble TTL, plan globs, cs-heuristics, statusline switches, auto-migrate, session-bridge opencode hours, scribe nudge, privacy, ask bound); see Progress 2026-12-09 and the conventions memory. The buddy judge variables and BUDDY_JUDGE_API_KEY are gone with the judges (merge 08964243, buddy 0.13.0). What remains stays an environment variable by nature: test knobs (CS_SCRIBE_WINDOW_MS), experiment arms (CS_SCRIBE_VARIANT), test isolation (CS_COMPANION_IGNORE_PROJECT_CONFIG), a per-push ack (SESSION_BRIDGE_PUSH_ACK), identity, loop guards, paths and binaries.
