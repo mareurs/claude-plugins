@@ -101,7 +101,7 @@ Create `.claude/codescout-companion.json` (or `codescout-routing.json`) in your 
 | `server_name` | auto-detected | Override codescout server name |
 | `workspace_root` | (none) | Parsed for compatibility; no longer affects pre-tool-guard (the guard is now path-agnostic) |
 | `block_reads` | `true` | Warn on Read/Grep/Glob for source files (PostToolUse) |
-| `native_tools` | `false` | Claude Code mod only: native Read, Edit and Write run unrefused and unredirected (Bash, Grep and Glob keep their refusals). Read from the session's `.claude/codescout-companion.json`; a linked worktree needs its own copy, since the file is git-ignored. |
+| `native_tools` | `false` | Claude Code mod only: native Read, Edit and Write run unrefused and unredirected (Bash, Grep and Glob keep their refusals). Read from `.claude/codescout-companion.json` in the calling agent's own project folder (a subagent in a worktree reads that worktree's folder), so a linked worktree needs its own copy of the file when the project does not track it. |
 | `auto_index` | `true` | Check staleness and reindex at session start |
 | `drift_warnings` | `true` | Surface drift warnings in session context |
 | `goal_stop_hook` | `true` | Stop hook reads active goal-tracker (`kind=tracker`, `tags=["goal"]`, `status=active`) and signals stop when its augmentation `params.status` is `done`/`blocked`/`abandoned`; otherwise continues with the next unmet acceptance signal. Fails open if codescout is missing. Set `false` for vanilla Stop semantics. |
