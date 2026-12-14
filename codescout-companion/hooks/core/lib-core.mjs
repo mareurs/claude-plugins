@@ -389,7 +389,7 @@ async function findRoutingConfig(cwd, io) {
  * Is codescout present, and do the guards block native reads? The detect.mjs decision over the
  * port, with the `CS_COMPANION_HOST_ARMED=1` rule of lib.mjs detectFor (forces presence only).
  * Fails open: any error reads as absent, with reads not blocked.
- * @returns {Promise<{HAS_CODESCOUT: 'true'|'false', BLOCK_READS: 'true'|'false'}>}
+ * @returns {Promise<{HAS_CODESCOUT: 'true'|'false', BLOCK_READS: 'true'|'false', NATIVE_TOOLS: 'true'|'false'}>}
  */
 export async function detectFacts(cwd, io) {
   try {
@@ -433,10 +433,16 @@ export async function detectFacts(cwd, io) {
       if (v === false || v === 'false') blockReads = 'false';
     }
 
+    let nativeTools = 'false';
+    if (Object.keys(routingCfg).length) {
+      const v = routingCfg.native_tools;
+      if (v === true || v === 'true') nativeTools = 'true';
+    }
+
     if (io.env('CS_COMPANION_HOST_ARMED') === '1' && !hasCodescout) hasCodescout = true;
-    return { HAS_CODESCOUT: hasCodescout ? 'true' : 'false', BLOCK_READS: blockReads };
+    return { HAS_CODESCOUT: hasCodescout ? 'true' : 'false', BLOCK_READS: blockReads, NATIVE_TOOLS: nativeTools };
   } catch {
-    return { HAS_CODESCOUT: 'false', BLOCK_READS: 'false' };
+    return { HAS_CODESCOUT: 'false', BLOCK_READS: 'false', NATIVE_TOOLS: 'false' };
   }
 }
 

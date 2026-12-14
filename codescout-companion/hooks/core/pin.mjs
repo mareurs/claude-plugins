@@ -21,6 +21,18 @@ export function blockReadsOffOf(text) {
   }
 }
 
+// `native_tools` is on when the deciding file sets it to true or "true". `text` is that file's text, or
+// null when no file exists. A file that does not parse leaves it off.
+export function nativeToolsOnOf(text) {
+  if (text == null) return false;
+  try {
+    const v = JSON.parse(text).native_tools;
+    return v === true || v === 'true';
+  } catch {
+    return false;
+  }
+}
+
 // The tools the SessionStart line offers to load with ToolSearch. A pinned tool is already in the
 // tool list, so naming it would send the agent, or the brief it writes, to search for it again.
 const SESSION_SELECT = ['symbols', 'references', 'workspace'];

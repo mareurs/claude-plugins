@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { PIN, blockReadsOffOf, sessionSelect } from './pin.mjs';
+import { PIN, blockReadsOffOf, nativeToolsOnOf, sessionSelect } from './pin.mjs';
 
 test('PIN keeps memory and leaves tree behind ToolSearch (A/B 2026-12-06)', () => {
   assert.ok(PIN.includes('memory'));
@@ -14,6 +14,16 @@ test('blockReadsOffOf: only false or "false" in the deciding file turns the guar
   assert.equal(blockReadsOffOf('{"block_reads": true}'), false);
   assert.equal(blockReadsOffOf('{}'), false);
   assert.equal(blockReadsOffOf('not json'), false);
+});
+
+test('nativeToolsOnOf: only true or "true" in the deciding file turns native tools on', () => {
+  assert.equal(nativeToolsOnOf(null), false);
+  assert.equal(nativeToolsOnOf('{"native_tools": true}'), true);
+  assert.equal(nativeToolsOnOf('{"native_tools": "true"}'), true);
+  assert.equal(nativeToolsOnOf('{"native_tools": false}'), false);
+  assert.equal(nativeToolsOnOf('{"native_tools": 1}'), false);
+  assert.equal(nativeToolsOnOf('{}'), false);
+  assert.equal(nativeToolsOnOf('not json'), false);
 });
 
 test('sessionSelect: a pinned tool is not offered to ToolSearch', () => {

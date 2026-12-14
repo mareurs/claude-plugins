@@ -190,7 +190,7 @@ test('detectFacts agrees with detectFor', async () => {
       for (const d of cases) {
         const want = legacy.detectFor(d);
         const got = await detectFacts(d, io);
-        assert.deepEqual(got, { HAS_CODESCOUT: want.HAS_CODESCOUT, BLOCK_READS: want.BLOCK_READS }, `${label}: ${d}`);
+        assert.deepEqual(got, { HAS_CODESCOUT: want.HAS_CODESCOUT, BLOCK_READS: want.BLOCK_READS, NATIVE_TOOLS: 'false' }, `${label}: ${d}`);
       }
     };
     await check('plain');
@@ -212,7 +212,7 @@ test('detectFacts agrees with detectFor', async () => {
     writeFileSync(join(armedFresh, '.claude', 'codescout-companion.json'), JSON.stringify({ block_reads: false }));
     process.env.HOME = tmp();
     process.env.CLAUDE_CONFIG_DIR = join(process.env.HOME, 'c');
-    assert.deepEqual(await detectFacts(armedFresh, io), { HAS_CODESCOUT: 'true', BLOCK_READS: 'false' });
+    assert.deepEqual(await detectFacts(armedFresh, io), { HAS_CODESCOUT: 'true', BLOCK_READS: 'false', NATIVE_TOOLS: 'false' });
     assert.ok(optOut);
   } finally {
     for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];
@@ -222,7 +222,35 @@ test('detectFacts agrees with detectFor', async () => {
 
 test('detectFacts fails open', async () => {
   const bad = { ...io, stat: async () => { throw new Error('boom'); } };
-  assert.deepEqual(await detectFacts('/x', bad), { HAS_CODESCOUT: 'false', BLOCK_READS: 'false' });
+  assert.deepEqual(await detectFacts('/x', bad), { HAS_CODESCOUT: 'false', BLOCK_READS: 'false', NATIVE_TOOLS: 'false' });
+});
+
+test('detectFacts reads native_tools from the deciding config file', async () => {
+  const saved = { ...process.env };
+  try {
+    process.env.HOME = tmp();
+    delete process.env.CLAUDE_CONFIG_DIR;
+    delete process.env.CS_COMPANION_HOST_ARMED;
+    delete process.env.CS_COMPANION_IGNORE_PROJECT_CONFIG;
+    const on = tmp();
+    mkdirSync(join(on, '.claude'));
+    writeFileSync(join(on, '.claude', 'codescout-companion.json'), JSON.stringify({ native_tools: true }));
+    assert.equal((await detectFacts(on, io)).NATIVE_TOOLS, 'true');
+    const asString = tmp();
+    mkdirSync(join(asString, '.claude'));
+    writeFileSync(join(asString, '.claude', 'codescout-companion.json'), JSON.stringify({ native_tools: 'true' }));
+    assert.equal((await detectFacts(asString, io)).NATIVE_TOOLS, 'true');
+    const off = tmp();
+    mkdirSync(join(off, '.claude'));
+    writeFileSync(join(off, '.claude', 'codescout-companion.json'), JSON.stringify({ native_tools: false }));
+    assert.equal((await detectFacts(off, io)).NATIVE_TOOLS, 'false');
+    assert.equal((await detectFacts(tmp(), io)).NATIVE_TOOLS, 'false');
+    process.env.CS_COMPANION_IGNORE_PROJECT_CONFIG = '1';
+    assert.equal((await detectFacts(on, io)).NATIVE_TOOLS, 'false');
+  } finally {
+    for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];
+    Object.assign(process.env, saved);
+  }
 });
 
 test('resolveCodescoutBinary: PATH, configured command, cargo fallback, none', async () => {
