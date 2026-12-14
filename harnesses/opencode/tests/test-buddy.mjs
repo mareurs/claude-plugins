@@ -6,7 +6,7 @@
 // buddy actually reads — a renamed field there is the silent-no-op this suite exists for.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import DEF, {
@@ -16,11 +16,7 @@ import DEF, {
   contextText,
   hookPrompt,
   postToolPayload,
-  preToolActive,
-  readJudgeEnv,
   rehostBuddy,
-  runBuddyHook,
-  BUDDY_ROOT,
   LAUNCHER,
 } from '../plugins/buddy.js';
 import { codescoutBareTool, runProcess, sessionFamily } from '../lib/host.mjs';
@@ -49,7 +45,6 @@ function fakeRun(answers = {}) {
 }
 const ctxEvent = (sid, messages) => ({ sessionID: sid, messages, system: [] });
 const userMsg = (id, text) => ({ id, role: 'user', content: [{ type: 'text', text }] });
-const OFF = () => ({ judge: false, csJudge: false, block: false });
 
 await ok('default export matches the v2 loader union {id, setup}', () => {
   assert.equal(DEF.id, 'buddy');
@@ -149,44 +144,6 @@ await ok('rehostBuddy rewrites codescout tool names and /buddy: commands, not ma
 await ok('hookPrompt hands a summon only its typed first line', () => {
   assert.equal(hookPrompt('/buddy:summon testing\n\nYou are resolving a summon request.'), '/buddy:summon testing');
   assert.equal(hookPrompt('  fix the bug\nplease  '), 'fix the bug\nplease');
-});
-
-await ok('readJudgeEnv: the file sets the switches, the caller env wins over the file', () => {
-  const d = mkdtempSync(join(tmpdir(), 'buddy-judge-'));
-  try {
-    const f = join(d, 'judge.env');
-    writeFileSync(f, '# c\nBUDDY_JUDGE_ENABLED=true\nexport BUDDY_JUDGE_BLOCK="true"\nBUDDY_CS_JUDGE_ENABLED=false\n');
-    const j = readJudgeEnv(f, {});
-    assert.deepEqual(j, { judge: true, csJudge: false, block: true });
-    assert.equal(preToolActive(j), true);
-    const j2 = readJudgeEnv(f, { BUDDY_JUDGE_BLOCK: 'false' });
-    assert.equal(preToolActive(j2), false, 'caller env must override the file');
-    assert.equal(preToolActive(readJudgeEnv(join(d, 'missing.env'), {})), false);
-  } finally {
-    rmSync(d, { recursive: true, force: true });
-  }
-});
-
-await ok("readJudgeEnv resolves judge.env's own `${VAR:-default}` form, as Python's load_judge_env does", () => {
-  const d = mkdtempSync(join(tmpdir(), 'buddy-judge-'));
-  try {
-    const f = join(d, 'judge.env');
-    writeFileSync(f, [
-      'export BUDDY_JUDGE_ENABLED="${BUDDY_JUDGE_ENABLED:-true}"',
-      'export BUDDY_CS_JUDGE_ENABLED="${BUDDY_CS_JUDGE_ENABLED:-false}"',
-      'export BUDDY_JUDGE_BLOCK="${BUDDY_JUDGE_BLOCK:-true}"',
-      '',
-    ].join('\n'));
-    assert.deepEqual(readJudgeEnv(f, {}), { judge: true, csJudge: false, block: true }, 'unset → the default');
-    assert.equal(preToolActive(readJudgeEnv(f, {})), true, 'the blocking judge must run');
-    writeFileSync(f, 'BUDDY_JUDGE_ENABLED=true\nBUDDY_JUDGE_BLOCK="${MY_BLOCK:-true}"\n');
-    assert.equal(readJudgeEnv(f, { MY_BLOCK: 'false' }).block, false, 'the named variable wins when set');
-    assert.equal(readJudgeEnv(f, { MY_BLOCK: '' }).block, false, "set but empty is kept (os.environ.get)");
-    writeFileSync(f, 'BUDDY_JUDGE_ENABLED=true\nMY_BLOCK=false\nBUDDY_JUDGE_BLOCK=${MY_BLOCK:-true}\n');
-    assert.equal(readJudgeEnv(f, {}).block, false, 'an earlier line of the file counts, as in os.environ');
-  } finally {
-    rmSync(d, { recursive: true, force: true });
-  }
 });
 
 await ok('sessionFamily: answers are cached, failures (thrown or an SDK {error}) are asked again', async () => {
@@ -358,26 +315,11 @@ await ok('banners: only the newest bannerCap texts are kept; an evicted session 
   assert.deepEqual(starts, ['A', 'B', 'C'], 'and is never sent SessionStart again');
 });
 
-await ok('onToolBefore: no spawn while judge.env does not ask for blocking', async () => {
+await ok('the bridge has no PreToolUse side: no onToolBefore, nothing spawned before a tool call', async () => {
   const f = fakeRun({ 'pre-tool-use': { code: 2, stdout: '', stderr: 'BLOCKED' } });
-  const b = buildBuddyBridge('/proj', { run: f.run, judgeEnv: OFF });
-  await b.onToolBefore({ sessionID: 's1', tool: 'shell', input: { command: 'ls' } });
+  const b = buildBuddyBridge('/proj', { run: f.run });
+  assert.equal(b.onToolBefore, undefined);
   assert.equal(f.calls.length, 0);
-});
-
-await ok('onToolBefore: exit 2 denies the call with buddy\'s stderr message', async () => {
-  const f = fakeRun({ 'pre-tool-use': { code: 2, stdout: '', stderr: 'judge: use mcp__codescout__symbols\n' } });
-  const b = buildBuddyBridge('/proj', { run: f.run, judgeEnv: () => ({ judge: true, csJudge: false, block: true }) });
-  await assert.rejects(() => b.onToolBefore({ sessionID: 's1', tool: 'shell', input: { command: 'ls' } }), /judge: use codescout_symbols/);
-  assert.equal(f.calls[0].payload.tool_name, 'Bash');
-  const g = fakeRun({ 'pre-tool-use': { code: 0, stdout: '', stderr: '' } });
-  const b2 = buildBuddyBridge('/proj', { run: g.run, judgeEnv: () => ({ judge: true, csJudge: false, block: true }) });
-  await b2.onToolBefore({ sessionID: 's1', tool: 'shell', input: { command: 'ls' } }); // exit 0 → allowed
-  for (const answer of [{ code: 1, stdout: '', stderr: 'Traceback (most recent call last):' }, null]) {
-    const h = fakeRun({ 'pre-tool-use': () => answer });
-    const b3 = buildBuddyBridge('/proj', { run: h.run, judgeEnv: () => ({ judge: true, csJudge: false, block: true }) });
-    await b3.onToolBefore({ sessionID: 's1', tool: 'shell', input: { command: 'ls' } }); // a crash or a timeout is not a block, as on Claude Code
-  }
 });
 
 await ok('onToolAfter: advisories are appended to result.content and echoed', async () => {
@@ -404,17 +346,16 @@ await ok('subagent tool calls carry the ROOT session id and the child id as agen
   const parents = { root: null, child: 'root', grandchild: 'child' };
   const getSession = async (id) => ({ data: { parentID: parents[id] } });
   const f = fakeRun();
-  const on = () => ({ judge: true, csJudge: false, block: true });
-  const b = buildBuddyBridge('/proj', { run: f.run, getSession, judgeEnv: on, echo: () => {} });
+  const b = buildBuddyBridge('/proj', { run: f.run, getSession, echo: () => {} });
   const tool = (sid) => ({ sessionID: sid, tool: 'shell', input: { command: 'ls' }, result: { content: [] } });
   await b.onToolAfter(tool('grandchild'));
-  await b.onToolBefore(tool('child'));
+  await b.onToolAfter(tool('child'));
   await b.onToolAfter(tool('root'));
   assert.deepEqual(
     f.calls.map((c) => [c.event, c.payload.session_id, c.payload.agent_id]),
     [
       ['post-tool-use', 'root', 'grandchild'],
-      ['pre-tool-use', 'root', 'child'],
+      ['post-tool-use', 'root', 'child'],
       ['post-tool-use', 'root', undefined],
     ],
   );
@@ -488,44 +429,16 @@ if (!havePython) {
     BUDDY_HOME: process.env.BUDDY_HOME,
     CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR,
     OPENCODE_CONFIG_DIR: process.env.OPENCODE_CONFIG_DIR,
-    BUDDY_JUDGE_ENABLED: process.env.BUDDY_JUDGE_ENABLED,
-    BUDDY_CS_JUDGE_ENABLED: process.env.BUDDY_CS_JUDGE_ENABLED,
+    BUDDY_CS_HEURISTICS_ENABLED: process.env.BUDDY_CS_HEURISTICS_ENABLED,
   };
   process.env.HOME = home;
   process.env.BUDDY_HOME = join(home, '.buddy');
   delete process.env.CLAUDE_CONFIG_DIR;
   process.env.OPENCODE_CONFIG_DIR = profile;
-  // The events that do not load judge.env (user-prompt-submit) read the judge switches from
-  // the environment, so a developer's exported BUDDY_*_ENABLED=true must not reach them.
-  process.env.BUDDY_JUDGE_ENABLED = 'false';
-  process.env.BUDDY_CS_JUDGE_ENABLED = 'false';
-  // The real launcher runs from a plugin root built here, never from buddy/ itself. For
-  // session-start and post-tool-use, hook_dispatch.py loads <plugin root>/hooks/judge.env
-  // with override=True: the FILE beats the environment set above. buddy/hooks/judge.env is
-  // gitignored and written by each developer, and a literal BUDDY_JUDGE_ENABLED=true there
-  // made a codescout call in this suite start a real, detached LLM judge. This root holds
-  // copies of the two launcher files and the suite's own judge.env, which turns both judges
-  // off. Every other entry is a link to buddy/ (a junction on Windows), so the Python code
-  // under test is buddy's own. A PreToolUse test loads a blocking verdict from disk
-  // to verify that the real dispatcher uses the fixture's judge settings.
-  const pluginRoot = join(root, 'buddy');
-  mkdirSync(join(pluginRoot, 'hooks'), { recursive: true });
-  for (const e of readdirSync(BUDDY_ROOT)) {
-    if (e === 'hooks') continue;
-    const src = join(BUDDY_ROOT, e);
-    if (statSync(src).isDirectory()) symlinkSync(src, join(pluginRoot, e), 'junction');
-    else copyFileSync(src, join(pluginRoot, e));
-  }
-  for (const f of ['run.mjs', 'hook_dispatch.py']) copyFileSync(join(BUDDY_ROOT, 'hooks', f), join(pluginRoot, 'hooks', f));
-  const judgePath = join(pluginRoot, 'hooks', 'judge.env');
-  const judgeConfig = 'BUDDY_JUDGE_ENABLED=false\nBUDDY_CS_JUDGE_ENABLED=false\n'
-    + 'BUDDY_JUDGE_BLOCK=false\nBUDDY_PLAN_GLOBS=legacy/*.md\n';
-  writeFileSync(judgePath, judgeConfig);
-  const launcher = join(pluginRoot, 'hooks', 'run.mjs');
-  const run = (event, payload) => runBuddyHook(event, payload, { launcher });
+  delete process.env.BUDDY_CS_HEURISTICS_ENABLED;
   try {
     const sid = 'ses_test_integration';
-    const b = buildBuddyBridge(proj, { run, getSession: async () => ({ parentID: null }), judgeEnv: OFF, echo: () => {} });
+    const b = buildBuddyBridge(proj, { getSession: async () => ({ parentID: null }), echo: () => {} });
 
     await ok('real launcher: the first context event creates .buddy/<OpenCode session id>/', async () => {
       await b.onContext(ctxEvent(sid, [userMsg('m1', 'hello')]));
@@ -581,8 +494,13 @@ if (!havePython) {
       const activePlan = join(proj, '.buddy', sid, 'active_plan.json');
       await touch('claude/plan.md');
       assert.equal(existsSync(activePlan), false, 'the Claude Code marker must not apply');
-      await touch('legacy/plan.md');
-      assert.equal(existsSync(activePlan), false, 'the superseded judge.env key must not apply');
+      process.env.BUDDY_PLAN_GLOBS = 'legacy/*.md';
+      try {
+        await touch('legacy/plan.md');
+      } finally {
+        delete process.env.BUDDY_PLAN_GLOBS;
+      }
+      assert.equal(existsSync(activePlan), false, 'the superseded BUDDY_PLAN_GLOBS variable must not apply');
       await touch('canary/plan.md');
       const plan = JSON.parse(readFileSync(activePlan, 'utf8'));
       assert.equal(plan.path, 'canary/plan.md');
@@ -611,7 +529,6 @@ if (!havePython) {
           const after = state();
           assert.equal(after.tool_call_count, before.tool_call_count + 2);
           if (tool === 'codescout_edit_file') {
-            assert.equal(after.cs_tool_call_count, before.cs_tool_call_count + 2);
             const log = readFileSync(join(sessionDir, 'cs_tool_log.jsonl'), 'utf8').trim().split('\n');
             assert.equal(JSON.parse(log.at(-1)).tool, 'mcp__codescout__edit_file');
           }
@@ -619,37 +536,14 @@ if (!havePython) {
           rmSync(marker);
         }
 
-        writeFileSync(judgePath, judgeConfig + 'BUDDY_CS_HEURISTICS_ENABLED=false\n');
+        process.env.BUDDY_CS_HEURISTICS_ENABLED = 'false';
         try {
           assert.match(await touch(), /\[cs-hint\]/, 'only the marker controls advisories');
         } finally {
-          writeFileSync(judgePath, judgeConfig);
+          delete process.env.BUDDY_CS_HEURISTICS_ENABLED;
         }
       });
     }
-
-    await ok("real launcher: honors the suite's own judge.env when reading a blocking verdict", async () => {
-      // Only invoke PreToolUse. It reads a prepared verdict and never starts a judge.
-      const verdictPath = join(proj, '.buddy', sid, 'verdicts.json');
-      writeFileSync(verdictPath, JSON.stringify({ active_verdicts: [{
-        ts: Math.floor(Date.now() / 1000), verdict: 'fixture', severity: 'blocking',
-        correction: 'fixture judge settings loaded',
-      }] }));
-      const judgeBlock = process.env.BUDDY_JUDGE_BLOCK;
-      delete process.env.BUDDY_JUDGE_ENABLED;
-      delete process.env.BUDDY_JUDGE_BLOCK;
-      writeFileSync(judgePath, 'BUDDY_JUDGE_ENABLED=true\nBUDDY_CS_JUDGE_ENABLED=false\nBUDDY_JUDGE_BLOCK=true\n');
-      try {
-        const result = await run('pre-tool-use', { cwd: proj, session_id: sid });
-        assert.equal(result?.code, 2);
-        assert.match(result.stderr, /fixture judge settings loaded/);
-      } finally {
-        process.env.BUDDY_JUDGE_ENABLED = 'false';
-        if (judgeBlock !== undefined) process.env.BUDDY_JUDGE_BLOCK = judgeBlock;
-        writeFileSync(judgePath, judgeConfig);
-        rmSync(verdictPath);
-      }
-    });
   } finally {
     for (const [k, v] of Object.entries(savedEnv)) {
       if (v === undefined) delete process.env[k];

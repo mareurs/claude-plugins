@@ -20,10 +20,6 @@ def base_signals():
             "last_test_result": None,
             "recent_errors": [],
             "idle_ts": now - 30,
-            "judge_verdict": None,
-            "judge_severity": None,
-            "judge_block_count": 0,
-            "judge_last_ts": 0,
         }
     return _make
 
@@ -136,59 +132,13 @@ def test_mood_exploratory_many_calls_moderate_session(base_signals):
     assert specialist == "architecture-snow-lion"
 
 
-def test_mood_drifting_on_plan_drift(base_signals):
+def test_mood_ignores_judge_signals_left_in_an_old_state_file(base_signals):
+    """state.json files written before the judges were removed still carry these keys."""
     now = 1_000_000
     sig = base_signals(now)
     sig["judge_verdict"] = "plan-drift"
     sig["judge_severity"] = "blocking"
+    sig["cs_judge_severity"] = "blocking"
     mood, specialist = derive_mood(sig, now, local_hour=14)
-    assert mood == "drifting"
-    assert specialist == "planning-crane"
-
-
-def test_mood_drifting_on_scope_creep(base_signals):
-    now = 1_000_000
-    sig = base_signals(now)
-    sig["judge_verdict"] = "scope-creep"
-    sig["judge_severity"] = "warning"
-    mood, specialist = derive_mood(sig, now, local_hour=14)
-    assert mood == "drifting"
-
-
-def test_mood_broken_on_missed_callers(base_signals):
-    now = 1_000_000
-    sig = base_signals(now)
-    sig["judge_verdict"] = "missed-callers"
-    sig["judge_severity"] = "blocking"
-    mood, specialist = derive_mood(sig, now, local_hour=14)
-    assert mood == "broken"
-    assert specialist == "debugging-yeti"
-
-
-def test_mood_broken_on_missed_consideration(base_signals):
-    now = 1_000_000
-    sig = base_signals(now)
-    sig["judge_verdict"] = "missed-consideration"
-    sig["judge_severity"] = "warning"
-    mood, specialist = derive_mood(sig, now, local_hour=14)
-    assert mood == "broken"
-
-
-def test_mood_full_context_beats_drifting(base_signals):
-    """full-context is priority 1, drifting is priority 2."""
-    now = 1_000_000
-    sig = base_signals(now)
-    sig["context_pct"] = 85
-    sig["judge_verdict"] = "plan-drift"
-    mood, specialist = derive_mood(sig, now, local_hour=14)
-    assert mood == "full-context"
-
-
-def test_mood_drifting_beats_stuck(base_signals):
-    """drifting is priority 2, stuck is priority 4."""
-    now = 1_000_000
-    sig = base_signals(now)
-    sig["judge_verdict"] = "plan-drift"
-    sig["last_test_result"] = {"ts": now - 60, "passed": 0, "failed": 5}
-    mood, specialist = derive_mood(sig, now, local_hour=14)
-    assert mood == "drifting"
+    assert mood == "flow"
+    assert specialist is None

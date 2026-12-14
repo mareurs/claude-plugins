@@ -107,17 +107,15 @@ if command -v node >/dev/null 2>&1; then
   fi
   rm -rf "$t2" 2>/dev/null || true
 
-  # (b) an intentional pre-tool-use judge block (exit 2) is forwarded.
+  # (b) buddy registers no PreToolUse hook; a session that registered one earlier still
+  #     sends it, and the launcher answers it with exit 0 and no output.
   t3="$(mktemp -d 2>/dev/null || mktemp -d -t cphooks)"
   mkdir -p "$t3/.git"
-  sd="$t3/.buddy/blk"; mkdir -p "$sd"
-  now="$(date +%s)"  # verdict must be fresh — should_block filters by a TTL
-  printf '{"session_id":"blk","last_updated":%s,"active_verdicts":[{"ts":%s,"verdict":"cs-misuse","severity":"blocking","evidence":"e","correction":"c","affected_tools":["read_file"],"acknowledged":false}]}' "$now" "$now" > "$sd/cs_verdicts.json"
   rc=0
-  printf '%s' '{"session_id":"blk","cwd":"'"$(winpath "$t3")"'","tool_name":"Read"}' \
-    | BUDDY_CS_JUDGE_ENABLED=true BUDDY_JUDGE_BLOCK=true node "$LAUNCH" pre-tool-use >/dev/null 2>&1 || rc=$?
-  [ "$rc" -eq 2 ] && ok "launcher: forwards intentional block (exit 2)" \
-    || bad "launcher: intentional block not forwarded (rc=$rc)"
+  out="$(printf '%s' '{"session_id":"blk","cwd":"'"$(winpath "$t3")"'","tool_name":"Read"}' \
+    | BUDDY_CS_JUDGE_ENABLED=true BUDDY_JUDGE_BLOCK=true node "$LAUNCH" pre-tool-use 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] && [ -z "$out" ] && ok "launcher: pre-tool-use is a no-op (exit 0, no output)" \
+    || bad "launcher: pre-tool-use not a no-op (rc=$rc out=$out)"
   rm -rf "$t3" 2>/dev/null || true
 
   # (c) malformed stdin fails open (exit 0). Its fallback cwd is also isolated.

@@ -107,9 +107,7 @@ cat > "$RELOAD_WORK/.buddy/$PREV_SID/state.json" <<EOF
     "context_pct": 0, "last_edit_ts": 0, "last_commit_ts": 0,
     "session_start_ts": 1700000000, "prompt_count": 0, "tool_call_count": 0,
     "last_test_result": null, "recent_errors": [], "idle_ts": 0,
-    "judge_verdict": null, "judge_severity": null, "judge_block_count": 0,
-    "judge_last_ts": 0, "cs_judge_verdict": null, "cs_judge_severity": null,
-    "cs_tool_call_count": 0, "cs_active_project": null, "root_cwd": null
+    "cs_active_project": null, "root_cwd": null
   },
   "derived_mood": "flow",
   "suggested_specialist": null,
@@ -177,7 +175,7 @@ jq -e '.active_specialists == []' "$COMPACT_STATE" >/dev/null \
 STARTUP_WORK=$(make_project startup)
 mkdir -p "$STARTUP_WORK/.buddy/prev-sid-startup"
 cat > "$STARTUP_WORK/.buddy/prev-sid-startup/state.json" <<EOF
-{"version":1,"current_session_id":"prev-sid-startup","signals":{"context_pct":0,"last_edit_ts":0,"last_commit_ts":0,"session_start_ts":0,"prompt_count":0,"tool_call_count":0,"last_test_result":null,"recent_errors":[],"idle_ts":0,"judge_verdict":null,"judge_severity":null,"judge_block_count":0,"judge_last_ts":0,"cs_judge_verdict":null,"cs_judge_severity":null,"cs_tool_call_count":0,"cs_active_project":null,"root_cwd":null},"derived_mood":"flow","suggested_specialist":null,"last_mood_transition_ts":0,"active_specialists":["debugging-yeti"],"parent_sid":""}
+{"version":1,"current_session_id":"prev-sid-startup","signals":{"context_pct":0,"last_edit_ts":0,"last_commit_ts":0,"session_start_ts":0,"prompt_count":0,"tool_call_count":0,"last_test_result":null,"recent_errors":[],"idle_ts":0,"cs_active_project":null,"root_cwd":null},"derived_mood":"flow","suggested_specialist":null,"last_mood_transition_ts":0,"active_specialists":["debugging-yeti"],"parent_sid":""}
 EOF
 echo "prev-sid-startup" > "$STARTUP_WORK/.buddy/.current_session_id"
 
@@ -198,7 +196,7 @@ SAMESID_WORK=$(make_project same-sid)
 SAMESID="same-sid-resume"
 mkdir -p "$SAMESID_WORK/.buddy/$SAMESID"
 cat > "$SAMESID_WORK/.buddy/$SAMESID/state.json" <<EOF
-{"version":1,"current_session_id":"$SAMESID","signals":{"context_pct":0,"last_edit_ts":0,"last_commit_ts":0,"session_start_ts":1700000000,"prompt_count":0,"tool_call_count":0,"last_test_result":null,"recent_errors":[],"idle_ts":0,"judge_verdict":null,"judge_severity":null,"judge_block_count":0,"judge_last_ts":0,"cs_judge_verdict":null,"cs_judge_severity":null,"cs_tool_call_count":0,"cs_active_project":null,"root_cwd":null},"derived_mood":"flow","suggested_specialist":null,"last_mood_transition_ts":0,"active_specialists":["debugging-yeti"],"parent_sid":""}
+{"version":1,"current_session_id":"$SAMESID","signals":{"context_pct":0,"last_edit_ts":0,"last_commit_ts":0,"session_start_ts":1700000000,"prompt_count":0,"tool_call_count":0,"last_test_result":null,"recent_errors":[],"idle_ts":0,"cs_active_project":null,"root_cwd":null},"derived_mood":"flow","suggested_specialist":null,"last_mood_transition_ts":0,"active_specialists":["debugging-yeti"],"parent_sid":""}
 EOF
 echo "$SAMESID" > "$SAMESID_WORK/.buddy/.current_session_id"
 
@@ -224,7 +222,7 @@ mkdir -p "$RECON_WORK/.buddy/$RECON_SID"
 mkdir -p "$RECON_WORK/.codescout"
 echo "[project]" > "$RECON_WORK/.codescout/project.toml"
 cat > "$RECON_WORK/.buddy/$RECON_SID/state.json" <<EOF
-{"version":1,"current_session_id":"$RECON_SID","signals":{"context_pct":0,"last_edit_ts":0,"last_commit_ts":0,"session_start_ts":1700000000,"prompt_count":0,"tool_call_count":0,"last_test_result":null,"recent_errors":[],"idle_ts":0,"judge_verdict":null,"judge_severity":null,"judge_block_count":0,"judge_last_ts":0,"cs_judge_verdict":null,"cs_judge_severity":null,"cs_tool_call_count":0,"cs_active_project":null,"root_cwd":null},"derived_mood":"flow","suggested_specialist":null,"last_mood_transition_ts":0,"active_specialists":[],"parent_sid":""}
+{"version":1,"current_session_id":"$RECON_SID","signals":{"context_pct":0,"last_edit_ts":0,"last_commit_ts":0,"session_start_ts":1700000000,"prompt_count":0,"tool_call_count":0,"last_test_result":null,"recent_errors":[],"idle_ts":0,"cs_active_project":null,"root_cwd":null},"derived_mood":"flow","suggested_specialist":null,"last_mood_transition_ts":0,"active_specialists":[],"parent_sid":""}
 EOF
 echo "$RECON_SID" > "$RECON_WORK/.buddy/.current_session_id"
 

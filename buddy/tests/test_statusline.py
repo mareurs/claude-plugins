@@ -312,10 +312,8 @@ def test_main_parses_context_pct_from_stdin():
 
 
 import json as _json
-from unittest.mock import patch
 
-from scripts.statusline import parse_stdin_session, _render_bubble
-from scripts.verdicts import write_verdict
+from scripts.statusline import parse_stdin_session
 
 
 def _identity():
@@ -358,133 +356,8 @@ def test_parse_stdin_session_missing_keys():
     assert root is None
 
 
-def test_render_bubble_no_session():
-    assert _render_bubble(None, Path("/x"), 100) == ""
-
-
-def test_render_bubble_unknown_session():
-    assert _render_bubble("unknown", Path("/x"), 100) == ""
-
-
-def test_render_bubble_no_project_root():
-    assert _render_bubble("sess", None, 100) == ""
-
-
-def test_render_bubble_no_verdicts(tmp_path):
-    (tmp_path / ".buddy" / "sess-1").mkdir(parents=True)
-    assert _render_bubble("sess-1", tmp_path, 100) == ""
-
-
-def test_render_bubble_fresh_verdict(tmp_path, monkeypatch):
-    profile = tmp_path / "profile"
-    profile.mkdir()
-    (profile / "buddy-bubble-ttl").write_text("20\n")
-    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(profile))
-    session_dir = tmp_path / ".buddy" / "sess-1"
-    session_dir.mkdir(parents=True)
-    write_verdict(
-        session_dir / "verdicts.json",
-        {
-            "ts": 85,
-            "verdict": "plan-drift",
-            "severity": "warning",
-            "evidence": "ev",
-            "correction": "go back to step 2",
-            "affected_files": [],
-            "acknowledged": False,
-        },
-        session_id="sess-1",
-    )
-    out = _render_bubble("sess-1", tmp_path, 100)
-    assert "[!]" in out
-    assert "plan-drift" in out
-    assert "go back to step 2" in out
-    assert "\033[33m" in out  # warning color
-    assert "\033[0m" in out   # RESET preserved
-
-
-@patch("scripts.verdicts._bubble_ttl", new=lambda: 10)
-def test_render_bubble_expired(tmp_path):
-    session_dir = tmp_path / ".buddy" / "sess-1"
-    session_dir.mkdir(parents=True)
-    write_verdict(
-        session_dir / "verdicts.json",
-        {
-            "ts": 50,
-            "verdict": "plan-drift",
-            "severity": "warning",
-            "evidence": "ev",
-            "correction": "stale advice",
-            "affected_files": [],
-            "acknowledged": False,
-        },
-        session_id="sess-1",
-    )
-    assert _render_bubble("sess-1", tmp_path, 100) == ""
-
-
-@patch("scripts.verdicts._bubble_ttl", new=lambda: 10)
-def test_render_bubble_multi_count(tmp_path):
-    session_dir = tmp_path / ".buddy" / "sess-1"
-    session_dir.mkdir(parents=True)
-    p = session_dir / "verdicts.json"
-    for ts in (95, 96, 97):
-        write_verdict(p, {
-            "ts": ts, "verdict": "plan-drift", "severity": "warning",
-            "evidence": "", "correction": "fix", "affected_files": [],
-            "acknowledged": False,
-        }, session_id="sess-1")
-    out = _render_bubble("sess-1", tmp_path, 100)
-    assert "(+2)" in out
-
-
-@patch("scripts.verdicts._bubble_ttl", new=lambda: 10)
-def test_render_with_session_kwargs_no_bubble_when_no_verdict(tmp_path):
-    """End-to-end: session kwargs supplied but no verdicts -> no bubble."""
-    from scripts.statusline import _load_json, DATA_DIR
-    bodhis = _load_json(DATA_DIR / "bodhisattvas.json")
-    env = _load_json(DATA_DIR / "environment.json")
-    state = default_state()
-    out = render(
-        identity=_identity(), state=state, bodhisattvas=bodhis, env=env,
-        now=1000000, local_hour=14,
-        session_id="sess-empty", project_root=tmp_path,
-    )
-    assert "[!]" not in out
-    assert "[ok]" not in out
-
-
-@patch("scripts.verdicts._bubble_ttl", new=lambda: 10)
-def test_render_with_session_kwargs_appends_bubble(tmp_path):
-    """End-to-end: render() with session kwargs picks up a fresh verdict."""
-    session_dir = tmp_path / ".buddy" / "sess-1"
-    session_dir.mkdir(parents=True)
-    write_verdict(
-        session_dir / "verdicts.json",
-        {
-            "ts": 999995, "verdict": "plan-drift", "severity": "warning",
-            "evidence": "", "correction": "fix this",
-            "affected_files": [], "acknowledged": False,
-        },
-        session_id="sess-1",
-    )
-
-    from scripts.statusline import _load_json, DATA_DIR
-    bodhis = _load_json(DATA_DIR / "bodhisattvas.json")
-    env = _load_json(DATA_DIR / "environment.json")
-    state = default_state()
-
-    out = render(
-        identity=_identity(), state=state, bodhisattvas=bodhis, env=env,
-        now=1000000, local_hour=14,
-        session_id="sess-1", project_root=tmp_path,
-    )
-    assert "fix this" in out
-    assert "[!]" in out
-
-
 def test_render_existing_signature_unchanged(tmp_path):
-    """All 9 existing test sites use kwargs only — no bubble without session."""
+    """render() without session kwargs still draws the animal."""
     from scripts.statusline import _load_json, DATA_DIR
     bodhis = _load_json(DATA_DIR / "bodhisattvas.json")
     env = _load_json(DATA_DIR / "environment.json")
@@ -494,7 +367,7 @@ def test_render_existing_signature_unchanged(tmp_path):
         identity=_identity(), state=state, bodhisattvas=bodhis, env=env,
         now=1000000, local_hour=14,
     )
-    assert "Owl" in out  # bubble absent — no session kwargs passed
+    assert "Owl" in out
 
 
 def test_statusline_reads_session_scoped_state(tmp_path, monkeypatch, capsys):
