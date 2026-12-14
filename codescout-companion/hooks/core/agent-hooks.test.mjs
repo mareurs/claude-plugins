@@ -74,6 +74,28 @@ test('explore-inject names the same root as real git, from a linked worktree and
   assert.equal(await isForeign(join(root, 'other-wt', 'c'), join(root, 'home'), io), true);
 });
 
+// The miner is not in READ_ONLY_AGENTS, so its directive would name edit_code and send it to another repository.
+// The miner searches its own project only.
+test('explore-inject leaves a context-miner dispatch alone and still bootstraps any other', async () => {
+  const root = mkRoot();
+  buildHooksWorld(root, sub([
+    { git: 'home' }, { git: 'other' }, { mkdir: 'other/a' }, { file: 'home/.mcp.json', content: MCP },
+  ], root));
+  const io = worldIo(root);
+  const facts = { HAS_CODESCOUT: 'true', BLOCK_READS: 'true' };
+  const dispatch = (subagent_type) => ({
+    tool_name: 'Agent', cwd: join(root, 'home'), session_id: 's',
+    tool_input: { subagent_type, prompt: `Look at ${join(root, 'other', 'a')} please` },
+  });
+  for (const type of ['context-miner', 'codescout-companion:context-miner']) {
+    assert.equal(await exploreInjectInput(dispatch(type), io, facts), null, type);
+  }
+  for (const type of ['general-purpose', 'Explore', 'context-miner-v2', undefined]) {
+    const got = await exploreInjectInput(dispatch(type), io, facts);
+    assert.ok(got && got.prompt.includes('FOREIGN project at'), String(type));
+  }
+});
+
 test('a bare .git directory (no HEAD) is no repository, as for git', async () => {
   const root = mkRoot();
   buildHooksWorld(root, sub([{ git: 'proj' }], root));

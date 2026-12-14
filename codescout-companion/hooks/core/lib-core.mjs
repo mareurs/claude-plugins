@@ -85,6 +85,13 @@ export async function repoLayout(start, io) {
   }
 }
 
+// The context miner's agent type: `context-miner` and `<plugin>:context-miner`, nothing else (not
+// `context-miner-v2`, not `a:b:context-miner`). It lives here, free of any `node:` import, because the explore-inject
+// core, the SubagentStart hook and miner-guidance.mjs all ask it, and the first runs in a Claude Code mod.
+export function isMinerAgent(agentType) {
+  return typeof agentType === 'string' && /^(?:[A-Za-z0-9_.-]+:)?context-miner$/.test(agentType);
+}
+
 export function normalizedToolName(input) {
   const name = input && input.tool_name;
   if (name === 'read_file' || name === 'readFile' || name === 'read') return 'Read';

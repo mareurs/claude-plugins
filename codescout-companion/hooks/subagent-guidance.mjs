@@ -20,8 +20,10 @@
 import { existsSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { readInput, detectFor, git, emit, resolveCodescoutBinary, hasBugsBox, isCodexHost, stateHome } from './lib.mjs';
 import { scratchOpenCount, scratchSubagentLine } from './scratch-pointer.mjs';
+import { isMinerAgent } from './core/lib-core.mjs';
 
 const input = readInput();
 if (!input) process.exit(0);
@@ -98,12 +100,42 @@ const pinned = inLinkedWorktree && !isolated;
 // every call it makes carries workspace=.
 const pin = root && pinned ? `, workspace="${root}"` : '';
 
+// The context miner keeps STEP 1 and STEP 2 (reduced to what a reader needs) and replaces the generic routing with
+// its guide and its lessons (miner-guidance.mjs, loaded here so a missing or broken file cannot stop the hook). It
+// fails open: a miner part that cannot be built leaves the generic payload, whole. `<main>` is the first worktree of
+// `git worktree list`; in a linked worktree the miner box lives there.
+let minerPart = null;
+if (isMinerAgent(agentType)) {
+  try {
+    const { minerGuide, minerLessons } = await import('./miner-guidance.mjs');
+    const listed = (cwd && git(cwd, ['worktree', 'list', '--porcelain'])) || '';
+    const first = listed.split('\n').find((l) => l.startsWith('worktree '));
+    const mainPath = first ? first.slice('worktree '.length) : '';
+    const linked = inLinkedWorktree && mainPath !== '';
+    const templateDir = fileURLToPath(new URL('../box-templates/miner-box', import.meta.url));
+    const rules =
+      d.HAS_CS_SYSTEM_PROMPT === 'true'
+        ? `\n\nRules of this project: read_file(path=".codescout/system-prompt.md"${pin}).`
+        : '';
+    // The miner has no `doc` tool: without a bugs box the open bugs are read through run_command.
+    const minerBugLine = bugsBox
+      ? bugLine
+      : `run_command("codescout call doc '{\\"action\\":\\"find\\",\\"kind\\":\\"bug\\",\\"filter\\":{\\"status\\":{\\"in\\":[\\"open\\",\\"taken\\",\\"investigating\\",\\"zombie\\"]}}}'") — status="open" alone hides "taken" (a live session holds it), "investigating" (no live owner) and "zombie" (a recurrence check, not a task).`;
+    minerPart = `\n\nSTEP 3 — your job:\n${minerGuide(binary).trimEnd()}\n\nKnown bugs (cite under Known:): ${minerBugLine}${rules}\n\n${minerLessons(linked ? mainPath : root, binary, templateDir, linked)}`;
+  } catch {
+    minerPart = null;
+  }
+}
+const miner = minerPart !== null;
+
 let msg = `codescout is available in this project: an MCP server for code intelligence. Use it for source code and markdown instead of native Read, Grep, Glob or Bash. Native calls on source are blocked, and your profile may deny native Write, Edit and Bash as well.
 
 ${isCodexHost()
-  ? `STEP 1 — the tools. Use the mcp__codescout__* tools in your tool list: symbols, references, read_file, grep, search_by_description, run_command, memory, workspace, get_guide; edit_code, edit_file and create_file to write; run_command("codescout call doc '<json>'") for bugs, specs and trackers. If none is in your list, the server is not connected: say so in your report and do not fall back to native calls.`
+  ? `STEP 1 — the tools. Use the mcp__codescout__* tools in your tool list: symbols, references, read_file, grep, search_by_description, run_command, memory, workspace, get_guide${miner ? '.' : `; edit_code, edit_file and create_file to write; run_command("codescout call doc '<json>'") for bugs, specs and trackers.`} If none is in your list, the server is not connected: say so in your report and do not fall back to native calls.`
   : `STEP 1 — load the tools. If no mcp__codescout__* tool is in your tool list, they are deferred. Load them with ONE ToolSearch call: select:mcp__codescout__symbols,mcp__codescout__references,mcp__codescout__read_file,mcp__codescout__grep,mcp__codescout__search_by_description,mcp__codescout__run_command,mcp__codescout__memory,mcp__codescout__workspace,mcp__codescout__get_guide
-Add mcp__codescout__edit_code,mcp__codescout__edit_file,mcp__codescout__create_file if you must write. For bugs, specs and trackers, use run_command("codescout call doc '<json>'"). Do this even when your brief names only Read and Write.`}
+${miner
+    ? 'Do this even when the prompt you were sent names only Read and Write.'
+    : `Add mcp__codescout__edit_code,mcp__codescout__edit_file,mcp__codescout__create_file if you must write. For bugs, specs and trackers, use run_command("codescout call doc '<json>'"). Do this even when your brief names only Read and Write.`}`}
 
 STEP 2 — enter the project. `;
 
@@ -115,31 +147,34 @@ if (root && pinned) {
   msg += `PROJECT BOOTSTRAP: you are in a linked git worktree at ${root}. Do NOT call
 workspace(action="activate") — activation is shared by every session of the codescout
 server, so parallel subagents that each activate their own worktree overwrite one
-another. Instead pin EVERY codescout call with workspace="${root}" — reads and the
-write tools (edit_code, edit_file, create_file) alike. A pinned call needs no activation
+another. Instead pin EVERY codescout call with workspace="${root}"${miner ? '.' : ` — reads and the
+write tools (edit_code, edit_file, create_file) alike.`} A pinned call needs no activation
 and is not blocked by the worktree write guard. Pass paths relative to ${root}, and check
 that they exist in this worktree's commit: a path the parent saw in the main checkout may
-be absent here. Exception: if your task names a different project root, follow that
-directive instead and pin every call with workspace="<that root>".`;
+be absent here.${miner ? '' : ` Exception: if your task names a different project root, follow that
+directive instead and pin every call with workspace="<that root>".`}`;
 } else if (root && !isolated) {
   msg += `PROJECT BOOTSTRAP: workspace(action="activate", path="${root}") is your FIRST
 codescout call. It prewarms LSP and registers dependencies.
-Exception: if your task names a different project root,
+${miner ? '' : `Exception: if your task names a different project root,
 follow that directive instead and pin every call with workspace="<that root>".
-Unless the activate response says \`moved: this subagent\`, activate the original root again before you finish.`;
+`}Unless the activate response says \`moved: this subagent\`, activate the original root again before you finish.`;
 } else if (root) {
   const where = inLinkedWorktree ? `You are in a linked git worktree at ${root}. A path the parent saw in the main
 checkout may be absent here. ` : '';
   msg += `PROJECT BOOTSTRAP: workspace(action="activate", path="${root}") is your FIRST
 codescout call. It prewarms LSP and registers dependencies.
 It is safe: it moves only your own project, not your
-parent's. ${where}Exception: if your task names a different project root, follow that directive.
+parent's.${miner ? (where ? ` ${where.trimEnd()}` : '') : ` ${where}Exception: if your task names a different project root, follow that directive.`}
 Unless the activate response says \`moved: this subagent\`, activate the original root again before you finish.`;
 } else {
   msg += 'Call workspace(action="activate", path="<project root>") first.';
 }
 
-msg += `
+if (miner) {
+  msg += minerPart;
+} else {
+  msg += `
 
 STEP 3 — pick the tool by what you do:
 • Find or understand code: symbols(path=…) outline of a file; symbols(name=…, include_body=true) one body; search_by_description(query) by concept; grep(pattern) exact text; references(symbol, path) who calls X.
@@ -150,24 +185,26 @@ STEP 3 — pick the tool by what you do:
 
 STEP 4 — read what the project already wrote, on demand:`;
 
-if (d.HAS_CS_SYSTEM_PROMPT === 'true') {
-  msg += `
+  if (d.HAS_CS_SYSTEM_PROMPT === 'true') {
+    msg += `
 • Rules of this project: read_file(path=".codescout/system-prompt.md"${pin}).`;
-}
-msg += `
+  }
+  msg += `
 • Tracking work (bugs, decisions, notes): run \`codescout box\` for the boxes of this project and \`codescout box find "<words>"\` before you file.`;
+}
 
 // The parent's scratch box, only when it holds open entries: a subagent shares its parent's session id. The line
 // goes first (STEP 0): a subagent runs the numbered steps in order, and a line in STEP 4 was not read.
 // Spec: docs/superpowers/specs/2026-11-29-scratch-box-pointer-design.md
-const scratchLine = scratchSubagentLine(
-  scratchOpenCount({ root, binary, sessionId: input.session_id || '', codex: isCodexHost() }),
-);
+// The miner writes nothing, so its payload has no scratch line (and no call that reads the box).
+const scratchLine = miner
+  ? ''
+  : scratchSubagentLine(scratchOpenCount({ root, binary, sessionId: input.session_id || '', codex: isCodexHost() }));
 if (scratchLine) msg = `STEP 0 — ${scratchLine}
 
 ` + msg;
 
-msg += `
+if (!miner) msg += `
 
 Verify at the bytes: a finding needs lines you read, not a grep hit alone. For a claim about how a tool behaves, run the call once and read the real output. Cite file:line for every finding. For bug hunts, end your report with "Ledger checked: <bug ids seen | none>".`;
 
