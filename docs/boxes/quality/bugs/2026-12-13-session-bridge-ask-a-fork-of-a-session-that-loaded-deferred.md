@@ -1,12 +1,14 @@
 ---
 kind: entry
-status: landed
+status: fixed
 title: 'session-bridge ask: a fork of a session that loaded deferred tools rebuilds another tool list, so it misses the parent''s prompt cache (cache_read 0 of an 84k context)'
+closed: 2026-12-14
 created: 2026-12-13
 entry_kind: bug
 log:
 - '2026-12-13 open created codescout:2cf78296-eb3e-4fb3-bfcd-e2faa2606c01'
 - '2026-12-14 open -> landed codescout:4d967597-d8b8-4428-a36a-0f76d744d8d6'
+- '2026-12-14 landed -> fixed codescout:4d967597-d8b8-4428-a36a-0f76d744d8d6'
 severity: high
 status_since: 2026-12-14
 ---
@@ -70,3 +72,7 @@ The same fork argv re-run by hand without `--no-session-persistence` (so the for
 - **Acceptance, run in the real flow 2026-12-14:** `SESSION_BRIDGE_CLAUDE_BIN` set to the SDK's `claude`: verdict `go`, forks read 88,730 and 90,944 of a 88,732-token context (0.036 and 0.018 USD, against 0.70). With the fixed bridge and no override: verdict `go`, 78,556 and 80,759 of 78,558 (0.033 and 0.016 USD).
 - **Fix:** `fork_binary` in `session-bridge/mcp-server/src/ask.rs`: `SESSION_BRIDGE_CLAUDE_BIN` wins, else the program that the target session runs (`target_exe` in `endpoints.rs`: `/proc/<pid>/exe`, read only while the process still matches its registration), else `claude` on PATH as before. A program that is gone (` (deleted)`), a relative path and an interpreter (`node`, `bun`) fall back. Test: `a_fork_runs_the_binary_that_the_target_runs`.
 - **Open:** the installed `~/.cargo/bin/session-bridge` is still the old build until a release (`./scripts/release.sh session-bridge`). A target whose program an update removed falls back to PATH, so its fork may still miss. Upstream knows resume cache misses and has no cause or fix for them (anthropics/claude-code issues 42338, 67497, 63930, 88444).
+
+## Closed
+
+Fixed in cf3dd701 and released as session-bridge 0.8.7 (c7d089e3, local, not pushed): a Claude fork runs the program that its target session runs. Acceptance, run 2026-12-14 with the installed 0.8.7 and no override: oracle-measure verdict go, forks read 84,875 and 87,148 of a 84,877-token context (0.035 and 0.018 USD).
