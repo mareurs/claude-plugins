@@ -128,7 +128,7 @@ if (isMinerAgent(agentType)) {
 }
 const miner = minerPart !== null;
 
-let msg = `codescout is available in this project: an MCP server for code intelligence. Use it for source code and markdown instead of native Read, Grep, Glob or Bash. Native calls on source are blocked, and your profile may deny native Write, Edit and Bash as well.
+let msg = `codescout is available in this project: an MCP server for code intelligence. Use it for source code and markdown instead of native Read, Grep, Glob or Bash. Native calls on source may be blocked in this project, and your profile may deny native Write, Edit and Bash as well.
 
 ${isCodexHost()
   ? `STEP 1 — the tools. Use the mcp__codescout__* tools in your tool list: symbols, references, read_file, grep, search_by_description, run_command, memory, workspace, get_guide${miner ? '.' : `; edit_code, edit_file and create_file to write; run_command("codescout call doc '<json>'") for bugs, specs and trackers.`} If none is in your list, the server is not connected: say so in your report and do not fall back to native calls.`

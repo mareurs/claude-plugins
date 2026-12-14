@@ -20,7 +20,7 @@ const evalFacts = async (facts) => (typeof facts === 'function' ? facts() : fact
 const RECON_HINT =
   "First Agent dispatch this session. Reconnaissance recommended before subagent work — call Skill('codescout-companion:reconnaissance') for the full method unless this seam has already been scouted. " +
   'Brief rule: name codescout tools (symbols, read_file, grep, run_command, create_file, edit_file) in every brief. ' +
-  "A brief that allows only 'Read and Write' sends the subagent into blocked native calls, and native Write, Edit and Bash may be denied in your profile.";
+  "A brief that allows only 'Read and Write' sends the subagent into native calls that may be blocked in this project, and native Write, Edit and Bash may be denied in your profile.";
 
 /**
  * The reconnaissance pointer for the first dispatch this session (the marker is

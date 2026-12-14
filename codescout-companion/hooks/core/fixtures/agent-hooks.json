@@ -71,7 +71,7 @@
      "outputs": [
       {
        "hook": "pre-task-hint",
-       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"First Agent dispatch this session. Reconnaissance recommended before subagent work — call Skill('codescout-companion:reconnaissance') for the full method unless this seam has already been scouted. Brief rule: name codescout tools (symbols, read_file, grep, run_command, create_file, edit_file) in every brief. A brief that allows only 'Read and Write' sends the subagent into blocked native calls, and native Write, Edit and Bash may be denied in your profile.\"}}"
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"First Agent dispatch this session. Reconnaissance recommended before subagent work — call Skill('codescout-companion:reconnaissance') for the full method unless this seam has already been scouted. Brief rule: name codescout tools (symbols, read_file, grep, run_command, create_file, edit_file) in every brief. A brief that allows only 'Read and Write' sends the subagent into native calls that may be blocked in this project, and native Write, Edit and Bash may be denied in your profile.\"}}"
       },
       {
        "hook": "explore-inject",
@@ -129,7 +129,7 @@
      "outputs": [
       {
        "hook": "pre-task-hint",
-       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"First Agent dispatch this session. Reconnaissance recommended before subagent work — call Skill('codescout-companion:reconnaissance') for the full method unless this seam has already been scouted. Brief rule: name codescout tools (symbols, read_file, grep, run_command, create_file, edit_file) in every brief. A brief that allows only 'Read and Write' sends the subagent into blocked native calls, and native Write, Edit and Bash may be denied in your profile.\"}}"
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"First Agent dispatch this session. Reconnaissance recommended before subagent work — call Skill('codescout-companion:reconnaissance') for the full method unless this seam has already been scouted. Brief rule: name codescout tools (symbols, read_file, grep, run_command, create_file, edit_file) in every brief. A brief that allows only 'Read and Write' sends the subagent into native calls that may be blocked in this project, and native Write, Edit and Bash may be denied in your profile.\"}}"
       },
       {
        "hook": "explore-inject",
@@ -321,7 +321,7 @@
      "outputs": [
       {
        "hook": "pre-task-hint",
-       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"First Agent dispatch this session. Reconnaissance recommended before subagent work — call Skill('codescout-companion:reconnaissance') for the full method unless this seam has already been scouted. Brief rule: name codescout tools (symbols, read_file, grep, run_command, create_file, edit_file) in every brief. A brief that allows only 'Read and Write' sends the subagent into blocked native calls, and native Write, Edit and Bash may be denied in your profile.\"}}"
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"First Agent dispatch this session. Reconnaissance recommended before subagent work — call Skill('codescout-companion:reconnaissance') for the full method unless this seam has already been scouted. Brief rule: name codescout tools (symbols, read_file, grep, run_command, create_file, edit_file) in every brief. A brief that allows only 'Read and Write' sends the subagent into native calls that may be blocked in this project, and native Write, Edit and Bash may be denied in your profile.\"}}"
       },
       {
        "hook": "explore-inject",
@@ -745,7 +745,7 @@
      "outputs": [
       {
        "hook": "pre-task-hint",
-       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"First Agent dispatch this session. Reconnaissance recommended before subagent work — call Skill('codescout-companion:reconnaissance') for the full method unless this seam has already been scouted. Brief rule: name codescout tools (symbols, read_file, grep, run_command, create_file, edit_file) in every brief. A brief that allows only 'Read and Write' sends the subagent into blocked native calls, and native Write, Edit and Bash may be denied in your profile.\"}}"
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"First Agent dispatch this session. Reconnaissance recommended before subagent work — call Skill('codescout-companion:reconnaissance') for the full method unless this seam has already been scouted. Brief rule: name codescout tools (symbols, read_file, grep, run_command, create_file, edit_file) in every brief. A brief that allows only 'Read and Write' sends the subagent into native calls that may be blocked in this project, and native Write, Edit and Bash may be denied in your profile.\"}}"
       },
       {
        "hook": "explore-inject",
@@ -801,7 +801,7 @@
      "outputs": [
       {
        "hook": "pre-task-hint",
-       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"First Agent dispatch this session. Reconnaissance recommended before subagent work — call Skill('codescout-companion:reconnaissance') for the full method unless this seam has already been scouted. Brief rule: name codescout tools (symbols, read_file, grep, run_command, create_file, edit_file) in every brief. A brief that allows only 'Read and Write' sends the subagent into blocked native calls, and native Write, Edit and Bash may be denied in your profile.\"}}"
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"First Agent dispatch this session. Reconnaissance recommended before subagent work — call Skill('codescout-companion:reconnaissance') for the full method unless this seam has already been scouted. Brief rule: name codescout tools (symbols, read_file, grep, run_command, create_file, edit_file) in every brief. A brief that allows only 'Read and Write' sends the subagent into native calls that may be blocked in this project, and native Write, Edit and Bash may be denied in your profile.\"}}"
       },
       {
        "hook": "explore-inject",
@@ -1042,7 +1042,7 @@
      "outputs": [
       {
        "hook": "pre-task-hint",
-       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"First Agent dispatch this session. Reconnaissance recommended before subagent work — call Skill('codescout-companion:reconnaissance') for the full method unless this seam has already been scouted. Brief rule: name codescout tools (symbols, read_file, grep, run_command, create_file, edit_file) in every brief. A brief that allows only 'Read and Write' sends the subagent into blocked native calls, and native Write, Edit and Bash may be denied in your profile.\"}}"
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"First Agent dispatch this session. Reconnaissance recommended before subagent work — call Skill('codescout-companion:reconnaissance') for the full method unless this seam has already been scouted. Brief rule: name codescout tools (symbols, read_file, grep, run_command, create_file, edit_file) in every brief. A brief that allows only 'Read and Write' sends the subagent into native calls that may be blocked in this project, and native Write, Edit and Bash may be denied in your profile.\"}}"
       },
       {
        "hook": "explore-inject",
@@ -1193,7 +1193,7 @@
      "outputs": [
       {
        "hook": "pre-task-hint",
-       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"First Agent dispatch this session. Reconnaissance recommended before subagent work — call Skill('codescout-companion:reconnaissance') for the full method unless this seam has already been scouted. Brief rule: name codescout tools (symbols, read_file, grep, run_command, create_file, edit_file) in every brief. A brief that allows only 'Read and Write' sends the subagent into blocked native calls, and native Write, Edit and Bash may be denied in your profile.\"}}"
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"First Agent dispatch this session. Reconnaissance recommended before subagent work — call Skill('codescout-companion:reconnaissance') for the full method unless this seam has already been scouted. Brief rule: name codescout tools (symbols, read_file, grep, run_command, create_file, edit_file) in every brief. A brief that allows only 'Read and Write' sends the subagent into native calls that may be blocked in this project, and native Write, Edit and Bash may be denied in your profile.\"}}"
       }
      ],
      "files": {
@@ -1426,7 +1426,7 @@
      "outputs": [
       {
        "hook": "pre-task-hint",
-       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"First Agent dispatch this session. Reconnaissance recommended before subagent work — call Skill('codescout-companion:reconnaissance') for the full method unless this seam has already been scouted. Brief rule: name codescout tools (symbols, read_file, grep, run_command, create_file, edit_file) in every brief. A brief that allows only 'Read and Write' sends the subagent into blocked native calls, and native Write, Edit and Bash may be denied in your profile.\"}}"
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"First Agent dispatch this session. Reconnaissance recommended before subagent work — call Skill('codescout-companion:reconnaissance') for the full method unless this seam has already been scouted. Brief rule: name codescout tools (symbols, read_file, grep, run_command, create_file, edit_file) in every brief. A brief that allows only 'Read and Write' sends the subagent into native calls that may be blocked in this project, and native Write, Edit and Bash may be denied in your profile.\"}}"
       },
       {
        "hook": "explore-inject",
@@ -1530,7 +1530,7 @@
      "outputs": [
       {
        "hook": "pre-task-hint",
-       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"First Agent dispatch this session. Reconnaissance recommended before subagent work — call Skill('codescout-companion:reconnaissance') for the full method unless this seam has already been scouted. Brief rule: name codescout tools (symbols, read_file, grep, run_command, create_file, edit_file) in every brief. A brief that allows only 'Read and Write' sends the subagent into blocked native calls, and native Write, Edit and Bash may be denied in your profile.\"}}"
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"First Agent dispatch this session. Reconnaissance recommended before subagent work — call Skill('codescout-companion:reconnaissance') for the full method unless this seam has already been scouted. Brief rule: name codescout tools (symbols, read_file, grep, run_command, create_file, edit_file) in every brief. A brief that allows only 'Read and Write' sends the subagent into native calls that may be blocked in this project, and native Write, Edit and Bash may be denied in your profile.\"}}"
       },
       {
        "hook": "explore-inject",
@@ -1622,7 +1622,7 @@
      "outputs": [
       {
        "hook": "pre-task-hint",
-       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"First Agent dispatch this session. Reconnaissance recommended before subagent work — call Skill('codescout-companion:reconnaissance') for the full method unless this seam has already been scouted. Brief rule: name codescout tools (symbols, read_file, grep, run_command, create_file, edit_file) in every brief. A brief that allows only 'Read and Write' sends the subagent into blocked native calls, and native Write, Edit and Bash may be denied in your profile.\"}}"
+       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"First Agent dispatch this session. Reconnaissance recommended before subagent work — call Skill('codescout-companion:reconnaissance') for the full method unless this seam has already been scouted. Brief rule: name codescout tools (symbols, read_file, grep, run_command, create_file, edit_file) in every brief. A brief that allows only 'Read and Write' sends the subagent into native calls that may be blocked in this project, and native Write, Edit and Bash may be denied in your profile.\"}}"
       },
       {
        "hook": "explore-inject",
