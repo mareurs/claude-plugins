@@ -21,6 +21,8 @@ test('nativeToolsOnOf: only true or "true" in the deciding file turns native too
   assert.equal(nativeToolsOnOf('{"native_tools": true}'), true);
   assert.equal(nativeToolsOnOf('{"native_tools": "true"}'), true);
   assert.equal(nativeToolsOnOf('{"native_tools": false}'), false);
+  assert.equal(nativeToolsOnOf('{"native_tools": "false"}'), false);
+  assert.equal(nativeToolsOnOf('{"native_tools": null}'), false);
   assert.equal(nativeToolsOnOf('{"native_tools": 1}'), false);
   assert.equal(nativeToolsOnOf('{}'), false);
   assert.equal(nativeToolsOnOf('not json'), false);

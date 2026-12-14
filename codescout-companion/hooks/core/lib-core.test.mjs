@@ -245,6 +245,12 @@ test('detectFacts reads native_tools from the deciding config file', async () =>
     writeFileSync(join(off, '.claude', 'codescout-companion.json'), JSON.stringify({ native_tools: false }));
     assert.equal((await detectFacts(off, io)).NATIVE_TOOLS, 'false');
     assert.equal((await detectFacts(tmp(), io)).NATIVE_TOOLS, 'false');
+    // The first existing file decides: a companion file without the key beats a routing file that sets it.
+    const first = tmp();
+    mkdirSync(join(first, '.claude'));
+    writeFileSync(join(first, '.claude', 'codescout-companion.json'), JSON.stringify({}));
+    writeFileSync(join(first, '.claude', 'codescout-routing.json'), JSON.stringify({ native_tools: true }));
+    assert.equal((await detectFacts(first, io)).NATIVE_TOOLS, 'false');
     process.env.CS_COMPANION_IGNORE_PROJECT_CONFIG = '1';
     assert.equal((await detectFacts(on, io)).NATIVE_TOOLS, 'false');
   } finally {
