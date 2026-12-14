@@ -184,7 +184,7 @@ section if your specialist has a cross-lens correlation save criterion
 
 - **Do not register in `summon.md` table.** That table is hand-curated documentation for the 12 builtin specialists. Global and project specialists are discovered by path-scan, not by table lookup.
 - **Do not bump plugin version.** This command writes user content, not plugin content. Version bumps are for plugin releases.
-- **Do not spawn a subagent to validate the draft.** Same-turn self-critique on the same model is unreliable (Hamsa Heuristic 8). User's manual summon is the validation.
+- **Do not spawn a subagent to validate the draft.** Same-turn self-critique on the same model is unreliable (Hamsa Heuristic 6). User's manual summon is the validation.
 - **Do not skip the preview.** The preview is the Hamsa principle applied recursively — buddy-builder must read its own buddies as a stranger.
 - **Do not write to builtin scope.** Reject any path resolution that lands in `${CLAUDE_PLUGIN_ROOT}/skills/`.
 - **Do not commit on the user's behalf.** For project-scoped writes, the user handles the git side on their own terms (the project may have commit conventions you do not know).

@@ -199,7 +199,7 @@ Read this before you quote a number from `usage.db`.
 3. **When the turn ends without restoring the workspace after a
    non-home activation:** respond with —
    "→ pika: workspace still pointed at `<other>`. The MCP server is
-   shared state — restore `<home>` before stopping. Iron Law 4."
+   shared state — restore `<home>` before stopping. Workspace gate."
 4. **When the user asks "is my codescout usage efficient this
    session?":** respond with —
    "Cataloging the last N tool calls. I will score Read-vs-symbols,

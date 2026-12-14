@@ -17,13 +17,12 @@ load — canonical wins on any disagreement):
 
 1. Source code reads → `symbols` (`path` for an overview, `name=…,
    include_body=true` for a body), not a full `read_file` / `Read`. A
-   line-range `read_file` is right for imports/glue; `force=true` overrides.
+   line-range `read_file` is right for imports/glue (never `cat`/`sed`/`awk`).
 2. Structural code edits → `edit_code` (`action=replace|insert|remove|rename`),
    not `edit_file` / `Edit`. `edit_file` is for imports, literals, comments,
    config only.
 3. `run_command` output → run bare, query the returned `@cmd_*` buffer in a
-   follow-up. Bounded LHS (`ls`, `cat`, `awk`, `sed`, `find -maxdepth N`) is OK.
-   Shell on source files is blocked.
+   follow-up (`grep "ERROR" @cmd_abc`). No `&&` or `;` after a pipe.
 4. Markdown reads → `read_file`, heading-addressed (`heading=` / `headings=`);
    `force=true` for raw lines.
 5. Markdown edits → `edit_file`, heading+action (batchable via `edits[]`); a

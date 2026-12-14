@@ -152,7 +152,7 @@ def _check_forgot_restore(event: dict, session_log: list[dict], root_cwd: str = 
             return (
                 "You activated a foreign project without restoring home first. "
                 "Restore with `workspace(action=\"activate\", path=\".\")` "
-                "between projects — Iron Law 4."
+                "between projects (workspace gate)."
             )
 
     # No prior activation in this session — first foreign activation, silent.
