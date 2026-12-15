@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: done
 title: 'codescout-display: draw a message from another session or a hook as a transcript card'
+closed: 2026-12-15
 created: 2026-12-15
 entry_kind: residual
 log:
 - '2026-12-15 open created codescout:690163b3-c049-4969-a294-8cc2c2715fe2'
+- '2026-12-15 open -> done codescout:17152eae-fd58-4c36-a1f1-d571f74fe5bd'
 source: conversation with the operator, 2026-12-15; docs/superpowers/specs/2026-11-24-session-toast-design.md (Not decided here)
 status_since: 2026-12-15
 topics:
@@ -50,3 +52,7 @@ Probe files (not in the repository): `render-probe/` and `render-out/` in the se
 - The engine's own `Ran N stop hooks` block stays in the transcript. A mod cannot hide it (no component draws it).
 - Limits: the card lives in the band, not in the transcript, so it is gone after the next prompt and is not in a scroll-back; one card at a time.
 - Probe source: `render-probe/hooks/register.tsx` in the session scratchpad (about 50 lines).
+
+## Closed
+
+Commits 449af716 (the card in codescout-display: peer message in the transcript, bridge notice and Stop hook feedback in the band above the prompt) and 0ce4d9ad (session-toast retired). Both measured live in a TUI on Claude Code 2.1.347, profile kat; 195 plugin tests pass. The two unmeasured points are in the entry: ui.render runs for a user-tier mod in kat (Team status not known); a Stop hook feedback reaches no ui.render component, so it draws in the band through classic.Stop. What is left is filed in a new residual: release and profile cleanup.
