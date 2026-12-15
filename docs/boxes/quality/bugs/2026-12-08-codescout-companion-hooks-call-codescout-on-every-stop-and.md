@@ -44,8 +44,4 @@ A prefilter that skips `codescout doc find` when no file can carry the `goal` ta
 
 ## Now
 
-2026-12-15, measured: the cost of `codescout doc find` is not in the search. `GuideLedger::load` called `gc` on every load, and `gc` opened and parsed all 6672 files of `~/.local/state/codescout/guide_hints` (25 MB). `strace` counted 6309 of 7471 `openat` calls in that directory. Same command, 4 runs each: 115-117 ms with the real state directory, 71-75 ms with `XDG_STATE_HOME` empty, so the sweep cost about 43 ms of each call.
-
-Fixed in codescout: `gc` runs at most once a day, gated by the mtime of `.gc-stamp` (commit 7a1d1759e, merged as 87040ffe2 into `experiments`, not pushed; gate green). The 35-day retention is unchanged by decision of the operator. Not re-measured with the new binary. Left: about 72 ms per call remain, of which about 30 ms is process start and the rest includes the `is_current` check of the derived index.
-
-The 2026-12-14 decision (do not ship the prefilter) stands. The 731 and 910 calls per 3 days stay, each now cheaper by the sweep. The SessionStart box calls are untouched.
+Measured with the rebuilt binary (target/release/codescout, 2026-12-15 09:14, contains the .gc-stamp string; gc once a day, commit 87040ffe2). `codescout doc find x --limit 1` in claude-plugins, 6 runs: 65-82 ms (before the fix: 115-230 ms). `codescout --version` in the same shell: 45-67 ms (22-35 ms earlier in the day, so the machine was busier; the gap between the two is about 20 ms). The fix holds. The open part stays as before: the prefilter decision of 2026-12-14 not to ship it stands.
