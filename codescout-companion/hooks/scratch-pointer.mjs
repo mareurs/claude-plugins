@@ -66,7 +66,7 @@ $ codescout box scratch add --kind plan --title "${SCRATCH_SEED_TITLE}"
 ${key}
 $ codescout box scratch list
 ${row}
-When the task is done, run \`codescout box scratch close ${key} done\`; before your final answer, file each step you leave undone: \`codescout box scratch add --kind residual --title T\`, the next session reads it. Kinds: note|todo|question|ruling|plan|friction|residual. File a \`friction\` when a call cost you a turn. Entries expire 14 days after the session stops; open \`friction\` and \`residual\` entries are promoted by the next \`codescout box\` in the main checkout.`;
+Before your final answer, run \`codescout box scratch add --kind residual --title T\` once for each step you leave undone; the next session reads it. Then run \`codescout box scratch close ${key} done\`. Kinds: note|todo|question|ruling|plan|friction|residual. File a \`friction\` when a call cost you a turn. Entries expire 14 days after the session stops; open \`friction\` and \`residual\` entries are promoted by the next \`codescout box\` in the main checkout.`;
 }
 
 // The number of open entries that OTHER sessions left in their scratch boxes, or null when the call fails:

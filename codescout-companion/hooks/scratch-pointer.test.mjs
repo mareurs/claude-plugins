@@ -249,7 +249,8 @@ const tests = {
       '$ codescout box scratch list',
       `\n${row}\n`,
       'codescout box scratch close',
-      'before your final answer',
+      'Before your final answer, run `codescout box scratch add --kind residual --title T` once for each step you leave undone; the next session reads it.',
+      `Then run \`codescout box scratch close ${key} done\`.`,
       '--kind residual',
       'next session',
       '14 days',
@@ -258,6 +259,7 @@ const tests = {
     ]) {
       assert.ok(t.includes(part), part);
     }
+    assert.ok(t.indexOf('--kind residual --title T') < t.indexOf(`scratch close ${key} done`), 'the residual step comes before the close step');
     assert.ok(!t.includes('Files go in the scratchpad dir'));
     assert.ok(Buffer.byteLength(t) <= 770, `${Buffer.byteLength(t)} bytes`);
   },
