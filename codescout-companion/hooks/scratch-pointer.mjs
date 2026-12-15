@@ -10,7 +10,7 @@
 import { codescoutJson } from './lib.mjs';
 
 export const SCRATCH_SESSION_TEXT =
-  'Scratch box: a note this session needs later and git must not hold goes in `codescout box scratch add --kind note|todo|question|ruling|plan|friction|residual --title T`. File a `plan` when you plan, a `friction` when a call cost you a turn, a `residual` when you leave work undone. Entries expire 14 days after the session stops; `friction` and `residual` entries left open are promoted by the next `codescout box` in the main checkout, an hour after the last write; `codescout box scratch promote <entry> --to <box>/<collection>` moves one that lasts. The harness scratchpad dir is for files. When you have no work left, run `codescout box scratch list`: do, close or promote each open entry; when none is open, tell the operator the session can end and propose it.';
+  'Scratch box: a note this session needs later and git must not hold goes in `codescout box scratch add --kind note|todo|question|ruling|plan|friction|residual --title T`. File a `plan` when you plan, a `friction` when a call cost you a turn, a `residual` when you leave work undone. They expire 14 days after the session stops; `friction` and `residual` entries left open are promoted by the next `codescout box` in the main checkout, an hour after the last write, if a target exists; `codescout box scratch promote <entry> --to <box>/<collection>` moves what lasts. Files go in the scratchpad dir. When you have no work left, run `codescout box scratch list`: do, close or promote each open entry; when none is open, tell the operator the session can end and propose it.';
 
 const entries = (n) => `${n} open ${n === 1 ? 'entry' : 'entries'}`;
 

@@ -179,7 +179,7 @@ const tests = {
     assert.ok(t.includes('14 days after the session stops'));
     assert.ok(
       t.includes(
-        '`friction` and `residual` entries left open are promoted by the next `codescout box` in the main checkout, an hour after the last write;',
+        '`friction` and `residual` entries left open are promoted by the next `codescout box` in the main checkout, an hour after the last write, if a target exists;',
       ),
     );
     assert.ok(

@@ -34,8 +34,8 @@ OUT=$(echo "$INPUT" | run_hook)
 CTX=$(echo "$OUT" | jq -r '.hookSpecificOutput.additionalContext // empty')
 SIZE=${#CTX}
 
-# Test 1: total payload size budget. 2400 B, not 2048: the whole fixture payload measures 2395 B, of which
-# the scratch start text (seven kinds, the expiry, the end-of-work duty) is 766 B. The 2 KB preview guard is Test 2.
+# Test 1: total payload size budget. 2400 B, not 2048: the whole fixture payload measures 2399 B, of which
+# the scratch start text (seven kinds, the expiry, the end-of-work duty) is 770 B; 1 B of headroom. The 2 KB preview guard is Test 2.
 if [ "$SIZE" -le 2400 ]; then
   pass "payload size $SIZE B ≤ 2400"
 else
