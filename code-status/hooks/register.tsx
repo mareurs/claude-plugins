@@ -137,7 +137,10 @@ async function usageCache($: any, cfg: string): Promise<UsageCache | undefined> 
   }
 }
 
-async function gather($: any): Promise<Snap> {
+// A compaction in `compacted`: the engine reports no tokens for the new window until its next response
+// (and may still hold the old ones while the compaction installs), so the size the compaction recorded
+// stands in as an estimate, or ctx is left out when it recorded none.
+async function gather($: any, compacted?: { tokensAfter?: number }): Promise<Snap> {
   let cwd = ''
   let git: Pick<Snap, 'branch' | 'ahead' | 'behind' | 'dirty'> = { ahead: 0, behind: 0, dirty: 0 }
   try {
@@ -155,8 +158,9 @@ async function gather($: any): Promise<Snap> {
     const { context, rateLimits, cost, startedAt } = await $.session.usage()
     // The engine reports the model's window (1M); compaction counts against the auto-compact window.
     snap.window = effectiveWindow(await compactSetting($, cwd, cfg), context.window)
-    snap.tokens = context.tokens
-    snap.ctx = context.tokens !== undefined && snap.window ? (context.tokens / snap.window) * 100 : context.percent
+    snap.tokens = compacted ? compacted.tokensAfter : context.tokens
+    snap.ctx = snap.tokens !== undefined && snap.window ? (snap.tokens / snap.window) * 100 : compacted ? undefined : context.percent
+    snap.ctxEstimate = compacted !== undefined && snap.tokens !== undefined
     snap.startedAt = startedAt
     snap.limits = rateLimits.map((w: any): Limit => ({ kind: w.kind, pct: w.percentUsed, resetsAt: w.resetsAt }))
     // The engine reports no windows in some profiles: the shell status line's cache has them.
@@ -170,8 +174,8 @@ async function gather($: any): Promise<Snap> {
   return snap
 }
 
-async function refresh($: any): Promise<void> {
-  const snap = await gather($)
+async function refresh($: any, compacted?: { tokensAfter?: number }): Promise<void> {
+  const snap = await gather($, compacted)
   await update($, snapAtom, () => snap)
   $.ui.status(undefined) // clears the plain line an earlier version pinned
 }
@@ -228,7 +232,7 @@ function segments(s: Snap, now: number): Seg[] {
   const out: Seg[] = []
   if (s.model) out.push({ key: 'model', text: `${BADGE} ${s.model}${s.effort ? ` (${s.effort})` : ''} ${RESET}` })
   if (s.ctx !== undefined) {
-    const used = s.tokens !== undefined && s.window ? `${fmtTokens(s.tokens)}/${fmtTokens(s.window)}` : ''
+    const used = s.tokens !== undefined && s.window ? `${s.ctxEstimate ? '~' : ''}${fmtTokens(s.tokens)}/${fmtTokens(s.window)}` : ''
     out.push(gauge('ctx', 'ctx', s.ctx, used))
   }
   for (const w of s.limits) {
@@ -308,6 +312,18 @@ export const register: Register = on => {
       const level = effortInReply(result.text)
       if (level !== undefined) await rememberEffort($, await $.session.model(), level)
     } catch {}
+    return result
+  }).catch(($, e, next) => next(e))
+
+  // /compact runs no turn, so no turn.complete follows it; the line is redrawn here. The ahead-of-time
+  // `precompute` installs nothing, a subagent's compaction is not the main window, and a skip changed nothing.
+  on('session.compact', async ($, e, next) => {
+    const result = await next(e)
+    if (e.agentId === undefined && e.trigger !== 'precompute' && result.skip === undefined) {
+      try {
+        await refresh($, { tokensAfter: result.tokensAfter })
+      } catch {}
+    }
     return result
   }).catch(($, e, next) => next(e))
 
