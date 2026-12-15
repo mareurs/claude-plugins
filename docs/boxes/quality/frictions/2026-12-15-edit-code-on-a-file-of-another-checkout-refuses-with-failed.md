@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: inbox
+status: duplicate
 title: edit_code on a file of another checkout refuses with 'Failed to read file for didOpen' and does not name the workspace parameter
+closed: 2026-12-15
 created: 2026-12-15
 entry_kind: friction
 log:
 - '2026-12-15 inbox created codescout:02d13af3-f848-4eb0-b0c8-f880594cbccf'
+- '2026-12-15 inbox -> duplicate codescout:02d13af3-f848-4eb0-b0c8-f880594cbccf'
 status_since: 2026-12-15
 ---
 
@@ -16,3 +18,7 @@ status_since: 2026-12-15
 **Fix:** when the file is missing under the active root, say so and name `workspace=<absolute root>` as the way to address another checkout.
 
 **Severity:** low.
+
+## Closed
+
+Fixed on branch fix/edit-code-missing-file (codescout, commit 68c379bb0, not yet merged): a path missing under the root answers "file not found" and names workspace=. Its test covers remove, replace, insert and rename.

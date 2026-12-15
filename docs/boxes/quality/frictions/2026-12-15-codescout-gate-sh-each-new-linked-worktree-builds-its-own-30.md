@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: inbox
+status: duplicate
 title: 'codescout gate.sh: each new linked worktree builds its own 30 GB target slot, so two small fixes put /home at 91%'
+closed: 2026-12-15
 created: 2026-12-15
 entry_kind: friction
 log:
 - '2026-12-15 inbox created codescout:02d13af3-f848-4eb0-b0c8-f880594cbccf'
+- '2026-12-15 inbox -> duplicate codescout:02d13af3-f848-4eb0-b0c8-f880594cbccf'
 status_since: 2026-12-15
 ---
 
@@ -18,3 +20,7 @@ status_since: 2026-12-15
 **Fix:** have `gate.sh` name how a slot is freed when a worktree is removed (or free it on `git worktree remove`), and print the pool growth of the run in one line. Not checked: whether a slot is reused by a later worktree.
 
 **Severity:** low.
+
+## Closed
+
+Fixed on branch fix/gate-disk-slot-size (codescout, commit 039f95870, not yet merged): a disk slot is built with the RAM-tier size settings and the disk pool keeps free space.
