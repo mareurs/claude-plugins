@@ -6,7 +6,7 @@ pub enum BridgeError {
     ClaudeCliMissing,
     #[error("subprocess timed out after {0}s")]
     Timeout(u64),
-    #[error("daily ask bound reached: {spent:.2} USD spent today, bound {bound:.2} USD")]
+    #[error("daily ask bound reached: {spent:.2} USD spent today, bound {bound:.2} USD; a retry fails until the next UTC day. The user raises the bound with the profile file `session-bridge-ask-bound-usd` (a number of USD, or `off`)")]
     BudgetExceeded { spent: f64, bound: f64 },
     #[error("claude binary {0:?} is not an absolute path; resolve it first (SESSION_BRIDGE_CLAUDE_BIN must be absolute)")]
     RelativeBinary(String),

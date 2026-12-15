@@ -874,3 +874,22 @@ fn a_fork_runs_the_binary_that_the_target_runs() {
         );
     }
 }
+
+#[test]
+fn the_daily_bound_refusal_names_the_file_that_changes_it_and_says_a_retry_fails() {
+    let text = BridgeError::BudgetExceeded {
+        spent: 2.5,
+        bound: 2.0,
+    }
+    .to_string();
+    assert!(
+        text.contains("2.50 USD spent today, bound 2.00 USD"),
+        "{text}"
+    );
+    assert!(text.contains("session-bridge-ask-bound-usd"), "{text}");
+    assert!(text.contains("`off`"), "{text}");
+    assert!(
+        text.contains("retry fails until the next UTC day"),
+        "{text}"
+    );
+}
