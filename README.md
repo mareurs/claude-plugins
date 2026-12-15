@@ -25,7 +25,7 @@ codex mcp add codescout -- codescout start
 
 Codex never runs a plugin hook before you approve it, and installing the plugin does not approve it. The interactive `codex` asks at its next start ("Hooks need review"): choose "Review hooks" and press `t` to trust all, or choose "Trust all and continue". The same screen opens later with `/hooks` (Codex documents it; not tried here). Non-interactive runs (`codex exec`, an app-server client) show no prompt and run no unapproved hook. The advisories go to the model, not to your screen. The approval holds until the plugin's own files change, so a new version of the plugin asks for it again.
 
-The [Codex catalog](./.agents/plugins/marketplace.json) lists `buddy`, `codescout-companion`, `legible`, `sdd`, and `session-bridge`. Codex loads the `legible:explain` skill, while the `Explanatory STE` output style uses Claude Code's `/output-style`. `code-status`, `codescout-display`, `hint-echo`, `session-toast`, and `statusline` are listed in the [Claude Code catalog](./.claude-plugin/marketplace.json).
+The [Codex catalog](./.agents/plugins/marketplace.json) lists `buddy`, `codescout-companion`, `legible`, `sdd`, and `session-bridge`. Codex loads the `legible:explain` skill, while the `Explanatory STE` output style uses Claude Code's `/output-style`. `code-status`, `codescout-display`, `hint-echo`, and `statusline` are listed in the [Claude Code catalog](./.claude-plugin/marketplace.json).
 
 If you installed the retired `cs-hint-codex` plugin, enable and approve Buddy's `PostToolUse` hook in `/hooks`, then run `codex plugin remove cs-hint-codex@sdd-misc-plugins` and restart Codex.
 
@@ -80,7 +80,6 @@ Or open `/plugin`, choose **Marketplaces**, select `sdd-misc-plugins` and turn a
 | **[hint-echo](./hint-echo/)** | 0.2.1 | Mod that shows you the `additionalContext` tool hooks hand to the model (such as `[cs-hint]`) as a dim transcript row. Read-only: the model gets the same context. |
 | **[box-viewer](./box-viewer/)** | 0.1.1 | Mod: `/boxes` opens a pane that browses the codescout boxes and `docs/` and reads their Markdown files. Read-only. |
 | **[codescout-display](./codescout-display/)** | 0.1.9 | Claude Code mod: draws each codescout tool call as one compact card in verbose mode, with a colored diff for edits and a fold for long results. Screen only: the model reads the same result. Design: `docs/superpowers/specs/2026-11-24-codescout-display-mod-design.md`. |
-| **[session-toast](./session-toast/)** | 0.2.0 | Claude Code mod: shows a toast for each message from another Claude session, a native peer message or a session-bridge notice. Screen only: the model reads the same text. Design: `docs/superpowers/specs/2026-11-24-session-toast-design.md`. |
 | **[code-status](./code-status/)** | 0.2.1 | Claude Code mod: the status line of code mode. Buddy's pet, mood, specialists and skills, with git, context, rate-limit and cost gauges on its first row. Needs `buddy` in the same profile. |
 
 ## Retired plugins
