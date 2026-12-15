@@ -27,3 +27,8 @@ Two separate things may be in it:
 2. A test that waits forever has no deadline, so a stuck run holds a release for as long as the machine lets it.
 
 Resume: run `cargo test --test store` in a loop while a CPU hog runs (for example `stress-ng --cpu 64`, or the codescout gate), with `CARGO_TARGET_DIR=$HOME/.cache/session-bridge/target`. Then find the `File exists` writer in `update` (the temp-file or lock name it creates). A test with a timeout around the racing threads would turn a hang into a failure. Write the failing test first.
+
+## Now
+
+2026-12-15, reproduction attempt: 40 `yes` processes as load (load average 21.6 at the start, against 54 at the failure), then the `store` test binary 30 times with `timeout 90` each: 0 failures, 0 hangs. Not reproduced at that load.
+Read of the code, not a finding: `state::update` takes an exclusive flock on `<path>.lock`, then writes `<path>.tmp` with `File::create` and renames it over the state file. None of these calls returns `EEXIST` by itself (`File::create` truncates, `rename` replaces a file). So the `File exists (os error 17)` of the failing run comes from somewhere else: `create_dir_all`, a rename onto a directory, or a different `update` than the one in `state.rs`. Next: grep every `create`, `create_new`, `rename` and `hard_link` call that the post path reaches (`server.rs` near line 170, `store.rs`), and look for one that can meet an existing name. Do not spend more time on load: the failure may need the 54-load machine or a specific interleaving.
