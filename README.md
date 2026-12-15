@@ -79,7 +79,7 @@ Or open `/plugin`, choose **Marketplaces**, select `sdd-misc-plugins` and turn a
 | **[legible](./legible/)** | 0.2.2 | Output style `legible:Explanatory STE`: the Explanatory style (★ Insight blocks) plus about 80% of the ASD-STE100 writing rules, so prose is easier to read and check. |
 | **[hint-echo](./hint-echo/)** | 0.2.1 | Mod that shows you the `additionalContext` tool hooks hand to the model (such as `[cs-hint]`) as a dim transcript row. Read-only: the model gets the same context. |
 | **[box-viewer](./box-viewer/)** | 0.1.1 | Mod: `/boxes` opens a pane that browses the codescout boxes and `docs/` and reads their Markdown files. Read-only. |
-| **[codescout-display](./codescout-display/)** | 0.1.9 | Claude Code mod: draws each codescout and session-bridge tool call as one compact card in verbose mode, with a colored diff for edits and a fold for long results, and draws a message from another session or a hook as a card. Screen only: the model reads the same result. Design: `docs/superpowers/specs/2026-11-24-codescout-display-mod-design.md`. |
+| **[codescout-display](./codescout-display/)** | 0.2.0 | Claude Code mod: draws each codescout and session-bridge tool call as one compact card in verbose mode, with a colored diff for edits and a fold for long results, and draws a message from another session or a hook as a card. Screen only: the model reads the same result. Design: `docs/superpowers/specs/2026-11-24-codescout-display-mod-design.md`. |
 | **[code-status](./code-status/)** | 0.2.1 | Claude Code mod: the status line of code mode. Buddy's pet, mood, specialists and skills, with git, context, rate-limit and cost gauges on its first row. Needs `buddy` in the same profile. |
 
 ## Retired plugins
