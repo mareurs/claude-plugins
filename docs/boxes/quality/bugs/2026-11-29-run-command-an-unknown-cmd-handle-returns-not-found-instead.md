@@ -23,3 +23,7 @@ Guard: apply the auto-resolve to read-only consumers (`grep`, `sed`, `read_file`
 **Reproduction:** run a command that returns a `@cmd_*` ref, then `grep x @cmd_<same id with the last digit changed>` through `run_command`; the reply is `buffer reference not found`.
 
 **Not this bug:** the liveness matcher ignores VS Code tool names `codescout-run_command` and `codescout/run_command`, so the redirect breaker never clears; file it separately in this box.
+
+## Now
+
+2026-12-15: step 3 of Expected is built, not merged. The refusal names the closest live handle (at most 2 hex digits off, one candidate) and never auto-resolves. Codescout branch fix/doc-create-key-suffix-and-handle-hint, commit 45df53faa, gate green. Auto-resolve for read-only consumers is not built: resolve_refs does not know the command.
