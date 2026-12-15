@@ -23,4 +23,4 @@ status_since: 2026-12-15
 
 ## Closed
 
-Fixed on branch fix/gate-disk-slot-size (codescout, commit 039f95870, not yet merged): a disk slot is built with the RAM-tier size settings and the disk pool keeps free space.
+Fixed in codescout, merged into experiments as 86c8f5aee (branch fix/gate-disk-slot-size, commit 039f95870, deleted): a disk slot is built with the RAM-tier size settings and the disk pool keeps free space.

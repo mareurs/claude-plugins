@@ -21,4 +21,4 @@ status_since: 2026-12-15
 
 ## Closed
 
-Fixed on branch fix/edit-code-missing-file (codescout, commit 68c379bb0, not yet merged): a path missing under the root answers "file not found" and names workspace=. Its test covers remove, replace, insert and rename.
+Fixed in codescout, merged into experiments as 232001a07 (branch fix/edit-code-missing-file, commit 68c379bb0, deleted): a path missing under the root answers "file not found" and names workspace=. Its test covers remove, replace, insert and rename.
