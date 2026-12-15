@@ -16,3 +16,7 @@ status_since: 2026-11-30
 **Seen with:** run_command, command with a `cd` into a repository other than the session's project root, output with relative paths.
 
 **Worth keeping:** a command that moves to another repository should print absolute paths, or the output should say its working directory. Until then, use absolute paths in commands that run in another repository.
+
+## Now
+
+2026-12-15, checked from the agent side: `cd <other repo> && ls docs/boxes/quality/frictions/readme.md && wc -c ...` returned the relative path and a correct count, and the answer carried no line naming its working directory (the `[codescout] paths are relative to <root>` line appeared on some calls and not on this one). The link rendering of the terminal is not visible to the agent, so the wrong `file:///` link is not reproduced here. Open until someone sees it in the terminal again. A fix on the codescout side would be to print the working directory when `cd` moved it.
