@@ -31,3 +31,14 @@ topics:
 **Open question:** what happens to `session-toast` once the card exists: keep both, or retire it. The operator said "scoatem toast-ul" and did not say which toast. Ask before you delete anything.
 
 **Done when:** in a session started with `claude --plugin-dir codescout-display`, a native peer message, a session-bridge notice and a Stop hook feedback text each show as a card with a sender header, and the two unmeasured points above are written in this entry with the Claude Code build. Tests: pure card tests for the new view, and mounted tests that show the model-visible text unchanged and a throwing handler falling through.
+
+**Decision (operator, 2026-12-15, later):** `session-toast` is retired once the card exists. Nothing is deleted before the card draws the three kinds.
+
+**Measured 2026-12-15, Claude Code 2.1.347, profile kat, interactive TUI in tmux (probe: a mod with a `ui.render` logger on 13 components, a Stop hook that exits 2 once with text on stderr):**
+- Point 2: `ui.render` runs for a user-tier mod loaded with `--plugin-dir` in this profile (`UserMessage`, `AssistantMessage`, `TurnDuration`, `PromptHint`, `AbovePrompt`, `SessionMode` were logged). Whether the profile is a Team one is not known; the bug entry for Team profiles stays open.
+- Point 1: the Stop hook feedback is drawn by none of `UserMessage`, `InfoNotice`, `CommandOutput`, `AssistantMessage`, `ToolGroup`, `ToolProgress`, `ToolResult`, `TurnDuration`, `SessionMode`, `PromptHint`, `AbovePrompt`, `AgentRow`. Two runs, same result. The TUI printed it as the engine's own block (`Ran N stop hooks`, then `Stop hook reported a problem` and the text), and the model read it as hook feedback. So `ui.render` has no hook to draw it, and the plan "handler on `UserMessage` with `origin.kind` not `composer`" does not reach a Stop hook feedback.
+- Not measured: a native peer message and a session-bridge notice (do they reach `UserMessage` with `from` set?).
+
+**Consequence:** the card for a Stop hook feedback needs another route. Candidates, none tested: the `Stop` hook output (`classic.Stop`) calling `$.ui.toast`, `$.ui.notice` or `$.ui.log`; or a pane or `AbovePrompt` fed by that event. The operator chooses, because "a card, not a toast" excludes `$.ui.toast`.
+
+Probe files (not in the repository): `render-probe/` and `render-out/` in the session scratchpad.
