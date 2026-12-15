@@ -5,12 +5,17 @@
 // The gate is one call, `codescout box --project <root> scratch list --json`, with the session id in
 // the child's environment. Not `--session <id>`: that addresses another session's box, and a missing
 // box of another session is refused, so a fresh session (no box yet) would never be taught. Without
-// it, a missing own box answers `{"shown":true,"entries":[]}`. Every text holds only the count, never
-// an entry's title or key: the payload must not grow with what a user wrote.
-import { codescoutJson } from './lib.mjs';
+// it, a missing own box answers `{"shown":true,"entries":[]}`. The texts hold only counts, except the demo: its key
+// and row are those of the plan the hook itself filed, so the payload does not grow with what a user wrote.
+import { codescoutJson, codescoutText } from './lib.mjs';
 
+// The prose text: the seven kinds, the step before the final answer, the expiry. It is what a session
+// sees when the seed does not run (resume, compact, a non-empty box) or fails.
 export const SCRATCH_SESSION_TEXT =
-  'Scratch box: a note this session needs later and git must not hold goes in `codescout box scratch add --kind note|todo|question|ruling|plan|friction|residual --title T`. File a `plan` when you plan, a `friction` when a call cost you a turn, a `residual` when you leave work undone. They expire 14 days after the session stops; `friction` and `residual` entries left open are promoted by the next `codescout box` in the main checkout, an hour after the last write, if a target exists; `codescout box scratch promote <entry> --to <box>/<collection>` moves what lasts. Files go in the scratchpad dir. When you have no work left, run `codescout box scratch list`: do, close or promote each open entry; when none is open, tell the operator the session can end and propose it.';
+  'Scratch box: a note this session needs later and git must not hold goes in `codescout box scratch add --kind note|todo|question|ruling|plan|friction|residual --title T`. File a `plan` when you plan, a `friction` when a call cost you a turn. File each step you leave undone as a `residual` before your final answer; the next session reads it. Entries expire 14 days after the session stops; `friction` and `residual` entries left open are promoted by the next `codescout box` in the main checkout, an hour after the last write, if a target exists; `codescout box scratch promote <entry> --to <box>/<collection>` moves what lasts.';
+
+// The title of the entry the start hook files. The binary's sweep ignores `plan` entries.
+export const SCRATCH_SEED_TITLE = 'Plan of this session';
 
 const entries = (n) => `${n} open ${n === 1 ? 'entry' : 'entries'}`;
 
@@ -25,11 +30,43 @@ export function scratchChildEnv(baseEnv, sessionId, codex) {
 
 // The number of open entries in the session's scratch box, or null when the gate is shut: no root,
 // binary or session id, a binary without the verb, a refusal, a timeout, or an answer of another shape.
+// Entries of kind `plan` are left out (the sweep of the binary ignores them too), so the plan the hook
+// seeds adds no line for a subagent and none after a resume; 0 means "no entry, or a plan only".
 export function scratchOpenCount({ root, binary, sessionId, codex, timeoutMs = 3000, env = process.env }) {
   if (!root || !binary || !sessionId) return null;
   const answer = codescoutJson(binary, ['box', '--project', root, 'scratch', 'list', '--json'], timeoutMs, scratchChildEnv(env, sessionId, codex));
   if (answer?.shown !== true || !Array.isArray(answer.entries)) return null;
-  return answer.entries.length;
+  return answer.entries.filter((e) => e?.kind !== 'plan').length;
+}
+
+// True when the start hook files the plan: a fresh session (`startup` or `clear`) whose own box holds no entry.
+// `count` is `scratchOpenCount`: null (gate shut) and above 0 are no.
+export function scratchSeedDue(count, source) {
+  return count === 0 && (source === 'startup' || source === 'clear');
+}
+
+// Files the plan and lists the box: `scratch add --kind plan --title <SCRATCH_SEED_TITLE>`, then `scratch list`, each with
+// the session id in the environment. `key` is the first line `add` prints, `row` the first line `list` prints
+// (the note about the new box and the footer are dropped). Null when either call fails or prints nothing: an old
+// binary refuses `--kind plan`, and the caller then shows the prose text and tries nothing else.
+export function scratchSeed({ root, binary, sessionId, codex, timeoutMs = 3000, env = process.env }) {
+  if (!root || !binary || !sessionId) return null;
+  const childEnv = scratchChildEnv(env, sessionId, codex);
+  const first = (text) => text?.split('\n').map((l) => l.trim()).find((l) => l) ?? null;
+  const key = first(codescoutText(binary, ['box', '--project', root, 'scratch', 'add', '--kind', 'plan', '--title', SCRATCH_SEED_TITLE], timeoutMs, childEnv));
+  if (!key) return null;
+  const row = first(codescoutText(binary, ['box', '--project', root, 'scratch', 'list'], timeoutMs, childEnv));
+  return row ? { key, row } : null;
+}
+
+// The demo: the commands the hook ran with their real output, then the rules. It replaces the prose text.
+export function scratchDemoText({ key, row }) {
+  return `Scratch box of this session, made by the start hook:
+$ codescout box scratch add --kind plan --title "${SCRATCH_SEED_TITLE}"
+${key}
+$ codescout box scratch list
+${row}
+When the task is done, run \`codescout box scratch close ${key} done\`; before your final answer, file each step you leave undone: \`codescout box scratch add --kind residual --title T\`, the next session reads it. Kinds: note|todo|question|ruling|plan|friction|residual. File a \`friction\` when a call cost you a turn. Entries expire 14 days after the session stops; open \`friction\` and \`residual\` entries are promoted by the next \`codescout box\` in the main checkout.`;
 }
 
 // The number of open entries that OTHER sessions left in their scratch boxes, or null when the call fails:

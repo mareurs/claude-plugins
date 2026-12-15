@@ -136,20 +136,31 @@ export function detectFor(cwd) {
   }
 }
 
+// Run a codescout command and return its stdout, or null on any failure: no binary, a timeout, a
+// non-zero exit or a spawn error. The call is the hook's own: codescout records the caller, so a
+// count of an agent's calls (root-first sessions) leaves it out.
+export function codescoutText(binary, args, timeoutMs = 3000, env = undefined) {
+  if (!binary) return null;
+  try {
+    const opts = { encoding: 'utf8', timeout: timeoutMs, stdio: ['ignore', 'pipe', 'ignore'] };
+    opts.env = { ...(env ?? process.env), CODESCOUT_CALLER: 'hook' };
+    const r = spawnSync(binary, args, opts);
+    if (r.status !== 0 || typeof r.stdout !== 'string') return null;
+    return r.stdout;
+  } catch {
+    return null;
+  }
+}
+
 // Run a codescout command that prints one JSON object. Returns the parsed object, or null on
 // any failure: no binary, a timeout, a non-zero exit, output that is not JSON. A caller that
 // needs the answer to decide something treats null as "not known" and falls back, because a
 // hook never fails the session.
 export function codescoutJson(binary, args, timeoutMs = 3000, env = undefined) {
-  if (!binary) return null;
+  const out = codescoutText(binary, args, timeoutMs, env);
+  if (out === null) return null;
   try {
-    const opts = { encoding: 'utf8', timeout: timeoutMs, stdio: ['ignore', 'pipe', 'ignore'] };
-    // The call is the hook's own: codescout records the caller, so a count of an agent's calls
-    // (root-first sessions) leaves it out.
-    opts.env = { ...(env ?? process.env), CODESCOUT_CALLER: 'hook' };
-    const r = spawnSync(binary, args, opts);
-    if (r.status !== 0 || typeof r.stdout !== 'string') return null;
-    return JSON.parse(r.stdout);
+    return JSON.parse(out);
   } catch {
     return null;
   }

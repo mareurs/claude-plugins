@@ -16,7 +16,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { readInput, detectFor, git, emit, isClaudeProcess, isCodexProcess, isCodexHost, skillToolAbsentFromArgv, stampSlotIfStale, isSlotOfAnotherCodexThread, resolveCodescoutBinary } from './lib.mjs';
 import { fileURLToPath } from 'node:url';
 import { fetchRootView, hotViewBlock } from './hot-view.mjs';
-import { scratchChildEnv, scratchEarlierCount, scratchEarlierLine, scratchOpenCount, scratchSessionText } from './scratch-pointer.mjs';
+import { scratchChildEnv, scratchDemoText, scratchEarlierCount, scratchEarlierLine, scratchOpenCount, scratchSeed, scratchSeedDue, scratchSessionText } from './scratch-pointer.mjs';
 import { ROUTING_FILES, blockReadsOffOf, sessionSelect } from './core/pin.mjs';
 
 const input = readInput();
@@ -494,7 +494,8 @@ if (inWorktree) {
 }
 
 // Scratch box pointer: the teaching text while the binary has `codescout box scratch`, and after a
-// resume or a compaction the count of this session's open entries. Before it, when earlier sessions left
+// resume or a compaction the count of this session's open entries. At startup and clear with an empty
+// own box the hook files a `plan` entry and shows the commands with their output instead. Before it, when earlier sessions left
 // open entries, an instruction to run `codescout box` (Result R: the fact alone moved 0 of 6 fresh sessions,
 // the instruction 6 of 6). A short block, so it goes before the rules and the hot view stays last.
 // Spec: docs/superpowers/specs/2026-11-29-scratch-box-pointer-design.md
@@ -508,10 +509,13 @@ if (sessionId) {
   if (earlierLine) msg += `${earlierLine}
 
 `;
-  const scratchText = scratchSessionText(
-    scratchOpenCount({ root: scratchRoot, binary: scratchBinary, sessionId, codex: scratchCodex }),
-    source,
-  );
+  const scratchCount = scratchOpenCount({ root: scratchRoot, binary: scratchBinary, sessionId, codex: scratchCodex });
+  // A fresh session with an empty own box gets the plan the hook files and the commands with their real output;
+  // a failed seed (an old binary refuses `--kind plan`, a timeout) gives the prose text. Nowhere else seeds.
+  const scratchSeeded = scratchSeedDue(scratchCount, source)
+    ? scratchSeed({ root: scratchRoot, binary: scratchBinary, sessionId, codex: scratchCodex })
+    : null;
+  const scratchText = scratchSeeded ? scratchDemoText(scratchSeeded) : scratchSessionText(scratchCount, source);
   if (scratchText) msg += `${scratchText}
 
 `;

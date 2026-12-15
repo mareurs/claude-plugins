@@ -34,8 +34,9 @@ OUT=$(echo "$INPUT" | run_hook)
 CTX=$(echo "$OUT" | jq -r '.hookSpecificOutput.additionalContext // empty')
 SIZE=${#CTX}
 
-# Test 1: total payload size budget. 2400 B, not 2048: the whole fixture payload measures 2399 B, of which
-# the scratch start text (seven kinds, the expiry, the end-of-work duty) is 770 B; 1 B of headroom. The 2 KB preview guard is Test 2.
+# Test 1: total payload size budget. 2400 B, not 2048: the fixture payload measured 2399 B with the former 770 B scratch
+# start text. The demo text (commands with their real output, then the rules) and the prose text each stay within
+# 770 B, so the pin holds; Tests 8 and 9 measure both with a fake binary. The 2 KB preview guard is Test 2.
 if [ "$SIZE" -le 2400 ]; then
   pass "payload size $SIZE B ≤ 2400"
 else
@@ -85,5 +86,46 @@ if [ -f "$T/proj/.buddy/size-sid/recon-loaded" ]; then
 else
   fail "recon-loaded marker written" "missing $T/proj/.buddy/size-sid/recon-loaded"
 fi
+
+# Tests 8 and 9: the scratch start text in both forms. A fake codescout first on PATH answers the gate, the seed's
+# `add` (31 B key; the long note about the new box is dropped by the hook) and `list` (62 B row), so the size does
+# not depend on the installed binary. `add` exit status 2 (an old binary) gives the prose text.
+mkdir -p "$T/fakebin"
+cat > "$T/fakebin/codescout" <<'FAKE'
+#!/bin/bash
+case "$*" in
+  *"scratch list --json") echo '{"shown":true,"key":"scratch","entries":[]}' ;;
+  *"scratch add --kind plan --title Plan of this session")
+    [ -f "$FAKE_ADD_EXIT" ] && { echo 'NOT DONE'; exit 2; }
+    echo 2026-12-15-plan-of-this-session
+    echo 'note: made the scratch box of session size-sid in /home/someone/.cache/codescout-resident/some-project/boxes/size-sid' ;;
+  *"scratch list") echo '2026-12-15-plan-of-this-session  open  Plan of this session #1'
+    echo '1 live of 1 entries; 0 terminal and 0 archived are not shown (--all)' ;;
+  *) exit 101 ;;
+esac
+FAKE
+chmod +x "$T/fakebin/codescout"
+run_fake_hook() {
+  echo "$INPUT" | env PATH="$T/fakebin:$PATH" FAKE_ADD_EXIT="$1" HOME="$FAKE_HOME" CLAUDE_CONFIG_DIR="" "$T/bin/claude" node "$HOOK" 2>/dev/null \
+    | jq -r '.hookSpecificOutput.additionalContext // empty'
+}
+check_scratch_payload() { # <label> <text the payload must hold> <context>
+  local size=${#3}
+  if [ "$size" -le 2400 ] && printf '%s' "$3" | grep -qF "$2" \
+     && printf '%s' "$3" | head -c 2048 | grep -q "codescout-companion:reconnaissance"; then
+    pass "$1: payload $size B <= 2400, recon pointer in first 2 KB"
+  else
+    fail "$1: payload $size B (budget 2400), text and recon pointer" "holds text: $(printf '%s' "$3" | grep -cF "$2")"
+  fi
+}
+
+# Test 8: the demo payload
+CTX_DEMO=$(run_fake_hook "")
+check_scratch_payload "scratch demo" 'Scratch box of this session, made by the start hook:' "$CTX_DEMO"
+
+# Test 9: the prose payload (the binary refuses the seed)
+touch "$T/add-exit"
+CTX_PROSE=$(run_fake_hook "$T/add-exit")
+check_scratch_payload "scratch prose" 'Scratch box: a note this session needs later' "$CTX_PROSE"
 
 print_summary "session-start payload"
