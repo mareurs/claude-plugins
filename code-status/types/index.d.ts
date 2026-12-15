@@ -1,4 +1,4 @@
-export type Limit = { kind: string; pct: number; resetsAt?: string }
+export type Limit = { kind: string; pct: number; resetsAt?: string; label?: string }
 
 // What the buddy plugin knows of the session; every part is absent when it has nothing.
 export type Buddy = { buddies?: string; cs?: string; skills?: string; recon?: string }

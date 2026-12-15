@@ -3,6 +3,7 @@ import type { Register } from 'claude-code'
 
 import type { Buddy, Limit, Snap } from '../types'
 import { effectiveWindow, fmtDuration, fmtTokens } from './format'
+import { limitsFromCache, type UsageCache } from './limits'
 import { effortInReply, prettyModel } from './model'
 
 const snapAtom = atom({ plugin: 'code-status', key: 'snap' } as const, null)
@@ -125,6 +126,17 @@ async function compactSetting($: any, cwd: string, cfg: string): Promise<string>
   }
 }
 
+// The rate-limit cache of the shell status line, in the profile's folder; nothing when it is absent or not JSON.
+async function usageCache($: any, cfg: string): Promise<UsageCache | undefined> {
+  if (!cfg) return undefined
+  try {
+    const r = await $.process.run(['cat', `${cfg}/statusline-usage-cache.json`], { timeoutMs: 2000 })
+    return r.exitCode === 0 ? (JSON.parse(String(r.stdout ?? '')) as UsageCache) : undefined
+  } catch {
+    return undefined
+  }
+}
+
 async function gather($: any): Promise<Snap> {
   let cwd = ''
   let git: Pick<Snap, 'branch' | 'ahead' | 'behind' | 'dirty'> = { ahead: 0, behind: 0, dirty: 0 }
@@ -147,6 +159,8 @@ async function gather($: any): Promise<Snap> {
     snap.ctx = context.tokens !== undefined && snap.window ? (context.tokens / snap.window) * 100 : context.percent
     snap.startedAt = startedAt
     snap.limits = rateLimits.map((w: any): Limit => ({ kind: w.kind, pct: w.percentUsed, resetsAt: w.resetsAt }))
+    // The engine reports no windows in some profiles: the shell status line's cache has them.
+    if (snap.limits.length === 0) snap.limits = limitsFromCache(await usageCache($, cfg), await $.clock.now())
     if (cost) {
       snap.usd = cost.usd
       snap.isEstimate = cost.hasUnknownPrice === true
@@ -219,7 +233,7 @@ function segments(s: Snap, now: number): Seg[] {
     out.push(gauge('ctx', 'ctx', s.ctx, used))
   }
   for (const w of s.limits) {
-    out.push(gauge(w.kind, LABEL[w.kind] ?? w.kind, w.pct, w.kind === 'five_hour' ? `↻${until(w.resetsAt, now)}` : ''))
+    out.push(gauge(w.kind, w.label ?? LABEL[w.kind] ?? w.kind, w.pct, w.kind === 'five_hour' ? `↻${until(w.resetsAt, now)}` : ''))
   }
   if (s.startedAt !== undefined) out.push({ key: 'time', text: `${DIM}⏱ ${fmtDuration(now - s.startedAt)}${RESET}` })
   if (s.profile) out.push({ key: 'profile', text: `${BADGE} ${s.profile} ${RESET}` })
@@ -255,7 +269,7 @@ function compose(s: Snap, now: number, cols: number, maxRows: number, isWorking 
   const width = () => segs.reduce((n, x) => n + visible(x.text), 0) + 3 * Math.max(0, segs.length - 1) + visible(lead)
   for (const key of DROP) {
     if (width() <= cols - 2) break
-    segs = segs.filter(x => x.key !== key)
+    segs = segs.filter(x => x.key !== key && !(key === 'seven_day' && x.key.startsWith('seven_day_')))
   }
   const rows = [` ${lead}${segs.map(x => x.text).join(SEP)}`]
   for (const row of buddyRows(s.buddy, branchLabel(s)).slice(0, Math.max(0, maxRows - 1))) rows.push(` ${row}`)

@@ -18,6 +18,9 @@ type DrawOptions = {
   window?: number
   tokens?: number
   setting?: string
+  // The engine reports no rate-limit windows; what the shell status line's cache file holds.
+  noLimits?: boolean
+  cache?: string
   maxRows?: number
   columns?: number
   status?: string
@@ -46,7 +49,7 @@ async function draw($: any, on: any, opts: DrawOptions = {}) {
     value: {
       startedAt: Date.now() - 8_040_000,
       context: { window: opts.window ?? 200000, tokens: opts.tokens ?? 68000, percent: 34 },
-      rateLimits: [{ kind: 'five_hour', percentUsed: 12, resetsAt: new Date(Date.now() + 7800000).toISOString() }],
+      rateLimits: opts.noLimits ? [] : [{ kind: 'five_hour', percentUsed: 12, resetsAt: new Date(Date.now() + 7800000).toISOString() }],
       cost: { usd: 0.42 },
     },
   }))
@@ -59,9 +62,11 @@ async function draw($: any, on: any, opts: DrawOptions = {}) {
         stdout:
           e.argv[0] === 'git'
             ? (opts.status ?? '## master...origin/master [ahead 1]\n M a.ts\n')
-            : e.argv[0] === 'python3'
-              ? (opts.setting ?? '')
-              : (opts.buddy ?? BUDDY),
+            : e.argv[0] === 'cat'
+              ? (opts.cache ?? '')
+              : e.argv[0] === 'python3'
+                ? (opts.setting ?? '')
+                : (opts.buddy ?? BUDDY),
       },
     } as any
   })
@@ -249,4 +254,50 @@ test('a model of 200k keeps its window under auto', async ($, on) => {
 
   expect(row).toContain('34%')
   expect(row).toContain('68k/200k')
+})
+
+// What the shell status line keeps in the profile's cache file, `age` seconds old.
+const usageCache = (age: number) =>
+  JSON.stringify({
+    fetched_at: Math.floor(Date.now() / 1000) - age,
+    limits: [
+      { kind: 'session', percent: 15, percent_precise: 14.1, resets_at: new Date(Date.now() + 7_200_000).toISOString() },
+      { kind: 'weekly_all', percent: 36, percent_precise: 35.6, resets_at: new Date(Date.now() + 86_400_000).toISOString() },
+      { kind: 'weekly_scoped', percent: 6, percent_precise: 5.2, resets_at: new Date(Date.now() + 86_400_000).toISOString(), scope: { model: { display_name: 'Fable' } }, scope_key: 'fable' },
+    ],
+  })
+
+test('with no windows from the engine the fresh cache of the shell status line gives 5h, 7d and 7dF', async ($, on) => {
+  const { seen, ran } = await draw($, on, { noLimits: true, cache: usageCache(60), columns: 250 })
+  const row = plain(seen.split('\n')[0] ?? '')
+
+  expect(row).toMatch(/5h ▰▱▱▱▱ 14% ↻\d/)
+  expect(row).toMatch(/7d ▰▰▱▱▱ 36%/)
+  expect(row).toMatch(/7dF ▱▱▱▱▱ 5%/)
+  expect(ran.some(a => a[0] === 'cat' && a[1]?.endsWith('/.claude-work/statusline-usage-cache.json'))).toBe(true)
+})
+
+test('a cache older than 15 minutes is not shown', async ($, on) => {
+  const row = plain((await draw($, on, { noLimits: true, cache: usageCache(1000), columns: 250 })).seen.split('\n')[0] ?? '')
+
+  expect(row).not.toMatch(/5h|7d/)
+})
+
+test('a missing cache file leaves the limits out and breaks nothing', async ($, on) => {
+  const row = plain((await draw($, on, { noLimits: true, cache: '', columns: 250 })).seen.split('\n')[0] ?? '')
+
+  expect(row).toContain('Sonnet 5.5')
+  expect(row).not.toMatch(/5h|7d/)
+})
+
+test('the cache is not read when the engine reports windows', async ($, on) => {
+  const { ran } = await draw($, on, { cache: usageCache(60), columns: 250 })
+
+  expect(ran.some(a => a[0] === 'cat')).toBe(false)
+})
+
+test('a narrow row drops 7d and the per-model weekly window together', async ($, on) => {
+  const row = plain((await draw($, on, { noLimits: true, cache: usageCache(60), columns: 110 })).seen.split('\n')[0] ?? '')
+
+  expect(row).not.toContain('7d')
 })
