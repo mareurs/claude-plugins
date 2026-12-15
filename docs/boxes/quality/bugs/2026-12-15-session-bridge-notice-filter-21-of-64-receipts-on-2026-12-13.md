@@ -1,11 +1,12 @@
 ---
 kind: entry
 status: open
-title: 'session-bridge notice filter: 21 of 64 receipts on 2026-12-13 and 2026-12-14 were unfiltered with ''filter failed'' in the main profile, cause not found'
+title: 'session-bridge notice filter: 21 notices of the main profile on 2026-12-13 and 2026-12-14 were unfiltered with ''filter failed''; cause not found'
 created: 2026-12-15
 entry_kind: bug
 log:
 - '2026-12-15 open created codescout:02d13af3-f848-4eb0-b0c8-f880594cbccf'
+- '2026-12-15 edited:title codescout:02d13af3-f848-4eb0-b0c8-f880594cbccf'
 severity: low
 status_since: 2026-12-15
 ---
