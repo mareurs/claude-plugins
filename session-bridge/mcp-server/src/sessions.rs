@@ -248,6 +248,18 @@ pub fn resolve_noted<'a>(
     })
 }
 
+/// The pid a target names without a profile: a bare number, or the messaging socket
+/// path (`uds:/run/user/<uid>/cc-socks/<pid>.sock`, as `list_sessions` prints it) whose file
+/// name is the pid.
+fn pid_named_by(target: &str) -> Option<u32> {
+    let path = target
+        .strip_prefix("uds:")
+        .or_else(|| target.strip_prefix("uds="))
+        .unwrap_or(target);
+    let stem = path.rsplit('/').next()?;
+    stem.strip_suffix(".sock").unwrap_or(stem).parse().ok()
+}
+
 /// The best-ranked sessions `target` names (empty when none matches).
 fn matching<'a>(sessions: &'a [Session], target: &str) -> Vec<&'a Session> {
     let legacy_prefix = target.split_once(':').filter(|(p, _)| {
@@ -255,6 +267,7 @@ fn matching<'a>(sessions: &'a [Session], target: &str) -> Vec<&'a Session> {
             .iter()
             .any(|s| matches!(s,Session::Claude(e) if profile_matches(&e.profile,p)))
     });
+    let bare_pid = pid_named_by(target);
     let mut found = Vec::new();
     for session in sessions {
         let rank = match session {
@@ -272,7 +285,9 @@ fn matching<'a>(sessions: &'a [Session], target: &str) -> Vec<&'a Session> {
                     || (legacy_prefix.is_some() && rest.parse::<u32>().ok() == Some(e.pid))
                 {
                     Some(0)
-                } else if rest.chars().count() >= 4 && e.session_id.starts_with(rest) {
+                } else if (rest.chars().count() >= 4 && e.session_id.starts_with(rest))
+                    || (legacy_prefix.is_none() && bare_pid == Some(e.pid))
+                {
                     Some(1)
                 } else {
                     None
@@ -299,10 +314,13 @@ pub fn resolve_session<'a>(
     let hits = matching(sessions, target);
     match hits.as_slice() {
         [] => Err(anyhow!(
-            "no live session matches {target:?}; live sessions: {}",
+            "no live session matches {target:?}; live sessions: {}. Address one by name, session id or <profile>:<pid>",
             sessions
                 .iter()
-                .map(Session::key)
+                .map(|s| match s.name() {
+                    Some(name) => format!("{}={name}", s.key()),
+                    None => s.key(),
+                })
                 .collect::<Vec<_>>()
                 .join("; ")
         )),

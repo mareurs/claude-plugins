@@ -32,6 +32,130 @@ fn cc(id: &str) -> Session {
         socket: None,
     })
 }
+
+fn cc_at(profile: &str, pid: u32, id: &str, name: Option<&str>) -> Session {
+    Session::Claude(Endpoint {
+        profile: profile.into(),
+        config_dir: format!("/home/{profile}").into(),
+        pid,
+        session_id: id.into(),
+        name: name.map(Into::into),
+        kind: None,
+        status: None,
+        launch_cwd: "/repo".into(),
+        repo: None,
+        socket: None,
+    })
+}
+#[test]
+fn a_bare_pid_names_the_one_live_claude_session_with_that_pid() {
+    let sessions = vec![
+        cc_at(
+            ".claude",
+            4101,
+            "aaaa1111-1111-7111-8111-111111111111",
+            Some("alpha"),
+        ),
+        cc_at(
+            ".claude-kat",
+            4202,
+            "bbbb2222-2222-7222-8222-222222222222",
+            Some("beta"),
+        ),
+        cx("/left/.codex", "cccc3333-3333-7333-8333-333333333333"),
+    ];
+    assert_eq!(
+        resolve_session(&sessions, "4202", None).unwrap().identity(),
+        sessions[1].identity()
+    );
+    // Codex rows carry a logical pid, never a real one: a bare number must not name them.
+    assert!(resolve_session(&sessions, "20", None).is_err());
+    // A number that no live session holds is still refused.
+    assert!(resolve_session(&sessions, "9999", None).is_err());
+}
+#[test]
+fn the_messaging_socket_path_names_its_session_by_the_pid_in_the_file_name() {
+    let sessions = vec![
+        cc_at(
+            ".claude",
+            4101,
+            "aaaa1111-1111-7111-8111-111111111111",
+            Some("alpha"),
+        ),
+        cc_at(
+            ".claude-kat",
+            4202,
+            "bbbb2222-2222-7222-8222-222222222222",
+            Some("beta"),
+        ),
+    ];
+    for target in [
+        "uds:/run/user/1000/cc-socks/4202.sock",
+        "uds=/run/user/1000/cc-socks/4202.sock",
+        "/run/user/1000/cc-socks/4202.sock",
+    ] {
+        assert_eq!(
+            resolve_session(&sessions, target, None).unwrap().identity(),
+            sessions[1].identity(),
+            "{target}"
+        );
+    }
+    assert!(resolve_session(&sessions, "uds:/run/user/1000/cc-socks/7777.sock", None).is_err());
+}
+#[test]
+fn a_bare_pid_held_by_two_profiles_is_refused_with_both_listed() {
+    let sessions = vec![
+        cc_at(
+            ".claude",
+            4101,
+            "aaaa1111-1111-7111-8111-111111111111",
+            Some("alpha"),
+        ),
+        cc_at(
+            ".claude-kat",
+            4101,
+            "bbbb2222-2222-7222-8222-222222222222",
+            Some("beta"),
+        ),
+    ];
+    let e = resolve_session(&sessions, "4101", None)
+        .unwrap_err()
+        .to_string();
+    assert!(e.contains("more than one session"), "{e}");
+    assert!(e.contains("main:4101") && e.contains("kat:4101"), "{e}");
+}
+#[test]
+fn a_refusal_for_an_unknown_target_lists_each_live_session_with_its_name_and_the_accepted_forms() {
+    let sessions = vec![
+        cc_at(
+            ".claude",
+            4101,
+            "aaaa1111-1111-7111-8111-111111111111",
+            Some("alpha"),
+        ),
+        cc_at(
+            ".claude-kat",
+            4202,
+            "bbbb2222-2222-7222-8222-222222222222",
+            None,
+        ),
+    ];
+    let e = resolve_session(&sessions, "ended-session", None)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        e.contains("no live session matches \"ended-session\""),
+        "{e}"
+    );
+    assert!(e.contains("main:4101=alpha"), "{e}");
+    assert!(e.contains("kat:4202"), "{e}");
+    assert!(
+        !e.contains("kat:4202="),
+        "a row with no name carries no '=': {e}"
+    );
+    assert!(e.contains("name, session id or <profile>:<pid>"), "{e}");
+}
+
 #[test]
 fn a_claude_row_carries_the_messaging_socket_as_uds_when_it_has_one() {
     let Session::Claude(mut e) = cc("id-1") else {
