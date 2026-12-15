@@ -1,13 +1,15 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: 'codescout-companion hooks call codescout on every Stop and session start whether or not there is anything to deliver: 0 active goal trackers, yet 731 and 910 goal finds in 3 days'
+closed: 2026-12-15
 created: 2026-12-08
 entry_kind: bug
 log:
 - '2026-12-08 open created codescout:97821387-518c-4fff-b9c7-a07bac4fa3ef'
+- '2026-12-15 open -> fixed codescout:f522a060-19ce-4dff-a28f-8b36c9246ed1'
 severity: medium
-status_since: 2026-12-08
+status_since: 2026-12-15
 ---
 
 **Summary:** Two companion hook paths call codescout on every event, whatever the state of the repository. Measured in the `usage.db` of codescout and MRV-poc, 2026-12-05 21:00 to 2026-12-08 21:00 UTC (rows `call:doc` and `call:box`).
@@ -45,3 +47,7 @@ A prefilter that skips `codescout doc find` when no file can carry the `goal` ta
 ## Now
 
 Measured with the rebuilt binary (target/release/codescout, 2026-12-15 09:14, contains the .gc-stamp string; gc once a day, commit 87040ffe2). `codescout doc find x --limit 1` in claude-plugins, 6 runs: 65-82 ms (before the fix: 115-230 ms). `codescout --version` in the same shell: 45-67 ms (22-35 ms earlier in the day, so the machine was busier; the gap between the two is about 20 ms). The fix holds. The open part stays as before: the prefilter decision of 2026-12-14 not to ship it stands.
+
+## Closed 2026-12-15
+
+Measured, 5 runs each, claude-plugins: `doc find --tag goal --status active` 71-75 ms (Stop); root view `box --project . --json` 226-334 ms and `scratch list --json` 24-63 ms (SessionStart, once per start, both shared or single). The SessionStart hook already shares one root view between the hot view and the earlier-sessions line. The one avoidable call is the root view on resume and compact (about 250 ms), asked only for the earlier-sessions line; the operator ruled not to skip it, so that line keeps reaching a compacted session. Closed as fixed.
