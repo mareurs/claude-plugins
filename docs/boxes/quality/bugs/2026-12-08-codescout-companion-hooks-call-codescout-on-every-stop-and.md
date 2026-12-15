@@ -41,3 +41,11 @@ A prefilter that skips `codescout doc find` when no file can carry the `goal` ta
 **Decision:** do not ship. About 30-40 ms per Stop in a clean repository does not justify 89 lines of frontmatter parsing in a hook (CLAUDE.md IRON LAW: simplicity, one method per job).
 
 **Resume:** the fix belongs on the codescout side: a cheaper `doc find`, or a negative answer for `--tag goal --status active` cached in the derived index. The SessionStart half of this bug (box calls) is untouched.
+
+## Now
+
+2026-12-15, measured: the cost of `codescout doc find` is not in the search. `GuideLedger::load` called `gc` on every load, and `gc` opened and parsed all 6672 files of `~/.local/state/codescout/guide_hints` (25 MB). `strace` counted 6309 of 7471 `openat` calls in that directory. Same command, 4 runs each: 115-117 ms with the real state directory, 71-75 ms with `XDG_STATE_HOME` empty, so the sweep cost about 43 ms of each call.
+
+Fixed in codescout: `gc` runs at most once a day, gated by the mtime of `.gc-stamp` (commit 7a1d1759e, merged as 87040ffe2 into `experiments`, not pushed; gate green). The 35-day retention is unchanged by decision of the operator. Not re-measured with the new binary. Left: about 72 ms per call remain, of which about 30 ms is process start and the rest includes the `is_current` check of the derived index.
+
+The 2026-12-14 decision (do not ship the prefilter) stands. The 731 and 910 calls per 3 days stay, each now cheaper by the sweep. The SessionStart box calls are untouched.
