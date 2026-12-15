@@ -14,6 +14,10 @@ const BUDDY = '{"buddies":"yeti","cs":"cs: reconnaissance","skills":"skills: plu
 // handed to the engine as the text of the line, and the commands it ran.
 type DrawOptions = {
   buddy?: string
+  // The window the engine reports, the tokens in use, and what the settings say of the auto-compact window.
+  window?: number
+  tokens?: number
+  setting?: string
   maxRows?: number
   columns?: number
   status?: string
@@ -41,7 +45,7 @@ async function draw($: any, on: any, opts: DrawOptions = {}) {
   on('session.usage', () => ({
     value: {
       startedAt: Date.now() - 8_040_000,
-      context: { window: 200000, tokens: 68000, percent: 34 },
+      context: { window: opts.window ?? 200000, tokens: opts.tokens ?? 68000, percent: 34 },
       rateLimits: [{ kind: 'five_hour', percentUsed: 12, resetsAt: new Date(Date.now() + 7800000).toISOString() }],
       cost: { usd: 0.42 },
     },
@@ -52,7 +56,12 @@ async function draw($: any, on: any, opts: DrawOptions = {}) {
       value: {
         exitCode: 0,
         stderr: '',
-        stdout: e.argv[0] === 'git' ? (opts.status ?? '## master...origin/master [ahead 1]\n M a.ts\n') : (opts.buddy ?? BUDDY),
+        stdout:
+          e.argv[0] === 'git'
+            ? (opts.status ?? '## master...origin/master [ahead 1]\n M a.ts\n')
+            : e.argv[0] === 'python3'
+              ? (opts.setting ?? '')
+              : (opts.buddy ?? BUDDY),
       },
     } as any
   })
@@ -159,8 +168,8 @@ test('row one: model, five-cell gauges, the profile, the cost last, no branch', 
   expect(row.indexOf('work')).toBeGreaterThan(row.indexOf('5h'))
   expect(row.trimEnd().endsWith('$0.42')).toBe(true)
   // the profile folder is read from <cfg>/projects/<project>/<session>.jsonl
-  expect(ran.map(a => a[0])).toEqual(['git', 'sh'])
-  expect(ran[1]?.at(-4)).toBe('/home/u/.claude-work')
+  expect(ran.map(a => a[0])).toEqual(['git', 'python3', 'sh'])
+  expect(ran[2]?.at(-4)).toBe('/home/u/.claude-work')
 })
 
 test('a /model between turns shows at the next draw, with no refresh', async ($, on) => {
@@ -219,4 +228,25 @@ test('a narrow row drops 7d, the time, the 5h reset and the profile first, never
   expect(row).not.toContain('work')
   expect(row).not.toContain('↻')
   expect(row).not.toContain('⏱')
+})
+
+test('on a 1M model the auto window is 400k: the percent and the window follow it', async ($, on) => {
+  const row = plain((await draw($, on, { window: 1_000_000, tokens: 148_542 })).seen.split('\n')[0] ?? '')
+
+  expect(row).toContain('37%')
+  expect(row).toContain('149k/400k')
+})
+
+test('autoCompactWindow set to 1M brings the whole window back', async ($, on) => {
+  const row = plain((await draw($, on, { window: 1_000_000, tokens: 148_542, setting: '1000000' })).seen.split('\n')[0] ?? '')
+
+  expect(row).toContain('15%')
+  expect(row).toContain('149k/1M')
+})
+
+test('a model of 200k keeps its window under auto', async ($, on) => {
+  const row = plain((await draw($, on)).seen.split('\n')[0] ?? '')
+
+  expect(row).toContain('34%')
+  expect(row).toContain('68k/200k')
 })

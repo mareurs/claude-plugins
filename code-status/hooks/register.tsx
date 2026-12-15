@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
 import type { Buddy, Limit, Snap } from '../types'
-import { fmtDuration, fmtTokens } from './format'
+import { effectiveWindow, fmtDuration, fmtTokens } from './format'
 import { effortInReply, prettyModel } from './model'
 
 const snapAtom = atom({ plugin: 'code-status', key: 'snap' } as const, null)
@@ -97,6 +97,34 @@ async function buddy($: any, cwd: string, cfg: string, sid: string): Promise<Bud
   }
 }
 
+// The auto-compact window as the user set it: the environment variable first, then `autoCompactWindow` of
+// the project's local settings, the project's settings, the profile's local settings, the profile's settings.
+// Empty when none is set. Managed settings are not read.
+const COMPACT_PY = `
+import os, sys, json
+cfg, cwd = sys.argv[1], sys.argv[2]
+v = os.environ.get("CLAUDE_CODE_AUTO_COMPACT_WINDOW")
+if not v:
+    for p in (cwd + "/.claude/settings.local.json", cwd + "/.claude/settings.json", cfg + "/settings.local.json", cfg + "/settings.json"):
+        try:
+            x = json.load(open(p)).get("autoCompactWindow")
+        except Exception:
+            continue
+        if x is not None:
+            v = str(x)
+            break
+print(v or "")
+`
+
+async function compactSetting($: any, cwd: string, cfg: string): Promise<string> {
+  try {
+    const r = await $.process.run(['python3', '-c', COMPACT_PY, cfg, cwd], { cwd, timeoutMs: 3000 })
+    return r.exitCode === 0 ? String(r.stdout ?? '').trim() : ''
+  } catch {
+    return ''
+  }
+}
+
 async function gather($: any): Promise<Snap> {
   let cwd = ''
   let git: Pick<Snap, 'branch' | 'ahead' | 'behind' | 'dirty'> = { ahead: 0, behind: 0, dirty: 0 }
@@ -113,9 +141,10 @@ async function gather($: any): Promise<Snap> {
   } catch {}
   try {
     const { context, rateLimits, cost, startedAt } = await $.session.usage()
-    snap.ctx = context.percent
+    // The engine reports the model's window (1M); compaction counts against the auto-compact window.
+    snap.window = effectiveWindow(await compactSetting($, cwd, cfg), context.window)
     snap.tokens = context.tokens
-    snap.window = context.window
+    snap.ctx = context.tokens !== undefined && snap.window ? (context.tokens / snap.window) * 100 : context.percent
     snap.startedAt = startedAt
     snap.limits = rateLimits.map((w: any): Limit => ({ kind: w.kind, pct: w.percentUsed, resetsAt: w.resetsAt }))
     if (cost) {

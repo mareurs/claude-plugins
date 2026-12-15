@@ -13,3 +13,17 @@ export function fmtDuration(ms: number): string {
   if (mins >= 60) return `${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, '0')}`
   return `${mins}m`
 }
+
+// The window that auto-compaction counts against. `setting` is the value of CLAUDE_CODE_AUTO_COMPACT_WINDOW
+// or of `autoCompactWindow` (`400000`, `400k`, `1M`, `auto`, or empty), `reported` the model's window that the
+// engine reports. `auto` is 400k on a 1M model and the model's window otherwise; a number is capped at
+// the model's window; a value that is not a token count of 100000 or more reads as `auto`.
+export function effectiveWindow(setting: string | undefined, reported: number | undefined): number | undefined {
+  if (!reported) return undefined
+  const auto = reported >= 1_000_000 ? 400_000 : reported
+  const m = /^(\d+(?:\.\d+)?)\s*([km])?$/i.exec((setting ?? '').trim())
+  if (!m) return auto
+  const unit = (m[2] ?? '').toLowerCase()
+  const n = Math.round(Number(m[1]) * (unit === 'm' ? 1_000_000 : unit === 'k' ? 1000 : 1))
+  return n >= 100_000 ? Math.min(n, reported) : auto
+}
