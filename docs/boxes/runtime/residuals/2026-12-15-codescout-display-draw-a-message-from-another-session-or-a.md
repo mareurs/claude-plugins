@@ -42,3 +42,11 @@ topics:
 **Consequence:** the card for a Stop hook feedback needs another route. Candidates, none tested: the `Stop` hook output (`classic.Stop`) calling `$.ui.toast`, `$.ui.notice` or `$.ui.log`; or a pane or `AbovePrompt` fed by that event. The operator chooses, because "a card, not a toast" excludes `$.ui.toast`.
 
 Probe files (not in the repository): `render-probe/` and `render-out/` in the session scratchpad.
+
+**Measured 2026-12-15, second probe (same build and profile): a Stop hook feedback as a card works through `classic.Stop` and `AbovePrompt`.**
+- `classic.Stop` reaches a user-tier mod. `next(e)` answers `{ block: string }` for an exit 2. The string is `[<command>]: <stderr>` plus `\n\nThis hook comes from the <plugin> plugin.` for a plugin hook; the engine's own format, so a mod must strip the prefix and the tail and must not fail when they are absent.
+- The mod stores `{ from, text }` in an `atom` (`update` in `classic.Stop`, `read` in the handler), and an `on('ui.render', { component: 'AbovePrompt' })` handler draws a `Box` with `borderStyle="round"`, a bold header line and up to six body lines. The band showed it under the last answer and above the prompt, with the engine's `[-]` collapse mark. A `prompt.submit` hook clears the atom.
+- The header comes from the text before the first colon (`overseer (probe-sender)`), with no sender name in this repository.
+- The engine's own `Ran N stop hooks` block stays in the transcript. A mod cannot hide it (no component draws it).
+- Limits: the card lives in the band, not in the transcript, so it is gone after the next prompt and is not in a scroll-back; one card at a time.
+- Probe source: `render-probe/hooks/register.tsx` in the session scratchpad (about 50 lines).
