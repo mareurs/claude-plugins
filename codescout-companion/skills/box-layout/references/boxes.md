@@ -49,7 +49,7 @@ An unplanned change is a collection made, moved or removed under `docs/boxes/` w
 python3 <skill dir>/layout_changes.py <repo> --json
 ```
 
-`<repo>` is the top level of the checkout; any other path exits 2 with the reason on stderr. It prints `{"mark": "<sha>" | null, "changes": [...]}`, oldest first. Each change has `sha`, `date`, `subject`, `source` and `target`. `target` is `mv:<box>/<collection>`, `new:<template> <box>/<collection>` (template `unknown` when the readme has no `template:` line) or `archive`. `source` is the old address; for a made collection, the address itself.
+`<repo>` is the top level of the checkout; any other path exits 2 with the reason on stderr. It prints `{"mark": "<sha>" | null, "changes": [...]}`, oldest first. Each change has `sha`, `date`, `subject`, `source` and `target`. `target` is `mv:<box>/<collection>`, `new:<template> <box>/<collection>` (template `unknown` when the readme has no `template:` line) or `archive`. `source` is the old address; for a made collection, the address itself. A collection may sit in group folders (`<box>/<group>/<collection>`); its address is the folders from the box to the collection, joined by `/`.
 
 The mark is the last commit of the newest plan entry or of `docs/boxes/codescout/layout/`, so a recorded run is never listed again. With no committed plan entry, `mark` is null and nothing is listed: the first run starts the record.
 

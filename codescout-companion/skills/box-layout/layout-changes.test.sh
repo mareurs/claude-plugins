@@ -96,7 +96,7 @@ git -C "$R" mv docs/boxes/a/b/readme.md docs/boxes/a/readme.md
 mkdir -p "$R/docs/boxes/c/d/x"; git -C "$R" mv docs/boxes/c/d/readme.md docs/boxes/c/d/x/readme.md
 commit "half renames"
 check "test_rename_with_one_collection_side" \
-  "[(c['source'], c['target']) for c in d['changes']] == [('a/b', 'archive'), ('c/d', 'archive')]"
+  "[(c['source'], c['target']) for c in d['changes']] == [('a/b', 'archive'), ('c/d', 'mv:c/d/x')]"
 # 8c. non-ASCII path
 new_repo ascii; put README.md; commit init
 put "$PLAN" "plan"; commit "plan"
@@ -147,3 +147,40 @@ python3 "$X" "$R" >/dev/null 2>&1; rc=$?
 
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]
+
+# 10. a collection may sit in a group folder: docs/boxes/<box>/<group>/.../<collection>/readme.md
+# 10a. a new nested collection is listed by its full address
+new_repo nestednew; put README.md; commit init
+put "$PLAN" "plan"; commit "plan"
+put docs/boxes/harness/evals/context-miner/readme.md $'---\ntemplate: notes\n---\nrule'; commit "nested collection"
+check "test_nested_collection_is_listed_by_its_full_address" \
+  "[(c['source'], c['target']) for c in d['changes']] == [('harness/evals/context-miner', 'new:notes harness/evals/context-miner')]"
+# 10b. a flat collection moved into a group is one move
+new_repo nestedmove; put README.md; commit init
+put docs/boxes/harness/evals-cm/readme.md "rule"; commit "boxes"
+put "$PLAN" "plan"; commit "plan"
+mkdir -p "$R/docs/boxes/harness/evals"; git -C "$R" mv docs/boxes/harness/evals-cm docs/boxes/harness/evals/cm
+commit "move into a group"
+check "test_flat_to_nested_is_one_move" \
+  "[(c['source'], c['target']) for c in d['changes']] == [('harness/evals-cm', 'mv:harness/evals/cm')]"
+# 10c. move plus edit pairs by the collection's last segment
+new_repo nestedpair; put README.md; commit init
+put docs/boxes/k/a/cm/readme.md "rule"; commit "boxes"
+put "$PLAN" "plan"; commit "plan"
+mkdir -p "$R/docs/boxes/k/b/cm"; git -C "$R" rm -q docs/boxes/k/a/cm/readme.md
+put docs/boxes/k/b/cm/readme.md $'---\ntemplate: notes\n---\ncompletely different words'; commit "move and edit"
+check "test_nested_move_plus_edit_pairs_as_mv" \
+  "[(c['source'], c['target']) for c in d['changes']] == [('k/a/cm', 'mv:k/b/cm')]"
+# 10d. an attached file named readme.md below a support folder is no collection
+new_repo attached; put README.md; commit init
+put "$PLAN" "plan"; commit "plan"
+put docs/boxes/quality/bugs/files/some-entry/readme.md "attached"
+put docs/boxes/quality/bugs/scripts/readme.md "verb docs"
+put docs/boxes/quality/bugs/.hidden/x/readme.md "hidden"
+commit "attached files"
+check "test_support_folders_are_no_collections" "d['changes'] == []"
+# 10e. a box readme is no collection
+new_repo boxreadme; put README.md; commit init
+put "$PLAN" "plan"; commit "plan"
+put docs/boxes/quality/readme.md "box"; commit "box readme"
+check "test_box_readme_is_no_collection" "d['changes'] == []"

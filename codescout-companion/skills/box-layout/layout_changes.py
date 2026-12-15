@@ -34,7 +34,8 @@ SKILL_COLLECTIONS = {
     "codescout/prompt-hamsa",
     "codescout/layout",
 }
-COLLECTION_README = re.compile(r"docs/boxes/([^/]+)/([^/]+)/readme\.md")
+BOXES_DIR = "docs/boxes/"
+SUPPORT_FOLDERS = {"files", "scripts", ".hidden"}
 SEP = "\x01"
 
 
@@ -44,8 +45,17 @@ def git(repo, *args):
 
 
 def address(path):
-    m = COLLECTION_README.fullmatch(path)
-    return f"{m[1]}/{m[2]}" if m else None
+    """The address of the collection whose readme is `path`, else None.
+
+    A collection sits at `<box>/<collection>` or below group folders, `<box>/<group>/…/<collection>`.
+    A box readme and a readme below a support folder (`files`, `scripts`, `.hidden`) are no collection.
+    """
+    if not path.startswith(BOXES_DIR) or not path.endswith("/readme.md"):
+        return None
+    folders = path[len(BOXES_DIR):-len("/readme.md")].split("/")
+    if len(folders) < 2 or any(f in SUPPORT_FOLDERS for f in folders[1:]):
+        return None
+    return "/".join(folders)
 
 
 def template_of(repo, sha, path):
@@ -109,7 +119,7 @@ def changes_since(repo, mark):
         mine = [c for c in changes if c[0][0] == sha]
         ds = [c for c in mine if c[1] == "D"]
         as_ = [c for c in mine if c[1] == "A"]
-        if len(ds) == 1 and len(as_) == 1 and ds[0][2].split("/")[1] == as_[0][2].split("/")[1]:
+        if len(ds) == 1 and len(as_) == 1 and ds[0][2].split("/")[-1] == as_[0][2].split("/")[-1]:
             paired.append(((sha, ds[0][0][1], ds[0][0][2]), ds[0][2], f"mv:{as_[0][2]}"))
             mine = [c for c in mine if c[1] not in ("D", "A")]
         paired += [(c[0], c[2], c[3]) for c in mine]
