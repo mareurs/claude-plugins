@@ -110,7 +110,7 @@
     {
       "name": "codescout-display",
       "source": "./codescout-display",
-      "description": "Claude Code mod: draws each codescout tool call as one compact card in verbose mode, with a colored diff for edits and a fold for long results.",
+      "description": "Claude Code mod: draws each codescout and session-bridge tool call as one compact card in verbose mode, with a colored diff for edits and a fold for long results, and draws a message from another session or a hook as a card.",
       "author": {
         "name": "Marius"
       },
