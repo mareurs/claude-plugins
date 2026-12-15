@@ -4,7 +4,7 @@ import { dmText, labelOf, parseRows, pickTarget, tooLong, wakeAllowed } from './
 
 // A direct message by `post_notice(to=...)` becomes a native SendMessage to the target's socket when the
 // target is a Claude Code session with one. The native message lands in the inbox at once, wakes an idle
-// session, and reaches the target's `session.receive` (where a mod such as codescout-display draws it), none of
+// session, and reaches the target's `session.receive` (where a mod such as session-toast shows it), none of
 // which the hook queue does without the opt-in file. Everything else is the bridge's, unchanged: no `to`
 // (a broadcast), a Codex or OpenCode target, a session with no socket, an ambiguous name, yourself, a
 // bound the bridge enforces, or any failure here. The hook only ever answers when the send succeeded.
