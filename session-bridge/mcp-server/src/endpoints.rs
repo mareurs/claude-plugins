@@ -116,18 +116,29 @@ fn claude_config_dir(env: &[(String, String)]) -> Option<PathBuf> {
 
 /// Read launch variables only while the target still matches its Linux process registration.
 pub(crate) fn target_launch_env(target: &Endpoint) -> Option<Vec<(String, String)>> {
+    launch_env_of(&target.config_dir, target.pid, &target.session_id)
+}
+
+/// The launch environment of process `pid` when it is still the Claude Code session
+/// `session_id` registered under `config_dir`: same start time, same config dir, same session.
+/// `None` for any other process, a reused pid, or a missing `/proc` entry.
+pub(crate) fn launch_env_of(
+    config_dir: &Path,
+    pid: u32,
+    session_id: &str,
+) -> Option<Vec<(String, String)>> {
     let roots = Roots::system();
-    let start = process_start_ticks(&roots, target.pid)?;
-    let env = read_environ(&roots, target.pid)?;
-    if claude_config_dir(&env)? != target.config_dir {
+    let start = process_start_ticks(&roots, pid)?;
+    let env = read_environ(&roots, pid)?;
+    if claude_config_dir(&env)? != config_dir {
         return None;
     }
-    let reg = read_registration(&target.config_dir, target.pid)?;
+    let reg = read_registration(config_dir, pid)?;
     let registered_start: i64 = reg.proc_start?.as_str()?.parse().ok()?;
-    if reg.session_id != target.session_id || registered_start != start {
+    if reg.session_id != session_id || registered_start != start {
         return None;
     }
-    (process_start_ticks(&roots, target.pid) == Some(start)).then_some(env)
+    (process_start_ticks(&roots, pid) == Some(start)).then_some(env)
 }
 
 /// The program that the target session runs: `/proc/<pid>/exe`, read only while the process still

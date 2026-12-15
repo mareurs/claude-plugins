@@ -310,6 +310,7 @@ async fn call_model(
     bin: &str,
     cwd: &Path,
     config_dir: &Path,
+    launch_env: &[(String, String)],
     input: &str,
     timeout: Duration,
 ) -> std::result::Result<String, &'static str> {
@@ -325,7 +326,7 @@ async fn call_model(
     for v in ENV_REMOVED {
         cmd.env_remove(v);
     }
-    crate::ask::configure_target_auth(&mut cmd, config_dir, &[])
+    crate::ask::configure_target_auth(&mut cmd, config_dir, launch_env)
         .map_err(|_| "filter auth settings unavailable")?;
     let mut child = cmd.spawn().map_err(|_| "filter failed")?;
     let (Some(mut stdin), Some(stdout), Some(stderr)) =
@@ -367,6 +368,7 @@ async fn verdicts_for(
     bin: &str,
     state: &Path,
     config_dir: &Path,
+    pid: u32,
     st: &EndpointState,
     notices: &[Notice],
     timeout: Duration,
@@ -387,10 +389,16 @@ async fn verdicts_for(
     if std::fs::create_dir_all(&cwd).is_err() {
         return unfiltered(notices, "filter failed");
     }
+    // The account of the session that owns these notices, read the way `ask` reads its
+    // target's: a profile that signs in through CLAUDE_CODE_OAUTH_TOKEN keeps the token only in
+    // the launch environment of its process. Another process, or a reused pid, yields nothing.
+    let launch_env =
+        crate::endpoints::launch_env_of(config_dir, pid, &st.session_id).unwrap_or_default();
     match call_model(
         bin,
         &cwd,
         config_dir,
+        &launch_env,
         &filter_input(&tail, notices),
         timeout,
     )
@@ -622,7 +630,7 @@ pub async fn run_filter_with(
     let verdicts = if notices.is_empty() {
         vec![]
     } else {
-        verdicts_for(bin, state, config_dir, &st, &notices, timeout).await
+        verdicts_for(bin, state, config_dir, pid, &st, &notices, timeout).await
     };
     update(&path, |s| {
         for v in &verdicts {

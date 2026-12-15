@@ -207,9 +207,12 @@ PY
         None,
     ));
     if let Some(mut child) = launched {
-        rt.block_on(child.kill()).unwrap();
         r.unwrap();
         assert_observed(&config, &case);
+        // The notice filter of the same session gets the same account as the ask does.
+        filter_part(&rt, &tmp, &config, &state, &probe, pid);
+        assert_observed(&config, &case);
+        rt.block_on(child.kill()).unwrap();
         return;
     }
     if matches!(case.as_str(), "malformed" | "nonstring") {
@@ -225,6 +228,25 @@ PY
         r.unwrap();
         assert_observed(&config, &case);
     }
+    filter_part(&rt, &tmp, &config, &state, &probe, pid);
+    if matches!(case.as_str(), "malformed" | "nonstring") {
+        assert!(
+            !config.join("observed.json").exists(),
+            "filter spawned with invalid settings"
+        );
+    } else {
+        assert_observed(&config, &case);
+    }
+}
+
+fn filter_part(
+    rt: &tokio::runtime::Runtime,
+    tmp: &tempfile::TempDir,
+    config: &Path,
+    state: &Path,
+    probe: &Path,
+    pid: u32,
+) {
     let store = session_bridge_mcp::store::Store::open(&tmp.path().join("notices.db")).unwrap();
     let transcript = tmp.path().join("transcript.jsonl");
     std::fs::write(
@@ -248,31 +270,24 @@ PY
         })
         .unwrap();
     session_bridge_mcp::state::update(
-        &session_bridge_mcp::state::endpoint_path(&state, "target-profile", 42),
+        &session_bridge_mcp::state::endpoint_path(state, "target-profile", pid),
         |s| {
             s.pending = vec![notice];
+            s.session_id = "fixture-session".into();
             s.transcript_path = Some(transcript.display().to_string());
         },
     )
     .unwrap();
     rt.block_on(session_bridge_mcp::filter::run_filter_with(
         probe.to_str().unwrap(),
-        &state,
+        state,
         &store,
         "target-profile",
-        42,
-        &config,
+        pid,
+        config,
         Duration::from_secs(5),
     ))
     .unwrap();
-    if matches!(case.as_str(), "malformed" | "nonstring") {
-        assert!(
-            !config.join("observed.json").exists(),
-            "filter spawned with invalid settings"
-        );
-    } else {
-        assert_observed(&config, &case);
-    }
 }
 
 fn assert_observed(config: &Path, case: &str) {
