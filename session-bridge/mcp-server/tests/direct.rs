@@ -170,8 +170,10 @@ fn concurrent_takers_never_return_one_notice_twice() {
                     socks: f.roots.socks.clone(),
                 };
                 std::thread::spawn(move || {
-                    let store = Store::open(&db).unwrap();
+                    // A failed open reaches the barrier too, or the other seven wait forever.
+                    let store = Store::open(&db);
                     barrier.wait();
+                    let store = store.unwrap();
                     take(&["s1"], ME, &roots, &state, &store)
                 })
             })

@@ -263,8 +263,11 @@ fn two_connections_post_concurrently() {
             let path = path.clone();
             let barrier = barrier.clone();
             std::thread::spawn(move || {
-                let s = Store::open(&path).unwrap();
+                // A failed open must still reach the barrier: a panic before it leaves the
+                // other thread waiting forever and `join` below never returns.
+                let s = Store::open(&path);
                 barrier.wait();
+                let s = s.unwrap();
                 for i in 0..50 {
                     s.post(notice(R, ".claude-kat", t, 1000 + i)).unwrap();
                     std::thread::yield_now();
@@ -501,16 +504,22 @@ fn post_commit_once_posts_one_row_per_repo_and_patch_even_when_racing() {
     // released together at every round.
     let runner = |path: std::path::PathBuf, barrier: Arc<std::sync::Barrier>| {
         std::thread::spawn(move || {
-            let store = Store::open(&path).unwrap();
-            (0..20)
+            // Every round reaches the barrier whatever happens: an error is a value until
+            // the loop ends, because a thread that panics mid-loop strands the other one.
+            let store = Store::open(&path);
+            let results: Vec<_> = (0..20)
                 .map(|round| {
                     barrier.wait();
                     let mut n = notice(R, ".claude-stef", 1, 1000);
                     n.origin = Origin::Commit;
                     n.patch_id = Some(format!("patch-{round}"));
-                    store.post_commit_once(n).unwrap().is_some()
+                    match &store {
+                        Ok(s) => s.post_commit_once(n).map(|r| r.is_some()).map_err(|e| e.to_string()),
+                        Err(e) => Err(e.to_string()),
+                    }
                 })
-                .collect::<Vec<bool>>()
+                .collect();
+            results.into_iter().map(|r| r.unwrap()).collect::<Vec<bool>>()
         })
     };
     let (ta, tb) = (
