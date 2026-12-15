@@ -1,12 +1,14 @@
 ---
 kind: entry
-status: open
+status: partial
 title: 'A-6: session-bridge/skills/announcing-changes/SKILL.md -> coordinating-sessions/SKILL.md (+ …'
+closed: 2026-12-15
 created: 2026-11-25
 entry_kind: audit
 log:
 - '2026-11-25 open created codescout:49e636cc-40a1-4734-b0a8-38417b41be6c'
-status_since: 2026-11-25
+- '2026-12-15 open -> partial codescout:02d13af3-f848-4eb0-b0c8-f880594cbccf'
+status_since: 2026-12-15
 ---
 
 Migrated from the flat tracker `prompt-hamsa-audit-log` (`params.audits` row 24, id `A-6`) on 2026-11-25; audited 2026-11-17.
@@ -64,3 +66,7 @@ Reading: the new text changes what the agent says it knows (the conditions, the 
 - S4: both arms check `git diff` and the modification time before they edit, and tell or notify the peer. Old holds no word of the fork, `as_of` or the 2.0 USD bound; it guesses that "the other session pays" (right by luck). New names all three.
 Count over S1-S6 (6 scenarios, 2 arms, 4 runs each): the action differs in 0 scenarios. Stated facts differ in S1, S3, S4, S5 and S6 (the conditions of the backup, the 5-minute window, `as_of`, who pays, the bound); the old arm fails safe by hedging, announcing first and verifying first.
 Verdict on the prediction: by the entry's rule (base arm passes, so the text is dead weight) the added text is dead weight for ACTION on every scenario tried, and live for what the agent says it knows. Not shown: a scenario where the old arm acts wrong. Cost side: the core plus `references/commit-backup.md` is 14 KB against 1.9 KB, but the reference loads on demand. The cut is the operator's decision; the data say a cut of the reference would not change an action in these 6 scenarios and would make the agent state false reasons in S6. Not tested: the other gaps (the 600-character cut, the silent-failure mode).
+
+## Closed
+
+Scored 2026-12-15 after three rounds (6 scenarios, 2 arms, n=4, MCP confound removed in round three; details in Now). The prediction had two halves. Held: with the new skill an agent states the backup conditions (watch list, Session-Id trailer) and the 5-minute window correctly; the old skill never states them (S3, S5, S6). Not held: the old skill already gives the right ACTION in all 6 scenarios (it hedges, announces first, verifies first, and treats a notice as data), so by the entry's own rule the added text is dead weight for action. Operator decision (2026-12-15): keep the new skill and references/commit-backup.md as they are; no cut. Not tested: the 600-character cut and the silent-failure mode. The scenario files and outputs live in the session scratchpad, not in the repository.
