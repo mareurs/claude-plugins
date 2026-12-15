@@ -267,6 +267,11 @@ function isFailure(text: string): boolean {
 }
 
 export const PREFIX = 'mcp__codescout__'
+// The session-bridge server draws as cards too: its calls are about the sessions that work beside codescout.
+export const BRIDGE_PREFIX = 'mcp__plugin_session-bridge_session-bridge__'
+// The tool's own name when a card draws for it, else undefined.
+export const toolName = (tool: string): string | undefined =>
+  tool.startsWith(PREFIX) ? tool.slice(PREFIX.length) : tool.startsWith(BRIDGE_PREFIX) ? tool.slice(BRIDGE_PREFIX.length) : undefined
 // No head line is longer than this: one very long line must not make a card slow or wide.
 export const LINE_CUT = 400
 // A diff keeps this many lines of each side. The rest is counted, not drawn.
@@ -386,7 +391,11 @@ export function buildCard(tool: string, input: unknown, output: unknown): Card |
 // Verbs that change something. The title of such a card draws in the warning color.
 const MUTATING = new Set(['write', 'add', 'edit', 'drop', 'delete', 'close', 'now', 'create', 'update', 'move', 'append_entry', 'update_entry', 'event_create', 'register', 'build'])
 // Parameters the header leaves out: the text of a write and the command show as the body, the rest is noise.
-const NOT_PARAMS = new Set(['workspace', 'content', 'body', 'old_string', 'new_string', 'command'])
+const NOT_PARAMS = new Set(['workspace', 'content', 'body', 'message', 'old_string', 'new_string', 'command'])
+// The session-bridge tools: the header names the session the call is about, and a text that a call sends is its body.
+const BRIDGE_TOOLS = new Set(['list_sessions', 'ask_session', 'send_message', 'post_notice'])
+const BRIDGE_TARGETS = ['to', 'target']
+const BRIDGE_SENDS = new Set(['send_message', 'post_notice'])
 const MAX_PARAMS = 4
 const PARAM_CUT = 40
 
@@ -411,8 +420,17 @@ function headerOf(name: string, input: unknown, command: CommandView | undefined
   const preferred = name === 'grep' ? 'pattern' : name === 'doc' && verb === 'find' ? 'semantic' : undefined
   const preferredValue = preferred === undefined ? undefined : fields[preferred]
   const hasPreferred = typeof preferredValue === 'string' && preferredValue !== ''
-  const subject = command ? '' : hasPreferred ? stripControl(preferredValue).slice(0, ARG_CUT) : mainArg(input)
-  const used = new Set([verbKey, hasPreferred ? preferred : subjectKey(input)])
+  const bridgeKey = BRIDGE_TOOLS.has(name) ? BRIDGE_TARGETS.find(key => typeof fields[key] === 'string' && fields[key] !== '') : undefined
+  const subject = command
+    ? ''
+    : bridgeKey
+      ? stripControl(String(fields[bridgeKey])).slice(0, ARG_CUT)
+      : name === 'post_notice'
+        ? 'repository'
+        : hasPreferred
+          ? stripControl(preferredValue).slice(0, ARG_CUT)
+          : mainArg(input)
+  const used = new Set([verbKey, bridgeKey ?? (hasPreferred ? preferred : subjectKey(input))])
 
   const shown: string[] = []
   for (const [key, raw] of Object.entries(fields)) {
@@ -427,7 +445,7 @@ function headerOf(name: string, input: unknown, command: CommandView | undefined
   return {
     title: `◆ ${name}${verb ? ` · ${verb}` : ''}  ${subject}`.trimEnd(),
     params: shown.slice(0, MAX_PARAMS).join(' ') + (rest > 0 ? ` +${rest} more` : ''),
-    isMutating: verb !== undefined && MUTATING.has(verb),
+    isMutating: (verb !== undefined && MUTATING.has(verb)) || BRIDGE_SENDS.has(name),
   }
 }
 
@@ -437,6 +455,8 @@ function writtenText(name: string, fields: Record<string, unknown>): string | un
   if (name === 'memory' && ['write', 'add', 'now', 'close'].includes(String(fields.action))) return text(fields.content)
   if (name === 'doc' && ['create', 'append_entry'].includes(String(fields.action))) return text(fields.body)
   if (name === 'doc' && fields.action === 'update') return text(recordOf(fields.patch).body)
+  if (name === 'post_notice') return text(fields.body)
+  if (name === 'send_message') return text(fields.message)
 
   return undefined
 }
@@ -890,7 +910,7 @@ function boxDraft(call: NonNullable<ReturnType<typeof boxCall>>, input: unknown,
 // Drawing it from the first render keeps the border where it is when the tool ends, so the row does not swap
 // from the engine's row to a card. `input` may be empty (the first render of a call) or absent.
 export function pendingCard(tool: string, input: unknown): Card {
-  const name = tool.startsWith(PREFIX) ? tool.slice(PREFIX.length) : tool
+  const name = toolName(tool) ?? tool
   const box = name === 'run_command' ? boxCall(recordOf(input).command) : undefined
   const command = name === 'run_command' && !box ? commandOf(recordOf(input).command) : undefined
 
@@ -910,7 +930,7 @@ function draft(tool: string, input: unknown, output: unknown): Omit<Card, 'opena
   const reply = replyOf(output)
   if (!reply || isFailure(reply.text)) return undefined
 
-  const name = tool.startsWith(PREFIX) ? tool.slice(PREFIX.length) : tool
+  const name = toolName(tool) ?? tool
   const fields = recordOf(input)
   const box = name === 'run_command' ? boxCall(fields.command) : undefined
   if (box) return boxDraft(box, input, reply)

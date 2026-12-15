@@ -1,9 +1,9 @@
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
-import { PREFIX, buildCard, pendingCard, tokenLevel, tokenParts } from './cards'
+import { PREFIX, buildCard, pendingCard, toolName, tokenLevel, tokenParts } from './cards'
 import type { Card } from './cards'
-import { addMessages, blockMessage, bodyLines, noticeMessages, peerMessage } from './messages'
+import { addMessages, blockMessage, bodyLines, headerOf, noticeMessages, peerMessage } from './messages'
 import type { Message } from './messages'
 
 const ACCENT = 'suggestion' // a theme key: the card follows the person's theme
@@ -316,15 +316,27 @@ const keepNotices = async ($: any, entries: readonly string[] | undefined) => {
   if (found.length > 0) await update($, inbox, list => addMessages(list, found))
 }
 
-// One message from another party: a title line (the sender's words are not the person's) and its body.
-function drawMessage(els: any, message: Message, isOpen: boolean, key?: string): any {
+// One message from another party, with the parts of a tool card: a header in the theme's accent (a hook feedback, which
+// wants attention, in the warning color), a dim meta line, the body, and `↳` notes. The body is plain text with links to
+// local files only, never Markdown: the sender's words must not hide a link's destination behind a label.
+function drawMessage(els: any, message: Message, isOpen: boolean, cwd: string, openFile: OpenFile, key?: string): any {
   const { Box, Text } = els
+  const drawLine = lineRenderer(els, openFile)
+  const children: any[] = [drawLine(headerOf(message), { bold: true, color: message.kind === 'hook' ? 'warning' : ACCENT, wrap: 'truncate-end' })]
+  if (message.meta) children.push(drawLine(message.meta, { dimColor: true, wrap: 'truncate-end' }))
+  for (const line of bodyLines(message.text, isOpen)) {
+    children.push(
+      line.startsWith('… ') && line.endsWith(' more lines')
+        ? <Text dimColor>{line}</Text>
+        : drawLine(linkNodes(line, cwd), { wrap: 'truncate-end' }),
+    )
+  }
+  for (const note of message.notes) {
+    children.push(drawLine(linkNodes(`↳ ${isOpen ? note : firstLine(note)}`, cwd), { dimColor: true, wrap: 'truncate-end' }))
+  }
   return (
-    <Box key={key} flexDirection="column" borderStyle="round" borderColor={ACCENT} paddingX={1}>
-      <Text bold color={ACCENT} wrap="truncate-end">{message.title}</Text>
-      {bodyLines(message.text, isOpen).map((line, i) => (
-        <Text key={i} wrap="truncate-end">{line}</Text>
-      ))}
+    <Box key={key} flexDirection="column" borderStyle="round" borderColor={message.kind === 'hook' ? 'warning' : ACCENT} paddingX={1}>
+      {children}
     </Box>
   )
 }
@@ -358,7 +370,7 @@ export const register: Register = on => {
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
     const p = e.props
     if (e.surface !== 'terminal' || p.isExpanded !== true) return next(e)
-    if (!p.tool.startsWith(PREFIX) || p.isErrored || p.isInterrupted) return next(e)
+    if (toolName(p.tool) === undefined || p.isErrored || p.isInterrupted) return next(e)
 
     const input = p.input as { path?: unknown; workspace?: unknown; cwd?: unknown } | undefined
     const workspace = typeof input?.workspace === 'string' ? input.workspace : ''
@@ -389,7 +401,8 @@ export const register: Register = on => {
     if (e.surface !== 'terminal' || p.origin.kind === 'composer' || p.from === undefined) return next(e)
     const message = peerMessage(p.text, p.from.name)
     if (!message) return next(e)
-    return drawMessage($.ui.resolve(e), message, p.isExpanded)
+    const cwd = await $.session.cwd().catch(() => '')
+    return drawMessage($.ui.resolve(e), message, p.isExpanded, cwd, href => openLocalFile($, href))
   }).catch(($, e, next) => next(e))
 
   // The band above the prompt: the notices and Stop hook feedbacks the hooks below collected, newest last.
@@ -399,9 +412,10 @@ export const register: Register = on => {
     if (list.length === 0) return next(e)
     const els = $.ui.resolve(e)
     const { Box } = els
+    const cwd = await $.session.cwd().catch(() => '')
     return (
       <Box flexDirection="column">
-        {list.map((message, i) => drawMessage(els, message, true, String(i)))}
+        {list.map((message, i) => drawMessage(els, message, true, cwd, href => openLocalFile($, href), String(i)))}
       </Box>
     )
   }).catch(($, e, next) => next(e))

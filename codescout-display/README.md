@@ -28,6 +28,8 @@ Design, measurements and open points: `docs/superpowers/specs/2026-11-24-codesco
 | `codescout box` through `run_command` | The box and verb in the title, including invocations in pipelines and shell command lists. A batch names the box operations and shows their shared output. `list` shows titles, statuses and ranks, `find` shows matches and their excerpts, and `show` leads with the entry title and current section, with dates and overdue review warnings when Codescout supplies them. Opening the root box shows its directory. Other box verbs show their CLI output. Open the card for the original reply when the preview leaves details out. |
 | `run_command` | A full-width card. The command shows in up to 5 lines with shell colors, the rest counted and the whole command on open. The result is drawn as for any other tool. |
 | Any other codescout tool | A JSON reply as one line of its scalar fields (`status: ok · replaced: 1`); a plain reply as its first 12 lines. |
+| session-bridge `list_sessions`, `ask_session` | The target and the other parameters in the header, the reply as its first 12 lines. |
+| session-bridge `post_notice`, `send_message` | A write (warning color). The header names the target session, or `repository` for a notice with no `to`. The text sent is the body, as markdown, and the first line of the reply is the result. |
 
 A result longer than 12 lines ends with `… N more lines hidden`, and a button, `open (N more lines)`, opens the result. A second press folds it. A JSON reply whose line left something out (a long or multi-line value, more than 6 fields, a nested value) gets the same button. Notes are the blocks after the reply: a hook's note, or one that codescout appends itself. A closed card shows each as one dim line, and an open card shows it whole. The `Buffer: …` footer of a `read_file` reply that the output budget cut is a note too.
 
@@ -66,13 +68,15 @@ These keep Claude Code's own row: an error, including a result that codescout re
 
 ## Messages from another party
 
-A message from another session or a hook leaves no mark in the transcript but the engine's own row. This mod draws each as a card with a title line (`from <sender>`) and up to 6 body lines. The sender comes from the message, so the mod knows no sender by name. The screen changes and the model does not.
+A message from another session or a hook leaves no mark in the transcript but the engine's own row. This mod draws each as a card in the style of a tool card: a header `◆ <kind> · <sender>` in the theme's accent color, a dim meta line, the body (up to 6 lines, with links to local files), and dim `↳` notes. The sender comes from the message, so the mod knows no sender by name. The screen changes and the model does not.
 
 | Message | Where the card appears |
 |---|---|
-| A native peer message (`SendMessage` from another session; the engine sets `from` on its row) | In the transcript, in place of the engine's row. A collapsed row shows the title and the first line. |
-| A session-bridge notice (`post_notice` to this session) | In the band above the prompt, titled `notice from <session>` |
-| A Stop hook feedback (a hook that exits 2 with text) | In the band above the prompt, titled `from <sender>` (the text before the first colon) or `hook feedback` |
+| A native peer message (`SendMessage` from another session; the engine sets `from` on its row) | In the transcript, in place of the engine's row, as `◆ message · <session>`. The engine's reply hint is the note `↳ reply: …`. A collapsed row shows the header and the first line. |
+| A session-bridge notice (`post_notice` to this session) | In the band above the prompt, as `◆ notice · <session>`. The meta line is the session id and the time (UTC). Refs and the reply hint are notes. |
+| A Stop hook feedback (a hook that exits 2 with text) | In the band above the prompt, as `◆ stop hook · <sender>` (the text before the first colon), in the warning color. The meta line is the hook command. |
+
+The body is plain text, never Markdown: the sender's words must not hide a link's destination behind a label.
 
 The band holds the newest 3 cards and empties when you send a prompt. A notice that arrives with that prompt stays. Escape sequences and control characters in the text are removed before it is drawn. The person's own prompt and a row with no sender keep the engine's row.
 
@@ -81,7 +85,7 @@ The engine's own `Ran N stop hooks` block stays in the transcript: no mod can ch
 ## Needs
 
 - A Claude Code build with hooks modules (`hooks/hooks.json` with `modules`). Measured on 2.1.331.
-- The codescout MCP server, connected under the name `codescout` (tools named `mcp__codescout__<tool>`).
+- The codescout MCP server, connected under the name `codescout` (tools named `mcp__codescout__<tool>`). The session-bridge plugin's tools (`mcp__plugin_session-bridge_session-bridge__<tool>`) draw as cards too.
 - The terminal surface. Verbose mode shows the tool cards, and fullscreen enables direct clicks on local document links.
 
 ## Try it

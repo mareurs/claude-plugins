@@ -21,13 +21,13 @@ const texts = async (ui: any) => (await ui.findAll({ type: 'Text' })).map((n: an
 test('a peer message row is drawn as a card with a title and its body', async $ => {
   const ui = await mountUser($, peer)
   expect(await ui.keepsBeneath()).toBe(false)
-  expect(await texts(ui)).toEqual(['from helper-1', 'title line', 'body line'])
+  expect(await texts(ui)).toEqual(['◆ message · helper-1', 'title line', 'body line'])
   await ui.unmount()
 })
 
 test('a collapsed peer row shows the title and the first line only', async $ => {
   const ui = await mountUser($, { ...peer, isExpanded: false })
-  expect(await texts(ui)).toEqual(['from helper-1', 'title line'])
+  expect(await texts(ui)).toEqual(['◆ message · helper-1', 'title line'])
   await ui.unmount()
 })
 
@@ -35,6 +35,20 @@ test("the person's own prompt keeps the engine's row", async $ => {
   const ui = await mountUser($, { text: 'hello', origin: { kind: 'composer' }, isExpanded: true })
   expect(await ui.keepsBeneath()).toBe(true)
   await ui.unmount()
+})
+
+test('a peer message with a Reply hint draws it as a dim note under the body', async $ => {
+  const ui = await mountUser($, { ...peer, text: 'hello\nReply: SendMessage(to="uds:/x.sock")' })
+  expect(await texts(ui)).toEqual(['◆ message · helper-1', 'hello', '↳ reply: SendMessage(to="uds:/x.sock")'])
+  await ui.unmount()
+})
+
+test('a Stop feedback card draws its header in the warning color', async ($, on) => {
+  on('classic.Stop', () => ({ block: BLOCK }))
+  await $.classic.Stop({ stop_hook_active: false })
+  const band = await mountBand($)
+  expect((await band.find({ type: 'Text', text: '◆ stop hook · overseer (probe)' }))?.props.color).toBe('warning')
+  await band.unmount()
 })
 
 test('a row with no sender (a task notification) keeps the engine row', async $ => {
@@ -62,7 +76,7 @@ test('a Stop hook feedback is a card in the band and the feedback reaches the mo
 
   expect(result.block).toBe(BLOCK)
   const ui = await mountBand($)
-  expect(await texts(ui)).toEqual(['from overseer (probe)', 'first line', 'second line'])
+  expect(await texts(ui)).toEqual(['◆ stop hook · overseer (probe)', 'bash /x/stop.sh', 'first line', 'second line'])
   await ui.unmount()
 })
 
@@ -73,7 +87,7 @@ test('a notice in PostToolUse context is a card in the band and the context is u
 
   expect(result.additionalContext).toEqual([NOTICE])
   const ui = await mountBand($)
-  expect(await texts(ui)).toEqual(['notice from main:1', 'build done. All green.'])
+  expect(await texts(ui)).toEqual(['◆ notice · main:1', 'main:0078a446 · 01:23 UTC', 'build done. All green.'])
   await ui.unmount()
 })
 
@@ -84,7 +98,7 @@ test('a notice on the tool.call route is a card and the context is unchanged (th
 
   expect(result.context).toEqual([NOTICE])
   const ui = await mountBand($)
-  expect((await texts(ui))[0]).toBe('notice from main:1')
+  expect((await texts(ui))[0]).toBe('◆ notice · main:1')
   await ui.unmount()
 })
 
@@ -96,7 +110,7 @@ test('a notice seen on two routes of one call is one card', async ($, on) => {
   await $.tool.call({ tool: 'Bash', command: 'ls' } as any)
 
   const ui = await mountBand($)
-  expect(await texts(ui)).toEqual(['notice from main:1', 'build done. All green.'])
+  expect(await texts(ui)).toEqual(['◆ notice · main:1', 'main:0078a446 · 01:23 UTC', 'build done. All green.'])
   await ui.unmount()
 })
 
@@ -108,7 +122,7 @@ test('the next prompt empties the band, and the notice that comes with that prom
   await $.prompt.submit({ text: 'hello' } as any)
 
   const ui = await mountBand($)
-  expect(await texts(ui)).toEqual(['notice from main:1', 'build done. All green.'])
+  expect(await texts(ui)).toEqual(['◆ notice · main:1', 'main:0078a446 · 01:23 UTC', 'build done. All green.'])
   await ui.unmount()
 })
 
