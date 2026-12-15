@@ -199,7 +199,7 @@ File at once what you notice and will not fix in this session. A note in your re
 
 ## Git Workflow
 
-Commit your own finished work at once; do not ask. Several sessions share this checkout, so staged or uncommitted work is swept into a peer's commit: `git add` explicit paths, never `-A`. Push only when asked. `release.sh` pushes at its last step, so run it with `NO_PUSH=1` unless the operator asked for the push.
+Commit your own finished work at once; do not ask. Several sessions share this checkout, so staged or uncommitted work is swept into a peer's commit: `git add` explicit paths, never `-A`. A path does not guard against a peer's edit of the same file, so run `git diff <path>` before you commit a file that a peer may touch, and use `git add -p` when it holds hunks you did not write. Push only when asked. `release.sh` pushes at its last step, so run it with `NO_PUSH=1` unless the operator asked for the push.
 
 Write trackers, issues, memories, prompts and every other text of this repository in English, whatever language the conversation uses.
 
