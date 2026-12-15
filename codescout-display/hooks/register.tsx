@@ -3,6 +3,8 @@ import type { Register } from 'claude-code'
 
 import { PREFIX, buildCard, pendingCard, tokenLevel, tokenParts } from './cards'
 import type { Card } from './cards'
+import { addMessages, blockMessage, bodyLines, noticeMessages, peerMessage } from './messages'
+import type { Message } from './messages'
 
 const ACCENT = 'suggestion' // a theme key: the card follows the person's theme
 // The token row: theme keys for green, orange and red.
@@ -11,6 +13,8 @@ const LEVEL_COLOR = { low: 'success', mid: 'warning', high: 'error' } as const
 // Ids of the cards the person has opened. A new tag declines what an older version stored.
 const open = atom({ plugin: 'codescout-display', key: 'open' } as const, [] as string[], { shape: 'open-1' })
 const finalReply = atom({ plugin: 'codescout-display', key: 'finalReply' } as const, '', { shape: 'final-reply-1' })
+// The notices and Stop hook feedbacks the band above the prompt shows. The next prompt empties it.
+const inbox = atom({ plugin: 'codescout-display', key: 'inbox' } as const, [] as Message[], { shape: 'inbox-1' })
 
 // The first non-empty line of a hook note: a closed card shows a note as one dim line.
 const firstLine = (note: string): string => note.split('\n').find(l => l.trim() !== '') ?? ''
@@ -306,6 +310,25 @@ function drawCard(els: any, card: Card, isOpen: boolean, cwd: string, inputPath:
   )
 }
 
+// Adds the notices in a hook's context to the band. It reads only: the hook returns what `next(e)` returned.
+const keepNotices = async ($: any, entries: readonly string[] | undefined) => {
+  const found = (entries ?? []).flatMap(noticeMessages)
+  if (found.length > 0) await update($, inbox, list => addMessages(list, found))
+}
+
+// One message from another party: a title line (the sender's words are not the person's) and its body.
+function drawMessage(els: any, message: Message, isOpen: boolean, key?: string): any {
+  const { Box, Text } = els
+  return (
+    <Box key={key} flexDirection="column" borderStyle="round" borderColor={ACCENT} paddingX={1}>
+      <Text bold color={ACCENT} wrap="truncate-end">{message.title}</Text>
+      {bodyLines(message.text, isOpen).map((line, i) => (
+        <Text key={i} wrap="truncate-end">{line}</Text>
+      ))}
+    </Box>
+  )
+}
+
 export const register: Register = on => {
   on('turn.complete', async ($, e, next) => {
     const result = await next(e)
@@ -357,5 +380,66 @@ export const register: Register = on => {
     const toggle = () => update($, open, ids => (isOpen ? ids.filter(id => id !== p.tool_use_id) : [...ids, p.tool_use_id]))
 
     return drawCard($.ui.resolve(e), card, isOpen, cwd, inputPath, openFile, toggle)
+  }).catch(($, e, next) => next(e))
+
+  // A message from another party (`from` is set): a card in place of the engine's row. A rewrite changes the drawing only;
+  // the stored message and the text the model reads stay as they were. The person's own prompt has no `from`.
+  on('ui.render', { component: 'UserMessage' }, async ($, e, next) => {
+    const p = e.props
+    if (e.surface !== 'terminal' || p.origin.kind === 'composer' || p.from === undefined) return next(e)
+    const message = peerMessage(p.text, p.from.name)
+    if (!message) return next(e)
+    return drawMessage($.ui.resolve(e), message, p.isExpanded)
+  }).catch(($, e, next) => next(e))
+
+  // The band above the prompt: the notices and Stop hook feedbacks the hooks below collected, newest last.
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    if (e.surface !== 'terminal' || e.props.hasSurvey) return next(e)
+    const list = await read($, inbox)
+    if (list.length === 0) return next(e)
+    const els = $.ui.resolve(e)
+    const { Box } = els
+    return (
+      <Box flexDirection="column">
+        {list.map((message, i) => drawMessage(els, message, true, String(i)))}
+      </Box>
+    )
+  }).catch(($, e, next) => next(e))
+
+  // A session-bridge notice reaches a session on four routes; a team organization bypasses `classic.*` for a user-level
+  // mod, so `tool.call` and `prompt.submit` are read too. A notice seen on two routes is added once (addMessages).
+  on('tool.call', async ($, e, next) => {
+    const result = await next(e)
+    await keepNotices($, result.context)
+    return result
+  }).catch(($, e, next) => next(e))
+
+  // The band empties when the person sends a prompt, before the notices of that prompt arrive: the classic hook
+  // runs inside `next(e)` (measured 2026-12-15).
+  on('prompt.submit', async ($, e, next) => {
+    await update($, inbox, () => [])
+    const result = await next(e)
+    await keepNotices($, result.context)
+    return result
+  }).catch(($, e, next) => next(e))
+
+  on('classic.PostToolUse', async ($, e, next) => {
+    const result = await next(e)
+    await keepNotices($, result.additionalContext)
+    return result
+  }).catch(($, e, next) => next(e))
+
+  on('classic.UserPromptSubmit', async ($, e, next) => {
+    const result = await next(e)
+    await keepNotices($, result.additionalContext)
+    return result
+  }).catch(($, e, next) => next(e))
+
+  // A Stop hook's feedback (exit 2): the engine draws it as part of its `Ran N stop hooks` block, which no mod can change.
+  on('classic.Stop', async ($, e, next) => {
+    const result = await next(e)
+    const message = typeof result.block === 'string' ? blockMessage(result.block) : undefined
+    if (message) await update($, inbox, list => addMessages(list, [message]))
+    return result
   }).catch(($, e, next) => next(e))
 }

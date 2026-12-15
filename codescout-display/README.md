@@ -64,6 +64,20 @@ The frame draws from the first render of a call, with `running…` under the hea
 
 These keep Claude Code's own row: an error, including a result that codescout reports as `{"ok": false, …}`; an interrupted call; a blank result; and any tool that is not codescout.
 
+## Messages from another party
+
+A message from another session or a hook leaves no mark in the transcript but the engine's own row. This mod draws each as a card with a title line (`from <sender>`) and up to 6 body lines. The sender comes from the message, so the mod knows no sender by name. The screen changes and the model does not.
+
+| Message | Where the card appears |
+|---|---|
+| A native peer message (`SendMessage` from another session; the engine sets `from` on its row) | In the transcript, in place of the engine's row. A collapsed row shows the title and the first line. |
+| A session-bridge notice (`post_notice` to this session) | In the band above the prompt, titled `notice from <session>` |
+| A Stop hook feedback (a hook that exits 2 with text) | In the band above the prompt, titled `from <sender>` (the text before the first colon) or `hook feedback` |
+
+The band holds the newest 3 cards and empties when you send a prompt. A notice that arrives with that prompt stays. Escape sequences and control characters in the text are removed before it is drawn. The person's own prompt and a row with no sender keep the engine's row.
+
+The engine's own `Ran N stop hooks` block stays in the transcript: no mod can change it.
+
 ## Needs
 
 - A Claude Code build with hooks modules (`hooks/hooks.json` with `modules`). Measured on 2.1.331.
@@ -88,3 +102,6 @@ Check the mod with `claude plugin validate codescout-display` and `claude plugin
 - A folded diff shows up to 40 lines from each side.
 - Opening a card shows up to 20,000 characters of a result or command.
 - It does not change what the model reads and it does not mark a call that the companion's redirect answered.
+- A Stop hook feedback and a notice are not in the scroll-back: the band shows them until your next prompt.
+- A notice is read on `tool.call` and `prompt.submit` as well as on the classic hooks, because a team organization's default policy bypasses `classic.*` for a user-level mod. A notice seen on two routes shows once.
+- The `[<command>]: ` prefix and the `This hook comes from …` tail of a Stop feedback are the engine's format. A change of that format shows the extra text in the card, never an error.
