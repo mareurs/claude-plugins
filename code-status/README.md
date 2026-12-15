@@ -5,7 +5,7 @@ A Claude Code mod that draws the status line in code mode, where a `statusLine` 
 The mod draws one row of figures, then one row for each thing the `buddy` plugin knows of the session, with the branch at the end of the `cs:` row. A row buddy has nothing for is left out, and so is any row past what the engine allows:
 
 ```
- ● Sonnet 5.5 │ ctx ▰▰▱▱▱ 34% 68k/200k │ 5h ▰▱▱▱▱ 12% ↻2h10 │ 7d ▰▰▱▱▱ 25% │ ⏱ 2h14 │ codemode │ $0.42
+ ● Sonnet 5.5 │ ctx ▰▰▱▱▱ 34% 68k/200k │ 5h ▰▱▱▱▱ 12% ↻2h10 │ 7d ▰▰▱▱▱ 25% ↻3d4h │ 7dF 5% │ ⏱ 2h14 │ codemode │ $0.42
  buddies: yeti
  cs: reconnaissance [recon] ⎇ master ✱1 ↑1
  skills: plugin-authoring
@@ -15,7 +15,7 @@ The mod draws one row of figures, then one row for each thing the `buddy` plugin
 |---|---|
 | Model badge, first on the row | `$.session.model()`, as a name: `claude-sonnet-5-5` is `Sonnet 5.5`, `claude-3-5-sonnet-20241022` is `Sonnet 3.5`, a `[1m]` suffix is `(1M)`. A name it does not know is shown as it came. A confirmed effort level appears in parentheses. Never dropped on a narrow row. |
 | Branch (`detached` on a detached HEAD), `✱` changed paths, `↑` ahead, `↓` behind, at the end of the `cs:` row beside the recon badge (a row of its own when buddy has nothing else) | `git status -b --porcelain` in the session folder |
-| `ctx` (with the tokens used and the window, `68k/200k`), `5h` (with its reset), `7d`, five cells each | `$.session.usage()`: the figures of the engine's status line. A figure the engine does not have is left out. The `ctx` percent and window count against the auto-compact window, as `/context` does: see below. |
+| `ctx` (with the tokens used and the window, `68k/200k`), `5h` (with its reset), `7d` (with the days and hours left), five cells each | `$.session.usage()`: the figures of the engine's status line. A figure the engine does not have is left out. The `ctx` percent and window count against the auto-compact window, as `/context` does: see below. |
 | `⏱ 2h14`, the time the session has run | `startedAt` of `$.session.usage()` |
 | `●` before the model, while a turn runs | `isWorking` of the status line |
 | Cost, last on the row | `cost` of `$.session.usage()`; `~` when a model has no known price |

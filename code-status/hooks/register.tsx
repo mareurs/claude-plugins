@@ -196,23 +196,22 @@ const visible = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, '').length
 function until(iso: string | undefined, now: number): string {
   if (!iso) return ''
   const mins = Math.max(0, Math.round((Date.parse(iso) - now) / 60000))
-  if (mins >= 2880) return `${Math.round(mins / 1440)}d`
+  if (mins >= 1440) return `${Math.floor(mins / 1440)}d${Math.floor((mins % 1440) / 60)}h`
   if (mins >= 60) return `${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, '0')}`
   return `${mins}m`
 }
 
 type Seg = { key: string; text: string }
 
-function gauge(key: string, label: string, pct: number, tail = ''): Seg {
+function gauge(key: string, label: string, pct: number, tail = '', bar = true): Seg {
   const filled = Math.max(0, Math.min(BAR, Math.round((pct / 100) * BAR)))
   const c = tone(pct)
   return {
     key,
     text:
       `${DIM}${label} ${RESET}` +
-      color(c, '▰'.repeat(filled)) +
-      `${DIM}${'▱'.repeat(BAR - filled)}${RESET}` +
-      ` ${BOLD}${color(c, `${Math.round(pct)}%`)}` +
+      (bar ? color(c, '▰'.repeat(filled)) + `${DIM}${'▱'.repeat(BAR - filled)}${RESET} ` : '') +
+      `${BOLD}${color(c, `${Math.round(pct)}%`)}` +
       (tail ? `${DIM} ${tail}${RESET}` : ''),
   }
 }
@@ -233,7 +232,9 @@ function segments(s: Snap, now: number): Seg[] {
     out.push(gauge('ctx', 'ctx', s.ctx, used))
   }
   for (const w of s.limits) {
-    out.push(gauge(w.kind, w.label ?? LABEL[w.kind] ?? w.kind, w.pct, w.kind === 'five_hour' ? `↻${until(w.resetsAt, now)}` : ''))
+    const scoped = w.kind.startsWith('seven_day_') // a per-model weekly window: the percentage only
+    const reset = !scoped && (w.kind === 'five_hour' || w.kind === 'seven_day') && w.resetsAt
+    out.push(gauge(w.kind, w.label ?? LABEL[w.kind] ?? w.kind, w.pct, reset ? `↻${until(w.resetsAt, now)}` : '', !scoped))
   }
   if (s.startedAt !== undefined) out.push({ key: 'time', text: `${DIM}⏱ ${fmtDuration(now - s.startedAt)}${RESET}` })
   if (s.profile) out.push({ key: 'profile', text: `${BADGE} ${s.profile} ${RESET}` })

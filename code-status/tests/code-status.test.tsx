@@ -272,8 +272,9 @@ test('with no windows from the engine the fresh cache of the shell status line g
   const row = plain(seen.split('\n')[0] ?? '')
 
   expect(row).toMatch(/5h ▰▱▱▱▱ 14% ↻\d/)
-  expect(row).toMatch(/7d ▰▰▱▱▱ 36%/)
-  expect(row).toMatch(/7dF ▱▱▱▱▱ 5%/)
+  expect(row).toMatch(/7d ▰▰▱▱▱ 36% ↻\dd\dh/)
+  expect(row).toMatch(/7dF 5%/)
+  expect(row).not.toMatch(/7dF ▱/)
   expect(ran.some(a => a[0] === 'cat' && a[1]?.endsWith('/.claude-work/statusline-usage-cache.json'))).toBe(true)
 })
 
