@@ -63,6 +63,6 @@ the test list. Tests go in `tests/test-statusline-light.sh`, modeled on `tests/t
 
 ## Measure
 
-After the build, time 50 redraws per mode with `hyperfine` or a bash loop and record the numbers in the
-commit message. If the two-`jq` refresh check dominates the light path, file a follow-up. Do not fold it
-into this change.
+After the build, time 50 redraws per mode and record the totals in a `## Measured` section of this
+document (Task 2 of the plan). If the two-`jq` refresh check dominates the light path, file a follow-up.
+Do not fold it into this change.
