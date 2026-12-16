@@ -78,6 +78,9 @@ the composed display:
 - `buddy-statusline-primary-off` hides the primary statusline and replaces
   `BUDDY_SKIP_PRIMARY=1`.
 - `buddy-statusline-self-off` hides Buddy's rows and replaces `BUDDY_SKIP_SELF=1`.
+- `buddy-statusline-light` draws one row (model, `ctx`, `5h`, `7d`, branch with `✱` for
+  changed paths) and skips the primary script, Buddy's rows and the caveman badge.
+  The marker is read on every redraw, so `touch` and `rm` switch a live session.
 
 Remove the corresponding file to restore that part of the display.
 

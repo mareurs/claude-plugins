@@ -15,6 +15,9 @@
 #                             then nothing.
 #   buddy-statusline-primary-off and buddy-statusline-self-off are marker
 #   files in the Claude Code profile. Each hides its part of the composed display.
+#   buddy-statusline-light is a third marker: with it the display is one row
+#   (model, ctx, 5h, 7d, branch) and neither the primary script, Buddy's rows nor the
+#   caveman badge run. Remove the file to get the full display back.
 
 set -u
 
@@ -169,6 +172,72 @@ _merge_cache() {
 # Run cache refresh (non-blocking: skip if locked) then merge into INPUT
 _maybe_refresh_cache
 INPUT=$(_merge_cache)
+
+# ── Light display ────────────────────────────────────────────────────────────
+# The marker buddy-statusline-light in the profile switches the whole display to one
+# row: model │ ctx │ 5h │ 7d │ ⎇ branch ✱n. It starts no primary script, no Buddy rows
+# and no caveman badge. One jq call reads stdin; one git call reads the branch.
+
+# _light_gauge <label> <percent> — "label N%", the number green / yellow / red
+_light_gauge() {
+  local c=$'\033[32m'
+  if (( $2 >= 85 )); then c=$'\033[31m'; elif (( $2 >= 60 )); then c=$'\033[33m'; fi
+  printf '%s%s%s %s%s%%%s' $'\033[90m' "$1" $'\033[0m' "$c" "$2" $'\033[0m'
+}
+
+render_light() {
+  command -v jq &>/dev/null || return 0
+  local F=()
+  readarray -t F < <(printf '%s' "$INPUT" | jq -r '
+    def pct: if type == "number" then round else "" end;
+    (.model.display_name // ""),
+    (.context_window.used_percentage | pct),
+    (.rate_limits.five_hour.used_percentage | pct),
+    (.rate_limits.seven_day.used_percentage | pct),
+    (.session_id // ""),
+    (.workspace.current_dir // .cwd // ""),
+    "end"' 2>/dev/null)
+  [[ "${F[6]:-}" == end ]] || return 0
+
+  local parts=()
+  [[ -n "${F[0]}" ]] && parts+=("${F[0]}")
+  [[ -n "${F[1]}" ]] && parts+=("$(_light_gauge ctx "${F[1]}")")
+  [[ -n "${F[2]}" ]] && parts+=("$(_light_gauge 5h "${F[2]}")")
+  [[ -n "${F[3]}" ]] && parts+=("$(_light_gauge 7d "${F[3]}")")
+
+  # Directory for git: the codescout-active marker of this session, else stdin.
+  local dir="${F[5]}" marker="$_CFG/codescout-active/${F[4]}" d
+  if [[ -n "${F[4]}" && -f "$marker" ]]; then
+    d=$(<"$marker")
+    [[ -d "$d" ]] && dir="$d"
+  fi
+
+  local st L=() first b n
+  if [[ -n "$dir" ]] && command -v git &>/dev/null && st=$(git -C "$dir" status -b --porcelain 2>/dev/null); then
+    readarray -t L <<<"$st"
+    first="${L[0]#\#\# }"
+    n=$(( ${#L[@]} - 1 ))
+    case "$first" in
+      "HEAD (no branch)"*)   b=detached ;;
+      "No commits yet on "*) b="${first#No commits yet on }" ;;
+      "Initial commit on "*) b="${first#Initial commit on }" ;;
+      *)                     b="${first%%...*}"; b="${b%% *}" ;;
+    esac
+    local g=$'\033[38;5;75m'"⎇ $b"$'\033[0m'
+    (( n > 0 )) && g+=" ✱$n"
+    parts+=("$g")
+  fi
+
+  local out="" p sep=$' \033[90m│\033[0m '
+  for p in ${parts[@]+"${parts[@]}"}; do out+="${out:+$sep}$p"; done
+  [[ -n "$out" ]] && printf '%s\n' "$out"
+  return 0
+}
+
+if [[ -f "$_CFG/buddy-statusline-light" ]]; then
+  render_light
+  exit 0
+fi
 
 # ── Resolve primary statusline command ───────────────────────────────────────
 
