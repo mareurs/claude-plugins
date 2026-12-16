@@ -20,10 +20,19 @@ export const SCRATCH_SEED_TITLE = 'Plan of this session';
 const entries = (n) => `${n} open ${n === 1 ? 'entry' : 'entries'}`;
 
 // codescout's Session::from_env gives no session when both variables are set, so the child gets one.
+// Under agy the hook child names the agy conversation, the variable that codescout reads in the shell of
+// an agy agent (with ANTIGRAVITY_AGENT=1): a box seeded under any other id is one that the agent's bare
+// `codescout box scratch` never opens. The agy bridge marks its hook children with CS_COMPANION_HARNESS=agy.
 export function scratchChildEnv(baseEnv, sessionId, codex) {
   const env = { ...baseEnv };
   delete env.CLAUDE_CODE_SESSION_ID;
   delete env.CODEX_SESSION_ID;
+  if (env.CS_COMPANION_HARNESS === 'agy') {
+    delete env.ANTIGRAVITY_SOURCE_METADATA;
+    env.ANTIGRAVITY_AGENT = '1';
+    env.ANTIGRAVITY_CONVERSATION_ID = sessionId;
+    return env;
+  }
   env[codex ? 'CODEX_SESSION_ID' : 'CLAUDE_CODE_SESSION_ID'] = sessionId;
   return env;
 }

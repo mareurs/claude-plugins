@@ -163,6 +163,12 @@ export function emitInjectSteps(text) {
   };
 }
 
+// The environment of a hook child that the bridge starts. CS_COMPANION_HARNESS=agy is how the shared hooks
+// know the host: process ancestry cannot say it, because agy may run inside a Claude Code shell.
+export function subHookEnv(env = process.env) {
+  return { ...env, CS_COMPANION_HARNESS: 'agy' };
+}
+
 function runSubHook(scriptName, ccPayload, timeoutMs = 8000) {
   const scriptPath = join(CC_HOOKS, scriptName);
   if (!existsSync(scriptPath)) return '';
@@ -170,6 +176,7 @@ function runSubHook(scriptName, ccPayload, timeoutMs = 8000) {
     input: JSON.stringify(ccPayload),
     encoding: 'utf8',
     timeout: timeoutMs,
+    env: subHookEnv(),
     stdio: ['pipe', 'pipe', 'ignore'],
   });
   if (r.status !== 0 || !r.stdout) return '';

@@ -132,6 +132,29 @@ const tests = {
   child_env_under_codex_holds_only_the_codex_id() {
     assert.deepEqual(scratchChildEnv({ PATH: '/x', CLAUDE_CODE_SESSION_ID: 'a' }, 's-1', true), { PATH: '/x', CODEX_SESSION_ID: 's-1' });
   },
+  // The bug: agy exports ANTIGRAVITY_AGENT and ANTIGRAVITY_CONVERSATION_ID to the shell of its agent, and
+  // codescout's Session::from_env reads them there. A box seeded under CLAUDE_CODE_SESSION_ID is one the
+  // agent's bare `codescout box scratch` never opens.
+  child_env_under_agy_holds_only_the_agy_conversation() {
+    const base = {
+      PATH: '/x',
+      CS_COMPANION_HARNESS: 'agy',
+      CLAUDE_CODE_SESSION_ID: 'inherited',
+      CODEX_SESSION_ID: 'b',
+      ANTIGRAVITY_SOURCE_METADATA: '{"rootConversationId":"other"}',
+    };
+    assert.deepEqual(scratchChildEnv(base, 's-1', false), {
+      PATH: '/x',
+      CS_COMPANION_HARNESS: 'agy',
+      ANTIGRAVITY_AGENT: '1',
+      ANTIGRAVITY_CONVERSATION_ID: 's-1',
+    });
+    assert.equal(base.CLAUDE_CODE_SESSION_ID, 'inherited', 'the base environment is not changed');
+  },
+  child_env_without_the_agy_marker_ignores_agy_variables() {
+    const base = { PATH: '/x', ANTIGRAVITY_AGENT: '1', ANTIGRAVITY_CONVERSATION_ID: 'leftover' };
+    assert.deepEqual(scratchChildEnv(base, 's-1', false), { ...base, CLAUDE_CODE_SESSION_ID: 's-1' });
+  },
   two_open_entries_count_two_with_the_exact_call() {
     const root = mkRoot();
     answer(root, { shown: true, key: 'scratch', entries: [{}, {}] });

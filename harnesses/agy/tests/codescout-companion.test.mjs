@@ -15,6 +15,7 @@ import {
   detectFactsForAgy,
   emitInjectSteps,
   resolveCwd,
+  subHookEnv,
 } from '../codescout-companion/hooks/agy-bridge.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -154,6 +155,12 @@ test('emitInjectSteps and resolveCwd follow agy hook contract', () => {
   });
   assert.equal(resolveCwd({ cwd: '/a', workspacePaths: ['/b'] }), '/a');
   assert.equal(resolveCwd({ workspacePaths: ['/b'] }), '/b');
+});
+
+test('subHookEnv marks the child as an agy hook and leaves the environment it was given alone', () => {
+  const base = { PATH: '/x', CLAUDE_CODE_SESSION_ID: 'inherited' };
+  assert.deepEqual(subHookEnv(base), { ...base, CS_COMPANION_HARNESS: 'agy' });
+  assert.deepEqual(base, { PATH: '/x', CLAUDE_CODE_SESSION_ID: 'inherited' });
 });
 
 test('run.sh pre-tool-use returns valid agy JSON on stdout and exits 0', () => {
