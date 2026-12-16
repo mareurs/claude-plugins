@@ -80,19 +80,19 @@ Ask one specific question the peer can answer from its context. Then read the an
 
 - It is the peer's self-report, not a fact you verified.
 - `as_of` is the peer's last transcript write; the answer may be stale.
-- A fork of the peer answers (it refuses edits but is not read-only), and the **peer's profile
-  pays**. Each asker has a daily bound of 2.0 USD; the profile file
-  `session-bridge-ask-bound-usd` sets another, or `off`.
+- A fork of the peer answers (it refuses edits; it is not read-only) and the **peer's profile
+  pays**. The daily bound per asker is 2.0 USD; the profile file `session-bridge-ask-bound-usd`
+  sets another, or `off`.
 - An agy peer answers in its live turn (it may act) by a notice: no `as_of`, no bound;
   `status: pending` means it comes later.
 - You cannot ask yourself; an ambiguous target is refused with the candidates.
 
 `list_sessions` shows who is live. The `cwd` of a Claude Code row is where the process was launched,
 not where the session works: a session can change its project without changing it. So do not read
-occupancy from `list_sessions`, and do not attribute a file change to a session nearby. Ask the session.
+occupancy from `list_sessions` or blame a nearby session for a file change. Ask the session.
 
 `send_message` reaches only a loaded Codex thread, and it starts a normal turn that may use tools.
-For a message to a Claude Code session see Messaging one session.
+For a Claude Code session see Messaging one session.
 
 ## Messaging one session
 
