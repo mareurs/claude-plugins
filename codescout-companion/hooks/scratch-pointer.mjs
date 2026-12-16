@@ -77,7 +77,7 @@ $ codescout box scratch add --kind plan --title "${SCRATCH_SEED_TITLE}"
 ${key}
 $ codescout box scratch list
 ${row}
-Before your final answer, run \`codescout box scratch add --kind residual --title T\` once for each step you leave undone; the next session reads it. Then run \`codescout box scratch close ${key} done\`. Kinds: note|todo|question|ruling|plan|friction|residual. File a \`friction\` when a call cost you a turn.
+Before your final answer, run \`codescout box scratch add --kind residual --title T\` once for each step of your task that you leave undone; the next session reads it. Then run \`codescout box scratch close ${key} done\`. Kinds: note|todo|question|ruling|plan|friction|residual. File a \`friction\` when a call cost you a turn.
 The box is kept 14 days after the session stops. Finish each open entry, or hand it to a box with better context: \`codescout box scratch promote <entry> --to <box>/<collection>\`. Open \`friction\` and \`residual\` entries are promoted by the next \`codescout box\` in the main checkout. A lesson or friction that must outlive this box belongs in its proper place: \`codescout box\` lists the boxes and what each takes.`;
 }
 

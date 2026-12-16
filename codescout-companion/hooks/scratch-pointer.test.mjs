@@ -269,7 +269,7 @@ const tests = {
       '$ codescout box scratch list',
       `\n${row}\n`,
       'codescout box scratch close',
-      'Before your final answer, run `codescout box scratch add --kind residual --title T` once for each step you leave undone; the next session reads it.',
+      'Before your final answer, run `codescout box scratch add --kind residual --title T` once for each step of your task that you leave undone; the next session reads it.',
       `Then run \`codescout box scratch close ${key} done\`.`,
       '--kind residual',
       'next session',
