@@ -72,12 +72,13 @@ export function scratchSeed({ root, binary, sessionId, codex, timeoutMs = 3000, 
 
 // The demo: the commands the hook ran with their real output, then the rules. It replaces the prose text.
 export function scratchDemoText({ key, row }) {
-  return `Scratch box of this session, made by the start hook:
+  return `codescout created a scratch box for you, for your plans, todos, notes, frictions and residuals:
 $ codescout box scratch add --kind plan --title "${SCRATCH_SEED_TITLE}"
 ${key}
 $ codescout box scratch list
 ${row}
-Before your final answer, run \`codescout box scratch add --kind residual --title T\` once for each step you leave undone; the next session reads it. Then run \`codescout box scratch close ${key} done\`. Kinds: note|todo|question|ruling|plan|friction|residual. File a \`friction\` when a call cost you a turn. Entries expire 14 days after the session stops; open \`friction\` and \`residual\` entries are promoted by the next \`codescout box\` in the main checkout.`;
+Before your final answer, run \`codescout box scratch add --kind residual --title T\` once for each step you leave undone; the next session reads it. Then run \`codescout box scratch close ${key} done\`. Kinds: note|todo|question|ruling|plan|friction|residual. File a \`friction\` when a call cost you a turn.
+The box is kept 14 days after the session stops. Finish each open entry, or hand it to a box with better context: \`codescout box scratch promote <entry> --to <box>/<collection>\`. Open \`friction\` and \`residual\` entries are promoted by the next \`codescout box\` in the main checkout. A lesson or friction that must outlive this box belongs in its proper place: \`codescout box\` lists the boxes and what each takes.`;
 }
 
 // The number of open entries that OTHER sessions left in their scratch boxes, or null when the call fails:

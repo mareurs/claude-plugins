@@ -263,7 +263,7 @@ const tests = {
     assert.equal(Buffer.byteLength(row), 62);
     const t = scratchDemoText({ key, row });
     for (const part of [
-      'Scratch box of this session, made by the start hook:',
+      'codescout created a scratch box for you, for your plans, todos, notes, frictions and residuals:',
       '$ codescout box scratch add --kind plan --title "Plan of this session"',
       `\n${key}\n`,
       '$ codescout box scratch list',
@@ -273,15 +273,19 @@ const tests = {
       `Then run \`codescout box scratch close ${key} done\`.`,
       '--kind residual',
       'next session',
-      '14 days',
-      'promoted by the next `codescout box`',
+      'The box is kept 14 days after the session stops.',
+      'Finish each open entry, or hand it to a box with better context: `codescout box scratch promote <entry> --to <box>/<collection>`.',
+      'promoted by the next `codescout box` in the main checkout',
+      'A lesson or friction that must outlive this box belongs in its proper place: `codescout box` lists the boxes and what each takes.',
       'friction',
     ]) {
       assert.ok(t.includes(part), part);
     }
     assert.ok(t.indexOf('--kind residual --title T') < t.indexOf(`scratch close ${key} done`), 'the residual step comes before the close step');
     assert.ok(!t.includes('Files go in the scratchpad dir'));
-    assert.ok(Buffer.byteLength(t) <= 770, `${Buffer.byteLength(t)} bytes`);
+    // A scratch box is one collection and its name is reserved: the binary refuses an own collection in it.
+    assert.ok(!/own collection/i.test(t), 'no promise of own collections');
+    assert.ok(Buffer.byteLength(t) <= 1300, `${Buffer.byteLength(t)} bytes`);
   },
   fallback_text_names_the_kinds_the_step_and_the_expiry_within_770_bytes() {
     const t = SCRATCH_SESSION_TEXT;

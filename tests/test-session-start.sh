@@ -335,7 +335,7 @@ else fail "scratch: a failing root view gives no earlier-sessions line" "$OUT"; 
 # The seed: a session with no box of its own gets the plan and the commands with their output.
 scratch_answer '{"shown":true,"key":"scratch","entries":[]}'; scratch_seed_answer
 OUT=$(ss_run claude startup s-1)
-if assert_context_contains "$OUT" 'Scratch box of this session, made by the start hook:' \
+if assert_context_contains "$OUT" 'codescout created a scratch box for you' \
    && assert_context_contains "$OUT" '$ codescout box scratch add --kind plan --title "Plan of this session"' \
    && assert_context_contains "$OUT" "$SEED_KEY  open  Plan of this session" \
    && ! assert_context_contains "$OUT" 'Scratch box:' && ! assert_context_contains "$OUT" 'made the scratch box of session' \
@@ -345,21 +345,21 @@ if assert_context_contains "$OUT" 'Scratch box of this session, made by the star
 else fail "scratch: startup with an empty own box shows the demo" "$OUT; calls: $(cat "$SF/calls.log" 2>/dev/null)"; fi
 
 OUT=$(ss_run claude clear s-1)
-if assert_context_contains "$OUT" 'Scratch box of this session, made by the start hook:'; then
+if assert_context_contains "$OUT" 'codescout created a scratch box for you'; then
   pass "scratch: clear seeds the plan too"
 else fail "scratch: clear seeds the plan too" "$OUT"; fi
 
 scratch_answer '{"shown":true,"key":"scratch","entries":[]}'; scratch_seed_answer; printf '2' > "$SF/add-exit"
 OUT=$(ss_run claude startup s-1)
 if assert_context_contains "$OUT" 'Scratch box: a note this session needs later' && ! assert_context_contains "$OUT" 'NOT DONE' \
-   && ! assert_context_contains "$OUT" 'unknown kind' && ! assert_context_contains "$OUT" 'made by the start hook' \
+   && ! assert_context_contains "$OUT" 'unknown kind' && ! assert_context_contains "$OUT" 'codescout created a scratch box' \
    && [ "$(grep -c ' scratch add ' "$SF/calls.log")" -eq 1 ] && ! grep -q 'scratch list$' "$SF/calls.log"; then
   pass "scratch: add refused (an old binary) gives the prose text, no error text and no second attempt"
 else fail "scratch: add refused gives the prose text" "$OUT; calls: $(cat "$SF/calls.log" 2>/dev/null)"; fi
 
 scratch_answer '{"shown":true,"key":"scratch","entries":[]}'; scratch_seed_answer; printf '2' > "$SF/list-exit"
 OUT=$(ss_run claude startup s-1)
-if assert_context_contains "$OUT" 'Scratch box: a note this session needs later' && ! assert_context_contains "$OUT" 'made by the start hook' \
+if assert_context_contains "$OUT" 'Scratch box: a note this session needs later' && ! assert_context_contains "$OUT" 'codescout created a scratch box' \
    && ! assert_context_contains "$OUT" "$SEED_KEY"; then
   pass "scratch: add works and list fails gives the prose text, with no claim of a plan"
 else fail "scratch: list failing gives the prose text" "$OUT"; fi
@@ -368,7 +368,7 @@ else fail "scratch: list failing gives the prose text" "$OUT"; fi
 for src in resume compact someday; do
   scratch_answer '{"shown":true,"key":"scratch","entries":[]}'; scratch_seed_answer
   OUT=$(ss_run claude $src s-1)
-  if assert_context_contains "$OUT" 'Scratch box of this session, made by the start hook:' \
+  if assert_context_contains "$OUT" 'codescout created a scratch box for you' \
      && assert_context_contains "$OUT" "$SEED_KEY  open  Plan of this session" \
      && [ "$(grep -c ' scratch add ' "$SF/calls.log")" -eq 1 ]; then
     pass "scratch: $src with no box files the plan and shows the demo"

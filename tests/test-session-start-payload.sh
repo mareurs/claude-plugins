@@ -34,13 +34,13 @@ OUT=$(echo "$INPUT" | run_hook)
 CTX=$(echo "$OUT" | jq -r '.hookSpecificOutput.additionalContext // empty')
 SIZE=${#CTX}
 
-# Test 1: total payload size budget. 2400 B, not 2048: the fixture payload measured 2399 B with the former 770 B scratch
-# start text. The demo text (commands with their real output, then the rules) and the prose text each stay within
-# 770 B, so the pin holds; Tests 8 and 9 measure both with a fake binary. The 2 KB preview guard is Test 2.
-if [ "$SIZE" -le 2400 ]; then
-  pass "payload size $SIZE B ≤ 2400"
+# Test 1: total payload size budget. 2900 B, not 2048: the demo text of the scratch box (commands with their real
+# output, then the rules) stays within 1300 B and the prose text within 770 B; Tests 8 and 9 measure both with a
+# fake binary. The 2 KB preview guard is Test 2.
+if [ "$SIZE" -le 2900 ]; then
+  pass "payload size $SIZE B ≤ 2900"
 else
-  fail "payload size $SIZE B exceeds the 2400 B budget"
+  fail "payload size $SIZE B exceeds the 2900 B budget"
 fi
 
 # Test 2: recon pointer present in first 2 KB
@@ -111,17 +111,17 @@ run_fake_hook() {
 }
 check_scratch_payload() { # <label> <text the payload must hold> <context>
   local size=${#3}
-  if [ "$size" -le 2400 ] && printf '%s' "$3" | grep -qF "$2" \
+  if [ "$size" -le 2900 ] && printf '%s' "$3" | grep -qF "$2" \
      && printf '%s' "$3" | head -c 2048 | grep -q "codescout-companion:reconnaissance"; then
-    pass "$1: payload $size B <= 2400, recon pointer in first 2 KB"
+    pass "$1: payload $size B <= 2900, recon pointer in first 2 KB"
   else
-    fail "$1: payload $size B (budget 2400), text and recon pointer" "holds text: $(printf '%s' "$3" | grep -cF "$2")"
+    fail "$1: payload $size B (budget 2900), text and recon pointer" "holds text: $(printf '%s' "$3" | grep -cF "$2")"
   fi
 }
 
 # Test 8: the demo payload
 CTX_DEMO=$(run_fake_hook "")
-check_scratch_payload "scratch demo" 'Scratch box of this session, made by the start hook:' "$CTX_DEMO"
+check_scratch_payload "scratch demo" 'codescout created a scratch box for you' "$CTX_DEMO"
 
 # Test 9: the prose payload (the binary refuses the seed)
 touch "$T/add-exit"
