@@ -514,12 +514,18 @@ fn post_commit_once_posts_one_row_per_repo_and_patch_even_when_racing() {
                     n.origin = Origin::Commit;
                     n.patch_id = Some(format!("patch-{round}"));
                     match &store {
-                        Ok(s) => s.post_commit_once(n).map(|r| r.is_some()).map_err(|e| e.to_string()),
+                        Ok(s) => s
+                            .post_commit_once(n)
+                            .map(|r| r.is_some())
+                            .map_err(|e| e.to_string()),
                         Err(e) => Err(e.to_string()),
                     }
                 })
                 .collect();
-            results.into_iter().map(|r| r.unwrap()).collect::<Vec<bool>>()
+            results
+                .into_iter()
+                .map(|r| r.unwrap())
+                .collect::<Vec<bool>>()
         })
     };
     let (ta, tb) = (
