@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: held
 title: 'scratch start demo: ''each step of your task'' stops the residuals filed when nothing is left undone'
+closed: 2026-12-16
 created: 2026-12-16
 entry_kind: audit
 log:
 - '2026-12-16 open created codescout:6c9ebd17-73cd-4dd1-b30a-66ff51946c75'
+- '2026-12-16 open -> held codescout:6c9ebd17-73cd-4dd1-b30a-66ff51946c75'
 status_since: 2026-12-16
 ---
 
@@ -16,3 +18,7 @@ status_since: 2026-12-16
 **Prediction:** A at most 1/10, B at least 8/10. Held.
 **Confidence:** medium. n=10 per arm; 0/10 against 3/10 is not significant on its own; experimenter-written tasks; one model. The plugin snapshot did not hold the box map of 729139a5.
 **Outcome:** held.
+
+## Closed
+
+Measured 2026-12-16: A 0/10, B 10/10.
