@@ -25,3 +25,7 @@ status_since: 2026-12-16
 **Tests added:** the regression test and its `path:line`, or why there is none.
 
 **Resume:** the next concrete action.
+
+## Now
+
+Measured 2026-12-16 in codemode (CC 2.1.348), mod code-status, a session.compact hook instrumented to log on entry. Three manual /compact runs wrote no entry line, while session.start, turn.complete and session.measure hooks of the same module logged normally. The types doc says session.compact "fires when the conversation is about to be compacted (/compact ...)". Consequence: no mod event fires at a manual compaction; session.measure fires only after the next response (context tokens then correct). The gauge is stale from /compact until the first reply. Also measured: /reload-plugins loads a directory-source mod from the repo working tree, not the versioned cache copy.
