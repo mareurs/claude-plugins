@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: partial
 title: 'scratch start demo, longer block: the residual directive holds on a failed step, but also files noise when nothing is left undone'
+closed: 2026-12-16
 created: 2026-12-16
 entry_kind: audit
 log:
 - '2026-12-16 open created codescout:6c9ebd17-73cd-4dd1-b30a-66ff51946c75'
+- '2026-12-16 open -> partial codescout:6c9ebd17-73cd-4dd1-b30a-66ff51946c75'
 status_since: 2026-12-16
 ---
 
@@ -30,3 +32,7 @@ New text on A: 2 of the 3 record `codescout onboard` not run, 1 records a CHANGE
 **Prediction:** A at most 1/10, B at least 8/10. (Scored for this run: B at least 8/10 held; A 0/10 failed.)
 **Confidence:** medium. n=10 per arm, one task pair, one model, experimenter-written tasks. 3/10 against 5/10 does not separate the two texts.
 **Outcome:** partial.
+
+## Closed
+
+Measured 2026-12-16: B 10/10 held, A 3/10 against a prediction of 0. Same-day control with the previous text on A: 5/10.

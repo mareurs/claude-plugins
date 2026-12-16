@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: 'companion SessionStart: a session that resumes or compacts never gets the seeded scratch box, so one older than the seed has none until it adds an entry'
+closed: 2026-12-16
 created: 2026-12-16
 entry_kind: bug
 log:
 - '2026-12-16 open created codescout:7e910a5c-ffda-4abe-ac50-92969d8a6aa1'
+- '2026-12-16 open -> fixed codescout:6c9ebd17-73cd-4dd1-b30a-66ff51946c75'
 severity: low
 status_since: 2026-12-16
 ---
@@ -25,3 +27,7 @@ status_since: 2026-12-16
 **Effect.** Nothing was lost by the missing box itself: a first `add` makes it. The session was never shown its own box with a real entry, and filed nothing until asked.
 
 **Wanted (operator, as relayed by session a1f7dd5b):** at SessionStart the hook makes the box, says it did, and how to use it. One way: seed on any source when the box is empty. Not tried.
+
+## Closed
+
+Fixed in 16497fa9, released as codescout-companion 1.27.3 (a8a5ad8a, local, not pushed). The start hook now makes the box for a session that has none, whatever its source. Checked with the real binary: a resume with no box files the plan; a second resume and a compact with all entries closed file nothing.
