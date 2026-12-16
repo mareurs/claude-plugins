@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { limitsFromCache, MAX_AGE_SECONDS } from '../hooks/limits'
+import { limitsFromCache, MAX_AGE_SECONDS, needsFetch, REFETCH_SECONDS } from '../hooks/limits'
 
 const NOW = Date.parse('2026-12-15T12:00:00Z')
 const fresh = Math.floor(NOW / 1000) - 60
@@ -42,4 +42,26 @@ test('a missing or malformed cache, an unknown kind and a scope with no name giv
   expect(limitsFromCache({ fetched_at: fresh, limits: 'x' as any }, NOW)).toEqual([])
   const odd = [{ kind: 'monthly', percent: 5 }, { kind: 'weekly_scoped', percent: 5 }, { kind: 'session' }]
   expect(limitsFromCache({ fetched_at: fresh, limits: odd }, NOW)).toEqual([])
+})
+
+const sec = Math.floor(NOW / 1000)
+
+test('a missing, empty or unreadable cache is fetched', () => {
+  expect(needsFetch(undefined, NOW)).toBe(true)
+  expect(needsFetch({}, NOW)).toBe(true)
+  expect(needsFetch({ fetched_at: 'x' as any }, NOW)).toBe(true)
+})
+
+test('a cache younger than the refetch age is left alone, an older one is fetched', () => {
+  expect(needsFetch({ fetched_at: sec - REFETCH_SECONDS }, NOW)).toBe(false)
+  expect(needsFetch({ fetched_at: sec - REFETCH_SECONDS - 1 }, NOW)).toBe(true)
+  expect(REFETCH_SECONDS).toBeLessThan(MAX_AGE_SECONDS)
+})
+
+test('a backoff in the future stops the fetch, one in the past or zero does not', () => {
+  const old = sec - 5000
+  expect(needsFetch({ fetched_at: old, retry_after: sec + 60 }, NOW)).toBe(false)
+  expect(needsFetch({ retry_after: sec + 60 }, NOW)).toBe(false)
+  expect(needsFetch({ fetched_at: old, retry_after: sec - 1 }, NOW)).toBe(true)
+  expect(needsFetch({ fetched_at: old, retry_after: 0 }, NOW)).toBe(true)
 })

@@ -6,6 +6,10 @@ import type { Limit } from '../types'
 // is not shown: where the shell bar no longer runs, an old figure would be a wrong one.
 export const MAX_AGE_SECONDS = 900
 
+// The mod fetches the usage itself when the cache is older than this: a shell bar that still runs
+// refreshes the cache every 5 minutes, so an older one means that no bar writes it.
+export const REFETCH_SECONDS = 600
+
 type CacheLimit = {
   kind?: string
   percent?: number
@@ -15,7 +19,7 @@ type CacheLimit = {
   scope_key?: string
 }
 
-export type UsageCache = { fetched_at?: number; limits?: CacheLimit[] }
+export type UsageCache = { fetched_at?: number; retry_after?: number; limits?: CacheLimit[] }
 
 // `session` is the 5-hour window, `weekly_all` the 7-day window, `weekly_scoped` the weekly window of one
 // model (`7dF` for Fable). A window whose reset time has passed is dropped, as the engine does.
@@ -37,4 +41,14 @@ export function limitsFromCache(cache: UsageCache | undefined, nowMs: number): L
     }
   }
   return out
+}
+
+// Whether the mod must fetch the usage: the cache is missing or older than REFETCH_SECONDS, and no backoff
+// (`retry_after`, in epoch seconds) holds. A failed or refused fetch sets the backoff, so a slow or
+// refusing endpoint costs one try in a while, not one per turn.
+export function needsFetch(cache: UsageCache | undefined, nowMs: number): boolean {
+  const now = nowMs / 1000
+  if (cache && typeof cache.retry_after === 'number' && cache.retry_after > now) return false
+  if (!cache || typeof cache.fetched_at !== 'number') return true
+  return now - cache.fetched_at > REFETCH_SECONDS
 }

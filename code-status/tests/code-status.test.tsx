@@ -21,6 +21,9 @@ type DrawOptions = {
   // The engine reports no rate-limit windows; what the shell status line's cache file holds.
   noLimits?: boolean
   cache?: string
+  // What the cache file holds once the mod has run its fetch, and the exit code of that fetch.
+  afterFetch?: string
+  fetchExit?: number
   maxRows?: number
   columns?: number
   status?: string
@@ -38,6 +41,7 @@ type DrawOptions = {
 async function draw($: any, on: any, opts: DrawOptions = {}) {
   const store: Record<string, any> = {}
   const ran: string[][] = []
+  let fetched = false
   on('state.get', (_: any, e: any) => ({ value: store[JSON.stringify(e)] ?? { value: null, version: 0 } }))
   on('state.set', (_: any, e: any) => {
     store[JSON.stringify({ plugin: e.plugin, key: e.key })] = { value: e.value, version: 1 }
@@ -58,15 +62,17 @@ async function draw($: any, on: any, opts: DrawOptions = {}) {
   }))
   on('process.run', (_: any, e: any) => {
     ran.push(e.argv)
+    const isFetch = String(e.argv[2] ?? '').includes('oauth/usage')
+    if (isFetch) fetched = true
     return {
       value: {
-        exitCode: 0,
+        exitCode: isFetch ? (opts.fetchExit ?? 0) : 0,
         stderr: '',
         stdout:
           e.argv[0] === 'git'
             ? (opts.status ?? '## master...origin/master [ahead 1]\n M a.ts\n')
             : e.argv[0] === 'cat'
-              ? (opts.cache ?? '')
+              ? ((fetched ? opts.afterFetch : undefined) ?? opts.cache ?? '')
               : e.argv[0] === 'python3'
                 ? (opts.setting ?? '')
                 : (opts.buddy ?? BUDDY),
@@ -333,4 +339,49 @@ test('a narrow row drops 7d and the per-model weekly window together', async ($,
   const row = plain((await draw($, on, { noLimits: true, cache: usageCache(60), columns: 110 })).seen.split('\n')[0] ?? '')
 
   expect(row).not.toContain('7d')
+})
+
+// The fetch runs the mod's own script: it is the one command whose script text names the usage endpoint.
+const fetches = (ran: string[][]) => ran.filter(a => String(a[2] ?? '').includes('oauth/usage'))
+
+test('with no windows and no cache the mod fetches the usage once, for the profile of the session, and shows it', async ($, on) => {
+  const { seen, ran } = await draw($, on, { noLimits: true, cache: '', afterFetch: usageCache(0), columns: 250 })
+  const row = plain(seen.split('\n')[0] ?? '')
+
+  expect(fetches(ran)).toHaveLength(1)
+  expect(fetches(ran)[0]?.at(-1)).toBe('/home/u/.claude-work')
+  expect(row).toMatch(/5h ▰▱▱▱▱ 14%/)
+  expect(row).toMatch(/7d ▰▰▱▱▱ 36%/)
+})
+
+test('a cache older than the refetch age is fetched again', async ($, on) => {
+  const { ran } = await draw($, on, { noLimits: true, cache: usageCache(700), afterFetch: usageCache(0), columns: 250 })
+
+  expect(fetches(ran)).toHaveLength(1)
+})
+
+test('a cache younger than the refetch age is not fetched', async ($, on) => {
+  const { ran } = await draw($, on, { noLimits: true, cache: usageCache(100), columns: 250 })
+
+  expect(fetches(ran)).toHaveLength(0)
+})
+
+test('a backoff in the cache stops the fetch', async ($, on) => {
+  const backoff = JSON.stringify({ retry_after: Math.floor(Date.now() / 1000) + 300 })
+  const { ran } = await draw($, on, { noLimits: true, cache: backoff, columns: 250 })
+
+  expect(fetches(ran)).toHaveLength(0)
+})
+
+test('the usage is not fetched when the engine reports windows', async ($, on) => {
+  const { ran } = await draw($, on, { cache: '', columns: 250 })
+
+  expect(fetches(ran)).toHaveLength(0)
+})
+
+test('a failed fetch leaves the limits out and breaks nothing', async ($, on) => {
+  const row = plain((await draw($, on, { noLimits: true, cache: '', fetchExit: 1, columns: 250 })).seen.split('\n')[0] ?? '')
+
+  expect(row).toContain('Sonnet 5.5')
+  expect(row).not.toMatch(/5h|7d/)
 })

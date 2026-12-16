@@ -3,7 +3,7 @@ import type { Register } from 'claude-code'
 
 import type { Buddy, Limit, Snap } from '../types'
 import { effectiveWindow, fmtDuration, fmtTokens } from './format'
-import { limitsFromCache, type UsageCache } from './limits'
+import { limitsFromCache, needsFetch, type UsageCache } from './limits'
 import { effortInReply, prettyModel } from './model'
 
 const snapAtom = atom({ plugin: 'code-status', key: 'snap' } as const, null)
@@ -126,6 +126,64 @@ async function compactSetting($: any, cwd: string, cfg: string): Promise<string>
   }
 }
 
+// The usage of the account, fetched with the profile's own access token and written to the cache file in the
+// shell bar's format. The token is read inside the script, so it is never in an argument list or in the mod.
+// A backoff is written before the request: a slow or killed fetch must not run again on the next turn.
+// An expired token is skipped without a backoff: Claude Code renews it on its next request.
+const FETCH_PY = `
+import os, sys, json, time, urllib.request, urllib.error
+cfg = sys.argv[1]
+cache = cfg + "/statusline-usage-cache.json"
+now = int(time.time())
+try:
+    cred = json.load(open(cfg + "/.credentials.json"))["claudeAiOauth"]
+    token = cred["accessToken"]
+    if not token or (cred.get("expiresAt") or 0) / 1000 <= now:
+        sys.exit(0)
+except Exception:
+    sys.exit(0)
+
+def load():
+    try:
+        return json.load(open(cache))
+    except Exception:
+        return {}
+
+def save(o):
+    tmp = "%s.%d.tmp" % (cache, os.getpid())
+    with open(tmp, "w") as f:
+        json.dump(o, f)
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, cache)
+
+old = load()
+save({**old, "retry_after": now + 120})
+req = urllib.request.Request(
+    "https://api.anthropic.com/api/oauth/usage",
+    headers={"Authorization": "Bearer " + token, "anthropic-beta": "oauth-2025-04-20"},
+)
+try:
+    body = json.load(urllib.request.urlopen(req, timeout=5))
+    save({**body, "fetched_at": now, "stale": False, "retry_after": 0})
+except urllib.error.HTTPError as e:
+    if e.code in (401, 403, 429):
+        wait = e.headers.get("retry-after", "")
+        save({**old, "retry_after": now + (int(wait) if wait.isdigit() else 3600)})
+    sys.exit(1)
+except Exception:
+    sys.exit(1)
+`
+
+// Runs FETCH_PY for the profile; true when the cache file holds a new reading.
+async function fetchUsage($: any, cfg: string): Promise<boolean> {
+  try {
+    const r = await $.process.run(['python3', '-c', FETCH_PY, cfg], { timeoutMs: 8000 })
+    return r.exitCode === 0
+  } catch {
+    return false
+  }
+}
+
 // The rate-limit cache of the shell status line, in the profile's folder; nothing when it is absent or not JSON.
 async function usageCache($: any, cfg: string): Promise<UsageCache | undefined> {
   if (!cfg) return undefined
@@ -163,8 +221,14 @@ async function gather($: any, compacted?: { tokensAfter?: number }): Promise<Sna
     snap.ctxEstimate = compacted !== undefined && snap.tokens !== undefined
     snap.startedAt = startedAt
     snap.limits = rateLimits.map((w: any): Limit => ({ kind: w.kind, pct: w.percentUsed, resetsAt: w.resetsAt }))
-    // The engine reports no windows in some profiles: the shell status line's cache has them.
-    if (snap.limits.length === 0) snap.limits = limitsFromCache(await usageCache($, cfg), await $.clock.now())
+    // The engine reports no windows in some profiles: the cache file has them. The shell status line writes
+    // it where that runs; where it does not, or has stopped, the mod fetches the usage itself.
+    if (snap.limits.length === 0) {
+      const now = await $.clock.now()
+      let cache = await usageCache($, cfg)
+      if (cfg && needsFetch(cache, now) && (await fetchUsage($, cfg))) cache = await usageCache($, cfg)
+      snap.limits = limitsFromCache(cache, now)
+    }
     if (cost) {
       snap.usd = cost.usd
       snap.isEstimate = cost.hasUnknownPrice === true
