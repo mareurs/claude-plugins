@@ -109,8 +109,8 @@ fn fork_argv_is_pinned() {
 #[test]
 fn fork_argv_keeps_the_parents_tool_list_so_the_fork_reads_its_cache() {
     // A tool taken out of the list changes the cached prefix: the fork then writes the whole
-    // context again (0.621 USD against 0.036 USD, measured 2026-12-13). The fork stays read-only
-    // by a permission rule instead.
+    // context again (0.621 USD against 0.036 USD, measured 2026-12-13). A permission rule limits
+    // the fork instead; it is not read-only (README, Fork limits).
     let argv = fork_argv("S", "Q");
     for flag in ["--tools", "--disallowedTools", "--disallowed-tools"] {
         assert!(

@@ -1,6 +1,6 @@
 {
   "name": "session-bridge",
-  "description": "Channel between Claude Code and Codex sessions: ask read-only forks, post repository notices, and send messages to original loaded Codex threads.",
+  "description": "Channel between Claude Code and Codex sessions: ask forks, post repository notices, and send messages to original loaded Codex threads.",
   "version": "0.8.9",
   "author": {
     "name": "Marius"

@@ -1,4 +1,4 @@
-//! Ask a live session a question through a pinned, read-only fork of it.
+//! Ask a live session a question through a pinned fork of it.
 //!
 //! The argv is the load-bearing safety property: every ask carries `--fork-session` and
 //! `--no-session-persistence`, whatever the caller passes. The question goes after `--`.
@@ -81,13 +81,16 @@ pub(crate) fn configure_target_auth(
 /// The prompt cache is per model, so any other model reads none of the parent's cache and pays the
 /// whole context as a cache write.
 ///
-/// The fork is read-only by a permission rule, not by a smaller tool list: `--permission-mode dontAsk`
-/// with `--allowedTools Read,Grep,Glob` denies the calls outside the three reads and the shell
-/// commands that write (six kinds tried on 2026-12-13: all refused), and the fork keeps the parent's
-/// tool list. The list is part of the prompt
+/// The fork is limited by a permission rule, not by a smaller tool list: `--permission-mode dontAsk`
+/// with `--allowedTools Read,Grep,Glob` denies the calls outside the three reads that ask for a
+/// permission (edits, shell commands that write, WebFetch: refused on 2026-12-13 and 2026-12-16), and
+/// the fork keeps the parent's tool list. It is NOT read-only: a tool that asks for no permission
+/// runs (SendMessage and RemoteTrigger ran in a fork on 2026-12-16; README, Fork limits). The list
+/// is part of the prompt
 /// cache prefix: `--tools Read,Grep,Glob` made every fork write the whole context again (0.621 USD
 /// against 0.036 USD, measured 2026-12-13). Never remove a tool from the list (`--tools`,
-/// `--disallowedTools`, also as `Bash(*)`): it costs the cache.
+/// `--disallowedTools`, also as `Bash(*)`): it costs the cache. A `PreToolUse` deny hook passed with
+/// `--settings` keeps the cache (measured 2026-12-16); that is the way to make the fork read-only.
 pub fn fork_argv(session_id: &str, question: &str) -> Vec<String> {
     [
         "-p",
