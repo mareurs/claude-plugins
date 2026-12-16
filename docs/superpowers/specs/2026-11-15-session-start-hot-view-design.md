@@ -63,13 +63,15 @@ At session start, the agent sees the live entries of each lifecycle collection t
    - each non-quiet view, verbatim;
    - one line `quiet (0 hot): a, b` when any collection was quiet;
    - one line `not shown: c (<reason>)` when any collection failed with a reason, and `not shown: d (hot-view unavailable)` for a failure without one.
-   - If no readme declares `hot_cap`, the hook adds nothing at all. No block, no line.
+   - If no readme declares `hot_cap`, the hook adds no `HOT VIEW` text. No block, no line.
+
+Amended 2026-12-16: a map of the boxes stands before the hot views. It is one line per item of `boxes[]` in `codescout box --json`, `<key>: <summary>`, with the summary cut at 100 characters and at most 16 boxes. It shows also when no readme declares `hot_cap`, and on the same events as the hot view. Collections past the limit of 8 are counted (`not checked: N more collections`), not named: on this machine's codescout checkout the list of their names was 1,069 bytes, and the map of 8 boxes is 838.
 
 ## My calls (correct any of these)
 
 - **When it fires:** on `startup`, `clear` and `compact`, and not on `resume`. A resumed transcript already holds the last view, while a compact or a clear has lost it.
 - **Module shape:** the logic lives in a new `codescout-companion/hooks/hot-view.mjs`, which exports one function that returns the block text. `session-start.mjs` imports it. The function takes the root, the binary path and a clock-free input, so a test can call it with a fake binary.
-- **Timeout:** 3 s per call, and at most 8 collections per session start. Collections beyond 8 are listed by name as `not checked: …`, so nothing is hidden silently.
+- **Timeout:** 3 s per call, and at most 8 collections per session start. Collections beyond 8 are counted (`not checked: N more collections`), so nothing is hidden silently.
 - **Size:** `hot_cap` bounds each view. The hook adds no second cap on the text.
 - **Opt-out:** `hot_view: false` in the routing config, the same pattern as `auto_index` and `drift_warnings`.
 - **Text mode, not `--json`:** the text is what the agent reads, and the contract defines it. `--json` would need a JavaScript renderer, which is a second renderer.

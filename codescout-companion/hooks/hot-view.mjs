@@ -1,4 +1,5 @@
-// Hot view block for the SessionStart hook. Asks `codescout box --json` which collections
+// Hot view block for the SessionStart hook: a map of the boxes, then the hot views. Asks
+// `codescout box --json` which boxes there are, with what each takes, and which collections
 // declare a hot_cap, asks `codescout hot-view <name>` for each, and composes one text block.
 // It builds no tracker path and reads no readme; everything comes from the binary. Fails
 // open: any error gives '' (or a per-collection "not shown" line), never an exception.
@@ -20,6 +21,10 @@ export const MAX_BYTES = 3000;
 export const MAX_ENTRIES = 3;
 
 const HEADER = 'HOT VIEW (codescout hot-view; this hook shows collections whose readme declares hot_cap):';
+// The map: one line per box. A box's summary is cut at the length `codescout box` cuts it at.
+export const MAX_MAP_BOXES = 16;
+export const MAX_SUMMARY_CHARS = 100;
+const MAP_HEADER = 'BOXES (what each takes; `codescout box <box>` lists its collections, `codescout box find <text>` searches all):';
 const NOT_SHOWN_PREFIX = 'NOT SHOWN — ';
 const UNAVAILABLE = 'hot-view unavailable';
 
@@ -93,14 +98,32 @@ function clipEntries(text, key, maxEntries) {
   return out.join('\n');
 }
 
+// `key: what it takes` for each item of `boxes` in the root view, so that a session knows where a
+// record belongs before its first box call. An answer without `boxes` (an old binary, a failed
+// call) gives no map.
+function boxMap(answer) {
+  const boxes = (Array.isArray(answer?.boxes) ? answer.boxes : []).filter((b) => typeof b?.key === 'string' && b.key);
+  if (boxes.length === 0) return '';
+  const lines = boxes.slice(0, MAX_MAP_BOXES).map((b) => {
+    const summary = Array.from(typeof b.summary === 'string' ? b.summary.replace(/\s+/g, ' ').trim() : '');
+    if (summary.length === 0) return `  ${b.key}`;
+    const cut = summary.length > MAX_SUMMARY_CHARS;
+    return `  ${b.key}: ${cut ? summary.slice(0, MAX_SUMMARY_CHARS - 1).join('') + '…' : summary.join('')}`;
+  });
+  if (boxes.length > MAX_MAP_BOXES) lines.push(`  and ${boxes.length - MAX_MAP_BOXES} more: \`codescout box\``);
+  return [MAP_HEADER, ...lines].join('\n') + '\n\n';
+}
+
 // A view that would pass `maxBytes` is left out whole and named in one pointer line; the next
 // view may still fit. Views come in sorted order, so the budget does not rank them. The line says
 // "left out of this block" because the budget belongs to the block: a view that fits alone is left
 // out when the views before it used the room, and "over the limit" would call its box too big.
 export function hotViewBlock({ root, binary, timeoutMs = TIMEOUT_MS, maxCollections = MAX_COLLECTIONS, maxBytes = MAX_BYTES, maxEntries = MAX_ENTRIES, answer = undefined }) {
   try {
+    if (answer === undefined) answer = fetchRootView(root, binary, timeoutMs);
+    const map = boxMap(answer);
     const keys = findHotCollections(root, binary, timeoutMs, answer);
-    if (keys.length === 0) return '';
+    if (keys.length === 0) return map;
     const checked = keys.slice(0, maxCollections);
     const rest = keys.slice(maxCollections);
     const views = [];
@@ -126,8 +149,8 @@ export function hotViewBlock({ root, binary, timeoutMs = TIMEOUT_MS, maxCollecti
     if (over.length) lines.push(`left out of this block, which holds ${maxBytes} bytes (read one with \`codescout box <name>\`): ${over.join(', ')}`);
     if (quiet.length) lines.push(`quiet (0 hot): ${quiet.join(', ')}`);
     if (notShown.length) lines.push(`not shown: ${notShown.join('; ')}`);
-    if (rest.length) lines.push(`not checked: ${rest.join(', ')} (limit ${maxCollections} per session start)`);
-    return lines.join('\n') + '\n\n';
+    if (rest.length) lines.push(`not checked: ${rest.length} more collections (limit ${maxCollections} per session start)`);
+    return map + lines.join('\n') + '\n\n';
   } catch {
     return '';
   }

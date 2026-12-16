@@ -6,6 +6,9 @@ import { spawnSync } from 'node:child_process';
 import { fetchRootView, findHotCollections, hotViewBlock, MAX_BYTES, MAX_ENTRIES } from './hot-view.mjs';
 
 const HEADER = 'HOT VIEW (codescout hot-view; this hook shows collections whose readme declares hot_cap):';
+const MAP_HEADER = 'BOXES (what each takes; `codescout box <box>` lists its collections, `codescout box find <text>` searches all):';
+// One item of `boxes` in `codescout box --json`.
+const box = (key, summary) => ({ key, title: key, summary, collections: [key + '/' + key] });
 
 const roots = [];
 function mkRoot() {
@@ -199,7 +202,32 @@ const tests = {
     boxAnswers(root, Array.from({ length: 10 }, (_, i) => col('c' + i)));
     const block = hotViewBlock({ root, binary: fakeBinary(root), maxCollections: 8 });
     assert.equal(hotViewCalls(root).length, 8);
-    assert.ok(block.endsWith('not checked: c8, c9 (limit 8 per session start)\n\n'), block);
+    assert.ok(block.endsWith('not checked: 2 more collections (limit 8 per session start)\n\n'), block);
+  },
+  the_block_opens_with_a_map_of_every_box_and_what_it_takes() {
+    const root = mkRoot();
+    const answer = { boxes: [box('quality', 'A defect or a gap.'), box('runtime', null)], collections: [col('busy')] };
+    const block = hotViewBlock({ root, binary: fakeBinary(root), answer });
+    assert.ok(block.startsWith(`${MAP_HEADER}\n  quality: A defect or a gap.\n  runtime\n\n${HEADER}\n`), block);
+  },
+  a_repository_with_boxes_and_no_hot_cap_gets_the_map_alone() {
+    const root = mkRoot();
+    const answer = { boxes: [box('quality', 'Takes.')], collections: [col('a', null)] };
+    assert.equal(hotViewBlock({ root, binary: fakeBinary(root), answer }), `${MAP_HEADER}\n  quality: Takes.\n\n`);
+    assert.deepEqual(hotViewCalls(root), []);
+  },
+  a_long_summary_is_clipped_in_the_map() {
+    const root = mkRoot();
+    const answer = { boxes: [box('a', 'x'.repeat(300))], collections: [] };
+    const block = hotViewBlock({ root, binary: fakeBinary(root), answer });
+    assert.equal(block, `${MAP_HEADER}\n  a: ${'x'.repeat(99)}…\n\n`);
+  },
+  boxes_past_the_map_limit_are_counted() {
+    const root = mkRoot();
+    const answer = { boxes: Array.from({ length: 20 }, (_, i) => box('b' + i, 's.')), collections: [] };
+    const block = hotViewBlock({ root, binary: fakeBinary(root), answer });
+    assert.equal(block.split('\n').filter((l) => /^  b\d+: s\.$/.test(l)).length, 16);
+    assert.ok(block.endsWith('  and 4 more: `codescout box`\n\n'), block);
   },
   a_view_over_the_byte_budget_becomes_a_pointer() {
     // Sorted: bigA, bigB, busy. The budget holds busy and one big view, not both big views.
