@@ -10,18 +10,18 @@ severity: low
 status_since: 2026-12-16
 ---
 
-**Summary:** what is broken, and who is affected.
+**Summary:** `tests/run-all.sh` prints the skip hint after every run, also when no tier suite was skipped. An agent that reads it looks for skipped suites that do not exist (release of codescout-companion 1.27.3).
 
-**Symptom:** the exact observed behavior, verbatim.
+**Symptom:** `  All of them: CS_TEST_ALL=1 tests/run-all.sh   One suite: bash <path above>` with no `SKIPPED` line above it, in a run that had `CS_TEST_ALL=1` set.
 
-**Reproduction:** copy-pasteable steps, with the output of `git rev-parse HEAD`.
+**Reproduction:** `CS_TEST_ALL=1 ./tests/run-all.sh` at `a8a5ad8a`; read the lines above `All suites passed.`.
 
-**Root cause:** the mechanism, with `path:line`. Add one line for what measured it.
+**Root cause:** `tests/run-all.sh:215` compares `"${TIER_COUNT[*]}"` with `"0 0 0 0"`, but `TIER_COUNT=(0 0)` at `tests/run-all.sh:54` has two elements, so the test is always true. Read from the source.
 
-**Evidence:** quoted output, with its source.
+**Evidence:** the release run of 2026-12-16 printed the hint; a grep of the whole output found `SKIPPED, not passed` only inside the fixtures of `test-run-all-tier.sh`.
 
-**Fix:** where the change lives. A workaround stays `mitigated`.
+**Fix:** none yet. Derive the condition from the counts, not from a literal of fixed length.
 
-**Tests added:** the regression test and its `path:line`, or why there is none.
+**Tests added:** none. `tests/test-run-all-tier.sh` can assert that a run with no skip prints no hint.
 
-**Resume:** the next concrete action.
+**Resume:** change the condition at `tests/run-all.sh:215`, then add that assertion.
