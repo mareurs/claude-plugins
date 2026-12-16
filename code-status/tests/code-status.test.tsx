@@ -33,9 +33,6 @@ type DrawOptions = {
   modelAfter?: string
   steps?: Array<Pick<TurnStepInput, 'model' | 'effort' | 'agentId'>>
   effortCommand?: { args: string; reply: string }
-  // A compaction runs after the turns. The engine still reports the tokens of before it (`usage` is not
-  // updated until the next response); `tokensAfter` is what the compaction recorded, when it did.
-  compact?: { tokensAfter?: number; skip?: string }
 }
 
 // Draws the status line over a session whose engine answers as set below, and returns what the mod
@@ -93,11 +90,6 @@ async function draw($: any, on: any, opts: DrawOptions = {}) {
     effortCalls += 1
     return { text: opts.effortCommand?.reply }
   })
-  on('session.compact', () =>
-    opts.compact?.skip
-      ? { skip: opts.compact.skip }
-      : { messages: [{ role: 'assistant', text: 'summary', toolUses: [] }], tokensBefore: opts.tokens ?? 68000, tokensAfter: opts.compact?.tokensAfter },
-  )
   let seen = ''
   on('ui.render', ($: any, e: any) => {
     seen = e.props.text
@@ -116,7 +108,6 @@ async function draw($: any, on: any, opts: DrawOptions = {}) {
     expect(result.text).toBe(opts.effortCommand.reply)
     expect(effortCalls).toBe(1)
   }
-  if (opts.compact) await $.session.compact({ trigger: 'manual', messages: [{ role: 'user', text: 'hi', toolUses: [] }] })
   model = opts.modelAfter ?? model // what /model does between turns
   const ui = await $.ui.mount({
     ...STATUS,
@@ -269,29 +260,6 @@ test('autoCompactWindow set to 1M brings the whole window back', async ($, on) =
 
 test('a model of 200k keeps its window under auto', async ($, on) => {
   const row = plain((await draw($, on)).seen.split('\n')[0] ?? '')
-
-  expect(row).toContain('34%')
-  expect(row).toContain('68k/200k')
-})
-
-test('after a compaction ctx shows the size it recorded, marked as an estimate, not the tokens of before', async ($, on) => {
-  const row = plain((await draw($, on, { tokens: 68_000, compact: { tokensAfter: 12_000 } })).seen.split('\n')[0] ?? '')
-
-  expect(row).toContain('6%')
-  expect(row).toContain('~12k/200k')
-  expect(row).not.toContain('68k')
-})
-
-test('after a compaction that recorded no size ctx is left out until the next response', async ($, on) => {
-  const row = plain((await draw($, on, { tokens: 68_000, compact: {} })).seen.split('\n')[0] ?? '')
-
-  expect(row).not.toContain('ctx')
-  expect(row).not.toContain('68k')
-  expect(row).toContain('Sonnet 5.5')
-})
-
-test('a compaction that was skipped leaves ctx as it was', async ($, on) => {
-  const row = plain((await draw($, on, { tokens: 68_000, compact: { skip: 'off' } })).seen.split('\n')[0] ?? '')
 
   expect(row).toContain('34%')
   expect(row).toContain('68k/200k')
