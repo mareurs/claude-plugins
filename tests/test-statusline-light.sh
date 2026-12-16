@@ -133,4 +133,20 @@ for pair in "59:32" "60:33" "85:31"; do
   fi
 done
 
+# ── Test 11: drawing never writes the git index (a lock would collide with an agent's git add) ──
+new_sandbox; light_on
+git -C "$SANDBOX/repo" add untracked.txt
+git -C "$SANDBOX/repo" -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -q -m t
+touch -d '2001-01-01' "$SANDBOX/repo/untracked.txt"   # stat-dirty: a plain git status rewrites the index
+BEFORE=$(stat -c %i "$SANDBOX/repo/.git/index")
+render "$(mk_input 34 "$SANDBOX/repo" "$RL_DEFAULT")" >/dev/null
+expect "light: the redraw leaves the git index alone" "$(stat -c %i "$SANDBOX/repo/.git/index")" "$BEFORE"
+
+# ── Test 12: a stale cache is marked with ~, as the primary script marks it ──
+new_sandbox; light_on
+printf '{"five_hour":{"utilization":40,"resets_at":"2030-01-01T00:00:00+00:00"},"seven_day":{"utilization":50,"resets_at":"2030-01-01T00:00:00+00:00"},"fetched_at":%s,"stale":true,"retry_after":0}\n' \
+  "$(date +%s)" > "$CLAUDE_CONFIG_DIR/statusline-usage-cache.json"
+OUT=$(render "$(mk_input 34 "$SANDBOX/repo")")
+expect "light: stale cache shows ~ before 5h and 7d" "$(plain <<<"$OUT")" "test-model │ ctx 34% │ 5h ~40% │ 7d ~50% │ ⎇ main ✱1"
+
 print_summary "statusline-light"

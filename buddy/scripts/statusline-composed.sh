@@ -178,11 +178,13 @@ INPUT=$(_merge_cache)
 # row: model │ ctx │ 5h │ 7d │ ⎇ branch ✱n. It starts no primary script, no Buddy rows
 # and no caveman badge. One jq call reads stdin; one git call reads the branch.
 
-# _light_gauge <label> <percent> — "label N%", the number green / yellow / red
+# _light_gauge <label> <percent> [stale] — "label N%", the number green / yellow / red;
+# a dim ~ before the number when <stale> is "true" (the cache could not refresh)
 _light_gauge() {
-  local c=$'\033[32m'
+  local c=$'\033[32m' s=""
   if (( $2 >= 85 )); then c=$'\033[31m'; elif (( $2 >= 60 )); then c=$'\033[33m'; fi
-  printf '%s%s%s %s%s%%%s' $'\033[90m' "$1" $'\033[0m' "$c" "$2" $'\033[0m'
+  [[ "${3:-}" == true ]] && s=$'\033[90m~\033[0m'
+  printf '%s%s%s %s%s%s%%%s' $'\033[90m' "$1" $'\033[0m' "$s" "$c" "$2" $'\033[0m'
 }
 
 render_light() {
@@ -196,14 +198,15 @@ render_light() {
     (.rate_limits.seven_day.used_percentage | pct),
     (.session_id // ""),
     (.workspace.current_dir // .cwd // ""),
+    (if .rate_limits_stale == true then "true" else "" end),
     "end"' 2>/dev/null)
-  [[ "${F[6]:-}" == end ]] || return 0
+  [[ "${F[7]:-}" == end ]] || return 0
 
   local parts=()
   [[ -n "${F[0]}" ]] && parts+=("${F[0]}")
   [[ -n "${F[1]}" ]] && parts+=("$(_light_gauge ctx "${F[1]}")")
-  [[ -n "${F[2]}" ]] && parts+=("$(_light_gauge 5h "${F[2]}")")
-  [[ -n "${F[3]}" ]] && parts+=("$(_light_gauge 7d "${F[3]}")")
+  [[ -n "${F[2]}" ]] && parts+=("$(_light_gauge 5h "${F[2]}" "${F[6]}")")
+  [[ -n "${F[3]}" ]] && parts+=("$(_light_gauge 7d "${F[3]}" "${F[6]}")")
 
   # Directory for git: the codescout-active marker of this session, else stdin.
   local dir="${F[5]}" marker="$_CFG/codescout-active/${F[4]}" d
@@ -213,7 +216,7 @@ render_light() {
   fi
 
   local st L=() first b n
-  if [[ -n "$dir" ]] && command -v git &>/dev/null && st=$(git -C "$dir" status -b --porcelain 2>/dev/null); then
+  if [[ -n "$dir" ]] && command -v git &>/dev/null && st=$(git --no-optional-locks -C "$dir" status -b --porcelain 2>/dev/null); then
     readarray -t L <<<"$st"
     first="${L[0]#\#\# }"
     n=$(( ${#L[@]} - 1 ))
