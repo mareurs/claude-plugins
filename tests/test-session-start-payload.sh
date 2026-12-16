@@ -94,7 +94,7 @@ mkdir -p "$T/fakebin"
 cat > "$T/fakebin/codescout" <<'FAKE'
 #!/bin/bash
 case "$*" in
-  *"scratch list --json") echo '{"shown":true,"key":"scratch","entries":[]}' ;;
+  *"scratch list --all --json") echo '{"shown":true,"key":"scratch","entries":[]}' ;;
   *"scratch add --kind plan --title Plan of this session")
     [ -f "$FAKE_ADD_EXIT" ] && { echo 'NOT DONE'; exit 2; }
     echo 2026-12-15-plan-of-this-session

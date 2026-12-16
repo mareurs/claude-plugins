@@ -222,7 +222,7 @@ SF="$T/scratchfake"; mkdir -p "$SF" "$T/sbin"
 cat > "$T/sbin/codescout" <<EOF
 #!/bin/bash
 echo "\$*" >> "$SF/calls.log"
-if [ "\$*" = "box --project $ROOT14 scratch list --json" ]; then
+if [ "\$*" = "box --project $ROOT14 scratch list --all --json" ]; then
   echo "\${CLAUDE_CODE_SESSION_ID-}|\${CODEX_SESSION_ID-}" >> "$SF/env.log"
   if [ -f "$SF/exit" ]; then echo 'NOT DONE — no such verb'; exit "\$(cat "$SF/exit")"; fi
   cat "$SF/answer.json"; exit 0
@@ -268,7 +268,7 @@ if assert_context_contains "$OUT" 'codescout box scratch add --kind note|todo|qu
   pass "scratch: an empty own box at startup gives the teaching text and no count"
 else fail "scratch: an empty own box at startup gives the teaching text" "$OUT"; fi
 
-scratch_answer '{"shown":true,"key":"scratch","entries":[{},{}]}'
+scratch_answer '{"shown":true,"key":"scratch","entries":[{"status":"open"},{"status":"open"}]}'
 OUT=$(ss_run claude compact s-1)
 if assert_context_contains "$OUT" "This session's scratch box has 2 open entries"; then
   pass "scratch: a compaction with 2 open entries names the count"
@@ -332,7 +332,7 @@ if ! assert_context_contains "$OUT" 'Earlier sessions left' && assert_context_co
   pass "scratch: a failing root view gives no earlier-sessions line; the teaching text stays"
 else fail "scratch: a failing root view gives no earlier-sessions line" "$OUT"; fi
 
-# The seed: a fresh session (startup, clear) with an empty own box gets the plan and the commands with their output.
+# The seed: a session with no box of its own gets the plan and the commands with their output.
 scratch_answer '{"shown":true,"key":"scratch","entries":[]}'; scratch_seed_answer
 OUT=$(ss_run claude startup s-1)
 if assert_context_contains "$OUT" 'Scratch box of this session, made by the start hook:' \
@@ -364,23 +364,34 @@ if assert_context_contains "$OUT" 'Scratch box: a note this session needs later'
   pass "scratch: add works and list fails gives the prose text, with no claim of a plan"
 else fail "scratch: list failing gives the prose text" "$OUT"; fi
 
-for src in resume compact; do
+# A missing box is made whatever the source of the session; a source the hook does not know counts too.
+for src in resume compact someday; do
   scratch_answer '{"shown":true,"key":"scratch","entries":[]}'; scratch_seed_answer
   OUT=$(ss_run claude $src s-1)
-  if assert_context_contains "$OUT" 'Scratch box: a note this session needs later' && ! assert_context_contains "$OUT" 'made by the start hook' \
-     && ! grep -q ' scratch add ' "$SF/calls.log"; then
-    pass "scratch: $src with an empty own box makes no add call and shows the prose text"
-  else fail "scratch: $src makes no add call" "$OUT; calls: $(cat "$SF/calls.log" 2>/dev/null)"; fi
+  if assert_context_contains "$OUT" 'Scratch box of this session, made by the start hook:' \
+     && assert_context_contains "$OUT" "$SEED_KEY  open  Plan of this session" \
+     && [ "$(grep -c ' scratch add ' "$SF/calls.log")" -eq 1 ]; then
+    pass "scratch: $src with no box files the plan and shows the demo"
+  else fail "scratch: $src with no box makes it" "$OUT; calls: $(cat "$SF/calls.log" 2>/dev/null)"; fi
 done
 
-scratch_answer '{"shown":true,"key":"scratch","entries":[{"kind":"todo"}]}'; scratch_seed_answer
+for src in startup resume compact; do
+  scratch_answer '{"shown":true,"key":"scratch","entries":[{"kind":"todo","status":"done"}]}'; scratch_seed_answer
+  OUT=$(ss_run claude $src s-1)
+  if assert_context_contains "$OUT" 'Scratch box: a note this session needs later' && ! assert_context_contains "$OUT" 'open entr' \
+     && ! grep -q ' scratch add ' "$SF/calls.log"; then
+    pass "scratch: $src with a box whose entries are all closed makes no add call"
+  else fail "scratch: $src with a closed-only box makes no add call" "$OUT; calls: $(cat "$SF/calls.log" 2>/dev/null)"; fi
+done
+
+scratch_answer '{"shown":true,"key":"scratch","entries":[{"kind":"todo","status":"open"}]}'; scratch_seed_answer
 OUT=$(ss_run claude startup s-1)
 if assert_context_contains "$OUT" 'Scratch box: a note this session needs later' && ! grep -q ' scratch add ' "$SF/calls.log"; then
   pass "scratch: a startup with an open entry makes no add call"
 else fail "scratch: a startup with an open entry makes no add call" "$OUT; calls: $(cat "$SF/calls.log" 2>/dev/null)"; fi
 
 # A box holding only the seeded plan counts 0: a compaction names no count and files no second plan.
-scratch_answer '{"shown":true,"key":"scratch","entries":[{"kind":"plan"}]}'; scratch_seed_answer
+scratch_answer '{"shown":true,"key":"scratch","entries":[{"kind":"plan","status":"open"}]}'; scratch_seed_answer
 OUT=$(ss_run claude compact s-1)
 if assert_context_contains "$OUT" 'Scratch box: a note this session needs later' && ! assert_context_contains "$OUT" 'open entr' \
    && ! grep -q ' scratch add ' "$SF/calls.log"; then

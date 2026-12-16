@@ -9,10 +9,10 @@ import {
   scratchDemoText,
   scratchEarlierCount,
   scratchEarlierLine,
-  scratchOpenCount,
   scratchSeed,
   scratchSeedDue,
   scratchSessionText,
+  scratchState,
   scratchSubagentLine,
 } from './scratch-pointer.mjs';
 
@@ -30,7 +30,7 @@ function fakeBinary(dir) {
     `#!/usr/bin/env bash
 echo "$*" >> "${dir}/calls.log"
 echo "\${CLAUDE_CODE_SESSION_ID-}|\${CODEX_SESSION_ID-}" >> "${dir}/env.log"
-# Four call shapes are part of the contract: box --project <root> scratch list --json (the gate),
+# Four call shapes are part of the contract: box --project <root> scratch list --all --json (the gate),
 # box --project <root> --json (the root view), and the seed: box --project <root> scratch add --kind plan
 # --title <title>, then box --project <root> scratch list. Anything else is a failure.
 if [ "$1" = "box" ] && [ "$2" = "--project" ] && [ "$4" = "scratch" ] && [ "$5" = "add" ] && [ "$#" -eq 9 ]; then
@@ -46,7 +46,7 @@ if [ "$1" = "box" ] && [ "$2" = "--project" ] && [ "$4" = "--json" ] && [ "$#" -
   if [ -f "${dir}/root-exit" ]; then echo 'NOT DONE'; exit "$(cat "${dir}/root-exit")"; fi
   cat "${dir}/root.json"; exit 0
 fi
-if [ "$1" != "box" ] || [ "$2" != "--project" ] || [ "$4" != "scratch" ] || [ "$5" != "list" ] || [ "$6" != "--json" ] || [ "$#" -ne 6 ]; then exit 101; fi
+if [ "$1" != "box" ] || [ "$2" != "--project" ] || [ "$4" != "scratch" ] || [ "$5" != "list" ] || [ "$6" != "--all" ] || [ "$7" != "--json" ] || [ "$#" -ne 7 ]; then exit 101; fi
 [ -f "${dir}/scratch-slow" ] && sleep 5
 if [ -f "${dir}/scratch-exit" ]; then echo 'NOT DONE — no such verb'; exit "$(cat "${dir}/scratch-exit")"; fi
 cat "${dir}/scratch.json"; exit 0
@@ -68,8 +68,8 @@ const seedFiles = (dir) => {
 const seed = (root, extra = {}) =>
   scratchSeed({ root, binary: fakeBinary(root), sessionId: 's-1', codex: false, env: { PATH: process.env.PATH }, ...extra });
 const lines = (dir, f) => (existsSync(join(dir, f)) ? readFileSync(join(dir, f), 'utf8').trim().split('\n') : []);
-const count = (root, extra = {}) =>
-  scratchOpenCount({ root, binary: fakeBinary(root), sessionId: 's-1', codex: false, env: { PATH: process.env.PATH }, ...extra });
+const state = (root, extra = {}) =>
+  scratchState({ root, binary: fakeBinary(root), sessionId: 's-1', codex: false, env: { PATH: process.env.PATH }, ...extra });
 
 const tests = {
   earlier_sessions_count_the_open_entries_of_the_other_sessions_with_the_exact_call() {
@@ -157,26 +157,31 @@ const tests = {
   },
   two_open_entries_count_two_with_the_exact_call() {
     const root = mkRoot();
-    answer(root, { shown: true, key: 'scratch', entries: [{}, {}] });
-    assert.equal(count(root, { env: { PATH: process.env.PATH, CODEX_SESSION_ID: 'stale' } }), 2);
-    assert.deepEqual(lines(root, 'calls.log'), [`box --project ${root} scratch list --json`]);
+    answer(root, { shown: true, key: 'scratch', entries: [{ status: 'open' }, { status: 'open' }] });
+    assert.deepEqual(state(root, { env: { PATH: process.env.PATH, CODEX_SESSION_ID: 'stale' } }), { exists: true, open: 2 });
+    assert.deepEqual(lines(root, 'calls.log'), [`box --project ${root} scratch list --all --json`]);
     assert.deepEqual(lines(root, 'env.log'), ['s-1|']);
   },
-  an_empty_own_box_counts_zero() {
+  a_missing_box_does_not_exist() {
     const root = mkRoot();
     answer(root, { shown: true, key: 'scratch', entries: [] });
-    assert.equal(count(root), 0);
+    assert.deepEqual(state(root), { exists: false, open: 0 });
+  },
+  a_box_with_only_closed_entries_exists_with_nothing_open() {
+    const root = mkRoot();
+    answer(root, { shown: true, key: 'scratch', entries: [{ status: 'done', kind: 'plan' }, { status: 'dropped', kind: 'todo' }] });
+    assert.deepEqual(state(root), { exists: true, open: 0 });
   },
   a_refusal_shuts_the_gate() {
     const root = mkRoot();
     writeFileSync(join(root, 'scratch-exit'), '2');
-    assert.equal(count(root), null);
+    assert.equal(state(root), null);
   },
   shown_without_an_entries_array_shuts_the_gate() {
     for (const obj of [{ shown: true }, { shown: true, entries: {} }, { shown: false, entries: [] }]) {
       const root = mkRoot();
       answer(root, obj);
-      assert.equal(count(root), null, JSON.stringify(obj));
+      assert.equal(state(root), null, JSON.stringify(obj));
     }
   },
   a_hung_binary_shuts_the_gate_within_the_timeout() {
@@ -184,28 +189,26 @@ const tests = {
     answer(root, { shown: true, entries: [] });
     writeFileSync(join(root, 'scratch-slow'), '');
     const t0 = Date.now();
-    assert.equal(count(root, { timeoutMs: 300 }), null);
+    assert.equal(state(root, { timeoutMs: 300 }), null);
     assert.ok(Date.now() - t0 < 2000, `took ${Date.now() - t0} ms`);
   },
   no_session_id_spawns_nothing() {
     const root = mkRoot();
     answer(root, { shown: true, entries: [] });
-    assert.equal(count(root, { sessionId: '' }), null);
+    assert.equal(state(root, { sessionId: '' }), null);
     assert.deepEqual(lines(root, 'calls.log'), []);
   },
   no_binary_shuts_the_gate() {
     const root = mkRoot();
-    assert.equal(count(root, { binary: null }), null);
-    assert.equal(count(root, { binary: '/nonexistent/codescout' }), null);
+    assert.equal(state(root, { binary: null }), null);
+    assert.equal(state(root, { binary: '/nonexistent/codescout' }), null);
   },
   plan_entries_are_not_counted_as_open() {
     const root = mkRoot();
-    answer(root, { shown: true, key: 'scratch', entries: [{ kind: 'plan' }] });
-    assert.equal(count(root), 0);
-    answer(root, { shown: true, key: 'scratch', entries: [{ kind: 'plan' }, { kind: 'todo' }] });
-    assert.equal(count(root), 1);
-    answer(root, { shown: true, key: 'scratch', entries: [{}, {}] });
-    assert.equal(count(root), 2);
+    answer(root, { shown: true, key: 'scratch', entries: [{ kind: 'plan', status: 'open' }] });
+    assert.deepEqual(state(root), { exists: true, open: 0 });
+    answer(root, { shown: true, key: 'scratch', entries: [{ kind: 'plan', status: 'open' }, { kind: 'todo', status: 'open' }] });
+    assert.deepEqual(state(root), { exists: true, open: 1 });
   },
   seed_runs_add_then_list_and_keeps_the_key_and_the_row() {
     const root = mkRoot();
@@ -247,17 +250,11 @@ const tests = {
     assert.equal(seed(mkRoot(), { sessionId: '' }), null);
     assert.equal(seed(root, { binary: null }), null);
   },
-  seed_is_due_on_startup_and_clear_with_an_empty_box_only() {
-    const table = [
-      [0, 'startup', true],
-      [0, 'clear', true],
-      [0, 'resume', false],
-      [0, 'compact', false],
-      [1, 'startup', false],
-      [null, 'startup', false],
-      [undefined, 'startup', false],
-    ];
-    for (const [n, source, due] of table) assert.equal(scratchSeedDue(n, source), due, `${n} ${source}`);
+  seed_is_due_when_the_box_does_not_exist_only() {
+    assert.equal(scratchSeedDue({ exists: false, open: 0 }), true);
+    assert.equal(scratchSeedDue({ exists: true, open: 0 }), false);
+    assert.equal(scratchSeedDue({ exists: true, open: 2 }), false);
+    assert.equal(scratchSeedDue(null), false);
   },
   demo_text_holds_the_commands_the_real_key_and_the_rules() {
     const key = '2026-12-15-plan-of-this-session';

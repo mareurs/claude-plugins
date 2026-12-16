@@ -2,15 +2,16 @@
 // parent's scratch box holds open entries. Spec:
 // docs/superpowers/specs/2026-11-29-scratch-box-pointer-design.md
 //
-// The gate is one call, `codescout box --project <root> scratch list --json`, with the session id in
+// The gate is one call, `codescout box --project <root> scratch list --all --json`, with the session id in
 // the child's environment. Not `--session <id>`: that addresses another session's box, and a missing
 // box of another session is refused, so a fresh session (no box yet) would never be taught. Without
-// it, a missing own box answers `{"shown":true,"entries":[]}`. The texts hold only counts, except the demo: its key
+// it, a missing own box answers `{"shown":true,"entries":[]}`, and `--all` keeps that apart from a box whose
+// entries are all closed. The texts hold only counts, except the demo: its key
 // and row are those of the plan the hook itself filed, so the payload does not grow with what a user wrote.
 import { codescoutJson, codescoutText } from './lib.mjs';
 
 // The prose text: the seven kinds, the step before the final answer, the expiry. It is what a session
-// sees when the seed does not run (resume, compact, a non-empty box) or fails.
+// sees when the seed does not run (the box exists already) or fails.
 export const SCRATCH_SESSION_TEXT =
   'Scratch box: a note this session needs later and git must not hold goes in `codescout box scratch add --kind note|todo|question|ruling|plan|friction|residual --title T`. File a `plan` when you plan, a `friction` when a call cost you a turn. File each step you leave undone as a `residual` before your final answer; the next session reads it. Entries expire 14 days after the session stops; `friction` and `residual` entries left open are promoted by the next `codescout box` in the main checkout, an hour after the last write, if a target exists; `codescout box scratch promote <entry> --to <box>/<collection>` moves what lasts.';
 
@@ -37,21 +38,22 @@ export function scratchChildEnv(baseEnv, sessionId, codex) {
   return env;
 }
 
-// The number of open entries in the session's scratch box, or null when the gate is shut: no root,
+// What the session's own scratch box holds, `{exists, open}`, or null when the gate is shut: no root,
 // binary or session id, a binary without the verb, a refusal, a timeout, or an answer of another shape.
-// Entries of kind `plan` are left out (the sweep of the binary ignores them too), so the plan the hook
-// seeds adds no line for a subagent and none after a resume; 0 means "no entry, or a plan only".
-export function scratchOpenCount({ root, binary, sessionId, codex, timeoutMs = 3000, env = process.env }) {
+// `exists` is true when the box holds any entry, open or closed. `open` leaves out entries of kind `plan`
+// (the sweep of the binary ignores them too), so the plan the hook seeds adds no line for a subagent and
+// none after a resume.
+export function scratchState({ root, binary, sessionId, codex, timeoutMs = 3000, env = process.env }) {
   if (!root || !binary || !sessionId) return null;
-  const answer = codescoutJson(binary, ['box', '--project', root, 'scratch', 'list', '--json'], timeoutMs, scratchChildEnv(env, sessionId, codex));
+  const answer = codescoutJson(binary, ['box', '--project', root, 'scratch', 'list', '--all', '--json'], timeoutMs, scratchChildEnv(env, sessionId, codex));
   if (answer?.shown !== true || !Array.isArray(answer.entries)) return null;
-  return answer.entries.filter((e) => e?.kind !== 'plan').length;
+  return { exists: answer.entries.length > 0, open: answer.entries.filter((e) => e?.status === 'open' && e.kind !== 'plan').length };
 }
 
-// True when the start hook files the plan: a fresh session (`startup` or `clear`) whose own box holds no entry.
-// `count` is `scratchOpenCount`: null (gate shut) and above 0 are no.
-export function scratchSeedDue(count, source) {
-  return count === 0 && (source === 'startup' || source === 'clear');
+// True when the start hook files the plan: the session has no box, whatever the source of its start.
+// `state` is `scratchState`: null (gate shut) is no.
+export function scratchSeedDue(state) {
+  return state?.exists === false;
 }
 
 // Files the plan and lists the box: `scratch add --kind plan --title <SCRATCH_SEED_TITLE>`, then `scratch list`, each with

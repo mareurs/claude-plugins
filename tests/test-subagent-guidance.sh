@@ -163,7 +163,7 @@ ROOTS=$(cd "$T/scrproj" && git rev-parse --show-toplevel)
 SF="$T/scratchfake"; mkdir -p "$SF" "$T/sbin"
 cat > "$T/sbin/codescout" <<EOF
 #!/usr/bin/env bash
-if [ "\$*" = "box --project $ROOTS scratch list --json" ]; then
+if [ "\$*" = "box --project $ROOTS scratch list --all --json" ]; then
   echo "\${CLAUDE_CODE_SESSION_ID-}|\${CODEX_SESSION_ID-}" >> "$SF/env.log"
   [ -f "$SF/answer.json" ] || { echo 'NOT DONE — no such verb'; exit 2; }
   cat "$SF/answer.json"; exit 0
@@ -174,7 +174,7 @@ chmod +x "$T/sbin/codescout"
 SCR_PATH="$T/sbin:$(clean_path)"
 ctx_of() { printf '%s' "$1" | jq -r '.hookSpecificOutput.additionalContext' 2>/dev/null; }
 
-printf '%s' '{"shown":true,"key":"scratch","entries":[{},{},{}]}' > "$SF/answer.json"; rm -f "$SF/env.log"
+printf '%s' '{"shown":true,"key":"scratch","entries":[{"status":"open"},{"status":"open"},{"status":"open"}]}' > "$SF/answer.json"; rm -f "$SF/env.log"
 OUTS=$(HOOK_PATH="$SCR_PATH" run_hook "$T/scrproj" "general-purpose")
 CTX=$(ctx_of "$OUTS"); BEFORE_LINE=${CTX%%parent session\'s scratch box*}; BEFORE_STEP1=${CTX%%STEP 1*}
 if assert_context_contains "$OUTS" "STEP 0 — Before anything else, run \`codescout box scratch list\`: the parent session's scratch box has 3 open entries" \
