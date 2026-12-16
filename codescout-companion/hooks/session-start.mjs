@@ -202,6 +202,8 @@ if (source === 'compact') {
    start, unless another session in this workspace is already holding it warm — the
    server is shared per workspace, not per session. If that call stalls or times out,
    re-run it.
+→ Then run \`codescout box changes\`: it lists the box entries that other sessions filed, closed
+   or edited since you last looked (titles only, no bodies).
 
 `;
 }

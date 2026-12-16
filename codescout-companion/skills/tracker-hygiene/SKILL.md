@@ -12,7 +12,7 @@ project already holds; this skill diffs them and a human gates every fix.
 |---|---|---|
 | **Convention** | The local dialect: status vocabularies, archive dir, index format | `CONVENTIONS.md`, `TAXONOMY.md`, archive policy docs, the box readmes (`codescout box <address>` prints a box's statuses, fields and rules; a typed collection's card prints its type and natural verbs) |
 | **Declared** | What the project *says* is true | index/README cluster maps, frontmatter `status:` |
-| **Observed** | What *is* true | `git log -1` per file, actual directory, librarian catalog, the `doc` tool's `list_stale` action |
+| **Observed** | What *is* true | `git log -1` per file, actual directory, librarian catalog |
 
 The `doc` actions `link` and `augment` are missing from the MCP tool list; `codescout call doc '<json>'` reaches them from a shell.
 
@@ -86,9 +86,6 @@ files of `docs/trackers/` and `docs/issues/` and their archive dirs, never `docs
   separate observation, not D1. Exclude `docs/issues/` from this cross-check (a bug file may
   carry `kind: tracker`): only the survey's `terminal-status` rows (D8) concern bug files.
   `librarian(action="doctor")` scans every project: filter `missing_file` to this one's path.
-- **Augmentation freshness:** D9 runs only on a binary whose `doc` tool lists the action
-  `list_stale` (`codescout call doc help`; stale after 168 hours); otherwise record
-  `D9: not run (no list_stale)` in the sweep entry and go on.
 - **Citation graph:** `references/catalog-repair.md`, § Phase 2 citation graph.
 - **Declared:** the index rows (links, claimed status) and each tracker's frontmatter `status:`.
 - **D13/D14:** `references/memory-drift.md` and `references/instruction-drift.md`.
@@ -107,7 +104,6 @@ both sides: *"declared X; observed Y"*.
 | **D4** | frontmatter-catalog-mismatch | Catalog row disagrees with file frontmatter, or file has no catalog row / no `kind:` | reconcile via `doc(update)`; `librarian(action="reindex")` for orphans (a checkout whose rows are not kept makes none: read `summary.not_run`). No `kind:` line while the catalog row holds the right kind is no finding: a ledger refuses that edit | high |
 | **D5** | canonical-conflict | Two live trackers claim one topic (tag/topic overlap + index cluster), or a child restates its canonical's status | judgment call — merge, link, or bless the fork | low |
 | **D8** | bug-file discipline | An inventory row of a bug file with `archive` `terminal-status` (`fixed`, `closed`, `wontfix` and kin) | joins the archive batch; moves to `docs/issues/archive/` with its status and name unchanged, so only step 5c (citation repair) of `references/d10-distill.md` applies. A bug file with `status: template` is never archived | high |
-| **D9** | augmentation-stale | The `doc` tool's `list_stale` action returns the artifact (Phase 2) | refresh **only if mechanical**, else defer to the owner (`references/d9-refresh.md`); never fabricate | medium |
 | **D10** | session-log-decay | A `session-log` row idle 21 days with no reader (`archive` `idle-no-reader`), or one D12 fires on. A commit that only repoints citations or records a sweep is not a touch: add such a log by hand | joins the archive batch, archived whole; distill-then-archive (`references/d10-distill.md`) only for a log the operator picks there | medium; low for a distill |
 | **D11** | promotion-pointer drift | An **active** entry claims a promoted status that does not hold at the target: no `Promoted-to:`, a destination heading absent, or a destination text that no longer carries the claim | **repoint** / **absorbed** / **retire**; never a blanket relink, never a `Status:` downgrade (`references/d11-promotion.md`) | high for "heading absent"; **low by design** otherwise |
 | **D12** | oversized-tracker | A live tracker ≥150 KB or ≥300 entries (`python3 <skill dir>/d12_sizes.py docs/trackers` lists them, exit 1 when any). Evidence: "declared: active; observed: N KB, M entries" | **ask the owner**: distill-then-archive (D10 procedure) or rotate to a successor; a rendered snapshot of catalog params (`expects_augmentation`) rotates through `doc`, never by hand | low, by design |

@@ -518,6 +518,18 @@ echo "$COMPACT" | grep -q "shared per workspace, not per session" \
   && pass "post-compact names the condition that removes the cost" \
   || fail "post-compact block does not name the warm-server condition"
 
+# The compaction drops what the session saw of the boxes. `codescout box changes` is the pull verb
+# that lists the entries other sessions filed, closed or edited since the session last looked.
+# Paired: the compact payload names it inside the leading block; startup and resume do not.
+echo "$COMPACT" | sed -n '1,/^$/p' | grep -q 'codescout box changes' \
+  && pass "post-compact block names codescout box changes" \
+  || fail "post-compact block does not name codescout box changes"
+if echo "$STARTUP" | grep -q 'codescout box changes'; then
+  fail "startup must not name codescout box changes (the baseline is taken there)"
+else
+  pass "startup does not name codescout box changes"
+fi
+
 # Position. Claude Code cuts a hook payload of about 10 KB or more to a 2 KB preview. On
 # 2026-11-26 a real compact payload was 14,260 chars with the POST-COMPACT block at char 13,292,
 # so the model saw none of it and made no workspace(post_compact=true) call. The compaction

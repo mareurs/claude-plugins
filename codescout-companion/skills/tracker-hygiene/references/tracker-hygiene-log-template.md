@@ -18,7 +18,6 @@ Batch-approval graduation is per detector, earned from this table. A detector en
 | D4 frontmatter-catalog-mismatch | individual | 0 | — |
 | D5 canonical-conflict | individual | 0 | — |
 | D8 bug-file discipline | archive batch | — | — |
-| D9 augmentation-stale | individual | 0 | — |
 | D10 session-log-decay | archive batch | — | — |
 | D11 promotion-pointer drift | individual | 0 | — |
 | D12 oversized-tracker | individual | 0 | — |
@@ -60,14 +59,11 @@ Manual flow — no automated cross-project aggregation. The skill is the canonic
 | D4 frontmatter-catalog-mismatch | 0 | 0 | 0 | 0 |
 | D5 canonical-conflict | 0 | 0 | 0 | 0 |
 | D8 bug-file discipline | 0 | 0 | 0 | 0 |
-| D9 augmentation-stale | 0 | 0 | 0 | 0 |
 | D10 session-log-decay | 0 | 0 | 0 | 0 |
 | D11 promotion-pointer drift | 0 | 0 | 0 | 0 |
 | D12 oversized-tracker | 0 | 0 | 0 | 0 |
 | D13 memory-drift | 0 | 0 | 0 | 0 |
 | D14 instruction-surface drift | 0 | 0 | 0 | 0 |
-
-**D9:** <its counts in the table, or `D9: not run (no list_stale)` when the binary's `doc` tool lacks that action>
 
 **Archive batch** (D3, D8, D10; decision `archive`, `reject: <reason>`, `defer` or `distill`; open entries filed: the bug keys or files, or `none`):
 

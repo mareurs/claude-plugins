@@ -11,7 +11,7 @@ PASS=0; FAIL=0
 pass() { echo "PASS: $1"; PASS=$((PASS+1)); }
 fail() { echo "FAIL: $1 -- $2"; FAIL=$((FAIL+1)); }
 
-for f in catalog-repair d10-distill d11-promotion supersedes memory-drift d9-refresh degradation layout-notes; do
+for f in catalog-repair d10-distill d11-promotion supersedes memory-drift degradation layout-notes; do
   [ -f "$SCRIPT_DIR/references/$f.md" ] && pass "references/$f.md exists" \
     || fail "references/$f.md exists" "missing file"
   grep -q "references/$f.md" "$SKILL" && pass "SKILL.md names references/$f.md" \
@@ -39,7 +39,6 @@ catalog-repair|### Why the sweep is invalid until then
 supersedes|The direction is the trap
 d10-distill|D10 distill-then-archive — the session-log decay policy
 d11-promotion|D11 promotion-pointer drift — check the target, never the entry
-d9-refresh|Fabricating into a domain registry is the
 degradation|a pinned-not-activated sweep silently runs at most half the detectors
 catalog-repair|vanished_kept_ids
 catalog-repair|439 of 457
@@ -181,25 +180,23 @@ grep -qF 'when it holds changes other than the line `/.codescout/derived.db*`, s
   && pass "Phase 1: other .gitignore changes stop the run" || fail "Phase 1: other .gitignore changes stop the run" "missing"
 grep -qF 'holds that line and commit it by name when it changed.' "$SKILL" && ! grep -qF 'commit that file by name' "$SKILL" \
   && pass "Phase 1 commits .gitignore only when it changed" || fail "Phase 1 commits .gitignore only when it changed" "missing, or the unconditional commit remains"
-grep -qF '`D9: not run (no list_stale)`' "$SCRIPT_DIR/references/tracker-hygiene-log-template.md" \
-  && pass "the sweep template has the D9 not-run slot" || fail "the sweep template has the D9 not-run slot" "missing"
 grep -qF 'run `git diff -- .gitignore` first: when it holds other changes, stop and tell the operator.' "$SCRIPT_DIR/references/migration.md" \
   && pass "migration.md: the ignore step has the same guard" || fail "migration.md: the ignore step has the same guard" "missing"
 
-# D9: no spelled-out list_stale call (the action is absent on some binaries); the not-run record instead.
-if grep -nF 'doc(action="list_stale"' "$SKILL" "$SCRIPT_DIR"/references/*.md >/dev/null; then
-  fail "no doc(action=\"list_stale\") call" "$(grep -nF 'doc(action="list_stale"' "$SKILL" "$SCRIPT_DIR"/references/*.md | head -1)"
-else pass "no doc(action=\"list_stale\") call"; fi
+# D9 (augmentation freshness) rests on the `doc` action `list_stale`, which no binary has. No text names the
+# detector or the action. Paired: D10, the row after it, stays, so deleting the whole table fails too.
+if grep -rnE 'D9|list_stale|d9-refresh' "$SKILL" "$SCRIPT_DIR"/references >/dev/null; then
+  fail "no D9 detector and no list_stale action" "$(grep -rnE 'D9|list_stale|d9-refresh' "$SKILL" "$SCRIPT_DIR"/references | head -1)"
+else pass "no D9 detector and no list_stale action"; fi
+[ ! -e "$SCRIPT_DIR/references/d9-refresh.md" ] && pass "references/d9-refresh.md is gone" || fail "references/d9-refresh.md is gone" "still there"
+grep -qF '| **D10** |' "$SKILL" && grep -qF '| D10 session-log-decay |' "$SCRIPT_DIR/references/tracker-hygiene-log-template.md" \
+  && pass "D10 stays in the table and in the sweep template" || fail "D10 stays in the table and in the sweep template" "missing"
 grep -qF 'callable all the same' "$SKILL" && fail "no claim that list_stale is callable" "found" || pass "no claim that list_stale is callable"
 while IFS='|' read -r file what needle; do
   grep -qF -- "$needle" "$SCRIPT_DIR/$file" && pass "$file: $what" || fail "$file: $what" "missing: $needle"
 done <<'NEEDLES'
-SKILL.md|D9 runs only where the doc tool lists list_stale|D9 runs only on a binary whose `doc` tool lists the action
-SKILL.md|a missing list_stale is recorded|`D9: not run (no list_stale)` in the sweep entry and go on.
 SKILL.md|link and augment are reached from a shell|The `doc` actions `link` and `augment` are missing from the MCP tool list
 SKILL.md|a D8 bug file skips the open-entry call|A D8 bug file has no open
-references/catalog-repair.md|the null-age tell stays|Treat a `list_stale` hit with a null age
-references/d9-refresh.md|D9 defers by default|default to defer
 references/d10-distill.md|a D8 move repairs citations against docs/issues/archive/|For a D8 move,
 references/d10-distill.md|the D8 archive folder replaces the tracker archive folder|read `docs/issues/archive/` in place of `docs/trackers/archive/**` in this step.
 references/d10-distill.md|D3 dates the archive name by the sweep|For D3, which skips step 1,

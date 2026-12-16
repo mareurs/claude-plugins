@@ -4,14 +4,14 @@ Read this when a sweep cannot run every detector: missing convention docs, no li
 `link_scan`, an interrupted sweep, or a target that is not the session's home project.
 
 - **No convention docs** → the thin sweep of Phase 1 and the bootstrap-recommendation finding.
-- **Librarian unavailable / catalog empty** → skip D4 and D9; say so in the sweep entry, so the
+- **Librarian unavailable / catalog empty** → skip D4; say so in the sweep entry, so the
   gap is visible rather than silent.
 - **`link_scan` unavailable** (an older codescout build; the action is not present) → skip the
   Phase-5 edge repair; note it in the sweep entry so the graph-repair gap is visible.
 - **Interrupted sweep** → safe by construction: nothing applies ungated, the box entry is the
   last write, findings recompute next sweep.
-- **Foreign-project sweep (target ≠ session home)** → the catalog detectors (D4, D9) run through
-  the `doc` tool (its `list_stale` action, on a binary that has it), which queries only the ACTIVE project and
+- **Foreign-project sweep (target ≠ session home)** → the catalog detector (D4) runs through
+  the `doc` tool, which queries only the ACTIVE project and
   takes **no** `workspace=` param. Call `workspace(action="activate", path=<target>)` before
   Phase 2 and confirm it names the target checkout. Restore the home project before the turn
   ends. Pinning `workspace=` reaches only the

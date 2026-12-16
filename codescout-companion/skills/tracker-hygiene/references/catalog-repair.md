@@ -14,22 +14,10 @@ Read this when the Precondition check fires (why the sweep is invalid on an unbu
 
 ### Why the sweep is invalid until then
 
-Two reasons, both measured on codescout 2026-08-28 after pulling 437 commits onto a
+One reason, measured on codescout 2026-08-28 after pulling 437 commits onto a
 laptop that had never built the project.
 
-**1. D9's signal is inverted, not merely noisy.** The `doc` tool's `list_stale` action
-enumerates only artifacts that *have* an augmentation. Mid-repair, with 19 trackers
-carrying none at all, it returned exactly **two** — the two that had just been
-correctly restored, each with `last_refreshed_at: null`, `refresh_count: 0`,
-`age_hours: null`. So D9 fires on the healthiest trackers in the corpus and is blind
-to every broken one. Acting on it would propose refreshing the only two that need
-nothing, while 19 genuinely-empty augmentations generate no finding at all.
-
-`age_hours: null` is the tell: those artifacts are not stale-by-age, they have
-*never been refreshed*. Treat a `list_stale` hit with a null age as a
-never-augmented-here signal, not a staleness one.
-
-**2. The box is in git; the catalog is not.** Phase 2 records `link_scan`'s
+**The box is in git; the catalog is not.** Phase 2 records `link_scan`'s
 `counts.dangling` into the sweep entry, and treats a jump
 versus the previous sweep as worth a `meta` entry. On the unrepaired laptop those read
 **697 missing and 597 dangling** — numbers that describe a machine with no catalog,
