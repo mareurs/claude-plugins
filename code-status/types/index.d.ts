@@ -23,6 +23,8 @@ export type Snap = {
   // The last confirmed concrete effort level for this model.
   effort?: string
   profile?: string
+  // True when CLAUDE_CODE_EXPERIMENTAL_CODE_MODE is 1: the session runs in code mode.
+  codeMode?: boolean
   buddy: Buddy
 }
 

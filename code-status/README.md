@@ -19,6 +19,7 @@ The mod draws one row of figures, then one row for each thing the `buddy` plugin
 | `⏱ 2h14`, the time the session has run | `startedAt` of `$.session.usage()` |
 | `●` before the model, while a turn runs | `isWorking` of the status line |
 | Cost, last on the row | `cost` of `$.session.usage()`; `~` when a model has no known price |
+| Code mode badge, before the profile badge, never dropped on a narrow row | `$.env.get('CLAUDE_CODE_EXPERIMENTAL_CODE_MODE')`, read once per turn: `1` draws `code mode`; any other value draws nothing |
 | Profile badge | The folder name of the profile (`.claude` is `claude`, `.claude-codemode` is `codemode`), read from the path of the session transcript |
 | `buddies:`, `cs:` (the recon badge ends it), `skills:` | buddy's own code (`scripts/statusline.py` helpers), given the session id and folder |
 

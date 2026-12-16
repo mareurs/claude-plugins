@@ -210,6 +210,9 @@ async function gather($: any, compacted?: { tokensAfter?: number }): Promise<Sna
   const { cfg, sid } = await where($)
   const snap: Snap = { ...git, limits: [], isEstimate: false, buddy: {}, profile: profileOf(cfg) }
   try {
+    snap.codeMode = (await $.env.get('CLAUDE_CODE_EXPERIMENTAL_CODE_MODE')) === '1'
+  } catch {}
+  try {
     snap.model = prettyModel(String(await $.session.model())) || undefined
   } catch {}
   try {
@@ -305,6 +308,7 @@ function segments(s: Snap, now: number): Seg[] {
     out.push(gauge(w.kind, w.label ?? LABEL[w.kind] ?? w.kind, w.pct, reset ? `↻${until(w.resetsAt, now)}` : '', !scoped))
   }
   if (s.startedAt !== undefined) out.push({ key: 'time', text: `${DIM}⏱ ${fmtDuration(now - s.startedAt)}${RESET}` })
+  if (s.codeMode) out.push({ key: 'mode', text: `${BADGE} code mode ${RESET}` })
   if (s.profile) out.push({ key: 'profile', text: `${BADGE} ${s.profile} ${RESET}` })
   if (s.usd !== undefined) out.push({ key: 'cost', text: color(ORANGE, `$${s.usd.toFixed(2)}${s.isEstimate ? '~' : ''}`) })
   return out
@@ -327,7 +331,7 @@ function buddyRows(b: Buddy, branch: string): string[] {
   return rows
 }
 
-// Least important segments go first when the row is narrow. The model badge is never dropped.
+// Least important segments go first when the row is narrow. The model badge and the code mode badge are never dropped.
 const DROP = ['seven_day', 'spend_limit', 'time', 'five_hour', 'profile', 'ctx']
 const SEP = `${DIM} │ ${RESET}`
 

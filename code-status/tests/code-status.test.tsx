@@ -26,6 +26,8 @@ type DrawOptions = {
   fetchExit?: number
   maxRows?: number
   columns?: number
+  // The value of CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1' is code mode, anything else (or nothing) is not.
+  codeMode?: string
   status?: string
   working?: boolean
   modelAfter?: string
@@ -80,6 +82,7 @@ async function draw($: any, on: any, opts: DrawOptions = {}) {
     } as any
   })
   on('clock.now', () => ({ value: Date.now() }))
+  on('env.get', (_: any, e: any) => ({ value: e.name === 'CLAUDE_CODE_EXPERIMENTAL_CODE_MODE' ? opts.codeMode : undefined }))
   on('ui.status', () => ({ value: undefined }))
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
   on('turn.step', async function* (_: any, e: any) {
@@ -384,4 +387,26 @@ test('a failed fetch leaves the limits out and breaks nothing', async ($, on) =>
 
   expect(row).toContain('Sonnet 5.5')
   expect(row).not.toMatch(/5h|7d/)
+})
+
+test('code mode shows a badge when the variable is 1', async ($, on) => {
+  const row = plain((await draw($, on, { codeMode: '1', columns: 250 })).seen.split('\n')[0] ?? '')
+
+  expect(row).toContain('code mode')
+  expect(row.indexOf('code mode')).toBeLessThan(row.indexOf('work')) // before the profile badge
+})
+
+for (const codeMode of [undefined, '', '0']) {
+  test(`no badge when the variable is ${JSON.stringify(codeMode) ?? 'unset'}`, async ($, on) => {
+    const row = plain((await draw($, on, { codeMode, columns: 250 })).seen.split('\n')[0] ?? '')
+
+    expect(row).toContain('work') // the row is drawn: the profile badge is there
+    expect(row).not.toContain('code mode')
+  })
+}
+
+test('the code mode badge stays on a narrow row', async ($, on) => {
+  const row = plain((await draw($, on, { codeMode: '1', columns: 30 })).seen.split('\n')[0] ?? '')
+
+  expect(row).toContain('code mode')
 })
