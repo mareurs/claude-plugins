@@ -66,3 +66,19 @@ the test list. Tests go in `tests/test-statusline-light.sh`, modeled on `tests/t
 After the build, time 50 redraws per mode and record the totals in a `## Measured` section of this
 document (Task 2 of the plan). If the two-`jq` refresh check dominates the light path, file a follow-up.
 Do not fold it into this change.
+
+## Measured
+
+2026-12-16, Linux workstation, bash 5.3, 50 redraws per run, real primary script and real
+`statusline.py`, scratch profile with no credentials and no usage cache (so no network and no cache
+reads), scratch git repo:
+
+| Mode | Run 1 | Run 2 | Per redraw |
+|---|---|---|---|
+| full (no marker) | 5.87 s | 6.21 s | about 120 ms |
+| light (marker) | 0.93 s | 1.09 s | about 20 ms |
+
+Light is about six times faster. The light path here is one `jq`, one `git` and the bash start. A profile
+with a usage cache adds the cache reads of `_maybe_refresh_cache` (two `jq` calls) and `_merge_cache` (one
+`jq` call) to every redraw, and those are not in this figure. If they matter, merge them into one `jq`
+call in a follow-up.
