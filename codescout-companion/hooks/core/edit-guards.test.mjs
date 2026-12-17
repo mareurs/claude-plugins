@@ -13,6 +13,7 @@ import { join as pjoin, dirname as pdirname } from './io.mjs';
 import {
   editGuards,
   worktreeWriteDenyReason,
+  relativeWriteDenyReason,
   constitutionDenyReason,
   dirtyCheckContext,
   principalStampInput,
@@ -332,4 +333,72 @@ test('read-only agent guard: other agent types, the main agent and read tools pa
   assert.ok(!(await call('mcp__codescout__edit_file', {})).deny);
   assert.ok(!(await call('mcp__codescout__symbols', { agent_id: 'a1', agent_type: 'Explore' })).deny);
   assert.ok(!(await call('mcp__codescout__run_command', { agent_id: 'a1', agent_type: 'Explore' })).deny);
+});
+
+// ---------------------------------------------------------------------------------------------
+// relative-write-guard — codescout resolves a relative path against its active project, and the
+// shell cwd does not move it. A session whose cwd is a linked worktree but whose active project is
+// another checkout writes into that checkout. Friction 2026-12-14 (codescout box quality/frictions):
+// edit_file(path="src/prompts/mod.rs") from a worktree changed the shared main checkout.
+function relativeWorld({ launched, declared } = {}) {
+  const root = tmp();
+  build(root, [{ git: 'main' }, { worktree: 'main/.worktrees/feature', of: 'main' }]);
+  const main = join(root, 'main');
+  const wt = join(main, '.worktrees', 'feature');
+  const profile = join(root, 'profile');
+  const base = nodeIo();
+  const start = launched === 'worktree' ? wt : launched === 'none' ? undefined : main;
+  const io = {
+    ...base,
+    env: (n) => (n === 'CLAUDE_PROJECT_DIR' ? start : n === 'CLAUDE_CONFIG_DIR' ? profile : base.env(n)),
+  };
+  if (declared) put(join(profile, 'codescout-active', 's1'), declared === 'worktree' ? wt : main);
+  const input = (extra = {}) => ({
+    tool_name: 'mcp__codescout__edit_file',
+    cwd: wt,
+    session_id: 's1',
+    tool_input: { path: 'src/lib.rs', ...extra },
+  });
+  return { root, main, wt, io, input };
+}
+
+test('a relative path from a worktree, with the main checkout active, is refused and names both ways out', async () => {
+  const { main, wt, io, input } = relativeWorld();
+  const reason = await relativeWriteDenyReason(input(), io);
+  assert.ok(reason, 'the write would land in the main checkout');
+  assert.ok(reason.includes(main), reason);
+  assert.ok(reason.includes(`workspace="${wt}"`), reason);
+  assert.ok(reason.includes(join(wt, 'src/lib.rs')), reason);
+});
+
+test('a call pinned with workspace, or given an absolute path, is allowed', async () => {
+  const { wt, io, input } = relativeWorld();
+  assert.equal(await relativeWriteDenyReason(input({ workspace: wt }), io), null);
+  assert.equal(await relativeWriteDenyReason(input({ path: join(wt, 'src/lib.rs') }), io), null);
+});
+
+test('a session that activated the worktree, or was launched in it, writes where it means to', async () => {
+  const activated = relativeWorld({ declared: 'worktree' });
+  assert.equal(await relativeWriteDenyReason(activated.input(), activated.io), null);
+  const launched = relativeWorld({ launched: 'worktree' });
+  assert.equal(await relativeWriteDenyReason(launched.input(), launched.io), null);
+});
+
+test('a session that declared the main checkout is refused even when it was launched in the worktree', async () => {
+  const { io, input } = relativeWorld({ launched: 'worktree', declared: 'main' });
+  assert.ok(await relativeWriteDenyReason(input(), io));
+});
+
+test('the main checkout, a read tool and an unknown active project are left alone', async () => {
+  const { main, io, input } = relativeWorld();
+  assert.equal(await relativeWriteDenyReason({ ...input(), cwd: main }, io), null);
+  assert.equal(await relativeWriteDenyReason({ ...input(), tool_name: 'mcp__codescout__read_file' }, io), null);
+  const unknown = relativeWorld({ launched: 'none' });
+  assert.equal(await relativeWriteDenyReason(unknown.input(), unknown.io), null);
+});
+
+test('editGuards denies the relative write once, with the other guards untouched', async () => {
+  const { io, input } = relativeWorld();
+  const got = await editGuards(input(), io, FACTS);
+  assert.ok(got.deny && got.deny.includes('RELATIVE PATH'), JSON.stringify(got));
 });

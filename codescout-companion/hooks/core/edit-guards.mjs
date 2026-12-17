@@ -104,6 +104,52 @@ start a new session from the main repo directory.`;
 }
 
 // ---------------------------------------------------------------------------------------------
+// relative-write-guard — codescout resolves a relative path against its ACTIVE project, and the
+// shell cwd does not move it. A session whose cwd is a linked worktree but whose active project is
+// another checkout writes there (friction 2026-12-14, codescout box quality/frictions: edit_file
+// from a worktree changed the shared main checkout). The active project is the one the session
+// declared (the codescout-active record, written by workspace(activate) and EnterWorktree), else
+// the one it was launched in (CLAUDE_PROJECT_DIR). It acts only when that project is another checkout
+// of the same repository; when it is unknown or belongs to another repository the guard allows.
+
+/** The deny reason of a relative-path codescout write from a linked worktree that is not the active project, or null. */
+export async function relativeWriteDenyReason(input, io) {
+  if (!input) return null;
+  if (!isCodescoutTool(input, ['edit_code', 'edit_file', 'create_file'])) return null;
+  const cwd = input.cwd || '';
+  if (!cwd) return null;
+
+  const toolInput = input.tool_input || {};
+  if (typeof toolInput.workspace === 'string' && toolInput.workspace) return null;
+  const path = typeof toolInput.path === 'string' ? toolInput.path : '';
+  if (!path || isAbsolute(path) || path.startsWith('~')) return null;
+
+  // A subagent that activated its own project writes there, and not where the session's cwd says.
+  if (await readAgentRoot(input, io)) return null;
+
+  const layout = await gitLayout(await io.realpath(cwd), io);
+  if (layout === null || !layout.isLinkedWorktree || !layout.topLevel) return null;
+  const wtRoot = layout.topLevel;
+
+  // The `.cs-worktree-pending` guard above already refuses a worktree that was never activated.
+  if (await io.exists(join(wtRoot, '.cs-worktree-pending'))) return null;
+
+  const profile = io.env('CLAUDE_CONFIG_DIR') || join(io.home, '.claude');
+  const declared = input.session_id ? await io.read(join(profile, 'codescout-active', input.session_id)) : null;
+  const active = (declared || '').trim() || io.env('CLAUDE_PROJECT_DIR') || '';
+  if (!active) return null;
+  if (await sameDir(active, wtRoot, io)) return null;
+  // Only another checkout of THIS repository is the wrong place: a project of another repository
+  // says nothing about where this worktree's files belong.
+  const activeLayout = await gitLayout(await io.realpath(active).catch(() => ''), io);
+  if (activeLayout === null || !(await sameDir(activeLayout.commonDir, layout.commonDir, io))) return null;
+
+  return `⛔ RELATIVE PATH IN A WORKTREE: \`${path}\` resolves in ${active}, not in the worktree ${wtRoot} where this session works.
+codescout resolves a relative path against its active project; the shell cwd does not move it.
+Fix: pass workspace="${wtRoot}" with this call, or an absolute path: ${join(wtRoot, path)}`;
+}
+
+// ---------------------------------------------------------------------------------------------
 // constitution-guard — enforce path-scoped constitution rules via a one-time-per-session deny.
 // The first time a tool touches a path matching a constitution rule this session, the call is
 // denied with the rule text (the channel that reliably reaches the model); later touches of
@@ -511,6 +557,8 @@ export async function editGuards(input, io, facts) {
   if (isCodescoutTool(input, ['edit_code', 'edit_file', 'create_file'])) {
     const reason = await guarded(() => worktreeWriteDenyReason(input, io));
     if (reason) reasons.push(reason);
+    const relative = await guarded(() => relativeWriteDenyReason(input, io));
+    if (relative) reasons.push(relative);
   }
   if (isWriteOperation(input)) {
     const reason = await guarded(() => constitutionDenyReason(input, io));

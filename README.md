@@ -210,6 +210,7 @@ Companion plugin for [codescout](https://github.com/mareurs/codescout) MCP serve
 - **post-tool-guidance** -- PostToolUse soft warnings when Read/Grep/Glob are used on source files, suggests codescout alternatives
 - **worktree-activate** -- PostToolUse: creates write-guard marker + injects activate_project guidance after EnterWorktree
 - **worktree-write-guard** -- PreToolUse: hard-blocks codescout write tools in worktrees until activate_project is called
+- **relative-write-guard** -- PreToolUse (in the same core): refuses a relative-path codescout write from a linked worktree when the session's active project is another checkout of the same repository; the answer names `workspace=<worktree>` and the absolute path
 - **ce-activate-project** -- PostToolUse: clears write-guard marker after activate_project fires
 
 See [codescout-companion/README.md](./codescout-companion/) for details and configuration.

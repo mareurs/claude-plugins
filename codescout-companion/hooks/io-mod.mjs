@@ -58,6 +58,7 @@ export async function modIo($) {
     HOME: await $.env.get('HOME'),
     USERPROFILE: await $.env.get('USERPROFILE'),
     CLAUDE_CONFIG_DIR: await $.env.get('CLAUDE_CONFIG_DIR'),
+    CLAUDE_PROJECT_DIR: await $.env.get('CLAUDE_PROJECT_DIR'),
     CS_COMPANION_HOST_ARMED: await $.env.get('CS_COMPANION_HOST_ARMED'),
     TMPDIR: await $.env.get('TMPDIR'),
     TEMP: await $.env.get('TEMP'),
