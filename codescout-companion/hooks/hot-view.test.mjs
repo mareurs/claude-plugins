@@ -251,6 +251,7 @@ const tests = {
         at('knowledge', 'bugs', 1),
         at('runtime', 'residuals', 37),
         at('runtime', 'context-migration', 57), // a finished migration's log, kept for the record
+        at('runtime', 'work-streams', 10), // status records that nobody keeps up: STALE for 18 to 27 days
       ],
     };
     assert.deepEqual(findHotCollections(root, fakeBinary(root), 3000, answer), ['runtime/residuals', 'quality/horizon', 'knowledge/bugs']);
