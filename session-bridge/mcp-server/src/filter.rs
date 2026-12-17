@@ -306,6 +306,8 @@ pub fn unfiltered(notices: &[Notice], reason: &str) -> Vec<Verdict> {
 }
 
 /// Run the model once. `Err` is the unfiltered reason: a timeout kills and reaps the child.
+/// A child that exits non-zero gives `filter failed: <status>: <first 200 chars of stderr>`,
+/// so a receipt says which cause it was.
 async fn call_model(
     bin: &str,
     cwd: &Path,
@@ -313,7 +315,7 @@ async fn call_model(
     launch_env: &[(String, String)],
     input: &str,
     timeout: Duration,
-) -> std::result::Result<String, &'static str> {
+) -> std::result::Result<String, String> {
     let mut cmd = Command::new(bin);
     cmd.args(filter_argv())
         .current_dir(cwd)
@@ -327,13 +329,15 @@ async fn call_model(
         cmd.env_remove(v);
     }
     crate::ask::configure_target_auth(&mut cmd, config_dir, launch_env)
-        .map_err(|_| "filter auth settings unavailable")?;
-    let mut child = cmd.spawn().map_err(|_| "filter failed")?;
+        .map_err(|_| "filter auth settings unavailable".to_string())?;
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| format!("filter failed: spawn: {e}"))?;
     let (Some(mut stdin), Some(stdout), Some(stderr)) =
         (child.stdin.take(), child.stdout.take(), child.stderr.take())
     else {
         let _ = child.kill().await;
-        return Err("filter failed");
+        return Err("filter failed: no pipe".into());
     };
     let run = async {
         // Write while reading: a large input must not wait on a full output pipe.
@@ -349,17 +353,36 @@ async fn call_model(
         let read_err = async move {
             let mut b = Vec::new();
             let _ = stderr.take(OUT_LIMIT).read_to_end(&mut b).await;
+            b
         };
-        let (_, out, _, status) = tokio::join!(write, read_out, read_err, child.wait());
-        (out, status)
+        let (_, out, err, status) = tokio::join!(write, read_out, read_err, child.wait());
+        (out, err, status)
     };
     match tokio::time::timeout(timeout, run).await {
         Err(_) => {
             let _ = child.kill().await;
-            Err("filter timed out")
+            Err("filter timed out".into())
         }
-        Ok((out, Ok(status))) if status.success() => Ok(String::from_utf8_lossy(&out).into_owned()),
-        Ok(_) => Err("filter failed"),
+        Ok((out, _, Ok(status))) if status.success() => {
+            Ok(String::from_utf8_lossy(&out).into_owned())
+        }
+        Ok((_, err, status)) => {
+            let status = status.map_or_else(
+                |e| format!("wait: {e}"),
+                |s| match s.code() {
+                    Some(c) => format!("exit {c}"),
+                    None => s.to_string(),
+                },
+            );
+            let err = String::from_utf8_lossy(&err);
+            let err: String = err
+                .trim()
+                .chars()
+                .map(|c| if c.is_control() { ' ' } else { c })
+                .take(200)
+                .collect();
+            Err(format!("filter failed: {status}: {err}"))
+        }
     }
 }
 
@@ -404,7 +427,7 @@ async fn verdicts_for(
     )
     .await
     {
-        Err(reason) => unfiltered(notices, reason),
+        Err(reason) => unfiltered(notices, &reason),
         Ok(out) => match parse_verdicts(&out, notices) {
             Ok(v) => void_unquoted(v, &tail),
             Err(_) => unfiltered(notices, "unparsable filter output"),

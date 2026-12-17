@@ -443,10 +443,14 @@ async fn non_zero_exit_is_filter_failed() {
     e.run(T).await;
     let st = e.st();
     assert_eq!(st.verdicts.len(), 2);
-    assert!(st
-        .verdicts
-        .iter()
-        .all(|v| v.relevant && v.unfiltered_reason.as_deref() == Some("filter failed")));
+    // The reason starts with "filter failed" and carries the exit status and the child's
+    // stderr, so a receipt says which cause it was.
+    assert!(st.verdicts.iter().all(|v| v.relevant
+        && v.unfiltered_reason
+            .as_deref()
+            .is_some_and(|r| r.starts_with("filter failed")
+                && r.contains("exit 1")
+                && r.contains("boom"))));
 }
 
 #[tokio::test]
@@ -464,10 +468,10 @@ async fn a_spawn_error_is_filter_failed() {
     .await
     .unwrap();
     let st = e.st();
-    assert!(st
-        .verdicts
-        .iter()
-        .all(|v| v.relevant && v.unfiltered_reason.as_deref() == Some("filter failed")));
+    assert!(st.verdicts.iter().all(|v| v.relevant
+        && v.unfiltered_reason
+            .as_deref()
+            .is_some_and(|r| r.starts_with("filter failed: spawn"))));
     assert_eq!(st.verdicts.len(), 2);
 }
 
