@@ -57,6 +57,8 @@ Inventory shows a sidecar only when the source declares that path in its frontma
 
 Pre-class `mentions.code` before you ask: a file under `tests/` or `fixtures/` gets a proposed `fixture`. Any other file you do not classify yourself: ask. A `reader` stops the tracker: the reader's own plan must switch it first, so say that and stop.
 
+A citation of the tracker's path may belong to another repository. Two repositories can hold a tracker at one relative path, and a path match names no owner. Before you repoint a citation, read its sentence for the word of the other repository or a `[[repo/key]]` form, and leave a citation that is not yours. Citations you wrote yourself into entries (provenance lines) should name the tracker, not its path.
+
 ## A bug folder
 
 A plan row whose source is a bug folder moves in one loop with the `files` kind: `codescout trackers inventory docs/issues --kind files --json --project <repo>`. Each `*.md` directly in the folder is one source with one record (`archive/` stays); a file with `status: template` is one too, so Pick refuses such a folder until the operator takes the template out: on their word, `git rm` it and commit it by name; the bugs box readme serves as the template after the move.

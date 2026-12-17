@@ -12,6 +12,8 @@ A `new:` row for a box candidate adds the line `**Grown from:** [[runtime-runtim
 
 `unused box` skips a collection whose folder `git check-ignore -q <dir>` reports as ignored (exit 0): its git log says nothing about use.
 
+A script row with shape `ledger` whose rows only project the frontmatter of files on disk, such as a params index of a folder, is a view and not state. Before you plan a move, compare its rows with those files once, read-only. When they match, propose `archive` and let the files be the index: a move would only make a second copy to keep in step.
+
 ## Findings of boxes and changes
 
 | Finding | Detect | Proposed row |
