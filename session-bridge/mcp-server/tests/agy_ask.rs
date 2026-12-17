@@ -336,11 +336,11 @@ async fn a_model_an_oversized_question_and_an_opencode_asker_are_refused_before_
 }
 
 #[tokio::test]
-async fn the_overseer_operator_has_no_session_to_receive_an_agy_answer() {
+async fn the_local_operator_has_no_session_to_receive_an_agy_answer() {
     let w = world();
     let err = ask_target(
         &Session::Agy(w.agy.clone()),
-        "overseer-operator:0",
+        "local-operator:0",
         &args("q", 1),
         &w.roots,
         &w.state,

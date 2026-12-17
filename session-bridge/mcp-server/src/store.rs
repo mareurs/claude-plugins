@@ -177,6 +177,16 @@ impl Store {
         Ok(Store { conn })
     }
 
+    /// Opens an existing notice store in read-only mode without creating the file,
+    /// changing journal mode, or running migrations.
+    pub fn open_read_only(path: &Path) -> Result<Store> {
+        let flags = rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY
+            | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX;
+        let conn = Connection::open_with_flags(path, flags)?;
+        conn.busy_timeout(Duration::from_secs(5))?;
+        Ok(Store { conn })
+    }
+
     fn init(conn: &Connection) -> rusqlite::Result<()> {
         let mode: String = conn.query_row("PRAGMA journal_mode", [], |r| r.get(0))?;
         if !mode.eq_ignore_ascii_case("wal") {
@@ -359,6 +369,36 @@ impl Store {
             )?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         Ok(rows)
+    }
+
+    /// Notices with `at_ms >= since_ms`, ordered by `seq` ascending. When `repo` is `Some`,
+    /// only notices for that repository are returned; when `None`, notices across all
+    /// repositories are returned. Includes both broadcast and addressed notices.
+    pub fn since_ms(&self, repo: Option<&str>, since_ms: i64) -> Result<Vec<Notice>> {
+        match repo {
+            Some(repo) => {
+                let mut stmt = self.conn.prepare(&format!(
+                    "SELECT {COLS} FROM notice
+                     WHERE repo = ?1 AND at_ms >= ?2
+                     ORDER BY seq ASC"
+                ))?;
+                let rows = stmt
+                    .query_map(params![repo, since_ms], row_to_notice)?
+                    .collect::<rusqlite::Result<Vec<_>>>()?;
+                Ok(rows)
+            }
+            None => {
+                let mut stmt = self.conn.prepare(&format!(
+                    "SELECT {COLS} FROM notice
+                     WHERE at_ms >= ?1
+                     ORDER BY seq ASC"
+                ))?;
+                let rows = stmt
+                    .query_map(params![since_ms], row_to_notice)?
+                    .collect::<rusqlite::Result<Vec<_>>>()?;
+                Ok(rows)
+            }
+        }
     }
     /// Notices addressed to `to_session` with `seq > after`, oldest first, at most `limit`.
     /// It takes no repository: an addressed notice crosses repositories and profiles.

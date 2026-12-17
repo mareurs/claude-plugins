@@ -73,14 +73,18 @@ enum Command {
         #[arg(long)]
         opencode_caller: String,
     },
-    /// Act as the local Overseer operator via an exact key and session id (JSON on stdin).
+    /// Act as the local operator via an exact key and session id (JSON on stdin).
     Operator { action: OperatorAction },
-    /// List notices for a repository.
+    /// List notices for a repository or across all repositories.
     Notices {
-        #[arg(long)]
-        repo: String,
-        #[arg(long)]
-        after: u64,
+        #[arg(long, conflicts_with = "all_repos", required_unless_present = "all_repos")]
+        repo: Option<String>,
+        #[arg(long, conflicts_with_all = ["repo", "after"], requires = "since_ms")]
+        all_repos: bool,
+        #[arg(long, conflicts_with_all = ["since_ms", "all_repos"], required_unless_present = "since_ms")]
+        after: Option<u64>,
+        #[arg(long, conflicts_with = "after", allow_hyphen_values = true)]
+        since_ms: Option<i64>,
         #[arg(long)]
         json: bool,
     },
@@ -124,7 +128,7 @@ fn operator_sender(args: &OperatorArgs) -> String {
         .take(60)
         .collect();
     match name.trim() {
-        "" => "overseer (operator)".to_owned(),
+        "" => "operator".to_owned(),
         name => format!("{name} (via operator)"),
     }
 }
@@ -174,7 +178,7 @@ async fn operator_output(action: OperatorAction) -> anyhow::Result<String> {
         OperatorAction::Ask => {
             let state = state_dir(&|k| std::env::var(k).ok())?;
             let request = operator_ask_args(args);
-            tools::ask_target(target, "overseer-operator:0", &request, &roots, &state).await
+            tools::ask_target(target, "local-operator:0", &request, &roots, &state).await
         }
         OperatorAction::Send => {
             let sender = operator_sender(&args);
@@ -186,6 +190,60 @@ async fn operator_output(action: OperatorAction) -> anyhow::Result<String> {
             tools::send_target(target, &sender, &request, &roots).await
         }
     }
+}
+
+const NOTICES_SCHEMA_VERSION: u32 = 1;
+
+#[derive(serde::Serialize)]
+struct NoticesJson {
+    schema_version: u32,
+    notices: Vec<NoticeJson>,
+}
+
+#[derive(serde::Serialize)]
+struct NoticeJson {
+    seq: i64,
+    at_ms: i64,
+    repo: String,
+    author_session: String,
+    to_session: Option<String>,
+    title: String,
+    body: String,
+    refs: Vec<String>,
+}
+
+impl From<session_bridge_mcp::store::Notice> for NoticeJson {
+    fn from(n: session_bridge_mcp::store::Notice) -> Self {
+        Self {
+            seq: n.seq,
+            at_ms: n.at_ms,
+            repo: n.repo,
+            author_session: n.author_session,
+            to_session: n.to_session,
+            title: n.title,
+            body: n.body,
+            refs: n.refs,
+        }
+    }
+}
+
+fn format_notice_lines(notices: &[session_bridge_mcp::store::Notice]) -> String {
+    let lines: Vec<String> = notices
+        .iter()
+        .map(|n| {
+            let at = chrono::DateTime::from_timestamp_millis(n.at_ms)
+                .map_or_else(|| "??:??".to_string(), |t| t.format("%H:%M").to_string());
+            format!(
+                "{} {} UTC {}:{} {}",
+                n.seq,
+                at,
+                short_profile(&n.author_profile),
+                n.author_pid,
+                n.title
+            )
+        })
+        .collect();
+    lines.join("\n")
 }
 
 /// `session-bridge notices`: the page of notices for the repository of `repo_dir` after
@@ -206,23 +264,50 @@ fn notices_output(repo_dir: &str, after: u64, json: bool) -> Option<String> {
     if json {
         return serde_json::to_string(&page).ok();
     }
-    let lines: Vec<String> = page
-        .notices
-        .iter()
-        .map(|n| {
-            let at = chrono::DateTime::from_timestamp_millis(n.at_ms)
-                .map_or_else(|| "??:??".to_string(), |t| t.format("%H:%M").to_string());
-            format!(
-                "{} {} UTC {}:{} {}",
-                n.seq,
-                at,
-                short_profile(&n.author_profile),
-                n.author_pid,
-                n.title
-            )
-        })
-        .collect();
-    Some(lines.join("\n"))
+    Some(format_notice_lines(&page.notices))
+}
+
+/// `session-bridge notices --since-ms <ms>`: notices with `at_ms >= since_ms`, ordered by
+/// `seq`, across all repositories or for one `repo_dir`. A missing `notices.db` (`ENOENT`)
+/// returns an empty list; any other read or schema error is returned as `Err` so callers
+/// distinguish empty from read failure.
+fn notices_since_output(
+    repo_dir: Option<&str>,
+    since_ms: i64,
+    json: bool,
+) -> anyhow::Result<String> {
+    use anyhow::Context;
+    let repo_key = match repo_dir {
+        Some(dir) => {
+            let repo = repo_of(std::path::Path::new(dir))
+                .with_context(|| format!("not a git repository: {dir}"))?;
+            Some(repo.to_string_lossy().into_owned())
+        }
+        None => None,
+    };
+    let state = state_root(&|k| std::env::var(k).ok())
+        .context("cannot determine session-bridge state directory")?;
+    let db = state.join("notices.db");
+    let notices = match std::fs::metadata(&db) {
+        Ok(_) => {
+            let store = Store::open_read_only(&db)
+                .with_context(|| format!("failed to open {}", db.display()))?;
+            store
+                .since_ms(repo_key.as_deref(), since_ms)
+                .with_context(|| format!("failed to query {}", db.display()))?
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+        Err(e) => return Err(e).with_context(|| format!("failed to stat {}", db.display())),
+    };
+    if json {
+        let out = NoticesJson {
+            schema_version: NOTICES_SCHEMA_VERSION,
+            notices: notices.into_iter().map(NoticeJson::from).collect(),
+        };
+        Ok(serde_json::to_string(&out)?)
+    } else {
+        Ok(format_notice_lines(&notices))
+    }
 }
 
 fn main() -> anyhow::Result<()> {
@@ -563,9 +648,33 @@ async fn run() -> anyhow::Result<()> {
                 }
             }
         }
-        Command::Notices { repo, after, json } => {
-            if let Some(out) = notices_output(&repo, after, json).filter(|o| !o.is_empty()) {
-                println!("{out}");
+        Command::Notices {
+            repo,
+            all_repos,
+            after,
+            since_ms,
+            json,
+        } => {
+            if let Some(since_ms) = since_ms {
+                let repo_dir = if all_repos { None } else { repo.as_deref() };
+                match notices_since_output(repo_dir, since_ms, json) {
+                    Ok(out) => {
+                        if !out.is_empty() {
+                            println!("{out}");
+                        }
+                    }
+                    Err(e) => {
+                        eprintln!("session-bridge notices: {e:#}");
+                        std::process::exit(2);
+                    }
+                }
+            } else if let (Some(repo), Some(after)) = (repo.as_deref(), after) {
+                if let Some(out) = notices_output(repo, after, json).filter(|o| !o.is_empty()) {
+                    println!("{out}");
+                }
+            } else {
+                eprintln!("session-bridge notices: invalid flag combination");
+                std::process::exit(2);
             }
         }
         Command::Hook { .. } => {}
@@ -734,7 +843,7 @@ mod operator_tests {
     #[test]
     fn operator_send_without_sender_signs_as_the_operator() {
         let args = parsed(r#"{"key":"k","sessionId":"s","text":"t"}"#);
-        assert_eq!(operator_sender(&args), "overseer (operator)");
+        assert_eq!(operator_sender(&args), "operator");
     }
 
     #[test]
@@ -760,13 +869,13 @@ mod operator_tests {
     #[test]
     fn operator_send_with_only_separators_signs_as_the_operator() {
         let args = parsed(r#"{"key":"k","sessionId":"s","text":"t","sender":" ; [] "}"#);
-        assert_eq!(operator_sender(&args), "overseer (operator)");
+        assert_eq!(operator_sender(&args), "operator");
     }
 
     #[test]
     fn operator_send_with_blank_sender_signs_as_the_operator() {
         let args = parsed(r#"{"key":"k","sessionId":"s","text":"t","sender":"   "}"#);
-        assert_eq!(operator_sender(&args), "overseer (operator)");
+        assert_eq!(operator_sender(&args), "operator");
     }
 
     #[test]
