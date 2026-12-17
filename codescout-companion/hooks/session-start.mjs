@@ -299,7 +299,8 @@ const readHygieneDue = (root) => {
   }
 };
 {
-  const due = readHygieneDue(cwd);
+  // The box sits at the repository root; a session may start in any folder below it.
+  const due = readHygieneDue(git(cwd, ['rev-parse', '--show-toplevel']) || cwd);
   if (due) {
     const now = new Date();
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;

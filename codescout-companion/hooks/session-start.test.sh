@@ -834,6 +834,24 @@ else
     || fail "hot view: no-hot_cap fixture precondition — the hook emitted nothing"
 fi
 
+# --- Tracker-hygiene nudge: the box sits at the repository root, whatever folder the session starts in ---
+# `readHygieneDue` read `input.cwd`: a session that started in a subfolder looked for the box under
+# that subfolder, found no date and stayed silent (bug 2026-12-17-tracker-hygiene-nudge-is-silent-for-30-days-after-a-sweep).
+HV_HB="$HV_REPO/docs/boxes/codescout/hygiene"; mkdir -p "$HV_HB" "$HV_REPO/src/deep"
+printf -- '---\nkind: entry\nentry_kind: sweep\nnext_sweep_due: 2020-01-01\n---\n' > "$HV_HB/2026-01-01-sweep.md"
+hv_ctx_in() {  # <cwd>
+  printf '{"cwd":"%s","source":"startup","session_id":"hv-sub"}' "$1" \
+    | PATH="$(hv_clean_path)" HOME="${HV_HOME:-$HOME}" CLAUDE_CONFIG_DIR="$HV_CFG" XDG_STATE_HOME="$TMP/state" node "$HOOK" 2>/dev/null \
+    | jq -r '.hookSpecificOutput.additionalContext // ""'
+}
+hv_ctx_in "$HV_REPO" | grep -q "TRACKER HYGIENE: sweep overdue (due 2020-01-01)" \
+  && pass "hygiene nudge: a session at the repository root nudges" \
+  || fail "hygiene nudge: a session at the repository root did not nudge"
+hv_ctx_in "$HV_REPO/src/deep" | grep -q "TRACKER HYGIENE: sweep overdue (due 2020-01-01)" \
+  && pass "hygiene nudge: a session that starts in a subfolder reads the box at the repository root" \
+  || fail "hygiene nudge: a session in a subfolder stayed silent"
+rm -rf "$HV_REPO/docs/boxes/codescout" "$HV_REPO/src"
+
 echo
 echo "Total: $((PASS+FAIL))  Pass: $PASS  Fail: $FAIL"
 [ "$FAIL" -eq 0 ]
