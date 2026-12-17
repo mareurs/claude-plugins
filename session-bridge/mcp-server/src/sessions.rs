@@ -1,6 +1,6 @@
 //! Unified routing while retaining legacy Claude addresses and storage.
 use crate::{
-    agy::{discover_agy, AgyEndpoint},
+    agy::{agy_summary, discover_agy, AgyEndpoint},
     codex::{discover_codex, is_thread_id, CodexEndpoint},
     endpoints::{claude_pid_of, discover, repo_of, Endpoint, Roots},
     opencode::{discover_opencode_system, OpenCodeEndpoint, ServiceNotRunning},
@@ -86,11 +86,19 @@ impl Session {
             Session::OpenCode(e) => ("opencode", 0, &e.data_dir),
             Session::Agy(e) => ("agy", e.pid, &e.data_dir),
         };
+        let agy = match self {
+            Session::Agy(e) => agy_summary(&e.data_dir, &e.session_id),
+            _ => (None, None),
+        };
         let status = match self {
-            Session::Claude(e) => e.status.as_deref(),
-            Session::Codex(_) => Some("loaded"),
-            Session::OpenCode(e) => Some(if e.running { "running" } else { "idle" }),
-            Session::Agy(_) => None,
+            Session::Claude(e) => e.status.clone(),
+            Session::Codex(_) => Some("loaded".into()),
+            Session::OpenCode(e) => Some(if e.running { "running" } else { "idle" }.into()),
+            Session::Agy(_) => agy.1,
+        };
+        let name = match self {
+            Session::Agy(_) => agy.0,
+            _ => self.name().map(String::from),
         };
         serde_json::json!({
             "key": self.key(),
@@ -99,7 +107,7 @@ impl Session {
             "config_dir": dir,
             "session_id": self.session_id(),
             "cwd": self.cwd(),
-            "name": self.name(),
+            "name": name,
             "status": status,
         })
     }
@@ -118,9 +126,9 @@ impl Session {
                 e.session_id,clean(e.title.as_deref().unwrap_or("-")),if e.running{"running"}else{"idle"},
                 e.directory.as_ref().map(|p|clean(&p.to_string_lossy())).unwrap_or_else(||"-".into()),
                 e.directory.as_ref().and_then(|p|repo_of(p)).map(|p|clean(&p.to_string_lossy())).unwrap_or_else(||"-".into())),
-            Self::Agy(e)=>format!("{}{} harness=agy session={} pid={} data_dir={} cwd={} repo={}",clean(&e.key()),if you{" (you)"}else{""},
-                e.session_id,e.pid,clean(&e.data_dir.to_string_lossy()),clean(&e.cwd.to_string_lossy()),
-                repo_of(&e.cwd).map(|p|clean(&p.to_string_lossy())).unwrap_or_else(||"-".into())),
+            Self::Agy(e)=>{let (name,status)=agy_summary(&e.data_dir,&e.session_id);format!("{}{} harness=agy session={} name={} status={} pid={} data_dir={} cwd={} repo={}",clean(&e.key()),if you{" (you)"}else{""},
+                e.session_id,clean(name.as_deref().unwrap_or("-")),clean(status.as_deref().unwrap_or("-")),e.pid,clean(&e.data_dir.to_string_lossy()),clean(&e.cwd.to_string_lossy()),
+                repo_of(&e.cwd).map(|p|clean(&p.to_string_lossy())).unwrap_or_else(||"-".into()))},
         }
     }
 }

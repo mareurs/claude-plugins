@@ -93,6 +93,39 @@ fn presence_lock(path: &Path) -> Option<(PathBuf, String)> {
     Some((presence.parent()?.to_path_buf(), sid.to_string()))
 }
 
+/// The title and the run status of conversation `session_id`, read from agy's own
+/// `<data_dir>/conversation_summaries.db` (table `conversation_summaries`). The title is `None`
+/// when empty (a new conversation has none yet). The status is `running` or `idle`, from the
+/// `status` column only; any other value is `None`. Every failure (no file, not a database, other
+/// columns, a lock held longer than 200 ms) gives `(None, None)`: this is agy's internal file, not
+/// a documented interface. The file is opened read-only and is never created or changed.
+pub fn agy_summary(data_dir: &Path, session_id: &str) -> (Option<String>, Option<String>) {
+    let read = || -> rusqlite::Result<(String, String)> {
+        let flags =
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX;
+        let conn = rusqlite::Connection::open_with_flags(
+            data_dir.join("conversation_summaries.db"),
+            flags,
+        )?;
+        conn.busy_timeout(std::time::Duration::from_millis(200))?;
+        conn.query_row(
+            "SELECT title, status FROM conversation_summaries WHERE conversation_id = ?1",
+            [session_id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+    };
+    let Ok((title, status)) = read() else {
+        return (None, None);
+    };
+    let title = Some(title.trim().to_string()).filter(|t| !t.is_empty());
+    let status = match status.as_str() {
+        "CASCADE_RUN_STATUS_RUNNING" => Some("running".to_string()),
+        "CASCADE_RUN_STATUS_IDLE" => Some("idle".to_string()),
+        _ => None,
+    };
+    (title, status)
+}
+
 /// Every conversation that a live agy process holds the presence lock of. A bridge child
 /// (`SESSION_BRIDGE_CHILD=1`) is left out.
 pub fn discover_agy(roots: &Roots) -> Vec<AgyEndpoint> {
