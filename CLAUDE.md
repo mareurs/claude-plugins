@@ -165,7 +165,13 @@ finding nothing wrong.
 
 - Hooks use `jq` for JSON parsing — required dependency
 - Hook scripts use `${CLAUDE_PLUGIN_ROOT}` to reference files within the plugin install directory
-- Test hooks locally: `echo '{"cwd":"/some/path"}' | node codescout-companion/hooks/session-start.mjs`
+- Test hooks locally in a throwaway project, with the state directories redirected. A hand run with a `session_id` from inside a live session stamps that session's codescout server with the id you gave, and every later `codescout box scratch` call of the session then writes into a box that does not exist.
+
+  ```bash
+  T=$(mktemp -d); mkdir -p "$T/proj/.codescout"; echo '[project]' > "$T/proj/.codescout/project.toml"
+  echo '{"cwd":"'"$T"'/proj","session_id":"hand-test","source":"startup"}' \
+    | XDG_STATE_HOME="$T/state" CODESCOUT_RESIDENT_ROOT="$T/resident" node codescout-companion/hooks/session-start.mjs
+  ```
 
 ## Testing
 
