@@ -88,15 +88,22 @@ fn notices_since_ms_missing_db_returns_empty_schema_without_creating_db() {
     assert_eq!(code, 0, "stderr: {stderr}");
     let v: serde_json::Value = serde_json::from_str(&stdout).unwrap();
     assert_eq!(v, serde_json::json!({"schema_version": 1, "notices": []}));
-    assert!(!xdg.path().join("session-bridge").join("notices.db").exists());
+    assert!(!xdg
+        .path()
+        .join("session-bridge")
+        .join("notices.db")
+        .exists());
 
     // --repo --since-ms --json
-    let (code, stdout, stderr) =
-        run_raw(&xdg, &["--repo", repo_s, "--since-ms", "1000", "--json"]);
+    let (code, stdout, stderr) = run_raw(&xdg, &["--repo", repo_s, "--since-ms", "1000", "--json"]);
     assert_eq!(code, 0, "stderr: {stderr}");
     let v: serde_json::Value = serde_json::from_str(&stdout).unwrap();
     assert_eq!(v, serde_json::json!({"schema_version": 1, "notices": []}));
-    assert!(!xdg.path().join("session-bridge").join("notices.db").exists());
+    assert!(!xdg
+        .path()
+        .join("session-bridge")
+        .join("notices.db")
+        .exists());
 
     // --all-repos --since-ms (text mode)
     let (code, stdout, stderr) = run_raw(&xdg, &["--all-repos", "--since-ms", "1000"]);
@@ -112,8 +119,14 @@ fn notices_since_ms_all_repos_and_single_repo_json_schema_and_ordering() {
 
     let repo_a = git_repo();
     let repo_b = git_repo();
-    let repo_a_key = repo_of(repo_a.path()).unwrap().to_string_lossy().into_owned();
-    let repo_b_key = repo_of(repo_b.path()).unwrap().to_string_lossy().into_owned();
+    let repo_a_key = repo_of(repo_a.path())
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    let repo_b_key = repo_of(repo_b.path())
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
 
     let store = Store::open(&state.join("notices.db")).unwrap();
     // seq 1: older than cutoff (excluded when since_ms = 2000)
@@ -170,12 +183,7 @@ fn notices_since_ms_all_repos_and_single_repo_json_schema_and_ordering() {
     let (code, stdout, stderr) = run_raw(&xdg, &["--all-repos", "--since-ms", "2000", "--json"]);
     assert_eq!(code, 0, "stderr: {stderr}");
     let v: serde_json::Value = serde_json::from_str(&stdout).unwrap();
-    let top_keys: BTreeSet<&str> = v
-        .as_object()
-        .unwrap()
-        .keys()
-        .map(String::as_str)
-        .collect();
+    let top_keys: BTreeSet<&str> = v.as_object().unwrap().keys().map(String::as_str).collect();
     assert_eq!(top_keys, BTreeSet::from(["notices", "schema_version"]));
     assert_eq!(v["schema_version"], 1);
 
@@ -262,13 +270,19 @@ fn notices_since_ms_fails_nonzero_on_corrupt_or_unreadable_db_and_invalid_args()
     std::fs::write(&db, b"not a sqlite database").unwrap();
     let (code, stdout, stderr) = run_raw(&xdg, &["--all-repos", "--since-ms", "0", "--json"]);
     assert_ne!(code, 0, "corrupt DB must fail; stdout={stdout}");
-    assert!(stdout.is_empty(), "stdout should be empty on error: {stdout}");
+    assert!(
+        stdout.is_empty(),
+        "stdout should be empty on error: {stdout}"
+    );
     assert!(!stderr.is_empty(), "stderr should describe error");
 
     // Empty 0-byte file (no notice table) -> non-zero exit
     std::fs::write(&db, b"").unwrap();
     let (code, stdout, _stderr) = run_raw(&xdg, &["--all-repos", "--since-ms", "0", "--json"]);
-    assert_ne!(code, 0, "empty DB without schema must fail; stdout={stdout}");
+    assert_ne!(
+        code, 0,
+        "empty DB without schema must fail; stdout={stdout}"
+    );
     assert!(stdout.is_empty());
 
     // Non-git directory with --repo --since-ms -> non-zero exit
@@ -371,7 +385,10 @@ fn notices_since_ms_fails_nonzero_on_unreadable_db_and_state_dir() {
     let (code, stdout, stderr) = run_raw(&xdg, &["--all-repos", "--since-ms", "0", "--json"]);
     std::fs::set_permissions(&db, std::fs::Permissions::from_mode(0o644)).unwrap();
     assert_ne!(code, 0, "unreadable DB must fail; stdout={stdout}");
-    assert!(stdout.is_empty(), "stdout should be empty on error: {stdout}");
+    assert!(
+        stdout.is_empty(),
+        "stdout should be empty on error: {stdout}"
+    );
     assert!(!stderr.is_empty(), "stderr should describe error");
 
     // Unsearchable state directory (EACCES on stat) -> non-zero exit, not treated as ENOENT
@@ -379,6 +396,9 @@ fn notices_since_ms_fails_nonzero_on_unreadable_db_and_state_dir() {
     let (code, stdout, stderr) = run_raw(&xdg, &["--all-repos", "--since-ms", "0", "--json"]);
     std::fs::set_permissions(&state, std::fs::Permissions::from_mode(0o755)).unwrap();
     assert_ne!(code, 0, "unsearchable state dir must fail; stdout={stdout}");
-    assert!(stdout.is_empty(), "stdout should be empty on error: {stdout}");
+    assert!(
+        stdout.is_empty(),
+        "stdout should be empty on error: {stdout}"
+    );
     assert!(!stderr.is_empty(), "stderr should describe error");
 }

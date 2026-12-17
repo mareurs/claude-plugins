@@ -180,8 +180,8 @@ impl Store {
     /// Opens an existing notice store in read-only mode without creating the file,
     /// changing journal mode, or running migrations.
     pub fn open_read_only(path: &Path) -> Result<Store> {
-        let flags = rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY
-            | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX;
+        let flags =
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX;
         let conn = Connection::open_with_flags(path, flags)?;
         conn.busy_timeout(Duration::from_secs(5))?;
         Ok(Store { conn })

@@ -77,7 +77,11 @@ enum Command {
     Operator { action: OperatorAction },
     /// List notices for a repository or across all repositories.
     Notices {
-        #[arg(long, conflicts_with = "all_repos", required_unless_present = "all_repos")]
+        #[arg(
+            long,
+            conflicts_with = "all_repos",
+            required_unless_present = "all_repos"
+        )]
         repo: Option<String>,
         #[arg(long, conflicts_with_all = ["repo", "after"], requires = "since_ms")]
         all_repos: bool,
