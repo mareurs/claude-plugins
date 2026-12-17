@@ -8,7 +8,7 @@
 // it, a missing own box answers `{"shown":true,"entries":[]}`, and `--all` keeps that apart from a box whose
 // entries are all closed. The texts hold only counts, except the demo: its key
 // and row are those of the plan the hook itself filed, so the payload does not grow with what a user wrote.
-import { codescoutJson, codescoutText } from './lib.mjs';
+import { codescoutJson, codescoutText, isAgyHost } from './lib.mjs';
 
 // The prose text: the seven kinds, the step before the final answer, the expiry. It is what a session
 // sees when the seed does not run (the box exists already) or fails.
@@ -28,7 +28,7 @@ export function scratchChildEnv(baseEnv, sessionId, codex) {
   const env = { ...baseEnv };
   delete env.CLAUDE_CODE_SESSION_ID;
   delete env.CODEX_SESSION_ID;
-  if (env.CS_COMPANION_HARNESS === 'agy') {
+  if (isAgyHost(env)) {
     delete env.ANTIGRAVITY_SOURCE_METADATA;
     env.ANTIGRAVITY_AGENT = '1';
     env.ANTIGRAVITY_CONVERSATION_ID = sessionId;

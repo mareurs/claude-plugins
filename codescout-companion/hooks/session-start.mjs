@@ -13,7 +13,7 @@ import {
 import { join, dirname, isAbsolute } from 'node:path';
 import { homedir } from 'node:os';
 import { spawn, execFileSync } from 'node:child_process';
-import { readInput, detectFor, git, emit, isClaudeProcess, isCodexProcess, isCodexHost, skillToolAbsentFromArgv, stampSlotIfStale, isSlotOfAnotherCodexThread, resolveCodescoutBinary } from './lib.mjs';
+import { readInput, detectFor, git, emit, isClaudeProcess, isCodexProcess, isCodexHost, isAgyHost, skillToolAbsentFromArgv, stampSlotIfStale, isSlotOfAnotherCodexThread, resolveCodescoutBinary } from './lib.mjs';
 import { fileURLToPath } from 'node:url';
 import { fetchRootView, hotViewBlock } from './hot-view.mjs';
 import { scratchChildEnv, scratchDemoText, scratchEarlierCount, scratchEarlierLine, scratchSeed, scratchSeedDue, scratchSessionText, scratchState } from './scratch-pointer.mjs';
@@ -249,9 +249,9 @@ if (d.HAS_CS_MEMORIES === 'true') {
 `;
 }
 
-// Skills. Advice to call Skill(...) is noise in a session that has no Skill tool: a Codex session has
-// none, and Codex lists its skills itself.
-if (!isCodexHost() && sessionMayHaveSkillTool()) {
+// Skills. Advice to call Skill(...) is noise in a session that has no Skill tool: Codex and agy
+// have none, and list their skills themselves.
+if (!isAgyHost() && !isCodexHost() && sessionMayHaveSkillTool()) {
   msg += `SKILLS AVAILABLE:
 - Reconnaissance — Skill('codescout-companion:reconnaissance'). Recommended before subagent dispatch or shape-changing edits.
 
@@ -461,12 +461,18 @@ let routingText = null;
 for (const f of ROUTING_FILES) {
   try { routingText = readFileSync(join(cwd, '.claude', f), 'utf8'); break; } catch { /* next file */ }
 }
-msg += isCodexHost()
+msg += isAgyHost()
   ? `codescout: Detected in config (${d.CS_SERVER_NAME}).
+Call codescout tools via call_mcp_tool(ServerName="${d.CS_SERVER_NAME}", ToolName="<tool>", Arguments={...}).
+If tools are unavailable, check your Antigravity MCP config.
+
+`
+  : isCodexHost()
+    ? `codescout: Detected in config (${d.CS_SERVER_NAME}).
 If tools are unavailable, the MCP server failed to connect (check \`codex mcp list\`).
 
 `
-  : `codescout: Detected in config (${d.CS_SERVER_NAME}).
+    : `codescout: Detected in config (${d.CS_SERVER_NAME}).
 If a codescout tool is not in your tool list, load it with ToolSearch: select:${sessionSelect(!blockReadsOffOf(routingText))} (others: mcp__codescout__<tool>).
 If tools are unavailable, the MCP server failed to connect (check \`claude mcp list\`).
 
@@ -535,8 +541,8 @@ msg += `CODESCOUT RULES (compression-resilient reminder):
 
 // The context miner (agents/context-miner.md): a Haiku agent that returns a cited brief. One short block, after
 // the rules so it cannot push them out of the 2 KB preview, and before the hot view, which must stay last.
-// Claude Code only: the agent and the hook branch that feeds it are not built for Codex.
-if (!isCodexHost()) {
+// Claude Code only: the agent and the hook branch that feeds it are not built for Codex or agy.
+if (!isAgyHost() && !isCodexHost()) {
   msg += `CONTEXT MINER (Haiku): a cited brief from this project's memories, boxes, docs and code.
 Run: Agent(subagent_type="codescout-companion:context-miner", prompt="Depth: fast|deep. Question: <q>. For: <use>.")
 Returns: Answer, Evidence (quotes), Known, Not searched.

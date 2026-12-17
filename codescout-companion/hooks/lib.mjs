@@ -664,6 +664,13 @@ export function isCodexHost() {
   return host !== undefined && isCodexProcess(host);
 }
 
+// Is this hook run by the Antigravity CLI (agy) bridge? Process ancestry cannot tell, because agy
+// may run inside a Claude Code or Codex shell; the bridge marks its hook children with
+// CS_COMPANION_HARNESS=agy.
+export function isAgyHost(env = process.env) {
+  return env.CS_COMPANION_HARNESS === 'agy';
+}
+
 // Does a Claude Code command line prove the session has NO `Skill` tool?
 // `--tools <tools...>` sets the built-in tool list: comma- or space-separated names,
 // "" for none, "default" for the default set (`claude --help`). A session started with

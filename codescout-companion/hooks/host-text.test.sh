@@ -87,6 +87,20 @@ for host in codex claude none; do
   check "session-start/$host: names no renamed tool" "$out" not "semantic_search"
 done
 
+# agy bridge marks its hook children with CS_COMPANION_HARNESS=agy, which must win over
+# an inherited Claude or Codex parent process.
+for parent in claude codex; do
+  n=$((n+1))
+  out="$(CS_COMPANION_HARNESS=agy run $parent session-start.mjs "{\"cwd\":\"$PROJ\",\"source\":\"startup\",\"session_id\":\"h$n\"}" | jq -r '.hookSpecificOutput.additionalContext // ""')"
+  if [ -z "$out" ]; then fail "session-start/agy(under $parent) emits context"; continue; fi
+  check "session-start/agy($parent): no Skill() advice" "$out" not "Skill('codescout-companion"
+  check "session-start/agy($parent): no ToolSearch" "$out" not "ToolSearch"
+  check "session-start/agy($parent): no claude mcp list" "$out" not "claude mcp list"
+  check "session-start/agy($parent): no codex mcp list" "$out" not "codex mcp list"
+  check "session-start/agy($parent): no context-miner block" "$out" not "CONTEXT MINER"
+  check "session-start/agy($parent): names call_mcp_tool" "$out" has 'call_mcp_tool(ServerName="codescout"'
+done
+
 # --- PreToolUse deny footer, then the repeat pointer inside the 3 s window, as the main agent ---
 for host in codex claude none; do
   n=$((n+1))

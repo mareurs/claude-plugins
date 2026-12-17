@@ -172,3 +172,31 @@ test('run.sh pre-tool-use returns valid agy JSON on stdout and exits 0', () => {
   assert.equal(r.status, 0);
   assert.deepEqual(JSON.parse(r.stdout.trim()), { decision: 'allow' });
 });
+
+test('run.sh session-start uses agy wording (call_mcp_tool) and omits Claude-only blocks', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agy-cs-start-'));
+  try {
+    const proj = join(dir, 'proj');
+    mkdirSync(proj, { recursive: true });
+    writeFileSync(
+      join(proj, '.mcp.json'),
+      JSON.stringify({ mcpServers: { codescout: { command: '/usr/local/bin/codescout', args: ['serve'] } } }),
+    );
+    const r = spawnSync('./hooks/run.sh', ['session-start'], {
+      cwd: PLUGIN_DIR,
+      input: JSON.stringify({ conversationId: 'agy-conv-1', cwd: proj }),
+      encoding: 'utf8',
+      env: { ...process.env, XDG_STATE_HOME: join(dir, 'state') },
+    });
+    assert.equal(r.status, 0, r.stderr);
+    const out = JSON.parse(r.stdout.trim());
+    const msg = out?.injectSteps?.[0]?.systemMessage?.systemMessage || '';
+    assert.ok(msg.includes('call_mcp_tool(ServerName="codescout"'), `expected call_mcp_tool wording, got:\n${msg}`);
+    assert.ok(!msg.includes('ToolSearch'), `unexpected ToolSearch in agy SessionStart:\n${msg}`);
+    assert.ok(!msg.includes('claude mcp list'), `unexpected claude mcp list in agy SessionStart:\n${msg}`);
+    assert.ok(!msg.includes("Skill('codescout-companion"), `unexpected Skill() in agy SessionStart:\n${msg}`);
+    assert.ok(!msg.includes('CONTEXT MINER'), `unexpected CONTEXT MINER in agy SessionStart:\n${msg}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
