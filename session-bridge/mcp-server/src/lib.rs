@@ -14,6 +14,7 @@ pub mod filter;
 pub mod hook;
 pub mod paths;
 pub mod server;
+pub mod socket_send;
 pub mod state;
 pub mod store;
 pub mod tools;

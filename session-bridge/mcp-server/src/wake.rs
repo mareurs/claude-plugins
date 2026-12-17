@@ -19,7 +19,7 @@ pub const GUARD_MIN_INTERVAL_MS: i64 = 60_000;
 /// Most wakes allowed within one hour.
 pub const GUARD_MAX_PER_HOUR: usize = 10;
 
-const HOUR_MS: i64 = 3_600_000;
+pub const HOUR_MS: i64 = 3_600_000;
 const MARKER: &str = "session-bridge-wake";
 
 /// True when the profile opted in: `<config-dir>/session-bridge-wake` is a file.

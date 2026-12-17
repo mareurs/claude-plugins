@@ -5,6 +5,7 @@
 use crate::agy_ask::ask_agy;
 use crate::ask::{ask, clamp_timeout, fork_binary};
 use crate::codex_process::{ask_codex, locate_codex};
+use crate::diag;
 use crate::endpoints::{repo_of, target_exe, Roots};
 use crate::opencode_api::{locate_opencode, CliApi};
 use crate::opencode_ask::ask_opencode;
@@ -13,8 +14,10 @@ use crate::paths::short_profile;
 use crate::send::send_codex;
 use crate::server::{addressed_result, now_ms, post_notice_from, receiver_label};
 use crate::sessions::{resolve_noted, resolve_session, split_by_repo, Session};
-use crate::state::{endpoint_path, load_or_default};
-use crate::store::advised_note;
+use crate::socket_send::{self, new_msg_id, wire_line};
+use crate::state::{endpoint_path, load_or_default, update};
+use crate::store::{advised_note, check_bounds};
+use crate::wake::{guard_allows, HOUR_MS};
 use anyhow::{anyhow, Result};
 use rmcp::schemars;
 use serde::Deserialize;
@@ -260,11 +263,20 @@ pub fn post_notice(
         }
         None => None,
     };
-    let to_session = target.map(|t| t.session_id().to_string());
-    let me = caller.storage_id();
     // Read the lengths before `args` moves: a notice over its advised length but inside the
     // tolerance is stored whole, and the result says so.
     let note = advised_note(&args.title, &args.body);
+    let with_note = |result: String| match &note {
+        Some(note) => format!("{result} {note}"),
+        None => result,
+    };
+    if let Some(t) = target {
+        if let Some(sent) = send_by_socket(caller, t, &args, state) {
+            return Ok(with_note(sent));
+        }
+    }
+    let to_session = target.map(|t| t.session_id().to_string());
+    let me = caller.storage_id();
     let seq = post_notice_from(
         state,
         (&me.0, me.1),
@@ -278,24 +290,77 @@ pub fn post_notice(
         Some(t) => {
             let (profile, pid) = t.storage_id();
             let st = load_or_default(&endpoint_path(state, &profile, pid));
-            let claude_profile = matches!(t, Session::Claude(_)).then(|| profile.clone());
-            let receiver = receiver_label(
-                t.name(),
-                &t.key(),
-                claude_profile.as_deref(),
-                t.session_id(),
-            );
-            let harness = match t {
-                Session::Claude(_) => "claude",
-                Session::Codex(_) => "codex",
-                Session::Agy(_) => "agy",
-                Session::OpenCode(_) => "opencode",
-            };
-            addressed_result(seq, &receiver, &st, now_ms(), harness)
+            addressed_result(seq, &label_of(t), &st, now_ms(), t.harness())
         }
     };
-    Ok(match note {
-        Some(note) => format!("{result} {note}"),
-        None => result,
-    })
+    Ok(with_note(result))
+}
+
+/// How a result names session `t`: `<name> (<profile>:<id8>)`, or its key when it has no name.
+fn label_of(t: &Session) -> String {
+    let claude_profile = matches!(t, Session::Claude(_)).then(|| t.storage_id().0);
+    receiver_label(
+        t.name(),
+        &t.key(),
+        claude_profile.as_deref(),
+        t.session_id(),
+    )
+}
+
+/// Deliver an addressed notice by the messaging socket of a Claude Code target, for a caller that
+/// has no native `SendMessage` (agy, Codex): the message wakes an idle session. A Claude caller is
+/// left to the `dm.ts` mod. `None` leaves the notice to the queue: another kind of target, no
+/// socket, a notice over its bounds (the store then refuses it), the wake plafond reached, or a
+/// socket that did not take the line.
+fn send_by_socket(
+    caller: &Session,
+    target: &Session,
+    args: &PostNoticeArgs,
+    state: &Path,
+) -> Option<String> {
+    let Session::Claude(e) = target else {
+        return None;
+    };
+    if matches!(caller, Session::Claude(_)) {
+        return None;
+    }
+    let socket = e.socket.as_ref()?;
+    check_bounds(&args.title, &args.body, args.refs.len()).ok()?;
+    let (profile, pid) = target.storage_id();
+    let path = endpoint_path(state, &profile, pid);
+    let now = now_ms();
+    if !guard_allows(&load_or_default(&path).wake_ms, now) {
+        return None;
+    }
+    // The sender is the harness, the name when it has one, and the first 8 characters of its id: the
+    // key of an agy or Codex session holds a path, which a receiver does not need.
+    let id8: String = caller.session_id().chars().take(8).collect();
+    let sender = match caller.name() {
+        Some(name) => format!("{} {name} ({id8})", caller.harness()),
+        None => format!("{} {id8}", caller.harness()),
+    };
+    let content = socket_send::content(
+        &sender,
+        caller.session_id(),
+        &args.title,
+        &args.body,
+        &args.refs,
+    );
+    let line = wire_line(&content, &new_msg_id());
+    if let Err(err) = socket_send::send(socket, &line) {
+        diag::note(&format!("socket delivery to {}: {err}", target.key()));
+        return None;
+    }
+    // A send by socket wakes the receiver, so it counts against the plafond like any wake.
+    if let Err(err) = update(&path, |s| {
+        s.wake_ms.retain(|&w| now - w <= HOUR_MS);
+        s.wake_ms.push(now);
+    }) {
+        diag::note(&format!("could not record the wake time: {err}"));
+    }
+    Some(format!(
+        "Sent to {} by its messaging socket: it is in that session's inbox and wakes it when idle. \
+         The answer comes as a message of its own.",
+        label_of(target)
+    ))
 }

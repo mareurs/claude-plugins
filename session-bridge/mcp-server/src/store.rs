@@ -132,6 +132,26 @@ fn check(
     Ok(())
 }
 
+/// Refuse a notice over its bounds, with the count to cut. The store runs it at every post, and a
+/// delivery by socket runs it first, so a notice is refused the same way whichever way it travels.
+pub fn check_bounds(title: &str, body: &str, refs: usize) -> Result<()> {
+    check(
+        "title",
+        "characters",
+        MAX_TITLE,
+        HARD_TITLE,
+        title.chars().count(),
+    )?;
+    check(
+        "body",
+        "characters",
+        MAX_BODY,
+        HARD_BODY,
+        body.chars().count(),
+    )?;
+    check("refs", "items", MAX_REFS, MAX_REFS, refs)
+}
+
 /// One line for the tool result when a title or body went over its advised length but inside
 /// the tolerance, so the sender learns the limit without a refusal. `None` when both fit.
 pub fn advised_note(title: &str, body: &str) -> Option<String> {
@@ -278,21 +298,7 @@ impl Store {
     }
 
     fn validated_refs(n: &NewNotice) -> Result<String> {
-        check(
-            "title",
-            "characters",
-            MAX_TITLE,
-            HARD_TITLE,
-            n.title.chars().count(),
-        )?;
-        check(
-            "body",
-            "characters",
-            MAX_BODY,
-            HARD_BODY,
-            n.body.chars().count(),
-        )?;
-        check("refs", "items", MAX_REFS, MAX_REFS, n.refs.len())?;
+        check_bounds(&n.title, &n.body, n.refs.len())?;
         Ok(serde_json::to_string(&n.refs)?)
     }
 

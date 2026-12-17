@@ -224,6 +224,10 @@ works across repositories and profiles, for Claude Code sessions, Codex threads 
   its user's next prompt). `session-bridge watch` needs a Claude Code host and does nothing under
   Codex or agy, and agy has no `Stop` or `asyncRewake` hook. To start a turn on a loaded Codex
   thread, use `send_message`. The result of `post_notice` names which case applies.
+- From an agy or Codex session to a Claude Code session that has a messaging socket, the notice
+  does not wait for the file: it goes in by the socket (see Direct message by socket) and wakes an
+  idle session at once. The same wake plafond applies; past it, or when the socket refuses, the
+  notice is queued as above.
 - At most 8 addressed notices show per call, oldest first. The rest show at the next call.
 - Delivery is at most once. The result of the call says `queued`, never `delivered`.
 - The plugin must be enabled in the receiver's profile. When no hook has run there, the result
@@ -301,6 +305,8 @@ recorded: a verdict in `verdicts.jsonl` has no cost field.
 ## Direct message by socket (Claude Code)
 
 `hooks/dm.ts` is a Claude Code mod (`modules` in `hooks/hooks.json`). When `post_notice` has `to` and the target is a Claude Code session with a socket (`uds=` of `list_sessions`), it sends the message with a native `SendMessage` and answers `Sent to <name> (<profile>:<id8>) by SendMessage`. The message lands in the inbox at once, wakes an idle session and reaches the target's `session.receive`. The native route keeps the wake plafond of the bridge, per target, in `$.store`: one message a minute and ten an hour; past it the bridge takes the notice and queues it. The bridge answers everything else: no `to`, a Codex or OpenCode target, no socket, an ambiguous name, yourself, a title or body past the bound, and any failure of the mod. Pure core `hooks/dm-core.ts`; tests `tests/dm.test.ts` (`claude plugin test session-bridge`).
+
+A caller with no `SendMessage` (an agy or Codex session) gets the same delivery from the bridge itself (`src/socket_send.rs`): when `post_notice` has `to` and the target is a Claude Code session with a socket, the bridge writes one JSON line to the socket, the wire form that Claude Code's own `SendMessage` writes (`msgV` 1, `type` `user`, the text in a `<cross-session-message from-name="agy <id8>">` wrapper, `priority` `next`; measured on Claude Code 2.1.351, the socket asked for no token). The line has no `from`, so the receiver answers as the text says: with `post_notice(to="<the sender's session id>")`. A text cannot close the wrapper early. The result says `Sent to <name> (<profile>:<id8>) by its messaging socket`. The send counts as a wake against the plafond of the target's endpoint (one a minute, ten an hour). Over the plafond, a missing or refusing socket, or a notice past the bound, the notice is queued as before and the bound error is the store's. A Claude caller is left to the mod.
 
 ## Hooks
 

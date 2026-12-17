@@ -58,6 +58,16 @@ impl Session {
             Self::Agy(e) => &e.session_id,
         }
     }
+    /// The harness name that `list_sessions` prints: `claude`, `codex`, `opencode` or `agy`.
+    pub fn harness(&self) -> &'static str {
+        match self {
+            Self::Claude(_) => "claude",
+            Self::Codex(_) => "codex",
+            Self::OpenCode(_) => "opencode",
+            Self::Agy(_) => "agy",
+        }
+    }
+
     /// The registry name of the session (an OpenCode session's title), if it has one.
     pub fn name(&self) -> Option<&str> {
         match self {
