@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fetchRootView, findHotCollections, hotViewBlock, MAX_BYTES, MAX_ENTRIES } from './hot-view.mjs';
 
-const HEADER = 'HOT VIEW (codescout hot-view; this hook shows collections whose readme declares hot_cap, except codescout/*, knowledge/horizon and quality/bugs):';
+const HEADER = 'HOT VIEW (codescout hot-view; this hook shows collections whose readme declares hot_cap, except codescout/* and the ledgers read on request):';
 const MAP_HEADER = 'BOXES (what each takes; `codescout box <box>` lists its collections, `codescout box find <text>` searches all):';
 // One item of `boxes` in `codescout box --json`.
 const box = (key, summary) => ({ key, title: key, summary, collections: [key + '/' + key] });
@@ -250,6 +250,7 @@ const tests = {
         at('quality', 'horizon', 2),
         at('knowledge', 'bugs', 1),
         at('runtime', 'residuals', 37),
+        at('runtime', 'context-migration', 57), // a finished migration's log, kept for the record
       ],
     };
     assert.deepEqual(findHotCollections(root, fakeBinary(root), 3000, answer), ['runtime/residuals', 'quality/horizon', 'knowledge/bugs']);

@@ -28,11 +28,12 @@ export const FIRST_BOXES = ['runtime', 'quality'];
 // Never asked, each a box key or a collection address. The box `codescout` is kept by codescout's own skills,
 // hooks and schedulers (recon, hygiene, pika, miner, ...), without the agent. `knowledge/horizon` looks ahead and a
 // session reads it on purpose. `quality/bugs` is long and mostly stale, and a session opens it when it files or fixes
-// a bug: no session of 2026-12-02 to 2026-12-17 touched an entry that this block showed from it. The block is for
-// what a session should act on at its start: `runtime/residuals` stays.
-export const SKIPPED = ['codescout', 'knowledge/horizon', 'quality/bugs'];
+// a bug: no session of 2026-12-02 to 2026-12-17 touched an entry that this block showed from it.
+// `runtime/context-migration` is the log of a finished migration. The block is for what a session should act on at
+// its start: `runtime/residuals` stays.
+export const SKIPPED = ['codescout', 'knowledge/horizon', 'quality/bugs', 'runtime/context-migration'];
 
-const HEADER = 'HOT VIEW (codescout hot-view; this hook shows collections whose readme declares hot_cap, except codescout/*, knowledge/horizon and quality/bugs):';
+const HEADER = 'HOT VIEW (codescout hot-view; this hook shows collections whose readme declares hot_cap, except codescout/* and the ledgers read on request):';
 // The map: one line per box. A box's summary is cut at the length `codescout box` cuts it at.
 export const MAX_MAP_BOXES = 16;
 export const MAX_SUMMARY_CHARS = 100;

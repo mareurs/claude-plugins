@@ -59,7 +59,7 @@ At session start, the agent sees the live entries of each lifecycle collection t
    - All other exit-0 results with nonempty stdout are *shown* verbatim. A zero-hot header followed by diagnostics or unclassified entries stays visible.
    - Anything else (exit 2, empty stdout, 101, a timeout, a spawn error): *not shown*. Keep the reason only when stdout starts with `NOT SHOWN — `.
 4. **Compose one block**, added to `msg` before the connectivity note:
-   - `HOT VIEW (codescout hot-view; this hook shows collections whose readme declares hot_cap, except codescout/*, knowledge/horizon and quality/bugs):`
+   - `HOT VIEW (codescout hot-view; this hook shows collections whose readme declares hot_cap, except codescout/* and the ledgers read on request):`
    - each non-quiet view, verbatim;
    - one line `quiet (0 hot): a, b` when any collection was quiet;
    - one line `not shown: c (<reason>)` when any collection failed with a reason, and `not shown: d (hot-view unavailable)` for a failure without one.
@@ -67,7 +67,7 @@ At session start, the agent sees the live entries of each lifecycle collection t
 
 Amended 2026-12-16: a map of the boxes stands before the hot views. It is one line per item of `boxes[]` in `codescout box --json`, `<key>: <summary>`, with the summary cut at 100 characters and at most 16 boxes. It shows also when no readme declares `hot_cap`, and on the same events as the hot view. Collections past the limit of 8 are counted (`not checked: N more collections`), not named: on this machine's codescout checkout the list of their names was 1,069 bytes, and the map of 8 boxes is 838.
 
-Amended 2026-12-17: the hook picks the collections by rank, not by name. It never asks for the box `codescout` (its skills and schedulers keep it), for `knowledge/horizon` (a session reads it on purpose) or for `quality/bugs` (a session opens it when it files or fixes a bug). It asks first for the box `runtime`, then for `quality`, then for the others; inside a box the collection with most hot entries comes first. A scope that two or more views state is written once, in one line before the views, and counts against the 3,000 bytes. Reason: over 2026-12-02 to 2026-12-17, sessions touched 0% to 5% of the entries that the alphabetical pick showed, and worked in the collections it never showed (the probe `2026-12-17-what-do-sessions-do-with-the-entries-the-session-start-hot` and its baseline, in `measures/box-usage` of the codescout repository).
+Amended 2026-12-17: the hook picks the collections by rank, not by name. It never asks for the box `codescout` (its skills and schedulers keep it), for `knowledge/horizon` (a session reads it on purpose) or for `quality/bugs` (a session opens it when it files or fixes a bug) or for `runtime/context-migration` (the log of a finished migration). It asks first for the box `runtime`, then for `quality`, then for the others; inside a box the collection with most hot entries comes first. A scope that two or more views state is written once, in one line before the views, and counts against the 3,000 bytes. Reason: over 2026-12-02 to 2026-12-17, sessions touched 0% to 5% of the entries that the alphabetical pick showed, and worked in the collections it never showed (the probe `2026-12-17-what-do-sessions-do-with-the-entries-the-session-start-hot` and its baseline, in `measures/box-usage` of the codescout repository).
 
 ## My calls (correct any of these)
 
