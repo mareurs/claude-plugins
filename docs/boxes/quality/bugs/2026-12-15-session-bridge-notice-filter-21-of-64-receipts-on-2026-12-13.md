@@ -20,3 +20,7 @@ Candidates, none checked: an expired OAuth session in the profile (ask_session s
 Resume: make `call_model` keep the first 200 characters of the child's stderr (and the exit status) and put them in the reason, so the next transcript says which of the causes it is. Test first: the fake-filter fixture with `fake-exit1` already prints `boom` on stderr; assert that `boom` reaches the verdict reason. Then re-mine in two weeks.
 
 Side finding of the same mining, no action: of 609 notices judged relevant, the reply text after the receipt mentions the notice in 78 (13%); most replies are tool calls without text, so the transcript cannot show whether the agent acted on the notice.
+
+## Now
+
+2026-12-17, commit f0b21d94: call_model now puts the exit status and the first 200 characters of the child's stderr in the reason ("filter failed: exit 1: boom"; a spawn error gives "filter failed: spawn: <error>"). Test: tests/filter.rs non_zero_exit_is_filter_failed. Still open: the cause of the 23 unexplained failures. Re-mine the transcripts of the six profiles about 2026-12-31 and read the new reasons; the code part of the Resume is done.
