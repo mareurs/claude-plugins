@@ -7,7 +7,6 @@ entry_kind: bug
 log:
 - '2026-12-15 open created codescout:02d13af3-f848-4eb0-b0c8-f880594cbccf'
 - '2026-12-15 edited:severity codescout:f522a060-19ce-4dff-a28f-8b36c9246ed1'
-- '2026-12-17 edited:body rewritten: the hang is fixed, one cause still open'
 severity: low
 status_since: 2026-12-15
 ---
