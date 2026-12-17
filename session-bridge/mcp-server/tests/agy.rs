@@ -355,6 +355,8 @@ fn an_agy_json_row_names_harness_agy_and_the_data_dir() {
             "config_dir": "/h/.gemini/antigravity-cli",
             "session_id": A,
             "cwd": "/w",
+            "name": null,
+            "status": null,
         })
     );
 }

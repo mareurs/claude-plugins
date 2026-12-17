@@ -77,12 +77,20 @@ impl Session {
     }
     /// One `sessions --json` row. `config_dir` is the Claude or Codex profile dir, or the
     /// OpenCode or agy data dir; overseer reads `harness` to pick a transcript reader.
+    /// `name` and `status` match what `list_sessions` prints, and are null when unknown (an agy
+    /// conversation has neither).
     pub fn json_row(&self) -> Value {
         let (harness, pid, dir) = match self {
             Session::Claude(e) => ("claude", e.pid, &e.config_dir),
             Session::Codex(e) => ("codex", e.pid, &e.config_dir),
             Session::OpenCode(e) => ("opencode", 0, &e.data_dir),
             Session::Agy(e) => ("agy", e.pid, &e.data_dir),
+        };
+        let status = match self {
+            Session::Claude(e) => e.status.as_deref(),
+            Session::Codex(_) => Some("loaded"),
+            Session::OpenCode(e) => Some(if e.running { "running" } else { "idle" }),
+            Session::Agy(_) => None,
         };
         serde_json::json!({
             "key": self.key(),
@@ -91,6 +99,8 @@ impl Session {
             "config_dir": dir,
             "session_id": self.session_id(),
             "cwd": self.cwd(),
+            "name": self.name(),
+            "status": status,
         })
     }
 

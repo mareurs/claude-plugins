@@ -14,6 +14,8 @@ fn sessions_cli_exposes_structured_discovery_without_a_model_call() {
     for row in value.as_array().unwrap() {
         assert!(row["key"].is_string());
         assert!(row["harness"].is_string());
+        assert!(row.get("name").is_some(), "name key missing: {row}");
+        assert!(row.get("status").is_some(), "status key missing: {row}");
     }
 }
 
