@@ -211,7 +211,8 @@ pub fn receiver_label(
 /// receiver's endpoint state. Without a session id in it and without an armed watcher no hook has
 /// ever run there, so the notice may never arrive: the text says so. Otherwise it gives the age of
 /// the receiver's last look. When a wake watcher is armed (`watch_until_ms > now_ms`) it adds that
-/// an idle session is woken.
+/// an idle session is woken; when none is armed it adds that an idle session will not wake, and
+/// names the file that arms wake.
 pub fn addressed_result(seq: i64, receiver: &str, target: &EndpointState, now_ms: i64) -> String {
     let mut text = format!(
         "Posted notice {seq} to {receiver} (queued: it shows at that session's next prompt or tool call)."
@@ -231,6 +232,11 @@ pub fn addressed_result(seq: i64, receiver: &str, target: &EndpointState, now_ms
     if armed {
         text.push_str(
             " A wake watcher is armed there, so an idle session is woken (at most once a minute).",
+        );
+    } else if !target.session_id.is_empty() {
+        text.push_str(
+            " No wake watcher is armed there, so an idle session will not wake: it waits for its next prompt. \
+             To arm wake, create the file `session-bridge-wake` in that session's config dir (each wake is a paid turn).",
         );
     }
     text
