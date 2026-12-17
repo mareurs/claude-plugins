@@ -5,7 +5,7 @@ import { MARK } from '../hooks/messages'
 // A message from another party, drawn as a card. The screen changes and the model reads what it read before.
 
 const NOTICE = `Message to you from session main:1 (main:0078a446), 01:23 UTC: build done. All green. Refs: . ${MARK}`
-const BLOCK = '[bash /x/stop.sh]: overseer (probe): first line\nsecond line\n\nThis hook comes from the p@inline plugin.'
+const BLOCK = '[bash /x/stop.sh]: operator (probe): first line\nsecond line\n\nThis hook comes from the p@inline plugin.'
 
 const PLUGIN = 'codescout-display'
 const USER = { plugin: PLUGIN, component: 'UserMessage', surface: 'terminal' } as const
@@ -47,7 +47,7 @@ test('a Stop feedback card draws its header in the warning color', async ($, on)
   on('classic.Stop', () => ({ block: BLOCK }))
   await $.classic.Stop({ stop_hook_active: false })
   const band = await mountBand($)
-  expect((await band.find({ type: 'Text', text: '◆ stop hook · overseer (probe)' }))?.props.color).toBe('warning')
+  expect((await band.find({ type: 'Text', text: '◆ stop hook · operator (probe)' }))?.props.color).toBe('warning')
   await band.unmount()
 })
 
@@ -76,7 +76,7 @@ test('a Stop hook feedback is a card in the band and the feedback reaches the mo
 
   expect(result.block).toBe(BLOCK)
   const ui = await mountBand($)
-  expect(await texts(ui)).toEqual(['◆ stop hook · overseer (probe)', 'bash /x/stop.sh', 'first line', 'second line'])
+  expect(await texts(ui)).toEqual(['◆ stop hook · operator (probe)', 'bash /x/stop.sh', 'first line', 'second line'])
   await ui.unmount()
 })
 

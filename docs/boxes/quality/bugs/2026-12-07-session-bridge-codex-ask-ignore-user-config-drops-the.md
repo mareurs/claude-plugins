@@ -19,7 +19,7 @@ status_since: 2026-12-07
 
 **Root cause:** `codex_process.rs:176` passes `--ignore-user-config` and nothing sets the effort (only `--model` when the caller names one, L234). Codex keeps the parent's prompt_cache_key for an ephemeral root fork (codex-rs/core/src/session/session.rs:898-912, #44862), so the key is not the cause. Measured 2026-12-07 by a single-flag sweep: only `--ignore-user-config` breaks the hit (X1 22,144); adding `-c model_reasoning_effort="high"` restores it (X4 63,616; bridge shape X5 63,616 of 71,140). That the cache splits by effort is an inference from X4/X5, not seen on the wire.
 
-**Evidence:** sweep table in the overseer session of 2026-12-07 (E1-E6, X1-X5); scratch files in the session scratchpad codex-cache/.
+**Evidence:** sweep table in the local session of 2026-12-07 (E1-E6, X1-X5); scratch files in the session scratchpad codex-cache/.
 
 **Fix:** pass the source thread's model and reasoning effort explicitly (read them from the source rollout's last turn context), keeping `--ignore-user-config`.
 

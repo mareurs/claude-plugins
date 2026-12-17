@@ -106,6 +106,11 @@ jobs:
       - name: Install companion runtime dependencies
         run: npm ci --prefix codescout-companion --ignore-scripts --omit=optional
 
+      - name: OSS boundary leak-guard
+        env:
+          CODESCOUT_PRIVATE_TOKENS: ${{ secrets.CODESCOUT_PRIVATE_TOKENS }}
+        run: python3 scripts/check-oss-boundary.py
+
       - name: Full suite
         # No suite is skipped. The five ambient-config suites measured 2026-09-10
         # (empty HOME — see
@@ -149,6 +154,11 @@ jobs:
 
       - name: Install companion runtime dependencies
         run: npm ci --prefix codescout-companion --ignore-scripts --omit=optional
+
+      - name: OSS boundary leak-guard
+        env:
+          CODESCOUT_PRIVATE_TOKENS: ${{ secrets.CODESCOUT_PRIVATE_TOKENS }}
+        run: python3 scripts/check-oss-boundary.py
 
       - name: Full suite
         run: CS_TEST_ALL=1 bash tests/run-all.sh

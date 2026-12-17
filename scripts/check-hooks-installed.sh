@@ -28,6 +28,7 @@ HOOKS_DIR="$(git rev-parse --git-path hooks 2>/dev/null)" || exit 0
 [ -n "$HOOKS_DIR" ] || exit 0
 
 HOOK="$HOOKS_DIR/pre-push"
+PRE_COMMIT_HOOK="$HOOKS_DIR/pre-commit"
 
 if [ ! -e "$HOOK" ]; then
   say "⚠ git hooks are NOT installed in this clone — the pre-push guards are inactive:"
@@ -35,15 +36,22 @@ if [ ! -e "$HOOK" ]; then
   say "    · version-bump parity (a bump that skips release.sh reaches main unnoticed)"
   say "  Install (one-time, per clone):  ./scripts/install-hooks.sh"
   say ""
-  exit 0
-fi
-
-if ! grep -q 'pre-push-guard\.sh' "$HOOK" 2>/dev/null; then
+elif ! grep -q 'pre-push-guard\.sh' "$HOOK" 2>/dev/null; then
   say "⚠ $HOOK exists but is not this repo's guard —"
   say "  force-push protection and version-bump parity are NOT active."
   say "  Reinstall (overwrites the existing hook):  ./scripts/install-hooks.sh"
   say ""
-  exit 0
+fi
+
+if [ ! -e "$PRE_COMMIT_HOOK" ]; then
+  say "⚠ pre-commit git hook is NOT installed in this clone — the OSS boundary guard is inactive."
+  say "  Install (one-time, per clone):  ./scripts/install-hooks.sh"
+  say ""
+elif ! grep -q 'pre-commit-guard\.sh' "$PRE_COMMIT_HOOK" 2>/dev/null; then
+  say "⚠ $PRE_COMMIT_HOOK exists but is not this repo's guard —"
+  say "  the OSS boundary pre-commit guard is NOT active."
+  say "  Reinstall (overwrites the existing hook):  ./scripts/install-hooks.sh"
+  say ""
 fi
 
 exit 0

@@ -12,7 +12,7 @@ severity: medium
 status_since: 2026-12-17
 ---
 
-**Observed (2026-12-17, overseer):** the agy coordinator session `2723b13a` sent jobs by `post_notice(to=...)` to two idle Claude Code helpers in profile `stef` (`ea917d3d`, notice 829; `6f8626b7`, notice 831). Neither woke. The operator had to type a prompt in each helper tab before the notice showed. The coordinator recorded it as lesson L4 in its scratch (`~/.gemini/antigravity-cli/brain/2723b13a-.../scratch/coordination-lessons.md`).
+**Observed (2026-12-17):** the agy coordinator session `2723b13a` sent jobs by `post_notice(to=...)` to two idle Claude Code helpers in profile `stef` (`ea917d3d`, notice 829; `6f8626b7`, notice 831). Neither woke. The operator had to type a prompt in each helper tab before the notice showed. The coordinator recorded it as lesson L4 in its scratch (`~/.gemini/antigravity-cli/brain/2723b13a-.../scratch/coordination-lessons.md`).
 
 **Why:**
 - Wake is opt-in per profile: `wake.rs` (`MARKER = "session-bridge-wake"`) needs `<config-dir>/session-bridge-wake`. `~/.claude-stef` had no such file (checked with `test -e` before it was created at 10:04 UTC).

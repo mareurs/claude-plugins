@@ -29,13 +29,13 @@ fn data_dir_with(rows: &[(&str, &str, &str)]) -> tempfile::TempDir {
 fn a_running_conversation_gives_its_title_and_running() {
     let d = data_dir_with(&[(
         ID,
-        "Overseer Refactoring Review",
+        "Workspace Refactoring Review",
         "CASCADE_RUN_STATUS_RUNNING",
     )]);
     assert_eq!(
         agy_summary(d.path(), ID),
         (
-            Some("Overseer Refactoring Review".into()),
+            Some("Workspace Refactoring Review".into()),
             Some("running".into())
         )
     );
@@ -129,16 +129,16 @@ fn endpoint(data_dir: &Path) -> AgyEndpoint {
 fn the_json_row_and_the_listing_line_carry_name_and_status() {
     let d = data_dir_with(&[(
         ID,
-        "Overseer Refactoring Review",
+        "Workspace Refactoring Review",
         "CASCADE_RUN_STATUS_RUNNING",
     )]);
     let s = Session::Agy(endpoint(d.path()));
     let row = s.json_row();
-    assert_eq!(row["name"], "Overseer Refactoring Review");
+    assert_eq!(row["name"], "Workspace Refactoring Review");
     assert_eq!(row["status"], "running");
     let line = s.render(false);
     assert!(
-        line.contains(" name=Overseer Refactoring Review "),
+        line.contains(" name=Workspace Refactoring Review "),
         "{line}"
     );
     assert!(line.contains(" status=running "), "{line}");

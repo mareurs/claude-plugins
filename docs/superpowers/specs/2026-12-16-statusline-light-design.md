@@ -1,6 +1,6 @@
 # Light one-row status line (marker `buddy-statusline-light`)
 
-Status: approved 2026-12-16 (operator answer through Broca: "go with the marker").
+Status: approved 2026-12-16 (operator answer: "go with the marker").
 
 ## Intent
 

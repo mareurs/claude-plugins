@@ -19,7 +19,7 @@ pub struct AgyEndpoint {
     pub pid: u32,
     pub session_id: String,
     /// The process's working directory. Always present: a process whose cwd cannot be read is
-    /// not listed, because overseer refuses a session row without one.
+    /// not listed, because JSON consumers expect a string `cwd` on every session row.
     pub cwd: PathBuf,
     pub generation: Option<String>,
 }

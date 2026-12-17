@@ -24,7 +24,7 @@ The operator also wants every proposal of `box-layout`, and what the operator di
 ## Non-goals
 
 - A miner. The entries are shaped for one; the miner is a later task (the `export-feedback` skill already reads boxes).
-- Layout plans for MRV-poc and overseer. They are runs of the new `box-layout`.
+- Layout plans for external repositories (e.g. MRV-poc). They are runs of the new `box-layout`.
 - A second layout engine. The binary detects (`layout_notes`); the skill does not re-implement its three rules.
 - `box:` keys for the other skill templates (`recon-box`, `pika-box`, `prompt-hamsa`). One follow-up.
 

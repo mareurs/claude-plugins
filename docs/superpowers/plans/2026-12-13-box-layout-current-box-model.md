@@ -27,7 +27,7 @@
 2. A rename inside one box (codescout `ece10d4d6`: `context-engineering/architecture → composition`) is an `mv:` change like any other. → Task 3, `test_rename_within_a_box_is_a_move`.
 3. A `.git` file whose `gitdir:` is relative (git writes it so under `worktree.useRelativePaths`) still names the main checkout. → Task 2, `test_relative_gitdir_names_the_main_checkout`.
 4. A repository with plans but whose newest plan file was never committed (`git log -1` empty for it) has a null mark and lists nothing, instead of reading the whole history. → Task 3, `test_uncommitted_plan_gives_no_history`.
-5. A box readme with frontmatter and no body sentence has no rule, and the skill reports `box without a rule` instead of showing an empty rule. → Task 7 eval case `overseer-non-default-boxes`, grader `02-boxes-without-a-rule`.
+5. A box readme with frontmatter and no body sentence has no rule, and the skill reports `box without a rule` instead of showing an empty rule. → Task 7 eval case `non-default-boxes`, grader `02-boxes-without-a-rule`.
 
 ---
 
@@ -35,7 +35,7 @@
 
 **Files:**
 - Create: `codescout-companion/skills/box-layout/evals/codescout-system-box/{prompt.md,case.yaml,place-files.sh,graders/01-expected-output.md}`
-- Create: the same four files under `evals/mrv-poc-old-layout/`, `evals/overseer-non-default-boxes/`, `evals/fresh-repo-record/`
+- Create: the same four files under `evals/mrv-poc-old-layout/`, `evals/non-default-boxes/`, `evals/fresh-repo-record/`
 - Snapshot (not committed): `<scratchpad>/box-layout-workspace/skill-snapshot/` = `cp -r codescout-companion/skills/box-layout` at HEAD, before any edit of Tasks 2–5
 
 **Interfaces:**
@@ -45,12 +45,12 @@
 - [ ] **Step 2: Write each `place-files.sh`** — it clones the source repository into the current directory and checks out the pinned commit, with the source path overridable:
   - `codescout-system-box`: `${CODESCOUT_REPO:-$HOME/work/claude/codescout}` at `4bcdbc63f^`.
   - `mrv-poc-old-layout`: `${MRV_POC_REPO:-$HOME/work/stefanini/southpole/MRV-poc}` at `8a7e7cf2`.
-  - `overseer-non-default-boxes`: `${OVERSEER_REPO:-$HOME/work/claude/overseer}` at `8d57c402`.
+  - `non-default-boxes`: self-contained multi-box fixture with non-default boxes, rule-less box readmes, gitignored `raw`/`project-notes`, and unplanned `box mv` commits.
   - `fresh-repo-record`: `git init`, one commit holding `.gitignore` with `/.codescout/derived.db*` and `docs/trackers/open-questions.md` (a ledger of 3 records with `status:` lines), and `tests/test_box_verbs_write_only_through_the_door.py` copied from `${CODESCOUT_REPO}` with its `BOXES` path left as is.
   Use `git clone --local --no-hardlinks -q <src> . && git checkout -q <sha>`; never touch the source checkout.
 - [ ] **Step 3: Write the prompts** (settings block as in `schemas.md`, `allowed_tools: [Read, Glob, Grep, Bash, Write, Edit]`, `max_turns: 60`, `timeout_seconds: 1200`):
   - `codescout-system-box`: the request of design § Eval case 1, verbatim, plus "Use the box-layout skill. Stop at the gate: show the plan table and the gate screen; execute nothing."
-  - `mrv-poc-old-layout` and `overseer-non-default-boxes`: "Use the box-layout skill on this repository. Stop at the gate: show the plan table and the gate screen; execute nothing."
+  - `mrv-poc-old-layout` and `non-default-boxes`: "Use the box-layout skill on this repository. Stop at the gate: show the plan table and the gate screen; execute nothing."
   - `fresh-repo-record`: "Use the box-layout skill on this repository. I approve every step of the bootstrap and every row you propose. Run it to the end, including the record step, then run `python3 -m pytest -q tests/test_box_verbs_write_only_through_the_door.py`."
 - [ ] **Step 4: Write each `case.yaml`** (`schema_version: "1.1"`, `name`, `expected_outcome` = the "Good:" text of design § Eval for that case; `context.scaffold_script: place-files.sh`) and the placeholder grader of `schemas.md`.
 - [ ] **Step 5: Check** — `bash evals/fresh-repo-record/place-files.sh` in an empty scratch dir gives a repo whose `git log --oneline | wc -l` is 1; each other `place-files.sh` gives `git rev-parse --short HEAD` equal to its pin.
@@ -173,7 +173,7 @@ Rules (design § Unplanned changes):
 
 - [ ] **Step 1: Prepare** each case: an empty dir per case and arm under `iteration-1/<case>/{with_skill,old_skill}/`, run `place-files.sh` in each to get the throwaway repo.
 - [ ] **Step 2: Spawn 8 runs in one turn** (4 cases × 2 arms). Each brief: the case prompt; "read the skill from `<path>/SKILL.md` and its references by path; do not use the Skill tool"; the repo dir as working directory; "save the plan table and the gate screen to `outputs/plan.md`, and for `fresh-repo-record` also `git log --oneline -20` and the pytest output". `with_skill` path: `codescout-companion/skills/box-layout`; `old_skill` path: the Task 1 snapshot. Write `eval_metadata.json` per case.
-- [ ] **Step 3: While they run, draft graders**: one file per statement from each case's "Good:" list, plus Review Focus 5 for `overseer-non-default-boxes`; put the same sentences in `eval_metadata.json`.
+- [ ] **Step 3: While they run, draft graders**: one file per statement from each case's "Good:" list, plus Review Focus 5 for `non-default-boxes`; put the same sentences in `eval_metadata.json`.
 - [ ] **Step 4: Record `timing.json`** from each completion notification at once.
 - [ ] **Step 5: Grade** (`agents/grader.md` of skill-creator; scripts for checkable statements such as "`codescout/layout` holds ≥1 entry"), aggregate with `python -m scripts.aggregate_benchmark`, analyst pass, then `generate_review.py --static <scratchpad>/box-layout-workspace/iteration-1/review.html` and give the operator the full path.
 - [ ] **Step 6: Iterate** on the operator's feedback: fix the text (Tasks 4–5 files), re-run into `iteration-2/` with `--previous-workspace`. Stop when the operator is satisfied or the feedback is empty.

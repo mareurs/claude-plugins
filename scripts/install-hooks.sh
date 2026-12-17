@@ -34,8 +34,9 @@ SHIM
   echo "✓ installed $name -> $dest (shim -> scripts/$base)"
 }
 
+install_hook "pre-commit" "$REPO_ROOT/scripts/pre-commit-guard.sh"
 install_hook "pre-push" "$REPO_ROOT/scripts/pre-push-guard.sh"
 
 echo ""
-echo "Hooks installed. Uninstall: rm '$HOOKS_DIR/pre-push'"
+echo "Hooks installed. Uninstall: rm '$HOOKS_DIR/pre-commit' '$HOOKS_DIR/pre-push'"
 echo "Override for an intentional force-push to main: ALLOW_FORCE_PUSH_MAIN=1 git push ..."

@@ -13,7 +13,7 @@ fn codex(name: Option<&str>) -> Session {
     })
 }
 
-/// `sessions --json` carries the same `name` and `status` that list_sessions prints, so overseer
+/// `sessions --json` carries the same `name` and `status` that list_sessions prints, so callers
 /// can name a Codex thread. A loaded Codex thread has status "loaded".
 #[test]
 fn a_codex_json_row_carries_name_and_status_loaded() {

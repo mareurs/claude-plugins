@@ -14,7 +14,7 @@ const NOTICE =
   MARK
 
 const BLOCK =
-  '[bash /tmp/render-probe/hooks/stop.sh]: overseer (probe-sender): PROBE-STOP-FEEDBACK first line\n' +
+  '[bash /tmp/render-probe/hooks/stop.sh]: operator (probe-sender): PROBE-STOP-FEEDBACK first line\n' +
   'second line of the feedback\n\nThis hook comes from the render-probe@inline plugin.'
 
 const msg = (n: number): Message => ({ kind: 'message', sender: 's', text: String(n), notes: [] })
@@ -79,7 +79,7 @@ test('a notice in a shape the parser does not know is a notice with no sender', 
 test('a Stop feedback takes its sender from the text and shows the command as the meta line', () => {
   expect(blockMessage(BLOCK)).toEqual({
     kind: 'hook',
-    sender: 'overseer (probe-sender)',
+    sender: 'operator (probe-sender)',
     text: 'PROBE-STOP-FEEDBACK first line\nsecond line of the feedback',
     meta: 'bash /tmp/render-probe/hooks/stop.sh',
     notes: [],

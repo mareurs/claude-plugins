@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: 'OSS boundary: neutralize operator sender defaults, expose notices --since-ms JSON, and scrub private consumer mentions'
+closed: 2026-12-17
 created: 2026-12-17
 entry_kind: bug
 log:
 - '2026-12-17 open created codescout:anonymous'
+- '2026-12-17 open -> fixed codescout:anonymous'
 severity: medium
 status_since: 2026-12-17
 ---
@@ -47,7 +49,14 @@ LIBRARIAN_WORKSPACE="" codescout box check
    - Include the private-identifier replacement and `--filename-callback` rules in an OSS-only `replace-oss.txt` overlay (applied to `claude-plugins` and `codescout`, not to the private repository itself) when the scheduled git history rewrite runs after `2026-12-27`.
 
 **Tests added:**
-None yet (tracking issue filed ahead of Contract 5 implementation and `HEAD` scrub, per operator ruling of 2026-12-17).
+- `session-bridge/mcp-server/src/main.rs` and `session-bridge/mcp-server/tests/{agy_ask.rs,notices_cli.rs}` (Contract 5 neutral operator sender defaults and `notices --all-repos --since-ms --json`, landed in `3234b9f1`).
+- `tests/test-oss-boundary.sh` covering `scripts/check-oss-boundary.py` (content scan, path scan, `--staged` pre-commit mode, linked-worktree `.codescout/private-tokens.txt` inheritance, and umbrella-free `codescout box check --json`).
 
-**Resume:**
-Implement Contract 5 (`operator_sender` neutral default and `session-bridge notices --all-repos --since-ms --json`) with `cargo test` in `session-bridge/mcp-server`, coordinate the consumer switch, then execute the `HEAD` scrub + pre-commit/CI leak-guard across `claude-plugins`.
+## Fix provenance
+
+- **SHA:** 3234b9f1f7c58ef60fd398a9f36ba7fa159ae8a1 (main)
+- **patch-id:** 4ecd9db375ec48458e5a68faac08e42e40e4b75e
+
+## Closed
+
+Contract 5 (`session-bridge` neutral operator defaults and `notices --all-repos --since-ms --json`) landed in `3234b9f1`. The remaining `HEAD` scrub across `codescout-display` tests, `session-bridge` comments/tests/README, `codescout-companion/skills/box-layout/evals/non-default-boxes` (self-contained neutral fixture replacing the external-checkout eval), and `docs/{boxes,superpowers}/`, together with `scripts/check-oss-boundary.py`, `scripts/pre-commit-guard.sh`, `scripts/install-hooks.sh`, `.github/workflows/cross-platform-hooks.yml`, and `tests/test-oss-boundary.sh`, lands with this commit.

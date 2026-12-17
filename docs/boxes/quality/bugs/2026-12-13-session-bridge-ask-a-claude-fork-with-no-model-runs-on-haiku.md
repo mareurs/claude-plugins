@@ -26,8 +26,8 @@ status_since: 2026-12-13
 
 **Fix to verify, not verified:** whether `claude -p --resume <id> --fork-session` with no `--model` keeps the session's model or takes the account default. If it takes the default, the bridge reads the parent's model from the last assistant line (`message.model`) of the transcript and passes that.
 
-**Callers to change with it:** overseer `src/session-actions.ts` `askSession(key, text, model?)` and `src/fury/fork.ts` `forkOf` pass a model. Fury passes the session's own model and refuses the fork when it is unknown (`src/fury/live.ts:505`, `:607`, `:747`), so Fury is correct today; the investigator's `ask_session` and every peer ask are not.
+**Callers to change with it:** external callers that pass an explicit `model` argument to `session-bridge` fork/ask commands. Callers that already pass the session's own model and refuse when unknown are unaffected; peer asks and callers passing a fixed model should omit it.
 
 ## Closed
 
-Fixed in 4fec2471. Verified 2026-12-13: claude --resume --fork-session with no --model runs on the session's own model (haiku parent, haiku fork, sonnet account default). fork_argv no longer passes --model; ask_session ignores model for a Claude target. Callers (overseer askSession, fury forkOf) may keep passing a model; it is ignored.
+Fixed in 4fec2471. Verified 2026-12-13: claude --resume --fork-session with no --model runs on the session's own model (haiku parent, haiku fork, sonnet account default). fork_argv no longer passes --model; ask_session ignores model for a Claude target. External callers may keep passing a model; it is ignored.

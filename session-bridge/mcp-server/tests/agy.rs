@@ -120,7 +120,7 @@ fn a_process_that_is_not_agy_a_bridge_child_and_a_foreign_lock_are_not_sessions(
     assert_eq!(discover_agy(&fx.roots()), vec![]);
 }
 
-/// overseer drops its whole Agents list on a row without a string `cwd`, so a process whose
+/// JSON consumers require a string `cwd` on every row, so a process whose
 /// cwd cannot be read is left out rather than listed without one.
 #[test]
 fn a_process_whose_cwd_cannot_be_read_is_left_out() {
@@ -341,7 +341,7 @@ fn agy_row(pid: u32, data_dir: &str) -> AgyEndpoint {
     }
 }
 
-/// overseer picks its transcript reader by `harness` and finds the transcript under
+/// Callers pick a transcript reader by `harness` and find the transcript under
 /// `config_dir`, so both are pinned.
 #[test]
 fn an_agy_json_row_names_harness_agy_and_the_data_dir() {
@@ -372,7 +372,7 @@ fn an_agy_storage_id_ignores_the_pid_and_keeps_data_dirs_apart() {
     assert!(id(9, "/a").0.starts_with("agy-") && id(9, "/a").0.ends_with(A));
 }
 
-/// ask_target (the overseer operator's ask, which has no session to receive a notice) and send
+/// ask_target (the local operator's ask, which has no session to receive a notice) and send
 /// refuse an agy target with their named reasons; ask_session asks agy by notices (agy_ask.rs).
 #[tokio::test]
 async fn ask_target_and_send_refuse_an_agy_target() {

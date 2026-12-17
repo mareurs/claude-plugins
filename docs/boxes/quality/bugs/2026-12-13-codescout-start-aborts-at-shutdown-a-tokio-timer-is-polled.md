@@ -21,7 +21,7 @@ tokio-1.50.0/src/runtime/time/entry.rs:602:9
 A Tokio 1.x context was found, but it is being shutdown.
 ```
 
-Thread `tokio-rt-worker`. The main thread was blocked in `__libc_start_main` (the runtime was being dropped). `crash.log` of `codescout/` holds six such lines for today (epoch 1797203487 to 1797204008, 01:11:27 to 01:20:08 EET) and two from 2026-12-08 18:03 (epoch 1796745781, 1796745795); `overseer/.codescout/crash.log` holds three (2026-12-08 19:45, 2026-12-12 11:40 and 11:51). The two 2026-12-12 cores match the overseer lines. `panic = "abort"` in the release profile turns the panic into the abort.
+Thread `tokio-rt-worker`. The main thread was blocked in `__libc_start_main` (the runtime was being dropped). `crash.log` of `codescout/` holds six such lines for today (epoch 1797203487 to 1797204008, 01:11:27 to 01:20:08 EET) and two from 2026-12-08 18:03 (epoch 1796745781, 1796745795); a second local checkout's `.codescout/crash.log` holds three (2026-12-08 19:45, 2026-12-12 11:40 and 11:51). The two 2026-12-12 cores match those lines. `panic = "abort"` in the release profile turns the panic into the abort.
 
 **Reading:** a `tokio::time` future (`sleep`, `timeout`, `interval`) is polled by a worker after the time driver shut down, so a task with a timer outlives the runtime drop that starts after `service_exit`.
 

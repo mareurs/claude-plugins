@@ -86,7 +86,7 @@ impl Session {
         }
     }
     /// One `sessions --json` row. `config_dir` is the Claude or Codex profile dir, or the
-    /// OpenCode or agy data dir; overseer reads `harness` to pick a transcript reader.
+    /// OpenCode or agy data dir; callers read `harness` to pick a transcript reader.
     /// `name` and `status` match what `list_sessions` prints, and are null when unknown (an agy
     /// conversation has neither).
     pub fn json_row(&self) -> Value {
