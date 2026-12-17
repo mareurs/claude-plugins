@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: An addressed notice from agy to an idle Claude Code session stalls until the receiver's next prompt, and the result does not say so
+closed: 2026-12-17
 created: 2026-12-17
 entry_kind: bug
 log:
 - '2026-12-17 open created codescout:ea917d3d-8f7c-4625-b8b4-cc837616ca48'
+- '2026-12-17 open -> fixed codescout:20871b4a-2d99-4824-9cc9-df21314702e7'
 severity: medium
 status_since: 2026-12-17
 ---
@@ -30,4 +32,8 @@ status_since: 2026-12-17
 
 ## Now
 
-2026-12-17: fix option 2 done (the sender learns at once). addressed_result now adds, when no watcher is armed and the receiver has run a hook: "No wake watcher is armed there, so an idle session will not wake: it waits for its next prompt. To arm wake, create the file `session-bridge-wake` in that session's config dir (each wake is a paid turn)." Tests: tests/store.rs addressed_result_says_an_idle_session_will_not_wake_without_a_watcher and its armed counterpart. Still open: option 1 (deliver by the uds socket from agy and Codex) and option 3 (wake default-on); both change behaviour or cost, so they need the operator's choice. The result text reaches senders only after the next `cargo install` of session-bridge.
+2026-12-17: fixed by delivery through the target's messaging socket (option 1). `post_notice(to=...)` from an agy or Codex session to a Claude Code session that has a socket now writes one JSON line to `cc-socks/<pid>.sock`, the wire form of Claude Code's own `SendMessage` (measured on 2.1.351: a fake socket read the bytes of a native send; no token was needed). Live check: an idle Claude Code session (Haiku, throwaway) took a line built by the Rust code, woke, showed `message · agy <id8>` and answered. The send counts against the wake plafond (60 s, ten an hour) of the target's endpoint; over it, with no socket, or when the socket refuses, the notice is queued as before. A text cannot close the `<cross-session-message>` wrapper early; the line has no `from`, so the receiver answers by `post_notice(to=<sender session id>)`. Tests: tests/socket_send.rs (7). Option 2 (the no-watcher text) stays for the queued cases. Option 3 (wake default-on) is not needed and is dropped. The result text reaches senders after the next `cargo install` of session-bridge.
+
+## Closed
+
+Socket delivery wakes an idle Claude Code receiver from agy and Codex senders; the queue covers the rest.
