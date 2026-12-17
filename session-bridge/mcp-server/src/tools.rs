@@ -285,7 +285,13 @@ pub fn post_notice(
                 claude_profile.as_deref(),
                 t.session_id(),
             );
-            addressed_result(seq, &receiver, &st, now_ms())
+            let harness = match t {
+                Session::Claude(_) => "claude",
+                Session::Codex(_) => "codex",
+                Session::Agy(_) => "agy",
+                Session::OpenCode(_) => "opencode",
+            };
+            addressed_result(seq, &receiver, &st, now_ms(), harness)
         }
     };
     Ok(match note {

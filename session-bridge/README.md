@@ -205,7 +205,7 @@ Install the native `agy` plugin bundle after building the binary:
 
 `post_notice(title, body, refs, to)` with `to` sends one message to one live session. `to` has the
 grammar of `ask_session`: a key, a session id, an id prefix of 4 or more characters, or a name. It
-works across repositories and profiles, for Claude Code sessions and Codex threads.
+works across repositories and profiles, for Claude Code sessions, Codex threads and agy conversations.
 
 - An addressed notice is not filtered. A notice that wakes an idle Claude Code session starts a turn that the receiver's profile pays for.
 - Only the addressee sees it. No other session lists it, not even one in the same repository.
@@ -219,6 +219,11 @@ works across repositories and profiles, for Claude Code sessions and Codex threa
   last arm, and the newest arm wins (an older watcher exits within one poll); after the 7000 s, the
   notice shows at the next prompt or tool call. Without the file nothing wakes. The result of `post_notice` says `an idle session is woken` when a watcher is armed on the
   receiver.
+- Only Claude Code sessions are woken. A Codex thread or an agy conversation reads an addressed
+  notice at its next prompt or tool call (agy: at its next model call, and an idle one only after
+  its user's next prompt). `session-bridge watch` needs a Claude Code host and does nothing under
+  Codex or agy, and agy has no `Stop` or `asyncRewake` hook. To start a turn on a loaded Codex
+  thread, use `send_message`. The result of `post_notice` names which case applies.
 - At most 8 addressed notices show per call, oldest first. The rest show at the next call.
 - Delivery is at most once. The result of the call says `queued`, never `delivered`.
 - The plugin must be enabled in the receiver's profile. When no hook has run there, the result

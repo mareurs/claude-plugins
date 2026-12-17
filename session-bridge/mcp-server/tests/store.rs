@@ -718,7 +718,7 @@ fn receiver_label_cleans_a_name_that_could_fake_structure() {
 
 #[test]
 fn addressed_result_warns_when_the_target_never_ran_a_hook() {
-    let text = addressed_result(3, "kat:5", &EndpointState::default(), 1_000_000);
+    let text = addressed_result(3, "kat:5", &EndpointState::default(), 1_000_000, "claude");
     assert!(text.contains("Posted notice 3 to kat:5"), "{text}");
     assert!(text.contains("Warning"), "{text}");
 }
@@ -730,7 +730,7 @@ fn addressed_result_reports_the_age_of_the_last_look() {
         last_look_ms: 1_000_000 - 42_000,
         ..EndpointState::default()
     };
-    let text = addressed_result(3, "kat:5", &st, 1_000_000);
+    let text = addressed_result(3, "kat:5", &st, 1_000_000, "claude");
     assert!(text.contains("42s"), "{text}");
     assert!(!text.contains("Warning"), "{text}");
 }
@@ -744,7 +744,7 @@ fn addressed_result_says_an_idle_session_is_woken_when_a_watcher_is_armed() {
         watch_until_ms: now + 1,
         ..EndpointState::default()
     };
-    let text = addressed_result(3, "kat:5", &st, now);
+    let text = addressed_result(3, "kat:5", &st, now, "claude");
     assert!(text.contains("queued"), "{text}");
     assert!(text.contains("idle session is woken"), "{text}");
     assert!(text.contains("42s"), "{text}");
@@ -758,12 +758,29 @@ fn addressed_result_says_an_idle_session_will_not_wake_without_a_watcher() {
         watch_until_ms: 0,
         ..EndpointState::default()
     };
-    let text = addressed_result(3, "kat:5", &st, 1_000_000);
+    let text = addressed_result(3, "kat:5", &st, 1_000_000, "claude");
     assert!(!text.contains("woken"), "{text}");
     assert!(text.contains("next prompt or tool call"), "{text}");
     // The sender learns at once that an idle receiver stays asleep, and which file arms wake.
     assert!(text.contains("will not wake"), "{text}");
     assert!(text.contains("session-bridge-wake"), "{text}");
+}
+
+#[test]
+fn addressed_result_names_no_wake_file_for_a_codex_or_agy_receiver() {
+    let st = EndpointState {
+        session_id: "S".into(),
+        ..EndpointState::default()
+    };
+    let codex = addressed_result(3, "codex:x:S", &st, 1_000_000, "codex");
+    assert!(codex.contains("does not wake"), "{codex}");
+    assert!(codex.contains("send_message"), "{codex}");
+    assert!(!codex.contains("session-bridge-wake"), "{codex}");
+    let agy = addressed_result(3, "agy:x:S", &st, 1_000_000, "agy");
+    assert!(agy.contains("does not wake"), "{agy}");
+    assert!(agy.contains("next prompt"), "{agy}");
+    assert!(!agy.contains("session-bridge-wake"), "{agy}");
+    assert!(!agy.contains("send_message"), "{agy}");
 }
 
 #[test]
@@ -774,7 +791,7 @@ fn addressed_result_does_not_say_will_not_wake_when_a_watcher_is_armed() {
         watch_until_ms: now + 1,
         ..EndpointState::default()
     };
-    let text = addressed_result(3, "kat:5", &st, now);
+    let text = addressed_result(3, "kat:5", &st, now, "claude");
     assert!(!text.contains("will not wake"), "{text}");
 }
 
@@ -786,7 +803,7 @@ fn addressed_result_ignores_an_expired_watch() {
         watch_until_ms: now - 1,
         ..EndpointState::default()
     };
-    let text = addressed_result(3, "kat:5", &st, now);
+    let text = addressed_result(3, "kat:5", &st, now, "claude");
     assert!(!text.contains("woken"), "{text}");
 }
 
@@ -799,7 +816,7 @@ fn addressed_result_with_an_armed_watcher_skips_the_no_hook_warning() {
         watch_until_ms: now + 1,
         ..EndpointState::default()
     };
-    let text = addressed_result(3, "kat:5", &st, now);
+    let text = addressed_result(3, "kat:5", &st, now, "claude");
     assert!(!text.contains("Warning"), "{text}");
     assert!(text.contains("idle session is woken"), "{text}");
 }
@@ -812,6 +829,6 @@ fn addressed_result_treats_a_watch_ending_now_as_expired() {
         watch_until_ms: now,
         ..EndpointState::default()
     };
-    let text = addressed_result(3, "kat:5", &st, now);
+    let text = addressed_result(3, "kat:5", &st, now, "claude");
     assert!(!text.contains("woken"), "{text}");
 }

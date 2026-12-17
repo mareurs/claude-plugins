@@ -208,12 +208,19 @@ pub fn receiver_label(
 
 /// The tool result for an addressed notice `seq` posted to the session labelled `receiver` (see
 /// `receiver_label`). `target` is the
-/// receiver's endpoint state. Without a session id in it and without an armed watcher no hook has
-/// ever run there, so the notice may never arrive: the text says so. Otherwise it gives the age of
-/// the receiver's last look. When a wake watcher is armed (`watch_until_ms > now_ms`) it adds that
-/// an idle session is woken; when none is armed it adds that an idle session will not wake, and
-/// names the file that arms wake.
-pub fn addressed_result(seq: i64, receiver: &str, target: &EndpointState, now_ms: i64) -> String {
+/// receiver's endpoint state and `harness` is `claude`, `codex` or `agy`. Without a session id in
+/// it and without an armed watcher no hook has ever run there, so the notice may never arrive:
+/// the text says so. Otherwise it gives the age of the receiver's last look. When a wake watcher
+/// is armed (`watch_until_ms > now_ms`) it adds that an idle session is woken. When none is armed
+/// it says that an idle session will not wake: a Claude Code receiver gets the file that arms
+/// wake, because only Claude Code has a watcher; a Codex or agy receiver never wakes on a notice.
+pub fn addressed_result(
+    seq: i64,
+    receiver: &str,
+    target: &EndpointState,
+    now_ms: i64,
+    harness: &str,
+) -> String {
     let mut text = format!(
         "Posted notice {seq} to {receiver} (queued: it shows at that session's next prompt or tool call)."
     );
@@ -234,10 +241,20 @@ pub fn addressed_result(seq: i64, receiver: &str, target: &EndpointState, now_ms
             " A wake watcher is armed there, so an idle session is woken (at most once a minute).",
         );
     } else if !target.session_id.is_empty() {
-        text.push_str(
-            " No wake watcher is armed there, so an idle session will not wake: it waits for its next prompt. \
-             To arm wake, create the file `session-bridge-wake` in that session's config dir (each wake is a paid turn).",
-        );
+        text.push_str(match harness {
+            "codex" => {
+                " A Codex thread does not wake on a notice: it waits for its next prompt or tool call. \
+                 send_message starts a turn on a loaded thread."
+            }
+            "agy" => {
+                " An agy conversation does not wake on a notice: it reads it at its next model call \
+                 (an idle one: after its user's next prompt)."
+            }
+            _ => {
+                " No wake watcher is armed there, so an idle session will not wake: it waits for its next prompt. \
+                 To arm wake, create the file `session-bridge-wake` in that session's config dir (each wake is a paid turn)."
+            }
+        });
     }
     text
 }
