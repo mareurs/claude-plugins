@@ -43,3 +43,14 @@ new `Now` line from its owner, or a `miss` `meta` entry when nobody owns it.
   commit also needs the files staged (`git add -- <paths>` first).
 - `close … promoted` writes no `**Promoted to:**` line. Add it to the entry, then run
   `codescout box <address> check`: it reports a promoted entry that lacks the line.
+
+## The session-start line
+
+The sweep is due every 30 days, but a collection can go stale sooner. `hooks/session-start.mjs`
+therefore says so between sweeps: `TRACKER HYGIENE: N running collections hold entries past their
+stale_after (…)`. The detector takes about 3 s, so the hook only reads a cache. The detached helper
+`hooks/d16-refresh.mjs` runs `d16_collections.py` at most once a day and writes the rows to
+`$XDG_STATE_HOME/codescout/hygiene/<hash of the repository root>.json`; a session that starts
+before the first run sees nothing. The line stays silent for 7 days after a sweep (its kept entries
+are known), ignores a cache older than 7 days, and gives way to the overdue line when the sweep is
+due.

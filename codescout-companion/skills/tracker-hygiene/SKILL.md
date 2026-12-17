@@ -18,7 +18,7 @@ The `doc` actions `link` and `augment` are missing from the MCP tool list; `code
 
 ## When to Use
 
-- Explicitly invoked, or the SessionStart banner says a sweep is overdue.
+- Explicitly invoked, or the SessionStart banner says a sweep is overdue or that running collections hold stale entries.
 - Before backlog triage or any "what's open?" report.
 - When a session notices corpus-level drift (orphaned trackers, index rows pointing nowhere).
 

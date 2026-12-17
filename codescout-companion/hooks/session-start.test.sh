@@ -852,6 +852,74 @@ hv_ctx_in "$HV_REPO/src/deep" | grep -q "TRACKER HYGIENE: sweep overdue (due 202
   || fail "hygiene nudge: a session in a subfolder stayed silent"
 rm -rf "$HV_REPO/docs/boxes/codescout" "$HV_REPO/src"
 
+# --- Tracker-hygiene nudge: stale collections, no wait for the due date ---
+# The detector D16 takes ~3 s, so a detached helper stores its rows once a day in
+# $XDG_STATE_HOME/codescout/hygiene/<hash of the repository root>.json and the hook only reads it (bug
+# 2026-12-17-tracker-hygiene-nudge-is-silent-for-30-days-after-a-sweep, second part).
+D16_TODAY=$(date +%F)
+D16_OLD=$(date -d '30 days ago' +%F)
+D16_ROOT=$(git -C "$HV_REPO" rev-parse --show-toplevel)
+D16_DIR="$TMP/state/codescout/hygiene"
+D16_CACHE="$D16_DIR/$(printf %s "$D16_ROOT" | sha256sum | cut -c1-12).json"
+D16_ROWS='[{"address":"a/one","stale":5},{"address":"b/two","stale":3},{"address":"c/three","stale":2},{"address":"d/four","stale":1}]'
+HV_HB="$HV_REPO/docs/boxes/codescout/hygiene"
+d16_wait() { for _ in $(seq 40); do pgrep -f "d16-refresh.mjs.*$HV_REPO" >/dev/null || return 0; sleep 0.5; done; }
+d16_case() {  # <day in the cache> <rows json> <sweep status_since> <next_sweep_due>
+  mkdir -p "$HV_HB" "$D16_DIR"
+  printf -- '---\nkind: entry\nentry_kind: sweep\nstatus_since: %s\nnext_sweep_due: %s\n---\n' "$3" "$4" > "$HV_HB/2026-01-01-sweep.md"
+  printf '{"day":"%s","rows":%s}' "$1" "$2" > "$D16_CACHE"
+  hv_ctx_in "$HV_REPO"
+  d16_wait
+}
+D16_OUT=$(d16_case "$D16_TODAY" "$D16_ROWS" "$D16_OLD" 2099-01-01)
+echo "$D16_OUT" | grep -q "TRACKER HYGIENE: 4 running collections hold entries past their stale_after (a/one, b/two, c/three, and 1 more) — run /codescout-companion:tracker-hygiene" \
+  && pass "stale collections: a cache with rows and an old sweep names the first three and counts the rest" \
+  || fail "stale collections: no line, or the wrong one, for a cache with 4 stale collections"
+D16_OUT=$(d16_case "$D16_TODAY" "$D16_ROWS" "$D16_TODAY" 2099-01-01)
+echo "$D16_OUT" | grep -q "TRACKER HYGIENE" \
+  && fail "stale collections: a sweep from today must silence the line" \
+  || pass "stale collections: a sweep from today silences the line"
+D16_OUT=$(d16_case "$D16_TODAY" "$D16_ROWS" "$(date -d '8 days ago' +%F)" 2099-01-01)
+echo "$D16_OUT" | grep -q "TRACKER HYGIENE: 4 running collections" \
+  && pass "stale collections: the line is back when the sweep is 8 days old" \
+  || fail "stale collections: the line did not return 8 days after the sweep"
+D16_OUT=$(d16_case "$D16_TODAY" '[]' "$D16_OLD" 2099-01-01)
+echo "$D16_OUT" | grep -q "TRACKER HYGIENE" \
+  && fail "stale collections: an empty cache must stay silent" \
+  || pass "stale collections: no stale collection, no line"
+D16_OUT=$(d16_case "$(date -d '9 days ago' +%F)" "$D16_ROWS" "$D16_OLD" 2099-01-01)
+echo "$D16_OUT" | grep -q "TRACKER HYGIENE" \
+  && fail "stale collections: a cache 9 days old must not be believed" \
+  || pass "stale collections: a cache older than 7 days is ignored"
+D16_OUT=$(d16_case "$D16_TODAY" "$D16_ROWS" "$D16_OLD" 2020-01-01)
+{ echo "$D16_OUT" | grep -q "TRACKER HYGIENE: sweep overdue (due 2020-01-01)" && ! echo "$D16_OUT" | grep -q "running collections"; } \
+  && pass "stale collections: an overdue sweep gives its own line only" \
+  || fail "stale collections: an overdue sweep must give the overdue line and no second one"
+# The hook starts a detached refresh when the cache is not from today; with a stub detector the
+# helper writes the file the hook reads.
+rm -f "$D16_CACHE"
+D16_STUB="$TMP/d16-stub.py"
+printf 'import sys\nprint(\x27[{"address":"s/one","stale":2}]\x27)\nsys.exit(1)\n' > "$D16_STUB"
+node "$SCRIPT_DIR/d16-refresh.mjs" "$D16_STUB" "$HV_REPO" "$D16_CACHE"
+jq -e --arg day "$D16_TODAY" '.day == $day and .rows[0].address == "s/one"' "$D16_CACHE" >/dev/null \
+  && pass "d16-refresh: rows and today's date land in the cache (exit 1 of the detector is an answer)" \
+  || fail "d16-refresh: the cache is missing or wrong after a detector run"
+printf 'import sys\nsys.exit(2)\n' > "$D16_STUB"
+node "$SCRIPT_DIR/d16-refresh.mjs" "$D16_STUB" "$HV_REPO" "$D16_CACHE"
+jq -e '.rows[0].address == "s/one"' "$D16_CACHE" >/dev/null \
+  && pass "d16-refresh: a failed detector run leaves the old cache" \
+  || fail "d16-refresh: a failed detector run damaged the cache"
+printf 'print("not json")\n' > "$D16_STUB"
+node "$SCRIPT_DIR/d16-refresh.mjs" "$D16_STUB" "$HV_REPO" "$D16_CACHE"
+jq -e '.rows[0].address == "s/one"' "$D16_CACHE" >/dev/null \
+  && pass "d16-refresh: output that is not JSON leaves the old cache" \
+  || fail "d16-refresh: output that is not JSON damaged the cache"
+[ -z "$(ls "$D16_DIR" | grep '\.tmp$')" ] \
+  && [ -z "$(git -C "$HV_REPO" status --short --untracked-files=all | grep -F d16)" ] \
+  && pass "d16-refresh: no .tmp file is left behind, and nothing lands in the repository" \
+  || fail "d16-refresh: a .tmp file is left behind, or the repository holds a d16 file"
+rm -rf "$HV_REPO/docs/boxes/codescout" "$D16_DIR"
+
 echo
 echo "Total: $((PASS+FAIL))  Pass: $PASS  Fail: $FAIL"
 [ "$FAIL" -eq 0 ]

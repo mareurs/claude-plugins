@@ -13,8 +13,9 @@ import {
 import { join, dirname, isAbsolute } from 'node:path';
 import { homedir } from 'node:os';
 import { spawn, execFileSync } from 'node:child_process';
-import { readInput, detectFor, git, emit, isClaudeProcess, isCodexProcess, isCodexHost, isAgyHost, skillToolAbsentFromArgv, stampSlotIfStale, isSlotOfAnotherCodexThread, resolveCodescoutBinary } from './lib.mjs';
+import { readInput, detectFor, git, stateHome as xdgStateDir, emit, isClaudeProcess, isCodexProcess, isCodexHost, isAgyHost, skillToolAbsentFromArgv, stampSlotIfStale, isSlotOfAnotherCodexThread, resolveCodescoutBinary } from './lib.mjs';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 import { fetchRootView, hotViewBlock } from './hot-view.mjs';
 import { scratchChildEnv, scratchDemoText, scratchEarlierCount, scratchEarlierLine, scratchSeed, scratchSeedDue, scratchSessionText, scratchState } from './scratch-pointer.mjs';
 import { ROUTING_FILES, blockReadsOffOf, sessionSelect } from './core/pin.mjs';
@@ -261,6 +262,7 @@ if (!isAgyHost() && !isCodexHost() && sessionMayHaveSkillTool()) {
 // Tracker-hygiene overdue nudge (ISO date; due-today counts; local date to match `date +%F`).
 // The due date is the greatest `next_sweep_due` in the frontmatter of the entries of the
 // hygiene box (docs/boxes/codescout/hygiene, or the older docs/boxes/hygiene/hygiene); when no entry carries a valid date, the flat log's `next-sweep-due:` decides.
+// Returns `{ due, last }`: `last` is the day of the newest sweep entry (the one that sets a due date), '' when unknown.
 const readHygieneDue = (root) => {
   const ISO = /^\d{4}-\d{2}-\d{2}$/;
   // A value as a hand edit may leave it: optional quotes, optional trailing `# comment`.
@@ -269,6 +271,7 @@ const readHygieneDue = (root) => {
     return ISO.test(v) ? v : '';
   };
   let best = '';
+  let last = '';
   // The skill makes the box at codescout/hygiene; a box made before that sits at hygiene/hygiene.
   for (const sub of [['codescout', 'hygiene'], ['hygiene', 'hygiene']]) {
     const boxDir = join(root, 'docs', 'boxes', ...sub);
@@ -285,30 +288,79 @@ const readHygieneDue = (root) => {
         const mm = fm && fm[1].match(/^next_sweep_due:[ \t]*(.+?)[ \t]*$/m);
         const d = mm ? isoOf(mm[1]) : '';
         if (d && d > best) best = d;
+        if (d) {
+          const sm = fm[1].match(/^status_since:[ \t]*(.+?)[ \t]*$/m) || fm[1].match(/^created:[ \t]*(.+?)[ \t]*$/m);
+          const s = sm ? isoOf(sm[1]) : '';
+          if (s > last) last = s;
+        }
       } catch {
         /* one unreadable entry never hides the others */
       }
     }
   }
-  if (best) return best;
+  if (best) return { due: best, last };
   try {
     const mm = readFileSync(join(root, 'docs', 'trackers', 'tracker-hygiene-log.md'), 'utf8').match(/^next-sweep-due:[ \t]*(.+?)[ \t]*$/m);
-    return mm ? isoOf(mm[1]) : '';
+    return { due: mm ? isoOf(mm[1]) : '', last: '' };
   } catch {
-    return '';
+    return { due: '', last: '' };
   }
+};
+// Stale collections (detector D16 of the tracker-hygiene skill): the sweep is due every 30 days, but
+// a running collection can hold entries past its own `stale_after` long before that. The detector
+// takes about 3 s, so a detached helper runs it at most once a day and stores its rows; a session
+// start only reads that file. A sweep silences the line for D16_QUIET_DAYS: the entries it kept
+// are known by then.
+const D16_QUIET_DAYS = 7;
+const D16_CACHE_MAX_AGE_DAYS = 7;
+const D16_NAMES_SHOWN = 3;
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const dayNumber = (iso) => Math.floor(Date.parse(`${iso}T00:00:00Z`) / 86_400_000);
+const staleCollectionsLine = (root, today, last) => {
+  // Only a repository that keeps boxes has anything to sweep. The cache lives in the state
+  // directory, keyed by the repository root, so it never shows up in `git status` and every
+  // folder of the repository reads the same file.
+  if (inWorktree || !existsSync(join(root, 'docs', 'boxes'))) return '';
+  const cacheDir = join(xdgStateDir(home), 'codescout', 'hygiene');
+  const cacheFile = join(cacheDir, `${createHash('sha256').update(root).digest('hex').slice(0, 12)}.json`);
+  let cache = null;
+  try {
+    cache = JSON.parse(readFileSync(cacheFile, 'utf8'));
+  } catch {
+    /* no cache yet: the helper below makes it */
+  }
+  if (!cache || cache.day !== today) {
+    try {
+      mkdirSync(cacheDir, { recursive: true });
+      const helper = fileURLToPath(new URL('./d16-refresh.mjs', import.meta.url));
+      const script = fileURLToPath(new URL('../skills/tracker-hygiene/d16_collections.py', import.meta.url));
+      spawn(process.execPath, [helper, script, root, cacheFile], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref();
+    } catch {
+      /* best-effort: the nudge never breaks the hook */
+    }
+  }
+  if (!cache || !ISO_DAY.test(cache.day || '') || !Array.isArray(cache.rows) || cache.rows.length === 0) return '';
+  if (dayNumber(today) - dayNumber(cache.day) > D16_CACHE_MAX_AGE_DAYS) return '';
+  if (last && dayNumber(today) - dayNumber(last) <= D16_QUIET_DAYS) return '';
+  const names = cache.rows.slice(0, D16_NAMES_SHOWN).map((r) => r.address).filter(Boolean);
+  const more = cache.rows.length - names.length;
+  return `TRACKER HYGIENE: ${cache.rows.length} running collections hold entries past their stale_after (${names.join(', ')}${more > 0 ? `, and ${more} more` : ''}) — run /codescout-companion:tracker-hygiene
+
+`;
 };
 {
   // The box sits at the repository root; a session may start in any folder below it.
-  const due = readHygieneDue(git(cwd, ['rev-parse', '--show-toplevel']) || cwd);
-  if (due) {
-    const now = new Date();
-    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    if (due <= today) {
-      msg += `TRACKER HYGIENE: sweep overdue (due ${due}) — run /codescout-companion:tracker-hygiene
+  const root = git(cwd, ['rev-parse', '--show-toplevel']) || cwd;
+  const { due, last } = readHygieneDue(root);
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  if (due && due <= today) {
+    // An overdue sweep runs D16 too, so this line says enough.
+    msg += `TRACKER HYGIENE: sweep overdue (due ${due}) — run /codescout-companion:tracker-hygiene
 
 `;
-    }
+  } else {
+    msg += staleCollectionsLine(root, today, last);
   }
 }
 
