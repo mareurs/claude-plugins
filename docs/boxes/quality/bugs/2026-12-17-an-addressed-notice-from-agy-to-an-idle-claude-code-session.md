@@ -27,3 +27,7 @@ status_since: 2026-12-17
 **Workaround in place:** `~/.claude-stef/session-bridge-wake` created 2026-12-17 10:04 UTC by the operator's decision (`~/.claude-codemode` already had it). Other profiles are not armed.
 
 **Related:** lesson stub `knowledge/codemode` 2026-11-30-a-direct-message-wakes-an-idle-session-two-ways-the-session (template text only, no body).
+
+## Now
+
+2026-12-17: fix option 2 done (the sender learns at once). addressed_result now adds, when no watcher is armed and the receiver has run a hook: "No wake watcher is armed there, so an idle session will not wake: it waits for its next prompt. To arm wake, create the file `session-bridge-wake` in that session's config dir (each wake is a paid turn)." Tests: tests/store.rs addressed_result_says_an_idle_session_will_not_wake_without_a_watcher and its armed counterpart. Still open: option 1 (deliver by the uds socket from agy and Codex) and option 3 (wake default-on); both change behaviour or cost, so they need the operator's choice. The result text reaches senders only after the next `cargo install` of session-bridge.
