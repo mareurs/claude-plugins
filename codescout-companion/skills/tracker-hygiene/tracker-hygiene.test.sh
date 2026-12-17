@@ -99,8 +99,20 @@ done
 grep -qF -- '`codescout box check --json`: relay `layout_notes` as printed; the move belongs to `box-layout`.' "$SKILL" \
   && pass "Phase 2 relays layout_notes of codescout box check --json" \
   || fail "Phase 2 relays layout_notes of codescout box check --json" "missing"
-grep -qF -- 'D11, D13, D14 and D15 run every sweep.' "$SKILL" && pass "D15 runs every sweep" \
-  || fail "D15 runs every sweep" "missing"
+grep -qF -- 'D11, D13, D14, D15 and D16 run every sweep.' "$SKILL" && pass "D15 and D16 run every sweep" \
+  || fail "D15 and D16 run every sweep" "missing"
+row_has D16 '| stale-collection |' "D16 is in the table under its name"
+row_has D16 '`d16_collections.py`' "the D16 row names its script"
+row_has D16 'never close on age alone' "D16 verifies each entry before it closes one"
+row_has D16 '`references/d16-collections.md`' "the D16 row names its reference"
+row_has D16 '| low, by design |' "D16 confidence is low, by design"
+grep -qF -- '`python3 <skill dir>/d16_collections.py <repo>`' "$SKILL" \
+  && pass "Phase 2 gives the d16_collections.py call" || fail "Phase 2 gives the d16_collections.py call" "missing"
+for needle in 'Age is a signal, never proof' 'Verify an entry before you propose a verdict' 'One gate per collection' \
+  '`close … promoted` writes no `**Promoted to:**` line' 'needs the files staged'; do
+  grep -qF -- "$needle" "$SCRIPT_DIR/references/d16-collections.md" 2>/dev/null \
+    && pass "d16-collections.md says: $needle" || fail "d16-collections.md says: $needle" "missing"
+done
 grep -qF -- '- **Citation graph:** `references/catalog-repair.md`, § Phase 2 citation graph.' "$SKILL" \
   && pass "Phase 2 points to the citation graph section of catalog-repair.md by its heading" \
   || fail "Phase 2 points to the citation graph section of catalog-repair.md by its heading" "missing"

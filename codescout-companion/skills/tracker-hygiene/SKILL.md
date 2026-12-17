@@ -81,6 +81,7 @@ files of `docs/trackers/` and `docs/issues/` and their archive dirs, never `docs
 - **Boxes:** for each collection of `codescout box --json`, run `codescout box <address> check` by its `address` (`<box>/<collection>`) and relay
   its findings as printed, the `scripts_index` gap included; never re-derive them. Unused, misused and redundant boxes
   belong to the `box-layout` skill.
+- **Running collections:** `python3 <skill dir>/d16_collections.py <repo>`: live entries older than their collection's `stale_after`.
 - **Catalog:** `doc(action="find", kind="tracker", include_archived=true)`: rows whose `status`
   or `rel_path` disagree with disk. It is project-wide: a tracker outside `docs/trackers/` is a
   separate observation, not D1. Exclude `docs/issues/` from this cross-check (a bug file may
@@ -110,13 +111,14 @@ both sides: *"declared X; observed Y"*.
 | **D13** | memory-drift | Anchor drift, dead refs, idle research, overlap or a ledger-like topic | `references/memory-drift.md` | low or medium |
 | **D14** | instruction-surface drift | Rule overlap, stale pointers or channel budget drift | `references/instruction-drift.md` | per evidence |
 | **D15** | layout-note | `layout_notes` of `codescout box check --json` holds a note that is not known | `references/layout-notes.md` | high |
+| **D16** | stale-collection | A live entry of a running collection is older than its `stale_after` (a row of `d16_collections.py`) | verify each entry, then close it, end the stream or keep it; never close on age alone (`references/d16-collections.md`) | low, by design |
 
 D6 (entry-level verify-open) and D7 (citation format) are **v2**: do not improvise them. A drift
 outside these detectors is a `miss` `meta` entry, which is how v2 earns its way in.
 
 D3 takes the rows that are not `session-log`, D10 the `session-log` rows; a live file already
 `archived` or `superseded` is D2's only. Read the `references/` file a row names before acting on
-its finding; D11, D13, D14 and D15 run every sweep.
+its finding; D11, D13, D14, D15 and D16 run every sweep.
 
 ### Phase 4 — Triage (interactive)
 
