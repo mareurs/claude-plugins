@@ -63,6 +63,8 @@ done
 [[ "$OUT3" != *RAN_EFFORT* ]] && ok "CS_TEST_ALL=1 does not run an effort-steering suite" || fail "CS_TEST_ALL=1 ran an effort-steering suite"
 [[ "$OUT3" != *"SKIPPED, not passed: tests/test-skill-call-legality.sh"* ]] \
   && ok "CS_TEST_ALL=1 prints no tier skip note" || fail "CS_TEST_ALL=1 still prints the tier skip note"
+[[ "$OUT3" != *"All of them: CS_TEST_ALL=1"* ]] \
+  && ok "CS_TEST_ALL=1 prints no 'All of them' hint" || fail "CS_TEST_ALL=1 prints the 'All of them' hint with nothing skipped"
 
 # 4. A failing tier suite fails an ALL run; a failing default suite fails a plain run.
 T4="$TMP/tier-fail"; make_tree "$T4"
@@ -78,6 +80,15 @@ bash "$T5/tests/run-all.sh" >/dev/null 2>&1; RC5=$?
 LIST="$(bash "$T1/tests/run-all.sh" --list)"
 [[ "$LIST" == *test-default.sh* && "$LIST" != *test-skill-call-legality.sh* ]] \
   && ok "--list omits the tier" || fail "--list does not match a plain run: $LIST"
+
+# 6. A plain run that left no tier suite out prints no hint: the hint names suites that were skipped.
+T6="$TMP/no-tier"; make_tree "$T6"
+rm -f "$T6/tests/test-skill-call-legality.sh" "$T6/harnesses/opencode/tests/test-opencode-adapter.sh"
+OUT6="$(bash "$T6/tests/run-all.sh" 2>&1)"; RC6=$?
+[ "$RC6" -eq 0 ] && ok "a plain run with no tier suite exits 0" || fail "a plain run with no tier suite exits 0 (rc=$RC6)"
+[[ "$OUT6" != *"SKIPPED"* ]] && ok "no tier suite present: no SKIPPED line" || fail "a SKIPPED line appears with no tier suite present"
+[[ "$OUT6" != *"All of them: CS_TEST_ALL=1"* ]] \
+  && ok "no tier suite present: no 'All of them' hint" || fail "the 'All of them' hint appears with no tier suite skipped"
 
 echo "  ── run-all tier: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

@@ -207,12 +207,15 @@ if [ "$WAKE_RUNTIME_SKIPPED" -ne 0 ]; then
   echo "▷ $WAKE_RUNTIME_SKIPPED background-wake suite(s) SKIPPED, not passed: runtime too old (see the notice at the top)"
   echo ""
 fi
+TIER_SKIPPED=0
 for i in "${!TIER_NAMES[@]}"; do
   if [ "${TIER_COUNT[$i]}" -ne 0 ]; then
     echo "▷ ${TIER_COUNT[$i]} suite(s) SKIPPED, not passed: ${TIER_NAMES[$i]}. Run them if ${TIER_WHEN[$i]}."
+    TIER_SKIPPED=1
   fi
 done
-if [ "${TIER_COUNT[*]}" != "0 0 0 0" ]; then
+# The hint names the suites above: it prints only when a tier suite was left out.
+if [ "$TIER_SKIPPED" -ne 0 ]; then
   echo "  All of them: CS_TEST_ALL=1 tests/run-all.sh   One suite: bash <path above>"
   echo ""
 fi
