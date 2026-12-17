@@ -1,0 +1,14 @@
+{
+  "description": "Notice hooks of session-bridge for Codex. Claude Code reads hooks.json, which also lists the direct-message mod and the wake watcher; Codex rejects the `modules` key of that file, and a Codex thread is not woken by a notice.",
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/hooks/run.sh session-start", "timeout": 5 }] }
+    ],
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/hooks/run.sh prompt", "timeout": 5 }] }
+    ],
+    "PostToolUse": [
+      { "hooks": [{ "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/hooks/run.sh post-tool", "timeout": 5 }] }
+    ]
+  }
+}

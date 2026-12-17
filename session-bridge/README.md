@@ -311,6 +311,12 @@ Two more entries, one on `SessionStart` and one on `Stop`, run `session-bridge w
 `asyncRewake` and a timeout of 7200 s. `watch` exits 2 with the notice text to wake an idle
 session (see Addressed notices); every other outcome is fail-open and exits 0.
 
+Codex does not read `hooks/hooks.json`: it rejects the `modules` key, and then no hook of the
+plugin runs. `.codex-plugin/plugin.json` points Codex to `hooks/codex-hooks.json`, which holds the
+three notice hooks (`SessionStart`, `UserPromptSubmit`, `PostToolUse`) and no `watch`, and to
+`.codex-plugin/mcp.json` for the MCP server. `tests/test-codex-hooks-file-parses.sh` pins the keys.
+After a release, review and trust the new hooks in the Codex hook UI.
+
 | Hook | What it does |
 |---|---|
 | SessionStart | Records the session in the endpoint state and sets its notice cursor (after resetting a state left by a dead process with the same pid, see State). On a fresh start (not a resume) it shows the notices of this repository from the last 3 days, at most 8, newest first. |
