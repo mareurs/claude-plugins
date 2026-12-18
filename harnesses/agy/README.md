@@ -26,6 +26,22 @@ agy plugin validate ./harnesses/agy/session-bridge --strict
 agy plugin validate ./harnesses/agy/codescout-companion --strict
 ```
 
+## Status line
+
+The repository includes an optional Python status line for Antigravity CLI. It shows the active directory and Git branch alongside model, usage and session information.
+
+Set the following object in `~/.gemini/antigravity-cli/settings.json`. Replace the example path with the absolute path to this checkout and restart AGY.
+
+```json
+{
+  "statusLine": {
+    "type": "command",
+    "command": "python3 '/absolute/path/to/claude-plugins/harnesses/agy/statusline.py'",
+    "enabled": true
+  }
+}
+```
+
 ## Tests
 
 ```bash

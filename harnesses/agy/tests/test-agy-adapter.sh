@@ -43,7 +43,10 @@ if AGY_CONFIG_DIR="$SANDBOX/cfg2" bash "$AGY_DIR/install.sh" legible >/dev/null 
   exit 1
 fi
 
-# 4. Strict plugin validation via agy CLI when installed on this host.
+# 4. Render status lines using isolated session and Git fixtures.
+python3 "$HERE/test_statusline.py"
+
+# 5. Strict plugin validation via agy CLI when installed on this host.
 if command -v agy >/dev/null 2>&1; then
   for p in "${PLUGINS[@]}"; do
     agy plugin validate "$AGY_DIR/$p" --strict >/dev/null
