@@ -205,7 +205,8 @@ async function gather($: any): Promise<Snap> {
   } catch {}
 
   const { cfg, sid } = await where($)
-  const directory = cwd.split(/[/\\]/).filter(Boolean).at(-1) || cwd
+  const separators = /^[a-z]:|^\\\\/i.test(cwd) ? /[/\\]/ : '/'
+  const directory = cwd.split(separators).filter(Boolean).at(-1) || cwd
   const snap: Snap = { ...git, directory: directory.replace(/[\x00-\x1f\x7f]/g, ''), limits: [], isEstimate: false, buddy: {}, profile: profileOf(cfg) }
   try {
     snap.codeMode = (await $.env.get('CLAUDE_CODE_EXPERIMENTAL_CODE_MODE')) === '1'

@@ -82,6 +82,19 @@ else
   fail "worktree: empty current_dir falls back to cwd" "$PLAIN"
 fi
 
+# Preserve the Git directory byte for byte while keeping the label on one row.
+for name in 'feature\notes' $'feature\nnotes'; do
+  make_git_repo "$TMPREPO/$name"
+  BRANCH=$(git -C "$TMPREPO/$name" branch --show-current)
+  OUT=$(jq -nc --arg cwd "$TMPREPO/$name" '{cwd: $cwd}' | bash "$STATUSLINE" 2>/dev/null)
+  PLAIN=$(printf '%s' "$OUT" | sed 's/\x1b\[[0-9;]*m//g')
+  if [[ "$PLAIN" == *" | ${name//$'\n'/} | $BRANCH | "* ]]; then
+    pass "cwd: directory and branch for $(printf %q "$name")"
+  else
+    fail "cwd: directory and branch for $(printf %q "$name")" "$PLAIN"
+  fi
+done
+
 # Test 9: no warning in single-worktree repo
 SOLO=$(mktemp -d)
 make_git_repo "$SOLO"

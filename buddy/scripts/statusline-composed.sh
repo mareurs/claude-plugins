@@ -190,8 +190,9 @@ _light_gauge() {
 render_light() {
   command -v jq &>/dev/null || return 0
   local F=()
-  readarray -t F < <(printf '%s' "$INPUT" | jq -r '
+  readarray -d '' -t F < <(printf '%s' "$INPUT" | jq -j '
     def pct: if type == "number" then round else "" end;
+    [
     (.model.display_name // ""),
     (.context_window.used_percentage | pct),
     (.rate_limits.five_hour.used_percentage | pct),
@@ -199,7 +200,8 @@ render_light() {
     (.session_id // ""),
     ([.workspace.current_dir, .cwd, .workspace.project_dir] | map(select(type == "string" and length > 0)) | first // ""),
     (if .rate_limits_stale == true then "true" else "" end),
-    "end"' 2>/dev/null)
+    "end"
+    ][] | tostring | gsub("\u0000"; "") + "\u0000"' 2>/dev/null)
   [[ "${F[7]:-}" == end ]] || return 0
 
   local parts=()
@@ -215,7 +217,10 @@ render_light() {
     [[ -d "$d" ]] && dir="$d"
   fi
 
-  local label="${dir//\\//}"
+  local label="$dir"
+  if [[ "$label" == [a-zA-Z]:* || "$label" == '\\'* ]]; then
+    label="${label//\\//}"
+  fi
   while [[ "$label" == */ && "$label" != / ]]; do label="${label%/}"; done
   [[ "$label" != / ]] && label="${label##*/}"
   label="${label//[[:cntrl:]]/}"

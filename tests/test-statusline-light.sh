@@ -106,6 +106,15 @@ INPUT=$(mk_input 34 "" "$RL_DEFAULT" | jq --arg cwd "$SANDBOX/repo" \
 OUT=$(render "$INPUT")
 expect "light: empty current_dir falls back to cwd" "$(plain <<<"$OUT")" "test-model │ ctx 34% │ 5h 12% │ 7d 25% │ repo │ ⎇ main ✱1"
 
+# POSIX names can contain literal backslashes and newlines.
+new_sandbox; light_on
+for name in 'feature\notes' $'feature\nnotes'; do
+  new_repo "$SANDBOX/$name" feat
+  OUT=$(render "$(mk_input 34 "$SANDBOX/$name" "$RL_DEFAULT")")
+  expect "light: special characters in cwd $(printf %q "$name")" "$(plain <<<"$OUT")" \
+    "test-model │ ctx 34% │ 5h 12% │ 7d 25% │ ${name//$'\n'/} │ ⎇ feat ✱1"
+done
+
 # ── Test 6: not a git repository: no branch part ──
 new_sandbox; light_on; mkdir -p "$SANDBOX/norepo"
 OUT=$(render "$(mk_input 34 "$SANDBOX/norepo" "$RL_DEFAULT")")

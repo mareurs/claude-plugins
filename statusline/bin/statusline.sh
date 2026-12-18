@@ -15,8 +15,8 @@ fi
 # -- Read stdin --
 input=$(cat)
 
-# -- Extract all fields in one jq call (one field per line) --
-jq_out="$(echo "$input" | jq -r '
+# -- Extract fields with NUL separators so paths can contain newlines --
+readarray -d '' -t F < <(printf '%s' "$input" | jq -j '[
   (.model.display_name // ""),
   (.context_window.used_percentage // ""),
   (.context_window.current_usage // null
@@ -39,9 +39,7 @@ jq_out="$(echo "$input" | jq -r '
   (.effort.level // ""),
   ([.workspace.current_dir, .cwd, .workspace.project_dir] | map(select(type == "string" and length > 0)) | first // ""),
   "END"
-' 2>/dev/null)" || exit 0
-
-readarray -t F <<< "$jq_out"
+][] | tostring | gsub("\u0000"; "") + "\u0000"' 2>/dev/null)
 
 # Bail if jq produced insufficient output
 [[ "${F[18]:-}" == END ]] || exit 0
@@ -235,12 +233,15 @@ if [[ -z "$WT_NAME" && -n "$SESSION_ID" ]]; then
 fi
 
 dir="${cs_path:-$WORK_DIR}"
-label="${dir//\\//}"
+label="$dir"
+if [[ "$label" == [a-zA-Z]:* || "$label" == '\\'* ]]; then
+  label="${label//\\//}"
+fi
 while [[ "$label" == */ && "$label" != / ]]; do label="${label%/}"; done
 [[ "$label" != / ]] && label="${label##*/}"
 label="${label//[[:cntrl:]]/}"
 if [[ -n "$label" && "$label" != "$WT_NAME" ]]; then
-  out+="${SEP}${BLUE}${label}${RST}"
+  out+="${SEP}${BLUE}${label//\\/\\\\}${RST}"
 fi
 
 out+="${SEP}"

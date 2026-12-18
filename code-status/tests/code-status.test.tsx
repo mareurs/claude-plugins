@@ -13,6 +13,7 @@ const BUDDY = '{"buddies":"yeti","cs":"cs: reconnaissance","skills":"skills: plu
 // Draws the status line over a session whose engine answers as set below, and returns what the mod
 // handed to the engine as the text of the line, and the commands it ran.
 type DrawOptions = {
+  cwd?: string
   buddy?: string
   // The window the engine reports, the tokens in use, and what the settings say of the auto-compact window.
   window?: number
@@ -46,7 +47,7 @@ async function draw($: any, on: any, opts: DrawOptions = {}) {
     store[JSON.stringify({ plugin: e.plugin, key: e.key })] = { value: e.value, version: 1 }
     return { value: { isSet: false, version: 1 } } as any
   })
-  on('session.cwd', () => ({ value: '/work/repo' }))
+  on('session.cwd', () => ({ value: opts.cwd ?? '/work/repo' }))
   let model = 'claude-sonnet-5-5'
   on('session.model', () => ({ value: model }))
   // configRoot is absent: the profile folder comes from the transcript path
@@ -186,6 +187,16 @@ test('row one: model, directory, five-cell gauges, profile and cost', async ($, 
   expect(ran.map(a => a[0])).toEqual(['git', 'python3', 'sh'])
   expect(ran[0]).toEqual(['git', '--no-optional-locks', 'status', '-b', '--porcelain'])
   expect(ran[2]?.at(-4)).toBe('/home/u/.claude-work')
+})
+
+test('directory labels preserve literal POSIX backslashes', async ($, on) => {
+  const posix = await draw($, on, { cwd: '/work/feature\\notes' })
+  expect(plain(posix.seen)).toContain('│ feature\\notes │')
+})
+
+test('directory labels split Windows paths', async ($, on) => {
+  const windows = await draw($, on, { cwd: 'C:\\work\\feature\\' })
+  expect(plain(windows.seen)).toContain('│ feature │')
 })
 
 test('a /model between turns shows at the next draw, with no refresh', async ($, on) => {
