@@ -244,7 +244,7 @@ async function flushRoot(root, sid, outDir, waitLeft, n) {
       cwd: root,
       detached: true,
       stdio: ['ignore', fd, fd],
-      env: { ...process.env, CLAUDE_CODE_SESSION_ID: sid },
+      env: { ...process.env, CLAUDE_CODE_SESSION_ID: sid, CODESCOUT_CALLER: 'hook' },
       windowsHide: true,
     });
   } finally {

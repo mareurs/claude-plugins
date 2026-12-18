@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests for box-flush-stop.mjs: the Stop hook that flushes a session's batched box writes.
-# A fake `codescout` on PATH records its argv and CLAUDE_CODE_SESSION_ID, and behaves as
+# A fake `codescout` on PATH records its argv, session ID and caller, and behaves as
 # FAKE_MODE says (ok | busy | failed | stands | moved | sleep).
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -23,7 +23,10 @@ BIN="$TMP/bin"; mkdir -p "$BIN"
 FAKE_LOG="$TMP/fake.log"
 cat >"$BIN/codescout" <<'EOF'
 #!/usr/bin/env bash
-{ printf 'ARGV:'; printf ' %s' "$@"; printf '\nSID:%s\n' "${CLAUDE_CODE_SESSION_ID-unset}"; } >>"$FAKE_LOG"
+{
+  printf 'ARGV:'; printf ' %s' "$@"
+  printf '\nSID:%s\nCALLER:%s\n' "${CLAUDE_CODE_SESSION_ID-unset}" "${CODESCOUT_CALLER-unset}"
+} >>"$FAKE_LOG"
 case "${FAKE_MODE:-ok}" in
   ok) echo '{"flush":{"committed":["a"],"sha":"abc1234","failed":null,"stands":null,"moved":null,"stuck":[],"torn":[]},"sweep":null,"sweep_error":null}' ;;
   busy) echo '{"flush":null,"error":"write lock held by codescout:sid-x append_entry"}'; exit 1 ;;
@@ -101,11 +104,12 @@ rm -rf "$HOME/.claude"
 
 # 2. a record file named for the session: one call, --project before --session, env id set.
 reset; mkdir -p "$BATCH"; printf '%s\n' '{"session":"sess-a","pid":null}' >"$BATCH/sess-a.jsonl"
-run "$(input sess-a "$REPO")"
+CODESCOUT_CALLER=agent run "$(input sess-a "$REPO")"
 ARGV=$(grep '^ARGV:' "$FAKE_LOG" 2>/dev/null)
 [ "$OUT" = '{"continue":true}' ] && [ "$(calls)" = 1 ] && pass "record file: one call, clean output" || fail "record file call" "out=$OUT calls=$(calls)"
 [ "$ARGV" = "ARGV: box flush --project $REPO --session sess-a --json" ] && pass "argv: --project before --session, --json" || fail "argv" "got: $ARGV"
 grep -q '^SID:sess-a$' "$FAKE_LOG" && pass "CLAUDE_CODE_SESSION_ID in the child's environment" || fail "env id" "$(cat "$FAKE_LOG")"
+grep -qx 'CALLER:hook' "$FAKE_LOG" && pass "flush is attributed to the hook" || fail "env caller" "$(cat "$FAKE_LOG")"
 
 # 2b. the cwd is a subdirectory of the checkout: same root.
 reset; mkdir -p "$BATCH" "$REPO/sub"; printf '%s\n' '{"session":"sess-a","pid":null}' >"$BATCH/sess-a.jsonl"
