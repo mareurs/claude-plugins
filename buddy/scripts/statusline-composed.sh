@@ -197,7 +197,7 @@ render_light() {
     (.rate_limits.five_hour.used_percentage | pct),
     (.rate_limits.seven_day.used_percentage | pct),
     (.session_id // ""),
-    (.workspace.current_dir // .cwd // .workspace.project_dir // ""),
+    ([.workspace.current_dir, .cwd, .workspace.project_dir] | map(select(type == "string" and length > 0)) | first // ""),
     (if .rate_limits_stale == true then "true" else "" end),
     "end"' 2>/dev/null)
   [[ "${F[7]:-}" == end ]] || return 0

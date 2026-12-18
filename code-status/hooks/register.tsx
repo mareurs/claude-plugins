@@ -200,7 +200,7 @@ async function gather($: any): Promise<Snap> {
   let git: Pick<Snap, 'branch' | 'ahead' | 'behind' | 'dirty'> = { ahead: 0, behind: 0, dirty: 0 }
   try {
     cwd = await $.session.cwd()
-    const r = await $.process.run(['git', 'status', '-b', '--porcelain'], { cwd })
+    const r = await $.process.run(['git', '--no-optional-locks', 'status', '-b', '--porcelain'], { cwd })
     if (r.exitCode === 0) git = parseGit(String(r.stdout ?? ''))
   } catch {}
 

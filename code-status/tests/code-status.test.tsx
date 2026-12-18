@@ -184,6 +184,7 @@ test('row one: model, directory, five-cell gauges, profile and cost', async ($, 
   expect(row.trimEnd().endsWith('$0.42')).toBe(true)
   // the profile folder is read from <cfg>/projects/<project>/<session>.jsonl
   expect(ran.map(a => a[0])).toEqual(['git', 'python3', 'sh'])
+  expect(ran[0]).toEqual(['git', '--no-optional-locks', 'status', '-b', '--porcelain'])
   expect(ran[2]?.at(-4)).toBe('/home/u/.claude-work')
 })
 

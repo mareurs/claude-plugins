@@ -73,6 +73,15 @@ else
   fail "worktree: directory and branch come from workspace.current_dir" "$PLAIN"
 fi
 
+OUT=$(cd "$TMPREPO" && jq -nc --arg cwd "$WT" --arg project "$TMPREPO" \
+  '{cwd: $cwd, workspace: {current_dir: "", project_dir: $project}}' | bash "$STATUSLINE" 2>/dev/null)
+PLAIN=$(printf '%s' "$OUT" | sed 's/\x1b\[[0-9;]*m//g')
+if [[ "$PLAIN" == *" | feat | $WT_BRANCH"* ]]; then
+  pass "worktree: empty current_dir falls back to cwd"
+else
+  fail "worktree: empty current_dir falls back to cwd" "$PLAIN"
+fi
+
 # Test 9: no warning in single-worktree repo
 SOLO=$(mktemp -d)
 make_git_repo "$SOLO"

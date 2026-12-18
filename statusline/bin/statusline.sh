@@ -37,7 +37,7 @@ jq_out="$(echo "$input" | jq -r '
   (if .rate_limits_stale == true then "true" else "false" end),
   (.session_id // ""),
   (.effort.level // ""),
-  (.workspace.current_dir // .cwd // .workspace.project_dir // ""),
+  ([.workspace.current_dir, .cwd, .workspace.project_dir] | map(select(type == "string" and length > 0)) | first // ""),
   "END"
 ' 2>/dev/null)" || exit 0
 

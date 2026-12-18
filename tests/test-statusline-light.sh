@@ -99,6 +99,13 @@ printf '{"five_hour":{"utilization":40,"resets_at":"2030-01-01T00:00:00+00:00"},
 OUT=$(render "$(mk_input 34 "$SANDBOX/repo")")
 expect "light: no rate_limits, fresh cache" "$(plain <<<"$OUT")" "test-model │ ctx 34% │ 5h 40% │ 7d 50% │ repo │ ⎇ main ✱1"
 
+# An empty current_dir falls back to the top-level cwd before project_dir.
+new_sandbox; light_on
+INPUT=$(mk_input 34 "" "$RL_DEFAULT" | jq --arg cwd "$SANDBOX/repo" \
+  '.cwd = $cwd | .workspace.project_dir = "/other/project"')
+OUT=$(render "$INPUT")
+expect "light: empty current_dir falls back to cwd" "$(plain <<<"$OUT")" "test-model │ ctx 34% │ 5h 12% │ 7d 25% │ repo │ ⎇ main ✱1"
+
 # ── Test 6: not a git repository: no branch part ──
 new_sandbox; light_on; mkdir -p "$SANDBOX/norepo"
 OUT=$(render "$(mk_input 34 "$SANDBOX/norepo" "$RL_DEFAULT")")
