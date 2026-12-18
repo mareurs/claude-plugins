@@ -187,9 +187,13 @@ function project(dir) {
 }
 
 function runHook(dir, input, { pathDirs = [join(dir, 'bin')] } = {}) {
-  mkdirSync(join(dir, 'empty-profile'), { recursive: true });
+  const profile = join(dir, 'claude-profile');
+  const sessions = join(profile, 'sessions');
+  // Exercise Claude tool loading even when Codex launches the outer suite.
+  mkdirSync(sessions, { recursive: true });
+  writeFileSync(join(sessions, `${process.pid}.json`), JSON.stringify({ pid: process.pid }));
   const r = spawnSync(process.execPath, [hook], {
-    env: { PATH: [...pathDirs, process.env.PATH].join(delimiter), HOME: dir, CLAUDE_CONFIG_DIR: join(dir, 'empty-profile') },
+    env: { PATH: [...pathDirs, process.env.PATH].join(delimiter), HOME: dir, CLAUDE_CONFIG_DIR: profile },
     input: JSON.stringify(input),
     encoding: 'utf8',
   });
