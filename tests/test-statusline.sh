@@ -61,6 +61,18 @@ else
   fail "multi-worktree fallback: warning suffix appended" "$OUT"
 fi
 
+# Render a linked worktree from a process still in the main checkout.
+WT="$TMPREPO/.worktrees/feat"
+WT_BRANCH=$(git -C "$WT" branch --show-current)
+OUT=$(cd "$TMPREPO" && jq -nc --arg cwd "$WT" --arg project "$TMPREPO" \
+  '{workspace: {current_dir: $cwd, project_dir: $project}}' | bash "$STATUSLINE" 2>/dev/null)
+PLAIN=$(printf '%s' "$OUT" | sed 's/\x1b\[[0-9;]*m//g')
+if [[ "$PLAIN" == *" | feat | $WT_BRANCH"* ]]; then
+  pass "worktree: directory and branch come from workspace.current_dir"
+else
+  fail "worktree: directory and branch come from workspace.current_dir" "$PLAIN"
+fi
+
 # Test 9: no warning in single-worktree repo
 SOLO=$(mktemp -d)
 make_git_repo "$SOLO"

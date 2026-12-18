@@ -197,7 +197,7 @@ render_light() {
     (.rate_limits.five_hour.used_percentage | pct),
     (.rate_limits.seven_day.used_percentage | pct),
     (.session_id // ""),
-    (.workspace.current_dir // .cwd // ""),
+    (.workspace.current_dir // .cwd // .workspace.project_dir // ""),
     (if .rate_limits_stale == true then "true" else "" end),
     "end"' 2>/dev/null)
   [[ "${F[7]:-}" == end ]] || return 0
@@ -214,6 +214,12 @@ render_light() {
     d=$(<"$marker")
     [[ -d "$d" ]] && dir="$d"
   fi
+
+  local label="${dir//\\//}"
+  while [[ "$label" == */ && "$label" != / ]]; do label="${label%/}"; done
+  [[ "$label" != / ]] && label="${label##*/}"
+  label="${label//[[:cntrl:]]/}"
+  [[ -n "$label" ]] && parts+=($'\033[38;5;75m'"$label"$'\033[0m')
 
   local st L=() first b n
   if [[ -n "$dir" ]] && command -v git &>/dev/null && st=$(git --no-optional-locks -C "$dir" status -b --porcelain 2>/dev/null); then

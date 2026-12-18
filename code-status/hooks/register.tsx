@@ -205,7 +205,8 @@ async function gather($: any): Promise<Snap> {
   } catch {}
 
   const { cfg, sid } = await where($)
-  const snap: Snap = { ...git, limits: [], isEstimate: false, buddy: {}, profile: profileOf(cfg) }
+  const directory = cwd.split(/[/\\]/).filter(Boolean).at(-1) || cwd
+  const snap: Snap = { ...git, directory: directory.replace(/[\x00-\x1f\x7f]/g, ''), limits: [], isEstimate: false, buddy: {}, profile: profileOf(cfg) }
   try {
     snap.codeMode = (await $.env.get('CLAUDE_CODE_EXPERIMENTAL_CODE_MODE')) === '1'
   } catch {}
@@ -290,10 +291,11 @@ function branchLabel(s: Snap): string {
   return `${BOLD}${color(CYAN, `⎇ ${s.branch}`)}${marks ? color(s.dirty ? YELLOW : GREEN, marks) : ''}`
 }
 
-// The first row: model, the gauges, the time the session has run, the profile, the cost last.
+// The first row starts with the model and directory, followed by gauges and session details.
 function segments(s: Snap, now: number): Seg[] {
   const out: Seg[] = []
   if (s.model) out.push({ key: 'model', text: `${BADGE} ${s.model}${s.effort ? ` (${s.effort})` : ''} ${RESET}` })
+  if (s.directory) out.push({ key: 'directory', text: color(CYAN, s.directory) })
   if (s.ctx !== undefined) {
     const used = s.tokens !== undefined && s.window ? `${fmtTokens(s.tokens)}/${fmtTokens(s.window)}` : ''
     out.push(gauge('ctx', 'ctx', s.ctx, used))
@@ -328,7 +330,7 @@ function buddyRows(b: Buddy, branch: string): string[] {
 }
 
 // Least important segments go first when the row is narrow. The model badge and the code mode badge are never dropped.
-const DROP = ['seven_day', 'spend_limit', 'time', 'five_hour', 'profile', 'ctx']
+const DROP = ['seven_day', 'spend_limit', 'time', 'five_hour', 'profile', 'ctx', 'directory']
 const SEP = `${DIM} │ ${RESET}`
 
 // While a turn runs a yellow dot leads the first row.

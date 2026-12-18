@@ -167,11 +167,12 @@ test('different model ids with the same label do not share an effort reading', a
   expect(plain(seen)).not.toContain('Sonnet 4.5 (')
 })
 
-test('row one: model, five-cell gauges, the profile, the cost last, no branch', async ($, on) => {
+test('row one: model, directory, five-cell gauges, profile and cost', async ($, on) => {
   const { seen, ran } = await draw($, on)
   const row = plain(seen.split('\n')[0] ?? '')
 
   expect(row).toContain(' Sonnet 5.5 ')
+  expect(row).toContain('│ repo │')
   expect(row).not.toContain('claude-sonnet')
   expect(row).not.toContain('⎇')
   expect(row).toContain('ctx ▰▰▱▱▱ 34% 68k/200k')

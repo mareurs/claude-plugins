@@ -2,7 +2,7 @@
 # tests/test-statusline-light.sh — the buddy-statusline-light marker: one-row display.
 #
 # With the marker in the profile, statusline-composed.sh draws one row
-# (model │ ctx │ 5h │ 7d │ ⎇ branch ✱n) and starts neither the primary script, nor
+# (model │ ctx │ 5h │ 7d │ directory │ ⎇ branch ✱n) and starts neither the primary script, nor
 # Buddy's Python rows, nor the caveman badge. Without the marker the display is the
 # composed one. Spec: docs/superpowers/specs/2026-12-16-statusline-light-design.md
 source "$(dirname "${BASH_SOURCE[0]}")/lib/fixtures.sh"
@@ -66,7 +66,7 @@ expect() {
 # ── Test 1: the marker gives one row ──
 new_sandbox; light_on
 OUT=$(render "$(mk_input 34 "$SANDBOX/repo" "$RL_DEFAULT")")
-expect "light: marker gives the row" "$(plain <<<"$OUT")" "test-model │ ctx 34% │ 5h 12% │ 7d 25% │ ⎇ main ✱1"
+expect "light: marker gives the row" "$(plain <<<"$OUT")" "test-model │ ctx 34% │ 5h 12% │ 7d 25% │ repo │ ⎇ main ✱1"
 expect "light: marker gives exactly one line" "$(lines "$OUT")" "1"
 
 # ── Test 2: no primary, no Python rows, no caveman badge ──
@@ -90,31 +90,31 @@ fi
 # ── Test 4: stdin without rate_limits and no cache: no 5h/7d, no error text ──
 new_sandbox; light_on
 OUT=$(render "$(mk_input 34 "$SANDBOX/repo")")
-expect "light: no rate_limits, no cache" "$(plain <<<"$OUT")" "test-model │ ctx 34% │ ⎇ main ✱1"
+expect "light: no rate_limits, no cache" "$(plain <<<"$OUT")" "test-model │ ctx 34% │ repo │ ⎇ main ✱1"
 
 # ── Test 5: stdin without rate_limits and a fresh cache: figures from the cache ──
 new_sandbox; light_on
 printf '{"five_hour":{"utilization":40,"resets_at":"2030-01-01T00:00:00+00:00"},"seven_day":{"utilization":50,"resets_at":"2030-01-01T00:00:00+00:00"},"fetched_at":%s,"stale":false,"retry_after":0}\n' \
   "$(date +%s)" > "$CLAUDE_CONFIG_DIR/statusline-usage-cache.json"
 OUT=$(render "$(mk_input 34 "$SANDBOX/repo")")
-expect "light: no rate_limits, fresh cache" "$(plain <<<"$OUT")" "test-model │ ctx 34% │ 5h 40% │ 7d 50% │ ⎇ main ✱1"
+expect "light: no rate_limits, fresh cache" "$(plain <<<"$OUT")" "test-model │ ctx 34% │ 5h 40% │ 7d 50% │ repo │ ⎇ main ✱1"
 
 # ── Test 6: not a git repository: no branch part ──
 new_sandbox; light_on; mkdir -p "$SANDBOX/norepo"
 OUT=$(render "$(mk_input 34 "$SANDBOX/norepo" "$RL_DEFAULT")")
-expect "light: not a git repository" "$(plain <<<"$OUT")" "test-model │ ctx 34% │ 5h 12% │ 7d 25%"
+expect "light: not a git repository" "$(plain <<<"$OUT")" "test-model │ ctx 34% │ 5h 12% │ 7d 25% │ norepo"
 
 # ── Test 7: detached HEAD ──
 new_sandbox; light_on; git -C "$SANDBOX/repo" checkout -q --detach
 OUT=$(render "$(mk_input 34 "$SANDBOX/repo" "$RL_DEFAULT")")
-expect "light: detached HEAD" "$(plain <<<"$OUT")" "test-model │ ctx 34% │ 5h 12% │ 7d 25% │ ⎇ detached ✱1"
+expect "light: detached HEAD" "$(plain <<<"$OUT")" "test-model │ ctx 34% │ 5h 12% │ 7d 25% │ repo │ ⎇ detached ✱1"
 
 # ── Test 8: the codescout-active marker wins over the stdin directory ──
 new_sandbox; light_on; new_repo "$SANDBOX/other" feat
 mkdir -p "$CLAUDE_CONFIG_DIR/codescout-active"
 printf '%s' "$SANDBOX/other" > "$CLAUDE_CONFIG_DIR/codescout-active/s1"
 OUT=$(render "$(mk_input 34 "$SANDBOX/repo" "$RL_DEFAULT")")
-expect "light: codescout-active marker wins" "$(plain <<<"$OUT")" "test-model │ ctx 34% │ 5h 12% │ 7d 25% │ ⎇ feat ✱1"
+expect "light: codescout-active marker wins" "$(plain <<<"$OUT")" "test-model │ ctx 34% │ 5h 12% │ 7d 25% │ other │ ⎇ feat ✱1"
 
 # ── Test 9: a float percent rounds ──
 new_sandbox; light_on
@@ -147,6 +147,6 @@ new_sandbox; light_on
 printf '{"five_hour":{"utilization":40,"resets_at":"2030-01-01T00:00:00+00:00"},"seven_day":{"utilization":50,"resets_at":"2030-01-01T00:00:00+00:00"},"fetched_at":%s,"stale":true,"retry_after":0}\n' \
   "$(date +%s)" > "$CLAUDE_CONFIG_DIR/statusline-usage-cache.json"
 OUT=$(render "$(mk_input 34 "$SANDBOX/repo")")
-expect "light: stale cache shows ~ before 5h and 7d" "$(plain <<<"$OUT")" "test-model │ ctx 34% │ 5h ~40% │ 7d ~50% │ ⎇ main ✱1"
+expect "light: stale cache shows ~ before 5h and 7d" "$(plain <<<"$OUT")" "test-model │ ctx 34% │ 5h ~40% │ 7d ~50% │ repo │ ⎇ main ✱1"
 
 print_summary "statusline-light"

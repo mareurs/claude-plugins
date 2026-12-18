@@ -4,6 +4,7 @@ export type Limit = { kind: string; pct: number; resetsAt?: string; label?: stri
 export type Buddy = { buddies?: string; cs?: string; skills?: string; recon?: string }
 
 export type Snap = {
+  directory?: string
   branch?: string
   ahead: number
   behind: number
