@@ -16,6 +16,8 @@ make_clone() {
   git -C "$H/repo" config user.email t@example.com; git -C "$H/repo" config user.name t
   git -C "$H/repo" commit -qam "test: the scripts under test" >/dev/null 2>&1 || true
 }
+# Exercise the default independently of the release that launched the suite.
+unset BUMP_COAUTHOR
 bump() { (cd "$H/repo" && HOME="$H/home" ./scripts/bump-version.sh "$@" 2>&1); }
 head_sha() { git -C "$H/repo" rev-parse HEAD; }
 

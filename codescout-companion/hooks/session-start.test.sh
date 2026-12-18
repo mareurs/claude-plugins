@@ -692,7 +692,11 @@ else
 fi
 hv_profile "$HV_FAKE"
 
-HV_START=$(hv_ctx startup)
+# This assertion covers Claude Code's startup payload, even when Codex runs the suite.
+mkdir -p "$HV_CFG/sessions"
+printf '{"pid":%s,"sessionId":"hv-startup"}' "$$" > "$HV_CFG/sessions/$$.json"
+HV_START=$(CS_COMPANION_HARNESS= hv_ctx startup)
+rm -f "$HV_CFG/sessions/$$.json"
 echo "$HV_START" | grep -q "HOT VIEW (codescout hot-view;" \
   && echo "$HV_START" | grep -q -F -- "- [[e1]] t: open since 2026-11-01" \
   && pass "hot view: startup injects the view of a collection that declares hot_cap" \
