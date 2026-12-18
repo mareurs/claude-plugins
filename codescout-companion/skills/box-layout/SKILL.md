@@ -12,7 +12,7 @@ Nothing is made, moved or filed before approval. Specs, plans, ADRs and memories
 ## Inputs
 
 - The layout: `codescout box --json`. `boxes[].summary` is the `summary:` line of a box readme, often null. The rule of a box: `references/boxes.md`, "The rule of a box".
-- Source 1, what the binary reports: `codescout box check --json`, with `candidates`, `layout_notes` and `root_problems`, and the `not_done` of a missing root ledger.
+- Source 1, what the binary reports: `codescout box check --json`, with `candidates`, `layout_notes` and `root_problems`, and, with no root ledger, the answer `{"shown":false,"not_shown":"no boxes in this repository"}` with exit 2.
 - Source 2, records with no box: the `*.md` files directly in `docs/trackers/` and `docs/issues/` (not `archive/`), one row each from `layout_inventory.py`.
 - Source 3, layout changes since the last record: collections made, moved or removed under `docs/boxes/`, from `layout_changes.py`.
 - Templates: `codescout box new` lists the binary's and the repository's; the skills ship more as folders (`references/boxes.md`, "Templates").
@@ -27,9 +27,9 @@ Run `codescout box check --json` first, alone, in its own call.
 codescout box check --json
 ```
 
-When `codescout box check --json` answers `done:false` with a `not_done` that names the root ledger, the repository has no root ledger. Stop the survey and go to the bootstrap of section 4. After it, start the survey again. Until then `codescout box --json` writes into the tree (`references/execute.md`).
+When `codescout box check --json` answers `shown:false` with `not_shown` "no boxes in this repository" (exit 2), the repository has no root ledger. Stop the survey and go to the bootstrap of section 4. After it, start the survey again. Until then `codescout box --json` refuses the same way, and bare `codescout box` writes into the tree (`references/execute.md`).
 
-When it answers no such `not_done`, run these, read the output, and ask the operator nothing yet. `<repo>` is the top level of the checkout.
+When it answers anything else, run these, read the output, and ask the operator nothing yet. `<repo>` is the top level of the checkout.
 
 ```bash
 python3 <skill dir>/layout_inventory.py <repo> --json
@@ -95,7 +95,7 @@ Show the whole plan on one screen. Below it, show the `made without a plan` bloc
 - A rejected or deferred row is filed by `record` (section 7) before the plan is filed. The next run proposes a deferred row again.
 - A rejected box candidate is a `decision` with the field `not_a_box`, so that `codescout box check` stops listing it (`references/execute.md`, "A rejected box candidate").
 
-When `codescout box check --json` answers `done:false` with a `not_done` that names the root ledger, show only that line and ask for the bootstrap. Read `references/execute.md` before the first step of the bootstrap. Each of its three steps is its own approval. When the operator declines, nothing is filed and the run stops. After the bootstrap, start the survey again.
+When `codescout box check --json` answers `shown:false` with `not_shown` "no boxes in this repository", show only that line and ask for the bootstrap. Read `references/execute.md` before the first step of the bootstrap. Each of its three steps is its own approval. When the operator declines, nothing is filed and the run stops. After the bootstrap, start the survey again.
 
 ## 5. File the plan
 

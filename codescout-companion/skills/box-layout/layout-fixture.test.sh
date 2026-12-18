@@ -158,34 +158,32 @@ surveycall() {
 }
 ( mkf "$TMP/f1" derived && mkf "$TMP/f2" plain && mkf "$TMP/f3" hidden && mkf "$TMP/f4" noslash && mkf "$TMP/f5" uncommitted ) || { fail "fixture repo F" "could not make the repositories"; echo "$PASS passed, $FAIL failed"; exit 1; }
 surveycall "$TMP/f1" f1c box check --json
-printf '%s' "$OUT" | jq -e '.done == false and (.not_done | contains("root ledger"))' >/dev/null 2>&1 \
-  && pass "F: box check --json answers done false with a not_done text that names the root ledger" || fail "F: check --json answer" "rc $RC: $(printf '%s' "$OUT" | head -c 300)"
+printf '%s' "$OUT" | jq -e '.shown == false and (.not_shown | contains("no boxes"))' >/dev/null 2>&1 \
+  && pass "F: box check --json answers shown false with a not_shown text 'no boxes in this repository'" || fail "F: check --json answer" "rc $RC: $(printf '%s' "$OUT" | head -c 300)"
 [ -z "$ST" ] && pass "F: box check --json leaves git status --short empty" || fail "F: box check --json wrote into the tree" "'$ST'"
 surveycall "$TMP/f1" f1j box --json
-[ "$RC" = "0" ] && [ "$ST" = ' M .gitignore|?? .codescout/|?? docs/|' ] \
-  && pass "F: box --json makes an uncommitted skeleton (' M .gitignore', '?? .codescout/', '?? docs/') where .gitignore holds the committed line /.codescout/derived.db*" || fail "F: box --json writes" "rc $RC, status '$ST'"
-( cd "$TMP/w-f1j" && git diff -- .gitignore | grep '^[+-][^+-]' | tr '\n' ' ' ) | grep -qxF '+.hidden/ ' \
-  && pass "F: the .gitignore change is the one added line .hidden/" || fail "F: the .gitignore change" "not only '+.hidden/'"
+[ "$RC" = "2" ] && [ "$ST" = "" ] && printf '%s' "$OUT" | jq -e '.shown == false and (.not_shown | contains("no boxes"))' >/dev/null 2>&1 \
+  && pass "F: box --json in a repository with the derived-db line: exit 2, shown false, and nothing written" || fail "F: box --json, derived line" "rc $RC, status '$ST', out: $(printf '%s' "$OUT" | head -c 200)"
 surveycall "$TMP/f1" f1n box new
 [ "$RC" = "0" ] && [ -z "$ST" ] && pass "F: box new (the list) leaves git status --short empty" || fail "F: box new writes" "rc $RC, status '$ST'"
 surveycall "$TMP/f1" f1b box
 [ "$RC" = "0" ] && [ "$ST" = ' M .gitignore|?? .codescout/|?? docs/|' ] \
   && pass "F: box (no argument) makes the same uncommitted skeleton" || fail "F: box writes" "rc $RC, status '$ST'"
 surveycall "$TMP/f2" f2j box --json
-[ "$RC" = "0" ] && [ "$ST" = '?? .codescout/|' ] \
-  && pass "F: box --json in a repository without the derived-db line adds only '?? .codescout/'" || fail "F: box --json, plain repository" "rc $RC, status '$ST'"
+[ "$RC" = "2" ] && [ "$ST" = "" ] && printf '%s' "$OUT" | jq -e '.shown == false and (.not_shown | contains("no boxes"))' >/dev/null 2>&1 \
+  && pass "F: box --json in a plain repository: exit 2, shown false, and nothing written" || fail "F: box --json, plain repository" "rc $RC, status '$ST', out: $(printf '%s' "$OUT" | head -c 200)"
 surveycall "$TMP/f3" f3j box --json
-[ "$RC" = "0" ] && [ "$ST" = '?? .codescout/|?? docs/|' ] \
-  && pass "F: box --json where .gitignore already holds .hidden/ adds '?? .codescout/' and '?? docs/' and leaves .gitignore unchanged" || fail "F: box --json, .hidden/ present" "rc $RC, status '$ST'"
+[ "$RC" = "2" ] && [ "$ST" = "" ] && printf '%s' "$OUT" | jq -e '.shown == false and (.not_shown | contains("no boxes"))' >/dev/null 2>&1 \
+  && pass "F: box --json where .gitignore holds .hidden/: exit 2, shown false, and nothing written" || fail "F: box --json, .hidden/ present" "rc $RC, status '$ST', out: $(printf '%s' "$OUT" | head -c 200)"
 surveycall "$TMP/f4" f4j box --json
-[ "$RC" = "0" ] && [ "$ST" = '?? .codescout/|' ] \
-  && pass "F: box --json with the line .codescout/derived.db* (no leading slash) adds only '?? .codescout/'" || fail "F: box --json, no leading slash" "rc $RC, status '$ST'"
+[ "$RC" = "2" ] && [ "$ST" = "" ] && printf '%s' "$OUT" | jq -e '.shown == false and (.not_shown | contains("no boxes"))' >/dev/null 2>&1 \
+  && pass "F: box --json with the derived-db line without the leading slash: exit 2, shown false, and nothing written" || fail "F: box --json, no leading slash" "rc $RC, status '$ST', out: $(printf '%s' "$OUT" | head -c 200)"
 surveycall "$TMP/f5" f5j box --json
-[ "$RC" = "0" ] && [ "$ST" = '?? .codescout/|?? .gitignore|' ] \
-  && pass "F: box --json with the right line uncommitted adds only '?? .codescout/' (the '?? .gitignore' is the fixture's own)" || fail "F: box --json, line uncommitted" "rc $RC, status '$ST'"
-cd "$TMP/w-f1j" || exit 1
-printf '%s' "$(codescout box check --json 2>&1)" | jq -e 'has("not_done") | not' >/dev/null 2>&1 \
-  && pass "F: after box --json made the skeleton, check --json no longer reports the missing root ledger" || fail "F: check after box --json" "still not_done"
+[ "$RC" = "2" ] && [ "$ST" = "?? .gitignore|" ] && printf '%s' "$OUT" | jq -e '.shown == false and (.not_shown | contains("no boxes"))' >/dev/null 2>&1 \
+  && pass "F: box --json with the right line uncommitted (the '?? .gitignore' is the fixture's own): exit 2, shown false, and nothing written" || fail "F: box --json, line uncommitted" "rc $RC, status '$ST', out: $(printf '%s' "$OUT" | head -c 200)"
+cd "$TMP/w-f1b" || exit 1
+printf '%s' "$(codescout box check --json 2>&1)" | jq -e '.shown == true' >/dev/null 2>&1 \
+  && pass "F: after box (no argument) made the skeleton, check --json no longer reports the missing root ledger" || fail "F: check after box" "still not_done"
 
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

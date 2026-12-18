@@ -17,7 +17,7 @@ Details of `SKILL.md`: the rules of each target for section 6 (the targets `mv:`
 
 ## Bootstrap of the root ledger
 
-With no root ledger, `codescout box --json` and `codescout box` write into the tree and commit nothing. They add `.codescout/`. When `.gitignore` holds the committed line `/.codescout/derived.db*`, they also add `docs/`, and add `.hidden/` to `.gitignore` when it lacks that line. `codescout box check --json` and `codescout box new` with no argument write nothing.
+With no root ledger, bare `codescout box` writes into the tree and commits nothing. It adds `.codescout/`. When `.gitignore` holds the committed line `/.codescout/derived.db*`, it also adds `docs/`, and adds `.hidden/` to `.gitignore` when it lacks that line. `codescout box --json`, `codescout box check --json` and `codescout box new` with no argument write nothing; the two `--json` calls answer `{"shown":false,"not_shown":"no boxes in this repository"}` with exit 2.
 
 The three steps of the gate, each its own approval:
 
@@ -25,7 +25,7 @@ The three steps of the gate, each its own approval:
 2. `codescout box new runtime --title Runtime`
 3. Commit the paths it prints, by exact name.
 
-When the operator approves step 2 and declines step 3, name the paths of the `commit it:` line that step 2 printed, which it left uncommitted, and say that the next `codescout box check --json` will not report them: it answers without `not_done` once the skeleton exists, and an `add` then leaves its entry uncommitted.
+When the operator approves step 2 and declines step 3, name the paths of the `commit it:` line that step 2 printed, which it left uncommitted, and say that the next `codescout box check --json` will not report them: it answers with its findings once the skeleton exists, and an `add` then leaves its entry uncommitted.
 
 ## A plan of today
 
