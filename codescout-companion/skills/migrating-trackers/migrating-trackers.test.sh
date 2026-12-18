@@ -35,6 +35,27 @@ for needle in 'trackers inventory' 'trackers apply' 'trackers check' '--json' '"
   grep -qF -- "$needle" "$SKILL" && pass "names $needle" || fail "names $needle" "absent"
 done
 
+# Run the staged-path command from Step 8.3 against an exact rename.
+read -r -a STAGED_COMMAND <<< "$(sed -n 's/^   3\. `\(git diff --cached [^>]*\) > .*/\1/p' "$SKILL")"
+(
+  set -e
+  export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
+  repo=$(mktemp -d)
+  trap 'rm -rf "$repo"' EXIT
+  cd "$repo"
+  git init -q
+  git config diff.renames true
+  printf 'A migrated record\n' > old.md
+  git add -- old.md
+  git -c user.name=test -c user.email=test@example.invalid commit -q -m fixture
+  mv -- old.md new.md
+  git add -- old.md new.md
+  test "$(git diff --cached --name-status)" = $'R100\told.md\tnew.md'
+  "${STAGED_COMMAND[@]}" | LC_ALL=C sort | diff -u <(printf 'new.md\nold.md\n') -
+)
+[ "$?" -eq 0 ] && pass "Step 8.3 reports both staged paths of a detected rename" \
+  || fail "Step 8.3 staged paths" "expected new.md and old.md"
+
 # check runs before the commit
 CHECK_LINE=$(grep -nE 'trackers check .*--json' "$SKILL" | head -1 | cut -d: -f1)
 COMMIT_LINE=$(grep -nE 'git commit' "$SKILL" | head -1 | cut -d: -f1)
@@ -420,11 +441,11 @@ else
   [ "$EXPECTED" -gt 0 ] && [ "$(wc -l < "$NAMES")" -eq "$EXPECTED" ] && pass "names file holds every path apply reported ($EXPECTED)" || fail "names file" "expected $EXPECTED: $(cat "$NAMES")"
   export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
   git -C "$R1" add --pathspec-from-file="$NAMES" >/dev/null 2>&1 && pass "git add --pathspec-from-file" || fail "git add --pathspec-from-file" "refused"
-  git -C "$R1" diff --cached --name-only > "$STAGED"
+  (cd "$R1" && "${STAGED_COMMAND[@]}") > "$STAGED"
   cmp_out=$(LC_ALL=C sort "$NAMES" | diff - <(LC_ALL=C sort "$STAGED"))
   [ -z "$cmp_out" ] && pass "staged set equals the names file" || fail "staged set" "$cmp_out"
   git -C "$R1" commit -q -m "test: migrate demo-log" --pathspec-from-file="$NAMES" >/dev/null 2>&1 && pass "git commit --pathspec-from-file" || fail "git commit --pathspec-from-file" "refused"
-  committed=$(git -C "$R1" show --name-only --format= HEAD | LC_ALL=C sort)
+  committed=$(git -C "$R1" show --name-only --no-renames --format= HEAD | LC_ALL=C sort)
   [ "$committed" = "$(LC_ALL=C sort "$NAMES")" ] && pass "the commit holds exactly the paths apply reported" || fail "commit content" "$committed"
   rest=$(git -C "$R1" status --porcelain --untracked-files=all | grep -v '^?? \.codescout/' || true)
   [ -z "$rest" ] && pass "nothing else is dirty" || fail "dirty after commit" "$rest"
