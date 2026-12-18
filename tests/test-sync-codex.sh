@@ -21,6 +21,8 @@ trap 'rm -rf "$H"' EXIT
 
 echo '{"codex": []}' > "$H/none.json"
 echo "{\"codex\": [\"$PLUGIN\"]}" > "$H/want.json"
+# Use only the scratch profile unless a case supplies its own profile roster.
+unset CODEX_PROFILES
 run() { CODEX_HOME="$H/home" HARNESS_TARGETS="${TARGETS:-$H/none.json}" "$@"; }
 sync() { run python3 "$SYNC" "$PLUGIN" "$@"; }
 
