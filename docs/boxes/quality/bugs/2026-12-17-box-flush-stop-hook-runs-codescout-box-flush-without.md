@@ -22,7 +22,7 @@ status_since: 2026-12-18
 
 **Fix:** `codescout-companion/hooks/box-flush-stop.mjs` now sets `CODESCOUT_CALLER: 'hook'` on the child process.
 
-**Verification (2026-12-18, local checkout):** `bash codescout-companion/hooks/box-flush-stop.test.sh` runs the hook against a fake executable that records both fields. Before the fix it observed `SID:sess-a` and `CALLER:agent`; afterward it observed the same session and `CALLER:hook`. The suite finished with 39 passing checks and zero failures.
+**Verification (2026-12-18, local checkout):** `bash codescout-companion/hooks/box-flush-stop.test.sh` runs the hook against a fake executable that records both fields. Before the fix it observed `SID:sess-a` and `CALLER:agent`; afterward it observed the same session and `CALLER:hook`. The suite finished with 39 passing checks and zero failures. An end-to-end check also ran the old and new hooks against the installed Codescout binary in separate disposable Git repositories. The `call:box` row with `input_json.verb = flush` retained the same session ID in both runs. `input_json.caller` was absent before the fix and `hook` afterward.
 
 ## Fix provenance
 
