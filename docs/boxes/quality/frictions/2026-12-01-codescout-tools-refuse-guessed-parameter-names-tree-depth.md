@@ -3,8 +3,7 @@ kind: entry
 status: inbox
 title: 'codescout tools refuse guessed parameter names (tree depth, grep max_results, read_file file_path, workspace workspace): 13 of 120 Code Mode runs hit it, 10 of them Haiku'
 tags:
-- code-mode
-- tool-schema
+- system
 created: 2026-12-01
 entry_kind: friction
 friction_kind: other
