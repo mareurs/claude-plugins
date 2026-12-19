@@ -461,6 +461,26 @@ fn post_notice_outside_a_git_repo_is_refused() {
 }
 
 #[test]
+fn post_notice_from_a_removed_folder_says_that_the_folder_is_gone() {
+    let state = TempDir::new().unwrap();
+    let parent = TempDir::new().unwrap();
+    let gone = parent.path().join("gone");
+    let cwd = std::path::PathBuf::from(format!("{} (deleted)", gone.display()));
+    let err = post_notice_impl(state.path(), (".claude", 1), &cwd, args("t")).unwrap_err();
+    assert_eq!(
+        err.to_string(),
+        format!(
+            "the folder of the calling session is gone: {} was removed or replaced",
+            gone.display()
+        )
+    );
+    assert!(
+        !state.path().join("notices.db").exists(),
+        "nothing is stored"
+    );
+}
+
+#[test]
 fn post_notice_surfaces_limit_errors() {
     let state = TempDir::new().unwrap();
     let repo = git_repo();

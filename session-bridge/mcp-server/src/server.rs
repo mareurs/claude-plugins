@@ -150,7 +150,9 @@ pub fn post_notice_from(
     if args.to.is_some() && to_session.is_none() {
         return Err(BridgeError::UnresolvedTarget);
     }
-    let repo = repo_of(cwd).ok_or(BridgeError::NotInRepo)?;
+    let repo = repo_of(cwd).ok_or_else(|| {
+        BridgeError::folder_gone("calling", cwd).unwrap_or(BridgeError::NotInRepo)
+    })?;
     std::fs::create_dir_all(state)?;
     let store = Store::open(&state.join("notices.db"))?;
     let at_ms = now_ms();

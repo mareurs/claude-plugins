@@ -1,3 +1,4 @@
+use std::path::{Path, PathBuf};
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -11,7 +12,7 @@ pub enum BridgeError {
     #[error("claude binary {0:?} is not an absolute path; resolve it first (SESSION_BRIDGE_CLAUDE_BIN must be absolute)")]
     RelativeBinary(String),
     #[error("no fork was started: its tool guard {0:?} cannot run, and a fork without the guard could act; install session-bridge again and restart this session")]
-    NoForkGuard(std::path::PathBuf),
+    NoForkGuard(PathBuf),
     #[error("unreadable fork output: {0}")]
     BadForkOutput(String),
     #[error("the fork reported an error: {0}")]
@@ -41,10 +42,31 @@ pub enum BridgeError {
     Store(#[from] rusqlite::Error),
     #[error("not in a git repository")]
     NotInRepo,
+    #[error("the folder of the {whose} session is gone: {} was removed or replaced", .folder.display())]
+    FolderGone {
+        whose: &'static str,
+        folder: PathBuf,
+    },
     #[error("`to` was given but no target session was resolved; nothing was posted")]
     UnresolvedTarget,
     #[error("state directory not available: set HOME or XDG_STATE_HOME")]
     NoStateDir,
+}
+
+impl BridgeError {
+    /// `FolderGone` when `cwd` is no folder, else `None`. `cwd` is usually the link
+    /// `/proc/<pid>/cwd`: it ends in ` (deleted)` once the folder is removed, also when a new folder
+    /// takes the same path. The message names the path without that suffix.
+    pub fn folder_gone(whose: &'static str, cwd: &Path) -> Option<Self> {
+        if cwd.is_dir() {
+            return None;
+        }
+        let folder = match cwd.to_str().and_then(|p| p.strip_suffix(" (deleted)")) {
+            Some(p) => PathBuf::from(p),
+            None => cwd.to_path_buf(),
+        };
+        Some(Self::FolderGone { whose, folder })
+    }
 }
 
 pub type Result<T> = std::result::Result<T, BridgeError>;

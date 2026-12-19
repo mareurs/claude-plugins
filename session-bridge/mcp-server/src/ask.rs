@@ -553,9 +553,12 @@ pub async fn ask_with_bound(
     }
     let launch_env = crate::endpoints::target_launch_env(target).unwrap_or_default();
     configure_target_auth(&mut cmd, &target.config_dir, &launch_env)?;
-    let mut child = cmd.spawn().map_err(|e| match e.kind() {
-        std::io::ErrorKind::NotFound => BridgeError::ClaudeCliMissing,
-        _ => BridgeError::Io(e),
+    // A missing working folder fails the spawn with `NotFound` too, so it is ruled out first.
+    let mut child = cmd.spawn().map_err(|e| {
+        BridgeError::folder_gone("target", &target.launch_cwd).unwrap_or(match e.kind() {
+            std::io::ErrorKind::NotFound => BridgeError::ClaudeCliMissing,
+            _ => BridgeError::Io(e),
+        })
     })?;
     let mut stdout = child.stdout.take().expect("stdout is piped");
     let run = async {

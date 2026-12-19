@@ -652,6 +652,26 @@ async fn ask_reports_a_missing_binary() {
     assert!(matches!(err, BridgeError::ClaudeCliMissing), "{err:?}");
 }
 
+/// `spawn` answers `NotFound` for a missing working folder as it does for a missing program, and
+/// Linux ends the cwd link of a process with ` (deleted)` once its folder is removed.
+#[tokio::test]
+async fn ask_says_that_the_folder_of_the_target_is_gone_and_charges_nothing() {
+    let mut f = fx();
+    let gone = f.cwd.with_file_name("gone");
+    f.target.launch_cwd = PathBuf::from(format!("{} (deleted)", gone.display()));
+    let err = ask(&fake_bin(), &f.target, "main:1", "q", 5, &f.state)
+        .await
+        .unwrap_err();
+    assert_eq!(
+        err.to_string(),
+        format!(
+            "the folder of the target session is gone: {} was removed or replaced",
+            gone.display()
+        )
+    );
+    assert!(!f.state.join("asks.jsonl").exists(), "no cost is logged");
+}
+
 fn log_lines(f: &Fx) -> Vec<serde_json::Value> {
     std::fs::read_to_string(f.state.join("asks.jsonl"))
         .unwrap()
