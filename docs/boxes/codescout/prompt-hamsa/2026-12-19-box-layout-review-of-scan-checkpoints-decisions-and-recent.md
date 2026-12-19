@@ -36,3 +36,7 @@ status_since: 2026-12-19
 ## Closed
 
 The review reproduced the checkpoint loss and the mixed-decision omission through the installed command flow. The structural catalogue check caught a missing template, while three instruction mutations stayed green. The isolated scaffold cases passed. Paired agent behavior remains unmeasured.
+
+## Now
+
+74bbe4d5, 22b31a63 and b5fd7256 address the reproduced checkpoint and decision losses and clarify the same-day closed-entry rule. The real integration fixture passed 42 checks and verifies that the checkpoint location passes the collection checker. The scanner passed 36 checks and the layout verbs passed 83. All six applied mutations were caught on retest, including the three instruction mutations that survived the review and the three runtime contract mutations for the baseline, the surveyed boundary and the leading event ID. The source-omission mutation also reproduced a dated-path collision through the real Codescout command. Agent behavior has not been measured in a paired comparison.
