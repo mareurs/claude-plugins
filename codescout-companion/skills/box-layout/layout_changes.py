@@ -115,11 +115,13 @@ def write_checkpoint(repo, through):
             if previous and git(repo, "merge-base", through, previous).strip() == through:
                 return None
             lock_path = lock.relative_to(repo).as_posix()
-            dirty = git(repo, "status", "--porcelain", "--", LAYOUT_DIR,
-                        f":(exclude){CHECKPOINT}", f":(exclude){lock_path}")
+            dirty = git(
+                repo, "status", "--porcelain", "--untracked-files=normal", "--", LAYOUT_DIR,
+                f":(exclude){CHECKPOINT}", f":(exclude){lock_path}",
+            )
             if dirty:
                 raise ValueError(f"{LAYOUT_DIR} has uncommitted changes; finish recording before checkpointing")
-            if git(repo, "status", "--porcelain", "--", CHECKPOINT):
+            if git(repo, "status", "--porcelain", "--untracked-files=normal", "--", CHECKPOINT):
                 if path.is_file() and path.read_text(encoding="utf-8").strip() == through:
                     return CHECKPOINT
                 raise ValueError(f"{CHECKPOINT} already has local changes")

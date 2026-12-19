@@ -114,6 +114,7 @@ put "$PLAN" "new plan"; commit "file plan"
 check "interruption after an unrelated record and a plan keeps the pending change" \
   "d['mark'] == '$BASE' and [c['source'] for c in d['changes']] == ['quality/pending']"
 put docs/boxes/quality/after/readme.md "after"; commit "new collection after the survey"
+git -C "$R" config status.showUntrackedFiles no
 put docs/boxes/codescout/layout/partial.md "uncommitted proposal"
 if python3 "$X" "$R" --checkpoint "$SURVEYED" >/dev/null 2>&1; then
   fail "partial ledger write blocks checkpoint" "an uncommitted record could be lost"
@@ -153,7 +154,7 @@ check "committed checkpoint preserves changes after the survey" \
 python3 "$X" "$R" --checkpoint "$BASE" >/dev/null 2>&1 || fail "stale checkpoint" "retry should be harmless"
 check "stale checkpoint never rolls the committed mark back" \
   "d['mark'] == '$SURVEYED' and [c['source'] for c in d['changes']] == ['quality/after']"
-[ -z "$(git -C "$R" status --porcelain)" ] \
+[ -z "$(git -C "$R" status --porcelain --untracked-files=normal)" ] \
   && pass "stale checkpoint leaves no file edit" || fail "stale checkpoint" "working tree changed"
 
 # A first survey can predate creation of the layout ledger. Its explicit checkpoint wins.
