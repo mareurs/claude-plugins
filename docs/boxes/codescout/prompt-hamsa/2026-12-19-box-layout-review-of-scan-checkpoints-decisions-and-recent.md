@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: partial
 title: box-layout review of scan checkpoints, decisions and recent instruction edits
+closed: 2026-12-19
 created: 2026-12-19
 entry_kind: audit
 log:
 - '2026-12-19 open created codescout:anonymous'
+- '2026-12-19 open -> partial codescout:anonymous'
 status_since: 2026-12-19
 ---
 
@@ -30,3 +32,7 @@ status_since: 2026-12-19
 **Confidence:** High for the reproduced file and CLI behavior. Agent behavior remains unmeasured.
 
 **Evidence:** [[2026-12-19-box-layout-review-an-unrelated-deferred-row-hides-an]] and [[2026-12-19-box-layout-review-grouping-one-source-leaves-mixed-operator]].
+
+## Closed
+
+The review reproduced the checkpoint loss and the mixed-decision omission through the installed command flow. The structural catalogue check caught a missing template, while three instruction mutations stayed green. The isolated scaffold cases passed. Paired agent behavior remains unmeasured.
