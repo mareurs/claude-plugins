@@ -17,3 +17,7 @@ topics:
 **Done when:** the weak assertions are tightened, the cases run at least 3 times per arm, the scaffolds skip with a message when a source is absent, and the hamsa audit is closed with held, partial or failed.
 
 **From:** Task 7 (eval), final whole-branch review.
+
+## Now
+
+562a6bf2 handles missing sources before the three external scaffolds write to the evaluation directory. They report the required environment variable and exit 77. The preparation plan excludes both arms on a skip and preserves failures for other nonzero exits. Five focused checks passed, covering missing prerequisites, a fresh fixture with its input available, and an invalid clone source. Tightening the historical graders and collecting three runs per arm remain open, along with the original audit outcome.
