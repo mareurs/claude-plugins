@@ -129,7 +129,7 @@ fi
 check "an uncommitted checkpoint does not hide changes" \
   "d['mark'] == '$BASE' and [c['source'] for c in d['changes']] == ['quality/pending', 'quality/after']"
 TIP="$(git -C "$R" rev-parse HEAD)"
-CHECKPOINT=docs/boxes/codescout/layout/.layout-reviewed-through
+CHECKPOINT=docs/boxes/codescout/layout/files/.layout-reviewed-through
 if python3 "$X" "$R" --checkpoint "$TIP" >/dev/null 2>&1 || [ "$(cat "$R/$CHECKPOINT")" != "$SURVEYED" ]; then
   fail "a second checkpoint cannot replace a pending write" "the working checkpoint changed"
 else

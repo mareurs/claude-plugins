@@ -227,8 +227,13 @@ mapfile -t SKIPPED < <(awk '/^skipped / {print $0}' <<< "$RETRY")
 THROUGH="$(jq -er '.through' "$TMP/g-survey.json")" || exit 1
 mk worklog notes/later Later || exit 1
 python3 "$SCRIPT_DIR/layout_changes.py" "$PWD" --checkpoint "$THROUGH" || exit 1
-CHECKPOINT=docs/boxes/codescout/layout/.layout-reviewed-through
+CHECKPOINT=docs/boxes/codescout/layout/files/.layout-reviewed-through
 git add -- "$CHECKPOINT" && git commit -qm "checkpoint the survey" -- "$CHECKPOINT" || exit 1
+if COLLECTION_CHECK="$(codescout box codescout/layout check 2>&1)"; then
+  pass "G: collection validation accepts its committed checkpoint"
+else
+  fail "G: collection validation with a checkpoint" "$COLLECTION_CHECK"
+fi
 python3 "$SCRIPT_DIR/layout_changes.py" "$PWD" --json > "$TMP/g-next.json" || exit 1
 if jq -e --arg through "$THROUGH" '.mark == $through and [.changes[].source] == ["notes/later"]' "$TMP/g-next.json" >/dev/null; then
   pass "G: a committed checkpoint keeps the change that arrived during the review"

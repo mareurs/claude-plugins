@@ -466,6 +466,9 @@ def test_unplanned_event_identity_uses_all_three_fields(difference, world, monke
     code, out = run(world, monkeypatch, capsys, lines(event, dict(event, **difference)))
     assert code == 0, out
     assert len(world.creates) == 2
+    # The dated key can lose the title suffix, so the leading IDs must differ.
+    ids = {entry["title"].split()[1] for entry in world.creates}
+    assert len(ids) == 2
 
 
 def test_record_accepts_a_full_commit_at_the_start_of_a_legacy_reason(world, monkeypatch, capsys):

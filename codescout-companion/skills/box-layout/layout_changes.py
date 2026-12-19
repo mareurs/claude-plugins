@@ -26,7 +26,7 @@ from pathlib import Path
 DATE_GLOB = "[0-9]" * 4 + "-" + "[0-9]" * 2 + "-" + "[0-9]" * 2
 PLAN_PATH = f":(glob)docs/boxes/runtime/runtime/{DATE_GLOB}-box-layout-{DATE_GLOB}.md"
 LAYOUT_DIR = "docs/boxes/codescout/layout"
-CHECKPOINT = f"{LAYOUT_DIR}/.layout-reviewed-through"
+CHECKPOINT = f"{LAYOUT_DIR}/files/.layout-reviewed-through"
 COMMIT_ID = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
 READMES = ("docs/boxes/*/readme.md", "docs/boxes/*/*/readme.md")
 SKILL_COLLECTIONS = {
@@ -96,8 +96,9 @@ def committed_checkpoint(repo, head):
 
 def write_checkpoint(repo, through):
     path = repo / CHECKPOINT
-    if not path.parent.is_dir() or not path.resolve().is_relative_to(repo):
+    if not (repo / LAYOUT_DIR).is_dir() or not path.resolve().is_relative_to(repo):
         raise ValueError("the checkout must contain the codescout/layout collection")
+    path.parent.mkdir(exist_ok=True)
     lock = path.with_suffix(".lock")
     try:
         file = lock.open("x", encoding="utf-8")

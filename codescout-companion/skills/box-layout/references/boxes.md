@@ -77,4 +77,4 @@ Once every unplanned change through the surveyed snapshot has been accounted for
 python3 <skill dir>/layout_changes.py <repo> --checkpoint <through>
 ```
 
-Commit the exact checkpoint path printed by the command. Commit any pending ledger records first. An interrupted or refused recording leaves the previous checkpoint in force. A run whose only rows are unplanned changes uses the same checkpoint procedure without filing a plan.
+Commit the checkpoint path printed under `docs/boxes/codescout/layout/files/`. Commit any pending ledger records first. An interrupted or refused recording leaves the previous checkpoint in force. A run whose only rows are unplanned changes uses the same checkpoint procedure without filing a plan.
