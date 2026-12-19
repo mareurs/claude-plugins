@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: 'session-bridge: ask_session says the claude CLI is not on PATH when the folder of the target session was removed'
+closed: 2026-12-19
 created: 2026-12-19
 entry_kind: bug
 log:
 - '2026-12-19 open created codescout:261bdafd-1b36-4487-af3f-4bb115b415a2'
+- '2026-12-19 open -> fixed codescout:ce702a56-6ec4-49d4-a039-57244c16b3dc'
 severity: low
 status_since: 2026-12-19
 ---
@@ -16,8 +18,19 @@ status_since: 2026-12-19
 
 **Harm:** the reader looks for a missing program, and the session cannot be asked.
 
-**Likely the same cause, not reproduced:** `post_notice` refuses with `not in a git repository` in such a session.
+**Same cause, reproduced on 2026-12-19:** `post_notice` refused with `not in a git repository` in such a session. `repo_of` runs `git -C <cwd>` on the same link. A new folder at the same path does not help, for either tool.
 
-**Fix idea:** before the spawn, test that `launch_cwd` is a folder, and answer with an error that says the folder of the target session is gone. A fork cannot simply run elsewhere: the transcript is found by the project folder of the cwd.
+**Fix:** `BridgeError::folder_gone` (`src/error.rs`) gives `FolderGone` when the cwd is no folder. `ask_with_bound` asks it after a failed `spawn`, and `post_notice_from` (`src/server.rs`) when `repo_of` finds nothing. The messages are `the folder of the target session is gone: <path> was removed or replaced`, and the same with `calling`. No fork starts elsewhere: the transcript is found by the project folder of the cwd.
 
-**Regression test:** a target with a `launch_cwd` that does not exist gets the new error, not `ClaudeCliMissing`.
+**Regression tests:** `ask_says_that_the_folder_of_the_target_is_gone_and_charges_nothing` (`tests/ask.rs`) and `post_notice_from_a_removed_folder_says_that_the_folder_is_gone` (`tests/store.rs`). `ask_reports_a_missing_binary` still gets `ClaudeCliMissing`.
+
+**Verification (2026-12-19, local checkout):** `cargo test` gave 566 passed before and 568 after, 0 failed. The built server answered a real MCP client from a process with a removed worktree as its cwd: the old texts before the fix, the new ones after it, for both tools. Not in a release yet: the installed server still gives the old texts.
+
+## Fix provenance
+
+- **SHA:** 46ef1e234cd37de585ba1f222bb80904fc8fc7e6 (main)
+- **patch-id:** 1eb25f20641ada4bbff0418c826ac1d2ce0024e0
+
+## Closed
+
+Fixed in 46ef1e23: both tools name the missing folder; two regression tests and a run of the built server.
