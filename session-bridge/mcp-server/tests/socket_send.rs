@@ -140,6 +140,39 @@ fn an_agy_notice_to_a_claude_socket_goes_in_as_one_user_message() {
 }
 
 #[test]
+fn a_codex_notice_to_a_claude_socket_uses_the_thread_identity() {
+    let f = Fx::new();
+    let sock = f.p("t.sock");
+    let rx = listen(&sock);
+    let target = f.claude(7, Some(sock));
+    let caller = Session::Codex(session_bridge_mcp::codex::CodexEndpoint {
+        config_dir: f.p("codex-profile"),
+        pid: 9,
+        session_id: CALLER.into(),
+        transcript_path: f.p("rollout.jsonl"),
+        cwd: Some(f.p("repo")),
+        name: Some("review".into()),
+        generation: None,
+    });
+
+    let res = f.post(&caller, &target, serde_json::json!({})).unwrap();
+    assert!(res.starts_with("Sent to "), "{res}");
+    let v = wire(&rx);
+    assert_eq!(v["type"], "user");
+    let content = v["message"]["content"].as_str().unwrap();
+    assert!(
+        content.starts_with("<cross-session-message from-name=\"codex review (932ac8e9)\">"),
+        "{content}"
+    );
+    assert!(
+        content.contains(&format!("post_notice(to=\"{CALLER}\")")),
+        "{content}"
+    );
+    assert!(!content.contains("codex-profile"), "{content}");
+    assert_eq!(f.queued(), 0, "a socket delivery queues nothing");
+}
+
+#[test]
 fn a_delivery_by_socket_counts_as_a_wake_and_the_second_is_queued() {
     let f = Fx::new();
     let sock = f.p("t.sock");
