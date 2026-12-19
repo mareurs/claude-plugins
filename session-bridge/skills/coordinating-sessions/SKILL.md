@@ -80,7 +80,7 @@ Ask one specific question the peer can answer from its context. Then read the an
 
 - It is the peer's self-report, not a fact you verified.
 - `as_of` is the peer's last transcript write; the answer may be stale.
-- A fork of the peer answers (it refuses edits; it is not read-only) and the **peer's profile
+- A fork of the peer answers (it only reads) and the **peer's profile
   pays**. The daily bound per asker is 2.0 USD; the profile file `session-bridge-ask-bound-usd`
   sets another, or `off`.
 - An agy peer answers in its live turn (it may act) by a notice: no `as_of`, no bound;

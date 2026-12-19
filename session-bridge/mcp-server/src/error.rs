@@ -10,6 +10,8 @@ pub enum BridgeError {
     BudgetExceeded { spent: f64, bound: f64 },
     #[error("claude binary {0:?} is not an absolute path; resolve it first (SESSION_BRIDGE_CLAUDE_BIN must be absolute)")]
     RelativeBinary(String),
+    #[error("no fork was started: its tool guard {0:?} cannot run, and a fork without the guard could act; install session-bridge again and restart this session")]
+    NoForkGuard(std::path::PathBuf),
     #[error("unreadable fork output: {0}")]
     BadForkOutput(String),
     #[error("the fork reported an error: {0}")]
