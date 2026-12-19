@@ -1,13 +1,15 @@
 ---
 kind: entry
-status: open
+status: done
 title: 'box-layout: the mark stays null when a repository has records but no plan'
+closed: 2026-12-19
 created: 2026-12-13
 entry_kind: residual
 log:
 - '2026-12-13 open created codescout:581c036b-ff07-4884-b1bc-581260ce2bc0'
+- '2026-12-19 open -> done codescout:anonymous'
 source: docs/superpowers/plans/2026-12-13-box-layout-current-box-model.md
-status_since: 2026-12-13
+status_since: 2026-12-19
 topics:
 - box-layout
 ---
@@ -17,3 +19,7 @@ topics:
 **Done when:** the operator rules (keep the spec, or add the fallback), and the ruling is in the spec, `layout_changes.py`, boxes.md § Unplanned changes and a test.
 
 **From:** final whole-branch review of the box-layout plan (minor 5).
+
+## Closed
+
+2cdd7061 establishes the scan mark from the committed layout ledger when no plan is present. The regression fixture first returned a null mark and then passed, reporting only the collection added after the record commit.
