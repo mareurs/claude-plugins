@@ -167,6 +167,16 @@ if [ "${#UNMATCHED[@]}" -ne 0 ]; then
   exit 1
 fi
 
+# Fixture commits must work in environments without the workstation's signing agent.
+# Append to the Git config inherited by these test processes.
+fixture_git_config_count=${GIT_CONFIG_COUNT:-0}
+if [[ "$fixture_git_config_count" =~ ^[0-9]+$ ]]; then
+  fixture_git_config_index=$((10#$fixture_git_config_count))
+  export "GIT_CONFIG_KEY_${fixture_git_config_index}=commit.gpgSign"
+  export "GIT_CONFIG_VALUE_${fixture_git_config_index}=false"
+  export GIT_CONFIG_COUNT=$((fixture_git_config_index + 1))
+fi
+
 for f in "${SUITES[@]}"; do
   base="$(basename "$f")"
   if [[ " ${CS_TEST_SKIP:-} " == *" $base "* ]]; then

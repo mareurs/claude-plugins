@@ -90,5 +90,31 @@ OUT6="$(bash "$T6/tests/run-all.sh" 2>&1)"; RC6=$?
 [[ "$OUT6" != *"All of them: CS_TEST_ALL=1"* ]] \
   && ok "no tier suite present: no 'All of them' hint" || fail "the 'All of them' hint appears with no tier suite skipped"
 
+# 7. Fixture commits should work without the workstation's signing agent.
+T7="$TMP/git-config"; make_tree "$T7"
+cat > "$T7/gitconfig" <<'EOF'
+[commit]
+    gpgSign = true
+[gpg]
+    program = /bin/false
+EOF
+cat > "$T7/tests/test-default.sh" <<'EOF'
+#!/bin/bash
+set -euo pipefail
+repo="${BASH_SOURCE[0]%/*}/fixture"
+git init -q "$repo"
+git -C "$repo" -c user.name=Fixture -c user.email=fixture@example.invalid commit -q --allow-empty -m fixture
+test "$(git -C "$repo" config --get fixture.marker)" = preserved
+EOF
+OUT7="$(GIT_CONFIG_GLOBAL="$T7/gitconfig" GIT_CONFIG_NOSYSTEM=1 \
+  GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=fixture.marker GIT_CONFIG_VALUE_0=preserved \
+  bash "$T7/tests/run-all.sh" 2>&1)"; RC7=$?
+[ "$RC7" -eq 0 ] \
+  && ok "fixture commits avoid host signing and preserve inherited Git config pairs" \
+  || fail "fixture commit or inherited Git config failed (rc=$RC7): $OUT7"
+[ "$(git config --file "$T7/gitconfig" --bool commit.gpgSign)" = true ] \
+  && ok "the runner leaves the host Git config file untouched" \
+  || fail "the runner changed the host Git config file"
+
 echo "  ── run-all tier: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
