@@ -19,3 +19,7 @@ status_since: 2026-12-11
 **Fix, in the codescout repo:** let `doc create` of a dated collection add a numeric suffix to the key when the path is taken (as the scratch verbs do), or accept a `key`. Then `record.py` can skip only non-terminal entries, and the limit goes.
 
 **Not filed in the codescout repo:** this entry lives in the plugin repo; the operator decides when to carry it over.
+
+## Now
+
+Reproduced on 2026-12-19 with Codescout 0.15.0 and an isolated Git repository using the shipped layout-box template. Two identical doc create calls were made against codescout/layout. The first wrote the dated key, and the second exited 1 with path exists for that same file. The upstream merge 89121f28c carried the handle hint only. The companion same-day deduplication remains necessary with this binary.
