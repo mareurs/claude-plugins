@@ -101,12 +101,70 @@ check "deleted readme is archive" "any(c['target'] == 'archive' and c['source'] 
 check "skill collection and edits make no change, order oldest first" \
   "[c['source'] for c in d['changes']] == ['quality/probes', 'quality/plain', 'old/gone']"
 
-# 6. a later commit under the layout collection moves the mark
-put docs/boxes/codescout/layout/2026-12-14-record.md "record"; commit "layout record"
-MARK2="$(git -C "$R" rev-parse HEAD)"
-check "later layout record moves the mark" "d['mark'] == '$MARK2' and d['changes'] == []"
-put docs/boxes/quality/after/readme.md "after"; commit "after the record"
-check "only changes after the new mark" "[c['source'] for c in d['changes']] == ['quality/after']"
+# 6. Ordinary record and plan commits do not attest that the scan finished.
+new_repo interrupted; put README.md; commit init
+put docs/boxes/codescout/layout/readme.md "layout ledger"; commit "layout starts"
+BASE="$(git -C "$R" rev-parse HEAD)"
+put docs/boxes/quality/pending/readme.md "pending"; commit "pending review"
+SURVEYED="$(git -C "$R" rev-parse HEAD)"
+check "survey pins the commit it covered" \
+  "d['mark'] == '$BASE' and d['through'] == '$SURVEYED' and [c['source'] for c in d['changes']] == ['quality/pending']"
+put docs/boxes/codescout/layout/2026-12-14-record.md "deferred"; commit "unrelated deferred proposal"
+put "$PLAN" "new plan"; commit "file plan"
+check "interruption after an unrelated record and a plan keeps the pending change" \
+  "d['mark'] == '$BASE' and [c['source'] for c in d['changes']] == ['quality/pending']"
+put docs/boxes/quality/after/readme.md "after"; commit "new collection after the survey"
+put docs/boxes/codescout/layout/partial.md "uncommitted proposal"
+if python3 "$X" "$R" --checkpoint "$SURVEYED" >/dev/null 2>&1; then
+  fail "partial ledger write blocks checkpoint" "an uncommitted record could be lost"
+else
+  pass "partial ledger write blocks checkpoint"
+fi
+rm "$R/docs/boxes/codescout/layout/partial.md"
+if python3 "$X" "$R" --checkpoint "$SURVEYED"; then
+  pass "checkpoint accepts the surveyed ancestor"
+else
+  fail "checkpoint accepts the surveyed ancestor" "the write was refused"
+fi
+check "an uncommitted checkpoint does not hide changes" \
+  "d['mark'] == '$BASE' and [c['source'] for c in d['changes']] == ['quality/pending', 'quality/after']"
+TIP="$(git -C "$R" rev-parse HEAD)"
+CHECKPOINT=docs/boxes/codescout/layout/.layout-reviewed-through
+if python3 "$X" "$R" --checkpoint "$TIP" >/dev/null 2>&1 || [ "$(cat "$R/$CHECKPOINT")" != "$SURVEYED" ]; then
+  fail "a second checkpoint cannot replace a pending write" "the working checkpoint changed"
+else
+  pass "a second checkpoint cannot replace a pending write"
+fi
+commit "commit the review checkpoint"
+put "$CHECKPOINT.lock" "owned by another writer"
+if python3 "$X" "$R" --checkpoint "$TIP" >/dev/null 2>&1 || [ "$(cat "$R/$CHECKPOINT.lock")" != "owned by another writer" ]; then
+  fail "a concurrent writer keeps its checkpoint lock" "the lock was ignored or changed"
+else
+  pass "a concurrent writer keeps its checkpoint lock"
+fi
+rm "$R/$CHECKPOINT.lock"
+if python3 "$X" "$R" --checkpoint "$(printf '%040d' 0)" >/dev/null 2>&1; then
+  fail "unknown commit is refused" "the checkpoint accepted a commit outside history"
+else
+  pass "unknown commit is refused"
+fi
+check "committed checkpoint preserves changes after the survey" \
+  "d['mark'] == '$SURVEYED' and [c['source'] for c in d['changes']] == ['quality/after']"
+python3 "$X" "$R" --checkpoint "$BASE" >/dev/null 2>&1 || fail "stale checkpoint" "retry should be harmless"
+check "stale checkpoint never rolls the committed mark back" \
+  "d['mark'] == '$SURVEYED' and [c['source'] for c in d['changes']] == ['quality/after']"
+[ -z "$(git -C "$R" status --porcelain)" ] \
+  && pass "stale checkpoint leaves no file edit" || fail "stale checkpoint" "working tree changed"
+
+# A first survey can predate creation of the layout ledger. Its explicit checkpoint wins.
+new_repo early_survey; put README.md; commit init
+SURVEYED="$(git -C "$R" rev-parse HEAD)"
+put docs/boxes/quality/after/readme.md "after"; commit "after first survey"
+put docs/boxes/codescout/layout/readme.md "layout ledger"; commit "first ledger"
+python3 "$X" "$R" --checkpoint "$SURVEYED" >/dev/null || fail "first checkpoint" "the write was refused"
+commit "commit first checkpoint"
+check "first checkpoint may predate the ledger and preserves intervening changes" \
+  "d['mark'] == '$SURVEYED' and [c['source'] for c in d['changes']] == ['quality/after']"
 
 # 8. fix round 1
 # 8a. move plus a readme edit in one commit (git reports D + A) is one mv

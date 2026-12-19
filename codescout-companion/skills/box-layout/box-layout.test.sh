@@ -443,7 +443,7 @@ hasref 'A row closed `mined` still makes its note known.' "execute: a mined row 
 hasrefline "execute: on reopen the rejected row is closed dropped with the reason reopened <date>" 'reopen' 'codescout box codescout/layout close <entry> dropped --text reason -' 'reopened <date>'
 hasrefline "execute: the call prints each row's status" 'prints each row' 'status'
 hasref 'A run that stops at a refusal still makes the call after Execute; a row not run gets `none`.' "execute: a run that stops at a refusal still records"
-hasref 'so a reopen on the day of the rejection files no new row' "execute: a same-day reopen files no new row"
+hasrefline "execute: a same-day reopen files no new row even after closure" 'still block a new record after closure' 'cannot file a second row'
 hasrefline "Gate: on reopen the rejected row is closed dropped" 'reopen' 'dropped'
 hasline "findings: a same-summary note makes one row per collection" 'Each finding becomes at most one plan row' 'same-summary note'
 hasrefline "execute: mv: commits the by-hand files with the printed paths" '`mv:<box>/<collection>`' 'Commit the files you fixed, by exact name' 'printed commit line' "trailer"
@@ -470,8 +470,32 @@ head -1 "$BREF" 2>/dev/null | grep -q '^# ' && pass "references/boxes.md starts 
 for h in '## The rule of a box' '## A row to a new box' '## Typed collections' '## Templates' '## Scripts index' '## Unplanned changes'; do
   grep -qxF -- "$h" "$BREF" 2>/dev/null && pass "boxes.md heading: $h" || fail "boxes.md heading: $h" "absent"
 done
-inorder "$SKILL" "Findings: the rule order is summary, readme body, the table" '`boxes[].summary`' 'the first sentence of the body of `docs/boxes/<box>/readme.md`' '(references/execute.md#the-five-box-rules)'
+inorder "$SKILL" "Findings: the first available rule wins in summary, body, default order" 'take the first available value' '`boxes[].summary`' 'the first sentence of the body of `docs/boxes/<box>/readme.md`' '(references/execute.md#the-five-box-rules)'
 hasbref '[The rule of a box](../SKILL.md#the-rule-of-a-box)' "boxes.md points to the rule lookup in SKILL.md"
+if anchor_errors="$(python3 - "$SKILL" "$BREF" "$FREF" "$REF" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+broken = []
+for document in map(Path, sys.argv[1:]):
+    for relative, fragment in re.findall(r"\]\(([^)#]*?)#([a-z0-9-]+)\)", document.read_text()):
+        if "://" in relative:
+            continue
+        target = document.parent / relative if relative else document
+        headings = re.findall(r"^#{1,6}\s+(.+)$", target.read_text(), re.M) if target.is_file() else []
+        anchors = {re.sub(r"[^a-z0-9 -]", "", heading.lower()).replace(" ", "-") for heading in headings}
+        if fragment not in anchors:
+            broken.append(f"{document.name}: {relative}#{fragment}")
+if broken:
+    print("\n".join(broken))
+    raise SystemExit(1)
+PY
+)"; then
+  pass "box-layout Markdown links point to existing headings"
+else
+  fail "box-layout Markdown headings" "$anchor_errors"
+fi
 if grep -qF 'the first sentence of the body of `docs/boxes/<box>/readme.md`' "$BREF" "$FREF"; then
   fail "the references leave the box rule lookup in SKILL.md" "found a second lookup"
 else
@@ -502,16 +526,16 @@ hasbrefline "boxes.md: the skill collections are left out" '`codescout/recon`, `
 hasbrefline "boxes.md: drop only a change a row of the newest plan made, matched on its target address" 'Before the gate, drop a change that a row of the newest plan entry made' 'its target address' 'is the target address of a row'
 hasbrefline "boxes.md: an archive change is dropped only for a row of that source with target archive" 'an `archive` of the `source` of a row whose target is `archive`'
 if grep -qF 'a row of the newest plan entry names' "$BREF" "$FREF" 2>/dev/null; then fail "no drop by a mentioned address" "boxes.md or findings.md drops a change for any address the plan names"; else pass "no drop by a mentioned address"; fi
-hasbrefline "boxes.md: a merged record retains the target and SHA of each change" 'Multiple changes with the same `source` make one `record` row' 'the newest change' 'every change’s SHA and full target in chronological order'
+hasbrefline "boxes.md: each change receives its own record and verdict" 'one `record` row per change' 'Separate changes keep separate entries'
 inorder "$BREF" "boxes.md: a typed target takes --kind, else the type's kind" 'passes `--kind` (a kind the target lists)' 'each field the type requires' 'without `--kind` the entry takes the type' 
 if grep -qF 'and the entry takes the type' "$BREF" 2>/dev/null; then fail "one --kind rule" "boxes.md still says the entry always takes the type's kind"; else pass "one --kind rule"; fi
 hasrefline "execute: --kind when the target lists several kinds, typed fields in boxes.md" '`--kind <kind>` when the target lists several kinds' '`references/boxes.md`'
 if grep -qF 'in the order they come' "$BREF" 2>/dev/null; then fail "templates: no order claim" "boxes.md claims an order of the refusals"; else pass "templates: no order claim"; fi
 hasbrefline "templates: write the whole contract at once" 'Write the whole contract' 'at once'
 hasbref 'made without a plan: <sha> <date> <source> -> <target>' "boxes.md: the gate line of an unplanned change"
-hasbrefline "boxes.md: an unplanned change is recorded with finding unplanned and the SHA" 'finding `unplanned`' '`reason` naming the SHA'
-hasbrefline "boxes.md: keep is approved done, a mistake rejected none" 'decision `approved`, outcome `done`' 'decision `rejected`, outcome `none`'
-hasbrefline "boxes.md: a run of unplanned changes only files no plan" 'only rows are unplanned changes files no plan entry'
+hasbrefline "boxes.md: an unplanned record carries the exact commit" 'finding `unplanned`' 'full `sha` in `change_sha`'
+hasbrefline "boxes.md: keep is approved done, a mistake rejected none" 'decision `approved` and outcome `done`' 'decision `rejected` and outcome `none`'
+hasbrefline "boxes.md: an unplanned-only run checkpoints without filing a plan" 'only rows are unplanned changes' 'without filing a plan'
 hasfref '[Findings](../SKILL.md#2-findings)' "findings.md points to the detection and proposal table"
 for finding in 'box without a rule' 'empty box' 'unplanned change'; do
   if grep -qE "^\\| $finding \\|[^|]+\\|[^|]+\\|$" "$FREF"; then
@@ -550,7 +574,7 @@ for finding in 'box without a rule' 'empty box' 'unplanned change'; do
   grep -qE "^\| $finding \|[^|]+\|[^|]+\|$" "$SKILL" && pass "finding row in SKILL.md: $finding" || fail "finding row in SKILL.md: $finding" "no 3-cell table row"
 done
 hasline "finding row: box without a rule uses the rule lookup" '| box without a rule |' '(#the-rule-of-a-box)'
-hasline "finding row: an empty box only gets an archive proposal" '| empty box |' 'gets no `box without a rule` row' '`archive` of the box key'
+hasline "finding row: an empty box only gets an archive proposal" '| empty box |' 'whose `collections` is empty;' 'gets no `box without a rule` row' '`archive` of the box key'
 hasline "finding row routes unplanned changes to the filter and gate" '| unplanned change |' '(references/boxes.md#unplanned-changes)' 'one gate line'
 hasline "findings: the pointer names the unused box trigger" '`references/findings.md`' 'an `unused box` row'
 if grep -qF 'holds the detail of four findings' "$SKILL"; then fail "findings: no stale count of findings" "SKILL.md still says 'holds the detail of four findings'"; else pass "findings: no stale count of findings"; fi

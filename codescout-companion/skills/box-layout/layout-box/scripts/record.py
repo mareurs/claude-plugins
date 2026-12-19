@@ -19,12 +19,12 @@ hyphens, one slash) or start with `mv:<box>/<collection>`, `new:<template> <box>
 a `source` that starts with `<CODESCOUT_PROJECT>/` is filed without that prefix, and any other
 `source` that starts with `/` is refused.
 
-The entry title is `<project>: <finding> <source>`. A live entry of the collection with the same
-title (case and spacing aside) is not filed again when that live entry was filed today
-(its key starts with today's UTC date) or has no readable date: the verb prints
-`skipped <title>: a live entry has this title`. A live entry of an earlier day does not block a row:
-a row decided again later is filed again. The same title twice in one input is filed once.
-A JSON `null` in `reason` or `proposed_target` counts as absent.
+Ordinary titles are `<project>: <finding> <source>`. A matching title blocks a repeat when its
+entry was filed today (UTC) or its date is unreadable, including entries since closed.
+An unplanned row takes `change_sha`, a full Git commit ID. Its title identifies the event by
+commit, source and target, and a retry skips the existing event regardless of filing date.
+The previous row format is accepted when `reason` starts with the full commit ID.
+A JSON null in an optional field counts as absent.
 
 Output, one line per row: `filed <key>` or the `skipped` line.
 
@@ -33,6 +33,7 @@ bad row, an input with no row or a line that is not a JSON object files nothing.
 only through `codescout.doc.create`, the one write door.
 """
 import datetime
+import hashlib
 import json
 import os
 import re
@@ -51,7 +52,8 @@ TARGET_PREFIXES = ["mv:", "new:", "summary:", "archive", "no-box"]
 COLLECTION_ADDRESS = re.compile(r"[a-z0-9][a-z0-9-]*/[a-z0-9][a-z0-9-]*")
 TARGET_FORMS = ["<box>/<collection>"] + TARGET_PREFIXES
 REQUIRED = ["finding", "source", "target", "decision", "outcome"]
-OPTIONAL = ["reason", "proposed_target"]
+OPTIONAL = ["reason", "proposed_target", "change_sha"]
+COMMIT_ID = r"[0-9a-f]{40}(?:[0-9a-f]{24})?"
 NO_REASON = "No reason given."
 NOT_ENTRIES = {"readme.md"}
 REFUSAL = "NOT DONE — "
@@ -67,7 +69,11 @@ def normalise(title):
 
 
 def title_of(project, row):
-    """The entry title: `<project>: <finding> <source>`."""
+    """Lead unplanned titles with the event ID so a shortened dated key stays unique."""
+    if sha := row.get("change_sha"):
+        event = json.dumps([sha, row["source"], row["target"]], ensure_ascii=False)
+        event_id = hashlib.sha256(event.encode("utf-8")).hexdigest()[:24]
+        return f"unplanned {event_id} {project}: {row['source']}"
     return f"{project}: {row['finding']} {row['source']}"
 
 
@@ -156,6 +162,16 @@ def check_row(n, raw, root):
         raise Refusal(f"row {n}: source `{source}` is an absolute path; give it relative to the checkout")
     row["source"] = source
     row["reason"] = (raw.get("reason") or "").strip() or NO_REASON
+    sha = raw.get("change_sha")
+    if sha is not None:
+        if row["finding"] != "unplanned" or not re.fullmatch(COMMIT_ID, sha):
+            raise Refusal(f"row {n}: `change_sha` needs a full Git commit ID on an unplanned row")
+        row["change_sha"] = sha
+    elif row["finding"] == "unplanned":
+        # The previous format started the reason with the commit ID.
+        match = re.match(rf"({COMMIT_ID})(?=\s|$)", row["reason"])
+        if match:
+            row["change_sha"] = match[1]
     return row
 
 
@@ -211,18 +227,21 @@ def file_rows(argv):
     root = os.environ.get("CODESCOUT_PROJECT", "").rstrip("/")
     rows = read_rows(sys.stdin.read(), root)
 
-    # Only an entry filed today blocks a row: an older live entry (still `open`) does not, so a row
-    # decided again on a later day is a new signal. A live entry with no readable date also blocks.
     day = today()
-    seen = {
-        normalise(str(r.get("title", "")))
-        for r in live_entries()
-        if filed_on(r) in (day, None)
+    entries = live_entries()
+    recorded = {normalise(str(entry.get("title", ""))) for entry in entries}
+    same_day = {
+        normalise(str(entry.get("title", "")))
+        for entry in entries
+        if filed_on(entry) in (day, None)
     }
     for row in rows:
         title = title_of(project, row)
+        sha = row.get("change_sha")
+        seen = recorded if sha else same_day
         if normalise(title) in seen:
-            print(f"skipped {title}: a live entry has this title")
+            reason = "this layout change is already recorded" if sha else "a matching title already exists"
+            print(f"skipped {title}: {reason}")
             continue
         extra = {
             "project": project,
@@ -234,8 +253,9 @@ def file_rows(argv):
         }
         if "proposed_target" in row:
             extra["proposed_target"] = row["proposed_target"]
+        body = f"Layout commit: {sha}\n\n{row['reason']}" if sha else row["reason"]
         result = codescout.doc.create(
-            collection=codescout.box.key(), kind=ENTRY_KIND, title=title, extra=extra, body=row["reason"]
+            collection=codescout.box.key(), kind=ENTRY_KIND, title=title, extra=extra, body=body
         )
         key = result.get("key") if isinstance(result, dict) else None
         if not key:

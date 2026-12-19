@@ -58,12 +58,12 @@ A note is known when every collection address it names has a `layout-note` row w
 
 The call of section 1 reads the rejected rows and prints each row's status. `--all` is required: it includes a row closed as `mined`, which `list` without it hides, so the note would return. A row closed `mined` still makes its note known. A row with status `dropped` is not a rejection that stands: skip it. The title of a rejected row ends with its `source`; its key starts with the date of the rejection. Section 4 shows a known note as one line, `known: <note> rejected <date> [[key]]`; on `reopen` it is a normal row.
 
-When the operator says `reopen`, close the rejected row `dropped` and run the git line it prints: `codescout box codescout/layout close <entry> dropped --text reason - <<< "reopened <date>"`. The note is then a normal row of that run, and `record` files that row like any other. A row whose title was filed today is skipped (section 7), so a reopen on the day of the rejection files no new row.
+When the operator says `reopen`, close the rejected row `dropped` and run the git line it prints: `codescout box codescout/layout close <entry> dropped --text reason - <<< "reopened <date>"`. The note is then a normal row of that run, and `record` files that row like any other. Titles filed today still block a new record after closure (section 7), so a reopen on the UTC day of the rejection cannot file a second row.
 
 ## Fields of a `record` row
 
 JSON lines on stdin, one object per row: `finding` (`layout-note`, `homeless`, `unused`, `misused`, `redundant`, `candidate`, `no-box`, `unplanned`, `empty-box`, `no-rule`, `other`), `source`, `target` (`<box>/<collection>`, `mv:…`, `new:…`, `summary:…`, `archive` or `no-box`), `decision` (`approved`, `changed`, `rejected`, `deferred`; `changed` needs `proposed_target`, the skill's own target), `outcome` (`done`, `refused` when a command refused, `none` for a row not executed: rejected, deferred, cut off, or an approved flat-file `archive`), optional `reason` (`null` means absent).
 
-Use `other` for a layout issue outside the named finding categories and describe it in `reason`.
+An unplanned row takes `change_sha` from the survey. Record each change separately with its own verdict. Use `other` for a layout issue outside the named finding categories and describe it in `reason`.
 
 A run that stops at a refusal still makes the call after Execute; a row not run gets `none`.

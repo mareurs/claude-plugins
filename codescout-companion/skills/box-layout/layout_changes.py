@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
-"""List the layout changes made since the last layout plan or record (source 3).
+"""Survey collection changes or save the reviewed Git boundary (source 3).
 
-usage: layout_changes.py REPO --json
+usage: layout_changes.py REPO --json | --checkpoint COMMIT
 
-Prints {"mark": "<sha>" | null, "changes": [...]} and exits 0 (2 on a usage error).
-The mark is the last commit that touched the newest layout plan file
-(docs/boxes/runtime/runtime/YYYY-MM-DD-box-layout-YYYY-MM-DD.md) or docs/boxes/codescout/layout.
-The layout ledger also supplies the mark when no plan exists. With neither path committed,
-the mark is null and nothing is listed.
+A survey prints {"mark": "<sha>" | null, "through": "<sha>" | null, "changes": [...]}.
+The mark comes from the committed checkpoint or the first committed plan or ledger activity.
+`through` is the snapshot used by this survey. After all of its changes are accounted for,
+pass that commit to --checkpoint and commit the exact path printed by the tool.
 Each change, oldest first, has the keys:
   sha, date (YYYY-MM-DD), subject
   source   the collection that went away or came to be, as <box>/<collection>
@@ -24,9 +23,11 @@ import subprocess
 import sys
 from pathlib import Path
 
-PLAN_GLOB = "docs/boxes/runtime/runtime/*-box-layout-*.md"
-PLAN_NAME = re.compile(r"\d{4}-\d{2}-\d{2}-box-layout-\d{4}-\d{2}-\d{2}\.md")
+DATE_GLOB = "[0-9]" * 4 + "-" + "[0-9]" * 2 + "-" + "[0-9]" * 2
+PLAN_PATH = f":(glob)docs/boxes/runtime/runtime/{DATE_GLOB}-box-layout-{DATE_GLOB}.md"
 LAYOUT_DIR = "docs/boxes/codescout/layout"
+CHECKPOINT = f"{LAYOUT_DIR}/.layout-reviewed-through"
+COMMIT_ID = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
 READMES = ("docs/boxes/*/readme.md", "docs/boxes/*/*/readme.md")
 SKILL_COLLECTIONS = {
     "codescout/recon",
@@ -78,18 +79,62 @@ def template_of(repo, sha, path):
     return "unknown"
 
 
-def find_mark(repo):
-    plans = sorted(p for p in Path(repo).glob(PLAN_GLOB) if PLAN_NAME.fullmatch(p.name))
-    mark_paths = [LAYOUT_DIR]
-    if plans:
-        mark_paths.append(plans[-1].relative_to(repo).as_posix())
-    sha = git(repo, "log", "-1", "--format=%H", "--", *mark_paths).strip()
-    return sha or None
+def find_mark(repo, head):
+    """Use the first committed plan or ledger activity to bootstrap older checkouts."""
+    commits = git(repo, "log", "--reverse", "--format=%H", head, "--", PLAN_PATH, LAYOUT_DIR)
+    return next(iter(commits.splitlines()), None)
+
+def committed_checkpoint(repo, head):
+    through = git(repo, "show", f"{head}:{CHECKPOINT}").strip()
+    if through and (
+        not COMMIT_ID.fullmatch(through)
+        or git(repo, "merge-base", through, head).strip() != through
+    ):
+        raise ValueError(f"{CHECKPOINT} does not name a commit in the current history")
+    return through or None
 
 
-def changes_since(repo, mark):
+def write_checkpoint(repo, through):
+    path = repo / CHECKPOINT
+    if not path.parent.is_dir() or not path.resolve().is_relative_to(repo):
+        raise ValueError("the checkout must contain the codescout/layout collection")
+    lock = path.with_suffix(".lock")
+    try:
+        file = lock.open("x", encoding="utf-8")
+    except FileExistsError as error:
+        raise ValueError(f"{lock.relative_to(repo)} exists; check for an active checkpoint write") from error
+
+    replaced = False
+    try:
+        with file:
+            head = git(repo, "rev-parse", "--verify", "HEAD").strip()
+            if not COMMIT_ID.fullmatch(through) or git(repo, "merge-base", through, head).strip() != through:
+                raise ValueError("--checkpoint must name the full surveyed commit in the current history")
+            previous = committed_checkpoint(repo, head)
+            if previous and git(repo, "merge-base", through, previous).strip() == through:
+                return None
+            lock_path = lock.relative_to(repo).as_posix()
+            dirty = git(repo, "status", "--porcelain", "--", LAYOUT_DIR,
+                        f":(exclude){CHECKPOINT}", f":(exclude){lock_path}")
+            if dirty:
+                raise ValueError(f"{LAYOUT_DIR} has uncommitted changes; finish recording before checkpointing")
+            if git(repo, "status", "--porcelain", "--", CHECKPOINT):
+                if path.is_file() and path.read_text(encoding="utf-8").strip() == through:
+                    return CHECKPOINT
+                raise ValueError(f"{CHECKPOINT} already has local changes")
+            file.write(through + "\n")
+
+        lock.replace(path)
+        replaced = True
+        return CHECKPOINT
+    finally:
+        if not replaced:
+            lock.unlink(missing_ok=True)
+
+
+def changes_since(repo, mark, head):
     out = git(
-        repo, "log", f"{mark}..HEAD", "--reverse", "--name-status", "-M", "--date=short",
+        repo, "log", f"{mark}..{head}", "--reverse", "--name-status", "-M", "--date=short",
         f"--format={SEP}%H{SEP}%ad{SEP}%s", "--", *READMES,
     )
     changes = []  # (head, status, source address, target)
@@ -141,20 +186,39 @@ def changes_since(repo, mark):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="List layout changes since the last plan or record.")
+    ap = argparse.ArgumentParser(description="Survey collection changes and save a reviewed checkpoint.")
     ap.add_argument("repo")
-    ap.add_argument("--json", action="store_true", required=True)
+    mode = ap.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--json", action="store_true")
+    mode.add_argument("--checkpoint", metavar="COMMIT")
     try:
         args = ap.parse_args(argv)
-    except SystemExit as e:
-        return 2 if e.code else 0
-    top = subprocess.run(["git", "-C", args.repo, "rev-parse", "--show-toplevel"], capture_output=True, text=True)
-    if top.returncode != 0 or Path(top.stdout.strip()).resolve() != Path(args.repo).resolve():
+    except SystemExit as error:
+        return 2 if error.code else 0
+
+    repo = Path(args.repo).resolve()
+    top = git(repo, "rev-parse", "--show-toplevel").strip()
+    if not top or Path(top).resolve() != repo:
         print(f"layout_changes.py: {args.repo} is not the top of a git repository", file=sys.stderr)
         return 2
-    mark = find_mark(args.repo)
-    changes = changes_since(args.repo, mark) if mark else []
-    json.dump({"mark": mark, "changes": changes}, sys.stdout, indent=2)
+
+    head = git(repo, "rev-parse", "--verify", "HEAD").strip()
+    try:
+        if args.checkpoint is not None:
+            path = write_checkpoint(repo, args.checkpoint)
+            if path:
+                print(f"Commit {path} by exact path.")
+            else:
+                print("The committed checkpoint already covers the survey.")
+            return 0
+        previous = committed_checkpoint(repo, head) if head else None
+    except (OSError, ValueError) as error:
+        print(f"layout_changes.py: {error}", file=sys.stderr)
+        return 2
+
+    mark = (previous or find_mark(repo, head)) if head else None
+    changes = changes_since(repo, mark, head) if mark else []
+    json.dump({"mark": mark, "through": head or None, "changes": changes}, sys.stdout, indent=2)
     sys.stdout.write("\n")
     return 0
 

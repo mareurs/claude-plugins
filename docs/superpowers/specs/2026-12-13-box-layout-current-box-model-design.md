@@ -89,19 +89,19 @@ The layout is what `codescout box --json` lists. The skill reconciles three sour
 
 Detection reads the diff, not the commit subject. The binary commits nothing; it prints a git line, and agents edit the subject before they run it. In codescout on 2026-12-13, only one of five layout changes kept the printed form: `4bcdbc63f` ("a system box; move …"), `751805b5c` and `25aeececb` (a `; …` tail), `ece10d4d6` (a hand-written rename) and `7a91c2914` (a box built with no `box new`) did not.
 
-- **The mark** is the newest commit that touched either the newest `Box layout` entry of `runtime/runtime` or `docs/boxes/codescout/layout/` (`git log -1 --format=%H -- <those paths>`). A `record` call commits its entries, so every recorded run moves the mark, and a commit is never listed twice. Without a `Box layout` entry, commits under `docs/boxes/codescout/layout/` still establish the mark. When neither path has a commit, source 3 reads no history.
-- **The read:** `git log <mark>..HEAD --name-status -M --format='%h %cs %s' -- 'docs/boxes/*/readme.md' 'docs/boxes/*/*/readme.md'`. A renamed collection readme is a move (`mv:<to>`), an added one a new collection (`new:<template> <address>`, the template from the readme's `template:` key, else `unknown`), a deleted one a removal (`archive`). A box readme added alone makes no row: the collections moved or made into it carry the box, and a box that holds none is the `empty box` finding.
+- **The mark** is the last committed review checkpoint. Before a checkpoint exists, the first layout plan or ledger commit establishes the baseline. The scanner returns the surveyed commit as `through`. Finish recording all unplanned decisions before saving and committing that exact boundary. Other plan and ledger writes do not advance it.
+- **The read:** `git log <mark>..<through> --name-status -M --format='%h %cs %s' -- 'docs/boxes/*/readme.md' 'docs/boxes/*/*/readme.md'`. A renamed collection readme is a move (`mv:<to>`), an added one a new collection (`new:<template> <address>`, the template from the readme's `template:` key, else `unknown`), a deleted one a removal (`archive`). A box readme added alone makes no row: the collections moved or made into it carry the box, and a box that holds none is the `empty box` finding.
 - **Not counted:** a collection that a skill of this repository makes in its normal flow (the addresses of `recon-box`, `hygiene-box`, `pika-box`, the prompt-hamsa box and `layout-box`, listed in the reference), and a change that a row of the newest plan made (its target address is the target address of a row, or it is an `archive` of the source of a row whose target is `archive`; `references/boxes.md` § Unplanned changes owns the rule).
 - The gate lists them as one block: "made without a plan: <sha> <date> <change>". The operator answers per line: keep (recorded `approved`, `done`) or mark as a mistake (recorded `rejected`, `none`, with a reason; the operator decides by hand whether to undo it).
-- They are recorded by the same `record` call as the other rows, with the new finding value `unplanned`, `source` the old address (the address itself for a new collection; its template is in `target`), `target` as above, and `reason` naming the SHA.
-- A run whose only rows are unplanned changes files no plan: `record` moves the mark.
+- File each event separately with finding `unplanned`, its full commit ID as `change_sha`, and the scanner's `source` and `target`. This preserves independent decisions for changes at the same address.
+- An unplanned-only run records every decision and saves the same checkpoint without filing a plan.
 
 ### `codescout/layout` and `record`
 
 - `record.py` finds the main checkout without `subprocess`: it reads `<root>/.git`; a file `gitdir: <path>` points into `<main>/.git/worktrees/<name>`, whose `commondir` file names the common git directory; a directory `.git` is the main checkout itself. Only read-only `open` calls, which the guard passes.
 - The template's `finding` enum gains `unplanned`. Its `version` stays 1: no repository holds the collection.
 - The skill's suite runs codescout's scanner (`scan(root)` of `codescout:tests/test_box_verbs_write_only_through_the_door.py`) over the `scripts/` folders of every box template this repository ships (`layout-box`, `hygiene-box`, `recon-box`, `pika-box`). It skips, never fails, when the codescout checkout is not found, like `layout-fixture.test.sh` skips without the binary.
-- The rest of the `record` contract (fields, refusals, same-day skip) is unchanged.
+- The same-day rule still applies to ordinary rows. Unplanned events use their commit, source and target for deduplication across days.
 
 ### Typed collections and templates, in `references/`
 
@@ -145,7 +145,7 @@ The structural test `box-layout.test.sh` matches phrases; its pins follow the ne
 
 - No new target type for a box: a `mv:`/`new:` row to a missing box carries the rule in its reason.
 - `unplanned` as a new finding value; a repository's first run reads no history.
-- Unplanned changes come from the diff of collection and box readmes, not from commit subjects; the mark is the last commit of the plan entry or of `codescout/layout`; a skill's own collections are not counted.
+- Unplanned changes come from collection readme diffs through the surveyed commit. The mark advances only when the reviewed snapshot is committed as a checkpoint.
 - Eval case 1 uses a request reconstructed from the plan entry, which names the `system` box.
 - tracker-hygiene gets drift fixes only; D12 stays on flat files (no collection in the four repositories is near 300 entries; the largest `design` collection has 147 files).
 - Eval cases stop at the gate except the bootstrap case.

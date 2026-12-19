@@ -185,5 +185,56 @@ cd "$TMP/w-f1b" || exit 1
 printf '%s' "$(codescout box check --json 2>&1)" | jq -e '.shown == true' >/dev/null 2>&1 \
   && pass "F: after box (no argument) made the skeleton, check --json no longer reports the missing root ledger" || fail "F: check after box" "still not_done"
 
+# repo G: an approved creation and a rejected move from the same source both reach the ledger.
+( newrepo "$TMP/g" && mk "$LAYOUT_BOX" codescout/layout "Layout proposals" && mk worklog notes/review Review ) \
+  || { fail "fixture repo G" "could not make the collections"; exit 1; }
+cd "$TMP/g" || exit 1
+mkdir -p docs/boxes/knowledge && git mv docs/boxes/notes/review docs/boxes/knowledge/review &&
+  git commit -qm "move review" || exit 1
+python3 "$SCRIPT_DIR/layout_changes.py" "$PWD" --json > "$TMP/g-survey.json" || exit 1
+jq -e '[.changes[] | [.source, .target]] ==
+  [["notes/review", "new:worklog notes/review"], ["notes/review", "mv:knowledge/review"]]' "$TMP/g-survey.json" >/dev/null \
+  || { fail "G: survey found both events" "$(cat "$TMP/g-survey.json")"; exit 1; }
+
+codescout box codescout/layout record > "$TMP/g-deferred.out" <<'EOF' || exit 1
+{"finding":"layout-note","source":"notes/unrelated","target":"mv:knowledge/unrelated","decision":"deferred","outcome":"none"}
+EOF
+python3 "$SCRIPT_DIR/layout_changes.py" "$PWD" --json > "$TMP/g-retry-survey.json" || exit 1
+if jq -e --slurpfile first "$TMP/g-survey.json" '.changes == $first[0].changes' "$TMP/g-retry-survey.json" >/dev/null; then
+  pass "G: a real deferred record leaves both unreviewed changes visible"
+else
+  fail "G: the deferred record changed the surveyed history" "$(cat "$TMP/g-retry-survey.json")"
+fi
+
+jq -c '.changes[] | {
+  finding: "unplanned", source, target, change_sha: .sha,
+  decision: (if (.target | startswith("new:")) then "approved" else "rejected" end),
+  outcome: (if (.target | startswith("new:")) then "done" else "none" end)
+}' "$TMP/g-survey.json" > "$TMP/g-decisions.jsonl"
+REC="$(codescout box codescout/layout record < "$TMP/g-decisions.jsonl")" || exit 1
+mapfile -t FILED < <(awk '/^filed / {print $2}' <<< "$REC")
+if [ "${#FILED[@]}" = 2 ] &&
+  grep -qx 'decision: approved' "docs/boxes/codescout/layout/${FILED[0]}.md" &&
+  grep -qx 'decision: rejected' "docs/boxes/codescout/layout/${FILED[1]}.md"; then
+  pass "G: the real record verb keeps both verdicts for the same source"
+else
+  fail "G: distinct verdicts" "$REC"
+fi
+RETRY="$(codescout box codescout/layout record < "$TMP/g-decisions.jsonl")" || exit 1
+mapfile -t SKIPPED < <(awk '/^skipped / {print $0}' <<< "$RETRY")
+[ "${#SKIPPED[@]}" = 2 ] && pass "G: replay files no duplicate event" || fail "G: event replay" "$RETRY"
+
+THROUGH="$(jq -er '.through' "$TMP/g-survey.json")" || exit 1
+mk worklog notes/later Later || exit 1
+python3 "$SCRIPT_DIR/layout_changes.py" "$PWD" --checkpoint "$THROUGH" || exit 1
+CHECKPOINT=docs/boxes/codescout/layout/.layout-reviewed-through
+git add -- "$CHECKPOINT" && git commit -qm "checkpoint the survey" -- "$CHECKPOINT" || exit 1
+python3 "$SCRIPT_DIR/layout_changes.py" "$PWD" --json > "$TMP/g-next.json" || exit 1
+if jq -e --arg through "$THROUGH" '.mark == $through and [.changes[].source] == ["notes/later"]' "$TMP/g-next.json" >/dev/null; then
+  pass "G: a committed checkpoint keeps the change that arrived during the review"
+else
+  fail "G: the checkpoint passed the surveyed commit" "$(cat "$TMP/g-next.json")"
+fi
+
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

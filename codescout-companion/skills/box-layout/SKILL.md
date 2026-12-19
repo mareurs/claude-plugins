@@ -145,7 +145,7 @@ EOF
 
 See `references/execute.md` for the row fields and [record values](references/findings.md#record-values-for-box-and-unplanned-findings) for box and unplanned findings.
 
-A bad row prints `NOT DONE` with the fix and files nothing: correct it, run again. A row whose title (`<project>: <finding> <source>`) has a live entry filed today is skipped and named. `record` commits what it files.
+A bad row prints `NOT DONE` and files nothing. Correct it and retry. Same-day titles can block repeats even after closure. `record` commits what it files. Then [checkpoint the reviewed survey](references/boxes.md#unplanned-changes).
 
 ## 8. Close the plan
 

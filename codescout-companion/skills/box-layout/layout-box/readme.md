@@ -59,7 +59,7 @@ The proposals of the `codescout-companion:box-layout` skill and the operator's a
 
 ## What goes here
 
-- `proposal`: one per row of a plan, filed once after the run with the decision and the outcome. The title is `<project>: <finding> <source>`. `target` is `<box>/<collection>` (an existing collection takes the records) or starts with `mv:<box>/<collection>`, `new:<template> <box>/<collection>`, `summary:<new first sentence>`, `archive` or `no-box`. For `decision: changed`, `target` is the operator's and `proposed_target` is the skill's. The body is the operator's reason in one line. Use `finding: other` for a layout issue outside the named finding categories and describe it in the reason.
+- `proposal`: one per row of a plan, filed once after the run with the decision and the outcome. Plan rows use the title `<project>: <finding> <source>`. An unplanned entry records one event identified by Git commit, source and target. `target` is `<box>/<collection>` (an existing collection takes the records) or starts with `mv:<box>/<collection>`, `new:<template> <box>/<collection>`, `summary:<new first sentence>`, `archive` or `no-box`. For `decision: changed`, `target` is the operator's and `proposed_target` is the skill's. The body is the operator's reason in one line. Use `finding: other` for a layout issue outside the named finding categories and describe it in the reason.
 - `friction`: a call that the skill or the binary cost, in the form of the `frictions` collection: what happened, what was done.
 
 ## How an entry ends

@@ -219,7 +219,7 @@ def test_live_title_is_skipped(world, monkeypatch, capsys):
         world, monkeypatch, capsys, lines(row(), row(source="docs/trackers/b.md"))
     )
     assert code == 0, out
-    assert f"skipped {title}: a live entry has this title" in out
+    assert f"skipped {title}: a matching title already exists" in out
     assert [c["title"] for c in world.creates] == [f"{PROJECT}: homeless docs/trackers/b.md"]
     assert world.finds and BOX_DIR in json.dumps(world.finds[0])
 
@@ -317,7 +317,7 @@ def test_same_row_twice_in_one_run_files_once(world, monkeypatch, capsys):
     assert code == 0, out
     assert len(world.creates) == 1
     title = f"{PROJECT}: homeless docs/trackers/a.md"
-    assert f"skipped {title}: a live entry has this title" in out
+    assert f"skipped {title}: a matching title already exists" in out
 
 
 def test_source_root_prefix_is_stripped_and_other_absolute_path_refused(
@@ -424,6 +424,62 @@ def test_unplanned_finding_is_filed(world, monkeypatch, capsys):
     )
     assert code == 0, out
     assert world.creates[0]["extra"]["finding"] == "unplanned"
+
+
+def test_record_keeps_both_unplanned_verdicts_for_one_source(world, monkeypatch, capsys):
+    creation = row(
+        finding="unplanned",
+        source="notes/review",
+        target="new:worklog notes/review",
+        change_sha="a" * 40,
+        decision="approved",
+        outcome="done",
+    )
+    move = dict(creation, target="mv:knowledge/review", change_sha="b" * 40,
+                decision="rejected", outcome="none", reason="undo the move")
+    code, out = run(world, monkeypatch, capsys, lines(creation, move, creation))
+
+    assert code == 0, out
+    assert [(entry["extra"]["target"], entry["extra"]["decision"], entry["extra"]["outcome"])
+            for entry in world.creates] == [
+        ("new:worklog notes/review", "approved", "done"),
+        ("mv:knowledge/review", "rejected", "none"),
+    ]
+    assert world.creates[0]["title"] != world.creates[1]["title"]
+    assert move["change_sha"] in world.creates[1]["body"]
+    assert move["reason"] in world.creates[1]["body"]
+
+    world.live_rows = [{"title": entry["title"], "rel_path": f"{BOX_DIR}/2026-12-08-{i}.md"}
+                       for i, entry in enumerate(world.creates)]
+    code, out = run(world, monkeypatch, capsys, lines(creation, move))
+    assert code == 0, out
+    assert len(world.creates) == 2
+
+
+@pytest.mark.parametrize("difference", [
+    {"source": "notes/different"},
+    {"target": "mv:knowledge/different"},
+    {"change_sha": "b" * 40},
+])
+def test_unplanned_event_identity_uses_all_three_fields(difference, world, monkeypatch, capsys):
+    event = row(finding="unplanned", source="notes/review", target="archive", change_sha="a" * 40)
+    code, out = run(world, monkeypatch, capsys, lines(event, dict(event, **difference)))
+    assert code == 0, out
+    assert len(world.creates) == 2
+
+
+def test_record_accepts_a_full_commit_at_the_start_of_a_legacy_reason(world, monkeypatch, capsys):
+    event = row(finding="unplanned", reason="a" * 40 + " approved at the gate")
+    code, out = run(world, monkeypatch, capsys, lines(event, dict(event, reason="b" * 40)))
+    assert code == 0, out
+    assert len(world.creates) == 2
+
+
+@pytest.mark.parametrize("event", [row(change_sha="a" * 40), row(finding="unplanned", change_sha="abc")])
+def test_change_sha_must_be_a_full_commit_id_on_an_unplanned_row(event, world, monkeypatch, capsys):
+    assert "full Git commit ID" in refused(world, monkeypatch, capsys, lines(event))
+
+
 
 
 @pytest.mark.parametrize("finding,source,target", [
