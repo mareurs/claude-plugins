@@ -254,13 +254,13 @@ parent's tool list and is limited by the permission rule and a hook: a tool take
 (`--tools`, `--disallowedTools`) would change the prompt cache prefix, and the fork would write
 the whole context of the session again instead of reading its cache.
 
-**Fork limits.** A Claude Code fork only reads. `dontAsk` refuses the tools that ask for a
-permission: edits and shell commands that write. Other tools ask for none (`SendMessage` and
-`RemoteTrigger` ran in a fork on 2026-12-16), so `--settings` holds a `PreToolUse` hook,
-`session-bridge fork-guard`, that denies every tool but `Read`, `Grep`, `Glob` and `Bash`. A hook
-does not change the prompt cache prefix. Claude Code goes on with a call when its hook cannot
-start, so the bridge starts no fork when its own binary is not on disk. `scripts/fork-probe.sh`
-shows what really runs.
+**Fork limits.** A Claude Code fork can call `Read`, `Grep` and `Glob`, and no other tool.
+`dontAsk` is not enough for that: it refuses only the tools that ask for a permission, and
+`SendMessage` and `RemoteTrigger` ask for none. So `--settings` holds a `PreToolUse` hook,
+`session-bridge fork-guard`, that denies every other tool; a hook does not change the prompt cache
+prefix. A guard that fails blocks the call, and the bridge starts no fork when its own binary
+cannot run. A bridge server that was started before an upgrade keeps its old code until its session
+restarts or reloads the plugin. `scripts/fork-probe.sh` shows what really runs.
 
 The bridge clears inherited authentication before starting a child. It loads only
 `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN` and

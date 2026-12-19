@@ -343,20 +343,19 @@ fn run_hook_fail_open() -> ! {
     std::process::exit(0)
 }
 
-/// Run `session-bridge fork-guard`; never returns. Fail-closed: a panic or a denial that cannot be
-/// printed exits 2, which blocks the call; any other exit code but 0 would let it go on.
+/// Run `session-bridge fork-guard`; never returns. Exit 2 blocks the call, with the reason on stderr.
+/// Only a tool a fork may call exits 0: a denial needs nothing printed, and a panic blocks too.
 fn run_fork_guard() -> ! {
-    let done = std::panic::catch_unwind(|| {
+    let denied = std::panic::catch_unwind(|| {
         use std::io::Write;
         let mut raw = Vec::new();
         // A part of an input does not parse, so a failed read ends as a denial.
         let _ = std::io::stdin().read_to_end(&mut raw);
-        match session_bridge_mcp::ask::fork_guard(&raw) {
-            Some(denial) => writeln!(std::io::stdout(), "{denial}").is_ok(),
-            None => true,
-        }
+        let reason = session_bridge_mcp::ask::fork_guard(&raw)?;
+        let _ = writeln!(std::io::stderr(), "{reason}");
+        Some(())
     });
-    std::process::exit(if matches!(done, Ok(true)) { 0 } else { 2 })
+    std::process::exit(if matches!(denied, Ok(None)) { 0 } else { 2 })
 }
 
 /// Run `session-bridge watch`; never returns. Exit 2 with the notice text on stderr is the

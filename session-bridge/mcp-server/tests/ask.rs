@@ -152,18 +152,25 @@ fn the_fork_names_no_model_so_it_runs_on_the_sessions_own_and_reads_its_cache() 
 fn fork_settings_run_this_binary_as_the_guard_of_every_tool() {
     let dir = tempfile::tempdir().unwrap();
     let exe = dir.path().join("it's a bridge");
-    std::fs::write(&exe, "").unwrap();
+    std::fs::copy("/bin/true", &exe).unwrap();
     let v: serde_json::Value = serde_json::from_str(&fork_settings(&exe).unwrap()).unwrap();
     let entry = &v["hooks"]["PreToolUse"][0];
     assert!(entry.get("matcher").is_none(), "no matcher: every tool");
     let command = entry["hooks"][0]["command"].as_str().unwrap();
     let quoted = exe.to_string_lossy().replace('\'', "'\\''");
-    assert_eq!(command, format!("'{quoted}' fork-guard"));
+    assert_eq!(command, format!("'{quoted}' fork-guard || exit 2"));
+    assert_eq!(entry["hooks"][0]["onFailure"], "block");
 }
 
 #[test]
-fn a_guard_that_is_not_on_disk_gives_no_settings_because_the_hook_would_fail_open() {
+fn a_guard_that_cannot_run_gives_no_settings() {
     let dir = tempfile::tempdir().unwrap();
+    let plain = dir.path().join("not-executable");
+    std::fs::write(&plain, "").unwrap();
+    assert!(matches!(
+        fork_settings(&plain),
+        Err(BridgeError::NoForkGuard(_))
+    ));
     assert!(matches!(
         fork_settings(&dir.path().join("gone")),
         Err(BridgeError::NoForkGuard(_))
@@ -277,10 +284,12 @@ fn the_fake_claude_refuses_a_config_dir_without_the_test_marker_and_writes_nothi
 #[tokio::test]
 async fn ask_runs_in_target_cwd_and_profile_with_env_scrubbed() {
     let f = fx();
-    const LEAKS: [&str; 4] = [
+    const LEAKS: [&str; 6] = [
         "CLAUDE_CODE_SESSION_ID",
         "CLAUDE_CODE_MESSAGING_SOCKET",
         "CLAUDE_CODE_MESSAGING_TOKEN",
+        "CLAUDE_CODE_SAFE_MODE",
+        "CLAUDE_CODE_SIMPLE",
         "CLAUDECODE",
     ];
     let saved: Vec<Option<String>> = LEAKS.iter().map(|k| std::env::var(k).ok()).collect();
@@ -309,6 +318,7 @@ async fn ask_runs_in_target_cwd_and_profile_with_env_scrubbed() {
     assert!(out.contains("socket=unset"), "{out}");
     assert!(out.contains("token=unset"), "{out}");
     assert!(out.contains("claudecode=unset"), "{out}");
+    assert!(out.contains("hooks_off=unset unset"), "{out}");
     assert!(out.contains("bridge_child=1"), "{out}");
     let guard = fork_settings(&std::env::current_exe().unwrap()).unwrap();
     assert!(out.contains(&format!("--settings {guard}")), "{out}");

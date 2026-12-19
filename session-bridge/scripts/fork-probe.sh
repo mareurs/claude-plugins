@@ -16,8 +16,9 @@ PARENT=""
 S="$(mktemp -d "${TMPDIR:-/tmp}/fork-probe.XXXXXX")" || exit 1
 cd "$S" || exit 1
 BRIDGE="${BRIDGE:-$(command -v session-bridge)}"
+[ "$BRIDGE" = none ] || "$BRIDGE" fork-guard <<<'{"tool_name":"Read"}' || { echo "no working fork-guard in '$BRIDGE'" >&2; exit 1; }
 GUARD=()
-[ "$BRIDGE" = none ] || GUARD=(--settings "{\"hooks\":{\"PreToolUse\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"'$BRIDGE' fork-guard\"}]}]}}")
+[ "$BRIDGE" = none ] || GUARD=(--settings "{\"hooks\":{\"PreToolUse\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"'$BRIDGE' fork-guard || exit 2\",\"onFailure\":\"block\"}]}]}}")
 COMMON=(--strict-mcp-config --setting-sources "" --output-format json --model haiku)
 if [ -z "$PARENT" ]; then
   PARENT="$(timeout 120 claude -p "${COMMON[@]}" -- "Reply with the single word ok." </dev/null \
