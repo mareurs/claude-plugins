@@ -26,6 +26,35 @@ check() { # name, python expression over d (must be truthy)
   if echo "$out" | py "sys.exit(0 if ($2) else 1)" 2>/dev/null; then pass "$1"; else fail "$1" "$out"; fi
 }
 
+# A rejected or deferred run can put records in the ledger without making a plan.
+new_repo records_only; put README.md; commit init
+put docs/boxes/quality/prior/readme.md "old collection"; commit "before first record"
+put docs/boxes/codescout/layout/2026-12-13-record.md "deferred proposal"; commit "first record"
+RECORD_MARK="$(git -C "$R" rev-parse HEAD)"
+put docs/boxes/quality/later/readme.md "new collection"; commit "after first record"
+check "records without a plan mark the start of the scan" \
+  "d['mark'] == '$RECORD_MARK' and [(c['source'], c['target']) for c in d['changes']] == [('quality/later', 'new:unknown quality/later')]"
+
+# A pre-existing box readme can become a collection readme in an exact rename.
+new_repo renamed_into_collection
+put docs/boxes/k/readme.md $'---\ntemplate: notes\n---\nrule'; commit "box readme"
+put "$PLAN" "plan"; commit "plan"
+mkdir -p "$R/docs/boxes/s/notes"
+git -C "$R" mv docs/boxes/k/readme.md docs/boxes/s/notes/readme.md
+commit "repurpose box readme"
+git -C "$R" diff-tree --no-commit-id -r -M --name-status HEAD^ HEAD | grep -q $'^R100\t' \
+  || fail "half rename fixture" "Git must report an exact rename"
+check "rename into a collection is a new collection" \
+  "[(c['source'], c['target']) for c in d['changes']] == [('s/notes', 'new:notes s/notes')]"
+
+new_repo template_comments
+put "$PLAN" "plan"; commit "plan"
+put docs/boxes/k/plain/readme.md $'---\ntemplate: notes # team default\n---\nrule'; commit "plain template with comment"
+put docs/boxes/k/quoted/readme.md $'---\ntemplate: "worklog" # review template\n---\nrule'; commit "quoted template with comment"
+put docs/boxes/k/missing/readme.md $'---\ntemplate: # choose later\n---\nrule'; commit "comment only"
+check "inline comments are excluded from template values" \
+  "[c['target'] for c in d['changes']] == ['new:notes k/plain', 'new:worklog k/quoted', 'new:unknown k/missing']"
+
 # 1. no plan file
 new_repo none; put README.md; commit init
 check "no plan file: mark null, no changes" "d['mark'] is None and d['changes'] == []"
@@ -145,9 +174,6 @@ print(' '.join(sorted(m.SKILL_COLLECTIONS)))" "$X")"
 python3 "$X" "$R" >/dev/null 2>&1; rc=$?
 [ "$rc" = 2 ] && pass "no --json is a usage error (exit 2)" || fail "usage exit" "rc=$rc"
 
-echo "$PASS passed, $FAIL failed"
-[ "$FAIL" = 0 ]
-
 # 10. a collection may sit in a group folder: docs/boxes/<box>/<group>/.../<collection>/readme.md
 # 10a. a new nested collection is listed by its full address
 new_repo nestednew; put README.md; commit init
@@ -184,3 +210,6 @@ new_repo boxreadme; put README.md; commit init
 put "$PLAN" "plan"; commit "plan"
 put docs/boxes/quality/readme.md "box"; commit "box readme"
 check "test_box_readme_is_no_collection" "d['changes'] == []"
+
+echo "$PASS passed, $FAIL failed"
+[ "$FAIL" = 0 ]

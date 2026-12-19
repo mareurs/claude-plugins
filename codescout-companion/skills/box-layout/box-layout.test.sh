@@ -475,7 +475,7 @@ hasbrefline "boxes.md: the skill collections are left out" '`codescout/recon`, `
 hasbrefline "boxes.md: drop only a change a row of the newest plan made, matched on its target address" 'Before the gate, drop a change that a row of the newest plan entry made' 'its target address' 'is the target address of a row'
 hasbrefline "boxes.md: an archive change is dropped only for a row of that source with target archive" 'an `archive` of the `source` of a row whose target is `archive`'
 if grep -qF 'a row of the newest plan entry names' "$BREF" "$FREF" 2>/dev/null; then fail "no drop by a mentioned address" "boxes.md or findings.md drops a change for any address the plan names"; else pass "no drop by a mentioned address"; fi
-hasbrefline "boxes.md: two changes of one source make one row naming both SHAs" 'Two changes of one `source` in one run make one row' 'the newest change' 'both SHAs'
+hasbrefline "boxes.md: a merged record retains the target and SHA of each change" 'Multiple changes with the same `source` make one `record` row' 'the newest change' 'every change’s SHA and full target in chronological order'
 inorder "$BREF" "boxes.md: a typed target takes --kind, else the type's kind" 'passes `--kind` (a kind the target lists)' 'each field the type requires' 'without `--kind` the entry takes the type' 
 if grep -qF 'and the entry takes the type' "$BREF" 2>/dev/null; then fail "one --kind rule" "boxes.md still says the entry always takes the type's kind"; else pass "one --kind rule"; fi
 hasrefline "execute: --kind when the target lists several kinds, typed fields in boxes.md" '`--kind <kind>` when the target lists several kinds' '`references/boxes.md`'

@@ -5,8 +5,9 @@ usage: layout_changes.py REPO --json
 
 Prints {"mark": "<sha>" | null, "changes": [...]} and exits 0 (2 on a usage error).
 The mark is the last commit that touched the newest layout plan file
-(docs/boxes/runtime/runtime/YYYY-MM-DD-box-layout-YYYY-MM-DD.md) or docs/boxes/codescout/layout. With no
-plan file, or a plan file with no commit, the mark is null and nothing is listed.
+(docs/boxes/runtime/runtime/YYYY-MM-DD-box-layout-YYYY-MM-DD.md) or docs/boxes/codescout/layout.
+The layout ledger also supplies the mark when no plan exists. With neither path committed,
+the mark is null and nothing is listed.
 Each change, oldest first, has the keys:
   sha, date (YYYY-MM-DD), subject
   source   the collection that went away or came to be, as <box>/<collection>
@@ -59,24 +60,30 @@ def address(path):
 
 
 def template_of(repo, sha, path):
-    """The `template:` value of the readme's frontmatter at `sha`, else \"unknown\"."""
+    """The single-line template name in the readme's frontmatter, else 'unknown'."""
     lines = git(repo, "show", f"{sha}:{path}").split("\n")
     if lines and lines[0].strip() == "---":
         for line in lines[1:]:
             if line.strip() == "---":
                 break
-            m = re.match(r"^template:\s*(.*?)\s*$", line)
-            if m and m[1].strip("\"'").strip():
-                return m[1].strip("\"'").strip()
+            match = re.fullmatch(
+                r"template:[ \t]*"
+                r"""(?:"([^"]*)"|'([^']*)'|([^\s#'"].*?))"""
+                r"(?:[ \t]+#.*)?[ \t]*",
+                line,
+            )
+            if match:
+                value = next(group for group in match.groups() if group is not None)
+                return value.strip() or "unknown"
     return "unknown"
 
 
 def find_mark(repo):
     plans = sorted(p for p in Path(repo).glob(PLAN_GLOB) if PLAN_NAME.fullmatch(p.name))
-    if not plans:
-        return None
-    plan = plans[-1].relative_to(repo).as_posix()
-    sha = git(repo, "log", "-1", "--format=%H", "--", plan, LAYOUT_DIR).strip()
+    mark_paths = [LAYOUT_DIR]
+    if plans:
+        mark_paths.append(plans[-1].relative_to(repo).as_posix())
+    sha = git(repo, "log", "-1", "--format=%H", "--", *mark_paths).strip()
     return sha or None
 
 

@@ -51,9 +51,9 @@ python3 <skill dir>/layout_changes.py <repo> --json
 
 `<repo>` is the top level of the checkout; any other path exits 2 with the reason on stderr. It prints `{"mark": "<sha>" | null, "changes": [...]}`, oldest first. Each change has `sha`, `date`, `subject`, `source` and `target`. `target` is `mv:<box>/<collection>`, `new:<template> <box>/<collection>` (template `unknown` when the readme has no `template:` line) or `archive`. `source` is the old address; for a made collection, the address itself. A collection may sit in group folders (`<box>/<group>/<collection>`); its address is the folders from the box to the collection, joined by `/`.
 
-The mark is the last commit of the newest plan entry or of `docs/boxes/codescout/layout/`, so a recorded run is never listed again. With no committed plan entry, `mark` is null and nothing is listed: the first run starts the record.
+The mark is the most recent commit that touched the newest plan entry or `docs/boxes/codescout/layout/`. Records establish and advance the mark even when the run files no plan. When neither path has a commit, `mark` is null and the scan lists no changes.
 
-It reads the diff of the collection readmes, never the commit subjects. It leaves out the collections of the skills: `codescout/recon`, `codescout/hygiene`, `codescout/pika`, `codescout/prompt-hamsa` and `codescout/layout`. It does not see a rename made in a merge commit.
+It reads the diff of the collection readmes, never the commit subjects. It leaves out the collections of the skills: `codescout/recon`, `codescout/hygiene`, `codescout/pika`, `codescout/prompt-hamsa` and `codescout/layout`. It does not see a rename made in a merge commit. Git can pair the deletion of a readme and the addition of an identical readme as a rename. The scan also pairs one deletion and one addition in the same commit when their collection names match. Check the SHA at the gate if either case could be a separate removal and creation.
 
 Before the gate, drop a change that a row of the newest plan entry made: its target address (the `mv:` address, or the address of `new:`) is the target address of a row, or it is an `archive` of the `source` of a row whose target is `archive`. A change to an address that the plan only mentions stays. The gate shows the rest as one block, one line per change:
 
@@ -63,6 +63,6 @@ made without a plan: <sha> <date> <source> -> <target>
 
 The operator answers each line: keep, or a mistake. Each line is one row of the `record` call: finding `unplanned`, `source` and `target` as listed, `reason` naming the SHA. Keep: decision `approved`, outcome `done`. A mistake: decision `rejected`, outcome `none`, and the operator's reason after the SHA; undoing the change is the operator's call, by hand.
 
-Two changes of one `source` in one run make one row: the target of the newest change, its `reason` naming both SHAs. `record` files one row per title `<project>: <finding> <source>` a day.
+Multiple changes with the same `source` make one `record` row. Use the target of the newest change and put every change’s SHA and full target in chronological order in `reason`. If a collection was created and then moved, the reason preserves both `<creation SHA> new:<template> <source>` and `<move SHA> mv:<destination>`. `record` files one row per title `<project>: <finding> <source>` a day.
 
 A run whose only rows are unplanned changes files no plan entry; its `record` call moves the mark.

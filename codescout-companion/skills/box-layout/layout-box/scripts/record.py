@@ -72,7 +72,7 @@ def title_of(project, row):
 
 
 def main_checkout_name(root):
-    """The folder name of the main checkout of the repository at `root`; None when it cannot be read.
+    """The folder name of the main checkout for the checkout root `root`; None if unreadable.
 
     A linked worktree has its own folder name, but the repository is named by its main checkout:
     the common git directory is `<main checkout>/.git`. Read from the files git writes (`.git`,
@@ -91,7 +91,7 @@ def main_checkout_name(root):
         gitdir = os.path.join(root, first[len("gitdir:"):].strip())
         with open(os.path.join(gitdir, "commondir"), encoding="utf-8") as f:
             common = f.readline().strip()
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         return None
     common = os.path.normpath(os.path.join(gitdir, common))
     if os.path.basename(common) != ".git":

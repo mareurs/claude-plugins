@@ -399,6 +399,24 @@ def test_relative_gitdir_names_the_main_checkout(world, monkeypatch, capsys, tmp
     assert world.creates[0]["extra"]["project"] == "main"
 
 
+@pytest.mark.parametrize("invalid", [".git", "commondir"])
+def test_project_falls_back_when_git_metadata_is_not_utf8(world, monkeypatch, capsys, tmp_path, invalid):
+    worktree = tmp_path / "worktree"
+    worktree.mkdir()
+    gitdir = tmp_path / "main" / ".git" / "worktrees" / "worktree"
+    gitdir.mkdir(parents=True)
+    (worktree / ".git").write_text(f"gitdir: {gitdir}\n")
+    (gitdir / "commondir").write_text("../..\n")
+    metadata = worktree / ".git" if invalid == ".git" else gitdir / "commondir"
+    metadata.write_bytes(b"\xff\n")
+
+    monkeypatch.setenv("CODESCOUT_PROJECT", str(worktree))
+    code, out = run(world, monkeypatch, capsys, lines(row()))
+
+    assert code == 0, out
+    assert world.creates[0]["extra"]["project"] == "worktree"
+
+
 def test_unplanned_finding_is_filed(world, monkeypatch, capsys):
     code, out = run(
         world, monkeypatch, capsys,
