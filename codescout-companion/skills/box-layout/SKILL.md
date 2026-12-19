@@ -11,7 +11,7 @@ Nothing is made, moved or filed before approval. Specs, plans, ADRs and memories
 
 ## Inputs
 
-- The layout: `codescout box --json`. `boxes[].summary` is the `summary:` line of a box readme, often null. The rule of a box: `references/boxes.md`, "The rule of a box".
+- The layout: `codescout box --json`. `boxes[].summary` is the `summary:` line of a box readme, often null. See [The rule of a box](#the-rule-of-a-box) for the lookup.
 - Source 1, what the binary reports: `codescout box check --json`, with `candidates`, `layout_notes` and `root_problems`, and, with no root ledger, the answer `{"shown":false,"not_shown":"no boxes in this repository"}` with exit 2.
 - Source 2, records with no box: the `*.md` files directly in `docs/trackers/` and `docs/issues/` (not `archive/`), one row each from `layout_inventory.py`.
 - Source 3, layout changes since the last record: collections made, moved or removed under `docs/boxes/`, from `layout_changes.py`.
@@ -58,11 +58,15 @@ Each finding becomes at most one plan row (a same-summary note: one per collecti
 | layout note | a line of `layout_notes` | `mv:<box>/<collection>` for a move note, `summary:<new first sentence>` for the same-summary note |
 | no-box source | a script row with shape `document` and `archive` null | `no-box` (move it out, never make a box of it) |
 | ledger in memory | a memory topic that holds dated, status-bearing items | tell the operator; no row, no move |
-| box without a rule | a box outside the five whose `summary` is null and whose readme body has no sentence | `summary:<sentence>` of the box key; the operator writes the sentence at the gate |
+| box without a rule | a listed box with no rule under [the lookup below](#the-rule-of-a-box) | `summary:<sentence>` of the box key; the operator writes the sentence at the gate |
 | empty box | a box whose `collections` is empty; it gets no `box without a rule` row | `archive` of the box key |
-| unplanned change | a change of `layout_changes.py` that no row of the newest plan made | no row: one gate line (`references/boxes.md`, "Unplanned changes") |
+| unplanned change | a change left by the [Unplanned changes](references/boxes.md#unplanned-changes) filter | one gate line, without a plan row |
 
 `references/findings.md` holds the detail of these findings. Read it when a script row has `archive` set, when the `bug-file` rows of one folder fire, when `layout_notes` has a line, before a `new:` row for a box candidate or an `unused box` row. A known note makes no plan row (`references/execute.md`, "Known rejections").
+
+### The rule of a box
+
+For a listed box, take the first available value from `boxes[].summary`, the first sentence of the body of `docs/boxes/<box>/readme.md`, and its row in [the five default rules](references/execute.md#the-five-box-rules).
 
 ## 3. The plan
 
@@ -84,7 +88,7 @@ One table, one row per source or box. Columns, exactly:
   - `summary:<new first sentence>` (the new rule of the collection or box).
 - `reason`: one line, with the finding name and the evidence (`days_idle`, record count, the candidate count).
 
-A row may name any box. Show the rule of its box beside the row (`references/boxes.md`, "The rule of a box"). A box not made yet has no rule: a default box shows its row of the table in `references/execute.md`; for another box the `reason` cell carries its rule in one sentence.
+A row may name any box. Show [the rule of its box](#the-rule-of-a-box) beside the row. A box not made yet has no rule: a default box shows its row of the table in `references/execute.md`; for another box the `reason` cell carries its rule in one sentence.
 
 The plan lists only approved rows. A rejected or deferred row is not filed in the plan.
 
@@ -139,7 +143,7 @@ codescout box codescout/layout record <<'EOF'
 EOF
 ```
 
-The fields of a row: `references/execute.md`.
+See `references/execute.md` for the row fields and [record values](references/findings.md#record-values-for-box-and-unplanned-findings) for box and unplanned findings.
 
 A bad row prints `NOT DONE` with the fix and files nothing: correct it, run again. A row whose title (`<project>: <finding> <source>`) has a live entry filed today is skipped and named. `record` commits what it files.
 

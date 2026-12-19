@@ -109,10 +109,32 @@ hasline "an untracked row is not a plan row" '`last_touch` `untracked` is not a 
 hasfrefline "the live bug files of one folder are one plan row" 'The `bug-file` rows of one folder whose `archive` is null make ONE plan row' '`source` the folder' 'shape `bug-file`' 'count of files'
 hasrefline "a bug folder row is executed when it holds no bug file" 'Such a row is executed when the flat file is gone from its folder' 'or the bug folder holds no bug file' 'the target collection holds its entries'
 grep -qF 'but its template' "$SKILL" && fail "no template kept in a migrated bug folder" "found 'but its template'" || pass "no template kept in a migrated bug folder"
-for t in 'the `recon-box` folder of skill `codescout-companion:reconnaissance`' 'the `hygiene-box` folder of `codescout-companion:tracker-hygiene`' 'the `pika-box` folder of the `buddy` skill `codescout-pika`'; do
-  hasbref "$t" "template folder named by its owner skill (boxes.md): ${t%% folder*}"
-  grep -qF -- "$t" "$SKILL" && fail "moved, not copied: $t" "still in SKILL.md" || pass "moved, not copied: ${t%% folder*} is not in SKILL.md"
-done
+# Compare owner and folder paths in the reference with the shipped template files.
+template_diff="$(python3 - "$SCRIPT_DIR/../../.." "$BREF" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1]).resolve()
+reference = Path(sys.argv[2]).read_text(encoding="utf-8")
+rows = re.findall(r"^\| `([^:`]+):([^`]+)` \| `([^`]+)` \|$", reference, re.M)
+documented = {f"{plugin}/skills/{skill}/{folder}/readme.md" for plugin, skill, folder in rows}
+shipped = set()
+for plugin in ("buddy", "codescout-companion"):
+    for path in root.glob(f"{plugin}/skills/*/*/readme.md"):
+        frontmatter = path.read_text(encoding="utf-8").split("---", 2)
+        if len(frontmatter) == 3 and not frontmatter[0] and re.search(r"^lifetime:", frontmatter[1], re.M):
+            shipped.add(path.relative_to(root).as_posix())
+if documented != shipped or not shipped or len(rows) != len(documented):
+    print(f"missing: {sorted(shipped - documented)}; unexpected: {sorted(documented - shipped)}")
+    raise SystemExit(1)
+PY
+)"
+if [ "$?" -eq 0 ]; then
+  pass "boxes.md lists every shipped skill template with its owning skill"
+else
+  fail "template catalogue matches the checkout" "$template_diff"
+fi
 grep -qF '<skill dir>/recon-box' "$SKILL" "$BREF" && fail "no <skill dir>/recon-box" "it resolves to box-layout/recon-box" || pass "no <skill dir>/recon-box"
 hasline "unused box skips a ledger" '| unused box |' '`lifecycle` is not `ledger`'
 hasrefline "no-box destination is asked at the gate" '`no-box`: move it out' 'into the folder the operator names at the gate'
@@ -250,7 +272,7 @@ done
 if grep -qF '(`constitution`, `issues`, `runtime`, `worklog`)' "$SKILL"; then fail "no hand list of the binary's templates" "the hand list is still in SKILL.md"; else pass "no hand list of the binary's templates"; fi
 hasline "Inputs: the binary lists its templates" 'Templates:' '`codescout box new` lists the binary'
 hasline "Inputs: layout_notes of the check" '`codescout box check --json`' '`layout_notes`'
-hasline "Inputs: boxes[].summary is the summary: line, the rule of a box is in boxes.md" '`codescout box --json`' '`boxes[].summary` is the `summary:` line of a box readme, often null' '`references/boxes.md`' 'The rule of a box'
+hasline "Inputs point from the summary field to the rule lookup" '`codescout box --json`' '`boxes[].summary` is the `summary:` line of a box readme, often null' '(#the-rule-of-a-box)'
 if grep -qF 'is the one-line rule of a box' "$SKILL"; then fail "Inputs: summary is not the rule of a box" "SKILL.md calls boxes[].summary the one-line rule of a box"; else pass "Inputs: summary is not the rule of a box"; fi
 hasline "finding row: layout note" '| layout note |' '`layout_notes`' 'mv:<box>/<collection>'
 hasfrefline "layout note: the three shapes and the finding name" 'repeats its box name' "is a skill's collection" 'carry the same summary' '`layout-note`'
@@ -409,7 +431,7 @@ hasref '| `quality` | A defect or a gap that someone found: something is wrong o
 hasref '| `knowledge` | Read to learn what is true or what was decided. |' "execute: rule row knowledge"
 hasref '| `runtime` | Read to decide what to do next; the root ledger lives here. |' "execute: rule row runtime"
 hasref '| `knowledge-log` | The log of one work stream, kept as history. |' "execute: rule row knowledge-log"
-hasrefline "execute: the table is marked as copied from the binary" 'copied from codescout 0.15.0' 'DEFAULT_BOXES'
+hasrefline "execute: the table identifies the binary source" 'Codescout 0.15.0' 'DEFAULT_BOXES'
 hasref 'A note is known when every collection address it names has a `layout-note` row with `decision` `rejected`' "execute: the definition of known"
 hasref 'A note that names several collections is known only when every one has a rejected row.' "execute: a note of several collections needs every one rejected"
 hasref 'A deferred row is never known.' "execute: a deferred row is never known"
@@ -448,8 +470,13 @@ head -1 "$BREF" 2>/dev/null | grep -q '^# ' && pass "references/boxes.md starts 
 for h in '## The rule of a box' '## A row to a new box' '## Typed collections' '## Templates' '## Scripts index' '## Unplanned changes'; do
   grep -qxF -- "$h" "$BREF" 2>/dev/null && pass "boxes.md heading: $h" || fail "boxes.md heading: $h" "absent"
 done
-inorder "$BREF" "boxes.md: the rule order is summary, readme body, the table" 'A box is any key of `boxes[]`' '`boxes[].summary`' 'the first sentence of the body of `docs/boxes/<box>/readme.md`' 'the table in `references/execute.md`'
-hasbrefline "boxes.md: a box with no rule is a finding" 'box without a rule' '`references/findings.md`'
+inorder "$SKILL" "Findings: the rule order is summary, readme body, the table" '`boxes[].summary`' 'the first sentence of the body of `docs/boxes/<box>/readme.md`' '(references/execute.md#the-five-box-rules)'
+hasbref '[The rule of a box](../SKILL.md#the-rule-of-a-box)' "boxes.md points to the rule lookup in SKILL.md"
+if grep -qF 'the first sentence of the body of `docs/boxes/<box>/readme.md`' "$BREF" "$FREF"; then
+  fail "the references leave the box rule lookup in SKILL.md" "found a second lookup"
+else
+  pass "the references leave the box rule lookup in SKILL.md"
+fi
 hasbrefline "boxes.md: the binary reads summary from the frontmatter only" '"summary": null'
 hasbrefline "boxes.md: a row to a missing box carries its rule in the reason" '`reason` cell' 'rule of that box in one sentence'
 hasbrefline "boxes.md: the made box readme gets summary in its frontmatter" 'summary: <the rule>' 'frontmatter'
@@ -485,17 +512,21 @@ hasbref 'made without a plan: <sha> <date> <source> -> <target>' "boxes.md: the 
 hasbrefline "boxes.md: an unplanned change is recorded with finding unplanned and the SHA" 'finding `unplanned`' '`reason` naming the SHA'
 hasbrefline "boxes.md: keep is approved done, a mistake rejected none" 'decision `approved`, outcome `done`' 'decision `rejected`, outcome `none`'
 hasbrefline "boxes.md: a run of unplanned changes only files no plan" 'only rows are unplanned changes files no plan entry'
-# findings.md: the findings of boxes and changes
+hasfref '[Findings](../SKILL.md#2-findings)' "findings.md points to the detection and proposal table"
 for finding in 'box without a rule' 'empty box' 'unplanned change'; do
-  grep -qE "^\| $finding \|[^|]+\|[^|]+\|$" "$FREF" 2>/dev/null && pass "findings.md row: $finding" || fail "findings.md row: $finding" "no 3-cell table row"
+  if grep -qE "^\\| $finding \\|[^|]+\\|[^|]+\\|$" "$FREF"; then
+    fail "findings.md does not duplicate $finding" "found a second detection and proposal row"
+  else
+    pass "findings.md does not duplicate $finding"
+  fi
 done
-hasfref 'An empty box gets no `box without a rule` row.' "findings.md: an empty box gets no box-without-a-rule row"
-hasfrefline "findings.md: record finding values of the box findings" 'an `empty box` row has finding `empty-box`' 'a `box without a rule` row has finding `no-rule`'
+hasfrefline "findings.md: record values of the box and unplanned findings" '`empty box` uses `empty-box`' '`box without a rule` uses `no-rule`' '`unplanned change` uses `unplanned`'
+hasline "Record points to the codes for box and unplanned findings" 'box and unplanned findings' '(references/findings.md#record-values-for-box-and-unplanned-findings)'
 hasrefline "execute: record findings list empty-box and no-rule" 'JSON lines on stdin' '`empty-box`' '`no-rule`'
 hasfrefline "findings.md: unused box skips a folder git ignores" '`unused box` skips a collection' '`git check-ignore -q <dir>`'
 hasref 'NOT DONE — box `<box>` holds no collection' "execute quotes: no verb removes an empty box"
 # execute.md: the table is the rule of a default box not made yet; the box-key rows
-hasrefline "execute: the table is the rule of a default box not made yet" 'The table is the rule of a default box not made yet'
+hasrefline "execute: default rules link to the rule lookup" 'for a default box' '(../SKILL.md#the-rule-of-a-box)'
 hasrefline "execute: an archive row of a box key removes its readme by path" '`archive` row whose source is a box key' 'git rm -- docs/boxes/<box>/readme.md'
 hasrefline "execute: a summary row of a box key writes the frontmatter" '`summary:` row whose source is a box key' 'frontmatter of `docs/boxes/<box>/readme.md`'
 
@@ -518,12 +549,13 @@ hasline "survey: the readme of each box with no summary is read" 'for each box w
 for finding in 'box without a rule' 'empty box' 'unplanned change'; do
   grep -qE "^\| $finding \|[^|]+\|[^|]+\|$" "$SKILL" && pass "finding row in SKILL.md: $finding" || fail "finding row in SKILL.md: $finding" "no 3-cell table row"
 done
-hasline "finding row: box without a rule holds the rule order" '| box without a rule |' 'outside the five' '`summary` is null' 'readme body'
-hasline "finding row: unplanned change points to boxes.md" '| unplanned change |' '`references/boxes.md`'
+hasline "finding row: box without a rule uses the rule lookup" '| box without a rule |' '(#the-rule-of-a-box)'
+hasline "finding row: an empty box only gets an archive proposal" '| empty box |' 'gets no `box without a rule` row' '`archive` of the box key'
+hasline "finding row routes unplanned changes to the filter and gate" '| unplanned change |' '(references/boxes.md#unplanned-changes)' 'one gate line'
 hasline "findings: the pointer names the unused box trigger" '`references/findings.md`' 'an `unused box` row'
 if grep -qF 'holds the detail of four findings' "$SKILL"; then fail "findings: no stale count of findings" "SKILL.md still says 'holds the detail of four findings'"; else pass "findings: no stale count of findings"; fi
 if grep -qF 'A `mv:` or `new:` row names one of the five boxes' "$SKILL"; then fail "plan: no row limited to the five boxes" "the five-box rule is still in SKILL.md"; else pass "plan: no row limited to the five boxes"; fi
-hasline "plan: a row may name any box, its rule beside it" 'A row may name any box' '`references/boxes.md`' '"The rule of a box"'
+hasline "plan: a row may name any box, its rule beside it" 'A row may name any box' '(#the-rule-of-a-box)'
 hasline "plan: a box not made yet outside the five carries its rule in the reason" 'A box not made yet has no rule' 'for another box the `reason` cell carries its rule in one sentence'
 hasline "plan: a box key is a source" '`source`:' 'a box key'
 hasline "gate: unplanned changes show below the table as one block" 'made without a plan' '`references/boxes.md`' '"Unplanned changes"'

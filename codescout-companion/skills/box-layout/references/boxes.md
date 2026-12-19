@@ -4,9 +4,7 @@ This file holds what `SKILL.md` needs for a box outside the five, a typed collec
 
 ## The rule of a box
 
-A box is any key of `boxes[]` in `codescout box --json`. Its rule is `boxes[].summary`; else the first sentence of the body of `docs/boxes/<box>/readme.md`; else, for one of the five default boxes, its row of the table in `references/execute.md`.
-
-A box with none of the three is the finding `box without a rule` (`references/findings.md`).
+Use [The rule of a box](../SKILL.md#the-rule-of-a-box) in the Findings step for the lookup.
 
 `boxes[].summary` is the `summary:` line of the box readme's frontmatter. The binary does not read the body: a box readme with a body sentence and no `summary:` line lists `"summary": null`.
 
@@ -27,7 +25,15 @@ The templates `issues`, `adr`, `laws` and `residuals` make typed collections, of
 
 ## Templates
 
-`codescout box new` lists the templates: the built-in ones, and the repository's own from `.codescout/box/templates/<name>/`, marked `(repo)`. `-> <address>` is a template's default address. The skills ship more templates as folders: the `recon-box` folder of skill `codescout-companion:reconnaissance`, the `hygiene-box` folder of `codescout-companion:tracker-hygiene`, the `pika-box` folder of the `buddy` skill `codescout-pika`. A row names a template by its listed name, or a template folder by its path.
+`codescout box new` lists the templates: the built-in ones, and the repository's own from `.codescout/box/templates/<name>/`, marked `(repo)`. `-> <address>` is a template's default address. A row names a listed template by name or a skill template by its folder path.
+
+| Owning skill | Folder within the skill |
+|---|---|
+| `buddy:codescout-pika` | `pika-box` |
+| `buddy:prompt-hamsa` | `box` |
+| `codescout-companion:box-layout` | `layout-box` |
+| `codescout-companion:reconnaissance` | `recon-box` |
+| `codescout-companion:tracker-hygiene` | `hygiene-box` |
 
 A template folder holds `readme.md`, and may hold `scripts/`. Its frontmatter holds `summary`, `lifetime`, and for a template with no `type:`, `entry_kinds`, `statuses` and `initial_status`. It holds no `kind` and no `title`: `box new` writes them. A collection readme copied from another project breaks this contract. Write the whole contract into the frontmatter at once: `box new` refuses one check per call, as `NOT DONE — the bundle <folder> is broken: <problem>; fix it in its folder`, and the row's command succeeds when it prints `created`. The problems it names:
 

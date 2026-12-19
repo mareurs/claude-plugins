@@ -42,7 +42,7 @@ codescout box runtime/runtime add --kind decision --title "Not a box: <topic>" \
 
 ## The five box rules
 
-The table is copied from codescout 0.15.0 (`DEFAULT_BOXES`). The table is the rule of a default box not made yet; the rule of every listed box follows the order in `references/boxes.md` ("The rule of a box"). `layout-fixture.test.sh` fails when a rule differs from the binary.
+This table supplies the rule for a default box under [The rule of a box](../SKILL.md#the-rule-of-a-box). The values come from Codescout 0.15.0 (`DEFAULT_BOXES`). `layout-fixture.test.sh` checks them against the binary.
 
 | box | rule |
 |---|---|
