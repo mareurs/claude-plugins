@@ -43,6 +43,8 @@ enum Command {
     },
     /// Wait for an addressed notice and wake an idle Claude session (asyncRewake hook).
     Watch,
+    /// Deny the tools a fork may not call (`PreToolUse` hook of `ask_session`'s forks), fail-closed.
+    ForkGuard,
     /// Filter Claude notices against a session transcript.
     Filter {
         #[arg(long)]
@@ -323,6 +325,9 @@ fn main() -> anyhow::Result<()> {
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("watch")) {
         run_watch_fail_open();
     }
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("fork-guard")) {
+        run_fork_guard();
+    }
     run()
 }
 
@@ -336,6 +341,22 @@ fn run_hook_fail_open() -> ! {
         }
     });
     std::process::exit(0)
+}
+
+/// Run `session-bridge fork-guard`; never returns. Fail-closed: a panic or a denial that cannot be
+/// printed exits 2, which blocks the call; any other exit code but 0 would let it go on.
+fn run_fork_guard() -> ! {
+    let done = std::panic::catch_unwind(|| {
+        use std::io::Write;
+        let mut raw = Vec::new();
+        // A part of an input does not parse, so a failed read ends as a denial.
+        let _ = std::io::stdin().read_to_end(&mut raw);
+        match session_bridge_mcp::ask::fork_guard(&raw) {
+            Some(denial) => writeln!(std::io::stdout(), "{denial}").is_ok(),
+            None => true,
+        }
+    });
+    std::process::exit(if matches!(done, Ok(true)) { 0 } else { 2 })
 }
 
 /// Run `session-bridge watch`; never returns. Exit 2 with the notice text on stderr is the
@@ -682,7 +703,7 @@ async fn run() -> anyhow::Result<()> {
             }
         }
         Command::Hook { .. } => {}
-        Command::Watch => {}
+        Command::Watch | Command::ForkGuard => {}
         Command::Call {
             tool,
             opencode_caller,

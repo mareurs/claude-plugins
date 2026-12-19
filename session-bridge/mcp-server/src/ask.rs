@@ -81,17 +81,14 @@ pub(crate) fn configure_target_auth(
 /// The prompt cache is per model, so any other model reads none of the parent's cache and pays the
 /// whole context as a cache write.
 ///
-/// The fork is limited by a permission rule, not by a smaller tool list: `--permission-mode dontAsk`
-/// with `--allowedTools Read,Grep,Glob` denies the calls outside the three reads that ask for a
-/// permission (edits, shell commands that write, WebFetch: refused on 2026-12-13 and 2026-12-16), and
-/// the fork keeps the parent's tool list. It is NOT read-only: a tool that asks for no permission
-/// runs (SendMessage and RemoteTrigger ran in a fork on 2026-12-16; README, Fork limits). The list
-/// is part of the prompt
-/// cache prefix: `--tools Read,Grep,Glob` made every fork write the whole context again (0.621 USD
-/// against 0.036 USD, measured 2026-12-13). Never remove a tool from the list (`--tools`,
-/// `--disallowedTools`, also as `Bash(*)`): it costs the cache. A `PreToolUse` deny hook passed with
-/// `--settings` keeps the cache (measured 2026-12-16); that is the way to make the fork read-only.
-pub fn fork_argv(session_id: &str, question: &str) -> Vec<String> {
+/// The fork keeps the parent's tool list, because the list is part of the prompt cache prefix:
+/// `--tools Read,Grep,Glob` made every fork write the whole context again (0.621 USD against 0.036
+/// USD, measured 2026-12-13), and `--disallowedTools` costs the cache too. Two rules limit it
+/// instead. `--permission-mode dontAsk` with `--allowedTools Read,Grep,Glob` refuses the calls that
+/// ask for a permission (edits, shell commands that write). `settings` (`fork_settings`) holds the
+/// `fork-guard` hook, which denies the tools that ask for none, such as SendMessage and
+/// RemoteTrigger; a hook does not change the prefix.
+pub fn fork_argv(session_id: &str, question: &str, settings: &str) -> Vec<String> {
     [
         "-p",
         "--resume",
@@ -102,6 +99,8 @@ pub fn fork_argv(session_id: &str, question: &str) -> Vec<String> {
         "dontAsk",
         "--allowedTools",
         "Read,Grep,Glob",
+        "--settings",
+        settings,
         "--strict-mcp-config",
         "--setting-sources",
         "",
@@ -113,6 +112,54 @@ pub fn fork_argv(session_id: &str, question: &str) -> Vec<String> {
     .iter()
     .map(|s| s.to_string())
     .collect()
+}
+
+/// The tools `fork-guard` lets through to the permission rule. `dontAsk` runs a Bash command only
+/// when it just reads, so Bash needs no denial here.
+const FORK_TOOLS: [&str; 4] = ["Read", "Grep", "Glob", "Bash"];
+
+/// What the `fork-guard` hook prints for one `PreToolUse` input: a denial, or `None` for a tool
+/// that goes on to the permission rule (never an `allow`, which would skip that rule). An input
+/// it cannot read is denied.
+pub fn fork_guard(input: &[u8]) -> Option<String> {
+    let input: Option<serde_json::Value> = serde_json::from_slice(input).ok();
+    let tool = input.as_ref().and_then(|v| v["tool_name"].as_str());
+    if tool.is_some_and(|t| FORK_TOOLS.contains(&t)) {
+        return None;
+    }
+    let reason = format!(
+        "{} is not allowed in a fork: answer from what you know, or read with Read, Grep and Glob",
+        tool.unwrap_or("a tool call with no readable name")
+    );
+    Some(
+        serde_json::json!({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": reason,
+        }})
+        .to_string(),
+    )
+}
+
+/// The path of the running bridge, without the ` (deleted)` that Linux adds when a reinstall
+/// replaced the file: the new file at that path is the guard.
+pub fn guard_exe(exe: PathBuf) -> PathBuf {
+    match exe.to_str().and_then(|p| p.strip_suffix(" (deleted)")) {
+        Some(p) if !exe.exists() => PathBuf::from(p),
+        _ => exe,
+    }
+}
+
+/// The `--settings` value of a fork: `<exe> fork-guard` before every tool call. Claude Code goes on
+/// with the call when a hook command cannot start, so a guard that is not a file is an error.
+pub fn fork_settings(exe: &Path) -> Result<String> {
+    let path = exe.to_str().filter(|_| exe.is_file());
+    let path = path.ok_or_else(|| BridgeError::NoForkGuard(exe.to_path_buf()))?;
+    let command = format!("'{}' fork-guard", path.replace('\'', "'\\''"));
+    Ok(serde_json::json!({"hooks": {"PreToolUse": [
+        {"hooks": [{"type": "command", "command": command}]}
+    ]}})
+    .to_string())
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -490,11 +537,12 @@ pub async fn ask_with_bound(
             return Err(BridgeError::BudgetExceeded { spent, bound });
         }
     }
+    let settings = fork_settings(&guard_exe(std::env::current_exe()?))?;
     // Read before the spawn: the fork restores this cost into its own total.
     let restored = restored_cost(target);
     let started = Instant::now();
     let mut cmd = Command::new(bin);
-    cmd.args(fork_argv(&target.session_id, question))
+    cmd.args(fork_argv(&target.session_id, question, &settings))
         .current_dir(&target.launch_cwd)
         .env("CLAUDE_CONFIG_DIR", &target.config_dir)
         .env("SESSION_BRIDGE_CHILD", "1")

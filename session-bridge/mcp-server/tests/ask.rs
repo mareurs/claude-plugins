@@ -1,8 +1,8 @@
 use chrono::NaiveDate;
 use session_bridge_mcp::ask::{
-    ask, ask_with_bound, clamp_timeout, daily_bound, fork_argv, fork_binary, locate_claude,
-    parse_fork_output, resolve_program, restored_cost, spent_today, ASK_NOTE, DAILY_BOUND_USD,
-    FAILED_ASK_CHARGE_USD, WRAPPER_PREFIX,
+    ask, ask_with_bound, clamp_timeout, daily_bound, fork_argv, fork_binary, fork_settings,
+    guard_exe, locate_claude, parse_fork_output, resolve_program, restored_cost, spent_today,
+    ASK_NOTE, DAILY_BOUND_USD, FAILED_ASK_CHARGE_USD, WRAPPER_PREFIX,
 };
 use session_bridge_mcp::endpoints::Endpoint;
 use session_bridge_mcp::error::BridgeError;
@@ -72,7 +72,7 @@ fn now_rfc() -> String {
 
 #[test]
 fn fork_argv_is_pinned() {
-    let got = fork_argv("S", "Q");
+    let got = fork_argv("S", "Q", "{}");
     let wrapped = format!("{WRAPPER_PREFIX}Q");
     let want: Vec<String> = [
         "-p",
@@ -84,6 +84,8 @@ fn fork_argv_is_pinned() {
         "dontAsk",
         "--allowedTools",
         "Read,Grep,Glob",
+        "--settings",
+        "{}",
         "--strict-mcp-config",
         "--setting-sources",
         "",
@@ -109,9 +111,9 @@ fn fork_argv_is_pinned() {
 #[test]
 fn fork_argv_keeps_the_parents_tool_list_so_the_fork_reads_its_cache() {
     // A tool taken out of the list changes the cached prefix: the fork then writes the whole
-    // context again (0.621 USD against 0.036 USD, measured 2026-12-13). A permission rule limits
-    // the fork instead; it is not read-only (README, Fork limits).
-    let argv = fork_argv("S", "Q");
+    // context again (0.621 USD against 0.036 USD, measured 2026-12-13). A permission rule and
+    // the `fork-guard` hook limit the fork instead (README, Fork limits).
+    let argv = fork_argv("S", "Q", "{}");
     for flag in ["--tools", "--disallowedTools", "--disallowed-tools"] {
         assert!(
             !argv.iter().any(|a| a == flag),
@@ -131,7 +133,7 @@ fn fork_argv_keeps_the_parents_tool_list_so_the_fork_reads_its_cache() {
 #[test]
 fn fork_argv_keeps_a_flag_looking_question_as_one_element_after_the_separator() {
     let q = "--resume other-id";
-    let argv = fork_argv("S", q);
+    let argv = fork_argv("S", q, "{}");
     let sep = argv.iter().position(|a| a == "--").unwrap();
     assert_eq!(argv.len(), sep + 2, "exactly one element after --");
     assert_eq!(argv[sep + 1], format!("{WRAPPER_PREFIX}{q}"));
@@ -142,8 +144,46 @@ fn fork_argv_keeps_a_flag_looking_question_as_one_element_after_the_separator() 
 
 #[test]
 fn the_fork_names_no_model_so_it_runs_on_the_sessions_own_and_reads_its_cache() {
-    let argv = fork_argv("S", "Q");
+    let argv = fork_argv("S", "Q", "{}");
     assert!(!argv.iter().any(|a| a == "--model"), "{argv:?}");
+}
+
+#[test]
+fn fork_settings_run_this_binary_as_the_guard_of_every_tool() {
+    let dir = tempfile::tempdir().unwrap();
+    let exe = dir.path().join("it's a bridge");
+    std::fs::write(&exe, "").unwrap();
+    let v: serde_json::Value = serde_json::from_str(&fork_settings(&exe).unwrap()).unwrap();
+    let entry = &v["hooks"]["PreToolUse"][0];
+    assert!(entry.get("matcher").is_none(), "no matcher: every tool");
+    let command = entry["hooks"][0]["command"].as_str().unwrap();
+    let quoted = exe.to_string_lossy().replace('\'', "'\\''");
+    assert_eq!(command, format!("'{quoted}' fork-guard"));
+}
+
+#[test]
+fn a_guard_that_is_not_on_disk_gives_no_settings_because_the_hook_would_fail_open() {
+    let dir = tempfile::tempdir().unwrap();
+    assert!(matches!(
+        fork_settings(&dir.path().join("gone")),
+        Err(BridgeError::NoForkGuard(_))
+    ));
+    assert!(matches!(
+        fork_settings(dir.path()),
+        Err(BridgeError::NoForkGuard(_))
+    ));
+}
+
+#[test]
+fn guard_exe_names_the_new_file_after_a_reinstall_replaced_the_running_one() {
+    assert_eq!(
+        guard_exe(PathBuf::from("/b/session-bridge (deleted)")),
+        PathBuf::from("/b/session-bridge")
+    );
+    assert_eq!(
+        guard_exe(PathBuf::from("/b/session-bridge")),
+        PathBuf::from("/b/session-bridge")
+    );
 }
 
 #[test]
@@ -270,6 +310,8 @@ async fn ask_runs_in_target_cwd_and_profile_with_env_scrubbed() {
     assert!(out.contains("token=unset"), "{out}");
     assert!(out.contains("claudecode=unset"), "{out}");
     assert!(out.contains("bridge_child=1"), "{out}");
+    let guard = fork_settings(&std::env::current_exe().unwrap()).unwrap();
+    assert!(out.contains(&format!("--settings {guard}")), "{out}");
     assert!(out.contains("--fork-session"), "{out}");
     assert!(out.contains("--no-session-persistence"), "{out}");
     assert!(!out.contains("--model"), "{out}");

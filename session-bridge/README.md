@@ -7,7 +7,7 @@ kind: doc
 A channel between the live Claude Code sessions on one machine. It does three things:
 
 - **Ask.** `ask_session` puts a question to another live session. A fork of that
-  session answers from its own context (a Claude Code fork is not read-only: see Fork limits). The session itself is not disturbed. An `agy` session
+  session answers from its own context (a fork only reads: see Fork limits). The session itself is not disturbed. An `agy` session
   is the exception: its live conversation answers (see below).
 - **Tell.** `post_notice` tells the other sessions of the same repository about a change.
   A filter shows a notice only to a session whose own work names the same thing.
@@ -123,7 +123,7 @@ A Claude or Codex caller's `ask_session` and `send_message` discover OpenCode on
 | Tool | Claude target | Codex target | OpenCode target |
 |---|---|---|---|
 | `list_sessions` | live sessions | loaded threads | live OpenCode sessions (rule above) |
-| `ask_session` | isolated fork that refuses edits but is not read-only (see Fork limits), target's profile pays | ephemeral read-only fork | read-only fork under the `session-bridge-reader` agent, marked as the bridge's own, deleted afterwards (also when the OpenCode plugin stops `session-bridge call` with SIGTERM on Esc or timeout: the bridge interrupts and removes the fork, bounded at 3 s, before it exits); needs the OpenCode plugin; outside the Claude USD meter; token usage returned; `cost_usd` is what OpenCode reports: `null` means unknown, and `0.0` (what a local provider reports) means no charge was reported, not that the run was free; `model` may be `provider/model`, set with `POST /api/session/{fork}/model`, which is taken from the OpenAPI document and is unmeasured (never live-tested) |
+| `ask_session` | isolated read-only fork (see Fork limits), target's profile pays | ephemeral read-only fork | read-only fork under the `session-bridge-reader` agent, marked as the bridge's own, deleted afterwards (also when the OpenCode plugin stops `session-bridge call` with SIGTERM on Esc or timeout: the bridge interrupts and removes the fork, bounded at 3 s, before it exits); needs the OpenCode plugin; outside the Claude USD meter; token usage returned; `cost_usd` is what OpenCode reports: `null` means unknown, and `0.0` (what a local provider reports) means no charge was reported, not that the run was free; `model` may be `provider/model`, set with `POST /api/session/{fork}/model`, which is taken from the OpenAPI document and is unmeasured (never live-tested) |
 | `send_message` | unsupported: refused with an error that points to `ask_session` | prompt into the original thread, may start a tool-using turn | queued prompt into the original session (`delivery: queue`: it does not interrupt a busy turn), status `queued`, `observed` or `unknown`; no model, agent or permission override; never resent |
 | `post_notice` | existing filter | existing filter | same channel; OpenCode sessions receive notices unfiltered |
 
@@ -248,19 +248,19 @@ works across repositories and profiles, for Claude Code sessions, Codex threads 
 ### Who pays, and the daily bound
 
 An ask is `claude -p --resume <target session> --fork-session --no-session-persistence
---permission-mode dontAsk --allowedTools Read,Grep,Glob`, started with the **target's**
+--permission-mode dontAsk --allowedTools Read,Grep,Glob --settings <guard>`, started with the **target's**
 `CLAUDE_CONFIG_DIR`. The **target's profile pays**, whichever profile asks. The fork keeps the
-parent's tool list and is limited by the permission rule only: a tool taken out of the list
+parent's tool list and is limited by the permission rule and a hook: a tool taken out of the list
 (`--tools`, `--disallowedTools`) would change the prompt cache prefix, and the fork would write
 the whole context of the session again instead of reading its cache.
 
-**Fork limits.** A Claude Code fork is not read-only. `dontAsk` refuses only the tools that ask
-for a permission: edits, shell commands that write, and `WebFetch` (all refused on 2026-12-16). A tool that asks for no permission runs: a fork ran `SendMessage` and `RemoteTrigger`
-on 2026-12-16, and the other tools of that kind in the parent's list (`PushNotification`,
-`CronCreate`, `Agent`, MCP tools) are untested. Text in the target's transcript can therefore
-make a fork message another session or call an API. A `PreToolUse` hook passed with `--settings`
-that denies every tool but Read, Grep and Glob keeps the cache and closed every probe (measured
-2026-12-16, not built). `scripts/fork-probe.sh` runs the probes.
+**Fork limits.** A Claude Code fork only reads. `dontAsk` refuses the tools that ask for a
+permission: edits and shell commands that write. Other tools ask for none (`SendMessage` and
+`RemoteTrigger` ran in a fork on 2026-12-16), so `--settings` holds a `PreToolUse` hook,
+`session-bridge fork-guard`, that denies every tool but `Read`, `Grep`, `Glob` and `Bash`. A hook
+does not change the prompt cache prefix. Claude Code goes on with a call when its hook cannot
+start, so the bridge starts no fork when its own binary is not on disk. `scripts/fork-probe.sh`
+shows what really runs.
 
 The bridge clears inherited authentication before starting a child. It loads only
 `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN` and
