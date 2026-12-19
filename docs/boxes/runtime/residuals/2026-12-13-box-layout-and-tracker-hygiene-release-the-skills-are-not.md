@@ -17,3 +17,7 @@ topics:
 **Done when:** `NO_PUSH=1 ./scripts/release.sh codescout-companion minor` ran (the operator's call), the profiles are reloaded, and the codescout repository holds `codescout/layout` with the two rows of that plan.
 
 **From:** finish of the box-layout plan.
+
+## Now
+
+The original box-layout merge a4c3af60 is an ancestor of the companion 1.27.7 version commit 041d980b. Subsequent box-layout fixes in 2cdd7061 remain in the checkout. On 2026-12-19, the Codex cache at 1.27.7 differed from the local marketplace at hooks/box-flush-stop.mjs. The original task still calls for confirmation of the reload and both layout records in the Codescout repository.
