@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -eu
 cs="${CODESCOUT_REPO:-$HOME/work/claude/codescout}"
+guard="$cs/tests/test_box_verbs_write_only_through_the_door.py"
+if [[ ! -f "$guard" || ! -r "$guard" ]]; then
+  printf 'SKIP: Set CODESCOUT_REPO to a checkout with the fixture test. File unavailable: %s\n' "$guard" >&2
+  exit 77
+fi
 git init -q .
 mkdir -p docs/trackers tests
 printf '/.codescout/derived.db*\n' > .gitignore
@@ -25,6 +30,6 @@ status: open
 
 No owner yet.
 MD
-cp "$cs/tests/test_box_verbs_write_only_through_the_door.py" tests/
+cp "$guard" tests/
 git add -A
-git -c user.name=eval -c user.email=eval@example.invalid commit -q -m "initial"
+git -c commit.gpgSign=false -c user.name=eval -c user.email=eval@example.invalid commit -q -m "initial"
