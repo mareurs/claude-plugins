@@ -203,6 +203,10 @@ File at once what you notice and will not fix in this session. A note in your re
 - **A migration lesson** (moving a tracker or a query to a box cost you a step, a citation or a surprise, or a move worked and is worth repeating) goes in the one migration box, `context-migration`, which lives in the codescout checkout, not in this repository. From the Codescout checkout, run `codescout box context-migration add --kind friction|win|residual|lesson|script|decision --title "…"`, and list first with `codescout box context-migration list`. Commit only your own paths there. Filing it is part of the move, not a later chore.
 - Not here: a typo (the commit message is enough), a feature idea, a dislike.
 
+## Decision Conflicts — an Opus subagent proposes
+
+A bug or friction fix, or any change that needs a decision, first searches the decisions recorded for its area: `codescout box find "<words>"` here, and `codescout box knowledge/adr find "<words>"` in the codescout checkout for the ADRs this repository follows (the IRON LAW above restates some of them). When the change conflicts with one of them or with a rule of this file, do not pick a side inline: dispatch a subagent with `model: "opus"`, give it the conflict, the decision keys and the evidence, and take back a proposal: keep the decision and change the fix, amend it, or supersede it. Show the proposal to the user before you change the decision or land the fix.
+
 ## Git Workflow
 
 Commit your own finished work at once; do not ask. Several sessions share this checkout, so staged or uncommitted work is swept into a peer's commit: `git add` explicit paths, never `-A`. A path does not guard against a peer's edit of the same file, so run `git diff <path>` before you commit a file that a peer may touch, and use `git add -p` when it holds hunks you did not write. Push only when asked. `release.sh` pushes at its last step, so run it with `NO_PUSH=1` unless the operator asked for the push.
