@@ -7,8 +7,8 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 AGY_DIR="$(cd "$HERE/.." && pwd)"
 PLUGINS=(session-bridge codescout-companion buddy legible)
 
-# 1. Node unit tests for the codescout-companion hook bridge.
-node --test "$HERE/codescout-companion.test.mjs"
+# 1. Node tests for the codescout-companion hook bridge.
+node --test "$HERE/codescout-companion.test.mjs" "$HERE/post-compact.test.mjs"
 
 # 2. Manifest JSON syntax + skill symlink integrity for every agy plugin.
 for p in "${PLUGINS[@]}"; do

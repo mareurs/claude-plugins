@@ -571,25 +571,25 @@ export function agentIdOrComplain(input, hookName) {
 }
 
 // Our own pid chain, capped at 10 hops: a corrupt or cyclic chain must not spin
-// inside a hook. Mirrors session-start.mjs's copy; kept separate so the
-// load-bearing SessionStart path is untouched by this instrumentation.
+// inside a hook, and SessionStart blocks the session from starting. core/lib-core.mjs holds
+// the same walk over an io port.
 //
-// The walk ENDS at the nearest agent host, a Claude Code or a Codex process. That process
+// The walk ENDS at the nearest agent host, a Claude Code, Codex or agy process. That process
 // spawned our servers, so they are all its children. Every ancestor above it belongs to
 // another session, one that started ours from inside a tool call (`claude -p` via
-// run_command/Bash, or a Codex thread started the same way). Matching those stamped that
-// session's server with our id. The Codex stop matters in the other direction too: a hook
-// run by a Codex thread under a Claude session used to walk THROUGH the `codex` process to
-// the Claude one and stamp that Claude session's server with the thread id.
+// run_command/Bash, or a Codex thread or an agy conversation started the same way). Matching
+// those stamps that session's server with our id, so every host must be known here: the walk
+// goes THROUGH a host that it does not know, to the session above it.
 // codescout:docs/issues/archive/2026-09-24-a-nested-claude-session-hijacks-its-ancestor-sessions-codescout-server.md
 // codescout:docs/issues/2026-11-09-shared-mcp-usage-misattributes-observation-work.md
+// docs/boxes/quality/bugs/2026-12-23-companion-sessionstart-agy-started-from-another-agent-s.md
 export function ownAncestry() {
   const seen = new Set();
   let pid = process.pid;
   for (let hop = 0; hop < 10; hop++) {
     if (pid <= 1 || seen.has(pid)) break;
     seen.add(pid);
-    if (isClaudeProcess(pid) || isCodexProcess(pid)) break;
+    if (isClaudeProcess(pid) || isCodexProcess(pid) || isAgyProcess(pid)) break;
     const parent = parentOf(pid);
     if (parent === null) break;
     pid = parent;
@@ -624,10 +624,20 @@ export function isClaudeProcess(pid) {
 // has a different comm and does not match). Linux-only, like the comm signal of
 // `isClaudeProcess`; elsewhere it answers false, which keeps the walk's old behaviour there.
 // codescout:docs/issues/2026-11-09-shared-mcp-usage-misattributes-observation-work.md
-export function isCodexProcess(pid) {
+function isCodexProcess(pid) {
+  return hasComm(pid, 'codex');
+}
+
+// Is `pid` an Antigravity CLI process? comm `agy`, for the terminal UI and `agy -p` alike (agy 1.6.1);
+// its codescout server is its child. Linux-only, as above.
+function isAgyProcess(pid) {
+  return hasComm(pid, 'agy');
+}
+
+function hasComm(pid, name) {
   if (process.platform !== 'linux') return false;
   try {
-    return readFileSync(`/proc/${pid}/comm`, 'utf8').trim() === 'codex';
+    return readFileSync(`/proc/${pid}/comm`, 'utf8').trim() === name;
   } catch {
     return false;
   }
@@ -654,7 +664,7 @@ export function markerSet(name, env = process.env) {
 
 
 // Is this hook run by a Codex session? The nearest agent host above us decides: ownAncestry()
-// stops at the first Claude Code or Codex process, so a Codex thread started from a Claude
+// stops at the first Claude Code, Codex or agy process, so a Codex thread started from a Claude
 // session reads as Codex and the other way round. False when no host is found (a bare shell, a
 // test), which keeps the Claude Code wording, the default of every hook text. Hook texts that
 // name a Claude Code tool (Skill, ToolSearch) or command (/mcp, `claude mcp list`) branch on it:
@@ -664,9 +674,8 @@ export function isCodexHost() {
   return host !== undefined && isCodexProcess(host);
 }
 
-// Is this hook run by the Antigravity CLI (agy) bridge? Process ancestry cannot tell, because agy
-// may run inside a Claude Code or Codex shell; the bridge marks its hook children with
-// CS_COMPANION_HARNESS=agy.
+// Is this hook run by the Antigravity CLI (agy) bridge? The bridge marks its hook children with
+// CS_COMPANION_HARNESS=agy, which works on every platform; process ancestry can tell only on Linux.
 export function isAgyHost(env = process.env) {
   return env.CS_COMPANION_HARNESS === 'agy';
 }
@@ -748,6 +757,7 @@ export function isSlotOfAnotherCodexThread(e, sessionId, ancestry) {
 export function parentOf(pid) {
   try {
     if (process.platform === 'linux') {
+      // Field 4. The comm field (2) may hold spaces and parentheses, so split after the LAST ')'.
       const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
       const rest = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
       const ppid = Number.parseInt(rest[1], 10);

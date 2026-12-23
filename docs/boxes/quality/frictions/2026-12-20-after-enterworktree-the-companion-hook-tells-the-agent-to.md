@@ -1,14 +1,15 @@
 ---
 kind: entry
-status: inbox
+status: fixing
 title: After EnterWorktree the companion hook tells the agent to activate another session's worktree
 created: 2026-12-20
 entry_kind: friction
 friction_kind: other
 log:
 - '2026-12-20 inbox created codescout:ed4fc7b4-ee55-4681-b51b-c8fc01684e32'
+- '2026-12-23 inbox -> fixing codescout:1dc07a26-147e-42aa-b3b1-9be0e2cfda7b'
 severity: low
-status_since: 2026-12-20
+status_since: 2026-12-23
 tool: EnterWorktree
 ---
 
@@ -23,3 +24,10 @@ The hook that runs after EnterWorktree said to call workspace(action="activate")
 Reproduced with two worktrees, `mine` (entered) and `peer` (newer): a response with `worktreePath` = `mine` gives `Call workspace(action="activate", path=".../peer")`; the same response with `worktree_path` gives `.../mine`. The codescout-active marker and `.cs-worktree-pending` go to the wrong worktree by the same path. The fixtures use `worktree_path`, so the tests stay green.
 
 **Fix:** read `worktreePath` first, and change the fixtures to the real field. Add a case with a newer peer worktree.
+
+## Fix provenance
+
+- **SHA:** 37f225223c2aa1f194a7da8804033815329ad64b (main)
+- **patch-id:** 4d61cc447a9708370eceae342577483c32fa87a6
+
+The hook reads `worktreePath`; the two guessed names are gone. Test: `post-tool.test.mjs`, "the guidance and both markers name the entered worktree, not a newer worktree of a peer" (red before the change). Not observed in a live EnterWorktree yet: when one names the entered path, close as fixed-verified.

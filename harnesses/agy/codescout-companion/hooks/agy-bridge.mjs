@@ -13,6 +13,7 @@ import { nodeIo } from '../../../../codescout-companion/hooks/io-node.mjs';
 import { detectFacts } from '../../../../codescout-companion/hooks/core/lib-core.mjs';
 import { norm } from '../../../../codescout-companion/hooks/core/guard-rules.mjs';
 import { editGuards } from '../../../../codescout-companion/hooks/core/edit-guards.mjs';
+import { takeNewCheckpoint } from './checkpoint.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CC_HOOKS = join(HERE, '..', '..', '..', '..', 'codescout-companion', 'hooks');
@@ -201,15 +202,54 @@ export function handleSessionStart(payload) {
   return emitInjectSteps(ctx);
 }
 
-export function handlePreInvocation(payload) {
+// The block after a compaction, the like of the POST-COMPACT block of codescout-companion's session-start.mjs,
+// in the call form of agy. The session's own scratch box leads when it holds open entries, plans included.
+export function postCompactText(openEntries, server = 'codescout') {
+  const call = (tool, args) => `call_mcp_tool(ServerName="${server}", ToolName="${tool}", Arguments=${args})`;
+  const scratch = openEntries > 0
+    ? `→ FIRST, before you continue the task, run \`codescout box scratch list --full --json\`: it prints the ${openEntries} open ${openEntries === 1 ? 'entry' : 'entries'} that this session wrote (its plan, what it found, what it left). The operator's latest message outranks a plan. Correct or close an entry that is no longer true.
+`
+    : '';
+  return `POST-COMPACT: Context was just compacted.
+${scratch}→ ${scratch ? 'Then' : 'As your FIRST action:'} ${call('workspace', '{"post_compact":true}')}. It flushes stale LSP position caches.
+   The first navigation call after it (symbol_at, references) may wait for the language server to start; if it times out, re-run it.
+→ Then run \`codescout box changes\`: it lists the box entries that other sessions filed, closed or edited since you last looked (titles only, no bodies).
+Run \`codescout box\` commands with ${call('run_command', '{"command":"..."}')}.`;
+}
+
+async function postCompactContext(payload, cwd) {
+  const facts = await detectFactsForAgy(cwd, nodeIo());
+  if (facts.HAS_CODESCOUT !== 'true') return '';
+  // Loaded here and not at the top: their import costs more than the whole check of a normal turn.
+  const { git, resolveCodescoutBinary } = await import('../../../../codescout-companion/hooks/lib.mjs');
+  const { scratchOpenCount } = await import('../../../../codescout-companion/hooks/scratch-pointer.mjs');
+  const open = scratchOpenCount({
+    root: git(cwd, ['rev-parse', '--show-toplevel']),
+    binary: resolveCodescoutBinary(cwd),
+    sessionId: payload.conversationId,
+    codex: false,
+    plans: true,
+    timeoutMs: 5000, // a call that fails here costs the session its scratch line, and the block comes only once
+    env: subHookEnv(),
+  });
+  return postCompactText(open ?? 0, facts.CS_SERVER_NAME);
+}
+
+export async function handlePreInvocation(payload) {
   const cwd = resolveCwd(payload);
-  const ccPayload = {
-    session_id: payload?.conversationId || '',
-    cwd,
-    hook_event_name: 'UserPromptSubmit',
-  };
-  const ctx = runSubHook('constitution-brief.mjs', ccPayload, 5000);
-  return emitInjectSteps(ctx);
+  const ccPayload = { session_id: payload?.conversationId || '', cwd };
+  const blocks = [];
+  if (takeNewCheckpoint({ conversationId: payload?.conversationId, transcriptPath: payload?.transcriptPath })) {
+    // Before constitution-brief: the raised epoch is what makes it show the rules again.
+    runSubHook('constitution-epoch-bump.mjs', { ...ccPayload, hook_event_name: 'PreCompact' }, 2000);
+    try {
+      blocks.push(await postCompactContext(payload, cwd));
+    } catch {
+      /* the rules below still go out */
+    }
+  }
+  blocks.push(runSubHook('constitution-brief.mjs', { ...ccPayload, hook_event_name: 'UserPromptSubmit' }, 5000));
+  return emitInjectSteps(blocks.filter(Boolean).join('\n\n'));
 }
 
 export async function handlePreToolUse(payload, opts = {}) {
@@ -274,7 +314,7 @@ async function main() {
   let out;
   try {
     if (event === 'session-start') out = handleSessionStart(payload);
-    else if (event === 'pre-invocation') out = handlePreInvocation(payload);
+    else if (event === 'pre-invocation') out = await handlePreInvocation(payload);
     else if (event === 'pre-tool-use') out = await handlePreToolUse(payload);
     else out = {};
   } catch {

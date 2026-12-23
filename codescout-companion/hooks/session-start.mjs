@@ -12,8 +12,8 @@ import {
 } from 'node:fs';
 import { join, dirname, isAbsolute } from 'node:path';
 import { homedir } from 'node:os';
-import { spawn, execFileSync } from 'node:child_process';
-import { readInput, detectFor, git, stateHome as xdgStateDir, emit, isClaudeProcess, isCodexProcess, isCodexHost, isAgyHost, skillToolAbsentFromArgv, stampSlotIfStale, isSlotOfAnotherCodexThread, resolveCodescoutBinary } from './lib.mjs';
+import { spawn } from 'node:child_process';
+import { readInput, detectFor, git, stateHome as xdgStateDir, emit, ownAncestry, isClaudeProcess, isCodexHost, isAgyHost, skillToolAbsentFromArgv, stampSlotIfStale, isSlotOfAnotherCodexThread, resolveCodescoutBinary } from './lib.mjs';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { fetchRootView, hotViewBlock } from './hot-view.mjs';
@@ -132,49 +132,6 @@ if (existsSync(csActiveDir)) {
   }
 }
 
-// Our own pid chain, capped at 10 hops: a corrupt or cyclic chain must not spin
-// inside a SessionStart hook, which blocks the session from starting.
-function ownAncestry() {
-  const seen = new Set();
-  let pid = process.pid;
-  for (let hop = 0; hop < 10; hop++) {
-    if (pid <= 1 || seen.has(pid)) break;
-    seen.add(pid);
-    // Stop at the NEAREST agent host, a Claude Code or a Codex process: our servers are its
-    // children, and every ancestor above it belongs to a session that started ours from a
-    // tool call. Without the Codex stop, a Codex thread under a Claude session walked through
-    // to the Claude process and stamped that session's server with the thread id.
-    // Why two signals identify a Claude process: `isClaudeProcess` in lib.mjs.
-    // codescout:docs/issues/archive/2026-09-24-a-nested-claude-session-hijacks-its-ancestor-sessions-codescout-server.md
-    // codescout:docs/issues/2026-11-09-shared-mcp-usage-misattributes-observation-work.md
-    if (isClaudeProcess(pid) || isCodexProcess(pid)) break;
-    const parent = parentOf(pid);
-    if (parent === null) break;
-    pid = parent;
-  }
-  return seen;
-}
-
-function parentOf(pid) {
-  try {
-    if (process.platform === 'linux') {
-      // Field 4 of /proc/<pid>/stat. The comm field (2) may contain spaces and
-      // parens, so split after the LAST ')' rather than on whitespace.
-      const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
-      const rest = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
-      const ppid = Number.parseInt(rest[1], 10);
-      return Number.isNaN(ppid) ? null : ppid;
-    }
-    const out = execFileSync('ps', ['-o', 'ppid=', '-p', String(pid)], {
-      encoding: 'utf8',
-      timeout: 2000,
-    });
-    const ppid = Number.parseInt(out.trim(), 10);
-    return Number.isNaN(ppid) ? null : ppid;
-  } catch {
-    return null;
-  }
-}
 // False only when our Claude's own command line proves this session has no `Skill` tool
 // (launched with `--tools` that omits it). Everything else — no Claude process found,
 // unreadable argv, a non-Linux host — answers true, so the skills block stays, as before.

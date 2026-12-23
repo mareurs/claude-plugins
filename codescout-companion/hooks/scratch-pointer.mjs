@@ -45,12 +45,12 @@ export function scratchChildEnv(baseEnv, sessionId, codex) {
 // How many open entries the session's own scratch box holds, or null when the gate is shut: no root,
 // binary or session id, a binary without the verb, a refusal, a timeout, or an answer of another shape.
 // Entries of kind `plan` are left out (the sweep of the binary leaves them out too): a plan is for the
-// session that wrote it, so it adds no line for a subagent.
-export function scratchOpenCount({ root, binary, sessionId, codex, timeoutMs = 3000, env = process.env }) {
+// session that wrote it, so it adds no line for a subagent. `plans: true` counts them, for a text to that session.
+export function scratchOpenCount({ root, binary, sessionId, codex, plans = false, timeoutMs = 3000, env = process.env }) {
   if (!root || !binary || !sessionId) return null;
   const answer = codescoutJson(binary, ['box', '--project', root, 'scratch', 'list', '--json'], timeoutMs, scratchChildEnv(env, sessionId, codex));
   if (answer?.shown !== true || !Array.isArray(answer.entries)) return null;
-  return answer.entries.filter((e) => e?.status === 'open' && e.kind !== 'plan').length;
+  return answer.entries.filter((e) => e?.status === 'open' && (plans || e.kind !== 'plan')).length;
 }
 
 // The number of open entries that OTHER sessions left in their scratch boxes, or null when the call fails:

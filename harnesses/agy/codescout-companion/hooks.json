@@ -11,7 +11,7 @@
       {
         "type": "command",
         "command": "./hooks/run.sh pre-invocation",
-        "timeout": 8
+        "timeout": 15
       }
     ],
     "PreToolUse": [
