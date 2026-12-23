@@ -382,6 +382,18 @@ export const register: Register = on => {
     return result
   }).catch(($, e, next) => next(e))
 
+  // `session.compact` passes a user's mod by, but the command itself is heard. Until the next reply the engine
+  // still reports the tokens from before the compaction, so the gauge goes until `turn.complete` reads new ones.
+  on('command.run', { command: 'compact' }, async ($, e, next) => {
+    const result = await next(e)
+    try {
+      if (!result.text?.startsWith('Error')) {
+        await update($, snapAtom, snap => snap && { ...snap, ctx: undefined, tokens: undefined })
+      }
+    } catch {}
+    return result
+  }).catch(($, e, next) => next(e))
+
   on('turn.complete', async ($, e, next) => {
     try {
       await refresh($)

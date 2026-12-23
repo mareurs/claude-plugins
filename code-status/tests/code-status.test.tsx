@@ -34,6 +34,10 @@ type DrawOptions = {
   modelAfter?: string
   steps?: Array<Pick<TurnStepInput, 'model' | 'effort' | 'agentId'>>
   effortCommand?: { args: string; reply: string }
+  // What `/compact` prints: nothing when it compacted, `Error: …` when it did not. Absent: not run.
+  compact?: { text?: string }
+  // The tokens in use at the end of a turn that follows.
+  turnAfter?: number
 }
 
 // Draws the status line over a session whose engine answers as set below, and returns what the mod
@@ -52,10 +56,11 @@ async function draw($: any, on: any, opts: DrawOptions = {}) {
   on('session.model', () => ({ value: model }))
   // configRoot is absent: the profile folder comes from the transcript path
   on('session.info', () => ({ value: { transcriptPath: '/home/u/.claude-work/projects/p/abc-123.jsonl' } }))
+  let tokens = opts.tokens ?? 68000
   on('session.usage', () => ({
     value: {
       startedAt: Date.now() - 8_040_000,
-      context: { window: opts.window ?? 200000, tokens: opts.tokens ?? 68000, percent: 34 },
+      context: { window: opts.window ?? 200000, tokens, percent: 34 },
       rateLimits: opts.noLimits ? [] : [{ kind: 'five_hour', percentUsed: 12, resetsAt: new Date(Date.now() + 7800000).toISOString() }],
       cost: { usd: 0.42 },
     },
@@ -91,6 +96,8 @@ async function draw($: any, on: any, opts: DrawOptions = {}) {
     effortCalls += 1
     return { text: opts.effortCommand?.reply }
   })
+  on('command.run', { command: 'compact' }, () => ({ ...opts.compact }))
+  on('turn.complete', (_: any, e: any) => ({ text: e.answer }))
   let seen = ''
   on('ui.render', ($: any, e: any) => {
     seen = e.props.text
@@ -108,6 +115,12 @@ async function draw($: any, on: any, opts: DrawOptions = {}) {
     const result = await $.command.run({ command: 'effort', args: opts.effortCommand.args })
     expect(result.text).toBe(opts.effortCommand.reply)
     expect(effortCalls).toBe(1)
+  }
+  // The engine's own figure stays the one of the last reply (measured on 2.1.357), so `tokens` does not change here.
+  if (opts.compact) expect(await $.command.run({ command: 'compact', args: '' })).toEqual(opts.compact)
+  if (opts.turnAfter !== undefined) {
+    tokens = opts.turnAfter
+    await $.turn.complete({ turnId: 'turn-after', answer: 'done', reason: 'answer', durationMs: 1, isAborted: false })
   }
   model = opts.modelAfter ?? model // what /model does between turns
   const ui = await $.ui.mount({
@@ -197,6 +210,34 @@ test('directory labels preserve literal POSIX backslashes', async ($, on) => {
 test('directory labels split Windows paths', async ($, on) => {
   const windows = await draw($, on, { cwd: 'C:\\work\\feature\\' })
   expect(plain(windows.seen)).toContain('│ feature │')
+})
+
+test('a /compact takes the context gauge off the row, and nothing else', async ($, on) => {
+  const row = plain((await draw($, on, { compact: {} })).seen.split('\n')[0] ?? '')
+
+  expect(row).not.toContain('ctx')
+  expect(row).not.toContain('68k')
+  expect(row).toContain('Sonnet 5.5')
+  expect(row).toContain('5h ▰▱▱▱▱ 12%')
+  expect(row).toContain('$0.42')
+})
+
+test('the context gauge is back at the end of the turn after a /compact', async ($, on) => {
+  const row = plain((await draw($, on, { compact: {}, turnAfter: 20000 })).seen.split('\n')[0] ?? '')
+
+  expect(row).toContain('ctx ▰▱▱▱▱ 10% 20k/200k')
+})
+
+test('a /compact that prints the lines of its hooks still takes the gauge off', async ($, on) => {
+  const { seen } = await draw($, on, { compact: { text: 'Compacted PreCompact [node bump.mjs] completed successfully' } })
+
+  expect(plain(seen)).not.toContain('ctx')
+})
+
+test('a /compact that compacted nothing leaves the context gauge', async ($, on) => {
+  const { seen } = await draw($, on, { compact: { text: 'Error: No messages to compact' } })
+
+  expect(plain(seen)).toContain('ctx ▰▰▱▱▱ 34% 68k/200k')
 })
 
 test('a /model between turns shows at the next draw, with no refresh', async ($, on) => {
