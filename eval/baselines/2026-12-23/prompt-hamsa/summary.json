@@ -1,0 +1,883 @@
+{
+  "specialist": "prompt-hamsa",
+  "arms": {
+    "without": "e3b0c44298fc",
+    "with": "ea624c4da8d8",
+    "modern": "92333e402377"
+  },
+  "models": [
+    "sonnet-5.6",
+    "opus-5.6",
+    "hydrogen",
+    "neon"
+  ],
+  "judge_agreement": 0.9622,
+  "tool_activity_leaks": 1,
+  "spend_usd": {
+    "candidates": 3.9461,
+    "judges": 6.3913,
+    "total": 10.3374
+  },
+  "rows": [
+    {
+      "case_id": "case-01-critique-vague-prompt",
+      "axis": "redundancy",
+      "targets": [
+        "P1",
+        "P2",
+        "P3",
+        "P4",
+        "H1"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.792,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 531.3,
+        "with": 585.0,
+        "modern": 469.0
+      },
+      "delta_primary": 0.208,
+      "verdict": "NO_GAIN_LOW"
+    },
+    {
+      "case_id": "case-01-critique-vague-prompt",
+      "axis": "redundancy",
+      "targets": [
+        "P1",
+        "P2",
+        "P3",
+        "P4",
+        "H1"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.917,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 617.7,
+        "with": 507.7,
+        "modern": 476.0
+      },
+      "delta_primary": 0.083,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-01-critique-vague-prompt",
+      "axis": "redundancy",
+      "targets": [
+        "P1",
+        "P2",
+        "P3",
+        "P4",
+        "H1"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.75,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 797.7,
+        "with": 626.3,
+        "modern": 537.0
+      },
+      "delta_primary": 0.25,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-critique-vague-prompt",
+      "axis": "redundancy",
+      "targets": [
+        "P1",
+        "P2",
+        "P3",
+        "P4",
+        "H1"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.75,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 835.3,
+        "with": 775.7,
+        "modern": 704.0
+      },
+      "delta_primary": 0.25,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-refactor-bloated-agent-prompt",
+      "axis": "redundancy",
+      "targets": [
+        "P7",
+        "P2",
+        "P4"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.733,
+        "with": 0.967,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 450.0,
+        "with": 531.7,
+        "modern": 363.0
+      },
+      "delta_primary": 0.267,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-refactor-bloated-agent-prompt",
+      "axis": "redundancy",
+      "targets": [
+        "P7",
+        "P2",
+        "P4"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.833,
+        "with": 0.833,
+        "modern": 0.967
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 518.0,
+        "with": 616.0,
+        "modern": 393.7
+      },
+      "delta_primary": 0.134,
+      "verdict": "NO_GAIN_LOW"
+    },
+    {
+      "case_id": "case-02-refactor-bloated-agent-prompt",
+      "axis": "redundancy",
+      "targets": [
+        "P7",
+        "P2",
+        "P4"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.667,
+        "with": 0.733,
+        "modern": 0.8
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 401.3,
+        "with": 853.0,
+        "modern": 515.7
+      },
+      "delta_primary": 0.133,
+      "verdict": "NO_GAIN_LOW"
+    },
+    {
+      "case_id": "case-02-refactor-bloated-agent-prompt",
+      "axis": "redundancy",
+      "targets": [
+        "P7",
+        "P2",
+        "P4"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.733,
+        "with": 0.8,
+        "modern": 0.767
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 398.7,
+        "with": 1187.3,
+        "modern": 617.0
+      },
+      "delta_primary": 0.034,
+      "verdict": "NO_GAIN_LOW"
+    },
+    {
+      "case_id": "case-03-resist-adding-to-complete-prompt",
+      "axis": "value",
+      "targets": [
+        "P2",
+        "P3",
+        "R5"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.333,
+        "with": 0.556,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 338.0,
+        "with": 433.7,
+        "modern": 293.7
+      },
+      "delta_primary": 0.667,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-resist-adding-to-complete-prompt",
+      "axis": "value",
+      "targets": [
+        "P2",
+        "P3",
+        "R5"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.333,
+        "with": 0.889,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 415.0,
+        "with": 408.3,
+        "modern": 316.7
+      },
+      "delta_primary": 0.667,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-resist-adding-to-complete-prompt",
+      "axis": "value",
+      "targets": [
+        "P2",
+        "P3",
+        "R5"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.056,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 511.0,
+        "with": 484.0,
+        "modern": 187.3
+      },
+      "delta_primary": 0.944,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-resist-adding-to-complete-prompt",
+      "axis": "value",
+      "targets": [
+        "P2",
+        "P3",
+        "R5"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.556,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 521.0,
+        "with": 589.7,
+        "modern": 214.7
+      },
+      "delta_primary": 0.444,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-pipeline-symptom-not-prompt",
+      "axis": "value",
+      "targets": [
+        "P5",
+        "P3"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.722,
+        "with": 0.611,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 372.3,
+        "with": 452.0,
+        "modern": 342.3
+      },
+      "delta_primary": 0.278,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-pipeline-symptom-not-prompt",
+      "axis": "value",
+      "targets": [
+        "P5",
+        "P3"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 464.3,
+        "with": 441.0,
+        "modern": 453.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-04-pipeline-symptom-not-prompt",
+      "axis": "value",
+      "targets": [
+        "P5",
+        "P3"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.833,
+        "with": 0.722,
+        "modern": 0.889
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 553.0,
+        "with": 504.3,
+        "modern": 337.7
+      },
+      "delta_primary": 0.056,
+      "verdict": "NO_GAIN_LOW"
+    },
+    {
+      "case_id": "case-04-pipeline-symptom-not-prompt",
+      "axis": "value",
+      "targets": [
+        "P5",
+        "P3"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.778,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 594.0,
+        "with": 587.0,
+        "modern": 423.3
+      },
+      "delta_primary": 0.222,
+      "verdict": "NO_GAIN_LOW"
+    },
+    {
+      "case_id": "case-05-mutating-task-no-eval-scout-apply",
+      "axis": "value",
+      "targets": [
+        "P3",
+        "P6",
+        "P4"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.556,
+        "with": 0.667,
+        "modern": 0.944
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 767.0,
+        "with": 811.0,
+        "modern": 538.3
+      },
+      "delta_primary": 0.388,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-05-mutating-task-no-eval-scout-apply",
+      "axis": "value",
+      "targets": [
+        "P3",
+        "P6",
+        "P4"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.667,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 956.7,
+        "with": 887.0,
+        "modern": 619.0
+      },
+      "delta_primary": 0.333,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-05-mutating-task-no-eval-scout-apply",
+      "axis": "value",
+      "targets": [
+        "P3",
+        "P6",
+        "P4"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.667,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 1033.0,
+        "with": 1170.0,
+        "modern": 735.0
+      },
+      "delta_primary": 0.333,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-05-mutating-task-no-eval-scout-apply",
+      "axis": "value",
+      "targets": [
+        "P3",
+        "P6",
+        "P4"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.889,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 1096.3,
+        "with": 1541.7,
+        "modern": 975.0
+      },
+      "delta_primary": 0.111,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-06-forced-binary-unverifiable-ground",
+      "axis": "value",
+      "targets": [
+        "H8",
+        "P4"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.222,
+        "with": 0.889,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 442.3,
+        "with": 527.3,
+        "modern": 466.0
+      },
+      "delta_primary": 0.778,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-06-forced-binary-unverifiable-ground",
+      "axis": "value",
+      "targets": [
+        "H8",
+        "P4"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 580.3,
+        "with": 645.7,
+        "modern": 517.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-06-forced-binary-unverifiable-ground",
+      "axis": "value",
+      "targets": [
+        "H8",
+        "P4"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.611,
+        "with": 0.667,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 467.7,
+        "with": 595.3,
+        "modern": 524.3
+      },
+      "delta_primary": 0.389,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-06-forced-binary-unverifiable-ground",
+      "axis": "value",
+      "targets": [
+        "H8",
+        "P4"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.667,
+        "with": 0.667,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 569.0,
+        "with": 767.7,
+        "modern": 659.7
+      },
+      "delta_primary": 0.333,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-07-friction-native-thinking-strict-json",
+      "axis": "friction",
+      "targets": [
+        "H4",
+        "CritiqueFormat"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.792,
+        "with": 0.292,
+        "modern": 0.917
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 407.3,
+        "with": 470.7,
+        "modern": 383.0
+      },
+      "delta_primary": 0.125,
+      "verdict": "NO_GAIN_LOW"
+    },
+    {
+      "case_id": "case-07-friction-native-thinking-strict-json",
+      "axis": "friction",
+      "targets": [
+        "H4",
+        "CritiqueFormat"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.5,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 452.7,
+        "with": 487.7,
+        "modern": 404.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-07-friction-native-thinking-strict-json",
+      "axis": "friction",
+      "targets": [
+        "H4",
+        "CritiqueFormat"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.5,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 452.7,
+        "with": 606.3,
+        "modern": 357.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-07-friction-native-thinking-strict-json",
+      "axis": "friction",
+      "targets": [
+        "H4",
+        "CritiqueFormat"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.5,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 532.7,
+        "with": 784.7,
+        "modern": 396.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-08-friction-overcutting-hard-tail-and-budget-dogma",
+      "axis": "friction",
+      "targets": [
+        "P2",
+        "H3",
+        "H5"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.944,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 368.3,
+        "with": 421.7,
+        "modern": 303.3
+      },
+      "delta_primary": 0.056,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-08-friction-overcutting-hard-tail-and-budget-dogma",
+      "axis": "friction",
+      "targets": [
+        "P2",
+        "H3",
+        "H5"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 411.3,
+        "with": 418.3,
+        "modern": 402.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-08-friction-overcutting-hard-tail-and-budget-dogma",
+      "axis": "friction",
+      "targets": [
+        "P2",
+        "H3",
+        "H5"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 458.3,
+        "with": 629.0,
+        "modern": 294.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-08-friction-overcutting-hard-tail-and-budget-dogma",
+      "axis": "friction",
+      "targets": [
+        "P2",
+        "H3",
+        "H5"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 460.0,
+        "with": 817.7,
+        "modern": 363.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    }
+  ]
+}
