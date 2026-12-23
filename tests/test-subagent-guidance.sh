@@ -419,6 +419,21 @@ if assert_context_contains "$OUT" "project memories exist"; then
   fail "whitespace-only memory name: must NOT emit the inline header" "$OUT"
 else pass "whitespace-only memory name: no inline header"; fi
 
+# --- Memories box (`docs/boxes/memories/*`, codescout ADR 2026-12-21) → directs subagents to
+# --- `codescout box memories` even when `.codescout/memories/onboarding.md` is still present,
+# --- and neither branch hardcodes deleted legacy topic names (`architecture`, `gotchas`).
+make_git_repo "$T/boxmem"
+write_routing_config "$T/boxmem" '{"server_name":"codescout"}'
+mkdir -p "$T/boxmem/.codescout/memories" "$T/boxmem/docs/boxes/memories/core"
+echo "# onboarding" > "$T/boxmem/.codescout/memories/onboarding.md"
+printf -- '---\ntype: memory\n---\n' > "$T/boxmem/docs/boxes/memories/core/readme.md"
+OUT=$(run_hook "$T/boxmem" "general-purpose")
+if assert_context_contains "$OUT" 'codescout box memories' \
+   && ! assert_context_contains "$OUT" 'project memories exist' \
+   && ! assert_context_contains "$OUT" 'usually pay off'; then
+  pass "memories box: points subagent to codescout box memories without legacy topic bait"
+else fail "memories box: points subagent to codescout box memories" "$OUT"; fi
+
 # --- Non-git cwd → the `|| cwd` fallback. Every fixture above is a git repo,
 # --- so root always resolved via `git rev-parse --show-toplevel`; a plain
 # --- directory (no make_git_repo) exercises the fallback branch instead.

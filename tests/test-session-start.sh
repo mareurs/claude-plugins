@@ -330,4 +330,42 @@ done
 
 rm -f "$SF/root.json"
 
+# --- Test 15: docs/boxes/memories/* (codescout ADR 2026-12-21) takes precedence over .codescout/memories/ ---
+make_git_repo "$T/t15"
+write_ce_mcp_json "$T/t15"
+make_ce_dir "$T/t15"
+mkdir -p "$T/t15/.codescout/memories" "$T/t15/docs/boxes/memories/core"
+echo "# onboarding marker" > "$T/t15/.codescout/memories/onboarding.md"
+cat > "$T/t15/docs/boxes/memories/core/readme.md" <<'EOF'
+---
+type: memory
+---
+# Core
+EOF
+OUT=$(printf '{"cwd":"%s"}' "$T/t15" | node "$HOOK" 2>/dev/null)
+if assert_context_contains "$OUT" "codescout MEMORIES: memories/core" \
+   && assert_context_contains "$OUT" 'codescout box memories' \
+   && ! assert_context_contains "$OUT" 'codescout MEMORIES: onboarding' \
+   && ! assert_context_contains "$OUT" 'memory(action="read"'; then
+  pass "memories box: prefers memories/core and filters onboarding marker"
+else
+  fail "memories box: prefers memories/core and filters onboarding marker" "$OUT"
+fi
+
+# Partially migrated repo (memories/core + non-onboarding topic) notes remaining topic count;
+# nested collection (`memories/infra/ci`) is found while ended (`ended:`) and support (`files`, `scripts`) folders are skipped.
+echo "# gotchas" > "$T/t15/.codescout/memories/gotchas.md"
+mkdir -p "$T/t15/docs/boxes/memories/infra/ci" "$T/t15/docs/boxes/memories/retired" "$T/t15/docs/boxes/memories/core/files/x"
+printf -- '---\ntype: memory\n---\n' > "$T/t15/docs/boxes/memories/infra/ci/readme.md"
+printf -- '---\ntype: memory\nended: 2026-12-20\n---\n' > "$T/t15/docs/boxes/memories/retired/readme.md"
+printf -- '---\ntype: memory\n---\n' > "$T/t15/docs/boxes/memories/core/files/x/readme.md"
+OUT=$(printf '{"cwd":"%s"}' "$T/t15" | node "$HOOK" 2>/dev/null)
+if assert_context_contains "$OUT" 'codescout MEMORIES: memories/core memories/infra/ci; + 1 topic via memory(action="list")' \
+   && ! assert_context_contains "$OUT" 'memories/retired' \
+   && ! assert_context_contains "$OUT" 'files/x'; then
+  pass "memories box: nested collections + extra topic count, skipping ended and support folders"
+else
+  fail "memories box: nested collections + extra topic count" "$OUT"
+fi
+
 print_summary "session-start"

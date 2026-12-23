@@ -30,7 +30,7 @@ A **seam** is a place where your next action depends on the current shape of cod
    ↓
 2. Compare (plan vs reality)
    ↓
-3. If gap     → plan drift: friction entry; tool friction: frictions inbox (Phase 3)
+3. If gap     → plan drift: friction entry; tool friction: scratch friction (Phase 3)
    If win     → win entry  (pattern that prevented worse)
    If match   → silent resume (no entry needed)
    ↓
@@ -75,7 +75,7 @@ State what the plan / docs said vs. what reality holds. **Match** → resume, no
 
 Findings go into the repository's one **recon box**, key `recon`, a stream that this skill makes at its first run.
 
-**Route the gap first.** Plan drift (a plan, doc or memory disagrees with the code) takes a `friction` entry in the recon box, and a win takes a `win` entry. A **tool friction** (a codescout tool, hook or box verb cost you calls) goes to the frictions inbox, not the recon box: `codescout box frictions note --title "<one line>" --tool <tool name>`. Details and the no-box fallback: `references/tool-friction-routing.md`.
+**Route the gap first.** Plan drift (a plan, doc or memory disagrees with the code) takes a `friction` entry in the recon box, and a win takes a `win` entry. A **tool friction** (a codescout tool, hook or box verb cost you calls) goes to this session's scratch box, not the recon box: `codescout box scratch add --kind friction --title "<one line>" --text body -` (name the tool and what happened; the next `codescout box` in the main checkout promotes it to the `frictions` target when one exists). Details: `references/tool-friction-routing.md`.
 
 **Before you cite a confirming result as evidence, name the proposition it proves — then ask whether a broken world produces the same result.** An uncontended 10/10 is the output a still-racy test also gives. A green suite is the output a never-called guard also gives. A match count measures a text, never a cause. If the check cannot *express* the failure, its result is not evidence about the failure: write down what you actually established, and leave the rest as a thing to check rather than a thing concluded.
 
@@ -138,7 +138,7 @@ Cite the entry as `[[<entry key>]]` (the key `add` printed) in the next subagent
 Reconnaissance is done when **any one** of:
 
 - The shape question has a one-line answer cited from the code.
-- The gap is captured: a recon-box entry or a frictions-inbox entry.
+- The gap is captured: a recon-box entry or a scratch friction entry.
 - The decision is made to revise the plan rather than the code (the plan owns the drift, not the substrate).
 
 Do NOT loop. If the same seam needs scouting again later in the session, the substrate has moved — capture that as a separate friction entry rather than re-running this flow.
@@ -154,7 +154,7 @@ Do NOT loop. If the same seam needs scouting again later in the session, the sub
 |---|---|---|
 | Plan dispatched to subagent | `subagent-driven-development` | Scout the seam BEFORE dispatch |
 | Plan code looks fictional | `writing-plans` | File a friction entry, revise plan inline before any subagent |
-| Tool returned unexpected output | `systematic-debugging` | File it with `codescout box frictions note`, then debug from the baseline |
+| Tool returned unexpected output | `systematic-debugging` | File it with `codescout box scratch add --kind friction`, then debug from the baseline |
 | About to claim work complete | `verification-before-completion` | Different timing — reconnaissance is at the seam, verification is at completion |
 
 **Review of a subagent's work** (this replaces the recorded `BASE` of `subagent-driven-development`): the review covers the commits of that one dispatch. Take their shas from its report and name the base from the commit: `review-package <plan> <first>^ <last>`. If another session's commit sits between them (`git log <first>^..<last>`), package each commit as `<sha>^ <sha>`. A `HEAD` recorded before dispatch takes in what other sessions committed since. A fix round is a new dispatch.

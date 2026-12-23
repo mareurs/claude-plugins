@@ -174,6 +174,46 @@ export function hasBugsBox(root, binary, timeoutMs = 3000) {
   return codescoutJson(binary, ['box', '--project', root, 'bugs', '--json'], timeoutMs)?.shown === true;
 }
 
+const PLAIN_KEY_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const RESERVED_BOX_SEGMENTS = new Set(['scripts', 'files', 'archive']);
+
+// Live collections under `<root>/docs/boxes/memories/` (`memories/<category>`, including nested
+// groups such as `memories/infra/ci`, per codescout ADR 2026-12-21): sorted addresses `memories/...`
+// holding a non-ended `readme.md`, read directly from disk with no subprocess and no symlink follow.
+export function findMemoriesCollections(root) {
+  if (!root) return [];
+  const base = join(root, 'docs', 'boxes', 'memories');
+  const out = [];
+  const walk = (dir, prefix) => {
+    let entries;
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    const readme = entries.find((e) => e.isFile() && e.name.toLowerCase() === 'readme.md');
+    if (prefix && readme) {
+      let ended = false;
+      try {
+        const text = readFileSync(join(dir, readme.name), 'utf8').replace(/^\uFEFF/, '');
+        const fm = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+        if (fm && /^ended:[ \t]*\S/m.test(fm[1])) ended = true;
+      } catch {
+        /* keep collection when readme is unreadable, matching gather.rs */
+      }
+      if (!ended) out.push(`memories/${prefix}`);
+    }
+    for (const e of entries) {
+      if (!e.isDirectory()) continue;
+      if (!PLAIN_KEY_RE.test(e.name) || RESERVED_BOX_SEGMENTS.has(e.name)) continue;
+      walk(join(dir, e.name), prefix ? `${prefix}/${e.name}` : e.name);
+    }
+  };
+  walk(base, '');
+  return out;
+}
+
 // Locate the codescout binary. A hook process often has a narrower PATH than the
 // user's shell (e.g. `~/.cargo/bin` is absent), so a bare `execFileSync('codescout')`
 // silently fails. Order: PATH dirs, detect().CS_BINARY, ~/.cargo/bin, <cwd>/target/release.

@@ -21,7 +21,7 @@ import { existsSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readInput, detectFor, git, emit, resolveCodescoutBinary, hasBugsBox, isCodexHost, stateHome } from './lib.mjs';
+import { readInput, detectFor, git, emit, resolveCodescoutBinary, hasBugsBox, findMemoriesCollections, isCodexHost, stateHome } from './lib.mjs';
 import { scratchOpenCount, scratchSubagentLine } from './scratch-pointer.mjs';
 import { isMinerAgent } from './core/lib-core.mjs';
 
@@ -56,19 +56,23 @@ const bugLine = bugsBox
   ? `run_command(command="codescout box bugs list") lists the live bugs. "taken" (a live session holds it), "investigating" (no live owner) and "zombie" (a recurrence check, not a task) are open too.`
   : `doc(action="find", kind="bug", filter={"status": {"in": ["open", "taken", "investigating", "zombie"]}}) — status="open" alone hides "taken" (a live session holds it), "investigating" (no live owner) and "zombie" (a recurrence check, not a task).`;
 
-// How many memory topics exist. The NAMES are not inlined any more: a project with
-// 40 memories spent 2 KB on them, and the subagent still has to read the ones it
-// needs. A count tells it whether the list call is worth making.
+// Where the project memories live. Repositories with live `docs/boxes/memories/*` collections
+// (codescout ADR 2026-12-21) read them through `codescout box memories`; others use `.codescout/memories/`.
+// Topic names are never inlined: a project with 40 memories spent 2 KB on them, and the subagent
+// still reads only the ones it needs.
 // CS_MEMORY_NAMES is space-separated with a trailing space — trim it. Guard on the
 // TRIMMED value: a memory file named " .md" (leading space) makes detect.mjs report
 // HAS_CS_MEMORIES='true' with a whitespace-only name. detect.mjs is parity-locked
 // against scripts/detect.py and can't be touched, so the guard belongs here.
+const memoryCollections = findMemoriesCollections(root);
 const memoryNames = (d.CS_MEMORY_NAMES || '').trim();
 const memoryCount = d.HAS_CS_MEMORIES === 'true' && memoryNames ? memoryNames.split(/\s+/).length : 0;
 const memoryLine =
-  memoryCount > 0
-    ? `${memoryCount} project memories exist: memory(action="list"), then memory(action="read", topic="…") for the ones that match your task (architecture and gotchas usually pay off).`
-    : `memory(action="list"), then read the topics matching your task (architecture, gotchas usually pay off).`;
+  memoryCollections.length > 0
+    ? `run_command(command="codescout box memories") lists the project memories; \`codescout box memories show <entry> --full\` reads the ones matching your task.`
+    : memoryCount > 0
+      ? `${memoryCount} project memories exist: memory(action="list"), then memory(action="read", topic="…") for the ones that match your task.`
+      : `memory(action="list"), then read the topics matching your task.`;
 
 // A linked worktree has git-common-dir != git-dir (the same test the
 // worktree-write-guard uses). Compare RESOLVED paths: from a subdirectory of the

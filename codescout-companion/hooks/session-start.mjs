@@ -13,7 +13,7 @@ import {
 import { join, dirname, isAbsolute } from 'node:path';
 import { homedir } from 'node:os';
 import { spawn } from 'node:child_process';
-import { readInput, detectFor, git, stateHome as xdgStateDir, emit, ownAncestry, isClaudeProcess, isCodexHost, isAgyHost, skillToolAbsentFromArgv, stampSlotIfStale, isSlotOfAnotherCodexThread, resolveCodescoutBinary } from './lib.mjs';
+import { readInput, detectFor, git, stateHome as xdgStateDir, emit, ownAncestry, isClaudeProcess, isCodexHost, isAgyHost, skillToolAbsentFromArgv, stampSlotIfStale, isSlotOfAnotherCodexThread, resolveCodescoutBinary, findMemoriesCollections } from './lib.mjs';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { fetchRootView, hotViewBlock } from './hot-view.mjs';
@@ -191,10 +191,29 @@ to onboard the project.
 `;
 }
 
-// Memory hint. Top-level topics by name; namespaced ones (research/…, infra/…) as a count per
-// namespace, since memory(action="list") names them all. The subagent block keeps the full list:
-// a subagent gets it in place of that call.
-if (d.HAS_CS_MEMORIES === 'true') {
+// Memory hint. Repositories with live `docs/boxes/memories/*` collections (codescout ADR 2026-12-21)
+// read them through `codescout box memories` (`.codescout/memories/onboarding.md` is only the
+// onboarded marker there); any remaining non-`onboarding` `.codescout/memories/` topics are noted
+// by count. Repositories without a `memories` box keep the `.codescout/memories/` topic banner.
+const memoryRoot = (cwd && git(cwd, ['rev-parse', '--show-toplevel'])) || cwd;
+const memoryCollections = findMemoriesCollections(memoryRoot);
+if (memoryCollections.length > 0) {
+  const MAX_MEM_COLLECTIONS = 6;
+  const shown = memoryCollections.slice(0, MAX_MEM_COLLECTIONS).join(' ');
+  const extra = memoryCollections.length > MAX_MEM_COLLECTIONS
+    ? ` (+${memoryCollections.length - MAX_MEM_COLLECTIONS} more)`
+    : '';
+  const extraTopics = d.HAS_CS_MEMORIES === 'true'
+    ? (d.CS_MEMORY_NAMES || '').trim().split(/\s+/).filter((n) => n && n !== 'onboarding')
+    : [];
+  const topicNote = extraTopics.length > 0
+    ? `; + ${extraTopics.length} topic${extraTopics.length === 1 ? '' : 's'} via memory(action="list")`
+    : '';
+  msg += `codescout MEMORIES: ${shown}${extra}${topicNote}
+→ Read relevant memories before exploring code (\`codescout box memories\` lists entries; \`codescout box memories show <entry> --full\` reads one)
+
+`;
+} else if (d.HAS_CS_MEMORIES === 'true') {
   const names = (d.CS_MEMORY_NAMES || '').trim().split(/\s+/).filter(Boolean);
   const nested = {};
   for (const n of names) {
