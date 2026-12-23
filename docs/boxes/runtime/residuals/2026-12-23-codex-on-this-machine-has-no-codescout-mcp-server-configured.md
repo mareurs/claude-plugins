@@ -1,12 +1,14 @@
 ---
 kind: entry
-status: open
+status: done
 title: Codex on this machine has no codescout MCP server configured
+closed: 2026-12-23
 created: 2026-12-23
 entry_kind: residual
 log:
 - '2026-12-23 open created codescout:168eeee2-0dad-42e3-b499-e332aecc7bf6'
 - '2026-12-23 edited:title codescout:168eeee2-0dad-42e3-b499-e332aecc7bf6'
+- '2026-12-23 open -> done codescout:168eeee2-0dad-42e3-b499-e332aecc7bf6'
 source: Codex plugin reinstall, 2026-12-23
 status_since: 2026-12-23
 topics:
@@ -20,3 +22,7 @@ topics:
 **Done when:** `codex mcp list` shows `codescout`, or the operator decides that Codex does not need them.
 
 **From:** the profile parity repair ([[2026-12-23-check-profile-parity-sh-fails-with-25-problems-three]])
+
+## Closed
+
+2026-12-23: server added with `codex mcp add codescout -- ~/.cargo/bin/codescout start`; `codex mcp list` shows codescout and session-bridge; hooks approved earlier the same day. Not tried in a new Codex session.
