@@ -800,9 +800,18 @@ export const register: Register = on => {
   // ---- Bash -> codescout run_command (every command; SAFE_BASH only picks `effect`) --------
   // A REPL script's call (tool_use_id repl_<uuid>) is run for the script, with its whole output (runForScript).
   // A subagent with its own project gets a deny wherever another caller's call is passed on.
+  // A call that was sent may have run, so its failure is answered here: the guard would say that it was not run.
+  // One thrown call in a row only: the next one goes on to the guard, whose count of unanswered redirects
+  // gives native Bash back when codescout is down.
+  let lastBashThrew = false
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
     const root = await subagentRoot($, e)
     const pass = async () => (root ? { deny: rootedBashDeny(root) } : next(e))
+    const script = String((e as { tool_use_id?: string }).tool_use_id ?? '').startsWith('repl_')
+    const answer = (code: number, text: string) => ({ deny: script ? `Exit code ${code}\n${text}` : `[codescout-redirect] ${text}` })
+    let sent = ''
+    const unknown = (why: string) =>
+      answer(1, `codescout ${sent} failed after it was sent (${why}). The outcome is unknown: the command may have run. Check its effect before you run it again.`)
     try {
       if (e.run_in_background || !(await gate($, e))) return pass()
       // runForScript runs in the session's folder: a rooted subagent's script goes through run_command.
@@ -815,7 +824,9 @@ export const register: Register = on => {
         timeout_secs: Math.ceil((e.timeout ?? 120000) / 1000),
         effect: SAFE_BASH.test(e.command.trim()) ? 'read' : 'write',
       }
+      sent = fmtCall('run_command', args)
       const res = await callCs($, e, 'run_command', args)
+      lastBashThrew = false
       const text = textOf(res)
       let out: Record<string, any> | null
       try {
@@ -825,9 +836,11 @@ export const register: Register = on => {
       }
       // A timeout reply has no exit_code, and the command ran. The guard beneath would say that it was not run.
       if (!res.isError && out?.timed_out === true) {
-        const timedOut = `codescout ${fmtCall('run_command', args)} timed out: the command ran and may have changed files. Check before you run it again.\n${text}`
-        const script = String((e as { tool_use_id?: string }).tool_use_id ?? '').startsWith('repl_')
-        return { deny: script ? `Exit code 124\n${timedOut}` : `[codescout-redirect] ${timedOut}` }
+        return answer(124, `codescout ${sent} timed out: the command ran and may have changed files. Check before you run it again.\n${text}`)
+      }
+      // This error arises after the spawn. A refusal before it names another error and goes on to the guard.
+      if (!res.isError && typeof out?.error === 'string' && out.error.startsWith('command execution error')) {
+        return unknown(out.error)
       }
       // The field, not the text: stdout is the command's own output, and a file that mentions pending_ack is not an ack request.
       if (res.isError || !out || typeof out.exit_code !== 'number' || out.pending_ack) {
@@ -873,8 +886,18 @@ export const register: Register = on => {
               : ` Its output is buffered (@cmd_*) and queryable.`),
         ],
       }
-    } catch {
-      return pass()
+    } catch (err) {
+      // With no run_command in the pool the call never left: the guard decides.
+      const listed = async () => {
+        try {
+          return (await $.tool.list()).some((t: { name: string }) => t.name === 'mcp__codescout__run_command')
+        } catch {
+          return false
+        }
+      }
+      if (!sent || !(await listed()) || (lastBashThrew && !root)) return pass()
+      lastBashThrew = true
+      return unknown(err instanceof Error ? err.message : String(err))
     }
   }).catch(async ($, e, next) => {
     const root = await subagentRoot($, e)

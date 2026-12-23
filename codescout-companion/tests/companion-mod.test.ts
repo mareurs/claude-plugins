@@ -455,6 +455,41 @@ test('Bash: a command that timed out ran, so its reply is the answer and the gua
   expect(model.deny).toContain('pass a higher timeout_secs')
 })
 
+// A call that throws may have run its command. The first one says so; a second in a row goes on to the guard,
+// whose count of unanswered redirects is what gives native Bash back when codescout is down.
+test('Bash: a thrown call is answered as outcome unknown, and a second one in a row goes on to the guard', async ($, on) => {
+  let dead = true
+  setup(on)
+  on('tool.list', () => ({ value: [{ name: 'mcp__codescout__run_command', description: '', mcp: true }] }))
+  on('mcp.call', () => {
+    if (dead) throw new Error('request timed out')
+    return ok(JSON.stringify({ exit_code: 0, stdout: '', stderr: '' }))
+  })
+  const run = (): Promise<any> => $.tool.call({ tool: 'Bash', command: 'make' })
+
+  const first = await run()
+  const second = await run()
+  dead = false
+  await run()
+  dead = true
+  const again = await run()
+
+  expect(first.deny).toContain('outcome is unknown')
+  expect(first.deny).toContain('may have run')
+  expect(second.deny).toBe(FALLTHROUGH)
+  expect(again.deny).toContain('outcome is unknown')
+})
+
+test('Bash: a command execution error arises after the spawn, so it is outcome unknown', async ($, on) => {
+  setup(on)
+  on('mcp.call', () => ok(JSON.stringify({ ok: false, error: 'command execution error: wait failed' })))
+
+  const r: any = await $.tool.call({ tool: 'Bash', command: 'make' })
+
+  expect(r.deny).toContain('outcome is unknown')
+  expect(r.deny).toContain('command execution error: wait failed')
+})
+
 test('Bash: block_reads false puts the main agent back on the native tool', async ($, on) => {
   setup(on, { config: '{"block_reads": false}' })
   on('mcp.call', () => ok(JSON.stringify({ exit_code: 0, stdout: 'hello\n', stderr: '' })))
@@ -2519,7 +2554,7 @@ for (const [i, [tool, input, calls]] of REDIRECTS.entries()) {
 const ROOT = '/work/wt'
 // The subagent activates ROOT through the mod's own hooks, as in a session.
 async function rootedSubagent($: any, on: any, o: Opts = {}) {
-  const w: { reply: any; calls: any[] } = { reply: ok(JSON.stringify({ exit_code: 0, stdout: 'x', stderr: '' })), calls: [] }
+  const w: { reply: any; calls: any[]; pool: string[] } = { reply: ok(JSON.stringify({ exit_code: 0, stdout: 'x', stderr: '' })), calls: [], pool: [] }
   on('tool.call', { tool: 'mcp__codescout__workspace' }, () => ({
     result: [{ type: 'text', text: JSON.stringify({ project_root: ROOT, moved: 'this subagent' }) }],
   }))
@@ -2527,7 +2562,7 @@ async function rootedSubagent($: any, on: any, o: Opts = {}) {
   // What modIo and the hooks around the call ask for.
   on('session.info', () => ({ value: { platform: 'linux', transcriptPath: '' } }))
   on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_DATA: '/data' } }))
-  on('tool.list', () => ({ value: [] }))
+  on('tool.list', () => ({ value: w.pool.map(name => ({ name, description: '', mcp: true })) }))
   on('fs.stat', (_: unknown, e: any) => {
     if (e.path !== ROOT) throw new Error('ENOENT')
     return { value: { kind: 'dir', mtimeMs: 0, size: 0 } }
@@ -2545,7 +2580,6 @@ const FALLS: Array<[string, Record<string, unknown>, any, Opts]> = [
   ['run_in_background', { command: 'make', run_in_background: true }, null, {}],
   ['a closed gate', { command: 'make' }, null, { env: false }],
   ['a codescout error', { command: 'make' }, { value: { content: [{ type: 'text', text: 'boom' }], isError: true } }, {}],
-  ['a call that fails', { command: 'make' }, 'throw', {}],
   ['a pending_ack', { command: 'git reset --hard' }, ok(JSON.stringify({ pending_ack: '@ack_1' })), {}],
   ['a script with a pending_ack', { command: 'rm -rf build', tool_use_id: 'repl_1' }, ok(JSON.stringify({ pending_ack: '@ack_1' })), {}],
 ]
@@ -2574,6 +2608,18 @@ for (const [who, id, head] of [['model', 'toolu_1', '[codescout-redirect] codesc
     expect(r.deny).toContain('timed out: the command ran')
   })
 }
+
+test('rooted subagent Bash, a thrown call: outcome unknown every time, never "not run"', async ($, on) => {
+  const { w } = await rootedSubagent($, on)
+  w.reply = 'throw'
+  w.pool = ['mcp__codescout__run_command']
+  const run = (): Promise<any> => $.tool.call({ tool: 'Bash', command: 'make', agentId: 'agent-1' } as any)
+
+  const first = await run()
+  const second = await run()
+
+  for (const r of [first, second]) expect(r.deny).toContain('outcome is unknown')
+})
 
 test('rooted subagent Bash from a script runs through run_command, not a process of its own', async ($, on) => {
   const { w, runs } = await rootedSubagent($, on)
