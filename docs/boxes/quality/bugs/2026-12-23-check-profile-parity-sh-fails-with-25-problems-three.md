@@ -23,6 +23,13 @@ status_since: 2026-12-23
 
 `scripts/pre-push-guard.sh` blocks a pushed version change while parity fails.
 
-## Not checked
+## Found (2026-12-23)
 
-Whether the working-tree `installPath` is a deliberate dev setup, and which change wrote it.
+- The working-tree records are deliberate: session `ac600bfe` wrote them with `jq` on the operator request of 2026-12-19 14:08Z (load our plugins directly from the repository).
+- Claude Code 2.1.357 loads a local-path marketplace from the folder anyway (`claude plugin list`: `Read from:`), while `install` and `update` record the cache path.
+- `code-status/hooks/register.tsx` looks for buddy only under `<profile>/plugins/cache/`, which the three profiles lack (read in code, not observed).
+- The three marketplace skews are gone after `claude plugin marketplace update`: 22 problems are left, 18 records and 4 Codex.
+
+## Waits for the operator
+
+Proposal (Opus): keep cache paths in the records (`bump-cache.sh`, then `repoint-install-records.sh`) and correct the documents that say skills load from the cache. `~/.codex` holds no marketplace of this repository: install there again, or drop Codex from `scripts/harness-targets.json`.
