@@ -276,7 +276,7 @@ def call_claude_cli(
     work_dir.mkdir(parents=True, exist_ok=True)
     config_dir = os.environ.get(
         "BUDDY_EVAL_CLAUDE_CONFIG_DIR",
-        str(Path.home() / ".config" / "overseer" / "claude"),
+        os.environ.get("CLAUDE_CONFIG_DIR") or str(Path.home() / ".claude"),
     )
     env = dict(os.environ)
     env["CLAUDE_CONFIG_DIR"] = config_dir
