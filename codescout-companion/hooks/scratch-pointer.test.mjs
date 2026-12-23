@@ -188,6 +188,7 @@ const tests = {
     assert.deepEqual(state(root), 0);
     answer(root, { shown: true, key: 'scratch', entries: [{ kind: 'plan', status: 'open' }, { kind: 'todo', status: 'open' }] });
     assert.deepEqual(state(root), 1);
+    assert.equal(state(root, { plans: true }), 2, 'a text to the session that wrote the plan counts it');
   },
   session_text_follows_the_count_and_the_source() {
     assert.equal(scratchSessionText(null, 'startup'), '');

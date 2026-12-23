@@ -494,6 +494,14 @@ test('linux: a claude chain is not codex, a codex chain is, and an unreadable st
   assert.deepEqual([...(await ownAncestry(cut.io))], [500, 400]);
 });
 
+test('linux: the walk stops at an agy process, so the session that started agy is not an ancestor', async () => {
+  for (const outer of ['claude', 'codex']) {
+    const a = procIo(500, { 500: 400, 400: 300, 300: 200 }, { 500: 'node', 400: 'agy', 300: 'bash', 200: outer });
+    assert.deepEqual([...(await ownAncestry(a.io))], [500, 400], outer);
+    assert.equal(await isCodexHost(a.io), false, outer);
+  }
+});
+
 test('darwin: ps is used; win32: nothing runs; isCodexHost is false off Linux without a process', async () => {
   const d = psIo('darwin', 500, { 500: 400, 400: 1 });
   assert.deepEqual([...(await ownAncestry(d.io))], [500, 400]);
