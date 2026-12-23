@@ -329,7 +329,8 @@ if command -v codescout >/dev/null 2>&1; then
     codescout box new "$SCRIPT_DIR/layout-box" --title "Layout proposals" >/dev/null 2>&1
     [ -f docs/boxes/codescout/layout/readme.md ] || exit 3
     git add .gitignore docs/boxes && git commit -qm box || exit 4
-    codescout box codescout/layout check 2>&1 | grep -q 'no findings' || exit 5
+    # not `grep -q`: it closes the pipe while codescout still writes, and pipefail reports that as a failure
+    codescout box codescout/layout check 2>&1 | grep -F 'no findings' >/dev/null || exit 5
   )
   rc=$?
   case $rc in
