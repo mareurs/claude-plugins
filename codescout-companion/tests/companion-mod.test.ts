@@ -441,6 +441,20 @@ test('Bash: a background call, a pending_ack and a codescout error go on to the 
   expect(err.deny).toBe(FALLTHROUGH)
 })
 
+// A timeout reply has no exit_code, and the command ran: a deny from the guard would say that it was not run.
+test('Bash: a command that timed out ran, so its reply is the answer and the guard is not asked', async ($, on) => {
+  const reply = JSON.stringify({ timed_out: true, exit_code: null, stderr: 'Command timed out after 120 seconds', hint: 'pass a higher timeout_secs' })
+  setup(on)
+  on('mcp.call', () => ok(reply))
+
+  const model: any = await $.tool.call({ tool: 'Bash', command: 'make', tool_use_id: 'toolu_1' } as any)
+
+  expect(model.deny).not.toBe(FALLTHROUGH)
+  expect(model.deny).toContain('timed out: the command ran')
+  expect(model.deny).toContain('run_command(command="make"')
+  expect(model.deny).toContain('pass a higher timeout_secs')
+})
+
 test('Bash: block_reads false puts the main agent back on the native tool', async ($, on) => {
   setup(on, { config: '{"block_reads": false}' })
   on('mcp.call', () => ok(JSON.stringify({ exit_code: 0, stdout: 'hello\n', stderr: '' })))

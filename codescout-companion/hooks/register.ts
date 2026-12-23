@@ -823,6 +823,12 @@ export const register: Register = on => {
       } catch {
         out = null
       }
+      // A timeout reply has no exit_code, and the command ran. The guard beneath would say that it was not run.
+      if (!res.isError && out?.timed_out === true) {
+        const timedOut = `codescout ${fmtCall('run_command', args)} timed out: the command ran and may have changed files. Check before you run it again.\n${text}`
+        const script = String((e as { tool_use_id?: string }).tool_use_id ?? '').startsWith('repl_')
+        return { deny: script ? `Exit code 124\n${timedOut}` : `[codescout-redirect] ${timedOut}` }
+      }
       // The field, not the text: stdout is the command's own output, and a file that mentions pending_ack is not an ack request.
       if (res.isError || !out || typeof out.exit_code !== 'number' || out.pending_ack) {
         return pass()
