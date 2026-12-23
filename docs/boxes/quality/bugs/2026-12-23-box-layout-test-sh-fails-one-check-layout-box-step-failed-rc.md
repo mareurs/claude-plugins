@@ -14,4 +14,4 @@ status_since: 2026-12-23
 
 **Not checked:** the cause.
 
-**Note:** the other suites that failed in the same run need `npm ci` in `codescout-companion` (`ws`) or an empty `session-bridge/mcp-server/target`; in a clean worktree with `npm ci` they pass. `run-all.sh` still exits 0 with failed suites listed.
+**Note:** the other suites that failed in the same run need `npm ci` in `codescout-companion` (`ws`) or an empty `session-bridge/mcp-server/target`; in a clean worktree with `npm ci` they pass. `run-all.sh` exits 1.
