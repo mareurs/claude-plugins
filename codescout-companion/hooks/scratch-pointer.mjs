@@ -76,12 +76,17 @@ export function scratchEarlierLine(count) {
 
 // The main session's text: the teaching line whenever the gate is open, and after a resume or a
 // compaction the count of the entries it left open.
-export function scratchSessionText(count, source) {
+export function scratchSessionText(count, source, codexSessionId) {
   if (count === null || count === undefined) return '';
+  const instructions = /^[\w-]+$/.test(codexSessionId || '')
+    ? "Run the scratch commands below through Codescout `run_command` to carry this session's ID. " +
+      `In a native shell, set \`CODEX_SESSION_ID\` to \`${codexSessionId}\` for the command.\n`
+    : '';
+  const start = instructions + SCRATCH_SESSION_TEXT;
   if (count > 0 && (source === 'resume' || source === 'compact')) {
-    return `${SCRATCH_SESSION_TEXT}\nThis session's scratch box has ${entries(count)}: \`codescout box scratch list\`.`;
+    return `${start}\nThis session's scratch box has ${entries(count)}: \`codescout box scratch list\`.`;
   }
-  return SCRATCH_SESSION_TEXT;
+  return start;
 }
 
 // The subagent's line: only when the parent's box holds open entries, so most subagents pay nothing. The hook

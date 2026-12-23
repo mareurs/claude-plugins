@@ -15,3 +15,11 @@ tool: EnterWorktree
 The hook that runs after EnterWorktree said to call workspace(action="activate") on the worktree batched-worktree-20261124 and that the MCP write tools stay blocked until then. The session had entered box-template-bundles-20261124. The named worktree belongs to a peer session (branch feat/batched-worktree-20261124). A session that follows the text writes into the peer worktree. The agent activated the worktree it had entered, with read_only=false: the first activation came back read-only (a foreign root opens read-only by default), which would have blocked every subagent edit. Expected: the hook names the path that EnterWorktree returned, and says that a foreign root opens read-only unless read_only=false is given.
 
 **Moved from:** codescout `quality/frictions` entry `2026-11-24-after-enterworktree-the-companion-hook-tells-the-agent-to` (2026-12-20): the text or hook named here lives in this repository.
+
+## Root cause (reproduced 2026-12-23)
+
+`worktreeActivateContext` (`codescout-companion/hooks/core/post-tool.mjs:252`) reads `tool_response.worktree_path || tool_response.path`. The four EnterWorktree and ExitWorktree results in the transcripts since 2026-12-10 (Claude Code 2.1.340 to 2.1.347) all carry `worktreePath`. So the named path is never read, and the fallback takes the newest linked worktree by mtime.
+
+Reproduced with two worktrees, `mine` (entered) and `peer` (newer): a response with `worktreePath` = `mine` gives `Call workspace(action="activate", path=".../peer")`; the same response with `worktree_path` gives `.../mine`. The codescout-active marker and `.cs-worktree-pending` go to the wrong worktree by the same path. The fixtures use `worktree_path`, so the tests stay green.
+
+**Fix:** read `worktreePath` first, and change the fixtures to the real field. Add a case with a newer peer worktree.

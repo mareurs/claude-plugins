@@ -64,7 +64,7 @@ wt_input() {
   local sid="$1"
   local cwd="$2"
   local wt_path="$3"
-  printf '{"session_id":"%s","cwd":"%s","tool_name":"EnterWorktree","tool_response":{"worktree_path":"%s"}}' \
+  printf '{"session_id":"%s","cwd":"%s","tool_name":"EnterWorktree","tool_response":{"worktreePath":"%s"}}' \
     "$sid" "$cwd" "$wt_path"
 }
 

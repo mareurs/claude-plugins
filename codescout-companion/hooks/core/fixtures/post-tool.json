@@ -669,7 +669,7 @@
       "session_id": "w1",
       "tool_input": {},
       "tool_response": {
-       "worktree_path": "{ROOT}/wt1"
+       "worktreePath": "{ROOT}/wt1"
       }
      },
      "hooks_run": [
@@ -695,7 +695,7 @@
       "session_id": "w2",
       "tool_input": {},
       "tool_response": {
-       "path": "{ROOT}/wt2"
+       "worktreePath": "{ROOT}/wt2"
       }
      },
      "hooks_run": [
@@ -719,7 +719,7 @@
       "cwd": "{ROOT}/main",
       "tool_input": {},
       "tool_response": {
-       "worktree_path": "{ROOT}/wt1"
+       "worktreePath": "{ROOT}/wt1"
       }
      },
      "hooks_run": [
@@ -740,7 +740,7 @@
       "session_id": "w1",
       "tool_input": {},
       "tool_response": {
-       "worktree_path": "{ROOT}/wt1"
+       "worktreePath": "{ROOT}/wt1"
       }
      },
      "hooks_run": [
@@ -761,7 +761,7 @@
       "session_id": "w1",
       "tool_input": {},
       "tool_response": {
-       "worktree_path": "{ROOT}/does-not-exist"
+       "worktreePath": "{ROOT}/does-not-exist"
       }
      },
      "hooks_run": [
@@ -782,7 +782,7 @@
       "session_id": "w1",
       "tool_input": {},
       "tool_response": {
-       "worktree_path": "{ROOT}/main/.mcp.json"
+       "worktreePath": "{ROOT}/main/.mcp.json"
       }
      },
      "hooks_run": [
@@ -1053,7 +1053,7 @@
       "session_id": "w1",
       "tool_input": {},
       "tool_response": {
-       "worktree_path": "{ROOT}/wt1"
+       "worktreePath": "{ROOT}/wt1"
       }
      },
      "hooks_run": [
@@ -1111,7 +1111,7 @@
       "session_id": "w1",
       "tool_input": {},
       "tool_response": {
-       "worktree_path": "{ROOT}/wt1"
+       "worktreePath": "{ROOT}/wt1"
       }
      },
      "hooks_run": [
@@ -1170,7 +1170,7 @@
       "session_id": "w1",
       "tool_input": {},
       "tool_response": {
-       "worktree_path": "{ROOT}/wt1"
+       "worktreePath": "{ROOT}/wt1"
       }
      },
      "hooks": [

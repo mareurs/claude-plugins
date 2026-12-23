@@ -74,9 +74,9 @@ routes_playbook()   { grep -qF 'skill-eval-playbook' "$1"; }
 p7_line()           { grep -E '^7\. \*\*Write in the native register' "$1"; }
 p7_scoped()         { p7_line "$1" | grep -qF 'When the prompt drives an agent'; }
 p7_flagged()        { p7_line "$1" | grep -qiF 'unverified'; }
-# The critique and audit-log contract the spec keeps unchanged.
+# The critique and audit-log contract: scoped away from direct conceptual questions, keeps key phrases.
 contract_kept() {
-  [ "$(grep -oF 'spoken or written' "$1" | wc -l)" -ge 2 ] \
+  grep -qF 'omit the `Critique Format` template' "$1" \
     && grep -qF 'threshold you can defend' "$1" && grep -qF 'input shape' "$1" \
     && grep -qF 'described in the abstract' "$1"
 }
@@ -125,7 +125,7 @@ control no_playbook   routes_playbook    core 't = t.replace("skill-eval-playboo
 control p7_unscoped   p7_scoped          core 't = t.replace("When the prompt drives an agent", "When a prompt runs")'
 control p7_unflagged  p7_flagged         core 't = t.replace("unverified — base arm showed no deficit", "base arm showed no deficit")'
 control no_threshold  contract_kept      core 't = t.replace("threshold you can defend", "threshold")'
-control one_spoken    contract_kept      core 't = t.replace("spoken or written", "spoken", 1)'
+control one_spoken    contract_kept      core 't = t.replace("omit the `Critique Format` template", "always emit the form", 1)'
 control no_exemplar   exemplars_kept     core 't = t.replace("failing criterion", "result")'
 control unanchored    reactions_anchored core 't = t.replace("_Applies:", "Applies:", 1)'
 control seven_reacts  reactions_anchored core 'import re; t = re.sub(r"(?m)^(## Reactions\n(?:.*\n)*?)(## Self-Traps)", r"\\g<1>7. **Extra.** _Applies: P1._ x\n\n\\2", t, count=1)'

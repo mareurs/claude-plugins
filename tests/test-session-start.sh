@@ -278,10 +278,14 @@ if [ "$(cat "$SF/env.log" 2>/dev/null)" = "s-1|" ]; then
 else fail "scratch: under Claude Code the child gets only CLAUDE_CODE_SESSION_ID" "env.log: $(cat "$SF/env.log" 2>/dev/null)"; fi
 
 scratch_answer '{"shown":true,"key":"scratch","entries":[]}'
-ss_run codex startup s-1 CLAUDE_CODE_SESSION_ID=y >/dev/null
+OUT=$(ss_run codex startup s-1 CLAUDE_CODE_SESSION_ID=y)
 if [ "$(cat "$SF/env.log" 2>/dev/null)" = "|s-1" ]; then
   pass "scratch: under Codex the child gets only CODEX_SESSION_ID"
 else fail "scratch: under Codex the child gets only CODEX_SESSION_ID" "env.log: $(cat "$SF/env.log" 2>/dev/null)"; fi
+if assert_context_contains "$OUT" 'through Codescout `run_command`' \
+   && assert_context_contains "$OUT" 'set `CODEX_SESSION_ID` to `s-1` for the command'; then
+  pass "scratch: Codex gives both the identity-aware tool and the native shell session ID"
+else fail "scratch: Codex gives the shell its session ID" "$OUT"; fi
 
 # Earlier sessions' open entries (Result R): the instruction line, before the teaching text, from the root view.
 rm -f "$SF/root.json"

@@ -9,7 +9,7 @@
 // and cs-verified-relocate.test.mjs keep running as they were.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync, readdirSync, lstatSync, readlinkSync, mkdirSync, writeFileSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync, lstatSync, readlinkSync, mkdirSync, writeFileSync, utimesSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -122,7 +122,7 @@ test('postTool gates every check on its own tool', async () => {
   }
   assert.match((await postTool({ ...call('Bash'), ...zero }, io, noFacts)).context, /^\[cs-hint\] That zero came from/);
   // worktree-activate runs for EnterWorktree only
-  const enter = { cwd: `${root}/main`, tool_response: { worktree_path: `${root}/wt` } };
+  const enter = { cwd: `${root}/main`, tool_response: { worktreePath: `${root}/wt` } };
   for (const tool of ['Bash', 'ExitWorktree', 'mcp__codescout__workspace']) {
     assert.equal((await postTool({ ...call(tool), ...enter }, io, noFacts)).context?.startsWith('WORKTREE DETECTED'), undefined, tool);
   }
@@ -185,13 +185,26 @@ test('detection is read only for EnterWorktree', async () => {
   assert.deepEqual(await postTool(call('EnterWorktree'), io, { HAS_CODESCOUT: 'false' }), {});
 });
 
+test('EnterWorktree: the guidance and both markers name the entered worktree, not a newer worktree of a peer', async () => {
+  const root = mkRoot();
+  buildHooksWorld(root, sub([{ git: 'main' }, { file: 'main/.mcp.json', content: MCP }, { worktree: 'mine', of: 'main' }, { worktree: 'peer', of: 'main' }], root));
+  utimesSync(join(root, 'mine'), 1000, 1000); // the peer's worktree is the newest one
+  // the result of Claude Code's own EnterWorktree (read from transcripts, 2.1.340 to 2.1.347)
+  const tool_response = { worktreePath: `${root}/mine`, worktreeBranch: 'mine', message: 'Entered the worktree' };
+  const got = await postTool({ ...call('EnterWorktree'), cwd: `${root}/main`, session_id: 'sess-ew', tool_response }, worldIo(root), noFacts);
+  assert.match(got.context, new RegExp(`path="${root}/mine"`));
+  assert.equal(readFileSync(join(root, 'cfg', 'codescout-active', 'sess-ew'), 'utf8'), `${root}/mine`);
+  assert.equal(existsSync(join(root, 'mine', '.cs-worktree-pending')), true);
+  assert.equal(existsSync(join(root, 'peer', '.cs-worktree-pending')), false);
+});
+
 test('a worktree is found without a process unless the response names none', async () => {
   const root = mkRoot();
   buildHooksWorld(root, sub([{ git: 'main' }, { file: 'main/.mcp.json', content: MCP }, { mkdir: 'main/.codescout' }, { worktree: 'wt', of: 'main' }], root));
   const base = worldIo(root);
   const runs = [];
   const io = { ...base, run: async (argv, o) => { runs.push(argv); return base.run(argv, o); } };
-  const named = { ...call('EnterWorktree'), cwd: `${root}/main`, tool_response: { worktree_path: `${root}/wt` } };
+  const named = { ...call('EnterWorktree'), cwd: `${root}/main`, tool_response: { worktreePath: `${root}/wt` } };
   assert.match((await postTool(named, io, noFacts)).context, /WORKTREE DETECTED/);
   assert.deepEqual(runs, []);
   const unnamed = { ...call('EnterWorktree'), cwd: `${root}/main`, tool_response: {} };
@@ -205,7 +218,7 @@ test('worktree-activate without any .codescout above makes one at the repository
   const base = worldIo(root);
   // nothing named .codescout exists outside the world, whatever the machine has above it
   const io = { ...base, exists: async (p) => (p.endsWith('/.codescout') && !p.startsWith(root) ? false : base.exists(p)) };
-  const got = await postTool({ ...call('EnterWorktree'), cwd: `${root}/main`, tool_response: { worktree_path: `${root}/wt` } }, io, noFacts);
+  const got = await postTool({ ...call('EnterWorktree'), cwd: `${root}/main`, tool_response: { worktreePath: `${root}/wt` } }, io, noFacts);
   assert.match(got.context, /WORKTREE DETECTED/);
   assert.equal(lstatSync(join(root, 'main', '.codescout')).isDirectory(), true);
   assert.deepEqual(readdirSync(join(root, 'main', '.codescout')), [], 'the directory probe leaves nothing behind');
@@ -258,7 +271,7 @@ test('over modIo: workspace activation unblocks a pending worktree (one rm)', as
 
 test('over modIo: EnterWorktree links .codescout with ln -s, and lists worktrees with git only without a path', async () => {
   const world = [{ git: 'main' }, { file: 'main/.mcp.json', content: MCP }, { mkdir: 'main/.codescout' }, { worktree: 'wt', of: 'main' }];
-  const named = await bothIos(world, (r, io) => postTool({ ...call('EnterWorktree'), cwd: `${r}/main`, tool_response: { worktree_path: `${r}/wt` } }, io, noFacts));
+  const named = await bothIos(world, (r, io) => postTool({ ...call('EnterWorktree'), cwd: `${r}/main`, tool_response: { worktreePath: `${r}/wt` } }, io, noFacts));
   assert.match(named.gotN.context, /WORKTREE DETECTED/);
   assert.deepEqual(named.runs.map((a) => a[0]), ['ln']);
   const unnamed = await bothIos(world, (r, io) => postTool({ ...call('EnterWorktree'), cwd: `${r}/main`, tool_response: {} }, io, noFacts));
@@ -313,7 +326,7 @@ test('worktree-activate: an empty .git between cwd and the repo root does not be
   ], root));
   const base = worldIo(root);
   const io = { ...base, exists: async (p) => (p.endsWith('/.codescout') && !p.startsWith(root) ? false : base.exists(p)) };
-  const got = await postTool({ ...call('EnterWorktree'), cwd: `${root}/main/sub`, tool_response: { worktree_path: `${root}/wt` } }, io, noFacts);
+  const got = await postTool({ ...call('EnterWorktree'), cwd: `${root}/main/sub`, tool_response: { worktreePath: `${root}/wt` } }, io, noFacts);
   assert.match(got.context, /WORKTREE DETECTED/);
   assert.equal(existsSync(join(root, 'main', '.codescout')), true);
   assert.equal(existsSync(join(root, 'main', 'sub', '.codescout')), false);

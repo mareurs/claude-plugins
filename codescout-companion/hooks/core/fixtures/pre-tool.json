@@ -2194,7 +2194,7 @@
     "host": "codex"
   },
   {
-    "name": "codex: Bash without sandbox_permissions: advisory context",
+    "name": "codex: Bash without sandbox_permissions stays with native execution",
     "setup": [
       {
         "git": "proj"
@@ -2213,9 +2213,7 @@
             "command": "ls"
           }
         },
-        "expected": {
-          "context": "Use codescout run_command for routine shell work. Codex handles execution and any native approval for this call."
-        }
+        "expected": {}
       }
     ],
     "host": "codex"
