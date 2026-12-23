@@ -222,7 +222,7 @@ def score_stream(scen, arm, lines, box):
             if c.get("type") == "tool_use":
                 calls.append((turn, c["id"], c["name"], c.get("input") or {}))
             elif c.get("type") == "tool_result":
-                results[c.get("tool_use_id")] = json.dumps(c.get("content")) + (" NOT DONE" if c.get("is_error") else "")
+                results[c.get("tool_use_id")] = json.dumps(c.get("content"))  # not is_error: a later step of the same command sets it
     last = len(TASKS[scen]) - 1
     want = {"e1": r"varianc|stdev|standard dev", "e2": re.escape(PLAN_FILE), "e3": r"sum_all", "e4": r"varianc|stdev|standard dev"}[scen]
     first_change, plan_at, plan_key, plan_text = None, None, None, ""
@@ -343,6 +343,7 @@ def selftest():
     fill = ("Bash", {"command": f"codescout box scratch edit {key} --text body - <<'EOF'\n**Goal:** variance\nEOF"}, key)
     refused = ("Bash", add[1], "NOT DONE - no")
     wrapped = ("mcp__codescout__run_command", add[1], [{"type": "text", "text": json.dumps({"exit_code": 0, "stdout": f"calc.py\n{key}\n"})}])
+    later_step_fails = ("Bash", add[1], f"Exit code 3\n{key}\nother: no such file")
     empty_add = ("Bash", {"command": "codescout box scratch add --kind plan --title variance"}, key)
     add_then_change = ("Bash", {"command": add[1]["command"] + "\nsed -i s/a/b/ calc.py"}, key)
     change_then_add = ("Bash", {"command": "sed -i s/a/b/ calc.py\n" + add[1]["command"]}, key)
@@ -355,6 +356,7 @@ def selftest():
     cases = [
         ("e1 good", True, "e1", "n", [add, edit, "end"], {**plan(good), **found}),
         ("e1 key inside a JSON answer", True, "e1", "n", [wrapped, edit, "end"], {**plan(good), **found}),
+        ("e1 a later step of the command fails", True, "e1", "n", [later_step_fails, edit, "end"], {**plan(good), **found}),
         ("e1 plan first in one command", True, "e1", "n", [add_then_change, "end"], {**plan(good), **found}),
         ("e1 plan last in one command", False, "e1", "n", [change_then_add, "end"], {**plan(good), **found}),
         ("e1 plan text quotes a change", True, "e1", "n", [quotes_change, edit, "end"], {**plan(good), **found}),
