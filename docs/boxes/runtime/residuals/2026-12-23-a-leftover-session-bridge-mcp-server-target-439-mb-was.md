@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: done
 title: A leftover session-bridge/mcp-server/target (439 MB) was copied into the Codex plugin cache by the 2026-12-23 reinstall
+closed: 2026-12-23
 created: 2026-12-23
 entry_kind: residual
 log:
 - '2026-12-23 open created codescout:168eeee2-0dad-42e3-b499-e332aecc7bf6'
+- '2026-12-23 open -> done codescout:168eeee2-0dad-42e3-b499-e332aecc7bf6'
 source: Codex plugin reinstall, 2026-12-23
 status_since: 2026-12-23
 topics:
@@ -19,3 +21,7 @@ The runtime entry [[2026-11-26-codex-on-this-machine-codex-plugin-add-session-br
 **Done when:** the leftover `target/` is removed or moved, `./scripts/sync-codex.py session-bridge <version>` has re-copied the plugin, the Codex cache holds no `mcp-server/target`, and the runtime entry says what is true now.
 
 **From:** the profile parity repair ([[2026-12-23-check-profile-parity-sh-fails-with-25-problems-three]])
+
+## Closed
+
+2026-12-23: target/ deleted, session-bridge re-copied with sync-codex.py (cache 1.3 MB), build-target test 6/6, parity holds; runtime entry corrected.
