@@ -177,5 +177,13 @@ else
   bad "freshness law bounds the binary-grep recipe" "the grep -c recipe in seam-classes.md lost its applicability bound"
 fi
 
+# 9. A review package is named from the commits of the dispatch. A HEAD recorded before dispatch
+#    takes in other sessions' commits on a shared branch (codescout bugs F-47, F-48).
+if grep -qF 'review-package <plan> <first>^ <last>' "$CORE" && grep -qF 'A fix round is a new dispatch' "$CORE"; then
+  ok "core names the review base from the dispatch's own commits"
+else
+  bad "review base rule" "the core lost the per-dispatch review base"
+fi
+
 echo "── recon-skill-split: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

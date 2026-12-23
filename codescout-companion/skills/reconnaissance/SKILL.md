@@ -157,6 +157,8 @@ Do NOT loop. If the same seam needs scouting again later in the session, the sub
 | Tool returned unexpected output | `systematic-debugging` | File it with `codescout box frictions note`, then debug from the baseline |
 | About to claim work complete | `verification-before-completion` | Different timing — reconnaissance is at the seam, verification is at completion |
 
+**Review of a subagent's work** (this replaces the recorded `BASE` of `subagent-driven-development`): the review covers the commits of that one dispatch. Take their shas from its report and name the base from the commit: `review-package <plan> <first>^ <last>`. If another session's commit sits between them (`git log <first>^..<last>`), package each commit as `<sha>^ <sha>`. A `HEAD` recorded before dispatch takes in what other sessions committed since. A fix round is a new dispatch.
+
 ## Lessons
 
 A **lesson** is a rule that keeps the next scout from repeating a mistake. File one when a friction shows a mistake that a scout could avoid next turn, or when you see the same friction twice. The recon box prints the open lessons in Phase 1, so a lesson must read well alone. `lesson` refused: file a `friction` with `**Worth keeping:**`.
@@ -175,6 +177,4 @@ All three lines are required; `codescout box recon check` reports a lesson that 
 
 ## Skill maintenance
 
-Trigger-string scoring lives in `<codescout-repo>/docs/evals/reconnaissance-trigger.md`. Re-score before any future description change. **Behavioral eval** (do triggered scouts produce useful friction entries?) lives at `<codescout-repo>/docs/evals/reconnaissance-output.md` — 14 cases drawn from the R-N ledger's hits and misses, with the six MISS cases (`codescout:R-2`, `codescout:R-4`, `codescout:R-8`, `codescout:R-10`, `codescout:R-19`, `codescout:R-23`) as a hard regression gate. **Baseline RUN** — 2026-09-04, `--paired` n=3, 15 cases: power 1 · tautological 7 · no-effect 7, only C4 clears Δ≥0.5. **Ship gate NOT met** (C2/R-4 at −0.67; C5 has no scenario). Re-score before any change targeting scout *behavior*, measuring the **`--paired` rate delta, never a raw pass-count** (L-15).
-
-Version history is tracked via git on this file; see `git log -- codescout-companion/skills/reconnaissance/SKILL.md`.
+Before you change this skill's description or its scout steps, read `references/maintenance.md`.
