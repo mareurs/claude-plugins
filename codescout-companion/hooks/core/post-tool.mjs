@@ -249,7 +249,7 @@ export async function worktreeActivateContext(input, io, facts) {
   if ((await evalFacts(facts)).HAS_CODESCOUT === 'false') return null;
 
   const tr = input.tool_response || {};
-  let worktreePath = tr.worktree_path || tr.path || '';
+  let worktreePath = tr.worktreePath || '';
   // Fallback: most recently created linked worktree (by mtime; list order is not creation order).
   if (!worktreePath) worktreePath = await newestLinkedWorktree(cwd, io);
 

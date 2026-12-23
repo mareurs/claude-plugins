@@ -22,16 +22,16 @@ if assert_no_output "$OUT"; then pass "non-EnterWorktree: silent exit"; else fai
 # Test 2: EnterWorktree, no CE → silent exit
 make_git_repo "$T/t2main"
 make_worktree "$T/t2main" "$T/t2wt"
-OUT=$(printf '{"cwd":"%s","tool_name":"EnterWorktree","tool_response":{"worktree_path":"%s"}}' \
+OUT=$(printf '{"cwd":"%s","tool_name":"EnterWorktree","tool_response":{"worktreePath":"%s"}}' \
   "$T/t2main" "$T/t2wt" | CLAUDE_CONFIG_DIR="$T/empty" node "$HOOK" 2>/dev/null)
 if assert_no_output "$OUT"; then pass "no CE: silent exit"; else fail "no CE: silent exit" "$OUT"; fi
 
-# Test 3: EnterWorktree with worktree_path → marker created, guidance injected, symlink exists
+# Test 3: EnterWorktree with worktreePath → marker created, guidance injected, symlink exists
 make_git_repo "$T/t3main"
 write_ce_mcp_json "$T/t3main"
 make_ce_dir "$T/t3main"
 make_worktree "$T/t3main" "$T/t3wt"
-OUT=$(printf '{"cwd":"%s","tool_name":"EnterWorktree","tool_response":{"worktree_path":"%s"}}' \
+OUT=$(printf '{"cwd":"%s","tool_name":"EnterWorktree","tool_response":{"worktreePath":"%s"}}' \
   "$T/t3main" "$T/t3wt" | node "$HOOK" 2>/dev/null)
 MARKER_OK=false; GUIDANCE_OK=false; SYMLINK_OK=false
 [ -f "$T/t3wt/.cs-worktree-pending" ] && MARKER_OK=true
@@ -44,7 +44,7 @@ else
     "marker=$MARKER_OK guidance=$GUIDANCE_OK symlink=$SYMLINK_OK"
 fi
 
-# Test 4: EnterWorktree without worktree_path → fallback detection
+# Test 4: EnterWorktree without worktreePath → fallback detection
 make_git_repo "$T/t4main"
 write_ce_mcp_json "$T/t4main"
 make_ce_dir "$T/t4main"
@@ -68,7 +68,7 @@ make_embeddings_dir "$T/t5main"
 make_worktree "$T/t5main" "$T/t5wt"
 mkdir -p "$T/t5wt/.codescout"
 echo '[project]' > "$T/t5wt/.codescout/project.toml"
-OUT=$(printf '{"cwd":"%s","tool_name":"EnterWorktree","tool_response":{"worktree_path":"%s"}}' \
+OUT=$(printf '{"cwd":"%s","tool_name":"EnterWorktree","tool_response":{"worktreePath":"%s"}}' \
   "$T/t5main" "$T/t5wt" | node "$HOOK" 2>/dev/null)
 if [ ! -e "$T/t5wt/.codescout/embeddings" ] && [ ! -L "$T/t5wt/.codescout/embeddings" ]; then
   pass "EnterWorktree real .codescout/, main has embeddings: no symlink created"
@@ -85,7 +85,7 @@ make_codescout_dir "$T/t6main"
 make_worktree "$T/t6main" "$T/t6wt"
 mkdir -p "$T/t6wt/.codescout"
 echo '[project]' > "$T/t6wt/.codescout/project.toml"
-OUT=$(printf '{"cwd":"%s","tool_name":"EnterWorktree","tool_response":{"worktree_path":"%s"}}' \
+OUT=$(printf '{"cwd":"%s","tool_name":"EnterWorktree","tool_response":{"worktreePath":"%s"}}' \
   "$T/t6main" "$T/t6wt" | node "$HOOK" 2>/dev/null)
 if [ ! -e "$T/t6wt/.codescout/embeddings" ]; then
   pass "EnterWorktree real .codescout/, no embeddings in main: no symlink"
@@ -104,7 +104,7 @@ make_git_repo "$T/t7main"
 write_ce_mcp_json "$T/t7main"
 make_ce_dir "$T/t7main"
 make_worktree "$T/t7main" "$T/t7wt"
-OUT=$(printf '{"cwd":"%s","tool_name":"EnterWorktree","tool_response":{"worktree_path":"%s"}}' \
+OUT=$(printf '{"cwd":"%s","tool_name":"EnterWorktree","tool_response":{"worktreePath":"%s"}}' \
   "$T/t7main" "$T/t7wt" | node "$HOOK" 2>/dev/null)
 CTX=$(echo "$OUT" | jq -r '.hookSpecificOutput.additionalContext // empty' 2>/dev/null)
 
