@@ -801,9 +801,8 @@ export const register: Register = on => {
   // A REPL script's call (tool_use_id repl_<uuid>) is run for the script, with its whole output (runForScript).
   // A subagent with its own project gets a deny wherever another caller's call is passed on.
   // A call that was sent may have run, so its failure is answered here: the guard would say that it was not run.
-  // One thrown call in a row only: the next one goes on to the guard, whose count of unanswered redirects
-  // gives native Bash back when codescout is down.
-  let lastBashThrew = false
+  // Whether run_command is there is asked before the call: asked after a failure, a server that died with the
+  // command running would read as never called, and the native call would run the command again.
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
     const root = await subagentRoot($, e)
     const pass = async () => (root ? { deny: rootedBashDeny(root) } : next(e))
@@ -819,6 +818,9 @@ export const register: Register = on => {
         const own = await runForScript($, e)
         if (own) return own
       }
+      // With no run_command in the pool nothing is sent. A pool that cannot be read does not stop the call.
+      const pool: Array<{ name: string }> | null = await $.tool.list().catch(() => null)
+      if (pool && !pool.some(t => t.name === 'mcp__codescout__run_command')) return pass()
       const args: Record<string, unknown> = {
         command: e.command,
         timeout_secs: Math.ceil((e.timeout ?? 120000) / 1000),
@@ -826,7 +828,6 @@ export const register: Register = on => {
       }
       sent = fmtCall('run_command', args)
       const res = await callCs($, e, 'run_command', args)
-      lastBashThrew = false
       const text = textOf(res)
       let out: Record<string, any> | null
       try {
@@ -887,17 +888,7 @@ export const register: Register = on => {
         ],
       }
     } catch (err) {
-      // With no run_command in the pool the call never left: the guard decides.
-      const listed = async () => {
-        try {
-          return (await $.tool.list()).some((t: { name: string }) => t.name === 'mcp__codescout__run_command')
-        } catch {
-          return false
-        }
-      }
-      if (!sent || !(await listed()) || (lastBashThrew && !root)) return pass()
-      lastBashThrew = true
-      return unknown(err instanceof Error ? err.message : String(err))
+      return sent ? unknown(err instanceof Error ? err.message : String(err)) : pass()
     }
   }).catch(async ($, e, next) => {
     const root = await subagentRoot($, e)

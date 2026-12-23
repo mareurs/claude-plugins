@@ -455,29 +455,49 @@ test('Bash: a command that timed out ran, so its reply is the answer and the gua
   expect(model.deny).toContain('pass a higher timeout_secs')
 })
 
-// A call that throws may have run its command. The first one says so; a second in a row goes on to the guard,
-// whose count of unanswered redirects is what gives native Bash back when codescout is down.
-test('Bash: a thrown call is answered as outcome unknown, and a second one in a row goes on to the guard', async ($, on) => {
-  let dead = true
+// A call that was sent and failed may have run its command, so it never goes on to native Bash. Whether
+// codescout is there is asked before the call: a server that died with the command running has left the pool.
+const RUN_COMMAND = { name: 'mcp__codescout__run_command', description: '', mcp: true }
+test('Bash: a thrown call is outcome unknown, also when the server left the pool with the command', async ($, on) => {
+  let pool = [RUN_COMMAND]
   setup(on)
-  on('tool.list', () => ({ value: [{ name: 'mcp__codescout__run_command', description: '', mcp: true }] }))
+  on('tool.list', () => ({ value: pool }))
   on('mcp.call', () => {
-    if (dead) throw new Error('request timed out')
-    return ok(JSON.stringify({ exit_code: 0, stdout: '', stderr: '' }))
+    pool = []
+    throw new Error('server died')
   })
-  const run = (): Promise<any> => $.tool.call({ tool: 'Bash', command: 'make' })
+  const run = (id: string): Promise<any> => $.tool.call({ tool: 'Bash', command: 'make', tool_use_id: id } as any)
 
-  const first = await run()
-  const second = await run()
-  dead = false
-  await run()
-  dead = true
-  const again = await run()
+  const first = await run('toolu_1')
+  pool = [RUN_COMMAND]
+  const both = await Promise.all([run('toolu_2'), run('toolu_3')])
 
-  expect(first.deny).toContain('outcome is unknown')
+  for (const r of [first, ...both]) expect(r.deny).toContain('outcome is unknown')
   expect(first.deny).toContain('may have run')
-  expect(second.deny).toBe(FALLTHROUGH)
-  expect(again.deny).toContain('outcome is unknown')
+})
+
+test('Bash: with no run_command in the pool nothing is sent', async ($, on) => {
+  let calls = 0
+  setup(on)
+  on('tool.list', () => ({ value: [] }))
+  on('mcp.call', () => {
+    calls++
+    return ok('never')
+  })
+
+  const r: any = await $.tool.call({ tool: 'Bash', command: 'make' })
+
+  expect(r.deny).toBe(FALLTHROUGH)
+  expect(calls).toBe(0)
+})
+
+test('Bash: an error reply from before the spawn still goes on to the guard', async ($, on) => {
+  setup(on)
+  on('mcp.call', () => ok(JSON.stringify({ ok: false, error: 'source file access is blocked' })))
+
+  const r: any = await $.tool.call({ tool: 'Bash', command: 'cat a.rs' })
+
+  expect(r.deny).toBe(FALLTHROUGH)
 })
 
 test('Bash: a command execution error arises after the spawn, so it is outcome unknown', async ($, on) => {
@@ -2554,7 +2574,7 @@ for (const [i, [tool, input, calls]] of REDIRECTS.entries()) {
 const ROOT = '/work/wt'
 // The subagent activates ROOT through the mod's own hooks, as in a session.
 async function rootedSubagent($: any, on: any, o: Opts = {}) {
-  const w: { reply: any; calls: any[]; pool: string[] } = { reply: ok(JSON.stringify({ exit_code: 0, stdout: 'x', stderr: '' })), calls: [], pool: [] }
+  const w: { reply: any; calls: any[]; pool: string[] } = { reply: ok(JSON.stringify({ exit_code: 0, stdout: 'x', stderr: '' })), calls: [], pool: ['mcp__codescout__run_command'] }
   on('tool.call', { tool: 'mcp__codescout__workspace' }, () => ({
     result: [{ type: 'text', text: JSON.stringify({ project_root: ROOT, moved: 'this subagent' }) }],
   }))
@@ -2609,17 +2629,17 @@ for (const [who, id, head] of [['model', 'toolu_1', '[codescout-redirect] codesc
   })
 }
 
-test('rooted subagent Bash, a thrown call: outcome unknown every time, never "not run"', async ($, on) => {
-  const { w } = await rootedSubagent($, on)
-  w.reply = 'throw'
-  w.pool = ['mcp__codescout__run_command']
-  const run = (): Promise<any> => $.tool.call({ tool: 'Bash', command: 'make', agentId: 'agent-1' } as any)
+for (const [who, id, head] of [['model', 'toolu_1', '[codescout-redirect] codescout run_command('], ['script', 'repl_1', 'Exit code 1\n']] as const) {
+  test(`rooted subagent Bash, a thrown ${who} call: outcome unknown, never "not run"`, async ($, on) => {
+    const { w } = await rootedSubagent($, on)
+    w.reply = 'throw'
 
-  const first = await run()
-  const second = await run()
+    const r: any = await $.tool.call({ tool: 'Bash', command: 'make', tool_use_id: id, agentId: 'agent-1' } as any)
 
-  for (const r of [first, second]) expect(r.deny).toContain('outcome is unknown')
-})
+    expect(r.deny.startsWith(head)).toBe(true)
+    expect(r.deny).toContain('outcome is unknown')
+  })
+}
 
 test('rooted subagent Bash from a script runs through run_command, not a process of its own', async ($, on) => {
   const { w, runs } = await rootedSubagent($, on)
@@ -2657,7 +2677,9 @@ test('a worktree subagent is judged by its own cwd, not the session cwd', async 
 })
 
 test('another subagent and the main agent are passed on as before', async ($, on) => {
-  await rootedSubagent($, on)
+  const { w } = await rootedSubagent($, on)
+  // no codescout in the pool: the guard stands aside, so what is passed on shows as FALLTHROUGH
+  w.pool = []
 
   const other: any = await $.tool.call({ tool: 'Bash', command: 'make', run_in_background: true, agentId: 'agent-2' } as any)
   const main: any = await $.tool.call({ tool: 'Bash', command: 'make', run_in_background: true })
