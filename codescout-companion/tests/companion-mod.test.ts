@@ -2562,6 +2562,19 @@ for (const [name, input, reply, opts] of FALLS) {
   })
 }
 
+// The command ran, so a timeout is not the "not run" deny of a rooted subagent, and a script reads an exit code.
+for (const [who, id, head] of [['model', 'toolu_1', '[codescout-redirect] codescout run_command('], ['script', 'repl_1', 'Exit code 124\n']] as const) {
+  test(`rooted subagent Bash, a timed-out ${who} call: answered with the timeout, not with its root`, async ($, on) => {
+    const { w } = await rootedSubagent($, on)
+    w.reply = ok(JSON.stringify({ timed_out: true, exit_code: null, stderr: 'Command timed out after 120 seconds' }))
+
+    const r: any = await $.tool.call({ tool: 'Bash', command: 'make', tool_use_id: id, agentId: 'agent-1' } as any)
+
+    expect(r.deny.startsWith(head)).toBe(true)
+    expect(r.deny).toContain('timed out: the command ran')
+  })
+}
+
 test('rooted subagent Bash from a script runs through run_command, not a process of its own', async ($, on) => {
   const { w, runs } = await rootedSubagent($, on)
 
