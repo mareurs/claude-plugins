@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 root = os.environ.get("ACC_DIR", os.path.expanduser("~/.cache/scratch-acc"))
-HOOK_TEXT = re.compile(r"Scratch box: a note this session needs later|parent session's scratch box has")
+HOOK_TEXT = re.compile(r"Scratch box: (?:a note this session needs later|this session's own notes)|parent session's scratch box has")
 
 
 def score(label):

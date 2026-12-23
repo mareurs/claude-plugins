@@ -22,7 +22,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readInput, detectFor, git, emit, resolveCodescoutBinary, hasBugsBox, isCodexHost, stateHome } from './lib.mjs';
-import { scratchState, scratchSubagentLine } from './scratch-pointer.mjs';
+import { scratchOpenCount, scratchSubagentLine } from './scratch-pointer.mjs';
 import { isMinerAgent } from './core/lib-core.mjs';
 
 const input = readInput();
@@ -199,7 +199,7 @@ STEP 4 — read what the project already wrote, on demand:`;
 // The miner writes nothing, so its payload has no scratch line (and no call that reads the box).
 const scratchLine = miner
   ? ''
-  : scratchSubagentLine(scratchState({ root, binary, sessionId: input.session_id || '', codex: isCodexHost() })?.open);
+  : scratchSubagentLine(scratchOpenCount({ root, binary, sessionId: input.session_id || '', codex: isCodexHost() }));
 if (scratchLine) msg = `STEP 0 — ${scratchLine}
 
 ` + msg;

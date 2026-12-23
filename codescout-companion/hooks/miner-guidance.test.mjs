@@ -211,7 +211,7 @@ test('the miner payload replaces the generic routing and stays under 10,000 char
     fakeCs(dir, {
       'guide context-miner': { out: realShapeGuide(4000) },
       'box miner lessons': { out: lessonLines(60) },
-      [`box --project ${root} scratch list --all --json`]: { out: '{"shown":true,"entries":[{"key":"a","status":"open"}]}' },
+      [`box --project ${root} scratch list --json`]: { out: '{"shown":true,"entries":[{"key":"a","status":"open"}]}' },
     });
     const ctx = runHook(dir, { cwd: root, agent_type: 'context-miner', session_id: 's1' });
     for (const part of ['STEP 1', 'STEP 2', 'STEP 3 — your job:', '# Context miner', 'codescout box find "<words>"', '## Lessons', 'Box command: codescout box miner', '.codescout/system-prompt.md']) {
@@ -239,8 +239,8 @@ test('the miner payload has no write scope, no scratch line and no way out of th
     g('worktree', 'add', '-q', '-b', 'side', wt);
     fakeCs(dir, {
       'guide context-miner': { out: realShapeGuide(4000) },
-      [`box --project ${root} scratch list --all --json`]: { out: '{"shown":true,"entries":[{"key":"a","status":"open"}]}' },
-      [`box --project ${wt} scratch list --all --json`]: { out: '{"shown":true,"entries":[{"key":"a","status":"open"}]}' },
+      [`box --project ${root} scratch list --json`]: { out: '{"shown":true,"entries":[{"key":"a","status":"open"}]}' },
+      [`box --project ${wt} scratch list --json`]: { out: '{"shown":true,"entries":[{"key":"a","status":"open"}]}' },
     });
     for (const isolated of [false, true]) {
       if (isolated) mkdirSync(join(dir, '.local', 'state', 'codescout', 'agent_calls'), { recursive: true });

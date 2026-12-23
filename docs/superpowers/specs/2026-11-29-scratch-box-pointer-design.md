@@ -11,6 +11,8 @@ tags:
 
 # Scratch box pointer
 
+**The start text of § SessionStart is superseded** (2026-12-23): the text in use is `SCRATCH_SESSION_TEXT` in `codescout-companion/hooks/scratch-pointer.mjs`, which asks for a plan with its body before the first change of every task. The gate, the count line and the subagent line stand.
+
 ## Intent
 
 codescout gives each agent session a scratch box outside git: `codescout box scratch add|list|show|close|promote|end` (codescout branch `feat/scratch-box-20261129`, plan `docs/superpowers/plans/2026-11-29-scratch-box.md` in the codescout repo). The session-log trackers that it replaces went stale because sessions wrote them and nobody read them. A box that no agent knows about fails the same way.

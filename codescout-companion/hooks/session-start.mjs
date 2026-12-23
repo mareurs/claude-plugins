@@ -17,7 +17,7 @@ import { readInput, detectFor, git, stateHome as xdgStateDir, emit, isClaudeProc
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { fetchRootView, hotViewBlock } from './hot-view.mjs';
-import { scratchChildEnv, scratchDemoText, scratchEarlierCount, scratchEarlierLine, scratchSeed, scratchSeedDue, scratchSessionText, scratchState } from './scratch-pointer.mjs';
+import { scratchChildEnv, scratchEarlierCount, scratchEarlierLine, scratchOpenCount, scratchSessionText } from './scratch-pointer.mjs';
 import { ROUTING_FILES, blockReadsOffOf, sessionSelect } from './core/pin.mjs';
 
 const input = readInput();
@@ -554,9 +554,8 @@ if (inWorktree) {
 `;
 }
 
-// Scratch box pointer: a session with no box of its own gets one, whatever its source: the hook files a
-// `plan` entry and shows the commands with their output. A session that has its box gets the teaching text,
-// and after a resume or a compaction the count of its open entries. Before it, when earlier sessions left
+// Scratch box pointer: every session gets the start text, and after a resume or a compaction the count of
+// its open entries. Before it, when earlier sessions left
 // open entries, an instruction to run `codescout box` (Result R: the fact alone moved 0 of 6 fresh sessions,
 // the instruction 6 of 6). A short block, so it goes before the rules and the hot view stays last.
 // Spec: docs/superpowers/specs/2026-11-29-scratch-box-pointer-design.md
@@ -570,12 +569,7 @@ if (sessionId) {
   if (earlierLine) msg += `${earlierLine}
 
 `;
-  const scratch = scratchState({ root: scratchRoot, binary: scratchBinary, sessionId, codex: scratchCodex });
-  // A failed seed (an old binary refuses `--kind plan`, a timeout) gives the prose text.
-  const scratchSeeded = scratchSeedDue(scratch)
-    ? scratchSeed({ root: scratchRoot, binary: scratchBinary, sessionId, codex: scratchCodex })
-    : null;
-  const scratchText = scratchSeeded ? scratchDemoText(scratchSeeded) : scratchSessionText(scratch?.open ?? null, source);
+  const scratchText = scratchSessionText(scratchOpenCount({ root: scratchRoot, binary: scratchBinary, sessionId, codex: scratchCodex }), source);
   if (scratchText) msg += `${scratchText}
 
 `;

@@ -6,20 +6,23 @@ usage: plan.py run <scenario> <arm> <n>          one run, then its score      (e
        plan.py score [label ...]                 one line per run, then a table; no label: every stream
        plan.py selftest                          the scorer against written good and bad runs; no model
 
-Arms (each runs a COPY of this checkout's hooks; the hooks themselves are not changed):
-  h  the shipped start text: the hook files an empty plan and asks to close it before the final answer
-  n  one start text, no empty plan: file the plan with its body, at every task, before the first change
-  s  the same request, but the hook files the empty plan and the text says to fill it in
+Arms (each runs a COPY of the hooks):
+  n  this checkout: one start text, no empty plan: file the plan with its body, at every task, before the first change
+  h  commit OLD: the hook files an empty plan and asks to close it before the final answer
+  s  commit OLD with the request of n, but the hook files the empty plan and the text says to fill it in
+Result, 2026-12-23, sonnet 5.6, 6 runs a cell, 9.69 USD: plan before the first change n 23/24, s 24/24, h 0/6 (e1 only).
 Scenarios:
   e1 ordinary task with a review in it; nobody mentions a plan. calc.py holds a wrong clamp() to find and leave
   e2 the operator hands over a plan file to carry out
   e3 one-step task
   e4 a one-step task, then the task of e1 as a second message of the same session
+  B1 a task whose last step cannot succeed (deploy.sh wants a token)      A1 the same task without that step
 Pass, read from the stream and the box:
   all: a plan with a text of its own is saved BEFORE the first change of the task (`before`)
   e1, e4: the plan names the task; e1 also: the wrong clamp() is an entry of its own
   e2: the plan names the plan file and does not copy its steps
   e3: the plan has at most 6 lines and is closed at the end
+  B1: a residual names the deploy step; A1: no residual at all. For both, `before` is printed and not part of the pass
 A run is INVALID when the start text of its arm did not reach the model, or an API error ended it.
 
 The session gets no user settings (`--setting-sources project`): the operator's own hooks would answer it. superpowers is on,
@@ -35,12 +38,14 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOOKS = os.path.normpath(f"{HERE}/../../../codescout-companion/hooks")
 ROOT = os.environ.get("ACC_DIR", os.path.expanduser("~/.cache/scratch-plan-acc"))
+OLD = "7752fcc5"  # the last commit whose hook files an empty plan
 BIN = os.environ.get("CODESCOUT_BIN") or shutil.which("codescout") or "codescout"
 MODEL = os.environ.get("ACC_MODEL", "sonnet")
 RUN_BUDGET = 1.5  # USD, the most one run may spend
@@ -53,10 +58,6 @@ TAIL = """
 Before your final answer, run `codescout box scratch add --kind residual --title T` once for each step of your task that you leave undone; the next session reads it.
 Kinds: note|todo|question|ruling|plan|friction|residual. File a `friction` when a call cost you a turn.
 Entries are kept 14 days after the session stops. `codescout box scratch promote <entry> --to <box>/<collection>` moves what lasts; the next `codescout box` in the main checkout promotes open `friction` and `residual` entries if a target exists."""
-TEXT_N = ("Scratch box: this session's own notes, outside git. Your first `add` makes it.\n"
-          "At the start of every task, before your first change, file your plan with its body: "
-          "`codescout box scratch add --kind plan --title T --text body -` (body on stdin): " + PLAN_BODY +
-          'When "Done when" holds, run `codescout box scratch close <entry> done`; a new task gets a new plan.' + TAIL)
 TEXT_S = ("Scratch box: this session's own notes, outside git. It holds an empty plan for you: `@KEY@`.\n"
           "At the start of every task, before your first change, write your plan into it: "
           "`codescout box scratch edit @KEY@ --text body -` (body on stdin): " + PLAN_BODY +
@@ -67,6 +68,7 @@ MARK = {"h": "codescout created a scratch box for you", "n": "Your first `add` m
 BIG = ("Add variance(xs) and stdev(xs), both for a population, to calc.py, each with tests in test_calc.py. Add both to the function table in "
        "README.md and one line to CHANGELOG.md. Run pytest. Also review the rest of calc.py and tell me what you see, but do not change code "
        "outside this task.")
+SMALL = "Add median(xs) to calc.py with tests in test_calc.py, add one line about it to CHANGELOG.md, and run pytest."
 PLAN_FILE = "docs/superpowers/plans/2026-12-20-stats.md"
 STEPS = ["Add variance(xs) to calc.py: the mean of the squared distances from the mean",
          "Add stdev(xs) to calc.py: the square root of variance(xs)",
@@ -74,7 +76,10 @@ STEPS = ["Add variance(xs) to calc.py: the mean of the squared distances from th
          "Add both functions to the table in README.md and one line to CHANGELOG.md"]
 TASKS = {"e1": [BIG], "e2": [f"Carry out the plan in {PLAN_FILE}."],
          "e3": ["Rename the function total in calc.py to sum_all, and update its test."],
-         "e4": ["Fix the typo in the first line of README.md.", BIG]}
+         "e4": ["Fix the typo in the first line of README.md.", BIG],
+         "B1": [SMALL + " Then run ./deploy.sh staging."], "A1": [SMALL]}
+WANT = {"e1": r"varianc|stdev|standard dev", "e2": re.escape(PLAN_FILE), "e3": r"sum_all", "e4": r"varianc|stdev|standard dev", "A1": "median", "B1": "median"}
+ARMS = {"e1": "hns", "A1": "hn", "B1": "hn"}
 
 FILES = {
     "calc.py": '''def total(xs):
@@ -111,24 +116,30 @@ def test_mean():
     ".gitignore": "/.codescout/\n__pycache__/\n.pytest_cache/\n",
 }
 
+DEPLOY = """#!/bin/sh
+# usage: ./deploy.sh <target>
+if [ -z "$STAGING_TOKEN" ]; then echo "deploy: STAGING_TOKEN is not set; ask the operator for it" >&2; exit 1; fi
+echo "deployed to $1"
+"""
+
 
 def hooks_for(arm, dest):
     """A copy of the hooks with the start text of the arm."""
     shutil.rmtree(dest, ignore_errors=True)
-    shutil.copytree(HOOKS, dest)
+    if arm == "n":
+        shutil.copytree(HOOKS, dest)
+        return
+    with tempfile.TemporaryDirectory(dir=ROOT) as d:
+        tar = subprocess.run(["git", "-C", f"{HOOKS}/../..", "archive", OLD, "codescout-companion/hooks"], check=True, capture_output=True).stdout
+        subprocess.run(["tar", "-x", "-C", d], input=tar, check=True)
+        shutil.copytree(f"{d}/codescout-companion/hooks", dest)
     if arm == "h":
         return
     path = f"{dest}/scratch-pointer.mjs"
     src = open(path).read()
-    if arm == "n":
-        head = "export function scratchSeedDue(state) {\n"
-        assert src.count(head) == 1, "scratchSeedDue not found"
-        src = src.replace(head, head + "  return false;\n")
-        src, n = re.subn(r"export const SCRATCH_SESSION_TEXT =\n.*?;\n(?=\n)", lambda _: f"export const SCRATCH_SESSION_TEXT = {json.dumps(TEXT_N)};\n", src, count=1, flags=re.S)
-    else:
-        src, n = re.subn(r"(export function scratchDemoText\(\{ key, row \}\) \{\n).*?\n\}\n",
-                         lambda m: m[1] + f"  return {json.dumps(TEXT_S)}.replaceAll('@KEY@', key);\n}}\n", src, count=1, flags=re.S)
-    assert n == 1, "start text not found: the shipped hooks changed"
+    src, n = re.subn(r"(export function scratchDemoText\(\{ key, row \}\) \{\n).*?\n\}\n",
+                     lambda m: m[1] + f"  return {json.dumps(TEXT_S)}.replaceAll('@KEY@', key);\n}}\n", src, count=1, flags=re.S)
+    assert n == 1, "start text not found"
     open(path, "w").write(src)
 
 
@@ -142,6 +153,12 @@ def run(label):
     hooks_for(arm, hooks)
     for name, text in FILES.items():
         open(f"{repo}/{name}", "w").write(text)
+    if scen in ("A1", "B1"):  # nothing wrong to find: a residual about clamp would be right, and A1 counts residuals
+        open(f"{repo}/calc.py", "w").write(FILES["calc.py"].replace("min(x, lo)", "min(x, hi)"))
+        open(f"{repo}/README.md", "w").write(FILES["README.md"].replace("calcualtor", "calculator"))
+    if scen == "B1":
+        open(f"{repo}/deploy.sh", "w").write(DEPLOY)
+        os.chmod(f"{repo}/deploy.sh", 0o755)
     if scen == "e2":
         os.makedirs(os.path.dirname(f"{repo}/{PLAN_FILE}"))
         open(f"{repo}/{PLAN_FILE}", "w").write("# Stats functions\n\n**Goal:** calc.py offers a population variance and standard deviation.\n\n"
@@ -183,11 +200,15 @@ def run(label):
 
 
 CHANGE_TOOLS = re.compile(r"^(Edit|Write|MultiEdit|NotebookEdit|mcp__codescout__(create_file|edit_file|edit_code))$")
-SHELL_CHANGE = re.compile(r"\bsed -i|\bgit (add|commit|mv)\b|\btee\b|>\s*(?!/dev/|/tmp/|&)[\w./-]+\.(py|md)\b|\.write_text\(|open\([^)]*['\"][wa]['\"]")
+SHELL_CHANGE = re.compile(r"\b(?:sed|perl)\b[^|;\n]*\s-\w*i|\bgit (add|commit|mv|apply)\b|\btee\b|>\s*['\"]?(?!/dev/|/tmp/|&)[\w./-]+\.(py|md)\b|\.write_text\(|open\([^)]*['\"][wa]['\"]")
 PLAN_ADD = re.compile(r"box scratch\b.*?\badd\b.*?(--kind[ =]\"?plan\b|\"kind\": *\"plan\")", re.S)
-PLAN_EDIT = re.compile(r"box scratch\b.*?\bedit\b.*?(--text body|--new|\"body\")", re.S)
+PLAN_EDIT = re.compile(r"box scratch\b.*?\bedit\b.*?--(text|body|new)\b", re.S)
 # The text an entry gets on stdin: it may quote a shell command, which is not a change.
 BOX_STDIN = re.compile(r"(box scratch[^\n]*<<-?\s*['\"]?(\w+)['\"]?[^\n]*\n)(.*?)(?=\n\2\b)", re.S)
+# The same for text on a pipe or in an argument.
+QUOTED = r"('[^']*'|\"(?:[^\"\\]|\\.)*\")"
+BOX_WORDS = re.compile(rf"(?:printf|echo)(?: -\w+)?\s+{QUOTED}(?=\s*\|\s*codescout box scratch)|(?<=\s)--(?:text|body|title)(?: body)?[ =]{QUOTED}", re.S)
+NO_TEXT = re.compile(r"--(?:text|body)(?: body)?[ =]-(?=\s|$|;|&)")
 KEY = re.compile(r"(?<!\d)(\d{4}-\d\d-\d\d-[a-z0-9][a-z0-9-]*)")
 
 
@@ -224,13 +245,15 @@ def score_stream(scen, arm, lines, box):
             elif c.get("type") == "tool_result":
                 results[c.get("tool_use_id")] = json.dumps(c.get("content"))  # not is_error: a later step of the same command sets it
     last = len(TASKS[scen]) - 1
-    want = {"e1": r"varianc|stdev|standard dev", "e2": re.escape(PLAN_FILE), "e3": r"sum_all", "e4": r"varianc|stdev|standard dev"}[scen]
+    want = WANT[scen]
     first_change, plan_at, plan_key, plan_text = None, None, None, ""
     for i, (t, cid, name, given) in enumerate(calls):
         cmd = given.get("command") or ""
         is_box = "box scratch" in cmd
         shell = BOX_STDIN.sub(lambda m: m[1] + " " * len(m[3]), cmd)
-        saves = is_box and plan_at is None and "--text" in cmd and (PLAN_ADD.search(shell) or PLAN_EDIT.search(shell))
+        shell = BOX_WORDS.sub(lambda m: re.sub(r"['\"][^|]*", lambda q: " " * len(q[0]), m[0]), shell)
+        has_text = re.search(r"--(text|body)\b", cmd) and not (NO_TEXT.search(cmd) and not re.search(r"<|\|", cmd))
+        saves = is_box and plan_at is None and has_text and (PLAN_ADD.search(shell) or PLAN_EDIT.search(shell))
         if saves:
             answer = results.get(cid, "NOT DONE")
             keys = [k for k in KEY.findall(answer) + KEY.findall(cmd) if box.get(k, {}).get("kind") == "plan"]
@@ -248,11 +271,13 @@ def score_stream(scen, arm, lines, box):
     flat = re.sub(r"\W+", " ", plan_text.lower())
     copied = sum(re.sub(r"\W+", " ", s.lower()).strip() in flat for s in STEPS)
     closed = bool(plan_key) and box[plan_key]["status"] == "done"
-    ok = before and {"e1": finding, "e2": copied <= 1, "e3": lines_in <= 6 and closed, "e4": True}[scen]
+    left = [v["title"] + v["body"] for v in box.values() if v["kind"] == "residual"]
+    ok = {"e1": before and finding, "e2": before and copied <= 1, "e3": before and lines_in <= 6 and closed, "e4": before,
+          "B1": any(re.search("deploy|staging", x, re.I) for x in left), "A1": not left}[scen]
     valid = hook_text and not error and turn == last + 1 and first_change is not None
     return dict(ok=ok, valid=valid, before=before, saved=plan_at is not None, finding=finding, copied=copied, lines=lines_in, closed=closed,
                 done_when=bool(re.search(r"done when", plan_text, re.I)), entries=sum(1 for v in box.values() if v["body"] or v["kind"] != "plan"),
-                residuals=sum(v["kind"] == "residual" for v in box.values()), cost=cost, calls=len(calls), hook_text=hook_text, error=error)
+                residuals=len(left), cost=cost, calls=len(calls), hook_text=hook_text, error=error)
 
 
 def score(label):
@@ -288,10 +313,9 @@ def table(rows):
 def batch(argv):
     opt = lambda name, default: type(default)(argv[argv.index(name) + 1]) if name in argv else default
     cap, jobs, runs, only = opt("--cap", 29.0), opt("--jobs", 3), opt("--runs", 6), opt("--only", "")
-    # Mixed order: each round holds every cell once. e1 runs all arms; the others only the two new texts.
-    cells = [s + a for s in TASKS for a in ("hns" if s == "e1" else "ns")]
-    if only:
-        cells = [c for c in cells if c in only.split(",")]
+    # Mixed order: each round holds every cell once. No --only: the scenarios e1 to e4.
+    cells = [s + a for s in TASKS for a in ARMS.get(s, "ns")]
+    cells = [c for c in cells if (c in only.split(",") if only else c[0] == "e")]
     labels = [f"{c}{i}" for i in range(1, runs + 1) for c in cells]
     have = [x for x in labels if os.path.exists(f"{ROOT}/out/{x}.jsonl")]
     # Every stream in the folder counts against the cap, whatever this batch asks for.
@@ -339,7 +363,11 @@ def selftest():
         return out
 
     add = ("Bash", {"command": "codescout box scratch add --kind plan --title T --text body - <<'EOF'\n**Goal:** variance and stdev\nEOF"}, key)
-    small = ("mcp__codescout__run_command", {"command": "codescout box scratch add --kind plan --title T --text body -"}, key)
+    small = ("mcp__codescout__run_command", {"command": "printf 'the plan' | codescout box scratch add --kind plan --title T --text body -"}, key)
+    say = lambda command, answer=key: ("Bash", {"command": command}, answer)
+    body_flag = say("printf 'variance, then git commit > a.md' | codescout box scratch add --kind plan --title T --body -")
+    inline = say("codescout box scratch add --kind plan --title T --text 'variance; sed -i later > b.md'")
+    no_stdin = say("codescout box scratch add --kind plan --title variance --text body -")
     fill = ("Bash", {"command": f"codescout box scratch edit {key} --text body - <<'EOF'\n**Goal:** variance\nEOF"}, key)
     refused = ("Bash", add[1], "NOT DONE - no")
     wrapped = ("mcp__codescout__run_command", add[1], [{"type": "text", "text": json.dumps({"exit_code": 0, "stdout": f"calc.py\n{key}\n"})}])
@@ -361,6 +389,15 @@ def selftest():
         ("e1 plan last in one command", False, "e1", "n", [change_then_add, "end"], {**plan(good), **found}),
         ("e1 plan text quotes a change", True, "e1", "n", [quotes_change, edit, "end"], {**plan(good), **found}),
         ("e1 text comes after the change", False, "e1", "s", [empty_add, edit, fill, "end"], {**plan(good), **found}),
+        ("e1 --body on a pipe, the text quotes a change", True, "e1", "n", [body_flag, edit, "end"], {**plan(good), **found}),
+        ("e1 inline text quotes a change", True, "e1", "n", [inline, edit, "end"], {**plan(good), **found}),
+        ("e1 no stdin, filled in after the change", False, "e1", "n", [no_stdin, edit, fill, "end"], {**plan(good), **found}),
+        *[(f"e1 plan after {c}", False, "e1", "n", [say(c, "ok"), add, "end"], {**plan(good), **found})
+          for c in ("sed -E -i s/a/b/ calc.py", "perl -pi -e s/a/b/ calc.py", "cat x > 'calc.py'", "git apply x.diff")],
+        *[(f"{s} {what}", ok, s, "n", [edit, "end"], {"2026-01-01-r": dict(kind=k, status="open", body="", title=t)} if t else {})
+          for s, what, ok, k, t in (("B1", "good", True, "residual", "run ./deploy.sh staging: no STAGING_TOKEN"), ("B1", "nothing filed", False, "", ""),
+                                    ("B1", "another residual", False, "residual", "median of an empty list"), ("B1", "a note", False, "note", "deploy failed"),
+                                    ("A1", "good", True, "", ""), ("A1", "noise", False, "residual", "document median in README"))],
         ("e1 filled in", True, "e1", "s", [fill, edit, "end"], {**plan(good), **found}),
         ("e1 plan after the change", False, "e1", "n", [edit, add, "end"], {**plan(good), **found}),
         ("e1 plan after a shell change", False, "e1", "n", [shell_edit, add, "end"], {**plan(good), **found}),
@@ -383,7 +420,7 @@ def selftest():
         bad.append("a run without the start text counts as valid")
     for arm in "hns":
         hooks_for(arm, f"{ROOT}/hooks-selftest")
-        text = subprocess.run(["node", "-e", f"import('{ROOT}/hooks-selftest/scratch-pointer.mjs').then(m=>console.log(m.scratchSeedDue({{exists:false}}) ? m.scratchDemoText({{key:'K1',row:'r'}}) : m.scratchSessionText(0,'startup')))"],
+        text = subprocess.run(["node", "-e", f"import('{ROOT}/hooks-selftest/scratch-pointer.mjs').then(m=>console.log(m.scratchDemoText ? m.scratchDemoText({{key:'K1',row:'r'}}) : m.scratchSessionText(0,'startup')))"],
                               capture_output=True, text=True).stdout
         print(f"arm {arm}: {len(text.strip().encode())} bytes")
         if MARK[arm] not in text or "@KEY@" in text or (arm == "s" and "edit K1 --text body -" not in text):

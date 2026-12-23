@@ -1,18 +1,15 @@
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, chmodSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import {
-  SCRATCH_SEED_TITLE,
   SCRATCH_SESSION_TEXT,
   scratchChildEnv,
-  scratchDemoText,
   scratchEarlierCount,
   scratchEarlierLine,
-  scratchSeed,
-  scratchSeedDue,
+  scratchOpenCount,
   scratchSessionText,
-  scratchState,
   scratchSubagentLine,
 } from './scratch-pointer.mjs';
 
@@ -30,23 +27,13 @@ function fakeBinary(dir) {
     `#!/usr/bin/env bash
 echo "$*" >> "${dir}/calls.log"
 echo "\${CLAUDE_CODE_SESSION_ID-}|\${CODEX_SESSION_ID-}" >> "${dir}/env.log"
-# Four call shapes are part of the contract: box --project <root> scratch list --all --json (the gate),
-# box --project <root> --json (the root view), and the seed: box --project <root> scratch add --kind plan
-# --title <title>, then box --project <root> scratch list. Anything else is a failure.
-if [ "$1" = "box" ] && [ "$2" = "--project" ] && [ "$4" = "scratch" ] && [ "$5" = "add" ] && [ "$#" -eq 9 ]; then
-  [ -f "${dir}/add-slow" ] && sleep 5
-  if [ -f "${dir}/add-exit" ]; then echo 'NOT DONE — unknown kind plan'; exit "$(cat "${dir}/add-exit")"; fi
-  cat "${dir}/add.out"; exit 0
-fi
-if [ "$1" = "box" ] && [ "$2" = "--project" ] && [ "$4" = "scratch" ] && [ "$5" = "list" ] && [ "$#" -eq 5 ]; then
-  if [ -f "${dir}/list-exit" ]; then echo 'NOT DONE'; exit "$(cat "${dir}/list-exit")"; fi
-  cat "${dir}/list.out"; exit 0
-fi
+# Two call shapes are part of the contract: box --project <root> scratch list --json (the gate) and
+# box --project <root> --json (the root view). Anything else is a failure.
 if [ "$1" = "box" ] && [ "$2" = "--project" ] && [ "$4" = "--json" ] && [ "$#" -eq 4 ]; then
   if [ -f "${dir}/root-exit" ]; then echo 'NOT DONE'; exit "$(cat "${dir}/root-exit")"; fi
   cat "${dir}/root.json"; exit 0
 fi
-if [ "$1" != "box" ] || [ "$2" != "--project" ] || [ "$4" != "scratch" ] || [ "$5" != "list" ] || [ "$6" != "--all" ] || [ "$7" != "--json" ] || [ "$#" -ne 7 ]; then exit 101; fi
+if [ "$1" != "box" ] || [ "$2" != "--project" ] || [ "$4" != "scratch" ] || [ "$5" != "list" ] || [ "$6" != "--json" ] || [ "$#" -ne 6 ]; then exit 101; fi
 [ -f "${dir}/scratch-slow" ] && sleep 5
 if [ -f "${dir}/scratch-exit" ]; then echo 'NOT DONE — no such verb'; exit "$(cat "${dir}/scratch-exit")"; fi
 cat "${dir}/scratch.json"; exit 0
@@ -59,17 +46,9 @@ const answer = (dir, obj) => writeFileSync(join(dir, 'scratch.json'), JSON.strin
 const rootView = (dir, obj) => writeFileSync(join(dir, 'root.json'), JSON.stringify(obj));
 const earlier = (root, extra = {}) =>
   scratchEarlierCount({ root, binary: fakeBinary(root), sessionId: 's-1', codex: false, env: { PATH: process.env.PATH }, ...extra });
-const KEY = '2026-12-15-plan-of-this-session';
-const ROW = `${KEY}  open  Plan of this session #1`;
-const seedFiles = (dir) => {
-  writeFileSync(join(dir, 'add.out'), `${KEY}\nnote: made the scratch box of session s-1 in /x/y/boxes/s-1\n`);
-  writeFileSync(join(dir, 'list.out'), `${ROW}\n1 live of 1 entries; 0 terminal and 0 archived are not shown (--all)\n`);
-};
-const seed = (root, extra = {}) =>
-  scratchSeed({ root, binary: fakeBinary(root), sessionId: 's-1', codex: false, env: { PATH: process.env.PATH }, ...extra });
 const lines = (dir, f) => (existsSync(join(dir, f)) ? readFileSync(join(dir, f), 'utf8').trim().split('\n') : []);
 const state = (root, extra = {}) =>
-  scratchState({ root, binary: fakeBinary(root), sessionId: 's-1', codex: false, env: { PATH: process.env.PATH }, ...extra });
+  scratchOpenCount({ root, binary: fakeBinary(root), sessionId: 's-1', codex: false, env: { PATH: process.env.PATH }, ...extra });
 
 const tests = {
   earlier_sessions_count_the_open_entries_of_the_other_sessions_with_the_exact_call() {
@@ -158,19 +137,19 @@ const tests = {
   two_open_entries_count_two_with_the_exact_call() {
     const root = mkRoot();
     answer(root, { shown: true, key: 'scratch', entries: [{ status: 'open' }, { status: 'open' }] });
-    assert.deepEqual(state(root, { env: { PATH: process.env.PATH, CODEX_SESSION_ID: 'stale' } }), { exists: true, open: 2 });
-    assert.deepEqual(lines(root, 'calls.log'), [`box --project ${root} scratch list --all --json`]);
+    assert.deepEqual(state(root, { env: { PATH: process.env.PATH, CODEX_SESSION_ID: 'stale' } }), 2);
+    assert.deepEqual(lines(root, 'calls.log'), [`box --project ${root} scratch list --json`]);
     assert.deepEqual(lines(root, 'env.log'), ['s-1|']);
   },
   a_missing_box_does_not_exist() {
     const root = mkRoot();
     answer(root, { shown: true, key: 'scratch', entries: [] });
-    assert.deepEqual(state(root), { exists: false, open: 0 });
+    assert.deepEqual(state(root), 0);
   },
   a_box_with_only_closed_entries_exists_with_nothing_open() {
     const root = mkRoot();
     answer(root, { shown: true, key: 'scratch', entries: [{ status: 'done', kind: 'plan' }, { status: 'dropped', kind: 'todo' }] });
-    assert.deepEqual(state(root), { exists: true, open: 0 });
+    assert.deepEqual(state(root), 0);
   },
   a_refusal_shuts_the_gate() {
     const root = mkRoot();
@@ -206,97 +185,9 @@ const tests = {
   plan_entries_are_not_counted_as_open() {
     const root = mkRoot();
     answer(root, { shown: true, key: 'scratch', entries: [{ kind: 'plan', status: 'open' }] });
-    assert.deepEqual(state(root), { exists: true, open: 0 });
+    assert.deepEqual(state(root), 0);
     answer(root, { shown: true, key: 'scratch', entries: [{ kind: 'plan', status: 'open' }, { kind: 'todo', status: 'open' }] });
-    assert.deepEqual(state(root), { exists: true, open: 1 });
-  },
-  seed_runs_add_then_list_and_keeps_the_key_and_the_row() {
-    const root = mkRoot();
-    seedFiles(root);
-    assert.equal(SCRATCH_SEED_TITLE, 'Plan of this session');
-    assert.deepEqual(seed(root, { env: { PATH: process.env.PATH, CODEX_SESSION_ID: 'stale' } }), { key: KEY, row: ROW });
-    assert.deepEqual(lines(root, 'calls.log'), [
-      `box --project ${root} scratch add --kind plan --title Plan of this session`,
-      `box --project ${root} scratch list`,
-    ]);
-    assert.deepEqual(lines(root, 'env.log'), ['s-1|', 's-1|']);
-  },
-  seed_is_null_when_add_fails_times_out_or_prints_nothing() {
-    const refused = mkRoot();
-    seedFiles(refused);
-    writeFileSync(join(refused, 'add-exit'), '2');
-    assert.equal(seed(refused), null);
-    assert.deepEqual(lines(refused, 'calls.log'), [`box --project ${refused} scratch add --kind plan --title Plan of this session`]);
-    const slow = mkRoot();
-    seedFiles(slow);
-    writeFileSync(join(slow, 'add-slow'), '');
-    const t0 = Date.now();
-    assert.equal(seed(slow, { timeoutMs: 300 }), null);
-    assert.ok(Date.now() - t0 < 2000, `took ${Date.now() - t0} ms`);
-    const silent = mkRoot();
-    seedFiles(silent);
-    writeFileSync(join(silent, 'add.out'), '\n\n');
-    assert.equal(seed(silent), null);
-  },
-  seed_is_null_when_list_fails() {
-    const root = mkRoot();
-    seedFiles(root);
-    writeFileSync(join(root, 'list-exit'), '2');
-    assert.equal(seed(root), null);
-    const silent = mkRoot();
-    seedFiles(silent);
-    writeFileSync(join(silent, 'list.out'), '');
-    assert.equal(seed(silent), null);
-    assert.equal(seed(mkRoot(), { sessionId: '' }), null);
-    assert.equal(seed(root, { binary: null }), null);
-  },
-  seed_is_due_when_the_box_does_not_exist_only() {
-    assert.equal(scratchSeedDue({ exists: false, open: 0 }), true);
-    assert.equal(scratchSeedDue({ exists: true, open: 0 }), false);
-    assert.equal(scratchSeedDue({ exists: true, open: 2 }), false);
-    assert.equal(scratchSeedDue(null), false);
-  },
-  demo_text_holds_the_commands_the_real_key_and_the_rules() {
-    const key = '2026-12-15-plan-of-this-session';
-    const row = `${key}  open  Plan of this session #1`;
-    assert.equal(Buffer.byteLength(key), 31);
-    assert.equal(Buffer.byteLength(row), 62);
-    const t = scratchDemoText({ key, row });
-    for (const part of [
-      'codescout created a scratch box for you, for your plans, todos, notes, frictions and residuals:',
-      '$ codescout box scratch add --kind plan --title "Plan of this session"',
-      `\n${key}\n`,
-      '$ codescout box scratch list',
-      `\n${row}\n`,
-      'codescout box scratch close',
-      'Before your final answer, run `codescout box scratch add --kind residual --title T` once for each step of your task that you leave undone; the next session reads it.',
-      `Then run \`codescout box scratch close ${key} done\`.`,
-      '--kind residual',
-      'next session',
-      'The box is kept 14 days after the session stops.',
-      'Finish each open entry, or hand it to a box with better context: `codescout box scratch promote <entry> --to <box>/<collection>`.',
-      'promoted by the next `codescout box` in the main checkout',
-      'A lesson or friction that must outlive this box belongs in its proper place: `codescout box` lists the boxes and what each takes.',
-      'friction',
-    ]) {
-      assert.ok(t.includes(part), part);
-    }
-    assert.ok(t.indexOf('--kind residual --title T') < t.indexOf(`scratch close ${key} done`), 'the residual step comes before the close step');
-    assert.ok(!t.includes('Files go in the scratchpad dir'));
-    // A scratch box is one collection and its name is reserved: the binary refuses an own collection in it.
-    assert.ok(!/own collection/i.test(t), 'no promise of own collections');
-    assert.ok(Buffer.byteLength(t) <= 1300, `${Buffer.byteLength(t)} bytes`);
-  },
-  fallback_text_names_the_kinds_the_step_and_the_expiry_within_770_bytes() {
-    const t = SCRATCH_SESSION_TEXT;
-    assert.ok(t.includes('--kind note|todo|question|ruling|plan|friction|residual --title T'));
-    assert.ok(t.includes('before your final answer'));
-    assert.ok(t.includes('14 days'));
-    assert.ok(!t.includes('Files go in the scratchpad dir'));
-    assert.ok(!t.includes('tell the operator'));
-    assert.ok(!t.includes('exists') || t.includes('if a target exists'));
-    assert.ok(!/your plan|the plan/.test(t), 'no claim that a plan exists');
-    assert.ok(Buffer.byteLength(t) <= 770, `${Buffer.byteLength(t)} bytes`);
+    assert.deepEqual(state(root), 1);
   },
   session_text_follows_the_count_and_the_source() {
     assert.equal(scratchSessionText(null, 'startup'), '');
@@ -308,27 +199,27 @@ const tests = {
       SCRATCH_SESSION_TEXT + "\nThis session's scratch box has 3 open entries: `codescout box scratch list`.",
     );
     assert.ok(scratchSessionText(1, 'compact').endsWith("This session's scratch box has 1 open entry: `codescout box scratch list`."));
-    assert.ok(SCRATCH_SESSION_TEXT.startsWith('Scratch box: a note this session needs later and git must not hold'));
-    assert.ok(SCRATCH_SESSION_TEXT.endsWith('moves what lasts.'));
   },
-  session_text_teaches_the_seven_kinds_the_expiry_and_the_end_of_work_duty() {
+  start_text_asks_for_a_plan_with_its_body_before_the_first_change_of_every_task() {
     const t = SCRATCH_SESSION_TEXT;
-    assert.ok(t.includes('`codescout box scratch add --kind note|todo|question|ruling|plan|friction|residual --title T`'));
-    for (const kind of ['note', 'todo', 'question', 'ruling', 'plan', 'friction', 'residual']) {
-      assert.ok(t.includes(kind), kind);
+    for (const part of [
+      'At the start of every task, before your first change, file your plan with its body: `codescout box scratch add --kind plan --title T --text body -` (body on stdin)',
+      '**Goal** in the operator\'s words and **Done when**; two lines are enough for a small task.',
+      'the path of the plan file that holds them',
+      'file it at once as a `residual`, or as a `question` if the operator must decide',
+      'When "Done when" holds, run `codescout box scratch close <entry> done`; a new task gets a new plan.',
+      'Before your final answer, run `codescout box scratch add --kind residual --title T` once for each step of your task that you leave undone; the next session reads it.',
+      'Kinds: note|todo|question|ruling|plan|friction|residual.',
+      'File a `friction` when a call cost you a turn.',
+      'Entries are kept 14 days after the session stops.',
+      'if a target exists',
+    ]) {
+      assert.ok(t.includes(part), part);
     }
-    // Instructions tied to a step of the task, not bare facts.
-    assert.ok(t.includes('File a `plan` when you plan'));
-    assert.ok(t.includes('a `friction` when a call cost you a turn'));
-    assert.ok(t.includes('File each step you leave undone as a `residual` before your final answer; the next session reads it.'));
-    assert.ok(t.includes('14 days after the session stops'));
-    assert.ok(
-      t.includes(
-        '`friction` and `residual` entries left open are promoted by the next `codescout box` in the main checkout, an hour after the last write, if a target exists;',
-      ),
-    );
-    assert.ok(!t.includes('When you have no work left'));
-    assert.ok(Buffer.byteLength(t) <= 770, `${Buffer.byteLength(t)} bytes`);
+    assert.ok(!/empty plan|your plan is/.test(t), 'no claim that a plan exists');
+    // The measured string: another one needs a new run of tests/acceptance/scratch-pointer/plan.py.
+    assert.equal(createHash('sha256').update(t).digest('hex').slice(0, 16), '5568e8d99af057ac');
+    assert.ok(Buffer.byteLength(t) <= 1200, `${Buffer.byteLength(t)} bytes`);
   },
   subagent_line_only_above_zero() {
     assert.equal(scratchSubagentLine(null), '');

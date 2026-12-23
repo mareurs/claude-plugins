@@ -34,9 +34,8 @@ OUT=$(echo "$INPUT" | run_hook)
 CTX=$(echo "$OUT" | jq -r '.hookSpecificOutput.additionalContext // empty')
 SIZE=${#CTX}
 
-# Test 1: total payload size budget. 2900 B, not 2048: the demo text of the scratch box (commands with their real
-# output, then the rules) stays within 1300 B and the prose text within 770 B; Tests 8 and 9 measure both with a
-# fake binary. The 2 KB preview guard is Test 2.
+# Test 1: total payload size budget. 2900 B, not 2048: the start text of the scratch box alone takes up to
+# 1200 B; Test 8 measures the payload that holds it with a fake binary. The 2 KB preview guard is Test 2.
 if [ "$SIZE" -le 2900 ]; then
   pass "payload size $SIZE B ≤ 2900"
 else
@@ -87,26 +86,19 @@ else
   fail "recon-loaded marker written" "missing $T/proj/.buddy/size-sid/recon-loaded"
 fi
 
-# Tests 8 and 9: the scratch start text in both forms. A fake codescout first on PATH answers the gate, the seed's
-# `add` (31 B key; the long note about the new box is dropped by the hook) and `list` (62 B row), so the size does
-# not depend on the installed binary. `add` exit status 2 (an old binary) gives the prose text.
+# Test 8: the scratch start text. A fake codescout first on PATH answers the gate, so the size does not depend on
+# the installed binary.
 mkdir -p "$T/fakebin"
 cat > "$T/fakebin/codescout" <<'FAKE'
 #!/bin/bash
 case "$*" in
-  *"scratch list --all --json") echo '{"shown":true,"key":"scratch","entries":[]}' ;;
-  *"scratch add --kind plan --title Plan of this session")
-    [ -f "$FAKE_ADD_EXIT" ] && { echo 'NOT DONE'; exit 2; }
-    echo 2026-12-15-plan-of-this-session
-    echo 'note: made the scratch box of session size-sid in /home/someone/.cache/codescout-resident/some-project/boxes/size-sid' ;;
-  *"scratch list") echo '2026-12-15-plan-of-this-session  open  Plan of this session #1'
-    echo '1 live of 1 entries; 0 terminal and 0 archived are not shown (--all)' ;;
+  *"scratch list --json") echo '{"shown":true,"key":"scratch","entries":[]}' ;;
   *) exit 101 ;;
 esac
 FAKE
 chmod +x "$T/fakebin/codescout"
 run_fake_hook() {
-  echo "$INPUT" | env PATH="$T/fakebin:$PATH" FAKE_ADD_EXIT="$1" HOME="$FAKE_HOME" CLAUDE_CONFIG_DIR="" "$T/bin/claude" node "$HOOK" 2>/dev/null \
+  echo "$INPUT" | env PATH="$T/fakebin:$PATH" HOME="$FAKE_HOME" CLAUDE_CONFIG_DIR="" "$T/bin/claude" node "$HOOK" 2>/dev/null \
     | jq -r '.hookSpecificOutput.additionalContext // empty'
 }
 check_scratch_payload() { # <label> <text the payload must hold> <context>
@@ -119,13 +111,6 @@ check_scratch_payload() { # <label> <text the payload must hold> <context>
   fi
 }
 
-# Test 8: the demo payload
-CTX_DEMO=$(run_fake_hook "")
-check_scratch_payload "scratch demo" 'codescout created a scratch box for you' "$CTX_DEMO"
-
-# Test 9: the prose payload (the binary refuses the seed)
-touch "$T/add-exit"
-CTX_PROSE=$(run_fake_hook "$T/add-exit")
-check_scratch_payload "scratch prose" 'Scratch box: a note this session needs later' "$CTX_PROSE"
+check_scratch_payload "scratch start text" 'before your first change, file your plan with its body' "$(run_fake_hook)"
 
 print_summary "session-start payload"

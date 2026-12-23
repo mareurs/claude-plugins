@@ -163,7 +163,7 @@ ROOTS=$(cd "$T/scrproj" && git rev-parse --show-toplevel)
 SF="$T/scratchfake"; mkdir -p "$SF" "$T/sbin"
 cat > "$T/sbin/codescout" <<EOF
 #!/usr/bin/env bash
-if [ "\$*" = "box --project $ROOTS scratch list --all --json" ]; then
+if [ "\$*" = "box --project $ROOTS scratch list --json" ]; then
   echo "\${CLAUDE_CODE_SESSION_ID-}|\${CODEX_SESSION_ID-}" >> "$SF/env.log"
   [ -f "$SF/answer.json" ] || { echo 'NOT DONE — no such verb'; exit 2; }
   cat "$SF/answer.json"; exit 0
