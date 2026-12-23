@@ -7,6 +7,8 @@
 # Code 2.1.332 (skill-loading-session-log F-6, memory plugin-load-channels). A skill that reads
 # its helper files through the printed directory therefore mixes text from the last release with
 # helpers from the tree. Between a commit that edits a skill and the next release the two differ.
+# Claude Code 2.1.357 reads skills of a directory-source plugin from the tree (measured 2026-12-23),
+# so there the skew matters only for Codex and for older builds.
 #
 # Only skills/ and commands/ are compared. Hooks resolve through CLAUDE_PLUGIN_ROOT to the working
 # tree, so no skew exists for them. Python caches are ignored. Every element of a plugin's install

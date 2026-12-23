@@ -47,7 +47,7 @@ Read a memory topic with `memory(action="read", topic=…)`.
 | Need | Read |
 |---|---|
 | Local release profiles and workstation notes | `.env` and `CLAUDE.local.md` |
-| Why a hook edit is live and a skill edit is not; the measurement behind the table | `plugin-load-channels` |
+| Which copy of a plugin Claude Code and Codex read; the measurements behind the table | `plugin-load-channels` |
 | How Claude Code versions and auto-updates a git-hosted plugin (version rules, `autoUpdate`, release channels) | `plugin-versioning-updates` |
 | The SessionStart or SubagentStart payload: what it holds and why it is capped | `agent-dispatch-hooks` |
 | Write, resume or archive a passover | `session-passover` |
@@ -244,14 +244,15 @@ Hand a live work thread to a fresh session. Manual and selective: write one only
 
 ## Plugin Install Path (directory-source gotcha)
 
-For a marketplace registered with a directory source, hooks and skills reach a session through different paths (see memory `plugin-load-channels`):
+A directory-source marketplace loads in place: Claude Code reads hooks and skills from the repo working tree. The docs say the same for commands and agents; not measured (memory `plugin-load-channels`).
 
-| what | resolves via | freshness |
+| what | read from | a committed or unsaved edit reaches |
 |---|---|---|
-| hooks | `CLAUDE_PLUGIN_ROOT` → repo working tree | edit is live immediately |
-| skills / commands | `installPath` → versioned cache dir | needs a release + restart |
+| hooks and mods | repo working tree | the next hook call or reload |
+| skills | repo working tree | a session that starts afterwards |
+| anything, in Codex or from a git-source install | versioned copy | nobody until a release |
 
-A skill or command edit is committed, not live, until `release.sh` seeds a new cache and repoints the install records. After you add a component type or bump a version, point `installPath` and `version` in `<profile>/plugins/installed_plugins.json` at the new cache entry, then restart Claude Code.
+`installPath` in `<profile>/plugins/installed_plugins.json` is still the profile's own cache dir: `install`, `update` and `release.sh` write it, the `code-status` mod reads buddy from there, and `check-profile-parity.sh` demands it. Repair a record with `./scripts/bump-cache.sh <plugin> <version>` and `./scripts/repoint-install-records.sh <plugin> <version>`, never by hand.
 
 ## Installing
 
