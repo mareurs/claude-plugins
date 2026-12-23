@@ -45,7 +45,7 @@ with tempfile.TemporaryDirectory(prefix='cs-native-approval-', dir=os.environ.ge
     ]
     if sys.platform == 'linux':
         host_cases.extend([
-            ('codex', 'codex-command-only', 'Bash', {'command': 'true'}, 'run_command'),
+            ('codex', 'codex-command-only', 'Bash', {'command': 'true'}, ''),
             ('codex', 'codex-explicit-default', 'Bash', {'command': 'true', 'sandbox_permissions': 'use_default'}, None),
             ('codex', 'codex-null-permissions', 'Bash', {'command': 'true', 'sandbox_permissions': None}, None),
             ('codex', 'codex-explicit-escalation', 'Bash', {'command': 'true', 'sandbox_permissions': 'require_escalated'}, 'host approval flow'),
@@ -67,11 +67,13 @@ with tempfile.TemporaryDirectory(prefix='cs-native-approval-', dir=os.environ.ge
         decision = specific.get('permissionDecision')
         if advisory is None:
             ok = decision == 'deny' and 'run_command' in specific.get('permissionDecisionReason', '') if tool == 'Bash' else decision == 'deny'
-        else:
+        elif advisory:
             # No auto-approval, input rewrite, or breaker/dedup strike: host keeps control.
             ok = (decision is None and 'updatedInput' not in specific
                   and advisory in specific.get('additionalContext', '')
                   and not list(scratch.glob('cs-*')))
+        else:
+            ok = not specific and not list(scratch.glob('cs-*'))
         if ok:
             print('PASS [' + label + ']')
         else:

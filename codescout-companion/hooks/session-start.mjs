@@ -569,7 +569,11 @@ if (sessionId) {
   if (earlierLine) msg += `${earlierLine}
 
 `;
-  const scratchText = scratchSessionText(scratchOpenCount({ root: scratchRoot, binary: scratchBinary, sessionId, codex: scratchCodex }), source);
+  const scratchText = scratchSessionText(
+    scratchOpenCount({ root: scratchRoot, binary: scratchBinary, sessionId, codex: scratchCodex }),
+    source,
+    scratchCodex ? sessionId : undefined,
+  );
   if (scratchText) msg += `${scratchText}
 
 `;
