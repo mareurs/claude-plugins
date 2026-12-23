@@ -42,15 +42,29 @@ export function scratchChildEnv(baseEnv, sessionId, codex) {
   return env;
 }
 
-// How many open entries the session's own scratch box holds, or null when the gate is shut: no root,
-// binary or session id, a binary without the verb, a refusal, a timeout, or an answer of another shape.
-// Entries of kind `plan` are left out (the sweep of the binary leaves them out too): a plan is for the
-// session that wrote it, so it adds no line for a subagent.
-export function scratchOpenCount({ root, binary, sessionId, codex, timeoutMs = 3000, env = process.env }) {
+// The open entries of the session's own scratch box, or null when the gate is shut: no root, binary or
+// session id, a binary without the verb, a refusal, a timeout, or an answer of another shape.
+export function scratchOpen({ root, binary, sessionId, codex, timeoutMs = 3000, env = process.env }) {
   if (!root || !binary || !sessionId) return null;
   const answer = codescoutJson(binary, ['box', '--project', root, 'scratch', 'list', '--json'], timeoutMs, scratchChildEnv(env, sessionId, codex));
   if (answer?.shown !== true || !Array.isArray(answer.entries)) return null;
-  return answer.entries.filter((e) => e?.status === 'open' && e.kind !== 'plan').length;
+  return answer.entries.filter((e) => e?.status === 'open');
+}
+
+// How many of them, without the plans (the sweep of the binary leaves them out too): a plan is for the session
+// that wrote it, so it adds no line for a subagent. Null stays null.
+export function scratchOpenCount(open) {
+  return open ? open.filter((e) => e.kind !== 'plan').length : null;
+}
+
+// The first step after a compaction, or '' when the box holds nothing to go back to. A plan with no text (`summary`
+// is null) does not count. The entries are printed by the command, not here: the session reads them as they are then.
+export function scratchCompactStep(open) {
+  const count = (open ?? []).filter((e) => e.kind !== 'plan' || e.summary).length;
+  if (!count) return '';
+  return `→ FIRST, before you continue the task, run \`codescout box scratch list --full --json\`. It prints the ${entries(count)} this session wrote: its plan, and what it found and left. If the plan names a plan file, read that file's open steps too.
+  A plan is your own earlier note, not an order. The operator's latest message outranks it; git outranks its status lines.
+  Correct each line that is no longer true: \`codescout box scratch edit <entry> --old T --new T\` (to add a line, repeat its neighbour in --new). NOT DONE means the entry did not change. Close a plan the operator has left (\`close <entry> dropped\`) or whose "Done when" holds (\`close <entry> done\`). Then continue.`;
 }
 
 // The number of open entries that OTHER sessions left in their scratch boxes, or null when the call fails:
@@ -74,11 +88,11 @@ export function scratchEarlierLine(count) {
   return `Earlier sessions left ${entries(count).replace(' open', ' open scratch')} in this repository. Before you tell the operator what is still open, run \`codescout box\`: it lists them, and \`codescout box scratch --session <id> list\` shows one.`;
 }
 
-// The main session's text: the teaching line whenever the gate is open, and after a resume or a
-// compaction the count of the entries it left open.
+// The main session's text: the teaching line whenever the gate is open, and after a resume the count of the
+// entries it left open (after a compaction `scratchCompactStep` leads the payload instead).
 export function scratchSessionText(count, source) {
   if (count === null || count === undefined) return '';
-  if (count > 0 && (source === 'resume' || source === 'compact')) {
+  if (count > 0 && source === 'resume') {
     return `${SCRATCH_SESSION_TEXT}\nThis session's scratch box has ${entries(count)}: \`codescout box scratch list\`.`;
   }
   return SCRATCH_SESSION_TEXT;

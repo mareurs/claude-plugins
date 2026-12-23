@@ -248,11 +248,18 @@ if assert_context_contains "$OUT" 'At the start of every task, before your first
   pass "scratch: an empty own box at startup gives the teaching text and no count"
 else fail "scratch: an empty own box at startup gives the teaching text" "$OUT"; fi
 
-scratch_answer '{"shown":true,"key":"scratch","entries":[{"status":"open"},{"status":"open"}]}'
+scratch_answer '{"shown":true,"key":"scratch","entries":[{"kind":"plan","status":"open","summary":"**Goal:** x"},{"kind":"todo","status":"open","summary":null}]}'
 OUT=$(ss_run claude compact s-1)
-if assert_context_contains "$OUT" "This session's scratch box has 2 open entries"; then
-  pass "scratch: a compaction with 2 open entries names the count"
-else fail "scratch: a compaction with 2 open entries names the count" "$OUT"; fi
+LEAD="${OUT%%workspace(post_compact=true)*}"
+if [[ "$LEAD" == *'POST-COMPACT: your context was compacted; your scratch box was not.'*'codescout box scratch list --full --json'*'the 2 open entries this session wrote'* ]] \
+   && ! assert_context_contains "$OUT" "This session's scratch box has"; then
+  pass "scratch: after a compaction the open entries, a written plan included, come first"
+else fail "scratch: after a compaction the open entries come first" "$OUT"; fi
+
+OUT=$(ss_run claude resume s-1)
+if assert_context_contains "$OUT" "This session's scratch box has 1 open entry" && ! assert_context_contains "$OUT" 'POST-COMPACT'; then
+  pass "scratch: a resume names the count, the plan left out"
+else fail "scratch: a resume names the count" "$OUT"; fi
 
 OUT=$(ss_run claude startup s-1)
 if assert_context_contains "$OUT" 'Scratch box:' && ! assert_context_contains "$OUT" 'open entries'; then
@@ -318,6 +325,7 @@ for src in startup clear resume compact someday; do
     scratch_answer "{\"shown\":true,\"key\":\"scratch\",\"entries\":[$held]}"
     OUT=$(ss_run claude $src s-1)
     if assert_context_contains "$OUT" 'before your first change, file your plan with its body' && ! assert_context_contains "$OUT" 'open entr' \
+       && ! assert_context_contains "$OUT" 'scratch box was not' \
        && ! grep -q ' scratch add ' "$SF/calls.log"; then
       pass "scratch: $src with a box holding [$held] gives the start text, no count and no add call"
     else fail "scratch: $src with a box holding [$held]" "$OUT; calls: $(cat "$SF/calls.log" 2>/dev/null)"; fi

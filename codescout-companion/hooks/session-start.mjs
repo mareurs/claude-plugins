@@ -17,7 +17,7 @@ import { readInput, detectFor, git, stateHome as xdgStateDir, emit, isClaudeProc
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { fetchRootView, hotViewBlock } from './hot-view.mjs';
-import { scratchChildEnv, scratchEarlierCount, scratchEarlierLine, scratchOpenCount, scratchSessionText } from './scratch-pointer.mjs';
+import { scratchChildEnv, scratchCompactStep, scratchEarlierCount, scratchEarlierLine, scratchOpen, scratchOpenCount, scratchSessionText } from './scratch-pointer.mjs';
 import { ROUTING_FILES, blockReadsOffOf, sessionSelect } from './core/pin.mjs';
 
 const input = readInput();
@@ -196,9 +196,17 @@ let msg = '';
 // Post-compact LSP flush. It leads the payload on purpose: Claude Code cuts a hook payload of
 // about 10 KB or more to a 2 KB preview, and the memory list, hot view and notes below push a
 // block placed last past that cut (measured 2026-11-26: block at char 13,292 of 14,260).
+// The session's own scratch box comes first when it holds something: the context went, the box did not.
+const scratchRoot = sessionId ? git(cwd, ['rev-parse', '--show-toplevel']) : null;
+const scratchBinary = sessionId ? resolveCodescoutBinary(cwd) : null;
+const scratchCodex = isCodexHost();
+const scratchOwn = scratchOpen({ root: scratchRoot, binary: scratchBinary, sessionId, codex: scratchCodex });
 if (source === 'compact') {
-  msg += `POST-COMPACT: Context was just compacted.
-→ Call workspace(post_compact=true) as your FIRST action to flush stale LSP position caches.
+  const scratchStep = scratchCompactStep(scratchOwn);
+  msg += `${scratchStep ? `POST-COMPACT: your context was compacted; your scratch box was not.
+${scratchStep}
+→ Then call workspace(post_compact=true) to flush stale LSP position caches.` : `POST-COMPACT: Context was just compacted.
+→ Call workspace(post_compact=true) as your FIRST action to flush stale LSP position caches.`}
    The first navigation call after it (symbol_at, references) pays the language-server
    start, unless another session in this workspace is already holding it warm — the
    server is shared per workspace, not per session. If that call stalls or times out,
@@ -554,22 +562,19 @@ if (inWorktree) {
 `;
 }
 
-// Scratch box pointer: every session gets the start text, and after a resume or a compaction the count of
-// its open entries. Before it, when earlier sessions left
+// Scratch box pointer: every session gets the start text, and after a resume the count of its open
+// entries. Before it, when earlier sessions left
 // open entries, an instruction to run `codescout box` (Result R: the fact alone moved 0 of 6 fresh sessions,
 // the instruction 6 of 6). A short block, so it goes before the rules and the hot view stays last.
 // Spec: docs/superpowers/specs/2026-11-29-scratch-box-pointer-design.md
 if (sessionId) {
-  const scratchRoot = git(cwd, ['rev-parse', '--show-toplevel']);
-  const scratchBinary = resolveCodescoutBinary(cwd);
-  const scratchCodex = isCodexHost();
   const earlierLine = scratchEarlierLine(
     scratchEarlierCount({ root: scratchRoot, binary: scratchBinary, sessionId, codex: scratchCodex, answer: scratchRoot && scratchBinary ? rootViewOnce(scratchRoot, scratchBinary) : undefined }),
   );
   if (earlierLine) msg += `${earlierLine}
 
 `;
-  const scratchText = scratchSessionText(scratchOpenCount({ root: scratchRoot, binary: scratchBinary, sessionId, codex: scratchCodex }), source);
+  const scratchText = scratchSessionText(scratchOpenCount(scratchOwn), source);
   if (scratchText) msg += `${scratchText}
 
 `;

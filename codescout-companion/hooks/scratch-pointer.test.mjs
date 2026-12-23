@@ -6,8 +6,10 @@ import { tmpdir } from 'node:os';
 import {
   SCRATCH_SESSION_TEXT,
   scratchChildEnv,
+  scratchCompactStep,
   scratchEarlierCount,
   scratchEarlierLine,
+  scratchOpen,
   scratchOpenCount,
   scratchSessionText,
   scratchSubagentLine,
@@ -48,7 +50,7 @@ const earlier = (root, extra = {}) =>
   scratchEarlierCount({ root, binary: fakeBinary(root), sessionId: 's-1', codex: false, env: { PATH: process.env.PATH }, ...extra });
 const lines = (dir, f) => (existsSync(join(dir, f)) ? readFileSync(join(dir, f), 'utf8').trim().split('\n') : []);
 const state = (root, extra = {}) =>
-  scratchOpenCount({ root, binary: fakeBinary(root), sessionId: 's-1', codex: false, env: { PATH: process.env.PATH }, ...extra });
+  scratchOpenCount(scratchOpen({ root, binary: fakeBinary(root), sessionId: 's-1', codex: false, env: { PATH: process.env.PATH }, ...extra }));
 
 const tests = {
   earlier_sessions_count_the_open_entries_of_the_other_sessions_with_the_exact_call() {
@@ -198,7 +200,8 @@ const tests = {
       scratchSessionText(3, 'resume'),
       SCRATCH_SESSION_TEXT + "\nThis session's scratch box has 3 open entries: `codescout box scratch list`.",
     );
-    assert.ok(scratchSessionText(1, 'compact').endsWith("This session's scratch box has 1 open entry: `codescout box scratch list`."));
+    assert.ok(scratchSessionText(1, 'resume').endsWith("This session's scratch box has 1 open entry: `codescout box scratch list`."));
+    assert.equal(scratchSessionText(3, 'compact'), SCRATCH_SESSION_TEXT);
   },
   start_text_asks_for_a_plan_with_its_body_before_the_first_change_of_every_task() {
     const t = SCRATCH_SESSION_TEXT;
@@ -220,6 +223,22 @@ const tests = {
     // The measured string: another one needs a new run of tests/acceptance/scratch-pointer/plan.py.
     assert.equal(createHash('sha256').update(t).digest('hex').slice(0, 16), '5568e8d99af057ac');
     assert.ok(Buffer.byteLength(t) <= 1200, `${Buffer.byteLength(t)} bytes`);
+  },
+  compact_step_counts_written_plans_and_every_other_open_entry() {
+    const plan = (summary) => ({ kind: 'plan', status: 'open', summary });
+    const todo = { kind: 'todo', status: 'open', summary: null };
+    for (const nothing of [null, [], [plan(null)]]) assert.equal(scratchCompactStep(nothing), '', JSON.stringify(nothing));
+    assert.ok(scratchCompactStep([plan('**Goal:** x')]).includes('It prints the 1 open entry this session wrote'));
+    const t = scratchCompactStep([plan('**Goal:** x'), plan(null), todo]);
+    assert.ok(t.startsWith('→ FIRST, before you continue the task, run `codescout box scratch list --full --json`. It prints the 2 open entries this session wrote'));
+    for (const part of [
+      "The operator's latest message outranks it; git outranks its status lines.",
+      '`codescout box scratch edit <entry> --old T --new T`',
+      '(`close <entry> dropped`)',
+      '(`close <entry> done`)',
+    ]) {
+      assert.ok(t.includes(part), part);
+    }
   },
   subagent_line_only_above_zero() {
     assert.equal(scratchSubagentLine(null), '');
