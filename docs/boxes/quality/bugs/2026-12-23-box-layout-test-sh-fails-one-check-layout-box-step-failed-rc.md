@@ -21,3 +21,11 @@ status_since: 2026-12-23
 ## Closed
 
 Fixed in 6d1c77c0: the check drains the output instead of `grep -q`; 296 passed, 0 failed, three runs.
+
+## Now
+
+Confirmed on `a8449158` with Codescout 0.15.0 (`4d27bae09`). With `XDG_STATE_HOME` and `UV_CACHE_DIR` placed under a writable temporary directory, the suite reports `295 passed, 1 failed`.
+
+The failing assertion at `codescout-companion/skills/box-layout/box-layout.test.sh:333` pipes `codescout box codescout/layout check 2>&1` into `grep -q 'no findings'` with `pipefail` set. On the fixture the pipeline statuses are `141 0`: the matcher finds the text and closes the pipe while Codescout is still writing. Replacing the quiet matcher with `grep -F 'no findings'`, which drains the output, gives `0 0`. The unpiped JSON check exits 0 with empty problems and `box_check.code: 0`.
+
+With the sandbox's read-only default state directory, the suite also fails its twin-collection test because `codescout py` cannot create its virtual environment. The isolated state removes that extra failure.
