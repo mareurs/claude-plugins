@@ -175,6 +175,11 @@ async function isCodexProcess(pid, io) {
   return (await commOf(pid, io)) === 'codex';
 }
 
+async function isAgyProcess(pid, io) {
+  if (io.platform !== 'linux') return false;
+  return (await commOf(pid, io)) === 'agy';
+}
+
 // The parent pid, as lib.mjs parentOf: /proc/<pid>/stat on Linux (no process; field 4, read after the
 // last `)` because the command name may hold spaces and parentheses), `ps` on darwin, nothing on win32.
 async function parentOf(pid, io) {
@@ -197,7 +202,7 @@ async function parentOf(pid, io) {
 }
 
 /**
- * The pid chain from `io.pid` up to the nearest agent host (a Claude Code or Codex process),
+ * The pid chain from `io.pid` up to the nearest agent host (a Claude Code, Codex or agy process),
  * capped at 10 hops. The set always starts with `io.pid`; parents come from /proc on Linux and `ps`
  * on darwin, and the set is just `{io.pid}` on win32. With `io.pid` undefined (a mod has no
  * pid) the set is empty, so nothing is stamped.
@@ -210,7 +215,7 @@ export async function ownAncestry(io) {
   for (let hop = 0; hop < 10; hop++) {
     if (pid <= 1 || seen.has(pid)) break;
     seen.add(pid);
-    if ((await isClaudeProcess(pid, io)) || (await isCodexProcess(pid, io))) break;
+    if ((await isClaudeProcess(pid, io)) || (await isCodexProcess(pid, io)) || (await isAgyProcess(pid, io))) break;
     if (io.platform === 'win32') break;
     const parent = await parentOf(pid, io);
     if (parent === null) break;
@@ -221,7 +226,7 @@ export async function ownAncestry(io) {
 
 /**
  * Is this hook run by a Codex session? The nearest agent host above us decides: ownAncestry stops
- * at the first Claude Code or Codex process. False when no host is found (a bare shell, a test, a
+ * at the first Claude Code, Codex or agy process. False when no host is found (a bare shell, a test, a
  * mod without a pid), which keeps the Claude Code wording. Same rule as lib.mjs isCodexHost.
  * @returns {Promise<boolean>}
  */

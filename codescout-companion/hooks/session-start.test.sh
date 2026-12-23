@@ -244,30 +244,37 @@ else
   pass "rendezvous (nested, comm): N/A (comm is read from /proc)"
 fi
 
-# --- rendezvous: a CODEX session started inside another session must not stamp that session's server ---
+# --- rendezvous: a CODEX or AGY session started inside another session must not stamp that session's server ---
 # codescout:docs/issues/2026-11-09-shared-mcp-usage-misattributes-observation-work.md
-# A Codex thread started from a Claude session's tool call has the Claude process above it,
-# and with a walk that only stopped at a Claude process the hook of that thread walked
-# THROUGH the `codex` process and stamped the Claude session's server with the thread id
-# (the commit guard then blamed the thread for the Claude session's writes). Reproduced
-# 2026-11-12 with the real ownAncestry on the real tree: hook > bash > codex > bash >
-# codescout > claude. The fixture is the nested-Claude one with a launcher whose comm is
-# `codex`: its own server (ppid = the launcher) is stamped, the OUTER server (ppid = this
-# script, one hop further up) keeps its session.
+# docs/boxes/quality/bugs/2026-12-23-companion-sessionstart-agy-started-from-another-agent-s.md
+# A thread or conversation started from a Claude session's tool call has the Claude process above it,
+# and a walk that does not know its host goes THROUGH that process and stamps the Claude session's
+# server with the wrong id (the commit guard then blamed the thread for the Claude session's writes, and
+# the Claude session lost its scratch box). Real trees: hook > bash > codex > bash > codescout > claude
+# (2026-11-12), and the same with agy (2026-12-23). The fixture is the nested-Claude one with a launcher
+# whose comm is the host's: its own server (ppid = the launcher) is stamped, the OUTER server (ppid =
+# this script, one hop further up) keeps its session.
 if [ "$(uname)" = "Linux" ]; then
-  mkdir -p "$TMP/bin"; ln -sf "$(command -v bash)" "$TMP/bin/codex"
-  outer_slot "$RV/999130.json" outer-c
-  nested_hook "$TMP/bin/codex" "$RV/999131.json" no sst-codex-c "$TMP/comm-c"
-  [ "$(cat "$TMP/comm-c")" = codex ] \
-    || fail "rendezvous (nested, codex): fixture precondition — the launcher's comm was '$(cat "$TMP/comm-c")', not 'codex'"
-  jq -e '.session == "sst-codex-c" and .hook_at != null' "$RV/999131.json" >/dev/null \
-    && pass "rendezvous (nested, codex): the codex session stamps its own server" \
-    || fail "rendezvous (nested, codex): the codex session's own server was not stamped"
-  jq -e '.session == "outer-c"' "$RV/999130.json" >/dev/null \
-    && pass "rendezvous (nested, codex): the ancestor session's server keeps its session" \
-    || fail "rendezvous (nested, codex): a codex session stamped its ancestor's server ($(jq -r .session "$RV/999130.json"))"
+  mkdir -p "$TMP/bin"
+  for host in codex agy; do
+    ln -sf "$(command -v bash)" "$TMP/bin/$host"
+    outer_slot "$RV/999130.json" "outer-$host"
+    nested_hook "$TMP/bin/$host" "$RV/999131.json" no "sst-$host" "$TMP/comm-$host"
+    [ "$(cat "$TMP/comm-$host")" = "$host" ] \
+      || fail "rendezvous (nested, $host): fixture precondition — the launcher's comm was '$(cat "$TMP/comm-$host")', not '$host'"
+    jq -e --arg s "sst-$host" '.session == $s and .hook_at != null' "$RV/999131.json" >/dev/null \
+      && pass "rendezvous (nested, $host): the $host session stamps its own server" \
+      || fail "rendezvous (nested, $host): the $host session's own server was not stamped"
+    jq -e --arg s "outer-$host" '.session == $s' "$RV/999130.json" >/dev/null \
+      && pass "rendezvous (nested, $host): the ancestor session's server keeps its session" \
+      || fail "rendezvous (nested, $host): a $host session stamped its ancestor's server ($(jq -r .session "$RV/999130.json"))"
+    # The nearest host also decides isCodexHost: only codex itself is one, agy is not.
+    is_codex=$("$TMP/bin/$host" -c 'node -e "import(process.argv[1]).then((m) => console.log(m.isCodexHost()))" "$1"; rc=$?' x "$(dirname "$HOOK")/lib.mjs")
+    [ "$is_codex" = "$([ "$host" = codex ] && echo true || echo false)" ] \
+      && pass "isCodexHost under $host: $is_codex" || fail "isCodexHost under $host: $is_codex"
+  done
 else
-  pass "rendezvous (nested, codex): N/A (comm is read from /proc)"
+  pass "rendezvous (nested, codex and agy): N/A (comm is read from /proc)"
 fi
 
 # --- rendezvous: under ONE codex process, a thread stamps only its own server ---
