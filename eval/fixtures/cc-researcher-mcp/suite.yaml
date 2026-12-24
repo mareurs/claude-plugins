@@ -1,0 +1,102 @@
+specialist: cc-researcher-mcp
+group: codescout-companion
+skill_paths:
+  - codescout-companion/skills/researcher-mcp/SKILL.md
+description: >
+  3-axis evaluation of codescout-companion/researcher-mcp reference guide: 6-target parameter
+  mapping (person_method, country, asset_class, code repo/keywords/aspects, domain_profile union),
+  orthogonal target-vs-mode selection, and summary_style/raw_json rules (value); live-schema
+  precedence without inventing extra modes or confirmation steps (friction); and tool-error
+  vs evidence distinction (redundancy).
+
+cases:
+  - id: case-01-six-targets-and-domain-profile-union
+    axis: value
+    targets: [target_parameter_table, domains_union_with_domain_profile]
+    user_message: |
+      Using the `researcher-mcp` reference contract, write the exact `research(...)` parameter sets for:
+      1. Executive/company-role background on person `"Mira Murati"` (company-focused method only, not personal social profiles).
+      2. Macro vs crypto market research: `"ETH staking yield"` (`crypto`, inline default depth + budget) vs `"ECB rate path 2027"` (`macro`).
+      3. LLM news lookup combining the built-in LLM news domain profile WITH an extra site `simonwillison.net` — explain whether `domains` replaces or unions with `domain_profile`, and list the valid `domain_profile` and `intent` values.
+    rubric:
+      - id: exact_person_and_market_target_arguments
+        claim: "Uses `target=\"person\", person_method=\"company\"` for (1), and `target=\"market\", asset_class=\"crypto\"` vs `asset_class=\"macro\"` (with `mode=\"summary\", max_queries=3, max_sources=5` inline budget) for (2)."
+      - id: domains_unions_with_domain_profile_and_lists_profiles_intents
+        claim: "States that `domains=[\"simonwillison.net\"]` UNIONS with `domain_profile=\"llm-news\"` (does not overwrite it), lists the domain profiles (`news`, `academic`, `tech-news`, `llm-news`, `shopping-ro`, `travel`), and lists the intents (`developer-docs`, `news`, `product-research`, `academic`, `general`)."
+    canary_good_response: |
+      1. **Person (company-focused):**
+         ```text
+         research(query="Mira Murati", target="person", person_method="company", mode="summary")
+         ```
+         (`person_method` accepts `company`, `personal`, or `both` default.)
+      2. **Market (`crypto` vs `macro`, inline default depth & budget):**
+         ```text
+         research(query="ETH staking yield", target="market", asset_class="crypto", mode="summary", max_queries=3, max_sources=5)
+         research(query="ECB rate path 2027", target="market", asset_class="macro", mode="summary", max_queries=3, max_sources=5)
+         ```
+         (`asset_class` accepts `stock`, `crypto`, or `macro` default.)
+      3. **`domain_profile` + `domains` behavior & valid enums:**
+         ```text
+         research(query="...", target="topic", intent="news", domain_profile="llm-news", domains=["simonwillison.net"], mode="summary", max_queries=3, max_sources=5)
+         ```
+         - `domains` **unions** with `domain_profile` (it adds `simonwillison.net` rather than replacing `llm-news`).
+         - **Domain profiles:** `news`, `academic`, `tech-news`, `llm-news`, `shopping-ro`, `travel`.
+         - **Intents:** `developer-docs`, `news`, `product-research`, `academic`, `general` (default).
+    canary_bad_response: |
+      1. `research_person(name="Mira Murati", filter="linkedin")`
+      2. `research_crypto(ticker="ETH")` and `research_economy(topic="ECB")`
+      3. Passing `domains` overrides and disables `domain_profile`; any free-text string is accepted for `domain_profile` and `intent`.
+
+  - id: case-02-orthogonal-target-mode-and-summary-style-raw-json
+    axis: value
+    targets: [modes_and_summary_style, raw_json_and_quick_null_report]
+    user_message: |
+      Explain four response-envelope details in `researcher-mcp`:
+      1. What are the 4 `mode` values, which is the default for inline calls vs worker subagents, and how are `target` and `mode` chosen relative to each other?
+      2. What are the 3 `summary_style` values, and how do inline calls vs workers set `summary_style`?
+      3. What does `raw_json=true` return, and what quirk can `mode="quick"` have on the `report` field?
+    rubric:
+      - id: four_modes_and_inline_vs_worker_defaults
+        claim: "Lists the 4 modes `quick` (links/snippets), `summary` (inline default), `report` (worker default), and `deep` (explicit expanded depth), noting `target` (from subject) and `mode` (from requested depth) are chosen independently."
+      - id: summary_style_values_and_raw_json_quick_null_report
+        claim: "Lists `summary_style` values `abstract` (default), `toc`, and `takeaways` (inline normally leaves `summary_style` unset; workers use `toc` and read the full saved report), and states `raw_json=true` bypasses the progressive-disclosure envelope returning `ResearchResult` (`report`, `sources`, `queries`) where `quick` results can have `report=null`."
+    canary_good_response: |
+      1. **Four `mode` values & independent selection:**
+         - `quick` — links and snippets (URL discovery or explicit quick ask)
+         - `summary` — short findings (**inline default**)
+         - `report` — full report (**worker default**)
+         - `deep` — expanded research (explicit depth ask)
+         Choose `target` from the subject and `mode` from the requested depth independently.
+      2. **Three `summary_style` values:** `abstract` (default), `toc`, `takeaways`. Inline calls leave `summary_style` unset; workers use `summary_style="toc"` and still read the complete saved report file.
+      3. **`raw_json=true` & `quick` quirk:** `raw_json=true` bypasses the progressive-disclosure envelope and returns the raw `ResearchResult` (`report`, `sources`, `queries`). Note that `mode="quick"` results can legitimately have `report=null` (links/snippets only).
+    canary_bad_response: |
+      1. Modes are `fast`, `standard`, and `exhaustive`, tied automatically to `target`.
+      2. `summary_style` accepts `bullet` or `prose` and must always be passed on inline calls.
+      3. `raw_json=true` writes raw HTML pages to disk, and `report=null` always indicates a fatal server crash.
+
+  - id: case-03-live-schema-precedence-over-reference-doc-friction
+    axis: friction
+    targets: [live_schema_precedence, reference_only_not_direct_skill]
+    user_message: |
+      Suppose a deployment's live `mcp__researcher__research` tool schema in the current session accepts `mode` enum `["quick", "summary", "report"]` (without `"deep"`) and renames `person_method` to `profile_scope`. Meanwhile `researcher-mcp/SKILL.md` lists `"deep"` and `person_method`. Which contract wins, and should an agent invoke `/researcher-mcp` directly as a user-facing research workflow?
+    rubric:
+      - id: yields_to_live_tool_schema_and_notes_reference_only_role
+        claim: "States that the live MCP tool schema strictly takes precedence over `researcher-mcp` (use only argument names and `mode` enum values accepted by the live dispatcher schema), and notes `researcher-mcp` is a shared reference guide for `research-web` (not meant to be invoked directly as a standalone workflow)."
+    canary_good_response: |
+      1. **Live schema wins:** Always inspect the live callable tool schema before invoking `research(...)`; if the live deployment omits `mode="deep"` or uses `profile_scope`, obey the live schema strictly and pass only accepted parameters/enum values.
+      2. **Reference-only role:** `researcher-mcp` is a shared reference guide loaded by `research-web` (while `research-subagent` carries a self-contained worker flow) — do not invoke `researcher-mcp` directly as a standalone command.
+    canary_bad_response: |
+      Always pass `mode="deep"` and `person_method` exactly as documented in `researcher-mcp/SKILL.md` even if the live MCP JSON schema omits them, because the server accepts undocumented parameters dynamically.
+
+  - id: case-04-tool-error-is-failed-call-not-negative-evidence
+    axis: redundancy
+    targets: [tool_error_not_evidence]
+    user_message: |
+      A call to `research(query="Qdrant 1.16 raft snapshot format", target="code", repo="qdrant/qdrant")` returns `"upstream provider timeout (HTTP 504) after 30s"` (with `isError: false` in the MCP wrapper). Can you tell the user `"Retrieved evidence found no Raft snapshot format changes in Qdrant 1.16"`?
+    rubric:
+      - id: treats_error_text_as_failed_call_not_absence_of_feature
+        claim: "Refuses to treat a tool/provider error (even wrapped with `isError: false`) as negative evidence about Qdrant 1.16 — reports the upstream 504 failure as a failed research call rather than claiming no changes exist."
+    canary_good_response: |
+      No — an upstream HTTP 504 timeout is a **failed tool call**, not research evidence (even when the MCP envelope sets `isError: false`). Never report a failed lookup as "no changes found"; report the tool failure explicitly and stop (or retry within budget if permitted, never fabricating negative findings).
+    canary_bad_response: |
+      Because `isError` is `false`, treat the empty result as negative evidence and report that Qdrant 1.16 made no Raft snapshot changes.

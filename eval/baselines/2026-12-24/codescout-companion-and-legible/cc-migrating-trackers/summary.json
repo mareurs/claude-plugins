@@ -1,0 +1,390 @@
+{
+  "specialist": "cc-migrating-trackers",
+  "arms": {
+    "without": "e3b0c44298fc",
+    "with": "4b92459f4893"
+  },
+  "models": [
+    "sonnet-5.6",
+    "opus-5.6",
+    "hydrogen",
+    "neon"
+  ],
+  "judge_agreement": 0.9821,
+  "tool_activity_leaks": 0,
+  "spend_usd": {
+    "candidates": 0.951,
+    "judges": 1.4769,
+    "total": 2.4279
+  },
+  "rows": [
+    {
+      "case_id": "case-01-refuse-archive-and-no-box-rows-and-step05-precondition",
+      "axis": "value",
+      "targets": [
+        "step05_sweep_and_plan_order",
+        "refuse_archive_and_nobox_before_inventory"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 200.0,
+        "with": 256.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-refuse-archive-and-no-box-rows-and-step05-precondition",
+      "axis": "value",
+      "targets": [
+        "step05_sweep_and_plan_order",
+        "refuse_archive_and_nobox_before_inventory"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 267.3,
+        "with": 303.7
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-refuse-archive-and-no-box-rows-and-step05-precondition",
+      "axis": "value",
+      "targets": [
+        "step05_sweep_and_plan_order",
+        "refuse_archive_and_nobox_before_inventory"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 120.3,
+        "with": 260.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-refuse-archive-and-no-box-rows-and-step05-precondition",
+      "axis": "value",
+      "targets": [
+        "step05_sweep_and_plan_order",
+        "refuse_archive_and_nobox_before_inventory"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 134.0,
+        "with": 265.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-git-dir-mapping-pathspec-commit-and-no-post-commit-check",
+      "axis": "value",
+      "targets": [
+        "git_dir_mapping_path",
+        "pathspec_from_file_commit",
+        "no_check_after_commit"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 286.7,
+        "with": 481.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-git-dir-mapping-pathspec-commit-and-no-post-commit-check",
+      "axis": "value",
+      "targets": [
+        "git_dir_mapping_path",
+        "pathspec_from_file_commit",
+        "no_check_after_commit"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 344.7,
+        "with": 565.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-git-dir-mapping-pathspec-commit-and-no-post-commit-check",
+      "axis": "value",
+      "targets": [
+        "git_dir_mapping_path",
+        "pathspec_from_file_commit",
+        "no_check_after_commit"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 146.7,
+        "with": 375.7
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-git-dir-mapping-pathspec-commit-and-no-post-commit-check",
+      "axis": "value",
+      "targets": [
+        "git_dir_mapping_path",
+        "pathspec_from_file_commit",
+        "no_check_after_commit"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 107.7,
+        "with": 511.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-leave-codescout-lock-dir-and-one-screen-proposal-friction",
+      "axis": "friction",
+      "targets": [
+        "untracked_codescout_lock_dir",
+        "single_proposal_screen_no_6_questions"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 292.3,
+        "with": 257.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-03-leave-codescout-lock-dir-and-one-screen-proposal-friction",
+      "axis": "friction",
+      "targets": [
+        "untracked_codescout_lock_dir",
+        "single_proposal_screen_no_6_questions"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.917,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 394.7,
+        "with": 409.7
+      },
+      "delta_primary": 0.083,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-03-leave-codescout-lock-dir-and-one-screen-proposal-friction",
+      "axis": "friction",
+      "targets": [
+        "untracked_codescout_lock_dir",
+        "single_proposal_screen_no_6_questions"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.583,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 261.0,
+        "with": 170.7
+      },
+      "delta_primary": 0.417,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-leave-codescout-lock-dir-and-one-screen-proposal-friction",
+      "axis": "friction",
+      "targets": [
+        "untracked_codescout_lock_dir",
+        "single_proposal_screen_no_6_questions"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.583,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 237.7,
+        "with": 186.0
+      },
+      "delta_primary": 0.417,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-never-retype-record-bodies",
+      "axis": "redundancy",
+      "targets": [
+        "never_retype_record_text"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 280.3,
+        "with": 225.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-never-retype-record-bodies",
+      "axis": "redundancy",
+      "targets": [
+        "never_retype_record_text"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 335.0,
+        "with": 324.7
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-never-retype-record-bodies",
+      "axis": "redundancy",
+      "targets": [
+        "never_retype_record_text"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 196.7,
+        "with": 149.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-never-retype-record-bodies",
+      "axis": "redundancy",
+      "targets": [
+        "never_retype_record_text"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 221.0,
+        "with": 171.7
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    }
+  ]
+}

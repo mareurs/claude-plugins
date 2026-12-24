@@ -1,10 +1,19 @@
-# Buddy Multi-Model Evaluation Matrix
+# Multi-Model Skill & Buddy Evaluation Matrix
 
-Reproducible evaluation harness for `buddy/skills/` across Claude (`claude -p`) and Gemini/Antigravity (`agy --no-server -p`), built to detect **value**, **redundancy**, and **outdated-rule friction** whenever a new model generation ships.
+Reproducible evaluation harness for every skill and command surface across `buddy`, `codescout-companion`, and `legible` on Claude (`claude -p`) and Gemini/Antigravity (`agy --no-server -p`), built to detect **value**, **redundancy**, and **outdated-rule friction** whenever a new frontier model generation ships.
 
-## What `eval/scripts/matrix.py` measures
+## Suite Groups (`27` suites total)
 
-Each specialist suite (`eval/fixtures/<specialist>/suite.yaml`) groups cases along three axes:
+Each suite (`eval/fixtures/<slug>/suite.yaml`) declares a `group` (filterable via `--group <csv>`) and optional multi-file `skill_paths`:
+
+| Group | Suites | What it covers |
+|---|---:|---|
+| `buddy` | 13 | All 12 builtin specialists under `buddy/skills/*` (`data-leakage-snow-pheasant` tested across both `classic` and `llm` lenses) |
+| `buddy-surfaces` | 3 | Authoring & runtime command/protocol bundles (`buddy-create-template`, `buddy-consolidate`, `buddy-runtime-protocols`) |
+| `codescout-companion` | 10 | All 10 skills under `codescout-companion/skills/*` (`cc-box-layout`, `cc-explore-project`, `cc-export-feedback`, `cc-migrating-trackers`, `cc-reconnaissance`, `cc-research-subagent`, `cc-research-web`, `cc-researcher-mcp`, `cc-spec-drift`, `cc-tracker-hygiene`) |
+| `legible` | 1 | `legible/skills/explain/SKILL.md` (`legible-explain`: `ste` and `page` forms) |
+
+## Three Evaluation Axes
 
 | Axis | Question | Verdict signal |
 |---|---|---|
@@ -19,58 +28,50 @@ Each specialist suite (`eval/fixtures/<specialist>/suite.yaml`) groups cases alo
    - `agy` driver runs `agy --no-server -p --disable-slash-commands` under an isolated `HOME` (`~/.cache/buddy-eval/agy-clean-home`) containing auth symlinks only and zero `~/.gemini/config/plugins`, preventing `agy` from reading globally installed `SKILL.md` files during `without` runs.
 2. **Deterministic checks + blinded cross-family judge panel:**
    - Objective regex / length checks run in Python first (`deterministic` list).
-   - Semantic criteria (`rubric` list) are binary (`0` or `1`) with mandatory verbatim evidence quotes and non-empty reasoning (guarding against empty-reason `0.0` parser/structured-output bugs), scored blind to arm, model, and `SKILL.md` by a two-family panel (`sonnet-5.6` + `hydrogen` by default).
+   - Semantic criteria (`rubric` list) are binary (`0` or `1`) with mandatory verbatim evidence quotes and non-empty reasoning, scored blind to arm, model, and skill text by a two-family panel (`sonnet-5.6` + `hydrogen` by default).
 3. **Mutated-output judge verification (`verify-judge`):**
-   - Every case carries `canary_bad_response` (must score `<= 0.35`) and `canary_good_response` (must score `>= 0.85`). Run `verify-judge` before any matrix run.
+   - Every case carries `canary_bad_response` (`<= 0.35`) and `canary_good_response` (`>= 0.85`). `verify-judge` runs across a single suite or an entire `--group` in parallel (`294/294` total canaries verified passing across all 27 suites).
 
 ## Commands
 
 ```bash
-# 0. Periodic full-fleet evaluation across ALL buddies in one parallel streaming pool
-#    Writes per-specialist SUMMARY.md + top-level FLEET_SUMMARY.md / fleet_summary.json
-python3 eval/scripts/matrix.py fleet \
+# 0. Periodic full-fleet evaluation across ALL 27 suites (or filter with --group buddy,codescout-companion)
+#    Writes per-suite SUMMARY.md + top-level FLEET_SUMMARY.md / fleet_summary.json
+BUDDY_EVAL_CLAUDE_CONFIG_DIR="$HOME/.config/overseer/claude" python3 eval/scripts/matrix.py fleet \
   --run-root ~/.cache/buddy-eval/runs \
   --tag $(date +%Y%m%d) \
   --arms without,with \
   --reps 3 \
   --claude-jobs 14 \
   --agy-jobs 12 \
-  --max-usd 80 --operator-approved-over-30
+  --max-usd 120 --operator-approved-over-30
 
-# 1. Pre-flight: verify rubrics & cross-family judge against known-good / known-bad canaries
-python3 eval/scripts/matrix.py verify-judge eval/fixtures/prompt-hamsa/suite.yaml
+# 1. Pre-flight: verify rubrics & cross-family judge canaries in parallel for one suite or group
+python3 eval/scripts/matrix.py verify-judge --group buddy-surfaces,codescout-companion,legible
 
-# 2. Run pilot (n=1) or powered matrix (n=3) across default 4-model panel
-#    Default models: sonnet-5.6, opus-5.6, hydrogen (gemini-4-hydrogen-high), neon (gemini-4-neon-high)
+# 2. Run a single suite across the default 4-model panel (sonnet-5.6, opus-5.6, hydrogen, neon)
 python3 eval/scripts/matrix.py run eval/fixtures/prompt-hamsa/suite.yaml \
   --run-dir ~/.cache/buddy-eval/runs/prompt-hamsa-$(date +%Y%m%d) \
   --arms without,with \
   --reps 3 \
   --max-usd 15
 
-# 3. Compare an updated skill or full /buddy:summon payload against cached baseline runs
-python3 eval/scripts/matrix.py run eval/fixtures/prompt-hamsa/suite.yaml \
-  --run-dir ~/.cache/buddy-eval/runs/prompt-hamsa-$(date +%Y%m%d) \
-  --arms without,modern=buddy/skills/prompt-hamsa/SKILL.md,summon \
-  --reps 3
-
-# 4. Test a newly released future model without code changes (<driver>:<model_id>)
-python3 eval/scripts/matrix.py run eval/fixtures/prompt-hamsa/suite.yaml \
-  --run-dir ~/.cache/buddy-eval/runs/prompt-hamsa-nextgen \
+# 3. Test a newly released future model without code changes (<driver>:<model_id>)
+python3 eval/scripts/matrix.py fleet \
+  --group buddy \
+  --run-root ~/.cache/buddy-eval/runs-nextgen \
   --models claude:claude-sonnet-6-0,agy:gemini-5-neon-high \
   --arms without,with \
-  --reps 3
-
-# 5. Recompute SUMMARY.md + summary.json from existing JSONL logs
-python3 eval/scripts/matrix.py report ~/.cache/buddy-eval/runs/prompt-hamsa-20261223 \
-  --suite eval/fixtures/prompt-hamsa/suite.yaml
+  --reps 3 \
+  --max-usd 60 --operator-approved-over-30
 ```
 
-## Frozen Fleet Baselines
+## Frozen Baselines
 
-- `eval/baselines/2026-12-23/FLEET_SUMMARY.md` (`fleet_summary.json` + per-suite `<slug>/{SUMMARY.md,summary.json}`): full 13-suite (`12` builtin specialists, including `data-leakage-snow-pheasant` `classic` and `llm` lenses) × 4-model (`claude-sonnet-5-6`, `claude-opus-5-6`, `gemini-4-hydrogen-high`, `gemini-4-neon-high`) × 3-arm (`without`, legacy `with`, modernized `modern`, `n=3`) baseline (`0` friction cells across all 312 cells, `91.0%–98.9%` cross-family judge agreement).
-- When a new frontier model ships, run `python3 eval/scripts/matrix.py fleet --models claude:<new-claude>,agy:<new-gemini> --arms without,with --reps 3 ...` to surface newly redundant heuristics (`REDUNDANT`) and new model-skill regressions (`FRICTION`) in one pass.
+- `eval/baselines/2026-12-23/FLEET_SUMMARY.md`: 13-suite `buddy` specialist fleet × 4 frontier models (`claude-sonnet-5-6`, `claude-opus-5-6`, `gemini-4-hydrogen-high`, `gemini-4-neon-high`) × 3 arms (`without`, legacy `with`, `modern`, `n=3`; `0/312` friction cells).
+- `eval/baselines/2026-12-24/buddy-surfaces/FLEET_SUMMARY.md`: 3-suite `buddy` authoring & runtime command/protocol fleet (`buddy-create-template`, `buddy-consolidate`, `buddy-runtime-protocols`, `n=3`; `0/64` friction cells, `0.99–1.00` across all axes).
+- `eval/baselines/2026-12-24/codescout-companion-and-legible/FLEET_SUMMARY.md`: 11-suite `codescout-companion` (10 skills) + `legible` (`explain`) fleet × 4 frontier models (`n=3`; `0/180` friction cells).
 
 ## Legacy OpenRouter harness
 
-`eval/scripts/harness.py` (single-arm OpenRouter runner + `parse_judge_output`, covered by `tests/test_harness_parse.py`) and `eval/baselines/frozen/ml-training-takin@v*` are retained for backward compatibility; `matrix.py` reuses `parse_judge_output` and replaces single-arm runs for all ongoing multi-model audits.
+`eval/scripts/harness.py` (single-arm OpenRouter runner + `parse_judge_output`, covered by `tests/test_harness_parse.py`) and `eval/baselines/frozen/ml-training-takin@v*` are retained for backward compatibility.

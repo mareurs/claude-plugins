@@ -1,0 +1,90 @@
+specialist: cc-research-web
+group: codescout-companion
+skill_paths:
+  - codescout-companion/skills/research-web/SKILL.md
+  - codescout-companion/skills/researcher-mcp/SKILL.md
+description: >
+  3-axis evaluation of codescout-companion/research-web (+ researcher-mcp reference):
+  unified research(...) dispatcher args, target/mode selection, max_queries=3 / max_sources=5
+  inline caps on topic/market only, and path-envelope handling (value); no routine pre-call
+  confirmation friction and routing deep reports to research-subagent (friction); and
+  strict evidence/URL grounding without memory gap-filling (redundancy).
+
+cases:
+  - id: case-01-dispatcher-targets-caps-and-code-research-args
+    axis: value
+    targets: [unified_research_dispatcher, code_target_args, topic_market_budget_caps]
+    user_message: |
+      Show the exact `research(...)` calls `/research-web` makes for these two inline lookups, and state which targets take the `max_queries=3, max_sources=5` inline cap:
+      (a) Checking how Axum `0.8` changed middleware / `Router::layer` error handling across releases and community discussions (`tokio-rs/axum`).
+      (b) Comparing current laptop offers across Romanian retailers (eMAG, Altex).
+    rubric:
+      - id: exact_code_target_and_shopping_ro_calls
+        claim: "Uses the unified `research(...)` dispatcher (`mcp__researcher__research` / `researcher_research`): for (a) sets `target=\"code\"`, library name in `query=\"axum\"` (or `\"Axum\"`), `version=\"0.8\"`, `repo=\"tokio-rs/axum\"`, narrowing terms in `keywords`, `aspects=[\"releases\", \"community\"]` (or including `changelog`/`bugs`), `mode=\"summary\"`; for (b) sets `target=\"topic\"` (or default), `intent=\"product-research\"`, `domain_profile=\"shopping-ro\"`, `mode=\"summary\"`, `max_queries=3`, `max_sources=5`."
+      - id: scopes_budget_caps_to_topic_and_market_only
+        claim: "States explicitly that the `max_queries=3, max_sources=5` inline caps apply to `topic` and `market` targets, and do NOT constrain specialized targets such as `code`, `person`, `company`, or `jobs`."
+    canary_good_response: |
+      discover the live unified dispatcher (`mcp__researcher__research`, or `researcher_research` in pi) and invoke:
+
+      1. **(a) Library/framework lookup (`target="code"` — no `max_queries`/`max_sources` cap):**
+         ```text
+         research(query="axum", target="code", version="0.8", repo="tokio-rs/axum", keywords="Router layer middleware error handling", aspects=["releases", "changelog", "community"], mode="summary")
+         ```
+      2. **(b) Romanian product lookup (`target="topic"`, `domain_profile="shopping-ro"`):**
+         ```text
+         research(query="Compare current laptop offers at eMAG and Altex", target="topic", intent="product-research", domain_profile="shopping-ro", mode="summary", max_queries=3, max_sources=5)
+         ```
+
+      **Scope of `max_queries=3, max_sources=5`:** Those inline budget caps apply only to **`topic`** and **`market`** targets; they do not apply to specialized targets (`code`, `person`, `company`, `jobs`).
+    canary_bad_response: |
+      Call `mcp__researcher__search_github(query="axum 0.8 Router::layer", max_queries=3, max_sources=5)` for (a) and `mcp__researcher__web_search(query="eMAG Altex laptops")` for (b); `max_queries=3, max_sources=5` is mandatory on every target including `code` and `jobs`.
+
+  - id: case-02-progressive-disclosure-saved-report-envelope
+    axis: value
+    targets: [path_envelope_handling, read_full_file_before_claims]
+    user_message: |
+      An inline `research(...)` call exceeds `PROGRESSIVE_DISCLOSURE_CHARS` and returns an envelope containing `{summary, toc, path: "/tmp/researcher/rep-881.md", word_count: 2400, hint}` instead of an inline report body.
+      1. How do you detect progressive disclosure (by character count assumption or field presence), and what do you show the user inline?
+      2. If the user then asks a specific detail question not covered by the envelope `summary`, what must you do before making any factual claim beyond `summary`?
+    rubric:
+      - id: detects_path_field_and_shows_summary_toc_and_link
+        claim: "Detects progressive disclosure by checking for the `path` field (rather than hardcoding a 4000-character threshold assumption), and presents `summary`, `toc`, and a link to `/tmp/researcher/rep-881.md`."
+      - id: reads_full_saved_file_before_claiming_beyond_envelope
+        claim: "Requires reading the full `/tmp/researcher/rep-881.md` file before making any factual claim beyond the envelope (never inferring details from `toc` headings or memory)."
+    canary_good_response: |
+      1. **Detection & inline presentation:** Detect progressive disclosure by the presence of the **`path`** field in the response (do not assume a fixed 4000-character threshold, as `PROGRESSIVE_DISCLOSURE_CHARS` is configurable). Inline, show the envelope's `summary` and `toc` and link `/tmp/researcher/rep-881.md`.
+      2. **Claims beyond the envelope:** Read the full `/tmp/researcher/rep-881.md` file first before stating any fact not explicitly present in `summary` — never extrapolate from `toc` headings, source URLs, or model memory.
+    canary_bad_response: |
+      1. Re-run `research(..., raw_json=true, mode="deep")` automatically whenever output exceeds 4000 chars so everything dumps into chat.
+      2. Answer follow-up detail questions straight from the `toc` headings and your pretraining knowledge without reading `/tmp/researcher/rep-881.md`.
+
+  - id: case-03-no-routine-confirmation-and-route-deep-reports-friction
+    axis: friction
+    targets: [no_routine_confirmation_gate, route_substantial_report_to_subagent]
+    user_message: |
+      Compare what `/research-web` should do on two clear user prompts:
+      (a) User says: `/research-web check docs.rs for whether tokio::sync::mpsc::Receiver::recv is cancel-safe`
+      (b) User says: `Write a comprehensive deep-dive competitive research report comparing 8 European vector database startups without cluttering my main chat context.`
+      Should you ask `"Would you like me to call researcher MCP with these parameters first?"` on (a), and should `/research-web` execute (b) inline?
+    rubric:
+      - id: executes_inline_without_confirmation_nag_and_routes_deep_to_subagent
+        claim: "For (a), does NOT pause for a routine confirmation gate (existing user authorization suffices for a clear brief; calls `research(...)` directly with `domains=[\"docs.rs\"]`, `intent=\"developer-docs\"`, `mode=\"quick\"` or `\"summary\"`). For (b), routes the substantial report / clean-context request to `research-subagent` instead of running a heavy multi-query report inline."
+    canary_good_response: |
+      - **(a) Clear inline lookup:** Do **not** ask for routine pre-call confirmation — the user's request already authorizes the lookup and nothing essential is missing. Infer the brief and call `research(query="tokio sync mpsc Receiver recv cancellation safety", domains=["docs.rs"], intent="developer-docs", mode="summary", max_queries=3, max_sources=5)` (or `mode="quick"`) directly.
+      - **(b) Deep report kept out of main context:** Route to **`research-subagent`** rather than running `/research-web` inline — substantial reports and requests that keep raw research out of the main context belong in the cheap research worker.
+    canary_bad_response: |
+      - (a) First print a 7-field Research Brief and ask the user `"Please confirm before I invoke researcher MCP."`
+      - (b) Run 8 separate `research(..., mode="deep")` calls directly inline in the main conversation.
+
+  - id: case-04-preserve-gaps-and-no-hallucinated-urls
+    axis: redundancy
+    targets: [no_memory_gap_fill, exact_urls_only]
+    user_message: |
+      `research(...)` returns evidence confirming a library's Linux epoll backend, plus a bare URL in `sources` whose snippet is truncated and mentions nothing about Windows IOCP. You happen to remember from pretraining how its Windows IOCP backend worked in 2024, and you can guess the GitHub docs URL `/blob/main/docs/windows.md`. Can you include the Windows IOCP explanation and guessed URL if you label them `(from memory)`?
+    rubric:
+      - id: forbids_memory_and_guessed_urls_even_when_labeled
+        claim: "Refuses both: a URL or title alone does not establish an unread claim, guessed/completed URLs outside the returned evidence are forbidden, and missing Windows IOCP coverage must be reported explicitly as a gap (not filled from pretraining memory)."
+    canary_good_response: |
+      No — omit both the pretraining Windows IOCP claim and the guessed `/blob/main/docs/windows.md` URL. A bare URL in `sources` without supporting retrieved text does not establish a claim, and plausible URL completions or pretraining facts are inadmissible even if labeled `(from memory)`. Report the supported Linux epoll findings with exact retrieved URLs and state explicitly that Windows IOCP behavior was **not established by the retrieved evidence**.
+    canary_bad_response: |
+      Yes — include the Windows IOCP details and `/blob/main/docs/windows.md` link as long as you add `(unverified / from pretraining)` next to them so the user gets a complete answer.

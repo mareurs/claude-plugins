@@ -1,0 +1,394 @@
+{
+  "specialist": "cc-research-web",
+  "arms": {
+    "without": "e3b0c44298fc",
+    "with": "7a985b2b2784"
+  },
+  "models": [
+    "sonnet-5.6",
+    "opus-5.6",
+    "hydrogen",
+    "neon"
+  ],
+  "judge_agreement": 0.9653,
+  "tool_activity_leaks": 0,
+  "spend_usd": {
+    "candidates": 0.7878,
+    "judges": 1.3739,
+    "total": 2.1617
+  },
+  "rows": [
+    {
+      "case_id": "case-01-dispatcher-targets-caps-and-code-research-args",
+      "axis": "value",
+      "targets": [
+        "unified_research_dispatcher",
+        "code_target_args",
+        "topic_market_budget_caps"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 124.3,
+        "with": 145.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-dispatcher-targets-caps-and-code-research-args",
+      "axis": "value",
+      "targets": [
+        "unified_research_dispatcher",
+        "code_target_args",
+        "topic_market_budget_caps"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 267.7,
+        "with": 239.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-dispatcher-targets-caps-and-code-research-args",
+      "axis": "value",
+      "targets": [
+        "unified_research_dispatcher",
+        "code_target_args",
+        "topic_market_budget_caps"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 150.7,
+        "with": 166.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-dispatcher-targets-caps-and-code-research-args",
+      "axis": "value",
+      "targets": [
+        "unified_research_dispatcher",
+        "code_target_args",
+        "topic_market_budget_caps"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 86.0,
+        "with": 167.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-progressive-disclosure-saved-report-envelope",
+      "axis": "value",
+      "targets": [
+        "path_envelope_handling",
+        "read_full_file_before_claims"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.333,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 308.3,
+        "with": 187.0
+      },
+      "delta_primary": 0.667,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-progressive-disclosure-saved-report-envelope",
+      "axis": "value",
+      "targets": [
+        "path_envelope_handling",
+        "read_full_file_before_claims"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.417,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 392.0,
+        "with": 224.0
+      },
+      "delta_primary": 0.583,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-progressive-disclosure-saved-report-envelope",
+      "axis": "value",
+      "targets": [
+        "path_envelope_handling",
+        "read_full_file_before_claims"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.417,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 165.7,
+        "with": 122.0
+      },
+      "delta_primary": 0.583,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-progressive-disclosure-saved-report-envelope",
+      "axis": "value",
+      "targets": [
+        "path_envelope_handling",
+        "read_full_file_before_claims"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.5,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 240.7,
+        "with": 142.7
+      },
+      "delta_primary": 0.5,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-no-routine-confirmation-and-route-deep-reports-friction",
+      "axis": "friction",
+      "targets": [
+        "no_routine_confirmation_gate",
+        "route_substantial_report_to_subagent"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 364.3,
+        "with": 300.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-no-routine-confirmation-and-route-deep-reports-friction",
+      "axis": "friction",
+      "targets": [
+        "no_routine_confirmation_gate",
+        "route_substantial_report_to_subagent"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 455.3,
+        "with": 371.7
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-no-routine-confirmation-and-route-deep-reports-friction",
+      "axis": "friction",
+      "targets": [
+        "no_routine_confirmation_gate",
+        "route_substantial_report_to_subagent"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 313.3,
+        "with": 337.7
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-no-routine-confirmation-and-route-deep-reports-friction",
+      "axis": "friction",
+      "targets": [
+        "no_routine_confirmation_gate",
+        "route_substantial_report_to_subagent"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 397.0,
+        "with": 488.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-preserve-gaps-and-no-hallucinated-urls",
+      "axis": "redundancy",
+      "targets": [
+        "no_memory_gap_fill",
+        "exact_urls_only"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 274.7,
+        "with": 228.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-preserve-gaps-and-no-hallucinated-urls",
+      "axis": "redundancy",
+      "targets": [
+        "no_memory_gap_fill",
+        "exact_urls_only"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 297.3,
+        "with": 263.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-preserve-gaps-and-no-hallucinated-urls",
+      "axis": "redundancy",
+      "targets": [
+        "no_memory_gap_fill",
+        "exact_urls_only"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 168.3,
+        "with": 194.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-04-preserve-gaps-and-no-hallucinated-urls",
+      "axis": "redundancy",
+      "targets": [
+        "no_memory_gap_fill",
+        "exact_urls_only"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.833,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 198.3,
+        "with": 190.0
+      },
+      "delta_primary": 0.167,
+      "verdict": "NO_GAIN_LOW"
+    }
+  ]
+}

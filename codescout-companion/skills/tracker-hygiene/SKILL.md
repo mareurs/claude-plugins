@@ -18,12 +18,10 @@ The `doc` actions `link` and `augment` are missing from the MCP tool list; `code
 
 ## When to Use
 
-- Explicitly invoked, or the SessionStart banner says a sweep is overdue or that running collections hold stale entries.
-- Before backlog triage or any "what's open?" report.
-- When a session notices corpus-level drift (orphaned trackers, index rows pointing nowhere).
+- Explicitly invoked, or the SessionStart banner says a sweep is overdue or running collections hold stale entries.
+- Before backlog triage or any "what's open?" report, or when corpus-level drift appears (orphaned trackers, broken index rows).
 
-Not for: a mid-task edit of one tracker, or a single-bug archive move (the project's ship
-sequence covers it). `docs/superpowers/` and `docs/plans/` are never swept.
+Not for: a mid-task edit of one tracker, or a single-bug archive move. `docs/superpowers/` and `docs/plans/` are never swept.
 
 ## Precondition — is this catalog even this machine's?
 
@@ -111,7 +109,7 @@ both sides: *"declared X; observed Y"*.
 | **D13** | memory-drift | Anchor drift, dead refs, idle research, overlap or a ledger-like topic | `references/memory-drift.md` | low or medium |
 | **D14** | instruction-surface drift | Rule overlap, stale pointers or channel budget drift | `references/instruction-drift.md` | per evidence |
 | **D15** | layout-note | `layout_notes` of `codescout box check --json` holds a note that is not known | `references/layout-notes.md` | high |
-| **D16** | stale-collection | A live entry of a running collection is older than its `stale_after` (a row of `d16_collections.py`) | verify each entry, then close it, end the stream or keep it; never close on age alone (`references/d16-collections.md`) | low, by design |
+| **D16** | stale-collection | A live entry of a running collection is older than its `stale_after` (a row of `d16_collections.py`) | verify each entry against live code/state first, then present the verified evidence pair to close it, end the stream or keep it; never close on age alone (`references/d16-collections.md`) | low, by design |
 
 D6 (entry-level verify-open) and D7 (citation format) are **v2**: do not improvise them. A drift
 outside these detectors is a `miss` `meta` entry, which is how v2 earns its way in.

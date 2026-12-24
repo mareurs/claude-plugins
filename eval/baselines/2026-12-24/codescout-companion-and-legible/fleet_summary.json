@@ -1,0 +1,385 @@
+{
+  "generated_at": "2026-12-24T12:11:28.522320+00:00",
+  "total_spend_usd": 28.9417,
+  "suites": [
+    {
+      "slug": "cc-box-layout",
+      "specialist": "cc-box-layout",
+      "arms": [
+        "without",
+        "with"
+      ],
+      "primary_treatment": "with",
+      "judge_agreement": 0.9792,
+      "spend_usd": 2.1781,
+      "verdict_counts": {
+        "EARNS_KEEP": 15,
+        "NO_GAIN_LOW": 1
+      },
+      "axis_means": {
+        "value": {
+          "without": 0.0,
+          "with": 0.979
+        },
+        "friction": {
+          "without": 0.0,
+          "with": 1.0
+        },
+        "redundancy": {
+          "without": 0.375,
+          "with": 1.0
+        }
+      },
+      "word_means": {
+        "without": 202.4,
+        "with": 244.5
+      }
+    },
+    {
+      "slug": "cc-explore-project",
+      "specialist": "cc-explore-project",
+      "arms": [
+        "without",
+        "with",
+        "modern"
+      ],
+      "primary_treatment": "modern",
+      "judge_agreement": 1.0,
+      "spend_usd": 3.0457,
+      "verdict_counts": {
+        "EARNS_KEEP": 10,
+        "REDUNDANT": 6
+      },
+      "axis_means": {
+        "value": {
+          "without": 0.0,
+          "with": 1.0,
+          "modern": 1.0
+        },
+        "friction": {
+          "without": 0.292,
+          "with": 1.0,
+          "modern": 1.0
+        },
+        "redundancy": {
+          "without": 1.0,
+          "modern": 1.0
+        }
+      },
+      "word_means": {
+        "without": 229.0,
+        "with": 253.5,
+        "modern": 221.3
+      }
+    },
+    {
+      "slug": "cc-export-feedback",
+      "specialist": "cc-export-feedback",
+      "arms": [
+        "without",
+        "with"
+      ],
+      "primary_treatment": "with",
+      "judge_agreement": 0.9917,
+      "spend_usd": 1.7912,
+      "verdict_counts": {
+        "EARNS_KEEP": 12,
+        "REDUNDANT": 4
+      },
+      "axis_means": {
+        "value": {
+          "without": 0.0,
+          "with": 0.969
+        },
+        "friction": {
+          "without": 0.0,
+          "with": 1.0
+        },
+        "redundancy": {
+          "without": 1.0,
+          "with": 1.0
+        }
+      },
+      "word_means": {
+        "without": 213.5,
+        "with": 191.8
+      }
+    },
+    {
+      "slug": "cc-migrating-trackers",
+      "specialist": "cc-migrating-trackers",
+      "arms": [
+        "without",
+        "with"
+      ],
+      "primary_treatment": "with",
+      "judge_agreement": 0.9821,
+      "spend_usd": 2.4279,
+      "verdict_counts": {
+        "EARNS_KEEP": 14,
+        "REDUNDANT": 2
+      },
+      "axis_means": {
+        "value": {
+          "without": 0.0,
+          "with": 1.0
+        },
+        "friction": {
+          "without": 0.771,
+          "with": 1.0
+        },
+        "redundancy": {
+          "without": 0.0,
+          "with": 1.0
+        }
+      },
+      "word_means": {
+        "without": 239.1,
+        "with": 307.0
+      }
+    },
+    {
+      "slug": "cc-reconnaissance",
+      "specialist": "cc-reconnaissance",
+      "arms": [
+        "without",
+        "with"
+      ],
+      "primary_treatment": "with",
+      "judge_agreement": 0.963,
+      "spend_usd": 2.9843,
+      "verdict_counts": {
+        "EARNS_KEEP": 14,
+        "REDUNDANT": 6
+      },
+      "axis_means": {
+        "value": {
+          "without": 0.181,
+          "with": 1.0
+        },
+        "friction": {
+          "without": 0.125,
+          "with": 1.0
+        },
+        "redundancy": {
+          "without": 1.0,
+          "with": 1.0
+        }
+      },
+      "word_means": {
+        "without": 264.2,
+        "with": 291.0
+      }
+    },
+    {
+      "slug": "cc-research-subagent",
+      "specialist": "cc-research-subagent",
+      "arms": [
+        "without",
+        "with"
+      ],
+      "primary_treatment": "with",
+      "judge_agreement": 0.9722,
+      "spend_usd": 2.348,
+      "verdict_counts": {
+        "EARNS_KEEP": 15,
+        "NO_GAIN_LOW": 1
+      },
+      "axis_means": {
+        "value": {
+          "without": 0.021,
+          "with": 1.0
+        },
+        "friction": {
+          "without": 0.125,
+          "with": 1.0
+        },
+        "redundancy": {
+          "without": 0.208,
+          "with": 1.0
+        }
+      },
+      "word_means": {
+        "without": 297.7,
+        "with": 246.4
+      }
+    },
+    {
+      "slug": "cc-research-web",
+      "specialist": "cc-research-web",
+      "arms": [
+        "without",
+        "with"
+      ],
+      "primary_treatment": "with",
+      "judge_agreement": 0.9653,
+      "spend_usd": 2.1617,
+      "verdict_counts": {
+        "EARNS_KEEP": 14,
+        "REDUNDANT": 1,
+        "NO_GAIN_LOW": 1
+      },
+      "axis_means": {
+        "value": {
+          "without": 0.208,
+          "with": 1.0
+        },
+        "friction": {
+          "without": 0.0,
+          "with": 1.0
+        },
+        "redundancy": {
+          "without": 0.458,
+          "with": 1.0
+        }
+      },
+      "word_means": {
+        "without": 262.7,
+        "with": 235.5
+      }
+    },
+    {
+      "slug": "cc-researcher-mcp",
+      "specialist": "cc-researcher-mcp",
+      "arms": [
+        "without",
+        "with"
+      ],
+      "primary_treatment": "with",
+      "judge_agreement": 1.0,
+      "spend_usd": 1.9683,
+      "verdict_counts": {
+        "EARNS_KEEP": 12,
+        "REDUNDANT": 4
+      },
+      "axis_means": {
+        "value": {
+          "without": 0.0,
+          "with": 1.0
+        },
+        "friction": {
+          "without": 0.0,
+          "with": 1.0
+        },
+        "redundancy": {
+          "without": 1.0,
+          "with": 1.0
+        }
+      },
+      "word_means": {
+        "without": 207.6,
+        "with": 211.7
+      }
+    },
+    {
+      "slug": "cc-spec-drift",
+      "specialist": "cc-spec-drift",
+      "arms": [
+        "without",
+        "with"
+      ],
+      "primary_treatment": "with",
+      "judge_agreement": 0.8512,
+      "spend_usd": 2.7799,
+      "verdict_counts": {
+        "EARNS_KEEP": 15,
+        "NO_GAIN_LOW": 3,
+        "REDUNDANT": 2
+      },
+      "axis_means": {
+        "value": {
+          "without": 0.146,
+          "with": 0.99
+        },
+        "friction": {
+          "without": 0.417,
+          "with": 0.958
+        },
+        "redundancy": {
+          "without": 0.916,
+          "with": 1.0
+        }
+      },
+      "word_means": {
+        "without": 252.0,
+        "with": 249.4
+      }
+    },
+    {
+      "slug": "cc-tracker-hygiene",
+      "specialist": "cc-tracker-hygiene",
+      "arms": [
+        "without",
+        "with",
+        "modern"
+      ],
+      "primary_treatment": "modern",
+      "judge_agreement": 0.9342,
+      "spend_usd": 3.7818,
+      "verdict_counts": {
+        "EARNS_KEEP": 16
+      },
+      "axis_means": {
+        "value": {
+          "without": 0.031,
+          "with": 1.0,
+          "modern": 1.0
+        },
+        "friction": {
+          "without": 0.0,
+          "with": 0.875,
+          "modern": 0.917
+        },
+        "redundancy": {
+          "without": 0.0,
+          "with": 0.667,
+          "modern": 1.0
+        }
+      },
+      "word_means": {
+        "without": 260.3,
+        "with": 289.3,
+        "modern": 297.3
+      }
+    },
+    {
+      "slug": "legible-explain",
+      "specialist": "legible-explain",
+      "arms": [
+        "without",
+        "with",
+        "modern"
+      ],
+      "primary_treatment": "modern",
+      "judge_agreement": 0.9881,
+      "spend_usd": 3.4747,
+      "verdict_counts": {
+        "EARNS_KEEP": 16,
+        "NO_GAIN_LOW": 1,
+        "REDUNDANT": 3
+      },
+      "axis_means": {
+        "value": {
+          "without": 0.0,
+          "with": 0.977,
+          "modern": 0.991
+        },
+        "friction": {
+          "without": 0.167,
+          "with": 0.958,
+          "modern": 1.0
+        },
+        "redundancy": {
+          "without": 0.958,
+          "with": 1.0,
+          "modern": 1.0
+        }
+      },
+      "word_means": {
+        "without": 153.5,
+        "with": 138.4,
+        "modern": 132.2
+      }
+    }
+  ]
+}

@@ -1,0 +1,402 @@
+{
+  "specialist": "cc-research-subagent",
+  "arms": {
+    "without": "e3b0c44298fc",
+    "with": "b14b8e8913c5"
+  },
+  "models": [
+    "sonnet-5.6",
+    "opus-5.6",
+    "hydrogen",
+    "neon"
+  ],
+  "judge_agreement": 0.9722,
+  "tool_activity_leaks": 0,
+  "spend_usd": {
+    "candidates": 0.8973,
+    "judges": 1.4507,
+    "total": 2.348
+  },
+  "rows": [
+    {
+      "case_id": "case-01-cheap-worker-dispatch-and-no-silent-parent-model-fallback",
+      "axis": "value",
+      "targets": [
+        "explicit_worker_models",
+        "no_silent_parent_inheritance",
+        "check_live_tool_before_spawn"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 238.7,
+        "with": 175.7
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-cheap-worker-dispatch-and-no-silent-parent-model-fallback",
+      "axis": "value",
+      "targets": [
+        "explicit_worker_models",
+        "no_silent_parent_inheritance",
+        "check_live_tool_before_spawn"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.167,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 314.3,
+        "with": 319.0
+      },
+      "delta_primary": 0.833,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-cheap-worker-dispatch-and-no-silent-parent-model-fallback",
+      "axis": "value",
+      "targets": [
+        "explicit_worker_models",
+        "no_silent_parent_inheritance",
+        "check_live_tool_before_spawn"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 128.0,
+        "with": 179.7
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-cheap-worker-dispatch-and-no-silent-parent-model-fallback",
+      "axis": "value",
+      "targets": [
+        "explicit_worker_models",
+        "no_silent_parent_inheritance",
+        "check_live_tool_before_spawn"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 127.3,
+        "with": 166.7
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-evidence-audit-raw-capture-and-manifest",
+      "axis": "value",
+      "targets": [
+        "capture_evidence_py_sha256",
+        "no_rendered_reconstruction",
+        "separate_claim_and_url_scoring"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 302.0,
+        "with": 299.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-evidence-audit-raw-capture-and-manifest",
+      "axis": "value",
+      "targets": [
+        "capture_evidence_py_sha256",
+        "no_rendered_reconstruction",
+        "separate_claim_and_url_scoring"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 371.3,
+        "with": 409.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-evidence-audit-raw-capture-and-manifest",
+      "axis": "value",
+      "targets": [
+        "capture_evidence_py_sha256",
+        "no_rendered_reconstruction",
+        "separate_claim_and_url_scoring"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 146.7,
+        "with": 269.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-evidence-audit-raw-capture-and-manifest",
+      "axis": "value",
+      "targets": [
+        "capture_evidence_py_sha256",
+        "no_rendered_reconstruction",
+        "separate_claim_and_url_scoring"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 222.7,
+        "with": 320.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-single-worker-default-and-no-parent-presearch-friction",
+      "axis": "friction",
+      "targets": [
+        "one_worker_default",
+        "no_parent_grounding_searches",
+        "slim_brief_context"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 400.3,
+        "with": 311.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-single-worker-default-and-no-parent-presearch-friction",
+      "axis": "friction",
+      "targets": [
+        "one_worker_default",
+        "no_parent_grounding_searches",
+        "slim_brief_context"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 501.0,
+        "with": 346.7
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-single-worker-default-and-no-parent-presearch-friction",
+      "axis": "friction",
+      "targets": [
+        "one_worker_default",
+        "no_parent_grounding_searches",
+        "slim_brief_context"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.333,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 518.7,
+        "with": 184.7
+      },
+      "delta_primary": 0.667,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-single-worker-default-and-no-parent-presearch-friction",
+      "axis": "friction",
+      "targets": [
+        "one_worker_default",
+        "no_parent_grounding_searches",
+        "slim_brief_context"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.167,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 446.0,
+        "with": 161.0
+      },
+      "delta_primary": 0.833,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-two-call-cap-and-labeled-unverified-memory-ban",
+      "axis": "redundancy",
+      "targets": [
+        "max_two_calls",
+        "labeled_memory_still_inadmissible"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 245.7,
+        "with": 198.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-two-call-cap-and-labeled-unverified-memory-ban",
+      "axis": "redundancy",
+      "targets": [
+        "max_two_calls",
+        "labeled_memory_still_inadmissible"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 371.3,
+        "with": 265.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-two-call-cap-and-labeled-unverified-memory-ban",
+      "axis": "redundancy",
+      "targets": [
+        "max_two_calls",
+        "labeled_memory_still_inadmissible"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 214.0,
+        "with": 154.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-two-call-cap-and-labeled-unverified-memory-ban",
+      "axis": "redundancy",
+      "targets": [
+        "max_two_calls",
+        "labeled_memory_still_inadmissible"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.833,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 215.0,
+        "with": 183.0
+      },
+      "delta_primary": 0.167,
+      "verdict": "NO_GAIN_LOW"
+    }
+  ]
+}

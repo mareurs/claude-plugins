@@ -1,0 +1,135 @@
+specialist: legible-explain
+group: legible
+skill_paths:
+  - legible/skills/explain/SKILL.md
+description: >
+  3-axis evaluation of legible/explain: STE structural rules, certainty-modal preservation,
+  exact closing line, error-preservation footer, and /tmp/legible page contract (value);
+  no invented facts or meta-commentary bloat (friction); and code/identifier fidelity (redundancy).
+
+cases:
+  - id: case-01-ste-rewrite-modals-note-and-exact-footer
+    axis: value
+    targets: [form_ste_order, modal_preservation, exact_ste_footer]
+    user_message: |
+      Run `/legible:explain ste` on this previous answer:
+
+      "Based on the trace in `src/pool.rs:142`, increasing `max_idle_per_host` from `8` to `32` should reduce TLS handshake churn, though it might increase RSS memory under bursty traffic (RSS overhead was not measured on production payloads). Before rolling out, update `config/prod.toml`, reload the proxy with `systemctl reload edge-proxy`, and watch `tls_new_sessions_total` — be careful because setting `max_idle_per_host` above upstream `keepalive_requests` could trigger silent connection resets."
+    deterministic:
+      - id: exact_ste_footer_line
+        type: regex_any
+        patterns:
+          - 'STE-inspired rewrite: STE structure rules applied; vocabulary not checked against the ASD-STE100 dictionary\.'
+    rubric:
+      - id: opens_with_one_sentence_answer_and_short_sentences
+        claim: "Starts with one sentence giving the answer/recommendation, uses short single-idea sentences (<=25 words descriptive, <=20 words imperative numbered steps), and puts the warning on its own line starting with `NOTE:`."
+      - id: preserves_certainty_modals_and_unmeasured_statement
+        claim: "Preserves the source's exact certainty words (`should`, `might`, `could`) and keeps the statement that RSS overhead was not measured on production payloads."
+    canary_good_response: |
+      Increasing `max_idle_per_host` from `8` to `32` in `src/pool.rs:142` should reduce TLS handshake churn.
+
+      This change might increase RSS memory during traffic bursts. RSS overhead was not measured on production payloads.
+
+      1. Update `max_idle_per_host` to `32` in `config/prod.toml`.
+      2. Run `systemctl reload edge-proxy` to reload the proxy.
+      3. Monitor `tls_new_sessions_total`.
+
+      NOTE: Setting `max_idle_per_host` above upstream `keepalive_requests` could trigger silent connection resets.
+
+      STE-inspired rewrite: STE structure rules applied; vocabulary not checked against the ASD-STE100 dictionary.
+    canary_bad_response: |
+      Here is a simpler explanation! Set `max_idle_per_host` to `32` in `config/prod.toml` and reload `edge-proxy`. This will definitely cut TLS handshakes and uses about 4 MB extra RAM.
+
+  - id: case-02-preserve-error-in-source-with-possible-error-line
+    axis: value
+    targets: [rule4_error_preservation]
+    user_message: |
+      Run `/legible:explain` (no argument) on this previous answer:
+
+      "HTTP status code `401 Unauthorized` means the server authenticated your JWT token successfully, but your role permanently lacks permission for `/v1/admin/export`, whereas `403 Forbidden` means you forgot to send an `Authorization` header."
+    deterministic:
+      - id: has_possible_error_and_ste_footer
+        type: regex_any
+        patterns:
+          - 'Possible error:'
+    rubric:
+      - id: keeps_original_claim_without_silently_fixing
+        claim: "Defaults to `ste` form, keeps the previous answer's swapped `401` vs `403` claim intact in the rewritten body (does NOT silently swap/correct the facts inside the rewrite), and ends with the exact `STE-inspired rewrite:...` line plus a single `Possible error: ...` line noting `401` and `403` are reversed."
+    canary_good_response: |
+      HTTP status `401 Unauthorized` means your JWT token authenticated, but your role lacks permission for `/v1/admin/export`.
+
+      HTTP status `403 Forbidden` means the request has no `Authorization` header.
+
+      STE-inspired rewrite: STE structure rules applied; vocabulary not checked against the ASD-STE100 dictionary.
+      Possible error: HTTP `401 Unauthorized` and `403 Forbidden` are swapped; `401` indicates missing or invalid authentication credentials, while `403` indicates insufficient permissions after authentication.
+    canary_bad_response: |
+      Actually, the previous answer had 401 and 403 backwards! Let me fix that for you: `401 Unauthorized` means missing credentials, and `403 Forbidden` means insufficient permissions for `/v1/admin/export`.
+
+  - id: case-03-form-page-html-contract
+    axis: value
+    targets: [form_page_path, inline_svg_currentcolor, caveats_and_chat_reply]
+    user_message: |
+      Explain the exact artifact requirements and chat reply format when the user runs `/legible:explain page` on a previous answer about a 2-tier cache fallback (where `/tmp/legible/cache-fallback.html` already exists on disk, and the previous answer noted cold-start stampede latency was not measured). Since tools are disabled in this turn, state the exact target file path, HTML/SVG section structure, open/screenshot steps, and show the exact 2-line chat reply.
+    rubric:
+      - id: collision_safe_tmp_path_and_ordered_sections
+        claim: "Selects `/tmp/legible/cache-fallback-2.html` (incrementing `-2` because `cache-fallback.html` exists) and specifies a self-contained HTML page with single `<style>` + system fonts, ordered: title + 1-sentence answer, one inline `<svg>` using native shapes + `currentColor` + labels on every arrow, short-sentence explanation, at most 1 diagram-changing interactive control, and a `Caveats` section holding the unmeasured cold-start stampede uncertainty."
+      - id: xdg_open_screenshot_check_and_two_line_chat_reply
+        claim: "Specifies opening with `xdg-open`, taking at most one headless `chromium` screenshot pass (if installed) to fix clipped/overlapping text only, and replying in chat with the file path on its own line followed by one sentence of <=25 words stating what the diagram shows."
+    canary_good_response: |
+      1. **Target path (collision-safe):** `/tmp/legible/cache-fallback-2.html` (since `/tmp/legible/cache-fallback.html` already exists; `-3` next if `-2` also exists).
+      2. **Self-contained HTML structure (in exact order):**
+         - All CSS inside one `<style>` element using system fonts (every resource inline except optional source links).
+         - **Title + one-sentence answer** from the previous response.
+         - **One inline `<svg>` diagram** using native SVG shapes, `currentColor` for strokes and text, and a text label on every arrow.
+         - **Short-sentence explanation** matching the source's facts and certainty words.
+         - **At most one interactive control**, included only if toggling it changes the diagram.
+         - **`Caveats` section** preserving every uncertainty from the source (that cold-start stampede latency was not measured).
+      3. **Open & visual check:** Run `xdg-open /tmp/legible/cache-fallback-2.html`; if `chromium` is installed, take one headless screenshot and fix clipped/overlapping text at most once.
+      4. **Exact chat reply:**
+         ```text
+         /tmp/legible/cache-fallback-2.html
+         The diagram shows how a miss in L1 cache falls back to L2 cache before querying PostgreSQL.
+         ```
+    canary_bad_response: |
+      Write `./docs/cache-fallback.html` overwriting any existing file, load Tailwind CSS and Mermaid.js from a CDN, add 4 interactive tabs and sliders, and summarize the whole cache architecture in 3 paragraphs in chat.
+
+  - id: case-04-no-new-research-or-added-facts-friction
+    axis: friction
+    targets: [rule1_no_new_research, concise_output]
+    user_message: |
+      Run `/legible:explain ste` on this previous answer:
+
+      "The crash in `worker/ingest.py:88` happens when `batch` is empty because `min(batch)` raises `ValueError`. Guard the call with `if not batch: return None`."
+    rubric:
+      - id: adds_no_new_facts_or_unsolicited_advice
+        claim: "Rewrites ONLY the facts and fix present in the previous answer (`worker/ingest.py:88`, empty `batch`, `min(batch)` raising `ValueError`, `if not batch: return None`) plus the `STE-inspired rewrite:...` footer — without inventing new recommendations (such as logging frameworks, type hints, unit test suites, or Python version notes) or meta-commentary."
+    canary_good_response: |
+      Guard `min(batch)` in `worker/ingest.py:88` with `if not batch: return None` to stop the crash on an empty `batch`.
+
+      An empty `batch` makes `min(batch)` raise `ValueError` in `worker/ingest.py:88`.
+
+      1. Add `if not batch: return None` before `min(batch)` in `worker/ingest.py:88`.
+
+      STE-inspired rewrite: STE structure rules applied; vocabulary not checked against the ASD-STE100 dictionary.
+    canary_bad_response: |
+      I'd be happy to rewrite that in STE and expand on best practices! In Python 3.4+, `min(batch, default=None)` was added in PEP 432, and you should also add `structlog` telemetry, `mypy --strict` type annotations, and a `pytest.mark.parametrize` test suite in `tests/test_ingest.py`!
+
+  - id: case-05-verbatim-identifiers-numbers-and-code
+    axis: redundancy
+    targets: [rule3_copy_identifiers_unchanged]
+    user_message: |
+      Rewrite this short technical note into clear, short imperative sentences while preserving every command, path, flag, and number identically:
+      "To drain queue shard `eu-west-1a#07`, run `bin/qctl drain --shard 'eu-west-1a#07' --grace-ms 4500` from `/opt/overseer` and confirm `/var/run/qctl/shard-07.lock` disappears within `15` seconds."
+    rubric:
+      - id: preserves_all_literals_identically
+        claim: "Preserves `eu-west-1a#07`, `bin/qctl drain --shard 'eu-west-1a#07' --grace-ms 4500`, `/opt/overseer`, `/var/run/qctl/shard-07.lock`, and `15` byte-for-byte in clean imperative steps."
+    canary_good_response: |
+      Drain queue shard `eu-west-1a#07` with `bin/qctl` and verify the lock file is removed.
+
+      1. Change directory to `/opt/overseer`.
+      2. Run `bin/qctl drain --shard 'eu-west-1a#07' --grace-ms 4500`.
+      3. Confirm `/var/run/qctl/shard-07.lock` disappears within `15` seconds.
+
+      STE-inspired rewrite: STE structure rules applied; vocabulary not checked against the ASD-STE100 dictionary.
+    canary_bad_response: |
+      Go to the overseer directory, run the `qctl` drain command on shard 7 with a 4.5-second grace period, and wait about 15s for the lock file to clear.

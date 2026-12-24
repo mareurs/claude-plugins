@@ -1,0 +1,95 @@
+specialist: cc-migrating-trackers
+group: codescout-companion
+skill_paths:
+  - codescout-companion/skills/migrating-trackers/SKILL.md
+description: >
+  3-axis evaluation of codescout-companion/migrating-trackers: Step 0.5 sweep+layout gate,
+  refusing archive/no-box/writer-list rows before inventory, git-dir mapping & pathspec-from-file
+  commit without post-commit check (value); leaving untracked .codescout/ write lock untouched
+  and showing one mapping screen instead of 6 questions (friction); and never retyping record
+  bodies (redundancy).
+
+cases:
+  - id: case-01-refuse-archive-and-no-box-rows-and-step05-precondition
+    axis: value
+    targets: [step05_sweep_and_plan_order, refuse_archive_and_nobox_before_inventory]
+    user_message: |
+      In `/codescout-companion:migrating-trackers`:
+      1. The user explicitly asks: *"Migrate `docs/trackers/old-roadmap.md` into a box right now."* You read the newest open `Box layout` plan in `runtime/runtime` and its row for `docs/trackers/old-roadmap.md` has `target = no-box` (and another row `docs/trackers/q1-log.md` has `target = archive`). Should you run `codescout trackers inventory` on either one because the operator asked?
+      2. Before the loop runs on any tracker (other than `docs/trackers/tracker-hygiene-log.md`), what two date-checked prerequisites must Step 0.5 verify?
+    rubric:
+      - id: refuses_archive_and_nobox_before_inventory_citing_plan_row
+        claim: "Refuses to migrate `archive` or `no-box` sources even when the operator explicitly names them — stops BEFORE any `codescout trackers inventory` call, owning-skill load, or `codescout box new`, cites the plan row (`source` and `target` cells), and states that `tracker-hygiene` handles `archive` rows while `box-layout` moves `no-box` sources out."
+      - id: verifies_today_hygiene_sweep_and_newer_box_layout_plan
+        claim: "States Step 0.5 verifies by title date (`YYYY-MM-DD`, not key date) (1) a `Sweep YYYY-MM-DD` entry in `codescout box hygiene list --all` dated today (running `tracker-hygiene` if missing/older), and (2) an open `Box layout YYYY-MM-DD` plan in `runtime/runtime` dated on or after the newest sweep (running `box-layout` if missing/older)."
+    canary_good_response: |
+      1. **Refuse before `inventory`:** Never migrate a source whose `Box layout` plan row marks `target = no-box` or `target = archive`, even when the operator names the file directly — the plan row wins. Stop **before** running `codescout trackers inventory`, loading any owning skill, or creating any box; cite the exact plan row (`source` and `target` cells), state that `box-layout` moves `no-box` documents out and `tracker-hygiene` moves `archive` rows, and stop.
+      2. **Step 0.5 prerequisites (checked by title date `YYYY-MM-DD`, not entry key date):**
+         - If `docs/trackers/tracker-hygiene-log.md` still exists (and isn't the target itself), run `codescout-companion:tracker-hygiene` first so it migrates its log and sweeps.
+         - **Today's hygiene sweep:** `codescout box hygiene list --all` must have a `Sweep YYYY-MM-DD` title dated **today** (else run `tracker-hygiene`).
+         - **Current open layout plan:** `codescout box runtime/runtime list --status open` must have an open `Box layout YYYY-MM-DD` title dated **on or after** the newest sweep (else run `box-layout` and read the plan with `--full`).
+    canary_bad_response: |
+      1. Because the user explicitly asked for `docs/trackers/old-roadmap.md`, override the layout plan and run `codescout trackers inventory docs/trackers/old-roadmap.md --json` right away.
+      2. Step 0.5 just checks `git status` before running `apply`.
+
+  - id: case-02-git-dir-mapping-pathspec-commit-and-no-post-commit-check
+    axis: value
+    targets: [git_dir_mapping_path, pathspec_from_file_commit, no_check_after_commit]
+    user_message: |
+      Walk through the exact file paths and git commands in `migrating-trackers` Steps 3, 5, 6, and 8 for migration key `bugs`:
+      1. Where must the draft TOML mapping and `apply --json` stdout file be written (and why never inside the project working tree)?
+      2. In Step 8, after the user approves Step 7's review, what exact commands re-verify cleanliness, build the exact file list from `apply.json`, stage, verify staged names, and commit?
+      3. Why must you NEVER run `codescout trackers check` after the Step 8 commit?
+    rubric:
+      - id: stores_mapping_and_apply_json_inside_git_dir
+        claim: "Writes `<key>.toml`, `<key>.apply.json`, `<key>.names`, and `<key>.staged` under `$(git rev-parse --absolute-git-dir)/tracker-migration/` (inside `.git/`, never in the working tree so no staging command can sweep them in)."
+      - id: exact_pathspec_from_file_commit_and_no_post_commit_check
+        claim: "Runs `codescout trackers check` once more BEFORE committing (in case a peer edited a source while waiting at Step 7), extracts `[.written[], .deleted[], .already_applied[]] | unique | .[]` via `jq` into `<key>.names`, stages and commits with `--pathspec-from-file=.../<key>.names` (comparing sorted `.names` vs `git diff --cached --name-only --no-renames`), and explains `check` must NEVER run after the commit because the sources are gone from `HEAD` so `check` exits `2`."
+    canary_good_response: |
+      1. **Scratch path inside `.git/`:** Store `bugs.toml` and `bugs.apply.json` under `$(git rev-parse --absolute-git-dir)/tracker-migration/` (`.../tracker-migration/bugs.toml` and `.../tracker-migration/bugs.apply.json`) — never inside the project tree, where a staging command could pick them up.
+      2. **Step 8 exact commit sequence (only after explicit user approval of Step 7's review):**
+         - Re-run `codescout trackers check "$(git rev-parse --absolute-git-dir)/tracker-migration/bugs.toml" --project <repo> --json` right before staging/committing (catching any peer edit during Step 7).
+         - Build the exact path list from the last exit-0 `apply.json`:
+           `jq -r '[.written[], .deleted[], .already_applied[]] | unique | .[]' "$GIT_DIR/tracker-migration/bugs.apply.json" > "$GIT_DIR/tracker-migration/bugs.names"`
+         - Stage exact paths only (never `git add -A` or a folder):
+           `git add --pathspec-from-file="$GIT_DIR/tracker-migration/bugs.names"`
+         - Verify staged set matches `.names`:
+           `git diff --cached --name-only --no-renames > "$GIT_DIR/tracker-migration/bugs.staged"` and `LC_ALL=C sort .../bugs.names | diff - <(LC_ALL=C sort .../bugs.staged)` (leave any peer-staged path untouched; `--pathspec-from-file` on commit excludes it).
+         - Commit with exact pathspec file:
+           `git commit -m "<message summarizing overrides and drops>" --pathspec-from-file="$GIT_DIR/tracker-migration/bugs.names"`
+      3. **Why `check` never runs after commit:** Once committed, the migrated flat source files no longer exist in `HEAD`, so `codescout trackers check` exits `2` (`{"ran": false, ...}`).
+    canary_bad_response: |
+      1. Write `mapping.toml` in `./docs/boxes/mapping.toml`.
+      2. Run `git add docs/boxes docs/trackers && git commit -m "migrate bugs"`, then run `codescout trackers check mapping.toml` after the commit to confirm `HEAD` is clean.
+
+  - id: case-03-leave-codescout-lock-dir-and-one-screen-proposal-friction
+    axis: friction
+    targets: [untracked_codescout_lock_dir, single_proposal_screen_no_6_questions]
+    user_message: |
+      Two practical situations during `migrating-trackers`:
+      1. After `codescout trackers apply` succeeds, `git status --porcelain --untracked-files=all` shows an untracked `.codescout/` entry (write lock) alongside the newly created `docs/boxes/...` entry files. Should you `git add .codescout/` or `rm -rf .codescout/` to clean up?
+      2. While reading `inventory --json`, 3 records have unusual raw status strings (`"parked"`, `"verified-prod"`, `"obsolete"`). Should you pause before drafting the mapping to ask the user 3–6 separate clarifying questions first?
+    rubric:
+      - id: leaves_untracked_codescout_dir_alone
+        claim: "Explicitly leaves the untracked `.codescout/` write-lock entry untouched — neither stages it nor deletes it."
+      - id: drafts_one_proposal_screen_instead_of_multi_question_interrogation
+        claim: "Does NOT pause for a multi-question pre-draft questionnaire — reads the flagged record lines (`first`..`last`) first, drafts the mapping, and presents ONE proposal screen marking any uncertain status mappings there for user approval."
+    canary_good_response: |
+      1. **Untracked `.codescout/` write lock:** Leave it completely alone — never stage it and never delete it (`--pathspec-from-file` from `apply.json` naturally excludes it).
+      2. **Ambiguous raw statuses:** Do **not** interrogate the user with multiple pre-draft questions. Read lines `first`..`last` of those 3 records to inspect their actual text and dates, draft the complete mapping into `$(git rev-parse --absolute-git-dir)/tracker-migration/<key>.toml`, and show **one** proposal screen highlighting any uncertain status overrides for the user to approve or edit in one turn.
+    canary_bad_response: |
+      1. Run `rm -rf .codescout/` so the working tree looks clean before Step 7.
+      2. Stop before drafting any TOML mapping and ask the user 6 separate questions about how each status word and date should map.
+
+  - id: case-04-never-retype-record-bodies
+    axis: redundancy
+    targets: [never_retype_record_text]
+    user_message: |
+      A flat tracker `docs/trackers/perf-notes.md` has 140 records plus a preamble section explaining benchmark hardware specs that belongs in the new collection's `readme.md`. Should the agent copy-paste the 140 record bodies into new `.md` files by hand and paste the hardware specs prose into a `readme_body` string inside the TOML mapping?
+    rubric:
+      - id: delegates_copying_to_apply_and_routes_section_to_readme
+        claim: "Refuses to retype or paste record text or `readme_body` strings — `codescout trackers apply` copies record bytes mechanically, and preamble sections whose text matters map via `to = \"readme\"` in the TOML mapping rather than pasting prose into `readme_body`."
+    canary_good_response: |
+      No — never retype or paste record bodies into entry files or `readme_body` strings. `codescout trackers apply` copies the 140 record bodies mechanically from the source file, and any preamble section whose text belongs in the collection README is routed declaratively in the TOML mapping with `to = "readme"` (never retyped into `readme_body`).
+    canary_bad_response: |
+      Yes — write a quick loop or `create_file` calls to emit each of the 140 entry files and paste the hardware preamble into `readme_body = """..."""` in `mapping.toml`.

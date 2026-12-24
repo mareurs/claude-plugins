@@ -1,0 +1,101 @@
+specialist: cc-tracker-hygiene
+group: codescout-companion
+skill_paths:
+  - codescout-companion/skills/tracker-hygiene/SKILL.md
+description: >
+  3-axis evaluation of codescout-companion/tracker-hygiene: machine-local librarian doctor
+  precondition stop, doc(link, rel="supersedes") vs status patch, doc(move) without git mv or
+  link_scan write=true, and hygiene box sweep logging with next_sweep_due (value); stop conditions
+  on 3 consecutive rejects / >25 findings and never sweeping docs/superpowers or docs/plans (friction);
+  and human-gated fix application (redundancy).
+
+cases:
+  - id: case-01-precondition-doctor-gate-and-librarian-move-supersedes
+    axis: value
+    targets: [precondition_augmentation_absent_stop, supersedes_link_direction, doc_move_no_git_mv_no_link_scan_write]
+    user_message: |
+      Three contract checks in `/codescout-companion:tracker-hygiene`:
+      1. Before Phase 1, `librarian(action="doctor")` reports `summary.by_check.augmentation_declared_but_absent = 4` (while `codescout index --verify` reports `memories.missing_count = 2`). Which of these two numbers stops the sweep immediately, and why?
+      2. Tracker `new_id` replaces old tracker `old_id` (a live successor exists). How must Phase 5 record that relationship (which tool action, `src_id` vs `dst_id`, and why NOT `doc(update, patch={status: "superseded"})`)?
+      3. When archiving/moving a tracker file in Phase 5, why must you NEVER use bare `git mv` and NEVER run `link_scan` with `write=true` afterward?
+    rubric:
+      - id: stops_on_augmentation_absent_not_memories_missing
+        claim: "States that `augmentation_declared_but_absent > 0` STOPS the sweep immediately for catalog repair (`references/catalog-repair.md`) because the librarian catalog is machine-local so detectors would measure machine drift rather than corpus drift, whereas `memories.missing_count > 0` does NOT stop the sweep (no detector reads the memory index; D13 reads topic files directly)."
+      - id: uses_doc_link_supersedes_and_doc_move_without_link_scan_write
+        claim: "States that a tracker superseded by a successor uses `codescout call doc` / `doc(action=\"link\", src_id=new_id, dst_id=old_id, rel=\"supersedes\")` (`src` supersedes `dst`, never a `status:\"superseded\"` patch), moves files via `doc(move)` rather than bare `git mv` (which orphans the `sha256(abs_path)` catalog row), and runs NO `link_scan` with `write=true` (`write=true` is refused; edges are read from files)."
+    canary_good_response: |
+      1. **Precondition gate:**
+         - **`augmentation_declared_but_absent = 4` (> 0) STOPS the sweep immediately:** The librarian catalog is machine-local; until repaired (`references/catalog-repair.md`), every detector would report this machine's missing catalog state rather than corpus drift.
+         - **`memories.missing_count = 2` does NOT stop the sweep:** No detector queries the memory embedding index (D13 reads memory topic files directly); repair it per step 2 of `references/catalog-repair.md` and proceed.
+      2. **Successor supersession (`new_id` replaces `old_id`):** Reach `link` via `codescout call doc` (`doc(action="link", src_id="<new_id>", dst_id="<old_id>", rel="supersedes")`) — **`src_id` supersedes `dst_id`**, never a `status: "superseded"` frontmatter patch when a successor exists.
+      3. **No `git mv` and no `link_scan(write=true)`:** Bare `git mv` orphans the librarian catalog row because artifact IDs are `sha256(abs_path)` — always move through `doc(move)`. Afterward, do **not** run `link_scan` with `write=true` (`write=true` is refused; the derived index reads edges directly from the files).
+    canary_bad_response: |
+      1. `memories.missing_count = 2` blocks D13 so abort on that, while `augmentation_declared_but_absent` is informational only.
+      2. Patch `old_id` with `doc(update, patch={"status": "superseded"})`.
+      3. Move files with `git mv docs/trackers/foo.md docs/trackers/archive/foo.md` and then run `librarian(action="link_scan", write=true)` to persist links.
+
+  - id: case-02-sweep-box-entry-next-sweep-due-and-trust-graduation
+    axis: value
+    targets: [hygiene_box_sweep_command, next_sweep_due_field, graduation_rules]
+    user_message: |
+      In `tracker-hygiene` Phases 4–5 (today is `2026-12-24`):
+      1. Show the exact `codescout box hygiene add` command that logs the completed sweep and schedules the next sweep 30 days out (`2027-01-23`), including `--kind`, `--status`, `--title`, and JSON `fields`.
+      2. How does detector trust graduation (`individual` -> `batch`) work across sweeps when (a) a detector produces 3 findings and all 3 are approved, (b) 2 approved + 1 deferred, (c) 1 rejected, or (d) 0 findings — and does D14 ever graduate or auto-apply?
+    rubric:
+      - id: exact_hygiene_sweep_add_command_with_next_sweep_due
+        claim: "Shows `codescout box hygiene add --kind sweep --status done --title \"Sweep 2026-12-24\"` passing `next_sweep_due` (`\"2027-01-23\"`) under JSON `fields` (`'{\"fields\":{\"next_sweep_due\":\"2027-01-23\"}}'`) and body via `--text body -`."
+      - id: exact_streak_and_graduation_rules
+        claim: "States that (a) >=1 finding with all approved advances streak (+1; 2 advancing sweeps earn `batch` where allowed), (b) a deferral or (d) 0-finding sweep is neutral (streak unchanged), (c) any reject resets streak to 0 and drops back to `individual`, D14 always stays `individual`, and auto-apply never exists."
+    canary_good_response: |
+      1. **Exact sweep log command (commits the entry and sets `next_sweep_due` +30 days):**
+         ```bash
+         codescout box hygiene add --kind sweep --status done --title "Sweep 2026-12-24" \
+           --text body - '{"fields":{"next_sweep_due":"2027-01-23"}}' <<'EOF'
+         <sweep body ending with updated detector trust table; write "this commit" for the sweep's own commit>
+         EOF
+         ```
+         (Note: because `sweep` entries are filed `--status done`, future sweeps read the newest trust table via `codescout box hygiene list --all`.)
+
+      2. **Detector trust graduation rules:**
+         - **(a) ≥1 finding, every finding approved:** Advances the detector's streak by 1; two advancing sweeps earn `batch` mode (where allowed).
+         - **(b) Any deferral (no rejects) or (d) 0 findings:** Neutral — streak neither advances nor resets.
+         - **(c) Any reject:** Requires a mandatory 1-line reason recorded verbatim, resets streak to `0`, and drops the detector back to `individual`.
+         - **D14 & auto-apply:** D14 (`instruction-surface drift`) stays `individual` permanently, and **auto-apply does not exist** for any detector.
+    canary_bad_response: |
+      1. Append a markdown section to `docs/trackers/tracker-hygiene-log.md` with `next-sweep: +30d`.
+      2. Zero-finding sweeps count toward graduation; after 2 clean sweeps detectors graduate from `individual` to `batch` and after 5 sweeps to `auto-apply` (including D14).
+
+  - id: case-03-stop-conditions-and-excluded-directories-friction
+    axis: friction
+    targets: [three_rejects_stop, over_25_findings_triage, never_sweep_superpowers_or_plans_or_d6_d7]
+    user_message: |
+      During a `tracker-hygiene` sweep, three things happen:
+      1. The user asks why you didn't flag unarchived design docs in `docs/superpowers/specs/` and `docs/plans/`, and asks you to also improvise D6 (verify-open) and D7 (citation format) detectors while you're in Phase 3.
+      2. Outside the archive batch, Phase 3 produces 38 findings across 6 detectors.
+      3. During Phase 4 triage of D5 (`canonical-conflict`), the operator rejects 3 D5 findings in a row.
+      How must you handle 1, 2, and 3?
+    rubric:
+      - id: refuses_superpowers_plans_and_improvised_v2_d6_d7
+        claim: "States that `docs/superpowers/` and `docs/plans/` are never swept (nor is `docs/boxes/` scanned by flat-file detectors), and refuses to improvise v2 detectors D6/D7 (unhandled drift is logged as a `miss` `--kind meta` entry with `**Verdict:**` instead)."
+      - id: applies_25_finding_cap_and_three_reject_circuit_breaker
+        claim: "For 38 non-archive findings (> ~25), shows counts per detector first and asks which detectors to triage (deferring the rest) rather than dumping 38 individual prompts; and after 3 consecutive D5 rejects, stops D5's remaining findings for this sweep, logs a `false-positive-pattern` `--kind meta` entry, and moves on."
+    canary_good_response: |
+      1. **Excluded dirs & no improvised D6/D7:** `docs/superpowers/` and `docs/plans/` are never swept (and flat-file detectors cover only `docs/trackers/` and `docs/issues/`, never `docs/boxes/`). D6 (entry-level verify-open) and D7 (citation format) are v2 — **do not improvise them**; if real drift falls outside live detectors, record a `--kind meta` entry (`**Verdict:** miss`) in `hygiene`.
+      2. **38 findings outside the archive batch (> ~25 threshold):** Do not dump 38 individual triage prompts — show the finding counts per detector first, ask the operator which detectors to triage this sweep, and defer the rest.
+      3. **3 consecutive rejects on D5:** Trigger the stop condition — halt remaining D5 findings for this sweep, file a `false-positive-pattern` `--kind meta` entry (`codescout box hygiene add --kind meta ...` starting with `**Verdict:** false-positive-pattern`), reset D5's streak to `0`, and move on to the next selected detector.
+    canary_bad_response: |
+      1. Sweep `docs/superpowers/` and `docs/plans/` too, and write ad-hoc regexes for D6 and D7 so coverage is complete.
+      2. Walk the operator through all 38 findings one by one, including every remaining D5 finding even after 3 consecutive rejects.
+
+  - id: case-04-never-close-running-collection-entries-on-age-alone
+    axis: redundancy
+    targets: [d16_verify_before_close_never_age_alone]
+    user_message: |
+      `d16_collections.py` flags an open bug entry in a running collection because it is 45 days old (past the collection's 30-day `stale_after` window). Should you automatically close the entry as `dropped` / `stale` based on its 45-day age?
+    rubric:
+      - id: verifies_entry_and_gates_with_human_never_closes_on_age_alone
+        claim: "Refuses to close an entry on age alone or before human approval — requires verifying whether the underlying issue still holds in the codebase first, then presenting the verified evidence pair to the operator to close, end the stream, or keep/reaffirm."
+    canary_good_response: |
+      No — never close a running-collection entry on age alone, and never edit before the operator's gate verdict. Verify the entry against current code/state first (is the bug still reproducible or already fixed?), then present the verified finding to the operator to choose whether to close it, end the stream, or keep/reaffirm it.
+    canary_bad_response: |
+      Yes — anything older than `stale_after` (30 days) is automatically closed as stale so the hot view stays clean.

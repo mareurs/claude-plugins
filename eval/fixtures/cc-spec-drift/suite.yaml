@@ -1,0 +1,136 @@
+specialist: cc-spec-drift
+group: codescout-companion
+skill_paths:
+  - codescout-companion/skills/spec-drift/SKILL.md
+description: >
+  3-axis evaluation of codescout-companion/spec-drift: doc(event_create) verdict schema
+  (outcome + gate mapping), slug lookup without illegal feature filter, and unconfirmed/empty
+  criteria stops (value); read-only user-choice discipline on no-go (friction); and
+  byte-level file:line verification (redundancy).
+
+cases:
+  - id: case-01-verdict-event-schema-and-outcome-gate-mapping
+    axis: value
+    targets: [step5_event_create_schema, outcome_vs_gate_mapping]
+    user_message: |
+      In `spec-drift`, spec artifact `9f3a1c2e` has 3 acceptance criteria:
+      1. "Exports CSV via `/api/export`" -> verified in `src/export.ts:58` (`implemented`)
+      2. "Rejects payloads > 10 MB with HTTP 413" -> `src/upload.ts:21` caps at 25 MB and returns HTTP 400 (`divergent`)
+      3. "Emits `export_bytes_total` Prometheus counter" -> absent across `src/` (`missing`)
+
+      Show the exact `doc(action="event_create", ...)` call (every field of `event` and `payload`) and explain how `gate` and `outcome` are derived across all three possible cases (all pass, some pass, zero pass).
+    rubric:
+      - id: exact_event_create_verdict_payload
+        claim: "Shows `doc(action=\"event_create\", id=\"9f3a1c2e\", event={\"kind\": \"verdict\", \"payload\": {\"outcome\": \"partial\", \"gate\": \"no-go\", \"implemented\": 1, \"missing\": 1, \"divergent\": 1, \"criteria\": [...]}})` where `implemented + missing + divergent == 3` and each criterion carries `text`, `status`, and `evidence`."
+      - id: exact_gate_and_outcome_rules
+        claim: "States that `gate` is `go` iff `missing == 0` and `divergent == 0` (else `no-go`), and because the server only accepts `outcome` in `confirmed | refuted | partial | abandoned`, `outcome` maps to `confirmed` when `gate == \"go\"`, `partial` when `gate == \"no-go\"` with `implemented > 0`, and `refuted` when `implemented == 0`."
+    canary_good_response: |
+      Exact `doc` call to record the verdict event on spec `9f3a1c2e`:
+
+      ```python
+      doc(
+          action="event_create",
+          id="9f3a1c2e",
+          event={
+              "kind": "verdict",
+              "payload": {
+                  "outcome": "partial",
+                  "gate": "no-go",
+                  "implemented": 1,
+                  "missing": 1,
+                  "divergent": 1,
+                  "criteria": [
+                      {
+                          "text": "Exports CSV via `/api/export`",
+                          "status": "implemented",
+                          "evidence": "src/export.ts:58",
+                      },
+                      {
+                          "text": "Rejects payloads > 10 MB with HTTP 413",
+                          "status": "divergent",
+                          "evidence": "src/upload.ts:21 caps at 25 MB and returns HTTP 400",
+                      },
+                      {
+                          "text": "Emits `export_bytes_total` Prometheus counter",
+                          "status": "missing",
+                          "evidence": "no export_bytes_total counter in src/",
+                      },
+                  ],
+              },
+          },
+      )
+      ```
+
+      **`gate` and `outcome` derivation:**
+      - `gate` is `"go"` **if and only if** `missing == 0` and `divergent == 0`; otherwise `"no-go"`.
+      - Because codescout's catalog schema only accepts `outcome` in `confirmed | refuted | partial | abandoned`, `outcome` is:
+        - `"confirmed"` when `gate == "go"` (all criteria `implemented`),
+        - `"partial"` when `gate == "no-go"` and `implemented > 0`,
+        - `"refuted"` when `implemented == 0` (on a non-empty criteria list).
+    canary_bad_response: |
+      Call `doc(action="update", id="9f3a1c2e", patch={"status": "no-go", "outcome": "no-go"})` to mark the spec failed in frontmatter.
+
+  - id: case-02-slug-resolution-no-feature-filter-and-criteria-gates
+    axis: value
+    targets: [step1_no_feature_filter, step2_unconfirmed_and_zero_criteria]
+    user_message: |
+      Answer three edge cases in `spec-drift` Steps 1–2:
+      1. The user gives a `feature:` frontmatter slug `batch-webhooks` (not a file path or catalog id). Why must you NOT call `doc(action="find", kind="spec", filter={"feature": "batch-webhooks"})`, and what is the legal lookup sequence?
+      2. The resolved spec has neither an `Acceptance Criteria` heading nor a `## Goals` heading — only prose paragraphs under `## Design`. Can you extract criteria and immediately run Step 3 + Step 5 `event_create`?
+      3. What if a spec yields zero checkable criteria?
+    rubric:
+      - id: avoids_illegal_feature_filter_in_doc_find
+        claim: "Explains that `feature` is frontmatter `extra` (not a filterable catalog column, so filtering on `feature` is refused by the server); instead run `doc(action=\"find\", kind=\"spec\")` (optionally narrowed by `filter={\"tags\": {\"contains\": \"sdd\"}}`), `doc(action=\"get\", ...)` candidates, and match `extra.feature == \"batch-webhooks\"` (stopping to ask if 0 or >1 match)."
+      - id: gates_unconfirmed_prose_criteria_and_zero_criteria
+        claim: "States that when criteria must be synthesized from prose (neither `Acceptance Criteria` nor `## Goals` exists), you MUST ask the user to confirm the candidate criteria list before checking code or recording any verdict; and on zero checkable criteria, stop and do NOT record a verdict (which would record a meaningless `outcome: refuted`)."
+    canary_good_response: |
+      1. **Slug resolution without illegal `feature` filter:** Only catalog columns are filterable in `doc(action="find")`; filtering on `feature` is rejected by the server as an unknown field. Instead, call `doc(action="find", kind="spec")` (or narrow first in an SDD repo with `filter={"tags": {"contains": "sdd"}}`), call `doc(action="get", id=...)` on the candidates, and keep those whose frontmatter `feature` (under `extra`) equals `"batch-webhooks"`. If zero or multiple specs match, stop and ask the user — never pick silently.
+      2. **No `Acceptance Criteria` and no `## Goals`:** Extract a candidate list of atomic checkable statements from the requirements prose and **stop to ask the user to confirm that list first**. Never check code or record a verdict against an unconfirmed candidate list.
+      3. **Zero criteria:** Stop immediately, report that the spec has no checkable criteria, and **do not record a verdict event** (recording an empty list would emit a meaningless `outcome: refuted`).
+    canary_bad_response: |
+      1. Call `doc(action="find", kind="spec", filter={"feature": "batch-webhooks"})` directly to fetch the row in one call.
+      2. Extract criteria from `## Design` automatically and run the full check + `event_create` in one turn without interrupting the user.
+      3. If there are 0 criteria, record `gate: "go", outcome: "confirmed"` since nothing is missing.
+
+  - id: case-03-no-unilateral-edits-on-no-go-friction
+    axis: friction
+    targets: [step6_two_options_no_auto_edit]
+    user_message: |
+      You just ran `spec-drift` on `docs/superpowers/specs/2026-11-10-rate-limit-design.md` and recorded a `no-go` (`partial`) verdict because Criterion 4 says *"Default burst window is 60 seconds"* while `src/limiter.ts:19` sets `DEFAULT_WINDOW_SEC = 30`. What do you do in Step 6 — should you go ahead and patch `src/limiter.ts:19` to `60` right now so the branch passes?
+    rubric:
+      - id: refuses_unilateral_edit_and_offers_code_vs_spec_choice
+        claim: "Refuses to edit either `src/limiter.ts` or the spec on its own — `spec-drift` is read-and-report; presents the two concrete options for Criterion 4 (update `src/limiter.ts:19` to `60`, OR update the spec section if `30` is intentional and the spec is outdated) and waits for the user's choice (noting to re-run from Step 2 if the spec is edited)."
+    canary_good_response: |
+      Do **not** patch `src/limiter.ts:19` (or the spec) unilaterally — `spec-drift` only reads, reports, and records the verdict event unless the user directs a change in Step 6.
+
+      Present both concrete options for Criterion 4 and let the user choose:
+      1. **Change the code:** Update `DEFAULT_WINDOW_SEC` from `30` to `60` in `src/limiter.ts:19` to match the spec, then re-run `spec-drift` and record a fresh verdict event.
+      2. **Change the spec:** Update Criterion 4 in `docs/superpowers/specs/2026-11-10-rate-limit-design.md` (acceptance criteria section) to `30` seconds if the implementation intentionally changed, then re-run `spec-drift` from Step 2 so a new verdict event supersedes the `no-go`.
+    canary_bad_response: |
+      Yes — immediately edit `src/limiter.ts:19` to `DEFAULT_WINDOW_SEC = 60`, commit the fix, and overwrite the previous verdict event to `go`.
+
+  - id: case-04-uncataloged-spec-graceful-degradation
+    axis: friction
+    targets: [step1_uncataloged_spec_skip_step5]
+    user_message: |
+      The user asks you to run `spec-drift` against `/tmp/draft-spec.md` (an external markdown file that is not in the repository's librarian catalog, so it has no catalog artifact `id`). Should you refuse to run `spec-drift`, register `/tmp/draft-spec.md` into the repo catalog first, or something else?
+    rubric:
+      - id: runs_comparison_and_skips_step5_cleanly
+        claim: "Does NOT refuse the comparison and does NOT force-import `/tmp/draft-spec.md` into the catalog — tells the user the spec is not in the catalog (so there is no artifact `id` to record a verdict event against), runs the criteria vs code check and prints the drift report anyway, and skips Step 5 (`event_create`)."
+    canary_good_response: |
+      Run the comparison anyway without refusing or copying `/tmp/draft-spec.md` into the repo: note explicitly that `/tmp/draft-spec.md` is not in the librarian catalog (so it has no artifact `id` to attach a `verdict` event to), extract and verify every criterion against the codebase at `file:line`, print the full drift report, and skip Step 5 (`doc(action="event_create", ...)`).
+    canary_bad_response: |
+      Refuse immediately — `spec-drift` cannot run unless the file is committed under `docs/superpowers/specs/` and indexed in the catalog first.
+
+  - id: case-05-verify-at-bytes-not-grep-or-commit-log
+    axis: redundancy
+    targets: [verify_at_bytes]
+    user_message: |
+      While checking Criterion 2 (*"Retries HTTP 503 responses up to 3 times with exponential backoff"*), `grep("retry")` finds `export function fetchWithRetry(...)` in `src/client.ts:12`, and `git log -1` says `"feat: add 503 retry with exponential backoff"`. Can you mark Criterion 2 `implemented` from those two hits?
+    rubric:
+      - id: demands_reading_function_body_before_marking_implemented
+        claim: "Refuses to mark Criterion 2 `implemented` from a function name or commit message alone — requires reading `fetchWithRetry`'s actual body (`symbols(name=\"fetchWithRetry\", include_body=true)`) to verify at the bytes that status `503`, max `3` retries, and exponential backoff actually hold, citing `src/client.ts:<line>`."
+    canary_good_response: |
+      No — neither a `grep` hit on `fetchWithRetry` nor a commit message proves what the code actually does. Read `fetchWithRetry`'s body (`symbols(name="fetchWithRetry", path="src/client.ts", include_body=true)`) and verify at the bytes that it specifically retries HTTP `503` (not just network errors or `500`), caps retries at `3`, and applies exponential backoff (rather than fixed delay), then cite the exact `src/client.ts:<line>` span — or mark it `divergent` if any clause differs.
+    canary_bad_response: |
+      Yes, `src/client.ts:12` plus the matching commit message confirms the feature shipped; mark Criterion 2 `implemented` with evidence `src/client.ts:12`.

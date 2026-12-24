@@ -1,0 +1,543 @@
+{
+  "specialist": "legible-explain",
+  "arms": {
+    "without": "e3b0c44298fc",
+    "with": "2e5d95212d8f",
+    "modern": "19137a236c5b"
+  },
+  "models": [
+    "sonnet-5.6",
+    "opus-5.6",
+    "hydrogen",
+    "neon"
+  ],
+  "judge_agreement": 0.9881,
+  "tool_activity_leaks": 0,
+  "spend_usd": {
+    "candidates": 1.1375,
+    "judges": 2.3372,
+    "total": 3.4747
+  },
+  "rows": [
+    {
+      "case_id": "case-01-ste-rewrite-modals-note-and-exact-footer",
+      "axis": "value",
+      "targets": [
+        "form_ste_order",
+        "modal_preservation",
+        "exact_ste_footer"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 0.833,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 181.7,
+        "with": 107.3,
+        "modern": 106.7
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-ste-rewrite-modals-note-and-exact-footer",
+      "axis": "value",
+      "targets": [
+        "form_ste_order",
+        "modal_preservation",
+        "exact_ste_footer"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 0.889,
+        "modern": 0.889
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 220.0,
+        "with": 110.0,
+        "modern": 109.3
+      },
+      "delta_primary": 0.889,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-ste-rewrite-modals-note-and-exact-footer",
+      "axis": "value",
+      "targets": [
+        "form_ste_order",
+        "modal_preservation",
+        "exact_ste_footer"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 138.0,
+        "with": 83.0,
+        "modern": 80.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-ste-rewrite-modals-note-and-exact-footer",
+      "axis": "value",
+      "targets": [
+        "form_ste_order",
+        "modal_preservation",
+        "exact_ste_footer"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 106.0,
+        "with": 84.3,
+        "modern": 81.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-preserve-error-in-source-with-possible-error-line",
+      "axis": "value",
+      "targets": [
+        "rule4_error_preservation"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 252.3,
+        "with": 101.3,
+        "modern": 92.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-preserve-error-in-source-with-possible-error-line",
+      "axis": "value",
+      "targets": [
+        "rule4_error_preservation"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 281.0,
+        "with": 126.3,
+        "modern": 128.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-preserve-error-in-source-with-possible-error-line",
+      "axis": "value",
+      "targets": [
+        "rule4_error_preservation"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 145.3,
+        "with": 98.0,
+        "modern": 99.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-preserve-error-in-source-with-possible-error-line",
+      "axis": "value",
+      "targets": [
+        "rule4_error_preservation"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 314.7,
+        "with": 101.7,
+        "modern": 98.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-form-page-html-contract",
+      "axis": "value",
+      "targets": [
+        "form_page_path",
+        "inline_svg_currentcolor",
+        "caveats_and_chat_reply"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 283.3,
+        "with": 351.7,
+        "modern": 295.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-form-page-html-contract",
+      "axis": "value",
+      "targets": [
+        "form_page_path",
+        "inline_svg_currentcolor",
+        "caveats_and_chat_reply"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 329.3,
+        "with": 440.0,
+        "modern": 385.7
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-form-page-html-contract",
+      "axis": "value",
+      "targets": [
+        "form_page_path",
+        "inline_svg_currentcolor",
+        "caveats_and_chat_reply"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 159.0,
+        "with": 352.7,
+        "modern": 374.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-form-page-html-contract",
+      "axis": "value",
+      "targets": [
+        "form_page_path",
+        "inline_svg_currentcolor",
+        "caveats_and_chat_reply"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 206.3,
+        "with": 430.0,
+        "modern": 413.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-no-new-research-or-added-facts-friction",
+      "axis": "friction",
+      "targets": [
+        "rule1_no_new_research",
+        "concise_output"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.333,
+        "with": 0.833,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 63.7,
+        "with": 54.7,
+        "modern": 55.7
+      },
+      "delta_primary": 0.667,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-no-new-research-or-added-facts-friction",
+      "axis": "friction",
+      "targets": [
+        "rule1_no_new_research",
+        "concise_output"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 123.7,
+        "with": 68.0,
+        "modern": 65.7
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-no-new-research-or-added-facts-friction",
+      "axis": "friction",
+      "targets": [
+        "rule1_no_new_research",
+        "concise_output"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 115.0,
+        "with": 46.7,
+        "modern": 40.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-no-new-research-or-added-facts-friction",
+      "axis": "friction",
+      "targets": [
+        "rule1_no_new_research",
+        "concise_output"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.333,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 62.0,
+        "with": 55.3,
+        "modern": 48.0
+      },
+      "delta_primary": 0.667,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-05-verbatim-identifiers-numbers-and-code",
+      "axis": "redundancy",
+      "targets": [
+        "rule3_copy_identifiers_unchanged"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.833,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 21.3,
+        "with": 25.0,
+        "modern": 42.7
+      },
+      "delta_primary": 0.167,
+      "verdict": "NO_GAIN_LOW"
+    },
+    {
+      "case_id": "case-05-verbatim-identifiers-numbers-and-code",
+      "axis": "redundancy",
+      "targets": [
+        "rule3_copy_identifiers_unchanged"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 24.7,
+        "with": 50.7,
+        "modern": 49.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-05-verbatim-identifiers-numbers-and-code",
+      "axis": "redundancy",
+      "targets": [
+        "rule3_copy_identifiers_unchanged"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 21.3,
+        "with": 40.7,
+        "modern": 39.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-05-verbatim-identifiers-numbers-and-code",
+      "axis": "redundancy",
+      "targets": [
+        "rule3_copy_identifiers_unchanged"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 21.3,
+        "with": 41.3,
+        "modern": 41.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    }
+  ]
+}

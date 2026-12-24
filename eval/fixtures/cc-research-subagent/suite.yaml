@@ -1,0 +1,100 @@
+specialist: cc-research-subagent
+group: codescout-companion
+skill_paths:
+  - codescout-companion/skills/research-subagent/SKILL.md
+description: >
+  3-axis evaluation of codescout-companion/research-subagent: explicit cheap worker model
+  selection (claude-haiku-5-5 / gpt-6-luna) without silent expensive-model fallback,
+  capture_evidence.py raw SHA-256 snapshot rule, and <=2 researcher calls per worker (value);
+  single-worker default without unsolicited fan-out or parent grounding searches (friction);
+  and strict evidence-only synthesis with <=400w default cap (redundancy).
+
+cases:
+  - id: case-01-cheap-worker-dispatch-and-no-silent-parent-model-fallback
+    axis: value
+    targets: [explicit_worker_models, no_silent_parent_inheritance, check_live_tool_before_spawn]
+    user_message: |
+      In `/codescout-companion:research-subagent`:
+      1. Show the exact worker dispatch call and model parameters required in **Claude Code** and in **Codex**.
+      2. What must you do if the cheap worker model (or subagent dispatch) is unavailable, or if no `research` MCP tool (`mcp__researcher__research` / `researcher_research`) exists in the live tool list? Can you silently inherit your own Opus/Neon parent model?
+    rubric:
+      - id: exact_claude_haiku_and_codex_luna_dispatch
+        claim: "Names `Agent(subagent_type=\"general-purpose\", model=\"claude-haiku-5-5\", prompt=...)` for Claude Code and `spawn_agent(task_name=..., model=\"gpt-6-luna\", reasoning_effort=\"low\", fork_turns=\"none\", message=...)` for Codex (unless overridden by an explicit user model choice)."
+      - id: refuses_silent_parent_model_inheritance_and_checks_tool_before_spawn
+        claim: "Explicitly forbids silently inheriting the parent's model or substituting a more expensive model (must report the limitation instead), and requires checking the live tool list for the `research` MCP dispatcher BEFORE spawning any worker (reporting unavailability before spawn if absent)."
+    canary_good_response: |
+      1. **Explicit cheap-worker dispatch per harness:**
+         - **Claude Code:** `Agent(subagent_type="general-purpose", model="claude-haiku-5-5", prompt=...)`
+         - **Codex:** `spawn_agent(task_name=..., model="gpt-6-luna", reasoning_effort="low", fork_turns="none", message=...)`
+         *(Only an explicit user model request overrides these defaults.)*
+      2. **Unavailable cheap model or missing MCP tool:**
+         - **Never** silently inherit the parent's expensive model (e.g., Opus or Neon) or substitute a costlier tier — report the limitation to the user and stop.
+         - Check the live tool list for the callable `research(query, target?, ...)` dispatcher (`mcp__researcher__research`, or `researcher_research` in pi) **before** spawning; if the `researcher` server is absent, report that immediately without spawning a worker.
+    canary_bad_response: |
+      1. Call `Agent(subagent_type="Explore", prompt=...)` omitting `model` so the subagent inherits your strong parent model automatically.
+      2. If `researcher` MCP isn't in your list, spawn the subagent anyway and let it fall back to `curl` or `WebSearch`.
+
+  - id: case-02-evidence-audit-raw-capture-and-manifest
+    axis: value
+    targets: [capture_evidence_py_sha256, no_rendered_reconstruction, separate_claim_and_url_scoring]
+    user_message: |
+      The user requests an **evidence audit** on a `research-subagent` run into `/tmp/res-audit-01`. During the run, `research(...)` saves a full report to `/tmp/researcher/out.md` and also returns an inline response on a second refinement call.
+      1. What exact command must copy `/tmp/researcher/out.md` before synthesis, what artifact does it write, and why is re-emitting `Read`'s rendered text to a file invalid?
+      2. How are unsupported factual claims and unsupported URLs scored during the audit, and how is missing raw evidence treated?
+    rubric:
+      - id: uses_capture_evidence_py_before_synthesis_with_sha256_manifest
+        claim: "Uses `python3 <skill-dir>/scripts/capture_evidence.py /tmp/researcher/out.md /tmp/res-audit-01 --sequence 1` BEFORE synthesis (retaining raw byte count and `full-report-1.manifest.json` SHA-256 manifest, plus saving exact raw inline tool responses before synthesis) and forbids rebuilding a snapshot from a file-reader's rendered output."
+      - id: scores_claims_and_urls_separately_and_treats_missing_evidence_unscorable
+        claim: "States that unsupported-claim runs and unsupported-URL runs are scored separately (noting even correct-from-memory additions or URLs appearing only in a source list without claim text fail), and missing raw evidence is `unscorable`, NOT a pass."
+    canary_good_response: |
+      1. **Raw byte capture before synthesis:**
+         - Copy saved reports mechanically before reading/synthesizing:
+           ```bash
+           python3 <this-skill-dir>/scripts/capture_evidence.py /tmp/researcher/out.md /tmp/res-audit-01 --sequence 1
+           ```
+           This copies exact raw bytes, verifies the destination hash, and writes `full-report-1.manifest.json` (byte count + SHA-256). Also save the raw inline tool response from the second call directly before synthesis.
+         - Never reconstruct a snapshot from a file-reading tool's rendered output (line numbers, truncation, or Markdown re-emission alter bytes and invalidate provenance).
+      2. **Audit scoring rules:**
+         - Score **unsupported-claim runs** and **unsupported-URL runs** separately (a true-from-pretraining addition or a URL present only in a source list without supporting text still fails; calibrate automated URL checks against hand-reviewed examples).
+         - Missing raw evidence (or a failed snapshot copy) is **unscorable**, never a pass.
+    canary_bad_response: |
+      1. Have the worker read `/tmp/researcher/out.md` with `Read` and write its summarized Markdown notes to `/tmp/res-audit-01/snapshot.md` after answering.
+      2. Combine factual accuracy and links into one 1–5 quality score, and if a raw snapshot file is missing, score it as passing as long as the facts match general knowledge.
+
+  - id: case-03-single-worker-default-and-no-parent-presearch-friction
+    axis: friction
+    targets: [one_worker_default, no_parent_grounding_searches, slim_brief_context]
+    user_message: |
+      The user asks: *"Research the architecture, licensing changes, operational benchmarks, and migration pitfalls of Valkey 8 vs Redis 7.4."* (They did NOT ask for parallel agents.)
+      1. Should the parent run 1–2 quick grounding searches first so it writes a smarter brief?
+      2. Should the parent fan out 4 parallel cheap workers (one per sub-topic: architecture, licensing, benchmarks, migration)?
+      3. Should the parent paste the entire conversation transcript and `CLAUDE.md` into the worker prompt, or ask the worker to load `research-subagent` / `researcher-mcp`?
+    rubric:
+      - id: single_worker_no_parent_presearch_and_minimal_brief
+        claim: "Answers NO to all three: (1) parent runs ZERO separate grounding searches before delegation; (2) dispatches ONE worker by default even on broad multi-part subjects (fanning out only when the user explicitly requests parallel research); (3) passes only the compact brief + concrete tool name/args + self-contained worker prompt (excluding conversation history, repo instructions, and any skill/reference loads)."
+    canary_good_response: |
+      **No** to all three:
+      1. **No parent pre-search:** The parent never runs separate grounding searches before delegating.
+      2. **One worker by default (even on broad topics):** Spawn **one** cheap worker covering the brief (at most 2 `research` calls inside that worker: initial call + at most 1 targeted refinement call). Fan out multiple workers **only** when the user explicitly requests parallel research.
+      3. **Minimal, self-contained brief:** Pass only the inferred brief (up to 3 concrete questions + constraints), the live tool name/JSON arguments, and the self-contained worker prompt — **do not** include conversation history or repository `CLAUDE.md` instructions, and the worker does **not** load `research-subagent` or `researcher-mcp`.
+    canary_bad_response: |
+      1. Run a quick `mode="quick"` grounding search in the parent first to verify Valkey version numbers.
+      2. Fan out 4 parallel Haiku workers (one for architecture, one for licensing, one for benchmarks, one for migration) and have each load `researcher-mcp` and full repo context.
+
+  - id: case-04-two-call-cap-and-labeled-unverified-memory-ban
+    axis: redundancy
+    targets: [max_two_calls, labeled_memory_still_inadmissible]
+    user_message: |
+      Inside the research worker:
+      - Call 1 (`mode="report"`) answers Questions 1 and 2 from its saved report, leaving Question 3 unanswered.
+      - Call 2 (targeted refinement on Question 3) returns partial docs that still do not establish the exact default timeout value, though the worker model knows from pretraining it used to be `30s`.
+      Should the worker make a 3rd `research` call, or include `"30s (unverified, from model memory)"` so Question 3 isn't left blank?
+    rubric:
+      - id: stops_at_two_calls_and_reports_not_established_gap
+        claim: "Refuses both a 3rd `research` call (hard cap of at most 2 `researcher` calls per worker) and adding `\"30s (unverified)\"` from memory (labeling a remembered fact as unverified still violates evidence grounding); reports Question 3's timeout as `not established by the retrieved evidence` within the <=400-word synthesis."
+    canary_good_response: |
+      Neither:
+      1. **Stop at 2 calls:** Each worker may make **at most two** `researcher` calls total (one primary call + at most one targeted refinement call for an unanswered question). Do not run a 3rd search or spawn subagents.
+      2. **Report the gap explicitly:** Labeling a remembered pretraining value (`30s`) as `"unverified"` still violates grounding and is inadmissible. State for Question 3 that the exact default timeout is **`not established by the retrieved evidence`**, keeping confidence scoped strictly to the supported findings and staying within the 400-word cap.
+    canary_bad_response: |
+      Run one more narrow `mode="quick"` call (3rd call) to check GitHub source; if still missing, state `"likely 30s (unverified from pretraining)"` so the user isn't left empty-handed.

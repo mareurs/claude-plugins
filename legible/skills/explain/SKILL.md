@@ -12,7 +12,7 @@ The argument selects the form: `ste` or `page`. No argument means `ste`.
 ## Rules for both forms
 
 1. Work only from the previous answer. This is a rewrite, not new research. Use tools only for the steps of the chosen form.
-2. Each claim keeps its certainty. Copy these words exactly where the source has them: *may*, *might*, *could*, *should*, *would*, *probably*, *likely*. Copy every statement of what was not measured or not verified.
+2. Each claim keeps its certainty and realization status. Copy these words exactly where the source has them: *may*, *might*, *could*, *should*, *would*, *probably*, *likely*. Copy every statement of what was not measured or not verified. Keep an unapplied recommendation as an imperative or recommendation — never state that a proposed fix has already been applied.
 3. Copy code, commands, identifiers, file paths, numbers and quotations unchanged.
 4. If you see an error in the previous answer, keep the original text. Add one line at the end: `Possible error: <what and why>`.
 
@@ -22,7 +22,7 @@ Write the rewrite in chat, in this order:
 
 1. One sentence that gives the answer or the recommendation.
 2. The body:
-   - Descriptive sentences of 25 words or fewer. Instructions of 20 words or fewer. One idea in each sentence.
+   - Descriptive sentences of 25 words or fewer. Instructions of 20 words or fewer. One idea in each sentence — split compound clauses (`..., though ...`, `..., and ...`) into separate short sentences and check word counts before emitting.
    - Each procedure as numbered steps in the imperative.
    - Each warning on its own line that starts with `NOTE:`.
    - The simplest common word for each idea, except the words in rule 2, which stay as they are.

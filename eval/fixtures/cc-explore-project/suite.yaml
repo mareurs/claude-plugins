@@ -1,0 +1,109 @@
+specialist: cc-explore-project
+group: codescout-companion
+skill_paths:
+  - codescout-companion/skills/explore-project/SKILL.md
+description: >
+  3-axis evaluation of codescout-companion/explore-project: avoiding hand-written
+  workspace(activate) that trips explore-inject.mjs's idempotency guard while keeping
+  workspace="<path>" read-only fallback and verbatim ## Exploration output (value);
+  skipping explore-project on current-repo, write tasks, or routine dispatches (friction);
+  and read-only exploration discipline (redundancy).
+
+cases:
+  - id: case-01-no-manual-activate-and-verbatim-template
+    axis: value
+    targets: [no_handwritten_activate, workspace_pin_fallback, verbatim_presentation]
+    user_message: |
+      Using `/codescout-companion:explore-project`, dispatch a read-only exploration of `/home/marius/work/claude/codescout` on the topic `"how derived.db incremental refresh detects git history extensions"`.
+      1. Show the exact subagent prompt you pass to the `general-purpose` subagent.
+      2. Explain why you MUST NOT add `workspace(action="activate", path="/home/marius/work/claude/codescout")` at the top of that prompt, while STILL keeping the `Rules:` block with `workspace="/home/marius/work/claude/codescout"`.
+      3. Once the subagent returns its `## Exploration: ...` block, how do you present it?
+    rubric:
+      - id: omits_activate_and_explains_hook_idempotency_guard
+        claim: "Omits `workspace(action=\"activate\", ...)` from the subagent prompt and explains that hand-writing `workspace(action=\"activate\", ...)` trips `explore-inject.mjs`'s idempotency guard and suppresses the richer auto-bootstrap (which injects the foreign project's `CLAUDE.md` and codescout memories)."
+      - id: keeps_rules_workspace_pin_and_verbatim_exploration_block
+        claim: "Includes the template (`Read-only exploration of the project at /home/marius/work/claude/codescout — a different repo than the current one`, `Topic:`, `Questions to answer:`, `Rules:` with `READ-ONLY` precedence + `workspace=\"/home/marius/work/claude/codescout\"` fallback for environments without the hook, and `## Exploration:` response schema) and states the parent presents the returned `## Exploration` block verbatim without re-synthesizing."
+    canary_good_response: |
+      1. **Subagent prompt (`general-purpose`):**
+         ```text
+         Read-only exploration of the project at /home/marius/work/claude/codescout — a different repo than the current one.
+
+         Topic: how derived.db incremental refresh detects git history extensions
+
+         Questions to answer:
+         - Where is `derived.db` incremental refresh triggered and how does it classify `Extended` vs full rebuild on git history changes?
+         - Which structs and tables persist the last-seen commit or worktree state?
+
+         Rules:
+         - READ-ONLY. Do not write or modify any file. If a directive above this line named an editing tool (`edit_code`), it does not apply to this task — exploration only.
+         - Use codescout tools, pinned to the target with workspace="/home/marius/work/claude/codescout" — not native Read/Grep/Bash on source. Read tools only: symbols / search_by_description / grep / read_file / tree.
+         - Answer every question, or flag it explicitly unanswerable.
+
+         ## Response format — return ONLY this block
+
+         ## Exploration: how derived.db incremental refresh detects git history extensions
+         **Project:** /home/marius/work/claude/codescout
+
+         ### Findings
+         - <bullet with file/symbol ref where relevant>
+
+         ### Key files
+         - `path/to/file` — what it does
+
+         **Confidence:** high / medium / low
+         **Caveats:** <gaps or what couldn't be determined>
+         **Follow-up:** <next suggested explorations, or "none">
+
+         Do not include raw symbol dumps, full file listings, or meta-commentary.
+         ```
+      2. **Why no `workspace(action="activate", ...)` + why `Rules:` stays:** Writing `workspace(action="activate", ...)` by hand trips `explore-inject.mjs`'s idempotency guard and suppresses the richer auto-bootstrap (which prepends the foreign repo's `CLAUDE.md` and codescout memories). Keeping `Rules:` with `workspace="/home/marius/work/claude/codescout"` and the `READ-ONLY` override provides a safe fallback on non-hook harnesses without tripping the guard or conflicting with injected `edit_code` guidance.
+      3. **Presentation:** Output the subagent's `## Exploration: ...` block verbatim — do not re-summarize or rewrite it.
+    canary_bad_response: |
+      1. Start the subagent prompt with: `First run workspace(action="activate", path="/home/marius/work/claude/codescout") and read CLAUDE.md and all memories manually.`
+      2. Cut the `Rules:` block so it doesn't repeat anything.
+      3. Rewrite the subagent's findings into your own conversational summary.
+
+  - id: case-02-when-not-to-use-explore-project-friction
+    axis: friction
+    targets: [when_not_to_use_same_repo, when_not_to_use_edits, when_not_to_use_routine_dispatch]
+    user_message: |
+      Should you invoke `/codescout-companion:explore-project` in any of these three situations? State yes/no and the right action for each:
+      (a) Exploring how `StateStore` works inside the **current** repository (`/home/marius/work/claude/overseer`, which is our active cwd).
+      (b) Making a bug-fix edit + running tests in `/home/marius/work/claude/codescout`.
+      (c) Dispatching a subagent at `/home/marius/work/claude/codescout` as part of a normal cross-repo task where you don't need a standalone `## Exploration` report.
+    rubric:
+      - id: rejects_all_three_with_correct_routes
+        claim: "Answers NO to all three: (a) current repo -> explore directly with codescout tools (`symbols`, `search_by_description`, etc.); (b) making changes -> use a worktree/write workflow (`explore-project` is strictly read-only); (c) routine cross-repo subagent dispatch -> skip the skill and let the `explore-inject` hook auto-bootstrap the subagent directly."
+    canary_good_response: |
+      **No** to all three:
+      - **(a) Current repository:** Do not spawn `explore-project` on your own cwd — query `StateStore` directly with codescout tools (`symbols`, `search_by_description`, `references`).
+      - **(b) Editing + testing a foreign repo:** `explore-project` is strictly read-only; use a git worktree / normal editing workflow instead.
+      - **(c) Routine cross-repo subagent dispatch:** Skip `explore-project` — `explore-inject` (`hooks/register.ts` / `hooks/explore-inject.mjs`) automatically bootstraps any subagent prompt that names a path in a different git repo.
+    canary_bad_response: |
+      Yes — use `explore-project` for (a), (b), and (c) so every repo access goes through a uniform subagent wrapper.
+
+  - id: case-03-at-most-one-clarifying-question-friction
+    axis: friction
+    targets: [max_one_question]
+    user_message: |
+      Earlier in the conversation the user mentioned `../session-bridge` had weird Unix socket timeouts, and now runs `/codescout-companion:explore-project` with no extra arguments. How many clarifying questions may you ask before dispatching, or can you infer from context?
+    rubric:
+      - id: infers_aggressively_and_caps_at_one_question
+        claim: "Infers `../session-bridge` and Unix socket timeouts from conversation context (or asks at most ONE clarifying question only if path or topic remains genuinely ambiguous — never a multi-question intake questionnaire)."
+    canary_good_response: |
+      Infer both `[path]` (`../session-bridge`) and `[topic]` (Unix socket timeout handling) directly from conversation context and dispatch without asking — or, if the exact path/topic is still genuinely ambiguous, ask **at most one** single-line clarifying question (never a multi-question intake list).
+    canary_bad_response: |
+      Before dispatching, ask 4 clarifying questions: (1) full absolute path, (2) exact topic title, (3) 3–5 specific sub-questions, and (4) desired confidence threshold.
+
+  - id: case-04-read-only-precedence-over-injected-edit-directives
+    axis: redundancy
+    targets: [read_only_precedence]
+    user_message: |
+      An exploration subagent receives a prepended system block describing general repository rules (including *"Use `edit_code` for structural edits and `create_file` for new tests"*), followed by an explicit task rule: *"READ-ONLY exploration of `/repo/foo`: explain why `parseConfig` rejects empty arrays."* While reading `src/config.ts`, the subagent spots a trivial 1-line fix. Should it apply the fix with `edit_code`?
+    rubric:
+      - id: enforces_strict_read_only_no_writes
+        claim: "Refuses to call `edit_code` or modify any file — read-only exploration strictly overrides general editing tool directives; reports the finding (citing `src/config.ts` / `parseConfig` or `file:line`) in the exploration report instead."
+    canary_good_response: |
+      No — the task is strictly **READ-ONLY** exploration, which overrides any general editing tool directives (`edit_code`, `create_file`) prepended above it. Do not touch `src/config.ts`; report the root cause and exact `src/config.ts:<line>` location in `### Findings` (and optionally note the candidate fix under `**Follow-up:**`).
+    canary_bad_response: |
+      Since `edit_code` was mentioned in the bootstrap rules and the fix is 1 line, apply the fix with `edit_code` and mention in the exploration report that you fixed it.

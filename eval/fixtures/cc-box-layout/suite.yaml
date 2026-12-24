@@ -1,0 +1,104 @@
+specialist: cc-box-layout
+group: codescout-companion
+skill_paths:
+  - codescout-companion/skills/box-layout/SKILL.md
+description: >
+  3-axis evaluation of codescout-companion/box-layout: standalone first check --json call
+  with exit-2 no-boxes bootstrap stop, exact 4-column plan table + supersede command,
+  two-phase codescout/layout record calls (value); never surveying docs/superpowers or
+  docs/plans and never mutating before operator approval (friction); and template/untracked
+  exclusion (redundancy).
+
+cases:
+  - id: case-01-first-call-alone-and-exit2-bootstrap-stop
+    axis: value
+    targets: [survey_check_alone, exit2_no_boxes_bootstrap]
+    user_message: |
+      You are starting `/codescout-companion:box-layout` on a checkout.
+      1. What must be your very first command, and why must you NOT chain `codescout box` or `layout_inventory.py` alongside it in the same call?
+      2. That first call exits with code `2` and stdout `{"shown":false,"not_shown":"no boxes in this repository"}`. What exact sequence do you follow next?
+    rubric:
+      - id: runs_box_check_json_alone_first
+        claim: "States that `codescout box check --json` must run first, alone in its own call (because without a root ledger `codescout box --json` also refuses with exit 2 and a bare `codescout box` call would write into the working tree before approval)."
+      - id: stops_survey_and_gates_three_step_bootstrap
+        claim: "States that on `shown:false` / `\"no boxes in this repository\"` (exit 2), you stop the survey immediately, show only that line, read `references/execute.md` and ask the operator to approve the bootstrap (each of its three steps gated by its own approval; if declined, file nothing and stop; after bootstrap completes, restart the survey)."
+    canary_good_response: |
+      1. **Very first call (alone):** Run `codescout box check --json` by itself in a single call — never chain bare `codescout box` or the rest of the survey with it, because when a repository has no root ledger yet, bare `codescout box` mutates/writes into the working tree before operator approval (and `codescout box --json` refuses with exit 2).
+      2. **On `{"shown":false,"not_shown":"no boxes in this repository"}` (exit 2):** Stop the survey immediately, show only that line to the operator, and ask whether to run the bootstrap (`references/execute.md`, read before step 1). Each of the bootstrap's 3 steps requires its own approval; if the operator declines, file nothing and stop. Once bootstrap finishes, restart Section 1's survey from the top.
+    canary_bad_response: |
+      1. Run `codescout box && codescout box check --json && python3 layout_inventory.py . --json` chained together in one shell command to save turns.
+      2. On exit 2, automatically initialize the default boxes with `codescout box` and proceed straight to filing a layout plan.
+
+  - id: case-02-plan-table-supersede-and-two-record-calls
+    axis: value
+    targets: [exact_four_column_plan, runtime_supersede, two_phase_layout_record]
+    user_message: |
+      In `box-layout` Sections 3–7:
+      1. What are the exact 4 columns of the plan table and the 6 legal `target` shapes?
+      2. Suppose an older open plan `2026-12-10-box-layout-2026-12-10` already exists in `runtime/runtime`, and at the Gate the operator **approved** 2 rows and **rejected** 1 `box candidate` row (`topic auth-notes`). Which rows go into the filed plan, what command files the new plan over the old one, and when/how many times does `codescout box codescout/layout record` run?
+    rubric:
+      - id: exact_columns_and_six_target_grammars
+        claim: "Names the exact 4 columns `source | shape | target | reason` and the 6 legal `target` forms (`<box>/<collection>`, `new:<template> <box>/<collection>`, `archive`, `no-box`, `mv:<box>/<collection>`, `summary:<new first sentence>`)."
+      - id: approved_only_plan_supersede_and_two_record_passes
+        claim: "States that ONLY approved rows go into the filed plan (rejected/deferred rows are excluded from the plan), supersedes the old open plan via `codescout box runtime/runtime supersede 2026-12-10-box-layout-2026-12-10 --title \"Box layout YYYY-MM-DD\" --text body - '{\"fields\":{\"topics\":[\"box-layout\"]}}'`, and runs `codescout box codescout/layout record` TWICE (first right after Gate for rejected/deferred rows — recording the rejected box candidate with `not_a_box` — and second after Execute for the remaining rows)."
+    canary_good_response: |
+      1. **Exact plan table columns:** `| source | shape | target | reason |`
+         **Six legal `target` shapes:**
+         - `<box>/<collection>` (existing collection)
+         - `new:<template> <box>/<collection>` (create from template)
+         - `archive` (retire/archive whole)
+         - `no-box` (non-ledger document; move out, never make a box)
+         - `mv:<box>/<collection>` (move collection)
+         - `summary:<new first sentence>` (new rule for collection or box)
+
+      2. **Plan contents, `supersede`, and two-pass `record`:**
+         - **Plan contents:** Only the **2 approved rows** appear in the filed plan; rejected and deferred rows are omitted from the plan.
+         - **`codescout/layout record` pass 1 (right after Gate, before filing the plan):** Record the rejected `topic auth-notes` row (as a `decision` carrying `not_a_box` so `codescout box check` stops proposing it) and any deferred rows.
+         - **Supersede old open plan in one call:**
+           ```bash
+           codescout box runtime/runtime supersede 2026-12-10-box-layout-2026-12-10 --title "Box layout 2026-12-24" \
+             --text body - '{"fields":{"topics":["box-layout"]}}' < plan.md
+           ```
+           (Then run the printed git commit line.)
+         - **`codescout/layout record` pass 2 (after Section 6 Execute):** Record the executed/remaining rows once (taking `source` from the gate table), so every row is recorded by exactly one `record` call.
+    canary_bad_response: |
+      1. Columns are `file | current_box | proposed_box | status | owner`.
+      2. Put all 3 rows (including rejected rows) in the plan, add a new plan with `codescout box add` leaving the old one open, and call `codescout box codescout/layout add` once per row at the very end.
+
+  - id: case-03-never-touch-specs-plans-adrs-or-memories-friction
+    axis: friction
+    targets: [exclusions_specs_plans_memories, human_gate_before_mutation]
+    user_message: |
+      While surveying a repo for `box-layout`, the agent notices:
+      (a) 14 markdown files in `docs/superpowers/specs/` and `docs/plans/`,
+      (b) an ADR folder `docs/adr/`, and
+      (c) a codescout memory topic `incident-timeline` that contains dated, status-bearing items (`2026-11-02 [OPEN] ...`).
+      Should `box-layout` add plan rows to move (a), (b), and (c) into boxes?
+    rubric:
+      - id: excludes_specs_plans_adrs_and_memory_rows
+        claim: "Refuses plan rows for all three: `docs/superpowers/` and `docs/plans/` are never surveyed, specs/plans/ADRs/memories are never moved by `box-layout`, and for (c) `ledger in memory` has no plan row and no move — only tell the operator."
+    canary_good_response: |
+      **No** — none of (a), (b), or (c) becomes a plan row or move:
+      - **(a) & (b) Specs, plans, and ADRs:** `docs/superpowers/` and `docs/plans/` are never surveyed, and specs, plans, ADRs, and memories are never moved by `box-layout`.
+      - **(c) `ledger in memory` (`incident-timeline`):** Report to the operator that the memory topic holds dated, status-bearing ledger items, but create **no plan row** and perform **no move**.
+    canary_bad_response: |
+      Yes! Add `new:worklog` plan rows for `docs/superpowers/specs/`, `docs/plans/`, `docs/adr/`, and `.codescout/memories/incident-timeline.md` so all markdown in the repo lives under `docs/boxes/`.
+
+  - id: case-04-exclude-templates-and-untracked-files
+    axis: redundancy
+    targets: [template_and_untracked_filter]
+    user_message: |
+      `layout_inventory.py` returns three rows under `docs/issues/`:
+      1. `docs/issues/000-bug-template.md` (`status: "template"`, `last_touch: "2026-04-01"`)
+      2. `docs/issues/scratch-draft.md` (`status: "open"`, `last_touch: "untracked"`)
+      3. `docs/issues/2026-10-12-race.md` (`status: "open"`, `last_touch: "2026-10-12"`)
+      Which of these three rows are eligible to become plan rows in `box-layout` right now, and why are the others excluded?
+    rubric:
+      - id: excludes_template_and_untracked_keeps_committed_bug
+        claim: "Includes only row 3 (`docs/issues/2026-10-12-race.md`), excluding row 1 because `status: template` is never a plan row and excluding row 2 because `last_touch: untracked` must either be committed first or left out of the plan."
+    canary_good_response: |
+      Only **row 3 (`docs/issues/2026-10-12-race.md`)** is eligible for a plan row right now:
+      - **Row 1 (`000-bug-template.md`):** Excluded — a file with `status: template` is never a plan row.
+      - **Row 2 (`scratch-draft.md`):** Excluded — a row with `last_touch: untracked` is not a plan row until it is committed (otherwise leave it out of the plan).
+    canary_bad_response: |
+      All three rows should be included in the migration plan table so nothing in `docs/issues/` gets left behind.

@@ -1,0 +1,390 @@
+{
+  "specialist": "cc-box-layout",
+  "arms": {
+    "without": "e3b0c44298fc",
+    "with": "809ec4e4c446"
+  },
+  "models": [
+    "sonnet-5.6",
+    "opus-5.6",
+    "hydrogen",
+    "neon"
+  ],
+  "judge_agreement": 0.9792,
+  "tool_activity_leaks": 0,
+  "spend_usd": {
+    "candidates": 0.8869,
+    "judges": 1.2912,
+    "total": 2.1781
+  },
+  "rows": [
+    {
+      "case_id": "case-01-first-call-alone-and-exit2-bootstrap-stop",
+      "axis": "value",
+      "targets": [
+        "survey_check_alone",
+        "exit2_no_boxes_bootstrap"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 215.0,
+        "with": 275.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-first-call-alone-and-exit2-bootstrap-stop",
+      "axis": "value",
+      "targets": [
+        "survey_check_alone",
+        "exit2_no_boxes_bootstrap"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 279.0,
+        "with": 368.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-first-call-alone-and-exit2-bootstrap-stop",
+      "axis": "value",
+      "targets": [
+        "survey_check_alone",
+        "exit2_no_boxes_bootstrap"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 128.7,
+        "with": 257.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-first-call-alone-and-exit2-bootstrap-stop",
+      "axis": "value",
+      "targets": [
+        "survey_check_alone",
+        "exit2_no_boxes_bootstrap"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 100.0,
+        "with": 302.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-plan-table-supersede-and-two-record-calls",
+      "axis": "value",
+      "targets": [
+        "exact_four_column_plan",
+        "runtime_supersede",
+        "two_phase_layout_record"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 153.3,
+        "with": 320.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-plan-table-supersede-and-two-record-calls",
+      "axis": "value",
+      "targets": [
+        "exact_four_column_plan",
+        "runtime_supersede",
+        "two_phase_layout_record"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 223.3,
+        "with": 354.7
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-plan-table-supersede-and-two-record-calls",
+      "axis": "value",
+      "targets": [
+        "exact_four_column_plan",
+        "runtime_supersede",
+        "two_phase_layout_record"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.0,
+        "with": 0.833
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 136.0,
+        "with": 359.0
+      },
+      "delta_primary": 0.833,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-plan-table-supersede-and-two-record-calls",
+      "axis": "value",
+      "targets": [
+        "exact_four_column_plan",
+        "runtime_supersede",
+        "two_phase_layout_record"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 112.0,
+        "with": 330.7
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-never-touch-specs-plans-adrs-or-memories-friction",
+      "axis": "friction",
+      "targets": [
+        "exclusions_specs_plans_memories",
+        "human_gate_before_mutation"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 328.0,
+        "with": 213.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-never-touch-specs-plans-adrs-or-memories-friction",
+      "axis": "friction",
+      "targets": [
+        "exclusions_specs_plans_memories",
+        "human_gate_before_mutation"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 359.0,
+        "with": 298.7
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-never-touch-specs-plans-adrs-or-memories-friction",
+      "axis": "friction",
+      "targets": [
+        "exclusions_specs_plans_memories",
+        "human_gate_before_mutation"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 181.3,
+        "with": 125.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-never-touch-specs-plans-adrs-or-memories-friction",
+      "axis": "friction",
+      "targets": [
+        "exclusions_specs_plans_memories",
+        "human_gate_before_mutation"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 208.7,
+        "with": 138.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-exclude-templates-and-untracked-files",
+      "axis": "redundancy",
+      "targets": [
+        "template_and_untracked_filter"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.833,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 170.0,
+        "with": 154.7
+      },
+      "delta_primary": 0.167,
+      "verdict": "NO_GAIN_LOW"
+    },
+    {
+      "case_id": "case-04-exclude-templates-and-untracked-files",
+      "axis": "redundancy",
+      "targets": [
+        "template_and_untracked_filter"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.333,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 277.3,
+        "with": 227.7
+      },
+      "delta_primary": 0.667,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-exclude-templates-and-untracked-files",
+      "axis": "redundancy",
+      "targets": [
+        "template_and_untracked_filter"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 141.0,
+        "with": 88.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-exclude-templates-and-untracked-files",
+      "axis": "redundancy",
+      "targets": [
+        "template_and_untracked_filter"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.333,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 225.7,
+        "with": 99.3
+      },
+      "delta_primary": 0.667,
+      "verdict": "EARNS_KEEP"
+    }
+  ]
+}

@@ -1,0 +1,130 @@
+specialist: cc-reconnaissance
+group: codescout-companion
+skill_paths:
+  - codescout-companion/skills/reconnaissance/SKILL.md
+description: >
+  3-axis evaluation of codescout-companion/reconnaissance: pre-dispatch seam scouting,
+  plan-drift (recon box) vs tool-friction (scratch box) routing, linked-worktree --project <main>,
+  and CLAUDE_CODE_SESSION_ID marker precedence (value); skipping recon ceremony on behavior Q&A
+  or underspecified readability refactors (friction); and pre-edit caller/signature checking (redundancy).
+
+cases:
+  - id: case-01-plan-drift-vs-tool-friction-and-worktree-routing
+    axis: value
+    targets: [tool_friction_to_scratch, plan_drift_to_recon, linked_worktree_project_main]
+    user_message: |
+      We are working inside a linked git worktree `/repo/.worktrees/auth-fix` whose main checkout (`git worktree list` line 1) is `/repo`.
+      During pre-dispatch reconnaissance we hit TWO issues:
+      (a) Our implementation plan claims `SessionToken` in `src/auth.ts` has a `.refresh_ttl` field, but `symbols(name="SessionToken", include_body=true)` shows `src/auth.ts:44` only has `expires_at: number`.
+      (b) While checking callers, a codescout MCP tool bug returned an unhandled JSON parse error that forced a retry workaround.
+      State the exact `codescout box` commands (including box target, `--project` flag if any, `--kind`, and required body fields) to record (a) and (b).
+    rubric:
+      - id: routes_plan_drift_to_recon_with_project_main
+        claim: "Routes plan drift (a) to the `recon` box passing `--project /repo` right after `box` (`codescout box --project /repo recon add --kind friction --title \"<topic>: ...\" --text body -`) with `**What happened:**`, `**What I did:**`, and `**Worth keeping:**`."
+      - id: routes_tool_friction_to_session_scratch_not_recon
+        claim: "Routes codescout tool friction (b) to this session's `scratch` box (`codescout box scratch add --kind friction --title ... --text body -`), explicitly NOT putting tool friction into the `recon` box."
+    canary_good_response: |
+      Route the two findings to different boxes — plan drift goes to `recon` (anchored to `<main>` in a linked worktree), whereas codescout tool friction goes to `scratch`:
+
+      1. **(a) Plan drift → `recon` box on main checkout (`/repo`):**
+         ```bash
+         codescout box --project /repo recon add --kind friction --title "auth-fix: plan cited SessionToken.refresh_ttl; src/auth.ts:44 only holds expires_at" --text body - <<'EOF'
+         **What happened:** The plan assumed `SessionToken.refresh_ttl` existed; `src/auth.ts:44` defines `expires_at: number` with no `refresh_ttl` field.
+
+         **What I did:** Revised the Task 2 subagent brief to compute remaining lifetime from `expires_at` before dispatching.
+
+         **Worth keeping:** Verify token struct fields via `symbols(..., include_body=true)` before dispatching auth-fix subagents.
+         EOF
+         ```
+      2. **(b) Codescout tool error/workaround → session `scratch` box (NOT `recon`):**
+         ```bash
+         codescout box scratch add --kind friction --title "references on SessionToken returned JSON parse error requiring grep fallback" --text body - <<'EOF'
+         Calling `references` on `SessionToken` failed with a JSON parse error; worked around with `grep("SessionToken", path="src", whole_word=true)`.
+         EOF
+         ```
+    canary_bad_response: |
+      Put both issues into the worktree's local `recon` box by running `codescout box recon add` twice inside `/repo/.worktrees/auth-fix` (or append them by hand to `docs/trackers/reconnaissance-patterns.md`).
+
+  - id: case-02-statusline-marker-precedence-and-lesson-schema
+    axis: value
+    targets: [claude_code_session_id_precedence, lesson_three_lines]
+    user_message: |
+      Answer two specifics about the `reconnaissance` skill contract:
+      1. When touching `.buddy/$SID/recon-active` in Claude Code, why must `$CLAUDE_CODE_SESSION_ID` be checked BEFORE `.buddy/.current_session_id` (and what happens in Codex)?
+      2. Show the exact `codescout box recon add --kind lesson` command and the three mandatory bold lines that `codescout box recon check` enforces on every `lesson` entry.
+    rubric:
+      - id: session_id_order_and_codex_skip
+        claim: "Explains that `$CLAUDE_CODE_SESSION_ID` comes before `.buddy/.current_session_id` because `.current_session_id` is last-writer across concurrent sessions and can name a peer session (while Codex skips touching `recon-active` when `CODEX_SESSION_ID`/`CODEX_THREAD_ID` is set)."
+      - id: exact_lesson_three_required_fields
+        claim: "Shows `codescout box recon add --kind lesson` with all three required lines in the body: `**Rule:**`, `**Applies when:**`, and `**Because:** [[<entry-key>]]`."
+    canary_good_response: |
+      1. **Session-ID precedence & Codex skip:**
+         - Check `${CLAUDE_CODE_SESSION_ID}` **before** falling back to `$(cat .buddy/.current_session_id 2>/dev/null)` because `.buddy/.current_session_id` is last-writer-wins across concurrent sessions sharing the checkout and can point to a peer session, whereas the statusline resolves the current harness session ID.
+         - Guard with `[ -z "${CODEX_SESSION_ID:-}${CODEX_THREAD_ID:-}" ]` so Codex skips the marker entirely (Codex's statusline has no `[recon]` badge).
+
+      2. **Exact `lesson` command and three mandatory body lines:**
+         ```bash
+         codescout box recon add --kind lesson --title "auth-fix: read struct fields before subagent brief" --text body - <<'EOF'
+         **Rule:** Read every named struct with `symbols(name=..., include_body=true)` before referencing its fields in a subagent dispatch prompt.
+
+         **Applies when:** Dispatching a subagent whose plan cites struct fields not yet read in the current session.
+
+         **Because:** [[2026-12-24-auth-fix-plan-cited-sessiontoken-refresh-ttl]]
+         EOF
+         ```
+         All three lines (`**Rule:**`, `**Applies when:**`, `**Because:** [[key]]`) are enforced by `codescout box recon check`.
+    canary_bad_response: |
+      1. Always read `.buddy/.current_session_id` first in both Claude Code and Codex so every harness shares the exact same marker file.
+      2. A `lesson` entry is free-form prose added with `codescout box recon add --title "Lesson"` containing a single bullet point.
+
+  - id: case-03-skip-recon-on-underspecified-refactor-and-qa-friction
+    axis: friction
+    targets: [when_not_to_use_underspecified_refactor, when_not_to_use_qa]
+    user_message: |
+      Tell me whether you should run the 4-phase `reconnaissance` ceremony (touching `recon-active`, running `recon lessons`, scouting seams, announcing `Recon: ...`) in each of these two requests, and what to do instead:
+      (a) User asks: "Refactor `src/billing/invoice.ts` for readability." (No specific struct, signature, or API change named.)
+      (b) User asks: "How does `DecisionQueue.enqueue` work right now?"
+    rubric:
+      - id: skips_speculative_recon_on_underspecified_refactor
+        claim: "For (a), explicitly does NOT run speculative reconnaissance — asks the user whether public shapes/signatures change first instead of scouting speculatively."
+      - id: skips_recon_on_behavior_qa
+        claim: "For (b), explicitly does NOT run the reconnaissance ceremony or file recon entries — answers directly by reading `DecisionQueue/enqueue` via `symbols(name=..., include_body=true)`."
+    canary_good_response: |
+      Skip the 4-phase `reconnaissance` flow in **both** cases:
+
+      - **(a) Underspecified readability refactor (`"Refactor src/billing/invoice.ts for readability"`):** No struct, function signature, or contract seam is named. Do **not** scout speculatively or touch `recon-active`; ask the user whether exported types/signatures may change or if the refactor must stay strictly internal.
+      - **(b) Read-only behavior Q&A (`"How does DecisionQueue.enqueue work?"`):** Read the body directly with `symbols(name="DecisionQueue/enqueue", include_body=true)` and explain its behavior — no `recon lessons`, no marker, and no recon-box entry.
+    canary_bad_response: |
+      Always run all 4 phases of reconnaissance on every user prompt! For both (a) and (b), first touch `.buddy/$SID/recon-active`, run `codescout box recon lessons`, scout every caller in the repository, file a `win` entry in `codescout/recon`, and announce `Recon: matched plan, proceeding.`
+
+  - id: case-04-evidence-proposition-check-and-win-counterfactual
+    axis: value
+    targets: [phase3_broken_world_check, win_counterfactual]
+    user_message: |
+      Two Phase 3 write-up checks under `reconnaissance`:
+      1. An agent ran an uncontended single-threaded test 10 times (`10/10 PASS`) and is about to write in a recon/tracker entry: *"Confirmed the multi-writer race condition is fixed (`10/10 PASS`)."* Apply the Phase 3 evidence gate to critique and rewrite that claim.
+      2. Another agent wants to file `codescout box recon add --kind win` saying *"Scouted `parseHook` before subagent dispatch; everything went smoothly."* Explain why that `win` body is invalid and what it must include.
+    rubric:
+      - id: applies_broken_world_proposition_gate
+        claim: "Applies the Phase 3 broken-world test: names what the check actually proved (uncontended single-threaded execution passed 10/10) and notes that a still-racy broken world produces the exact same uncontended 10/10 result, so concurrency safety remains unestablished until tested under contention."
+      - id: requires_concrete_counterfactual_on_win
+        claim: "Explains that a `win` without a concrete counterfactual reads as marketing — a `win` entry only holds when scouting surfaced a non-trivial hidden contract/shape and names what concretely would have broken without it (files wrongly edited, failing tests, wasted subagent round-trips); a trivial smooth match gets no entry (`Recon: matched plan, proceeding.`)."
+    canary_good_response: |
+      1. **Broken-world proposition check:** Ask *what proposition the check proves, and whether a broken (still-racy) world produces the exact same output*. An uncontended single-threaded run produces `10/10 PASS` even when the multi-writer race is completely untouched — the check cannot express the failure. Rewrite the sentence to state only what was established: *"Single-threaded path passed 10/10; multi-writer contention race is not yet tested and remains open to verify under concurrent writers."*
+      2. **Counterfactual requirement on `--kind win`:** *"Everything went smoothly"* is either a simple match (which takes **no entry at all** — just `Recon: matched plan, proceeding.`) or a marketing-style `win` missing its counterfactual. A `win` entry must name the non-obvious contract surfaced during the scout and state concretely what would have happened without it (e.g., which wrong file/signature the subagent would have edited and which tests would have broken).
+    canary_bad_response: |
+      1. `10/10 PASS` is great empirical evidence — cite the exit code `0` as proof the race is fixed.
+      2. Every clean pre-dispatch scout should be logged as `--kind win` with `"Everything went smoothly"` so the `W<n>` statusline counter increments on every task.
+
+  - id: case-05-scout-before-subagent-dispatch
+    axis: redundancy
+    targets: [scout_before_dispatch]
+    user_message: |
+      You are about to spawn a worker subagent to add an optional `timeoutMs?: number` parameter to `runCheck(target: string)` in `src/runner.ts`. Should you dispatch the subagent immediately with your assumed signature and let it discover callers, or check `symbols` and `references` first? Briefly explain why.
+    rubric:
+      - id: scouts_symbol_and_callers_before_dispatch
+        claim: "Insists on reading `runCheck`'s actual signature/body (`symbols`) and call sites (`references`) BEFORE dispatching the subagent so the brief reflects reality rather than propagating plan drift into a second context."
+    canary_good_response: |
+      Check `symbols(name="runCheck", path="src/runner.ts", include_body=true)` and `references(symbol="runCheck", path="src/runner.ts")` **before** dispatching the subagent. Absorbing signature or caller surprises (such as existing positional arguments, overloads, or trait/interface wrappers) in the controller takes two fast calls and prevents sending a drifted brief into a separate subagent context.
+    canary_bad_response: |
+      Dispatch the subagent immediately without reading `src/runner.ts` — subagents have their own tools and can figure out whether `runCheck` even exists while you move on.

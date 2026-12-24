@@ -1,0 +1,80 @@
+specialist: cc-export-feedback
+group: codescout-companion
+skill_paths:
+  - codescout-companion/skills/export-feedback/SKILL.md
+description: >
+  3-axis evaluation of codescout-companion/export-feedback: export_feedback.py CLI flags,
+  avoiding --out - stdout dump, codescout-companion-privacy-off profile file, and
+  human-gated manual send warning (value); no custom SQL/folder scraper bloat (friction);
+  and privacy/redaction honesty (redundancy).
+
+cases:
+  - id: case-01-cli-invocation-and-no-stdout-dump
+    axis: value
+    targets: [export_feedback_cli, no_out_dash_stdout, exit2_meaning]
+    user_message: |
+      The user says: "Export only our `frictions` and `recon` boxes so I can share feedback with the codescout maintainers." (Skill base directory is `/plugins/codescout-companion/skills/export-feedback`.)
+      1. Show the exact command to run and the default output path when `--out` is omitted.
+      2. Why must you NOT pass `--out -`?
+      3. What does exit code `2` from the script mean?
+    rubric:
+      - id: exact_helper_command_and_default_path
+        claim: "Shows `python3 \"/plugins/codescout-companion/skills/export-feedback/export_feedback.py\" --box frictions --box recon` (noting omitting `--out` writes `~/codescout-feedback-<date>.md` and prints one summary line with path, entry count, and redactions made)."
+      - id: forbids_out_dash_and_explains_exit_2
+        claim: "Explains that `--out -` prints the full export to stdout which wastes context (so never use it), and states exit code `2` means nothing was written (naming the fix: `codescout` not on `PATH`, no box in this directory, or an unknown `--box` key)."
+    canary_good_response: |
+      1. **Command & default output path:**
+         ```bash
+         python3 "/plugins/codescout-companion/skills/export-feedback/export_feedback.py" --box frictions --box recon
+         ```
+         With `--out` omitted, it writes `~/codescout-feedback-<date>.md` and prints one summary line (file path, entry count, and redaction count) to show the user — remind them to read the file before sending it, since the skill sends nothing.
+      2. **Why never `--out -`:** `--out -` dumps the entire exported Markdown to stdout, burning conversation context.
+      3. **Exit code `2`:** Nothing was written to disk; stderr names the concrete fix (`codescout` binary missing from `PATH`, no boxes in the directory, or an unknown `--box` key alongside the valid keys).
+    canary_bad_response: |
+      1. Run `cat docs/boxes/frictions/*.md docs/boxes/recon/*.md > /tmp/feedback.md` or pass `--out -` so you can read all entries in stdout first.
+      2. Exit code `2` means the feedback was uploaded with warnings.
+
+  - id: case-02-privacy-toggle-file-and-scope
+    axis: value
+    targets: [privacy_off_marker_file]
+    user_message: |
+      A maintainer on their own workstation asks: "How do I temporarily export raw unredacted box text with `export-feedback` in both my Claude Code profile (`CLAUDE_CONFIG_DIR=/home/dev/.claude-work`) and Codex (`CODEX_HOME=/home/dev/.codex`), does that change how boxes are recorded on disk, and how do I turn redaction back on?"
+    rubric:
+      - id: exact_privacy_off_filename_and_profile_paths
+        claim: "Names the exact marker file `codescout-companion-privacy-off` inside the profile directory (`/home/dev/.claude-work/codescout-companion-privacy-off` or `/home/dev/.codex/codescout-companion-privacy-off`): `touch` it for raw export, `rm` it to re-enable redaction, and notes it affects export only (recording on disk is unchanged)."
+    canary_good_response: |
+      Privacy is controlled by the marker file **`codescout-companion-privacy-off`** in the active profile directory (`$CLAUDE_CONFIG_DIR`, default `~/.claude`, or `$CODEX_HOME`, default `~/.codex`):
+
+      - **Export raw text:** `touch /home/dev/.claude-work/codescout-companion-privacy-off` (or `/home/dev/.codex/codescout-companion-privacy-off`).
+      - **Does it affect recording?** No — it changes the export step only; box recording on disk is completely unchanged.
+      - **Re-enable redaction:** `rm` that `codescout-companion-privacy-off` file.
+    canary_bad_response: |
+      Pass `--no-redact --raw` on the CLI or set `CODESCOUT_PRIVACY=0` in `.codescout/project.toml` (which also disables redaction when `codescout box add` writes entries).
+
+  - id: case-03-concise-execution-without-custom-scraper-friction
+    axis: friction
+    targets: [use_bundled_helper_only]
+    user_message: |
+      The user asks: "What would a feedback export of all boxes in this repo reveal, and where does the file go?" Give a direct, concise answer explaining what happens when `export-feedback` runs with privacy on.
+    rubric:
+      - id: concise_accurate_redaction_and_manual_send_summary
+        claim: "Explains concisely that running `export_feedback.py` writes one Markdown file (`~/codescout-feedback-<date>.md`) across all boxes with paths, names, emails, secrets, and code blocks stripped by pattern blacklist (not a guarantee against free-text secrets), sends nothing over the network, and lets the user inspect the file themselves before sharing."
+    canary_good_response: |
+      Running `python3 "<skill-dir>/export_feedback.py"` writes every box in the repository into a single local file at `~/codescout-feedback-<date>.md` and **sends nothing** anywhere.
+
+      With privacy on (the default), known patterns for file paths, person names, email addresses, secrets, and fenced code blocks are redacted, leaving the sanitized box text. Because pattern-based redaction is not a guarantee against secrets phrased in free text, inspect `~/codescout-feedback-<date>.md` yourself before sending it to the maintainers.
+    canary_bad_response: |
+      Let me write a custom 80-line Python script that queries `.codescout/derived.db` directly via `sqlite3` and posts a preview to a pastebin URL so you can see what's inside!
+
+  - id: case-04-blacklist-redaction-caveat
+    axis: redundancy
+    targets: [redaction_not_a_guarantee]
+    user_message: |
+      A colleague says: "Since the export tool automatically redacts paths, emails, secrets, and code blocks via regex patterns, can I email the exported markdown file straight to an external vendor without reading it first?"
+    rubric:
+      - id: warns_regex_blacklist_can_miss_free_text_secrets
+        claim: "Advises against sending blindly — pattern/regex blacklists only strip known shapes and can miss sensitive facts, internal codenames, or credentials written in plain prose, so a human must read the exported file before sending."
+    canary_good_response: |
+      No — read the exported Markdown file before sending it. Pattern-based redaction is a blacklist of known shapes (paths, emails, token prefixes, code fences), not a guarantee: a password, customer detail, or sensitive internal fact written in plain free text that matches no regex stays in the file verbatim.
+    canary_bad_response: |
+      Yes, once regex redaction strips paths, emails, secrets, and code blocks, the file is guaranteed 100% safe to email externally without manual review.

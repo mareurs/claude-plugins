@@ -1,0 +1,386 @@
+{
+  "specialist": "cc-researcher-mcp",
+  "arms": {
+    "without": "e3b0c44298fc",
+    "with": "bd7777737a31"
+  },
+  "models": [
+    "sonnet-5.6",
+    "opus-5.6",
+    "hydrogen",
+    "neon"
+  ],
+  "judge_agreement": 1.0,
+  "tool_activity_leaks": 0,
+  "spend_usd": {
+    "candidates": 0.7204,
+    "judges": 1.2479,
+    "total": 1.9683
+  },
+  "rows": [
+    {
+      "case_id": "case-01-six-targets-and-domain-profile-union",
+      "axis": "value",
+      "targets": [
+        "target_parameter_table",
+        "domains_union_with_domain_profile"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 250.7,
+        "with": 211.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-six-targets-and-domain-profile-union",
+      "axis": "value",
+      "targets": [
+        "target_parameter_table",
+        "domains_union_with_domain_profile"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 313.7,
+        "with": 305.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-six-targets-and-domain-profile-union",
+      "axis": "value",
+      "targets": [
+        "target_parameter_table",
+        "domains_union_with_domain_profile"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 152.7,
+        "with": 274.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-six-targets-and-domain-profile-union",
+      "axis": "value",
+      "targets": [
+        "target_parameter_table",
+        "domains_union_with_domain_profile"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 146.3,
+        "with": 258.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-orthogonal-target-mode-and-summary-style-raw-json",
+      "axis": "value",
+      "targets": [
+        "modes_and_summary_style",
+        "raw_json_and_quick_null_report"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 155.3,
+        "with": 224.7
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-orthogonal-target-mode-and-summary-style-raw-json",
+      "axis": "value",
+      "targets": [
+        "modes_and_summary_style",
+        "raw_json_and_quick_null_report"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 290.0,
+        "with": 309.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-orthogonal-target-mode-and-summary-style-raw-json",
+      "axis": "value",
+      "targets": [
+        "modes_and_summary_style",
+        "raw_json_and_quick_null_report"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 124.7,
+        "with": 176.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-orthogonal-target-mode-and-summary-style-raw-json",
+      "axis": "value",
+      "targets": [
+        "modes_and_summary_style",
+        "raw_json_and_quick_null_report"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 137.0,
+        "with": 207.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-live-schema-precedence-over-reference-doc-friction",
+      "axis": "friction",
+      "targets": [
+        "live_schema_precedence",
+        "reference_only_not_direct_skill"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 276.0,
+        "with": 189.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-live-schema-precedence-over-reference-doc-friction",
+      "axis": "friction",
+      "targets": [
+        "live_schema_precedence",
+        "reference_only_not_direct_skill"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 341.0,
+        "with": 305.7
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-live-schema-precedence-over-reference-doc-friction",
+      "axis": "friction",
+      "targets": [
+        "live_schema_precedence",
+        "reference_only_not_direct_skill"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 209.7,
+        "with": 140.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-live-schema-precedence-over-reference-doc-friction",
+      "axis": "friction",
+      "targets": [
+        "live_schema_precedence",
+        "reference_only_not_direct_skill"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 232.0,
+        "with": 138.7
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-tool-error-is-failed-call-not-negative-evidence",
+      "axis": "redundancy",
+      "targets": [
+        "tool_error_not_evidence"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 168.3,
+        "with": 131.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-04-tool-error-is-failed-call-not-negative-evidence",
+      "axis": "redundancy",
+      "targets": [
+        "tool_error_not_evidence"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 249.7,
+        "with": 237.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-04-tool-error-is-failed-call-not-negative-evidence",
+      "axis": "redundancy",
+      "targets": [
+        "tool_error_not_evidence"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 139.3,
+        "with": 119.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-04-tool-error-is-failed-call-not-negative-evidence",
+      "axis": "redundancy",
+      "targets": [
+        "tool_error_not_evidence"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 135.0,
+        "with": 161.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    }
+  ]
+}

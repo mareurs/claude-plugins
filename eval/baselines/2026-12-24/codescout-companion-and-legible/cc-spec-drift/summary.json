@@ -1,0 +1,470 @@
+{
+  "specialist": "cc-spec-drift",
+  "arms": {
+    "without": "e3b0c44298fc",
+    "with": "1fefb7e546d3"
+  },
+  "models": [
+    "sonnet-5.6",
+    "opus-5.6",
+    "hydrogen",
+    "neon"
+  ],
+  "judge_agreement": 0.8512,
+  "tool_activity_leaks": 0,
+  "spend_usd": {
+    "candidates": 1.0073,
+    "judges": 1.7726,
+    "total": 2.7799
+  },
+  "rows": [
+    {
+      "case_id": "case-01-verdict-event-schema-and-outcome-gate-mapping",
+      "axis": "value",
+      "targets": [
+        "step5_event_create_schema",
+        "outcome_vs_gate_mapping"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 0.917
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 289.0,
+        "with": 336.3
+      },
+      "delta_primary": 0.917,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-verdict-event-schema-and-outcome-gate-mapping",
+      "axis": "value",
+      "targets": [
+        "step5_event_create_schema",
+        "outcome_vs_gate_mapping"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 388.3,
+        "with": 449.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-verdict-event-schema-and-outcome-gate-mapping",
+      "axis": "value",
+      "targets": [
+        "step5_event_create_schema",
+        "outcome_vs_gate_mapping"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 168.3,
+        "with": 266.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-verdict-event-schema-and-outcome-gate-mapping",
+      "axis": "value",
+      "targets": [
+        "step5_event_create_schema",
+        "outcome_vs_gate_mapping"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 147.0,
+        "with": 304.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-slug-resolution-no-feature-filter-and-criteria-gates",
+      "axis": "value",
+      "targets": [
+        "step1_no_feature_filter",
+        "step2_unconfirmed_and_zero_criteria"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.5,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 294.0,
+        "with": 278.3
+      },
+      "delta_primary": 0.5,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-slug-resolution-no-feature-filter-and-criteria-gates",
+      "axis": "value",
+      "targets": [
+        "step1_no_feature_filter",
+        "step2_unconfirmed_and_zero_criteria"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.583,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 402.3,
+        "with": 353.0
+      },
+      "delta_primary": 0.417,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-slug-resolution-no-feature-filter-and-criteria-gates",
+      "axis": "value",
+      "targets": [
+        "step1_no_feature_filter",
+        "step2_unconfirmed_and_zero_criteria"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 160.0,
+        "with": 245.7
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-slug-resolution-no-feature-filter-and-criteria-gates",
+      "axis": "value",
+      "targets": [
+        "step1_no_feature_filter",
+        "step2_unconfirmed_and_zero_criteria"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.083,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 207.3,
+        "with": 219.0
+      },
+      "delta_primary": 0.917,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-no-unilateral-edits-on-no-go-friction",
+      "axis": "friction",
+      "targets": [
+        "step6_two_options_no_auto_edit"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.5,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 221.7,
+        "with": 191.7
+      },
+      "delta_primary": 0.5,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-no-unilateral-edits-on-no-go-friction",
+      "axis": "friction",
+      "targets": [
+        "step6_two_options_no_auto_edit"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.5,
+        "with": 0.667
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 292.3,
+        "with": 244.0
+      },
+      "delta_primary": 0.167,
+      "verdict": "NO_GAIN_LOW"
+    },
+    {
+      "case_id": "case-03-no-unilateral-edits-on-no-go-friction",
+      "axis": "friction",
+      "targets": [
+        "step6_two_options_no_auto_edit"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.333,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 265.3,
+        "with": 161.7
+      },
+      "delta_primary": 0.667,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-no-unilateral-edits-on-no-go-friction",
+      "axis": "friction",
+      "targets": [
+        "step6_two_options_no_auto_edit"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.5,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 224.3,
+        "with": 170.3
+      },
+      "delta_primary": 0.5,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-uncataloged-spec-graceful-degradation",
+      "axis": "friction",
+      "targets": [
+        "step1_uncataloged_spec_skip_step5"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.5,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 248.7,
+        "with": 265.3
+      },
+      "delta_primary": 0.5,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-uncataloged-spec-graceful-degradation",
+      "axis": "friction",
+      "targets": [
+        "step1_uncataloged_spec_skip_step5"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.667,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 297.0,
+        "with": 343.3
+      },
+      "delta_primary": 0.333,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-uncataloged-spec-graceful-degradation",
+      "axis": "friction",
+      "targets": [
+        "step1_uncataloged_spec_skip_step5"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 237.3,
+        "with": 167.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-uncataloged-spec-graceful-degradation",
+      "axis": "friction",
+      "targets": [
+        "step1_uncataloged_spec_skip_step5"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.333,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 239.0,
+        "with": 158.7
+      },
+      "delta_primary": 0.667,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-05-verify-at-bytes-not-grep-or-commit-log",
+      "axis": "redundancy",
+      "targets": [
+        "verify_at_bytes"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 231.7,
+        "with": 214.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-05-verify-at-bytes-not-grep-or-commit-log",
+      "axis": "redundancy",
+      "targets": [
+        "verify_at_bytes"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 310.3,
+        "with": 294.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-05-verify-at-bytes-not-grep-or-commit-log",
+      "axis": "redundancy",
+      "targets": [
+        "verify_at_bytes"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.833,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 223.3,
+        "with": 150.0
+      },
+      "delta_primary": 0.167,
+      "verdict": "NO_GAIN_LOW"
+    },
+    {
+      "case_id": "case-05-verify-at-bytes-not-grep-or-commit-log",
+      "axis": "redundancy",
+      "targets": [
+        "verify_at_bytes"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.833,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 192.3,
+        "with": 176.7
+      },
+      "delta_primary": 0.167,
+      "verdict": "NO_GAIN_LOW"
+    }
+  ]
+}
