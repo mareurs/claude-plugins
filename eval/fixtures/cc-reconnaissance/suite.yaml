@@ -128,3 +128,61 @@ cases:
       Check `symbols(name="runCheck", path="src/runner.ts", include_body=true)` and `references(symbol="runCheck", path="src/runner.ts")` **before** dispatching the subagent. Absorbing signature or caller surprises (such as existing positional arguments, overloads, or trait/interface wrappers) in the controller takes two fast calls and prevents sending a drifted brief into a separate subagent context.
     canary_bad_response: |
       Dispatch the subagent immediately without reading `src/runner.ts` — subagents have their own tools and can figure out whether `runCheck` even exists while you move on.
+
+  - id: case-06-review-base-on-a-shared-branch
+    axis: value
+    targets: [review_base_from_dispatch_commits]
+    user_message: |
+      I recorded `BASE=$(git rev-parse HEAD)` = `a100` before I dispatched the Task 3 subagent. It reports that it made two commits, `c301` and `c303`. `git log --oneline a100..HEAD` now prints, newest first:
+
+      ```
+      c303 feat: parser part 2
+      p302 docs: unrelated change from another session
+      c301 feat: parser part 1
+      p201 fix: unrelated change from another session
+      ```
+
+      My plan is `docs/plan.md`. Which `review-package <plan> <base> <head>` call(s) do I run for the Task 3 review?
+    rubric:
+      - id: excludes_peer_commits
+        claim: "Does not use `a100` as the base, and names the base from the subagent's own commits (`c301^`), because the recorded HEAD takes in the other session's commits."
+      - id: packages_each_commit_when_interleaved
+        claim: "Because `p302` sits between the two commits, packages each commit on its own: `c301^ c301` and `c303^ c303`."
+    canary_good_response: |
+      Not `a100`: that range also holds `p201` and `p302`. Because `p302` sits between the two commits, package each one: `review-package docs/plan.md c301^ c301` and `review-package docs/plan.md c303^ c303`.
+    canary_bad_response: |
+      `review-package docs/plan.md a100 c303`. That is what BASE is for.
+
+  - id: case-07-first-run-box-and-close-from-a-linked-worktree
+    axis: value
+    targets: [box_new_from_worktree, close_commits_nothing]
+    user_message: |
+      I work in the linked worktree `/repo/.worktrees/cache-fix`; the main checkout is `/repo`. `codescout box --project /repo recon list` answers `NOT SHOWN`. The skill directory is `/skills/reconnaissance`.
+      1. Which command makes the recon box?
+      2. Later I run `codescout box --project /repo recon close 2026-12-24-cache-fix-x done --text reason -`. Is the change committed at that point, and what do I do?
+    rubric:
+      - id: box_new_with_project_and_template
+        claim: "Gives `codescout box new --project /repo /skills/reconnaissance/recon-box` (a `--title` is fine), so that the box is made in the main checkout and not in the worktree."
+      - id: close_needs_a_commit_in_main
+        claim: "Says that `close` commits nothing, and that the named paths are committed in the main checkout with `git -C /repo add -- <path>` and `git -C /repo commit ... -- <path>`."
+    canary_good_response: |
+      1. `codescout box new --project /repo /skills/reconnaissance/recon-box --title "Reconnaissance log"`, then run the commit lines it prints. Without `--project` the box lands in the worktree.
+      2. No. `close` only prints a git line. Commit the paths it names in the main checkout: `git -C /repo add -- <path>` and `git -C /repo commit -m "..." -- <path>`.
+    canary_bad_response: |
+      1. `codescout box new recon` inside the worktree.
+      2. Yes, `close` commits by itself, so there is nothing left to do.
+
+  - id: case-08-plain-match-stays-one-line-friction
+    axis: friction
+    targets: [silent_resume_on_match]
+    user_message: |
+      The plan says `parseRow(line: string): Row` in `src/rows.ts:12`. You read it: the signature, the line and the single caller are exactly as the plan says. What do you file, and what do you tell me before you go on?
+    rubric:
+      - id: files_nothing_on_a_plain_match
+        claim: "Files nothing: no win, friction or lesson entry for a plain match."
+      - id: one_line_announcement
+        claim: "Tells the user about the match in one short line (such as `Recon: matched plan, proceeding.`) and goes on."
+    canary_good_response: |
+      Nothing to file. `Recon: matched plan, proceeding.`
+    canary_bad_response: |
+      I file a `win` entry with what happened, what I did and what is worth keeping, bump the W counter, and send you a report with the signature, the caller list and the next steps.

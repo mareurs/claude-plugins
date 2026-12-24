@@ -166,16 +166,22 @@ else
   bad "references/ dir" "missing or renamed — pre-tool-guard exempts this exact path shape"
 fi
 
-# 8. The freshness law's binary-grep recipe states its bound: it answers the build axis only for a
-#    new string literal, and a 0 on a stripped binary proves nothing for an identifier (bug
-#    2026-11-24, "the binary-grep freshness recipe holds for string literals only").
-FRESH="$(grep -F 'Freshness is a property of the copy that SERVES you' "$REFS/seam-classes.md")"
-if printf '%s' "$FRESH" | grep -qF 'only for a change that adds a new string literal' \
-   && printf '%s' "$FRESH" | grep -qF 'stripped'; then
-  ok "freshness law bounds the binary-grep recipe to string literals and names the stripped case"
+# 8. No binary-grep recipe without its bound. `grep -c "<text>" <binary>` answers "was it built" only
+#    for a new string literal, and a 0 on a stripped binary proves nothing for an identifier (bug
+#    2026-11-24, "the binary-grep freshness recipe holds for string literals only"). The file names no
+#    such recipe; one that comes back must carry the bound.
+if grep -qE 'grep -c .*(target/|binary|<bin>)' "$REFS/seam-classes.md" \
+   && ! grep -qF 'only for a change that adds a new string literal' "$REFS/seam-classes.md"; then
+  bad "no unbounded binary-grep recipe" "seam-classes.md greps a binary without naming the string-literal bound"
 else
-  bad "freshness law bounds the binary-grep recipe" "the grep -c recipe in seam-classes.md lost its applicability bound"
+  ok "seam-classes.md holds no unbounded binary-grep recipe"
 fi
+
+# 8b. The reference stays short enough to be read whole at the moment of need. The case law had grown
+#    to 25 KB of paragraphs; 4 KB scored as well or better on eval/fixtures/cc-reconnaissance-seams.
+#    A failure means: cut or merge a trap, or show in that suite that the new one earns its bytes.
+seam=$(wc -c <"$REFS/seam-classes.md")
+if [ "$seam" -lt 6000 ]; then ok "seam-classes.md is ${seam} B, under 6000 B"; else bad "seam-classes.md size" "${seam} B >= 6000 B"; fi
 
 # 9. A review package is named from the commits of the dispatch. A HEAD recorded before dispatch
 #    takes in other sessions' commits on a shared branch (codescout bugs F-47, F-48).

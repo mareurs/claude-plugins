@@ -2,7 +2,7 @@
 
 Reproducible evaluation harness for every skill, agent, and command surface across `buddy`, `codescout-companion`, `legible`, `session-bridge`, and `sdd` on Claude (`claude -p`), Gemini/Antigravity (`agy --no-server -p`), and OpenAI/Codex (`codex exec`), built to detect **value**, **redundancy**, and **outdated-rule friction** whenever a new frontier model generation ships.
 
-## Suite Groups (`31` suites total)
+## Suite Groups (`32` suites total)
 
 Each suite (`eval/fixtures/<slug>/suite.yaml`) declares a `group` (filterable via `--group <csv>`), optional multi-file `skill_paths`, and optional `keep_frontmatter: true` (for `agents/*.md` whose caller contract and tool allowlist live in YAML frontmatter):
 
@@ -10,7 +10,7 @@ Each suite (`eval/fixtures/<slug>/suite.yaml`) declares a `group` (filterable vi
 |---|---:|---|
 | `buddy` | 13 | All 12 builtin specialists under `buddy/skills/*` (`data-leakage-snow-pheasant` tested across both `classic` and `llm` lenses) |
 | `buddy-surfaces` | 4 | Authoring, runtime, and secondary command/protocol bundles (`buddy-create-template`, `buddy-consolidate`, `buddy-runtime-protocols`, `buddy-secondary-commands`) |
-| `codescout-companion` | 11 | All 10 skills under `codescout-companion/skills/*` + `agents/context-miner.md` & `commands/dashboard.md` (`cc-context-miner`) |
+| `codescout-companion` | 12 | All 10 skills under `codescout-companion/skills/*` + `agents/context-miner.md` & `commands/dashboard.md` (`cc-context-miner`); `cc-reconnaissance-seams` tests `SKILL.md` with `references/seam-classes.md`, one trap per law plus held-out cases |
 | `legible` | 1 | `legible/skills/explain/SKILL.md` (`legible-explain`: `ste` and `page` forms) |
 | `session-bridge` | 1 | `session-bridge/skills/coordinating-sessions/SKILL.md` + `commands/sessions.md` (`session-bridge-coordinating`) |
 | `sdd` | 1 | `sdd/skills/sdd-flow/SKILL.md` + `commands/{sdd-init,review,approve}.md` (`sdd-flow`) |
@@ -33,12 +33,12 @@ Each suite (`eval/fixtures/<slug>/suite.yaml`) declares a `group` (filterable vi
    - Objective regex / code-block / length checks run in Python first (`deterministic` list: `regex_any`, `regex_none`, `fenced_regex_none`, `code_block_word_ratio_le`).
    - Semantic criteria (`rubric` list) are binary (`0` or `1`) with mandatory verbatim evidence quotes and non-empty reasoning, scored blind to arm, model, and skill text by a two-family panel (`sonnet-5.6` + `hydrogen` by default).
 3. **Mutated-output judge verification (`verify-judge`):**
-   - Every case carries `canary_bad_response` (`<= 0.35`) and `canary_good_response` (`>= 0.85`). `verify-judge` runs across a single suite or an entire `--group` in parallel (`324/324` total canaries verified passing across all 31 suites).
+   - Every case carries `canary_bad_response` (`<= 0.35`) and `canary_good_response` (`>= 0.85`). `verify-judge` runs across a single suite or an entire `--group` in parallel (`394/394` total canaries verified passing across all 32 suites).
 
 ## Commands
 
 ```bash
-# 0. Periodic full-fleet evaluation across ALL 31 suites (or filter with --group buddy,codescout-companion)
+# 0. Periodic full-fleet evaluation across ALL 32 suites (or filter with --group buddy,codescout-companion)
 #    Writes per-suite SUMMARY.md + top-level FLEET_SUMMARY.md / fleet_summary.json
 BUDDY_EVAL_CLAUDE_CONFIG_DIR="/path/to/clean-claude-config" python3 eval/scripts/matrix.py fleet \
   --run-root ~/.cache/buddy-eval/runs \
@@ -92,6 +92,7 @@ python3 eval/scripts/routing.py run eval/routing/suite.yaml \
 - `eval/baselines/2026-12-24/buddy-surfaces/FLEET_SUMMARY.md`: 3-suite `buddy` authoring & runtime command/protocol fleet (`buddy-create-template`, `buddy-consolidate`, `buddy-runtime-protocols`, `n=3`; `0/64` friction cells, `0.99–1.00` across all axes).
 - `eval/baselines/2026-12-24/codescout-companion-and-legible/FLEET_SUMMARY.md`: 11-suite `codescout-companion` (10 skills) + `legible` (`explain`) fleet × 4 frontier models (`n=3`; `0/180` friction cells).
 - `eval/baselines/2026-12-24/remaining-plugins/FLEET_SUMMARY.md`: 4-suite fleet covering `session-bridge` (`session-bridge-coordinating`), `sdd` (`sdd-flow`), `buddy-secondary-commands` (with `focus.md` & `legend.md` fixes), and `codescout-companion` `context-miner` + `dashboard` (`cc-context-miner`, `n=3`; `0/60` friction cells; repository total `0/616` friction cells across all 31 suites).
+- `eval/baselines/2026-12-24/reconnaissance/FLEET_SUMMARY.md`: `cc-reconnaissance` (8 cases) and `cc-reconnaissance-seams` (32 cases) × 4 models × 3 arms (`n=3`; `with` is the 39 KB text, `modern` the 12 KB text). It replaces the 5-case `cc-reconnaissance` result in `codescout-companion-and-legible/`.
 - `eval/baselines/2026-12-24/routing/ROUTING_SUMMARY.md`: 24-case live frontmatter routing benchmark across 5 frontier models (`sonnet-5.6`, `opus-5.6`, `hydrogen`, `neon`, `gpt-6.2-sol`, `n=2`, `240` calls; `100.0%` overall accuracy, `0.0%` false-positive rate, `0` forbidden direct loads).
 
 ## Legacy OpenRouter harness

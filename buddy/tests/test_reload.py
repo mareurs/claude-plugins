@@ -636,8 +636,7 @@ def test_session_start_total_stdout_stays_under_the_cap(tmp_path, capsys):
 
     The non-emptiness assertions are load-bearing: `len(out) < INLINE_CAP` is also
     true of no output at all, so without them this passes in a world where the reload
-    silently never fires. Measured 2026-09-01 on the live hook: 1,046 B total stdout,
-    13,427 B spilled.
+    silently never fires.
     """
     from scripts import hook_helpers
     from scripts.reload import INLINE_CAP
@@ -659,13 +658,18 @@ def test_session_start_total_stdout_stays_under_the_cap(tmp_path, capsys):
     # the reload actually happened...
     assert out, "no stdout at all — the reload never fired, so the bound proves nothing"
     assert "buddy:reloaded" in out
-    assert "payload-file=" in out, "the real recon body is over budget; it must spill"
     # ...and the WHOLE hook's output stayed inside the budget
     assert len(out) < INLINE_CAP, f"total hook stdout {len(out)} B exceeds the budget"
-    # the spilled body is on disk, in full, and is the part that was too big
-    spilled = proj / ".buddy" / "sid-total" / "reload-payload-compact.md"
-    assert spilled.is_file()
-    assert len(spilled.read_text()) > len(out)
+    # the real body arrives whole: inline while it fits, else in the spill file. Which one depends
+    # on the size of the skill; the spill path itself is pinned above with synthetic bodies.
+    real = Path(__file__).resolve().parents[2] / "codescout-companion/skills/reconnaissance/SKILL.md"
+    last_line = real.read_text().rstrip().splitlines()[-1]
+    if "payload-file=" in out:
+        delivered = (proj / ".buddy" / "sid-total" / "reload-payload-compact.md").read_text()
+    else:
+        delivered = out
+    assert "# /codescout-companion:reconnaissance" in delivered
+    assert last_line in delivered
 
 
 def test_render_reload_block_a_skill_gets_a_plain_line_not_a_persona_arrival(tmp_path):

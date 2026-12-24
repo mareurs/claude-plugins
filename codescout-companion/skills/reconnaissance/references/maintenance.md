@@ -1,5 +1,9 @@
 # Skill maintenance
 
-Trigger-string scoring lives in `<codescout-repo>/docs/evals/reconnaissance-trigger.md`. Re-score before any future description change. **Behavioral eval** (do triggered scouts produce useful friction entries?) lives at `<codescout-repo>/docs/evals/reconnaissance-output.md` — 14 cases drawn from the R-N ledger's hits and misses, with the six MISS cases (`codescout:R-2`, `codescout:R-4`, `codescout:R-8`, `codescout:R-10`, `codescout:R-19`, `codescout:R-23`) as a hard regression gate. **Baseline RUN** — 2026-09-04, `--paired` n=3, 15 cases: power 1 · tautological 7 · no-effect 7, only C4 clears Δ≥0.5. **Ship gate NOT met** (C2/R-4 at −0.67; C5 has no scenario). Re-score before any change targeting scout *behavior*, measuring the **`--paired` rate delta, never a raw pass-count** (L-15).
+**Before you change `SKILL.md` or `seam-classes.md`,** run the two suites of the plugin repository on the current text and on yours, and compare the arms: `eval/fixtures/cc-reconnaissance` (the method and the box commands) and `eval/fixtures/cc-reconnaissance-seams` (the traps). Commands: `eval/README.md`. Frozen result: `eval/baselines/2026-12-24/reconnaissance/`.
 
-Version history is tracked via git on this file; see `git log -- codescout-companion/skills/reconnaissance/SKILL.md`.
+**Before you add a trap,** write its case first and run the arm without the skill. A trap that the models avoid on their own does not go in. Take the case from a domain that the trap's text does not name; a case that repeats the example passes for the wrong reason.
+
+**Before you change the description,** score the trigger strings again: `<codescout-repo>/docs/evals/reconnaissance-trigger.md` and `eval/routing/suite.yaml`.
+
+**What the suites cannot see:** each case is one short question. They do not show whether an agent opens `seam-classes.md` in the middle of a long task. The recon boxes show that: look for entries that say a rule existed and did not fire.

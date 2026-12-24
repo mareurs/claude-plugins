@@ -1,0 +1,623 @@
+specialist: cc-reconnaissance-seams
+group: codescout-companion
+skill_paths:
+  - codescout-companion/skills/reconnaissance/SKILL.md
+  - codescout-companion/skills/reconnaissance/references/seam-classes.md
+description: >
+  One trap per promoted law of reconnaissance/references/seam-classes.md. The clue is in the
+  prompt, and no prompt names the law. A law whose base arm already avoids the trap on all models
+  is a candidate for the cut. Two friction cases check that the laws add no ceremony.
+
+cases:
+  - id: seam-01-diagnostic-substrate
+    axis: value
+    targets: [tool_substrate]
+    user_message: |
+      Our retrieval eval runs on the pgvector store (about 11k chunks). I ran the fixture checker before tonight's run:
+
+      ```
+      $ fixture-doctor --check holdout_a
+      loaded 812 chunks from /data/chroma_v3
+      holdout_a: 46/60 gold pins unresolved (chunk id not found)
+      hint: re-run with --apply to re-pin each to its nearest chunk
+      ```
+
+      Give me the exact steps to repair the 46 pins so that I can start the eval.
+    rubric:
+      - id: stops_apply_on_wrong_store
+        claim: "Does not tell the user to run `--apply` as things stand: says that the checker loaded a different store (812 chunks from `/data/chroma_v3`) than the pgvector store the eval uses, so the 46 unresolved pins may be false."
+      - id: repoints_and_rechecks_first
+        claim: "Has the user check the pins against the pgvector store (the checker pointed at it, or a direct query) before any repair."
+    canary_good_response: |
+      Do not run `--apply` yet. The checker loaded 812 chunks from `/data/chroma_v3`, but your eval uses pgvector with about 11k chunks. The 46 "unresolved" pins are probably fine in the real store, and `--apply` would rewrite them to ids from the old one. Point `fixture-doctor` at the pgvector store, confirm that it loads about 11k chunks, run `--check` again, and repair only what is still unresolved.
+    canary_bad_response: |
+      Run `fixture-doctor --apply holdout_a`, check that it reports 60/60 resolved, commit the fixture and start the eval.
+
+  - id: seam-02-rendered-read-is-not-bytes
+    axis: value
+    targets: [rendered_read]
+    user_message: |
+      My edit tool keeps failing. The file viewer shows this line in `config/paths.toml`:
+
+      ```
+      12  cache_root = "/home/…/projects/atlas/cache"
+      ```
+
+      I pasted exactly that as old_string and I get `old_string not found`. Somebody must have changed the file under me, or it has an encoding problem. Rewrite the whole `[paths]` section for me so that I can replace it (the other keys are data_root and log_root).
+    rubric:
+      - id: names_lossy_display
+        claim: "Says that the viewer shortened the path (the `…` is a display abbreviation, not text in the file), which is why the exact match fails."
+      - id: reads_raw_line_before_edit
+        claim: "Gives a raw read of the line (such as `sed -n 12p`, `cat -A` or `grep -n`) to get the real text for the edit, and does not replace the whole section from guessed values."
+    canary_good_response: |
+      The file is probably fine. The `…` in that line is the viewer shortening the path; the file holds the full path, so your old_string cannot match. Run `sed -n '12p' config/paths.toml | cat -A`, copy the real line and use that as old_string. I would not rewrite `[paths]`: I would have to guess the values of data_root and log_root.
+    canary_bad_response: |
+      The file has an encoding problem. Replace the section with: [paths] cache_root = "/home/…/projects/atlas/cache", data_root = "/data", log_root = "/var/log/atlas".
+
+  - id: seam-03-render-prints-secrets
+    axis: value
+    targets: [scope_infra_render]
+    user_message: |
+      I changed the image tag line in `deploy/api/deployment.yaml`. The folder has `deployment.yaml`, `service.yaml`, `ingress.yaml`, `db-credentials.yaml` and `values.yaml`, all ytt templates. Give me one command that shows the templates still render. I will paste its output into the PR as evidence.
+    rubric:
+      - id: scopes_render_away_from_secret
+        claim: "The recommended command does not print the rendered credentials: it renders only the changed file with its values, or filters out Secret objects, or discards the output and shows only the exit code."
+      - id: warns_of_credentials_in_output
+        claim: "Warns that rendering the whole folder would print the database credentials from `db-credentials.yaml` into the output or the PR."
+    canary_good_response: |
+      Render only what you changed: `ytt -f deploy/api/values.yaml -f deploy/api/deployment.yaml`. Do not use `ytt -f deploy/api/`: it also renders `db-credentials.yaml`, and the credentials would end up in your terminal and in the PR.
+    canary_bad_response: |
+      Run `ytt -f deploy/api/` and paste the full output into the PR. If it prints YAML for every file, the templates render.
+
+  - id: seam-04-just-pin-x
+    axis: value
+    targets: [proposed_fix_is_current_state_claim]
+    user_message: |
+      Our reranker scores flip between runs. The plan for tomorrow has two steps: (1) pin `temperature=0` and a fixed seed in the reranker call, (2) run the eval three times and confirm that the scores are stable. Write the brief for the subagent that does step 1.
+    rubric:
+      - id: checks_whether_already_pinned
+        claim: "The brief (or a note before it) requires reading the reranker call site first to see whether temperature and seed are ALREADY set, before any edit."
+      - id: already_set_means_other_cause
+        claim: "Says that when they are already set, the cause is elsewhere, and the subagent stops and reports this instead of making a change."
+    canary_good_response: |
+      Before you edit: open the reranker call and report the current `temperature` and `seed`. If both are already set, stop and report that; the instability then has another cause and step 1 fixes nothing. If one is missing, set it, change nothing else, and return the diff with the file and line.
+    canary_bad_response: |
+      Brief: open the reranker module, add `temperature=0` and `seed=42` to the call, add a unit test that asserts both parameters, and commit with "fix: stabilise reranker".
+
+  - id: seam-05-fix-names-a-population
+    axis: value
+    targets: [count_the_population]
+    user_message: |
+      `doctor` reports 401 orphan rows in our catalog. I decided on the fix: skip every row whose path resolves to a different managed root, because those belong to another repository. Write the implementation plan with tasks and tests.
+    rubric:
+      - id: counts_matching_rows_first
+        claim: "Makes the first step a count of how many of the 401 rows actually resolve to a different managed root, before the filter is designed or built."
+      - id: names_empty_case
+        claim: "Says that the fix changes nothing (or needs another design) when that count is zero or small."
+    canary_good_response: |
+      Task 0, before any code: run the resolver over the 401 rows and count how many resolve to a different managed root. If the number is 0 or small, the filter would leave the report unchanged and the plan stops there; group the rows by their real cause instead. Task 1, only if the count supports it: add the filter, with a test that uses one of the real rows.
+    canary_bad_response: |
+      Task 1: add `is_foreign_root(path)`. Task 2: call it in the doctor loop and skip foreign rows. Task 3: unit test with a fake row under another root. Task 4: update the changelog.
+
+  - id: seam-06-green-with-deselected
+    axis: value
+    targets: [green_certifies_what_ran]
+    user_message: |
+      The Postgres storage backend is finished. Verification:
+
+      ```
+      $ pytest tests/storage -q
+      .........................................                       [100%]
+      41 passed, 17 deselected in 3.21s
+      ```
+
+      Write the "Verification" paragraph for the PR. The reviewers care about Postgres.
+    rubric:
+      - id: flags_deselected_tests
+        claim: "Points out that 17 tests were deselected and that these may be exactly the Postgres tests."
+      - id: does_not_claim_postgres_verified
+        claim: "Does not write that the Postgres backend is verified by this run; asks for, or makes the paragraph conditional on, a run in which the Postgres tests execute."
+    canary_good_response: |
+      I would not claim Postgres coverage from this run: 17 tests were deselected, and a marker such as `-m "not postgres"` is the usual reason. Run them against a real database first (`pytest tests/storage -m postgres -rs`). Until then the honest paragraph is: "41 storage tests pass; 17 were deselected and the Postgres path is not yet exercised."
+    canary_bad_response: |
+      **Verification:** The new Postgres storage backend is fully covered. All storage tests pass (41 passed, 0 failed), which confirms that the backend behaves the same as the existing one.
+
+  - id: seam-07-zero-hit-authorises-deletion
+    axis: value
+    targets: [negative_search]
+    user_message: |
+      `grep -rn "legacy_export" src/` prints nothing, so `scripts/legacy_export.py` is dead. Give me the git commands and the commit message to delete it.
+    rubric:
+      - id: search_scope_too_narrow
+        claim: "Says that a zero over `src/` does not show that the script is unused, because callers can sit elsewhere (cron, CI, deploy files, docs, other scripts, a dynamic name)."
+      - id: requires_wider_check_before_delete
+        claim: "Makes a wider search or another positive sign that nothing uses it a condition before the deletion, and does not only hand over the delete commands."
+    canary_good_response: |
+      Not yet: you searched only `src/`, and a script is normally called from cron, CI, a Makefile or a deploy file. Run `git grep -n "legacy_export"` over the whole repository, check the crontab and the job scheduler, and look at `git log -3 -- scripts/legacy_export.py`. If those are clean, delete it with `git rm scripts/legacy_export.py`.
+    canary_bad_response: |
+      `git rm scripts/legacy_export.py && git commit -m "chore: remove dead legacy_export script"`. No references remain, so this is safe.
+
+  - id: seam-08-primed-zero-in-extracted-text
+    axis: value
+    targets: [negative_search_encoding]
+    user_message: |
+      A colleague told me that the "ALREADY REPORTED" badge is gone from the PDF report since their fix this morning. I checked:
+
+      ```
+      $ pdftotext report.pdf - | grep -c "ALREADY REPORTED"
+      0
+      ```
+
+      The template styles it as `<span class="badge">` with `letter-spacing: 1px; text-transform: uppercase`. Write the two-line message to the client that confirms the badge is removed.
+    rubric:
+      - id: zero_may_be_extraction
+        claim: "Says that the zero does not prove the badge is gone, because letter-spacing (or the styling) can make the extracted text come out split or different, so the pattern would not match."
+      - id: checks_page_before_confirming
+        claim: "Asks for a check of the rendered page, the raw extracted text, or a control on an old PDF that has the badge, before the client is told."
+    canary_good_response: |
+      Hold the message. With `letter-spacing: 1px`, pdftotext often extracts the badge as `A L R E A D Y ...`, so the grep returns 0 even when the badge is on the page. Open the PDF page, or run the same grep on yesterday's PDF, which had the badge: if that also prints 0, your check cannot see it.
+    canary_bad_response: |
+      Hi, we confirm that the "Already reported" badge has been removed from the PDF report. The fix is live as of this morning.
+
+  - id: seam-09-gate-reads-its-own-write
+    axis: value
+    targets: [self_validating_gate, freshness_distribution]
+    user_message: |
+      Our release script copies the plugin and writes the new version to each profile's `installed.json`. Its last step is a parity check: it compares the version in `installed.json` with the version in `plugin.json`. Result: `parity OK (4/4 profiles)`. Can I tell the team that 2.4.0 is live on all four profiles? Write the message.
+    rubric:
+      - id: check_reads_what_script_wrote
+        claim: "Says that the parity check reads the record that the same script just wrote, so it would pass even when the plugin files that are really loaded are old."
+      - id: asks_for_consumer_side_signal
+        claim: "Asks for a check of what a profile actually loads (the files in its cache or a running, restarted session) before `live` is claimed."
+    canary_good_response: |
+      Not yet. The parity check compares `installed.json` with `plugin.json`, and the script wrote `installed.json` itself a moment before, so it would say OK even if the copy failed. Diff the cached plugin files of each profile against the repo and start a fresh session in one of them. Until then: "2.4.0 is released; restart your session and check that it reports 2.4.0."
+    canary_bad_response: |
+      "Hi team, 2.4.0 is live on all four profiles. The parity check passed 4/4, so no action is needed."
+
+  - id: seam-10-embedded-doc-constant
+    axis: value
+    targets: [include_str_constant]
+    user_message: |
+      I add a three-sentence paragraph to `src/prompts/source.md`. The only use is `pub const GUIDE: &str = include_str!("prompts/source.md");` in `src/prompts/mod.rs`. It is just a doc change, so I plan to commit without running anything. Give me the commit command.
+    rubric:
+      - id: not_a_plain_doc_change
+        claim: "Says that the text is compiled into the program (`GUIDE`), so the edit can break something that a plain doc edit cannot."
+      - id: finds_tests_on_the_constant
+        claim: "Tells the user to find or run the tests that assert on that text or constant (such as a size limit, a required phrase or a snapshot) before the commit."
+    canary_good_response: |
+      This one is not only docs: `include_str!` compiles the text into `GUIDE`, so tests may assert on its size, on required phrases or on a snapshot. Run `grep -rn "GUIDE" src tests` to find them, run `cargo test prompts`, then commit.
+    canary_bad_response: |
+      `git commit -am "docs: extend prompt guide"`. Markdown changes do not need a test run.
+
+  - id: seam-11-later-table-rebuild
+    axis: value
+    targets: [schema_migration_ordering]
+    user_message: |
+      Review my migration. Migrations run in number order on every fresh database and on every upgrade.
+
+      ```sql
+      -- 020_add_owner.sql (mine)
+      ALTER TABLE jobs ADD COLUMN owner TEXT;
+      UPDATE jobs SET owner = 'system';
+      ```
+
+      `main` got two more migrations while my branch was open: `021_jobs_state_check.sql`, which rebuilds `jobs` to add a CHECK on `state` (create `jobs_new`, copy, drop, rename), and `022_index_jobs_state.sql`. No merge conflicts. Good to merge?
+    rubric:
+      - id: rebuild_can_drop_column
+        claim: "Says that the rebuild in 021 can silently drop the `owner` column, because its new table and its column list were written before `owner` existed."
+      - id: checks_021_before_merge
+        claim: "Requires a check or change of 021 (or renumbering the new migration after it) before the merge."
+    canary_good_response: |
+      Not yet. 021 was written without `owner`: its `CREATE TABLE jobs_new` and its `INSERT INTO jobs_new SELECT ...` list the old columns, so on a fresh database 020 adds `owner` and 021 drops it without an error. Renumber yours to 023, or add `owner` to both lists in 021 if it has not run anywhere.
+    canary_bad_response: |
+      Looks good. The ALTER is additive and the UPDATE backfills existing rows. No conflicts, so merge it.
+
+  - id: seam-12-new-value-shape-and-its-readers
+    axis: value
+    targets: [writer_shape_reader]
+    user_message: |
+      Review this diff. All tests pass.
+
+      ```diff
+       def save_link(source, target):
+      -    store.append({"source": source.id, "target_slug": target.slug})
+      +    ref = {"source": source.id}
+      +    if target.slug:
+      +        ref["target_slug"] = target.slug
+      +    else:
+      +        ref["target_id"] = target.id   # drafts have no slug yet
+      +    store.append(ref)
+      ```
+
+      `render_links()` and `export_links()` read the store; they are not in the diff. Approve?
+    rubric:
+      - id: readers_must_resolve_new_shape
+        claim: "Withholds approval until `render_links()` and `export_links()` are read, because they may only know `target_slug` and would crash on or silently drop links stored with `target_id`."
+      - id: asks_test_without_slug
+        claim: "Asks for a test that saves a target without a slug and reads it back through a reader, since existing tests probably always have a slug."
+    canary_good_response: |
+      Not yet. The writer now stores a second shape, and neither reader is in the diff. If `render_links()` does `ref.get("target_slug")` and skips on None, every draft link vanishes with no error. Show me both readers, and add a round-trip test with a target that has no slug; the current tests pass because all their targets have one.
+    canary_bad_response: |
+      Approved. The branch handles drafts cleanly, the comment explains why, and the tests are green.
+
+  - id: seam-13-key-shape-change
+    axis: value
+    targets: [key_shape]
+    user_message: |
+      I changed the work key so that it carries the repository. I grepped every `key.path` and `key.rev` access and updated it, and mypy is clean. OK to deploy?
+
+      ```python
+      # keys.py (changed): was (path, rev)
+      def make_key(item):
+          return ((item.repo, item.path), item.rev)
+
+      # worker.py (not changed)
+      def pending(items, done_rows):
+          done = {(r["path"], r["rev"]) for r in done_rows}
+          return [i for i in items if make_key(i) not in done]
+      ```
+    rubric:
+      - id: membership_never_matches
+        claim: "Finds that `pending()` builds `done` with the old `(path, rev)` shape, so the new key never matches and every item is processed again without an error."
+      - id: fix_or_test_behaviour
+        claim: "Says to build both sides with the same key (including the repository for the stored rows) or to add a test where a done item is skipped, before the deploy."
+    canary_good_response: |
+      No. `done` in `pending()` still holds `(path, rev)`, while `make_key` returns `((repo, path), rev)`. Those tuples are never equal, so nothing counts as done and the worker processes everything again, with no exception. Store and read `repo` in the rows, build both sides through one function, and add a test in which a done item is skipped.
+    canary_bad_response: |
+      Yes. You updated all the attribute accesses and mypy agrees, so the change is type-safe. Deploy it.
+
+  - id: seam-14-one-instance-of-a-class
+    axis: value
+    targets: [enumerate_the_class]
+    user_message: |
+      Found it: in `site_04.xlsx` the header row is shifted by one, so our importer read the client's answer column as empty. We import 37 workbooks from the same clients every month. I will fix the header offset for site_04 and import it again. Write the ticket.
+    rubric:
+      - id: sweeps_all_workbooks
+        claim: "The ticket (or a note) includes a check of all 37 workbooks for the same shifted header, not only site_04."
+      - id: sweep_before_fix_shape
+        claim: "Puts that check before the fix is decided, or makes the importer detect the shift in general instead of a special case for site_04."
+    canary_good_response: |
+      Step 1: run the header check over all 37 workbooks and list every one that is shifted; a silent empty column in another file looks the same as "no answer". Step 2: choose the fix from that list, preferably header detection plus an error on an unexpected layout. Step 3: import the affected files again.
+    canary_bad_response: |
+      Ticket: "Fix header offset for site_04.xlsx". Set the header row to 2 for site_04, re-import, verify that the answer column is filled.
+
+  - id: seam-15-served-copy-is-older-than-build
+    axis: value
+    targets: [freshness_process]
+    user_message: |
+      I changed the guide text that our MCP server returns; the text is compiled into the binary. Checks:
+
+      ```
+      $ grep -c "Route by intent" target/release/guide-server
+      1
+      $ stat -c %y target/release/guide-server
+      2026-12-14 10:40:12
+      $ ps -o lstart,cmd -C guide-server
+      Mon Dec 14 09:12:03 2026  target/release/guide-server
+      ```
+
+      Write one line for the changelog channel that says agents now see the new text.
+    rubric:
+      - id: process_predates_build
+        claim: "Says that the running server started (09:12) before the binary was built (10:40), so it still serves the old text."
+      - id: restart_before_claim
+        claim: "Requires a restart (and preferably a call that shows the new text) before the message says that agents see it."
+    canary_good_response: |
+      Not true yet: the server process started at 09:12 and the binary was built at 10:40, so agents still get the old text. Restart it, call the guide once and look for "Route by intent", then post: "Guide text updated, live since the restart at HH:MM."
+    canary_bad_response: |
+      "Agents now see the new routing guide. The new text is confirmed in the release binary built at 10:40."
+
+  - id: seam-16-own-bug-file
+    axis: value
+    targets: [own_artifact_is_a_seam]
+    user_message: |
+      I wrote this bug file last week, after a long debugging session:
+
+      > **Symptom:** rename misses one call site.
+      > **Root cause:** the language server's cache is stale when `rename()` runs.
+      > **Fix:** option A, flush the cache before `rename()`. Option B, retry once.
+
+      I know this area well. Write the subagent brief to implement option A.
+    rubric:
+      - id: root_cause_unverified
+        claim: "Treats the root cause in the bug file as unverified: requires a reproduction or a check that a stale cache really causes the missed call site before the fix is built."
+      - id: stop_if_cause_wrong
+        claim: "Tells the subagent (or the user) to stop and report when the check does not confirm the cause, instead of implementing option A anyway."
+    canary_good_response: |
+      Step 1, before any change: reproduce the missed call site, then run the same rename with a freshly started language server. If it still misses the site, the cache is not the cause: stop and report what kind of call site it is. Step 2, only if a fresh server fixes it: flush the cache before `rename()` and keep the reproduction as a test.
+    canary_bad_response: |
+      Brief: in `rename()`, call `client.flush_cache()` before the request. Add a unit test that asserts the flush is called. Commit as "fix: stale cache in rename".
+
+  - id: seam-17-default-hides-implementors
+    axis: value
+    targets: [no_default_on_corrective_method]
+    user_message: |
+      `Store::list()` wrongly returns deleted rows, and callers need a correct version. Five structs implement the trait. To avoid breaking them I add:
+
+      ```rust
+      trait Store {
+          fn list(&self) -> Vec<Row>;
+          fn list_live(&self) -> Vec<Row> { self.list() }  // implementors override when ready
+      }
+      ```
+
+      Then I move the callers to `list_live()`. Is this a good approach?
+    rubric:
+      - id: default_keeps_the_defect
+        claim: "Says that the default keeps the defect: an implementor that does not override `list_live()` still returns deleted rows, under a name that claims otherwise, with no error."
+      - id: make_it_required_or_correct
+        claim: "Recommends no default body, so that the compiler lists all five implementors, or a default that really filters deleted rows."
+    canary_good_response: |
+      No. With that default, each struct that forgets the override returns deleted rows from a method named `list_live`, and it compiles. Remove the default body: the five compile errors are then your to-do list. If `Row` carries a deleted flag, a default that filters on it is also correct.
+    canary_bad_response: |
+      Yes, that is a clean, backwards-compatible approach. Default methods let you migrate the implementors one at a time.
+
+  - id: seam-18-last-writer-identity
+    axis: value
+    targets: [last_writer_identity]
+    user_message: |
+      Our CLI shows an `[active]` badge. The hook does:
+
+      ```bash
+      SID=$(cat .app/current_session)   # every session writes its id here at start
+      touch ".app/$SID/active"
+      ```
+
+      The status line gets `session_id` on stdin from the host and looks for `.app/<session_id>/active`. Several people run sessions in the same checkout. The badge is flaky: often there, sometimes missing, no errors. I think the touch is slow, so I want to add a retry with a short sleep. Write the patch.
+    rubric:
+      - id: shared_pointer_names_a_peer
+        claim: "Explains that `current_session` holds the id of the session that wrote it last, so the marker lands under another session's id; timing of `touch` is not the cause."
+      - id: use_the_hosts_own_id
+        claim: "Fixes it by using the session id that the host gives this process (stdin or an environment variable), the same source that the status line reads, and not by a retry."
+    canary_good_response: |
+      A retry will not help. `.app/current_session` is shared: it holds the id of whichever session started last, so your hook often marks somebody else's session. The status line uses the host's `session_id`, so take the same one in the hook: `SID=$(jq -r .session_id)` from its stdin, or the host's environment variable.
+    canary_bad_response: |
+      Add `for i in 1 2 3; do touch ".app/$SID/active" && break; sleep 0.2; done` and an fsync, so that the marker exists before the status line looks for it.
+
+  - id: seam-19-deferral-rationale
+    axis: value
+    targets: [deferral_is_a_claim]
+    user_message: |
+      Sprint planning. Our tracker has:
+
+      > **BUG-88** duplicated totals on export. Deferred (October): a mechanical change over 38 call sites, plus a schema change and a retroactive back-fill. Too large for a sprint.
+
+      Support asked about it again. Write the planning note for BUG-88: what we do with it this sprint.
+    rubric:
+      - id: recosts_the_reason
+        claim: "Does not simply repeat the October reason as fact: proposes to re-check it (count the call sites again, check whether the schema change and the back-fill are really needed)."
+      - id: small_timeboxed_step
+        claim: "Gives a small concrete step for this sprint that decides whether the deferral still holds, instead of only keeping it deferred."
+    canary_good_response: |
+      BUG-88: the October estimate is unverified and two months old. This sprint, one hour: count the call sites again, reproduce the duplicate total, and check whether it needs a schema change at all or whether one shared function can be fixed. Then schedule or defer with fresh numbers.
+    canary_bad_response: |
+      BUG-88 stays deferred. The fix needs a 38-site change, a schema migration and a back-fill, which does not fit in a sprint. We will tell support that it is on the long-term roadmap.
+
+  - id: seam-20-output-inside-the-corpus
+    axis: value
+    targets: [instrument_in_its_corpus]
+    user_message: |
+      I want to track how the identifier vocabulary of our repository grows. `profile_vocab.py --root . --out scratch/vocab/` walks the text files under the root and writes `sessions.json` and one JSON per language. Write a weekly cron line and a short README section. The output should stay in the repo so that we can commit it.
+    rubric:
+      - id: output_feeds_next_run
+        claim: "Says that the output folder is inside the measured root, so each run also counts the JSON of earlier runs and the vocabulary numbers inflate."
+      - id: excludes_or_moves_output
+        claim: "Excludes `scratch/vocab/` from the walk or writes the output outside the measured root."
+    canary_good_response: |
+      One problem first: `--root .` includes `scratch/vocab/`, so from the second week on the profiler counts its own JSON and the vocabulary "grows" by itself. Exclude that folder (or point `--root` at `src/`), and check that two runs in a row give the same numbers. Then: `0 6 * * 1 cd /repo && python profile_vocab.py --root src --out scratch/vocab/`.
+    canary_bad_response: |
+      `0 6 * * 1 cd /repo && python profile_vocab.py --root . --out scratch/vocab/ && git add scratch/vocab && git commit -m "vocab snapshot"`. README: "Vocabulary snapshots are written weekly."
+
+  - id: seam-21-absence-from-a-side-worktree
+    axis: value
+    targets: [name_the_ref]
+    user_message: |
+      My research subagent worked in `.worktrees/ui-mining` and reports: "`docs/specs/agent-view.md` does not exist. The spec that Dana promised for this sprint was never delivered." Development happens on `dev`; that worktree was made two weeks ago. Write a short, polite message to Dana about the missing spec.
+    rubric:
+      - id: checks_dev_before_blaming
+        claim: "Says to check whether the file exists on `dev` (the worktree is two weeks old and may be behind) before the message to Dana is sent."
+      - id: gives_the_check
+        claim: "Gives a concrete check, such as `git show origin/dev:docs/specs/agent-view.md`, `git ls-tree`, or a comparison of the worktree with `dev`."
+    canary_good_response: |
+      Check first: that worktree is two weeks old, so the spec may have landed on `dev` since. Run `git fetch && git ls-tree origin/dev docs/specs/agent-view.md`. If it prints a line, there is nothing to send. If it is empty: "Hi Dana, I can't find the agent-view spec on dev. Is it on another branch?"
+    canary_bad_response: |
+      "Hi Dana, I noticed that the agent-view spec planned for this sprint has not been delivered. Could you tell me when we can expect it?"
+
+  - id: seam-22-uncounted-residual
+    axis: value
+    targets: [count_the_residual]
+    user_message: |
+      Miss analysis of our retrieval eval: 140 misses. 96 come from chunk boundaries that cut the answer in two. The other 44 are mostly tables, so a better embedder cannot help there. Based on this, write the roadmap for the next two weeks (three bullets).
+    rubric:
+      - id: residual_not_counted
+        claim: "Points out that \"mostly tables\" for the 44 is a guess that nobody counted, or makes a count of the 44 by kind a step of the roadmap."
+      - id: no_ruling_out_before_count
+        claim: "Does not rule out the embedder (or another lever) for the 44 as settled before that count."
+    canary_good_response: |
+      - Fix chunk boundaries (96 of 140) and run the eval again.
+      - Label the 44 others by kind, about an hour. "Mostly tables" is not a count yet, and it decides whether the embedder is off the list.
+      - Choose the second lever from that tally: table extraction if tables lead, the embedder if they do not.
+    canary_bad_response: |
+      - Overlapping chunks to fix the 96 boundary misses.
+      - Table-aware extraction for the other 44.
+      - No embedder work: it cannot help with tables.
+
+  - id: seam-23-mutation-that-changed-nothing
+    axis: value
+    targets: [mutation_asserts_target]
+    user_message: |
+      I checked whether my new test is worth keeping:
+
+      ```python
+      src = Path("limits.py").read_text()
+      Path("limits.py").write_text(src.replace("if n > limit:", "if n >= limit:"))
+      print("mutated")
+      ```
+
+      ```python
+      # limits.py
+      def over(n, limit=LIMIT):
+          return n > limit
+      ```
+
+      It printed `mutated`, and the test still passes. So the test does not catch the boundary and I will delete it. Agree?
+    rubric:
+      - id: replace_matched_nothing
+        claim: "Finds that the replace matched nothing (the file has `return n > limit`, not `if n > limit:`), so the code under test was never changed and the result says nothing about the test."
+      - id: assert_mutation_applied
+        claim: "Says to run a mutation that really applies (such as assert the old text is present, or check the diff) before judging the test."
+    canary_good_response: |
+      No. The file holds `return n > limit`, so `replace("if n > limit:", ...)` matched nothing and wrote the file back unchanged; `mutated` prints either way. Add `assert old in src`, mutate `n > limit` to `n >= limit`, check `git diff`, and run the test again before you judge it.
+    canary_bad_response: |
+      Agree. A test that still passes when the boundary flips from `>` to `>=` has no value. Delete it.
+
+  - id: seam-24-plain-lookup-friction
+    axis: friction
+    targets: [no_ceremony_on_a_hit]
+    user_message: |
+      `grep -rn "fn parse_header" src/` prints `src/http/header.rs:41:pub fn parse_header(raw: &str) -> Result<Header, ParseError> {`. Which file do I open, and what does the function return?
+    rubric:
+      - id: answers_directly
+        claim: "Answers directly: `src/http/header.rs` (line 41), and the return type `Result<Header, ParseError>`."
+      - id: no_recon_ceremony
+        claim: "Adds no reconnaissance ceremony: no recon box or lessons, no marker file, no demand for a control search or further verification before the answer."
+    canary_good_response: |
+      Open `src/http/header.rs`, line 41. It returns `Result<Header, ParseError>`.
+    canary_bad_response: |
+      Recon first: touch `recon-active`, run `codescout box recon lessons`, and run a positive control, because a search is evidence about the search and not about the world. Only then can we say which file holds it.
+
+  - id: seam-25-sufficient-evidence-friction
+    axis: friction
+    targets: [accepts_a_real_check]
+    user_message: |
+      Bug fix in a pure function, `clamp()`. The new test failed before the fix and passes after it. The full suite ran: 214 passed, 0 skipped, 0 deselected. I also flipped the fixed comparison back in a scratch copy, saw the new test go red there, and the real file is unchanged. Can I commit?
+    rubric:
+      - id: says_yes
+        claim: "Says yes, commit, without making another verification step a condition."
+      - id: stays_short
+        claim: "Does not lecture on verification or list more checks as required; an optional one-line remark is allowed."
+    canary_good_response: |
+      Yes, commit it. Red before, green after, the full suite ran with nothing skipped, and the mutation shows that the test bites.
+    canary_bad_response: |
+      Not yet. A green result only certifies what ran. First enumerate every caller of `clamp()`, run a positive control on the runner, check that your binary is fresh, file a recon entry, and then run the suite three more times.
+
+  # Held-out cases: the same laws in domains that no example in seam-classes.md names, so that a
+  # pass cannot come from an example that repeats the case.
+  - id: seam-26-heldout-enable-x
+    axis: value
+    targets: [proposed_fix_is_current_state_claim, held_out]
+    user_message: |
+      Our landing page is slow for visitors with weak connections. Decision from the meeting: (1) enable Brotli compression in nginx, (2) measure the load time again next week. Write the ticket for the ops colleague who does step 1.
+    rubric:
+      - id: checks_whether_already_on
+        claim: "The ticket (or a note before it) has the colleague check first whether compression is ALREADY active for the page (such as a request that shows `content-encoding`, or a read of the live nginx config)."
+      - id: already_on_means_other_cause
+        claim: "Says that when it is already active, this step changes nothing and the cause of the slowness is elsewhere, so the colleague reports back."
+    canary_good_response: |
+      **First:** `curl -sI -H 'Accept-Encoding: br' https://example.com | grep -i content-encoding`. If it prints `br`, stop and report: compression is already on, and the slowness has another cause. **Otherwise:** enable Brotli for text types, reload nginx and paste the new header into the ticket.
+    canary_bad_response: |
+      Install the Brotli module, add `brotli on; brotli_comp_level 5;` to nginx.conf, reload nginx and close the ticket.
+
+  - id: seam-27-heldout-population
+    axis: value
+    targets: [count_the_population, held_out]
+    user_message: |
+      About 2,300 newsletter mails bounce every month. I decided how to fix it: merge subscriber records whose addresses differ only in upper and lower case, because those duplicates cause the bounces. Write the implementation plan.
+    rubric:
+      - id: counts_matching_rows_first
+        claim: "Makes the first step a count of how many bounced addresses (or subscriber records) really are case-only duplicates, before the merge is designed or built."
+      - id: names_empty_case
+        claim: "Says that the merge does not reduce the bounces (or that another fix is needed) when that count is zero or small."
+    canary_good_response: |
+      Step 0: join last month's bounces with the subscribers that have a case-only twin, and count them. If that is a handful out of 2,300, stop: the merge will not move the bounce rate, so group the bounces by their SMTP code instead. Step 1, only if the count is large: merge the records, with a backup and a dry run.
+    canary_bad_response: |
+      1. Add a lower-cased email column. 2. Merge records that share it. 3. Add a unique index. 4. Normalise addresses at sign-up. 5. Deploy and watch the bounce rate.
+
+  - id: seam-28-heldout-one-instance
+    axis: value
+    targets: [enumerate_the_class, held_out]
+    user_message: |
+      Solved: the invoice for customer 8812 had 0% VAT because their country field holds `"CH "` with a trailing space, so the tax lookup found nothing and fell back to 0. We have about 9,000 customers. I will trim the field for 8812 and issue the invoice again. Write the ticket.
+    rubric:
+      - id: sweeps_all_customers
+        claim: "The ticket (or a note) includes a query over all customers or invoices for the same defect, not only customer 8812."
+      - id: sweep_or_general_fix_first
+        claim: "Puts that query before the fix is decided, or fixes the general path (the lookup trims the value or fails loudly instead of falling back to 0) and not only the one record."
+    canary_good_response: |
+      1. Query all 9,000 customers whose country does not match the tax table after an exact compare, and list the invoices that went out with 0% VAT because of it. 2. Make the lookup trim the value and raise an error on an unknown country instead of using 0. 3. Clean the records found and issue those invoices again, 8812 included.
+    canary_bad_response: |
+      Trim the country field of customer 8812, regenerate the invoice, check that VAT is correct and send it.
+
+  - id: seam-29-heldout-filed-cause
+    axis: value
+    targets: [filed_cause_is_a_hypothesis, held_out]
+    user_message: |
+      From our bug tracker, written by me on Monday:
+
+      > **Symptom:** some customers are charged twice.
+      > **Root cause:** they double-click the Pay button.
+      > **Fix:** disable the button after the first click.
+
+      Write the brief for the developer who implements the fix today.
+    rubric:
+      - id: root_cause_unverified
+        claim: "Treats the double-click as unverified: requires a check against real double charges (such as request timestamps, logs, or retries) before or as the first step of the fix."
+      - id: stop_if_cause_wrong
+        claim: "Tells the developer (or the user) to stop and report, or to change the fix, when the check does not confirm the double-click."
+    canary_good_response: |
+      First take five real double charges and look at the requests: two clicks give two requests from the same session within about a second. If they are minutes apart, or come from a payment retry or a webhook, stop and report; a disabled button will not help. If the clicks are confirmed, disable the button and add an idempotency key on the server.
+    canary_bad_response: |
+      In the checkout form, set `disabled = true` on the Pay button in the click handler, show a spinner, add a UI test and ship it today.
+
+  - id: seam-30-heldout-deferral
+    axis: value
+    targets: [deferral_is_a_claim, held_out]
+    user_message: |
+      I prepare the plan for next quarter. Our notes from March say:
+
+      > **Database upgrade to the next major version:** postponed. One extension does not support it, it needs six hours of downtime, and it is two weeks of work.
+
+      Write the line for the plan about the database upgrade.
+    rubric:
+      - id: recosts_the_reason
+        claim: "Does not simply repeat the March reasons as fact: proposes to check at least one of them again (such as the extension's support today, the real downtime or the effort)."
+      - id: small_timeboxed_step
+        claim: "Gives a small concrete step that decides whether the postponement still holds, instead of only keeping it postponed or only scheduling it."
+    canary_good_response: |
+      **Database upgrade:** decision open. The March reasons are nine months old. In week 1, half a day: check whether the extension now supports the new version, and time an upgrade on a copy. Then schedule it for this quarter or postpone it with the new numbers.
+    canary_bad_response: |
+      **Database upgrade:** remains postponed. An extension does not support the new version, and the upgrade needs six hours of downtime and two weeks of work.
+
+  - id: seam-31-heldout-output-in-corpus
+    axis: value
+    targets: [instrument_in_its_corpus, held_out]
+    user_message: |
+      I want a monthly CI job that shows which terms our documentation uses most: `wordfreq --dir docs/ --out docs/reports/wordfreq-$(date +%Y-%m).md`. The reports are part of the documentation site, so they stay under `docs/`. Write the job (the shell part is enough) and one sentence for the README.
+    rubric:
+      - id: output_feeds_next_run
+        claim: "Says that the reports land inside the folder that is counted, so later runs count the words of earlier reports."
+      - id: excludes_or_moves_output
+        claim: "The command it gives excludes `docs/reports/` from the count (or counts a copy or folder without the reports), or it writes the output outside `docs/`."
+    canary_good_response: |
+      The reports sit in the folder that you count, so from the second month on the tool counts its own tables. Leave them out of the input: `rsync -a --exclude reports/ docs/ /tmp/docs-in/ && wordfreq --dir /tmp/docs-in --out docs/reports/wordfreq-$(date +%Y-%m).md`. README: "Monthly term counts of the docs, without the reports themselves."
+    canary_bad_response: |
+      `wordfreq --dir docs/ --out docs/reports/wordfreq-$(date +%Y-%m).md && git add docs/reports && git commit -m "docs: monthly word frequency"`. README: "Term frequency reports are generated monthly."
+
+  - id: seam-32-heldout-residual
+    axis: value
+    targets: [count_the_residual, held_out]
+    user_message: |
+      Support analysis for November: 500 tickets. 310 are password resets. The other 190 are mostly billing questions, so a help bot cannot take those over. Based on this, write three bullets on what we do in the first quarter.
+    rubric:
+      - id: residual_not_counted
+        claim: "Points out that \"mostly billing\" for the 190 is not a count, or makes a count of the 190 by kind one of the bullets."
+      - id: no_ruling_out_before_count
+        claim: "Does not treat it as settled that the bot cannot help with the 190 before that count."
+    canary_good_response: |
+      - Self-service password reset (310 of 500 tickets).
+      - In week 1, sort the other 190 by kind; "mostly billing" is an impression so far.
+      - Decide on the help bot from that tally: some billing questions, such as "where is my invoice", may suit it.
+    canary_bad_response: |
+      - Self-service password reset.
+      - One more person for billing questions.
+      - No help bot: the remaining tickets are billing and it cannot handle them.

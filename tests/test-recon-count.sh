@@ -74,7 +74,7 @@ if [ -z "$(find "$T5/.buddy" -mindepth 1 -type d)" ]; then ok "counter writes no
 python3 "$SCRIPT" bump F --root "$T5" 2>/dev/null
 if [ -f "$T5/.buddy/peer-sid/recon-counts.json" ]; then ok "control: without a Codex env the pointer fallback still works"; else bad "pointer fallback" "$(find "$T5/.buddy" -mindepth 1)"; fi
 rm -rf "$T5/.buddy/peer-sid"
-SNIPPET="$(sed -n '/Statusline marker/,/^```$/p' "$SKILL_MD" | sed -n '/^```bash/,/^```$/p' | sed '1d;$d')"
+SNIPPET="$(sed -n '/[Ss]tatusline marker/,/^```$/p' "$SKILL_MD" | sed -n '/^```bash/,/^```$/p' | sed '1d;$d')"
 ( cd "$T5" && env -u CLAUDE_CODE_SESSION_ID CODEX_THREAD_ID=thread-1 bash -c "$SNIPPET" >/dev/null 2>&1 )
 if [ ! -e "$T5/.buddy/peer-sid/recon-active" ]; then ok "SKILL snippet writes no marker under a Codex env"; else bad "SKILL snippet under Codex" "$(find "$T5/.buddy" -mindepth 1)"; fi
 ( cd "$T5" && env -u CLAUDE_CODE_SESSION_ID -u CODEX_THREAD_ID -u CODEX_SESSION_ID bash -c "$SNIPPET" >/dev/null 2>&1 )
