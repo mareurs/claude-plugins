@@ -330,16 +330,16 @@ Skip it and search_by_description returns a not-yet-indexed hint instead of resu
 // cs-activate-project
 // ---------------------------------------------------------------------------
 
-// Whether the server says the call moved the calling subagent alone: `"moved": "this subagent"` in a
-// JSON answer; an answer over the inline limit is buffered, and says `moved: this subagent` on the
-// `activated` line of its `summary` (codescout src/tools/config/mod.rs). The response is a text,
-// content blocks, or an object holding either.
+// Whether the server says the call moved the calling subagent alone. The answer is a text whose first
+// line is `activated <name> at <root> · moved: this subagent` (codescout src/tools/config/activation_text.rs,
+// since d0eec53f9). Older servers: `"moved": "this subagent"` in JSON, or `activated · … · moved: …` in
+// the `summary` of a buffered answer. The response is a text, content blocks, or an object holding either.
 function movedThisSubagent(response) {
   if (typeof response === 'string') {
     try {
       return movedThisSubagent(JSON.parse(response));
     } catch {
-      return /^activated · .*· moved: this subagent( ·|$)/m.test(response);
+      return /^activated .*· moved: this subagent( ·|$)/m.test(response);
     }
   }
   if (Array.isArray(response)) return response.some((block) => movedThisSubagent(block?.text));
@@ -348,13 +348,14 @@ function movedThisSubagent(response) {
   return [response.summary, response.content].some((part) => !!part && movedThisSubagent(part));
 }
 
-// The `project_root` of a JSON answer; a buffered or compact answer carries none.
+// The root an answer names: in the `activated` line of the text, or `project_root` in JSON. A buffered or
+// compact answer carries none.
 function answeredRoot(response) {
   if (typeof response === 'string') {
     try {
       return answeredRoot(JSON.parse(response));
     } catch {
-      return null;
+      return /^activated .*? at (.+) · moved: /m.exec(response)?.[1] ?? null;
     }
   }
   if (Array.isArray(response)) return response.map((block) => answeredRoot(block?.text)).find(Boolean) ?? null;

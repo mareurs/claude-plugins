@@ -113,8 +113,9 @@ start a new session from the main repo directory.`;
 // of the same repository; when it is unknown or belongs to another repository the guard allows.
 //
 // A subagent sent to a linked worktree mostly keeps the cwd of the main checkout and pins each call, so
-// its cwd says nothing: its last pin does (pinnedElsewhere). Measured 2026-12-24 on 376 such subagents:
-// 27 writes lacked the pin, all 27 were meant for the worktree, 13 changed the main checkout.
+// its cwd says nothing: its last pin does (pinnedElsewhere). Measured 2026-12-24 on 320 subagents that
+// pinned a worktree: 22 relative writes lacked the pin, all were meant for the worktree, 10 changed the
+// wrong checkout.
 
 /** The project the session declared, else the one it was launched in, else ''. */
 async function sessionProject(input, io) {
@@ -133,12 +134,17 @@ async function pinnedElsewhere(input, path, io) {
   if (!pin) return null;
   const pinned = await gitLayout(await io.realpath(pin).catch(() => ''), io);
   if (pinned === null || !pinned.isLinkedWorktree) return null;
-  const active = (await readAgentRoot(input, io)) || (await sessionProject(input, io)) || input.cwd;
+  const known = (await readAgentRoot(input, io)) || (await sessionProject(input, io));
+  const active = known || input.cwd;
   const layout = await gitLayout(await io.realpath(active).catch(() => ''), io);
   if (layout === null || layout.isLinkedWorktree || !(await sameDir(layout.commonDir, pinned.commonDir, io))) return null;
-  return `⛔ RELATIVE PATH WITHOUT workspace: \`${path}\` resolves in ${active}, the main checkout. Your last pinned call was in the worktree ${pinned.topLevel}.
-Fix: repeat this call with workspace="${pinned.topLevel}". If you mean the main checkout, pass workspace="${active}".
-To stop pinning each call: workspace(action="activate", path="${pinned.topLevel}").`;
+  const root = known || layout.topLevel;
+  // `.worktrees/<name>/…` from the main checkout already leads into the worktree.
+  const inside = relative(pinned.topLevel, join(await io.realpath(root), path));
+  if (!/^\.\.([/\\]|$)/.test(inside) && !isAbsolute(inside)) return null;
+  return `⛔ RELATIVE PATH WITHOUT workspace: \`${path}\` resolves in ${root}, the main checkout. Your last pinned call was in the worktree ${pin}.
+Fix: repeat this call with workspace="${pin}". If you mean the main checkout, pass workspace="${root}".
+To stop pinning each call: workspace(action="activate", path="${pin}").`;
 }
 
 /** The deny reason of a relative-path codescout write that lands in another checkout than the one worked in, or null. */
@@ -151,7 +157,8 @@ export async function relativeWriteDenyReason(input, io) {
   const toolInput = input.tool_input || {};
   if (typeof toolInput.workspace === 'string' && toolInput.workspace) return null;
   const path = typeof toolInput.path === 'string' ? toolInput.path : '';
-  if (!path || isAbsolute(path) || path.startsWith('~')) return null;
+  // `@ack_…` is a handle codescout gave out: the target behind it is an absolute path.
+  if (!path || isAbsolute(path) || /^[~@]/.test(path)) return null;
 
   const elsewhere = await pinnedElsewhere(input, path, io);
   if (elsewhere) return elsewhere;
