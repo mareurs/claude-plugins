@@ -572,7 +572,7 @@ msg += `CODESCOUT RULES (compression-resilient reminder):
 • Source code: symbols (list + find), not whole-file read_file/Read
 • Code edits: edit_code (LSP-aware; action=replace/insert/remove/rename), NOT edit_file/Edit for structural changes
 • Shell commands: run_command, NOT Bash — output buffers save tokens
-• Markdown: read_file returns the heading map (heading= for a section); edit_file edits by heading — managed trackers go through doc
+• Markdown: read_file returns the heading map (heading= for a section); edit_file edits by heading — managed trackers go through codescout box or codescout call doc
 • Never pipe unbounded run_command output — run bare, query @cmd_* buffer. No && or ; after a pipe
 
 `;

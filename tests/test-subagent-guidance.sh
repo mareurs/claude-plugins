@@ -106,7 +106,7 @@ else fail "bug ledger: explains investigating and zombie" "$OUT"; fi
 # --- catalog kind `entry`, so the old `doc find kind="bug"` query returns nothing for it (measured
 # --- 2026-11-24, claude-plugins after the bug migration: 0 items, 3 live bugs). It must be told the
 # --- box verb instead, with the same status meanings. A project without the box keeps the old query.
-if assert_context_contains "$OUT" "kind=\"bug\"" && ! assert_context_contains "$OUT" "codescout box bugs"; then
+if assert_context_contains "$OUT" "\\\"kind\\\":\\\"bug\\\"" && ! assert_context_contains "$OUT" "codescout box bugs"; then
   pass "bug ledger: a project without a bugs box keeps the doc find query"
 else fail "bug ledger: a project without a bugs box keeps the doc find query" "$OUT"; fi
 make_git_repo "$T/boxproj"
@@ -126,7 +126,7 @@ EOF
 chmod +x "$T/bin/codescout"
 BOX_PATH="$T/bin:$(clean_path)"
 OUTB=$(HOOK_PATH="$BOX_PATH" run_hook "$T/boxproj" "general-purpose")
-if assert_context_contains "$OUTB" "codescout box bugs list" && ! assert_context_contains "$OUTB" "kind=\"bug\""; then
+if assert_context_contains "$OUTB" "codescout box bugs list" && ! assert_context_contains "$OUTB" "\\\"kind\\\":\\\"bug\\\""; then
   pass "bug ledger: a project with a bugs box is sent to codescout box bugs list, not to kind=bug"
 else fail "bug ledger: a project with a bugs box is sent to codescout box bugs list" "$OUTB"; fi
 if assert_context_contains "$OUTB" "\"investigating\" (no live owner)" && assert_context_contains "$OUTB" "\"zombie\" (a recurrence check, not a task)" \
@@ -136,7 +136,7 @@ else fail "bug ledger (box): keeps the status meanings and the Ledger checked li
 # The binary answers, and says no bugs box: the old query stays (a project with bug files; a refusal; the old layout).
 for p in proj oldproj; do
   OUTN=$(HOOK_PATH="$BOX_PATH" run_hook "$T/$p" "general-purpose")
-  if assert_context_contains "$OUTN" "kind=\"bug\"" && ! assert_context_contains "$OUTN" "codescout box bugs"; then
+  if assert_context_contains "$OUTN" "\\\"kind\\\":\\\"bug\\\"" && ! assert_context_contains "$OUTN" "codescout box bugs"; then
     pass "bug ledger: $p (the binary shows no bugs box) keeps the doc find query"
   else fail "bug ledger: $p (the binary shows no bugs box) keeps the doc find query" "$OUTN"; fi
 done
@@ -144,13 +144,13 @@ done
 mkdir -p "$T/proj/docs/boxes/bugs/bugs"
 printf -- '---\nkind: collection\ntitle: Bugs\n---\n' > "$T/proj/docs/boxes/bugs/bugs/readme.md"
 OUTP=$(HOOK_PATH="$BOX_PATH" run_hook "$T/proj" "general-purpose")
-if assert_context_contains "$OUTP" "kind=\"bug\"" && ! assert_context_contains "$OUTP" "codescout box bugs"; then
+if assert_context_contains "$OUTP" "\\\"kind\\\":\\\"bug\\\"" && ! assert_context_contains "$OUTP" "codescout box bugs"; then
   pass "bug ledger: a readme at the old path does not make a bugs box"
 else fail "bug ledger: a readme at the old path does not make a bugs box" "$OUTP"; fi
 rm -rf "$T/proj/docs"
 # Without a binary on PATH even boxproj falls back to the old query, and the payload stays small.
 OUTX=$(run_hook "$T/boxproj" "general-purpose")
-if assert_context_contains "$OUTX" "kind=\"bug\"" && ! assert_context_contains "$OUTX" "codescout box bugs"; then
+if assert_context_contains "$OUTX" "\\\"kind\\\":\\\"bug\\\"" && ! assert_context_contains "$OUTX" "codescout box bugs"; then
   pass "bug ledger: no binary on PATH keeps the doc find query"
 else fail "bug ledger: no binary on PATH keeps the doc find query" "$OUTX"; fi
 

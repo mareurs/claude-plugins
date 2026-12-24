@@ -93,10 +93,10 @@ export async function worktreeWriteDenyReason(input, io) {
   return `⛔ WORKTREE WRITE BLOCKED: workspace must be called first.
 
 You are in a worktree at: ${wtRoot}
-CE is still pointing at the main repo — a write now would silently modify the wrong file.
+codescout is still pointing at the main repo — a write now would silently modify the wrong file.
 
 Fix: call workspace(action="activate", path="${wtRoot}") then retry this tool.
-If CE is no longer configured, delete ${wtRoot}/.cs-worktree-pending manually to unblock.
+If codescout is no longer configured, delete ${wtRoot}/.cs-worktree-pending manually to unblock.
 
 To clean up a finished worktree: use git worktree prune (not git worktree remove —
 that requires the directory to still exist). Run prune from the main repo, then
@@ -419,7 +419,7 @@ export async function dirtyCheckContext(input, io) {
       `\n` +
       `That is a statement about THIS HOOK'S RECORDS, not about who wrote the file. It sees\n` +
       `Edit, Write, edit_code, edit_file and create_file, and nothing else. Your own writes via\n` +
-      `a librarian \`doc(...)\` call, an edit_code rename touching files it did not name, or a\n` +
+      `a librarian \`codescout call doc\` call, an edit_code rename touching files it did not name, or a\n` +
       `native \`sed\`/\`tee\`, all leave exactly this trace.\n` +
       `\n` +
       `Why it is worth a line anyway: on a shared checkout \`git commit -- <path>\` commits the\n` +

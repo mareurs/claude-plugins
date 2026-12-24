@@ -130,9 +130,6 @@ Each Bash call starts a fresh shell from CC's PWD — a prior 'cd' does NOT
 carry over. Bare 'git commit/push/reset/rebase/merge/checkout -b' lands on
 whatever branch CC's PWD points at, not the worktree you think you're in.
 
-This regressed real work (MRV-poc 2026-05-18, commit landed on 'dev'
-instead of the worktree branch).
-
 Fix one of:
   • Use explicit path:      git -C /full/worktree/path commit ...
   • Chain cd in same call:  cd /full/worktree/path && git commit ...
@@ -896,7 +893,7 @@ Reading a full markdown file dumps everything into context. read_file is heading
   read_file(path="${relPath}", force=true)                — raw, deliberate whole file
   grep(pattern="pattern", path="${relPath}")              — content search
 
-For a librarian-managed artifact (docs/trackers, docs/issues) prefer doc(action="get", id=…, heading=…) — the raw file lacks the catalog metadata.
+For a librarian-managed artifact (docs/trackers, docs/issues) prefer run_command("codescout call doc '{\\"action\\":\\"get\\",\\"id\\":\\"…\\",\\"heading\\":\\"…\\"}'") — the raw file lacks the catalog metadata.
 
 read_file works on absolute cross-repo paths too. Native Read of markdown is blocked regardless of which repo the file lives in.`, ['read_file']);
     }

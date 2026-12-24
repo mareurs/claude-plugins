@@ -265,7 +265,7 @@ test('the miner payload has no write scope, no scratch line and no way out of th
   }
 });
 
-test('the miner names bugs with a tool it has: run_command, never doc(); the generic payload is unchanged', () => {
+test('both miner and generic subagent name bugs with run_command("codescout call doc ..."), never retired doc()', () => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'miner-hook-bugs-')));
   try {
     const { root } = project(dir);
@@ -273,7 +273,9 @@ test('the miner names bugs with a tool it has: run_command, never doc(); the gen
     const miner = runHook(dir, { cwd: root, agent_type: 'context-miner' });
     assert.ok(miner.includes('Known bugs (cite under Known:): run_command("codescout call doc '), miner);
     assert.ok(!miner.includes('doc(action=') && !miner.includes('Filed bugs:'), miner);
-    assert.ok(runHook(dir, { cwd: root, agent_type: 'general-purpose' }).includes('doc(action="find", kind="bug", filter='));
+    const generic = runHook(dir, { cwd: root, agent_type: 'general-purpose' });
+    assert.ok(generic.includes('run_command("codescout call doc '), generic);
+    assert.ok(!generic.includes('doc(action='), generic);
     fakeCs(dir, { 'guide context-miner': { out: realShapeGuide(4000) }, [`box --project ${root} bugs --json`]: { out: '{"shown":true}' } });
     const withBox = runHook(dir, { cwd: root, agent_type: 'context-miner' });
     assert.ok(withBox.includes('Known bugs (cite under Known:): run_command(command="codescout box bugs list")'), withBox);

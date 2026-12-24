@@ -54,7 +54,7 @@ const binary = resolveCodescoutBinary(cwd);
 const bugsBox = hasBugsBox(root, binary);
 const bugLine = bugsBox
   ? `run_command(command="codescout box bugs list") lists the live bugs. "taken" (a live session holds it), "investigating" (no live owner) and "zombie" (a recurrence check, not a task) are open too.`
-  : `doc(action="find", kind="bug", filter={"status": {"in": ["open", "taken", "investigating", "zombie"]}}) — status="open" alone hides "taken" (a live session holds it), "investigating" (no live owner) and "zombie" (a recurrence check, not a task).`;
+  : `run_command("codescout call doc '{\\"action\\":\\"find\\",\\"kind\\":\\"bug\\",\\"filter\\":{\\"status\\":{\\"in\\":[\\"open\\",\\"taken\\",\\"investigating\\",\\"zombie\\"]}}}'") — status="open" alone hides "taken" (a live session holds it), "investigating" (no live owner) and "zombie" (a recurrence check, not a task).`;
 
 // Where the project memories live. Repositories with live `docs/boxes/memories/*` collections
 // (codescout ADR 2026-12-21) read them through `codescout box memories`; others use `.codescout/memories/`.
@@ -126,11 +126,7 @@ if (isMinerAgent(agentType)) {
       d.HAS_CS_SYSTEM_PROMPT === 'true'
         ? `\n\nRules of this project: read_file(path=".codescout/system-prompt.md"${pin}).`
         : '';
-    // The miner has no `doc` tool: without a bugs box the open bugs are read through run_command.
-    const minerBugLine = bugsBox
-      ? bugLine
-      : `run_command("codescout call doc '{\\"action\\":\\"find\\",\\"kind\\":\\"bug\\",\\"filter\\":{\\"status\\":{\\"in\\":[\\"open\\",\\"taken\\",\\"investigating\\",\\"zombie\\"]}}}'") — status="open" alone hides "taken" (a live session holds it), "investigating" (no live owner) and "zombie" (a recurrence check, not a task).`;
-    minerPart = `\n\nSTEP 3 — your job:\n${minerGuide(binary).trimEnd()}\n\nKnown bugs (cite under Known:): ${minerBugLine}${rules}\n\n${minerLessons(linked ? mainPath : root, binary, templateDir, linked)}`;
+    minerPart = `\n\nSTEP 3 — your job:\n${minerGuide(binary).trimEnd()}\n\nKnown bugs (cite under Known:): ${bugLine}${rules}\n\n${minerLessons(linked ? mainPath : root, binary, templateDir, linked)}`;
   } catch {
     minerPart = null;
   }
