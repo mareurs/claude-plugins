@@ -1,10 +1,13 @@
 ---
 kind: entry
-status: open
+status: done
 title: Scout searched one test directory and concluded "no tests exist"
+closed: 2026-12-24
 created: 2026-07-28
 entry_kind: friction
-status_since: 2026-07-28
+log:
+- '2026-12-24 open -> done codescout:f89fb351-d513-4860-a36f-08913d1233cd'
+status_since: 2026-12-24
 ---
 
 ## R-2 — Scout searched one test directory and concluded "no tests exist"
@@ -68,3 +71,9 @@ both. Two entries, one lesson: this scout's blind spot was the harness, in both
 directions — the exemplar it cited without reading, and the suite it never found.
 
 **Index row:** | R-2 | 2026-07-28 | miss | Scout enumerated one test directory, not all of them — missed the suite that already covered the hook | `subagent-bootstrap-session-log:F-4` `subagent-bootstrap-session-log:F-5` |
+
+## Closed
+
+Its rule is now this lesson, which every scout reads.
+
+Evidence: [[2026-12-24-tests-the-suites-live-in-five-places-read-the-suites-glob-of]]

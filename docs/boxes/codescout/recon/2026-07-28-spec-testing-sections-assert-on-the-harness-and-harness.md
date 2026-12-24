@@ -1,10 +1,13 @@
 ---
 kind: entry
-status: open
+status: done
 title: Spec testing sections assert on the harness, and harness claims go unscouted
+closed: 2026-12-24
 created: 2026-07-28
 entry_kind: friction
-status_since: 2026-07-28
+log:
+- '2026-12-24 open -> done codescout:f89fb351-d513-4860-a36f-08913d1233cd'
+status_since: 2026-12-24
 ---
 
 ## R-1 — Spec testing sections assert on the harness, and harness claims go unscouted
@@ -70,3 +73,7 @@ project-scoped in the `reconnaissance` memory topic rather than promoting to
 `SKILL.md`.
 
 **Index row:** | R-1 | 2026-07-28 | hit | Spec testing sections assert on the harness; scout the cited exemplar, not just the code under change | `subagent-bootstrap-session-log:F-1` `subagent-bootstrap-session-log:F-2` `subagent-bootstrap-session-log:F-3` `subagent-bootstrap-session-log:W-1` |
+
+## Closed
+
+A general habit that names nothing of this repository. Read the test file and the fixture that a plan names as its example.

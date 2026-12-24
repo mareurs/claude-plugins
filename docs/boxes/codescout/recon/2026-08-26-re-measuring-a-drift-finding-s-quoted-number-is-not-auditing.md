@@ -1,10 +1,13 @@
 ---
 kind: entry
-status: open
+status: done
 title: Re-measuring a drift finding's quoted number is not auditing it
+closed: 2026-12-24
 created: 2026-08-26
 entry_kind: friction
-status_since: 2026-08-26
+log:
+- '2026-12-24 open -> done codescout:f89fb351-d513-4860-a36f-08913d1233cd'
+status_since: 2026-12-24
 ---
 
 ## R-3 — Re-measuring a drift finding's quoted number is not auditing it
@@ -28,3 +31,9 @@ status_since: 2026-08-26
 **Rests on:** `roster-audit-session-log:F-1` and `roster-audit-session-log:F-2`, both measured against `buddy/skills/` source at plugin version 0.9.1.
 
 **Index row:** | R-3 | 2026-08-26 | hit | A filed drift finding is a claim about current state — scout the claim the number supports and the tracker's live state, not the quoted number | `roster-audit-session-log:F-1` `roster-audit-session-log:F-2` `roster-audit-session-log:W-1` |
+
+## Closed
+
+Learned: a filed finding is a hypothesis; check the claim that its number supports.
+
+Evidence: codescout-companion/skills/reconnaissance/references/seam-classes.md:11

@@ -1,10 +1,13 @@
 ---
 kind: entry
-status: open
+status: done
 title: A memory in the advertised channel is a claim about current state — the promoted bullet fired, on a surface its examples don't cover
+closed: 2026-12-24
 created: 2026-08-27
 entry_kind: friction
-status_since: 2026-08-27
+log:
+- '2026-12-24 open -> done codescout:f89fb351-d513-4860-a36f-08913d1233cd'
+status_since: 2026-12-24
 ---
 
 ## R-7 — A memory in the advertised channel is a claim about current state — the promoted bullet fired, on a surface its examples don't cover
@@ -61,3 +64,9 @@ and gated on the two conditions above.
 its cross-cutting lesson, not independent evidence.
 
 **Index row:** | R-7 | 2026-08-27 | hit | A memory in the *advertised* channel is a claim about current state — the promoted "a fix asserts a population" bullet fired, on a surface its examples (plans, proposals) don't cover. Boolean `block_reads` gotcha measured **false**, not stale; prescribed remedy targets zero configs. Outgrown-axis candidate recorded, **not** proposed — 1 datapoint, no base arm | `guard-hardening-session-log:F-2` |
+
+## Closed
+
+The false rule about block_reads was corrected in the memories.
+
+Evidence: .codescout/memories/gotchas.md:24; .codescout/memories/domain-glossary.md:20
