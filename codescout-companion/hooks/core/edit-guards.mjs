@@ -22,7 +22,7 @@ import {
   resolveProjectRoot,
   skillHintText,
 } from './lib-core.mjs';
-import { readAgentRoot } from './agent-records.mjs';
+import { readAgentPin, readAgentRoot, recordAgentPin } from './agent-records.mjs';
 import { READ_ONLY_AGENTS } from './agent-hooks.mjs';
 
 // ---------------------------------------------------------------------------------------------
@@ -111,8 +111,37 @@ start a new session from the main repo directory.`;
 // declared (the codescout-active record, written by workspace(activate) and EnterWorktree), else
 // the one it was launched in (CLAUDE_PROJECT_DIR). It acts only when that project is another checkout
 // of the same repository; when it is unknown or belongs to another repository the guard allows.
+//
+// A subagent sent to a linked worktree mostly keeps the cwd of the main checkout and pins each call, so
+// its cwd says nothing: its last pin does (pinnedElsewhere). Measured 2026-12-24 on 376 such subagents:
+// 27 writes lacked the pin, all 27 were meant for the worktree, 13 changed the main checkout.
 
-/** The deny reason of a relative-path codescout write from a linked worktree that is not the active project, or null. */
+/** The project the session declared, else the one it was launched in, else ''. */
+async function sessionProject(input, io) {
+  const profile = io.env('CLAUDE_CONFIG_DIR') || join(io.home, '.claude');
+  const declared = input.session_id ? await io.read(join(profile, 'codescout-active', input.session_id)) : null;
+  return (declared || '').trim() || io.env('CLAUDE_PROJECT_DIR') || '';
+}
+
+/**
+ * The deny reason of a subagent's unpinned relative write into the main checkout, when its last pin is a
+ * linked worktree of that repository; or null. A subagent that activated a linked worktree works there,
+ * whatever it pins to read.
+ */
+async function pinnedElsewhere(input, path, io) {
+  const pin = await readAgentPin(input, io);
+  if (!pin) return null;
+  const pinned = await gitLayout(await io.realpath(pin).catch(() => ''), io);
+  if (pinned === null || !pinned.isLinkedWorktree) return null;
+  const active = (await readAgentRoot(input, io)) || (await sessionProject(input, io)) || input.cwd;
+  const layout = await gitLayout(await io.realpath(active).catch(() => ''), io);
+  if (layout === null || layout.isLinkedWorktree || !(await sameDir(layout.commonDir, pinned.commonDir, io))) return null;
+  return `⛔ RELATIVE PATH WITHOUT workspace: \`${path}\` resolves in ${active}, the main checkout. Your last pinned call was in the worktree ${pinned.topLevel}.
+Fix: repeat this call with workspace="${pinned.topLevel}". If you mean the main checkout, pass workspace="${active}".
+To stop pinning each call: workspace(action="activate", path="${pinned.topLevel}").`;
+}
+
+/** The deny reason of a relative-path codescout write that lands in another checkout than the one worked in, or null. */
 export async function relativeWriteDenyReason(input, io) {
   if (!input) return null;
   if (!isCodescoutTool(input, ['edit_code', 'edit_file', 'create_file'])) return null;
@@ -124,6 +153,9 @@ export async function relativeWriteDenyReason(input, io) {
   const path = typeof toolInput.path === 'string' ? toolInput.path : '';
   if (!path || isAbsolute(path) || path.startsWith('~')) return null;
 
+  const elsewhere = await pinnedElsewhere(input, path, io);
+  if (elsewhere) return elsewhere;
+
   // A subagent that activated its own project writes there, and not where the session's cwd says.
   if (await readAgentRoot(input, io)) return null;
 
@@ -134,9 +166,7 @@ export async function relativeWriteDenyReason(input, io) {
   // The `.cs-worktree-pending` guard above already refuses a worktree that was never activated.
   if (await io.exists(join(wtRoot, '.cs-worktree-pending'))) return null;
 
-  const profile = io.env('CLAUDE_CONFIG_DIR') || join(io.home, '.claude');
-  const declared = input.session_id ? await io.read(join(profile, 'codescout-active', input.session_id)) : null;
-  const active = (declared || '').trim() || io.env('CLAUDE_PROJECT_DIR') || '';
+  const active = await sessionProject(input, io);
   if (!active) return null;
   if (await sameDir(active, wtRoot, io)) return null;
   // Only another checkout of THIS repository is the wrong place: a project of another repository
@@ -571,6 +601,7 @@ export async function editGuards(input, io, facts) {
     const text = await guarded(async () => preEditHintContext(input, typeof facts === 'function' ? await facts() : facts, io));
     if (text) advice.push(text);
   }
+  if (/codescout/.test(toolName)) await guarded(() => recordAgentPin(input, io));
   if (toolName.startsWith('mcp__')) {
     updatedInput = await guarded(() => principalStampInput(input, io));
   }

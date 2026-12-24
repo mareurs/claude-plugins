@@ -174,7 +174,8 @@ checkout may be absent here. ` : '';
   msg += `PROJECT BOOTSTRAP: workspace(action="activate", path="${root}") is your FIRST
 codescout call. It prewarms LSP and registers dependencies.
 It is safe: it moves only your own project, not your
-parent's.${miner ? (where ? ` ${where.trimEnd()}` : '') : ` ${where}Exception: if your task names a different project root, follow that directive.`}
+parent's.${miner ? (where ? ` ${where.trimEnd()}` : '') : ` ${where}Exception: if your task names a different project root, or a linked worktree
+to work in, activate that path instead.`}
 Unless the activate response says \`moved: this subagent\`, activate the original root again before you finish.`;
 } else {
   msg += 'Call workspace(action="activate", path="<project root>") first.';

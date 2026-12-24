@@ -6,6 +6,7 @@
 //     `<session_id>/<agent_id>`, `agent_links/<session_id>` holds the parent session id.
 //   - recordAgentRoot / readAgentRoot: the project a subagent activated for itself, for the write
 //     guards that resolve a relative path.
+//   - recordAgentPin / readAgentPin: the last `workspace=` a subagent gave, for relative-write-guard.
 import { join, isAbsolute } from './io.mjs';
 
 // The server's limits: a safe file name, and one line of at most 512 bytes.
@@ -39,15 +40,22 @@ export async function writeAgentRecord(fs, env, sub, key, value) {
 const safe = (s) => String(s).replace(/[^A-Za-z0-9_-]/g, '_');
 
 // Under io.tmp: held in memory in the mod, a temp file under Node.
-function rootFile(input, io) {
+function agentFile(kind, input, io) {
   if (!input.agent_id || !input.session_id) return null;
-  return join(io.tmp, 'cs-agent-roots', safe(input.session_id), safe(input.agent_id));
+  return join(io.tmp, kind, safe(input.session_id), safe(input.agent_id));
 }
+const rootFile = (input, io) => agentFile('cs-agent-roots', input, io);
+const pinFile = (input, io) => agentFile('cs-agent-pins', input, io);
 
-/** Keep the directory a subagent activated. Any other activation target forgets the last one. */
+/**
+ * Keep the directory a subagent activated. Any other activation target forgets the last one. The
+ * activation is newer than every pin, so the kept pin goes.
+ */
 export async function recordAgentRoot(input, path, io) {
   const file = rootFile(input, io);
   if (!file) return;
+  const pin = pinFile(input, io);
+  if (await io.exists(pin)) await io.remove(pin);
   if (isAbsolute(path) && (await io.stat(path))?.kind === 'dir') await io.write(file, path);
   else if (await io.exists(file)) await io.remove(file);
 }
@@ -55,5 +63,19 @@ export async function recordAgentRoot(input, path, io) {
 /** The directory this call's subagent activated, or null (the parent, or no activation). */
 export async function readAgentRoot(input, io) {
   const file = rootFile(input, io);
+  return (file && (await io.read(file))) || null;
+}
+
+/** Keep the `workspace=` of a subagent's codescout call, when it has an absolute one. */
+export async function recordAgentPin(input, io) {
+  const file = pinFile(input, io);
+  const pin = input.tool_input && input.tool_input.workspace;
+  if (!file || typeof pin !== 'string' || !isAbsolute(pin)) return;
+  if ((await io.read(file)) !== pin) await io.write(file, pin);
+}
+
+/** The last directory this call's subagent pinned since its last activation, or null. */
+export async function readAgentPin(input, io) {
+  const file = pinFile(input, io);
   return (file && (await io.read(file))) || null;
 }

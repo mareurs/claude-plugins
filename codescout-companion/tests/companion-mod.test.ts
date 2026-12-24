@@ -2676,6 +2676,33 @@ test('a worktree subagent is judged by its own cwd, not the session cwd', async 
   expect(main.deny ?? '').not.toContain('WORKTREE WRITE BLOCKED')
 })
 
+test('a subagent that pinned a worktree is refused an unpinned relative write; the main agent is not', async ($, on) => {
+  const MAIN = `${W}/main`
+  const WT = `${W}/wt`
+  world(on, {
+    cwd: MAIN,
+    env: ENV,
+    files: {
+      [`${MAIN}/.git/HEAD`]: 'ref: refs/heads/main\n',
+      [`${WT}/.git`]: `gitdir: ${MAIN}/.git/worktrees/wt\n`,
+      [`${MAIN}/.git/worktrees/wt/HEAD`]: 'ref: refs/heads/feature\n',
+      [`${MAIN}/.git/worktrees/wt/commondir`]: '../..\n',
+    },
+  })
+  on('agent.list', () => ({ value: [{ id: 'a1', type: 'general-purpose', description: 'd', status: 'running', cwd: MAIN }] }))
+  const edit = { tool: 'mcp__codescout__edit_file', path: 'x', old_string: 'a', new_string: 'b' }
+  await $.tool.call({ tool: 'mcp__codescout__read_file', path: 'x', workspace: WT, agentId: 'a1' } as any)
+
+  const sub: any = await $.tool.call({ ...edit, agentId: 'a1' } as any)
+  const pinned: any = await $.tool.call({ ...edit, workspace: WT, agentId: 'a1' } as any)
+  const main: any = await $.tool.call(edit as any)
+
+  expect(sub.deny).toContain('RELATIVE PATH WITHOUT workspace')
+  expect(sub.deny).toContain(`workspace="${WT}"`)
+  expect(pinned.deny ?? '').not.toContain('RELATIVE PATH')
+  expect(main.deny ?? '').not.toContain('RELATIVE PATH')
+})
+
 test('another subagent and the main agent are passed on as before', async ($, on) => {
   const { w } = await rootedSubagent($, on)
   // no codescout in the pool: the guard stands aside, so what is passed on shows as FALLTHROUGH

@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { writeAgentRecord, readAgentRoot } from './agent-records.mjs';
-import { worktreeWriteDenyReason, dirtyCheckContext } from './edit-guards.mjs';
+import { editGuards, worktreeWriteDenyReason, dirtyCheckContext } from './edit-guards.mjs';
 import { activateProjectContext } from './post-tool.mjs';
 import { nodeIo } from '../io-node.mjs';
 
@@ -161,4 +161,82 @@ test('a first relative activate resolves against the session root', () => sandbo
   const { other, io, activate, write } = await world(t);
   await activate('../other', 'a1', { response: buffered('this subagent') });
   assert.equal(await readAgentRoot(write('a1'), io), other);
+}));
+
+// A subagent that works in a linked worktree by pinning each call, while its own project is the main
+// checkout. Friction 2026-12-21 (codescout box quality/frictions): one forgotten pin wrote to the main
+// checkout. Its cwd is the main checkout, so the cwd of the call says nothing.
+async function pinnedWorld(t) {
+  const w = await world(t);
+  rmSync(join(w.wt, '.cs-worktree-pending'));
+  const io = { ...w.io, env: (n) => (n === 'CLAUDE_PROJECT_DIR' ? w.main : n === 'CLAUDE_CONFIG_DIR' ? join(t, 'profile') : w.io.env(n)) };
+  const call = async (tool, agent_id, tool_input) => (await editGuards(
+    { tool_name: `mcp__codescout__${tool}`, tool_input, session_id: 's1', cwd: w.main, agent_id }, io, { HAS_CODESCOUT: 'true', BLOCK_READS: 'false' })).deny ?? null;
+  const edit = (agent_id, extra = {}) => call('edit_file', agent_id, { path: 'a.txt', ...extra });
+  return { ...w, io, call, edit };
+}
+
+test('a subagent that pinned a worktree and forgets the pin on a write is refused, with both ways out', () => sandbox(async (t) => {
+  const { main, wt, call, edit } = await pinnedWorld(t);
+  assert.equal(await call('read_file', 'a1', { path: 'a.txt', workspace: wt }), null);
+  const reason = await edit('a1');
+  assert.ok(reason, 'the write would land in the main checkout');
+  for (const part of [`resolves in ${main}`, `workspace="${wt}"`, `workspace="${main}"`]) assert.ok(reason.includes(part), `${part} in: ${reason}`);
+  for (const tool of ['edit_code', 'create_file']) assert.ok(await call(tool, 'a1', { path: 'a.txt' }), tool);
+}));
+
+test('it is refused too when it had activated the main checkout before the pin', () => sandbox(async (t) => {
+  const { main, wt, io, activate, call, edit } = await pinnedWorld(t);
+  await activate(main, 'a1');
+  assert.equal(await readAgentRoot({ session_id: 's1', agent_id: 'a1' }, io), main);
+  await call('grep', 'a1', { pattern: 'x', workspace: wt });
+  assert.ok(await edit('a1'));
+}));
+
+test('a pinned write, an absolute path, a read, the parent and another subagent pass', () => sandbox(async (t) => {
+  const { main, wt, call, edit } = await pinnedWorld(t);
+  await call('read_file', 'a1', { path: 'a.txt', workspace: wt });
+  assert.equal(await edit('a2'), null);
+  assert.equal(await edit(undefined), null);
+  assert.equal(await call('read_file', 'a1', { path: 'a.txt' }), null);
+  assert.equal(await edit('a1', { path: join(main, 'a.txt') }), null);
+  assert.equal(await edit('a1', { workspace: wt }), null);
+}));
+
+test('the parent that pinned a worktree is not refused', () => sandbox(async (t) => {
+  const { wt, call, edit } = await pinnedWorld(t);
+  await call('read_file', undefined, { path: 'a.txt', workspace: wt });
+  assert.equal(await edit(undefined), null);
+}));
+
+test('the last word wins: an activate after the pin, or a pin to the main checkout, ends the refusal', () => sandbox(async (t) => {
+  const { main, wt, activate, call, edit } = await pinnedWorld(t);
+  await call('read_file', 'a1', { path: 'a.txt', workspace: wt });
+  assert.ok(await edit('a1'));
+  await activate(main, 'a1');
+  assert.equal(await edit('a1'), null, 'it chose the main checkout after the pin');
+  await call('read_file', 'a2', { path: 'a.txt', workspace: wt });
+  assert.equal(await edit('a2', { workspace: main }), null);
+  assert.equal(await edit('a2'), null, 'its last pin is the main checkout');
+}));
+
+test('a subagent that activated a worktree, or whose project is another repository, is not refused for a pin elsewhere', () => sandbox(async (t) => {
+  const { main, wt, other, activate, call, edit } = await pinnedWorld(t);
+  const wt2 = join(t, 'wt2');
+  execFileSync('git', ['-C', main, 'worktree', 'add', '-q', wt2]);
+  await activate(wt2, 'a1');
+  await call('read_file', 'a1', { path: 'a.txt', workspace: wt });
+  assert.equal(await edit('a1'), null, 'it works in wt2 and only read wt');
+  await activate(other, 'a2');
+  await call('read_file', 'a2', { path: 'a.txt', workspace: wt });
+  assert.equal(await edit('a2'), null);
+}));
+
+test('without a declared project or CLAUDE_PROJECT_DIR the cwd names the checkout', () => sandbox(async (t) => {
+  const { main, wt, io } = await pinnedWorld(t);
+  const bare = { ...io, env: (n) => (n === 'CLAUDE_PROJECT_DIR' ? undefined : io.env(n)) };
+  const call = (tool, tool_input) => editGuards(
+    { tool_name: `mcp__codescout__${tool}`, tool_input, session_id: 's1', cwd: main, agent_id: 'a1' }, bare, { HAS_CODESCOUT: 'true', BLOCK_READS: 'false' });
+  await call('read_file', { path: 'a.txt', workspace: wt });
+  assert.match((await call('edit_file', { path: 'a.txt' })).deny ?? '', /RELATIVE PATH WITHOUT workspace/);
 }));
