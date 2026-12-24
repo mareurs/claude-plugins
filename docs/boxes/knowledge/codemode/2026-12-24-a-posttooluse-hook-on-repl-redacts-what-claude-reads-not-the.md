@@ -36,6 +36,6 @@ topics:
 
 **Checked by:** `claude -p` runs with Haiku on 2.1.358, 2026-12-24, with `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1` and the hook in `--settings`, on files that hold `marker-7431`. Docs: https://code.claude.com/docs/en/code-mode, "Check code output with a hook"; https://code.claude.com/docs/en/hooks, "Block the action when a hook fails". The docs warn that a broken shape can give Claude the unredacted output; the two shapes tried here did not.
 
-**Not tested:** images and PDFs, background scripts, an interactive session, a hook that times out, a separate `PostToolUse` hook on the nested tool.
+**Not tested:** images and PDFs, background scripts, an interactive session.
 
-**Why it matters:** `PostToolUse` comes after the script has run, so `onFailure: "block"` has nothing left to block. To keep a secret from the model, deny the read (a `Read` or `Bash` deny rule, or a `PreToolUse` hook with `onFailure: "block"`). Use redaction on `REPL` as a second layer, have the script catch its own errors and always print the full shape.
+**Why it matters:** `PostToolUse` comes after the script has run, so `onFailure: "block"` has nothing left to block. To keep a secret from the model, stop the read before it runs; which guards held is in [[2026-12-24-keep-a-file-from-a-code-mode-script-pretooluse-with]], with the hook that times out and redaction on the nested tool. Use redaction on `REPL` as a second layer, have the script catch its own errors and always print the full shape.
