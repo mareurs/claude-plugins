@@ -34,7 +34,7 @@ Read on 2026-12-24: https://code.claude.com/docs/en/code-mode, https://code.clau
 - Code Mode with a mod that hooks tool calls needs 2.1.327 or later (docs, changelog). It is a limit on the pair, not on mods alone.
 - `{"permissions": {"ask": ["REPL"]}}` asks before each script (docs). Tested: with nobody to answer, the script did not run, in `bypassPermissions` too.
 - A `PreToolUse` hook that matches `REPL` reads `tool_input.code` (docs, tested).
-- A `PostToolUse` hook that matches `REPL` receives the output in `tool_response` (docs, tested) and can change it with `updatedToolOutput` (docs only).
+- A `PostToolUse` hook that matches `REPL` receives the output in `tool_response` (docs, tested) and can change it with `updatedToolOutput` (docs, tested: [[2026-12-24-a-posttooluse-hook-on-repl-redacts-what-claude-reads-not-the]]).
 - `PreSkillShellCommand` exists since 2.1.332 and can only block (docs, changelog).
 
 The points listed as not found:
