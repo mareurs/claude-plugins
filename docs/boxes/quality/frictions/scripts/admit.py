@@ -13,7 +13,8 @@ entry holds the same number, this entry takes the next one (at most three tries,
 naming both entries).
 
 The verb does not commit: the box commit step takes new files only. It prints the path and the two
-commands to run: `git add -- <path>` and `git commit -m "..." -- <path>`.
+commands to run: `git add -- <path>` and `git commit -m "..." -- <path>`. Right after its first write
+it also prints the commit line on stderr, so a caller's timeout during the re-read does not lose it.
 A refusal prints `NOT DONE — <reason>` and exits 2.
 """
 import argparse
@@ -118,17 +119,44 @@ def entry_rows(root):
     return [r for r in rows if note.is_entry(r, root)]
 
 
+def entries_in_full(root):
+    """Every entry that is not archived, with its fields and its file text (frontmatter included) as `body`.
+
+    One `list` call names them all and the text comes from disk: one `doc.get` per entry starts one
+    process per entry, which took 100 s for 271 entries.
+    """
+    listed = codescout.run(
+        "box", "--project", root, codescout.box.key(), "list", "--all", "--json"
+    )
+    docs = []
+    for row in listed["entries"]:
+        if row["archived"]:
+            continue
+        try:
+            body = Path(root, row["path"]).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as e:
+            raise Refusal(f"cannot read {row['path']}: {e}") from e
+        docs.append(
+            {
+                "rel_path": row["path"],
+                "status": row["status"],
+                "tags": row["tags"],
+                "extra": row["fields"],
+                "body": body,
+            }
+        )
+    return docs
+
+
 def numbered_docs(root):
     """Every entry that can hold an `FR-N` (not `inbox`), read in full."""
-    return [
-        codescout.doc.get(id=note.ref_of(r), full=True)
-        for r in entry_rows(root)
-        if r.get("status") != "inbox"
-    ]
+    return [d for d in entries_in_full(root) if d["status"] != "inbox"]
 
 
 def admit(argv):
-    p = Parser(prog="codescout box frictions admit", add_help=False)
+    # The address this copy of the verb runs under: one file serves a `frictions` collection in any box.
+    box = f"codescout box {codescout.box.key()}"
+    p = Parser(prog=f"{box} admit", add_help=False)
     p.add_argument("key")
     args = p.parse_args(argv)
     root = os.environ.get("CODESCOUT_PROJECT", "")
@@ -137,7 +165,7 @@ def admit(argv):
     wanted = args.key.removesuffix(".md")
     target_row = next((r for r in rows if key_of(r) == wanted or note.ref_of(r) == wanted), None)
     if target_row is None:
-        raise Refusal(f"no entry has the key {args.key}; run `codescout box frictions` to list them")
+        raise Refusal(f"no entry has the key {args.key}; run `{box}` to list them")
     target = codescout.doc.get(id=note.ref_of(target_row), full=True)
     key = key_of(target_row)
     if target.get("status") != "inbox":
@@ -153,10 +181,20 @@ def admit(argv):
     fr = next_fr(docs)
     body = f"## {fr} — {target['title']}\n\n{target['body']}"
     patch = {"status": "open", "extra": {"fr": fr}, "body": body}
+    path = note.relative(target_row, root)
     tries = 0
     while True:
         tries += 1
         codescout.doc.update(id=note.ref_of(target), patch=patch)
+        if tries == 1:
+            # The re-read below can take seconds on a large collection: a caller's timeout that cuts
+            # it still leaves the line that commits the write.
+            print(
+                f"admit: wrote {path} as {fr}; if this call is cut off, commit it with: "
+                f'git add -- {path} && git commit -m "docs(frictions): {key} is {fr}" -- {path}',
+                file=sys.stderr,
+                flush=True,
+            )
         docs = numbered_docs(root)
         rivals = [d for d in docs if key_of(d) != key and fr in tokens(d)]
         if not rivals:
@@ -165,13 +203,12 @@ def admit(argv):
             rival = key_of(rivals[0])
             raise Refusal(
                 f"{key} and {rival} both hold {fr} after {tries} tries; "
-                "`codescout box frictions check` lists the clash, fix one number by hand"
+                f"`{box} check` lists the clash, fix one number by hand"
             )
         fr = next_fr(docs)
         body = FR_HEADING.sub(f"## {fr} — ", body, count=1)
         patch = {"extra": {"fr": fr}, "body": body}
 
-    path = note.relative(target_row, root)
     print(f"admitted {key} as {fr}")
     print(f"path: {path}")
     print("commit it with:")

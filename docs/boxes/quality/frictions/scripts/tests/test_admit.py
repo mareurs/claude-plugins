@@ -14,7 +14,6 @@ from pathlib import Path
 import pytest
 
 VERB_PATH = Path(__file__).resolve().parent.parent / "admit.py"
-ROOT = "/home/dev/checkout"
 BOX_DIR = "docs/boxes/quality/frictions"
 REFUSAL = "NOT DONE — "
 
@@ -40,10 +39,13 @@ class FakeCodescout(types.ModuleType):
     class CodescoutError(Exception):
         pass
 
-    def __init__(self):
+    def __init__(self, root):
         super().__init__("codescout")
+        self.root = root
+        self.lists = 0
         self.docs = {}
         self.updates = []
+        self.gets = 0
         self.after_update = None
         # The derived read of an opted-in checkout: rows and heads name a document by `rel_path`
         # and `key`, with no `id` and no `abs_path` (E4c-2).
@@ -55,7 +57,7 @@ class FakeCodescout(types.ModuleType):
                 return row
             row = dict(row)
             abs_path = row.pop("abs_path")
-            row["rel_path"] = abs_path[len(ROOT) + 1 :]
+            row["rel_path"] = abs_path[len(fake.root) + 1 :]
             row["key"] = row.pop("id")
             return row
 
@@ -65,7 +67,7 @@ class FakeCodescout(types.ModuleType):
                     raise AssertionError(f"unexpected find: {filters}")
                 rows = [
                     {"id": "readme-id", "title": "frictions", "status": "active", "kind": "collection",
-                     "abs_path": f"{ROOT}/{BOX_DIR}/readme.md"}
+                     "abs_path": f"{fake.root}/{BOX_DIR}/readme.md"}
                 ]
                 for d in fake.docs.values():
                     rows.append({k: d[k] for k in ("id", "title", "status", "abs_path")} | {"kind": "entry"})
@@ -74,6 +76,7 @@ class FakeCodescout(types.ModuleType):
             def get(self, **args):
                 if args["id"] == "readme-id":
                     raise AssertionError("the readme is not an entry")
+                fake.gets += 1
                 d = fake.docs[args["id"]]
                 return named({k: (dict(d[k]) if k == "extra" else d[k])
                               for k in ("id", "title", "status", "abs_path", "extra", "body")})
@@ -101,6 +104,24 @@ class FakeCodescout(types.ModuleType):
         self.doc = Doc()
         self.box = Box()
 
+    def run(self, *argv):
+        """`codescout box --project <root> <key> list --all --json`: one call for all entries. Each entry's file is
+        written here, so a script that reads a body from disk sees the state of this moment."""
+        assert argv == ("box", "--project", self.root, self.box.key(), "list", "--all", "--json"), argv
+        self.lists += 1
+        entries = []
+        for key, d in self.docs.items():
+            rel = f"{BOX_DIR}/{key}.md"
+            path = Path(self.root) / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(f"---\nstatus: {d['status']}\n---\n\n{d['body']}", encoding="utf-8")
+            entries.append(
+                {"key": key, "title": d["title"], "status": d["status"], "path": rel,
+                 "archived": d.get("archived", False), "tags": d.get("tags", []),
+                 "fields": {k: v for k, v in d["extra"].items() if k != "entry_kind"}}
+            )
+        return {"schema_version": 1, "shown": True, "entries": entries}
+
     def add(self, key, status="open", fr=None, body=None, title=None):
         extra = {"entry_kind": "friction"}
         if fr:
@@ -109,17 +130,17 @@ class FakeCodescout(types.ModuleType):
             "id": key,
             "title": title or f"Title of {key}",
             "status": status,
-            "abs_path": f"{ROOT}/{BOX_DIR}/{key}.md",
+            "abs_path": f"{self.root}/{BOX_DIR}/{key}.md",
             "extra": extra,
             "body": body if body is not None else f"## {fr} — Title of {key}\n\ntext\n",
         }
 
 
 @pytest.fixture
-def world(monkeypatch):
-    fake = FakeCodescout()
+def world(monkeypatch, tmp_path):
+    fake = FakeCodescout(str(tmp_path))
     monkeypatch.setitem(sys.modules, "codescout", fake)
-    monkeypatch.setenv("CODESCOUT_PROJECT", ROOT)
+    monkeypatch.setenv("CODESCOUT_PROJECT", fake.root)
     spec = importlib.util.spec_from_file_location("frictions_admit_under_test", VERB_PATH)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -159,6 +180,17 @@ def test_admit_reads_rows_named_by_rel_path_and_key(world, monkeypatch, capsys):
     [(entry_id, patch)] = world.updates
     assert entry_id == "2026-11-21-new"
     assert patch["extra"] == {"fr": "FR-2"}
+
+
+def test_admit_reads_one_entry_by_itself_and_the_rest_with_one_call_per_pass(
+    world, monkeypatch, capsys
+):
+    for n in range(1, 30):
+        world.add(f"2026-11-10-e{n}", fr=f"FR-{n}")
+    world.add("2026-11-21-new", status="inbox", body=GOOD_BODY)
+    code, out = run(world, monkeypatch, capsys, ["2026-11-21-new"])
+    assert code == 0, out
+    assert (world.gets, world.lists) == (1, 2)
 
 
 def test_the_first_promotion_of_an_empty_collection_is_fr_1(world, monkeypatch, capsys):
@@ -288,6 +320,29 @@ def test_a_number_that_stays_taken_is_refused_after_three_tries(world, monkeypat
     assert len(world.updates) == 3
 
 
+# The verb names the collection it runs in, so one copy serves a `frictions` collection in any box.
+def test_admit_names_the_address_it_runs_under_in_the_unknown_key_refusal(world, monkeypatch, capsys):
+    monkeypatch.setattr(world.box, "key", lambda: "other/frictions")
+    code, out = run(world, monkeypatch, capsys, ["2026-11-21-nothing"])
+    assert code == 2
+    assert "`codescout box other/frictions`" in out
+
+
+def test_admit_names_the_address_it_runs_under_in_the_clash_refusal(world, monkeypatch, capsys):
+    monkeypatch.setattr(world.box, "key", lambda: "other/frictions")
+    world.add("2026-11-21-new", status="inbox", body=GOOD_BODY, title="Mine")
+    count = {"n": 0}
+
+    def always_taken(id):
+        count["n"] += 1
+        world.add(f"2026-11-21-rival-{count['n']}", status="open", fr=world.docs[id]["extra"]["fr"])
+        world.after_update = always_taken
+
+    world.after_update = always_taken
+    code, out = run(world, monkeypatch, capsys, ["2026-11-21-new"])
+    assert code == 2
+    assert "`codescout box other/frictions check`" in out
+
 def test_admit_prints_the_pathspec_commit_and_does_not_commit(world, monkeypatch, capsys):
     world.add("2026-11-21-new", status="inbox", body=GOOD_BODY, title="The tool says nothing")
     code, out = run(world, monkeypatch, capsys, ["2026-11-21-new"])
@@ -297,6 +352,29 @@ def test_admit_prints_the_pathspec_commit_and_does_not_commit(world, monkeypatch
     assert f"git add -- {path}" in lines
     assert f'git commit -m "docs(frictions): 2026-11-21-new is FR-1" -- {path}' in lines
     assert "subprocess" not in vars(world.verb)
+
+
+def test_admit_prints_the_commit_line_on_stderr_before_it_reads_the_collection_again(
+    world, monkeypatch, capsys
+):
+    # A caller's timeout that cuts the verb after its write, during the re-read that checks for a
+    # second holder of the number, still leaves the line that commits the entry.
+    # docs/boxes/quality/frictions/2026-12-18-frictions-admit-ran-past-30-s-on-a-230-entry-collection-and.md
+    class Cut(Exception):
+        pass
+
+    def cut(*argv):
+        raise Cut()
+
+    world.add("2026-11-21-new", status="inbox", body=GOOD_BODY, title="Mine")
+    world.after_update = lambda id: monkeypatch.setattr(world, "run", cut)
+    monkeypatch.setattr(sys, "stdin", io.StringIO(""))
+    with pytest.raises(Cut):
+        world.verb.main(["2026-11-21-new"])
+    err = capsys.readouterr().err
+    path = f"{BOX_DIR}/2026-11-21-new.md"
+    assert f"wrote {path} as FR-1" in err, err
+    assert f'git add -- {path} && git commit -m "docs(frictions): 2026-11-21-new is FR-1" -- {path}' in err, err
 
 
 def test_the_module_docstring_first_line_is_the_box_description(world):

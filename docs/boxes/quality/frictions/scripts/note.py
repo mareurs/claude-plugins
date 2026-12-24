@@ -1,8 +1,10 @@
 """File one friction in the frictions inbox, with the caller's recent failed calls attached.
 
-Input is either flags or one JSON object on stdin (stdin is read only when `--title` is absent):
-    --title "..." --tool grep [--body "..."] [--kind other] [--severity low] [--tag system ...]
+Input is either flags with `--title` and `--tool` or one JSON object on stdin:
+    --title "..." --tool grep [--body "..." | --text body SOURCE] [--kind other] [--severity low] [--tag system ...]
     {"title": "...", "tool": "grep", "body": "...", "kind": "other", "severity": "low", "tags": ["system"]}
+`--text body SOURCE` reads a UTF-8 file or raw text on stdin when SOURCE is `-`.
+Without `--title`, stdin is reserved for the JSON object.
 Other flags: `--no-evidence` (attach nothing), `--minutes 30` and `--rows 5` (the window and the
 most rows attached), `--db <path>` (default: the usage database of the main checkout).
 `--tag` is repeatable and joins the JSON `tags`; repeats are filed once. A tag is lowercase letters
@@ -22,6 +24,7 @@ A refusal prints `NOT DONE — <reason>` and exits 2:
   - the title or the tool is missing, or the kind or the severity is not in its list;
   - a tag has a bad shape, or `tags` is not a list of strings;
   - another absolute path is left in the title or body after the checkout root became `<project>`;
+  - a private token configured in `.codescout/private-tokens.txt` or `CODESCOUT_PRIVATE_TOKENS` appears in the title or body;
   - a live entry of this collection has the same title (case, spacing and punctuation aside).
 The entry is created through `codescout.doc.create`, the one write door; the usage database is
 opened read-only and this verb opens no file for writing.
@@ -37,7 +40,6 @@ from pathlib import Path
 
 import codescout
 
-COLLECTION = "frictions"
 ENTRY_KIND = "friction"
 KINDS = [
     "wrong-guidance", "misleading-output", "gate-too-strict", "gate-too-loose", "param-confusion",
@@ -51,7 +53,7 @@ MAX_TAG_LEN = 32
 # The vocabulary of known tags: a section of the entry template, edited by hand, one bullet per tag.
 TEMPLATE_REL = "docs/trackers/frictions/entry-template.md"
 KNOWN_TAG_BULLET = re.compile(r"^- `([^`]+)`\s*[—-]\s*(.+)$")
-OPEN_BUG_STATUSES = ["open", "taken", "investigating"]
+OPEN_BUG_STATUSES = ["open", "taken", "investigating", "landed", "zombie"]
 CLOSED_FRICTION_STATUSES = {"fixed-verified", "wontfix", "not-a-friction", "duplicate"}
 NOT_ENTRIES = {"readme.md"}
 BUGS_BOX_DIR = "docs/boxes/quality/bugs/"
@@ -62,10 +64,11 @@ REFUSAL = "NOT DONE — "
 # attached to the next `note` it would be a loop, so these rows are neither evidence nor part of a run.
 # `note` also creates its entry through the door, which writes a `call:doc` row that names the
 # collection: a create that fails there is the box's own failure, so the second clause leaves it out.
+# A call names this collection by its address or by its bare name: the parameters are `own_names()`.
 OWN_BOX_ROWS = (
-    "NOT (tool_name = 'call:box' AND COALESCE(json_extract(input_json, '$.key'), '') = 'frictions')"
+    "NOT (tool_name = 'call:box' AND COALESCE(json_extract(input_json, '$.key'), '') IN (?, ?))"
     " AND NOT (tool_name = 'call:doc'"
-    " AND COALESCE(json_extract(input_json, '$.collection'), '') = 'frictions')"
+    " AND COALESCE(json_extract(input_json, '$.collection'), '') IN (?, ?))"
 )
 
 # A path that belongs to someone's machine: a home or temp directory, or a Windows drive path.
@@ -76,6 +79,8 @@ _END = r"""[^\s"'`<>)\]},;]*"""
 FOREIGN_PATH = re.compile(
     r"(?<![\w.\-])(?:/(?:home|Users|tmp)/" + _END + r"|[A-Za-z]:[\\/]" + _END + r")"
 )
+PRIVATE_TOKENS_REL = ".codescout/private-tokens.txt"
+PRIVATE_TOKENS_ENV = "CODESCOUT_PRIVATE_TOKENS"
 STOPWORDS = {
     "the", "and", "for", "with", "that", "this", "from", "into", "when", "but", "not",
     "are", "was", "does", "did", "has", "have", "its", "than", "then",
@@ -86,16 +91,75 @@ class Refusal(Exception):
     """The verb refuses to file; the message is the reason."""
 
 
-def usage_db_path(root):
-    """`<root>/.codescout/usage.db`; for a linked worktree, the main checkout's database."""
+def main_checkout_root(root):
+    """For a linked worktree, the main checkout root; otherwise `Path(root)`."""
     root_path = Path(root)
     git = root_path / ".git"
     if git.is_file():
         lines = git.read_text(encoding="utf-8").strip().splitlines()
         match = re.match(r"gitdir:\s*(.+?)/\.git/worktrees/[^/]+/?$", lines[0]) if lines else None
         if match:
-            return Path(match.group(1)) / ".codescout" / "usage.db"
-    return root_path / ".codescout" / "usage.db"
+            return Path(match.group(1))
+    return root_path
+
+
+def usage_db_path(root):
+    """`<root>/.codescout/usage.db`; for a linked worktree, the main checkout's database."""
+    return main_checkout_root(root) / ".codescout" / "usage.db"
+
+
+def private_tokens(root):
+    """Configured private tokens that must not appear in a public friction note.
+
+    Read from `<root>/.codescout/private-tokens.txt` (and the main checkout's copy when in a
+    linked worktree, one token per line, `#` comments and blank lines ignored) plus
+    `CODESCOUT_PRIVATE_TOKENS` (comma-, semicolon-, or newline-separated).
+    """
+    tokens = []
+    seen = set()
+    files = []
+    if root:
+        root_path = Path(root)
+        files.append(root_path / PRIVATE_TOKENS_REL)
+        main = main_checkout_root(root)
+        if main != root_path:
+            files.append(main / PRIVATE_TOKENS_REL)
+    for path in files:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        for raw in text.splitlines():
+            line = raw.strip()
+            if not line or line.startswith("#"):
+                continue
+            key = line.casefold()
+            if key not in seen:
+                seen.add(key)
+                tokens.append(line)
+    env_val = os.environ.get(PRIVATE_TOKENS_ENV, "")
+    for raw in re.split(r"[,;\n]", env_val):
+        tok = raw.strip()
+        if not tok:
+            continue
+        key = tok.casefold()
+        if key not in seen:
+            seen.add(key)
+            tokens.append(tok)
+    return tokens
+
+
+def _private_token_pattern(tokens):
+    ordered = sorted(tokens, key=len, reverse=True)
+    body = "|".join(re.escape(t) for t in ordered)
+    return re.compile(r"(?<![A-Za-z0-9_])(?:" + body + r")(?![A-Za-z0-9_])", re.IGNORECASE)
+
+
+def own_names():
+    """The parameters of `OWN_BOX_ROWS`: the address this verb runs under and its bare collection
+    name, once for the `call:box` clause and once for the `call:doc` clause."""
+    names = [codescout.box.key(), codescout.box.collection()]
+    return names + names
 
 
 def root_session(value):
@@ -145,7 +209,7 @@ def failed_rows(conn, session, since, limit):
         "SELECT id, tool_name, err_family, called_at, error_msg, cc_session_id, input_json"
         f" FROM tool_calls WHERE outcome != 'success' AND called_at >= ? AND {OWN_BOX_ROWS}"
     )
-    params = [since]
+    params = [since] + own_names()
     if session:
         escaped = session.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         sql += " AND (cc_session_id = ? OR cc_session_id LIKE ? ESCAPE '\\')"
@@ -170,19 +234,31 @@ def roots(root):
 
 
 def scrub(text, root, redact=False):
-    """The checkout root becomes `<project>`. Another machine path is refused, or with `redact`
-    replaced by `<path>` (for text the verb did not write itself, such as an attached error)."""
+    """The checkout root becomes `<project>`. Another machine path or a configured private token
+    is refused, or with `redact` replaced by `<path>` / `<private>` (for text the verb did not
+    write itself, such as an attached error)."""
     for r in roots(root):
         # The root counts only when it ends the name: `<root>.worktrees/x` is another directory.
         text = re.sub(re.escape(r) + r"(?![\w.\-])", "<project>", text)
     leftovers = FOREIGN_PATH.findall(text)
     if leftovers and redact:
-        return FOREIGN_PATH.sub("<path>", text)
-    if leftovers:
+        text = FOREIGN_PATH.sub("<path>", text)
+    elif leftovers:
         raise Refusal(
             "another absolute path is left; write it as <project>/... or remove it: "
             + ", ".join(dict.fromkeys(leftovers))
         )
+    tokens = private_tokens(root)
+    if tokens:
+        pattern = _private_token_pattern(tokens)
+        hits = pattern.findall(text)
+        if hits and redact:
+            text = pattern.sub("<private>", text)
+        elif hits:
+            raise Refusal(
+                "private token is not allowed in a public friction note; generalize it: "
+                + ", ".join(dict.fromkeys(hits))
+            )
     return text
 
 
@@ -228,10 +304,12 @@ class Parser(argparse.ArgumentParser):
 
 
 def parse(argv):
-    p = Parser(prog="codescout box frictions note", add_help=False)
+    p = Parser(prog=f"codescout box {codescout.box.key()} note", add_help=False)
     p.add_argument("--title")
     p.add_argument("--tool")
-    p.add_argument("--body")
+    body = p.add_mutually_exclusive_group()
+    body.add_argument("--body")
+    body.add_argument("--text", nargs=2, metavar=("FIELD", "SOURCE"))
     p.add_argument("--kind")
     p.add_argument("--severity")
     p.add_argument("--tag", action="append", default=[])
@@ -246,6 +324,8 @@ def read_fields(args):
     """The title, tool, body, kind and severity, from flags or from one JSON object on stdin."""
     data = {}
     if args.title is None:
+        if args.text is not None:
+            raise Refusal("--text body SOURCE needs --title; give --title and --tool")
         text = sys.stdin.read()
         if text.strip():
             try:
@@ -267,11 +347,26 @@ def read_fields(args):
             raise Refusal(f"`{name}` is missing or empty; it must be a non-empty string")
         out[name] = value.strip()
     body = data.get("body", "")
+    if args.text is not None:
+        field, source = args.text
+        if field != "body":
+            raise Refusal(f"--text body SOURCE is the supported form; got field {field!r}")
+        try:
+            body = sys.stdin.read() if source == "-" else Path(source).read_bytes().decode("utf-8")
+        except (OSError, UnicodeError) as e:
+            raise Refusal(
+                f"cannot read {source!r} as UTF-8: {e}; give a UTF-8 file or use --text body -"
+            ) from e
     if not isinstance(body, str):
         raise Refusal("`body` must be a string")
     out["body"] = body
     out["kind"] = data.get("kind", "other")
     out["severity"] = data.get("severity", "low")
+    out["understood"] = []
+    if isinstance(out["severity"], str) and out["severity"].strip().lower() == "medium":
+        # The bugs box spells it `medium`. Read it, and say what was understood.
+        out["understood"].append(f"understood: severity `{out['severity']}` as `med`")
+        out["severity"] = "med"
     if out["kind"] not in KINDS:
         raise Refusal(f"`kind` must be one of: {', '.join(KINDS)}")
     if out["severity"] not in SEVERITIES:
@@ -464,7 +559,7 @@ def file_note(argv):
     if session:
         extra["session"] = session
     result = codescout.doc.create(
-        collection=COLLECTION, kind=ENTRY_KIND, title=title, extra=extra, body=body,
+        collection=codescout.box.key(), kind=ENTRY_KIND, title=title, extra=extra, body=body,
         **({"tags": fields["tags"]} if fields["tags"] else {}),
     )
     key = result.get("key") if isinstance(result, dict) else None
@@ -473,6 +568,8 @@ def file_note(argv):
 
     print(key)
     print(evidence_line)
+    for line in fields["understood"]:
+        print(line)
     for line in tag_lines(fields["tags"], known_tags(root)):
         print(line)
     if found:

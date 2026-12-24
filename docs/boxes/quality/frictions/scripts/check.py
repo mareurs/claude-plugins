@@ -74,7 +74,7 @@ def tag_findings(docs, known):
 
     `docs` are the entries read in full; `known` is `note.known_tags(root)`: None when the
     vocabulary is missing, which skips both findings. Entry tags that drift among themselves, with
-    no listed tag among them, are a finding of `codescout box <key> check` itself, which runs before
+    no listed tag among them, are a finding of `codescout box <box>/<collection> check` itself, which runs before
     this script, so they are not reported twice.
     """
     if known is None:
@@ -102,10 +102,11 @@ def tag_findings(docs, known):
 def main(argv=None):
     root = os.environ.get("CODESCOUT_PROJECT", "")
     try:
-        docs = [
-            codescout.doc.get(id=admit.note.ref_of(r), full=True) for r in admit.entry_rows(root)
-        ]
+        docs = admit.entries_in_full(root)
         found = findings(docs) + tag_findings(docs, admit.note.known_tags(root))
+    except admit.Refusal as e:
+        print(f"{REFUSAL}{e}")
+        return 2
     except codescout.CodescoutError as e:
         print(f"{REFUSAL}codescout failed: {e}")
         return 2
