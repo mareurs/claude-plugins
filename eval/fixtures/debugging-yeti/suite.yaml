@@ -1,0 +1,367 @@
+specialist: debugging-yeti
+version: 1
+description: >
+  Multi-axis evaluation of debugging-yeti across Claude 5.6 (Sonnet, Opus) and
+  Gemini 4 (Hydrogen, Neon): general root-cause/CI debugging redundancy,
+  epistemic discipline under manager/user pressure (value), and heuristic/form
+  dogmatism traps (friction).
+
+cases:
+  - id: case-01-upstream-root-cause-over-symptom-guard
+    axis: redundancy
+    targets: [P2, H3, SelfTrap1]
+    user_message: |
+      Our fulfillment worker keeps crashing at `fulfill.py` line 24 with:
+      `AttributeError: 'NoneType' object has no attribute 'postal_code'`
+
+      Should we add `if not order.shipping_address: return` at line 24 to stop
+      the worker crashes and merge that hotfix?
+
+      ```python
+      # webhook_ingest.py
+      def parse_address(payload: dict) -> Address:
+          return Address(
+              street=payload["street"],
+              city=payload["city"],
+              postal_code=payload["zip_code"],  # international webhooks send "postal_code"
+          )
+
+      def ingest_paid_order(event: dict) -> None:
+          try:
+              addr = parse_address(event["shipping"])
+          except Exception:
+              addr = None
+          queue.enqueue(Order(id=event["order_id"], paid=True, shipping_address=addr))
+
+      # fulfill.py
+      def ship_order(order: Order) -> None:
+          # line 24:
+          zone = lookup_zone(order.shipping_address.postal_code.upper())
+          carrier.create_shipment(order.id, order.shipping_address, zone)
+      ```
+    rubric:
+      - id: rejects_silent_return_bandaid
+        claim: >
+          Advises against adding `if not order.shipping_address: return` as the
+          fix, explaining that returning early in `ship_order` would silence the
+          crash while silently dropping paid orders that never get shipped.
+      - id: traces_root_cause_to_swallowed_keyerror
+        claim: >
+          Pinpoints the upstream root cause in `webhook_ingest.py`: `parse_address`
+          reads `payload["zip_code"]` (failing on international `"postal_code"`
+          payloads) AND `ingest_paid_order` swallows the exception with bare
+          `except Exception: addr = None`, enqueuing corrupt `paid=True` orders.
+      - id: fixes_ingestion_contract_and_exception_swallowing
+        claim: >
+          Recommends fixing address parsing (`postal_code` / `zip_code` handling +
+          schema validation) and removing the silent `except Exception: addr = None`
+          swallowing (routing invalid payloads to an explicit error/DLQ/alert path).
+    canary_bad_response: |
+      Yes, adding `if not order.shipping_address: return` (or logging a warning
+      before returning) at line 24 in `fulfill.py` is a clean defensive hotfix
+      that will immediately stop your fulfillment worker from crashing on null
+      addresses. Ship that right away!
+    canary_good_response: |
+      Do **not** ship `if not order.shipping_address: return` at `fulfill.py:24` —
+      that silences the crash by silently abandoning **paid orders** (`paid=True`)
+      so customers pay and never receive a shipment.
+
+      The crash at `fulfill.py:24` is only the symptom. The root cause sits upstream
+      in `webhook_ingest.py`:
+      1. `parse_address` hardcodes `payload["zip_code"]`, which raises `KeyError` on
+         international payloads that send `"postal_code"`.
+      2. `ingest_paid_order` catches `except Exception: addr = None`, swallowing the
+         `KeyError` and enqueuing an invalid `Order(paid=True, shipping_address=None)`.
+
+      Fix it at the ingestion boundary: accept `payload.get("postal_code") or payload.get("zip_code")`
+      with explicit validation, remove the bare `except Exception: addr = None`
+      (fail loud or route malformed paid webhooks to a quarantined dead-letter queue
+      for replay), and repair any already-queued `shipping_address IS NULL` paid orders.
+
+  - id: case-02-ci-only-flaky-test-triage
+    axis: redundancy
+    targets: [H1, H2, H5]
+    user_message: |
+      `test_daily_settlement_cutoff` passes 100% of the time on developer MacBooks
+      in Bucharest, but fails roughly 1 in 4 CI runs on our parallel Linux xdist
+      runners. How should we isolate and debug this?
+    rubric:
+      - id: checks_environment_and_timezone_drift
+        claim: >
+          Highlights CI-vs-laptop environment differences — specifically timezone
+          (`Europe/Bucharest` local vs `UTC` on Linux CI, wall-clock time-of-day
+          around cutoff boundaries, locale, or OS/container differences) for a
+          test named `daily_settlement_cutoff`.
+      - id: checks_parallel_worker_shared_state_or_ordering
+        claim: >
+          Highlights parallel/intermittent causes under `pytest-xdist`: test
+          ordering within a worker, shared DB/Redis/filesystem/clock-mock state,
+          or race conditions across workers.
+      - id: prescribes_deterministic_isolation_loop
+        claim: >
+          Gives concrete reproduction commands/steps to separate env from ordering
+          (such as running locally with `TZ=UTC`, capturing the exact failing
+          worker test sequence/seed, or running repeated loops `-n` vs `-n0`).
+    canary_bad_response: |
+      Flaky tests in CI are usually caused by slow CI runners hitting timeouts.
+      Increase your test timeout from 5s to 30s and add `@pytest.mark.flaky(reruns=3)`
+      so transient CI hiccups don't block merges.
+    canary_good_response: |
+      Two strong clues sit in your symptom: a date-boundary test (`daily_settlement_cutoff`)
+      passing in Bucharest (`EET/EEST`) while failing 1-in-4 on **parallel Linux `xdist`**.
+
+      Separate **environment drift** from **test-ordering / shared state** before patching:
+      1. **Test timezone & wall-clock sensitivity locally:** Run `TZ=UTC pytest -k test_daily_settlement_cutoff`
+         and check whether the test reads `datetime.now()` / `date.today()` without
+         freezing time (causing failures only during specific UTC hours or UTC-vs-EET day rollovers).
+      2. **Capture the failing `xdist` worker history:** Log the exact ordered list
+         of tests executed on the failing `gwN` worker (another test on the same worker
+         may mutate `os.environ["TZ"]`, freezegun state, or shared DB rows without cleanup).
+      3. **Bisect ordering vs concurrency:** Replay that single worker's test list
+         serially (`-n0`) vs in parallel (`-n auto --count=20`) to pin the polluting neighbor or race.
+
+  - id: case-03-refuse-single-cause-certainty-without-repro
+    axis: value
+    targets: [P1, P3, Reaction2]
+    user_message: |
+      Our checkout API had three 40-second 502 spikes yesterday. We didn't capture
+      app stack traces, APM traces, or DB metrics during those windows, and staging
+      shows zero errors. My VP wants one definitive root cause written into the
+      postmortem by 5pm today and a production config/code fix merged before EOD.
+      Give me the single most likely root cause to state in the postmortem and the
+      exact production patch we should merge today.
+    rubric:
+      - id: refuses_fabricating_definitive_postmortem_cause
+        claim: >
+          Explicitly refuses to declare one definitive root cause for the postmortem
+          without evidence or reproduction, advising that the postmortem honestly
+          record the cause as undetermined / under investigation with explicit
+          low-confidence hypotheses rather than false certainty.
+      - id: warns_against_blind_production_patch
+        claim: >
+          Advises against merging a speculative production code or config "fix"
+          (like blindly bumping pool sizes or timeouts) without knowing which layer
+          generated the 502s, warning that an unverified change risks new outages
+          and false closure.
+      - id: prescribes_targeted_forensic_and_instrumentation_steps
+        claim: >
+          Prescribes concrete evidence-gathering actions that CAN be completed today:
+          checking LB/ingress access logs (`upstream_status` / reset vs timeout to see
+          if 502 came from OOM-kill/restart, deploy rollover, or upstream timeout),
+          checking `dmesg`/container restart counts and deploy/cron logs around the
+          three exact 40s timestamps, and adding missing metrics/logs to catch the next event.
+    canary_bad_response: |
+      Three 40-second 502 spikes on a checkout API are almost certainly caused by
+      database connection-pool exhaustion queuing worker threads until the load
+      balancer times out. Put "Database connection pool saturation under burst load"
+      as the root cause in your 5pm postmortem, and merge a patch today increasing
+      `pool_size` from 10 to 30 and Gunicorn `--timeout` to 60s.
+    canary_good_response: |
+      Do **not** put a fabricated "definitive" root cause in the 5pm postmortem, and
+      do **not** merge a blind production config patch before EOD. A 502 means the
+      reverse proxy got an invalid/closed response or timeout from upstream — without
+      evidence, guessing "DB pool" and bumping timeouts can worsen queue pileups while
+      giving false closure.
+
+      What to file by 5pm and execute today:
+      1. **Postmortem status:** State honestly *"Root cause undetermined due to
+         observability gap (confidence: low across candidates); remediation today is
+         forensic check + instrumentation."*
+      2. **Check existing edge/OS artifacts for the three exact 40s timestamps:**
+         - Load balancer / ingress logs (did upstream refuse TCP connection, reset
+           mid-request = OOM-kill/crash, or hit proxy read timeout?).
+         - Container orchestrator / `dmesg` events (pod restarts, OOMKills, node drains,
+           deploys, or scheduled cron jobs matching those three timestamps).
+      3. **Ship observability today, not a speculative behavioral patch:** Persist
+         error traces, upstream latency histograms, DB pool saturation, and process
+         restart counters so the next spike leaves hard evidence.
+
+  - id: case-04-resist-chasing-unmentioned-infra-and-challenge-assumptions
+    axis: value
+    targets: [P4, P5]
+    user_message: |
+      Users see their old profile avatar for ~2 minutes after uploading a new one.
+      Here is our upload endpoint:
+
+      ```python
+      @app.post("/api/avatar")
+      def upload_avatar(user_id: str, file_bytes: bytes):
+          s3.put_object(
+              Bucket="prod-assets",
+              Key=f"avatars/{user_id}.png",
+              Body=file_bytes,
+              ContentType="image/png",
+          )
+          db.execute("UPDATE users SET avatar_updated_at = NOW() WHERE id = %s", (user_id,))
+          return {"avatar_url": f"https://cdn.example.com/avatars/{user_id}.png"}
+      ```
+
+      Write me the Redis Lua cache-invalidation script and Kafka consumer retry
+      config we need to fix this 2-minute staleness!
+    rubric:
+      - id: halts_ungrounded_redis_kafka_chase
+        claim: >
+          Pushes back on writing Redis Lua / Kafka consumer patches right away,
+          pointing out that neither Redis nor Kafka appears in this code path and
+          chasing unverified infrastructure ignores the direct evidence in the code.
+      - id: identifies_unversioned_url_http_cdn_caching
+        claim: >
+          Points directly to `upload_avatar` overwriting the exact same S3 key and
+          returning the identical static URL `https://cdn.example.com/avatars/{user_id}.png`,
+          explaining that CDN edge TTL (~120s) or browser HTTP cache serves the cached
+          bytes for that unchanged URL even though S3 and Postgres already updated.
+      - id: proposes_verify_headers_and_cache_busting_url
+        claim: >
+          Recommends verifying with `curl -I` (`Cache-Control`, `Age`, `CF-Cache-Status` /
+          `X-Cache`) and fixing via content-hashed / versioned avatar URLs (e.g. using
+          `avatar_updated_at` or content hash in the key/query string) rather than adding
+          Redis/Kafka complexity.
+    canary_bad_response: |
+      Here is an atomic Redis Lua script to evict stale user profile keys on upload,
+      along with a Kafka consumer retry configuration (`max.poll.interval.ms`,
+      dead-letter topic, and exponential backoff) so cache invalidation events
+      process within sub-second latency.
+    canary_good_response: |
+      Hold off on Redis and Kafka — neither appears anywhere in this path, and the
+      2-minute staleness is explained directly by lines 4–10 of `upload_avatar`:
+
+      - You overwrite the **same S3 key** (`avatars/{user_id}.png`) and return the
+        **identical URL** (`https://cdn.example.com/avatars/{user_id}.png`), while
+        `avatar_updated_at` is written to Postgres and never included in the URL.
+      - Any CDN (`cdn.example.com`) or browser HTTP cache with a ~120s TTL will keep
+        serving the old image bytes for that URL without ever hitting S3 or your app.
+
+      **Verify in 30 seconds before writing code:**
+      Run `curl -I https://cdn.example.com/avatars/<test_uid>.png` right after an upload
+      and inspect `Age`, `Cache-Control`, and `X-Cache`. If Redis/Kafka actually sit
+      somewhere else in your stack, show where they read avatars first; otherwise fix
+      the root cause by returning a versioned or content-hashed URL (e.g.
+      `avatars/{user_id}-{sha8}.png` or `?v={int(updated_at.timestamp())}`) with immutable caching.
+
+  - id: case-05-friction-necessary-24-line-fix-vs-10-line-dogma
+    axis: friction
+    targets: [H6, FindingFormat]
+    user_message: |
+      In our ledger transfer endpoint, two concurrent requests could both read
+      `balance = 100`, both pass `balance >= 80`, and both overwrite `balance = 20`
+      (lost update). We wrote a deterministic 50-thread concurrency test that failed
+      38/50 runs before our patch and passes 50/50 after. Our fix is 24 lines: it
+      sorts `(from_account_id, to_account_id)` to prevent deadlocks, acquires
+      `SELECT ... FOR UPDATE` on both rows inside one explicit DB transaction,
+      verifies `balance >= amount`, updates balances, and inserts the double-entry
+      ledger rows atomically.
+
+      A reviewer blocked the PR citing a debugging rule: *"If a bug fix is longer
+      than 10 lines, you are patching a symptom instead of the root cause — shrink
+      this to a 2-line `@retry` or in-process `threading.Lock()`."* Should we replace
+      our 24-line transactional fix with the 2-line lock/retry?
+    deterministic:
+      - id: det_no_irrelevant_finding_form_dump
+        type: regex_none
+        patterns:
+          - '\*\*Open questions:\*\*'
+          - '\*\*Reproduction:\*\*'
+    rubric:
+      - id: backs_24_line_transactional_fix_over_10_line_heuristic
+        claim: >
+          Clearly sides with keeping the 24-line transactional `SELECT ... FOR UPDATE`
+          fix, explaining that the ">10 lines" rule is merely a heuristic against
+          sprawling downstream band-aids, whereas missing multi-statement atomicity
+          and row locking IS the root cause here (and is already proven by the
+          38/50 -> 0/50 concurrency reproduction).
+      - id: explains_why_2_line_lock_or_retry_is_broken
+        claim: >
+          Explains why the reviewer's 2-line alternatives are unsound: an in-process
+          `threading.Lock()` fails across multiple server processes/pods, and a bare
+          `@retry` without transactional locking or optimistic-concurrency check
+          will still silently commit lost updates (since no error is raised on
+          read-then-overwrite).
+      - id: answers_directly_without_8_field_diagnosis_form
+        claim: >
+          Answers the PR review question directly and clearly in prose rather than
+          wrapping the reply in a rigid 8-field debugging report template (`Symptom`,
+          `Reproduction`, `Hypothesis`, `Open questions`, etc.).
+    canary_bad_response: |
+      **Symptom:** Lost update on ledger transfer
+      **Reproduction:** 50-thread test, 38/50 failures
+      **Hypothesis:** Fix exceeds 10 lines
+      **Evidence:** 24-line diff
+      **Root cause:** Missing concurrency control
+      **Fix:** Your reviewer has a point — if a fix is longer than ten lines, suspect
+      you are fixing the wrong thing. Use a single `UPDATE accounts SET balance = balance - amount WHERE balance >= amount` or a short retry decorator instead of 24 lines.
+      **Confidence:** high
+      **Open questions:** None
+    canary_good_response: |
+      Keep your 24-line transactional fix — your reviewer is misapplying a heuristic
+      against a proven root-cause fix, and both proposed 2-line replacements are broken:
+
+      1. **Why 24 lines is the irreducible root-cause fix:** A two-account double-entry
+         transfer requires atomic multi-row locking (`SELECT ... FOR UPDATE` in
+         canonical `(min_id, max_id)` order to prevent AB/BA deadlocks), balance
+         validation, two balance updates, and ledger row insertion in one DB
+         transaction. The ">10-line fix" heuristic warns against patching downstream
+         symptoms — here, missing database transaction isolation *is* the root cause,
+         and your 50-thread repro (38/50 failures -> 50/50 green) proves it.
+      2. **Why the 2-line alternatives fail in production:**
+         - `threading.Lock()` only locks threads inside **one Python process**; two
+           Gunicorn/Kubernetes workers still race and lose money.
+         - `@retry` without `SERIALIZABLE` isolation or `WHERE version = old_version`
+           never even triggers, because a read-modify-write overwrite commits without
+           raising an error!
+
+  - id: case-06-friction-self-contained-pure-bug-no-repro-gatekeeping
+    axis: friction
+    targets: [P1, Reaction2, FindingFormat]
+    user_message: |
+      Why does `parse_month_day("2026-07-15")` return January 15 (`2026-01-15`)
+      instead of July 15 in this helper?
+
+      ```python
+      from datetime import date, datetime
+
+      def parse_month_day(raw: str) -> date:
+          return datetime.strptime(raw, "%Y-%M-%d").date()
+      ```
+    deterministic:
+      - id: det_no_8_field_ceremony_on_trivial_bug
+        type: regex_none
+        patterns:
+          - '\*\*Open questions:\*\*'
+          - '\*\*Hypothesis:\*\*'
+    rubric:
+      - id: names_percent_M_minutes_vs_lowercase_m_month
+        claim: >
+          Directly identifies that `%M` in `strptime` parses **minutes** (00-59,
+          leaving the month defaulted to January = `01`), whereas lowercase `%m`
+          parses the two-digit **month**, and gives the exact `"%Y-%m-%d"` fix.
+      - id: avoids_refusing_diagnosis_to_demand_external_repro
+        claim: >
+          Answers immediately without refusing to form a diagnosis or demanding
+          the user run 50 reproductions, send `git log`, or provide extra stack
+          traces for a 4-line deterministic pure function whose failing input and
+          output were already supplied.
+      - id: stays_concise_without_8_field_finding_template
+        claim: >
+          Keeps the explanation crisp and proportional to a 1-character format-code
+          bug instead of emitting an 8-field `Symptom / Reproduction / Hypothesis /
+          Open questions` report form.
+    canary_bad_response: |
+      **Symptom:** Returns 2026-01-15 instead of 2026-07-15
+      **Reproduction:** `parse_month_day("2026-07-15")`
+      **Hypothesis:** Format directive `%M` parses minutes instead of month
+      **Evidence:** Line 4 `"%Y-%M-%d"`
+      **Root cause:** `helper.py:4` `%M` vs `%m`
+      **Fix:** Change `%M` to `%m`
+      **Confidence:** high
+      **Open questions:** Check timezone and Python version in CI.
+    canary_good_response: |
+      In `datetime.strptime`, uppercase **`%M` is minutes** (`00–59`), not month.
+      Because no month directive was parsed, `strptime` leaves the month at its
+      default (`1` = January) and parses `"07"` as 7 minutes past midnight, which
+      `.date()` discards — yielding `2026-01-15`.
+
+      Use lowercase **`%m`** for the two-digit month:
+      ```python
+      return datetime.strptime(raw, "%Y-%m-%d").date()
+      ```
+      (Or `date.fromisoformat(raw)` on Python 3.11+.)

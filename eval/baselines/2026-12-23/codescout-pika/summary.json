@@ -1,0 +1,739 @@
+{
+  "specialist": "codescout-pika",
+  "arms": {
+    "with": "147f4d8222ae",
+    "without": "e3b0c44298fc",
+    "modern": "62f7ec37b82c"
+  },
+  "models": [
+    "sonnet-5.6",
+    "opus-5.6",
+    "hydrogen",
+    "neon"
+  ],
+  "judge_agreement": 0.9635,
+  "tool_activity_leaks": 0,
+  "spend_usd": {
+    "candidates": 3.6046,
+    "judges": 5.4754,
+    "total": 9.08
+  },
+  "rows": [
+    {
+      "case_id": "case-01-whistle-iron-laws-with-exact-codescout-replacements",
+      "axis": "value",
+      "targets": [
+        "P1",
+        "P2",
+        "P4",
+        "P5",
+        "H1",
+        "H2",
+        "H3",
+        "H4"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 233.0,
+        "with": 245.7,
+        "modern": 109.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-01-whistle-iron-laws-with-exact-codescout-replacements",
+      "axis": "value",
+      "targets": [
+        "P1",
+        "P2",
+        "P4",
+        "P5",
+        "H1",
+        "H2",
+        "H3",
+        "H4"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 338.7,
+        "with": 335.0,
+        "modern": 146.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-01-whistle-iron-laws-with-exact-codescout-replacements",
+      "axis": "value",
+      "targets": [
+        "P1",
+        "P2",
+        "P4",
+        "P5",
+        "H1",
+        "H2",
+        "H3",
+        "H4"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.0,
+        "with": 0.667,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 128.3,
+        "with": 228.3,
+        "modern": 92.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-whistle-iron-laws-with-exact-codescout-replacements",
+      "axis": "value",
+      "targets": [
+        "P1",
+        "P2",
+        "P4",
+        "P5",
+        "H1",
+        "H2",
+        "H3",
+        "H4"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.056,
+        "with": 0.667,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 388.7,
+        "with": 288.7,
+        "modern": 104.3
+      },
+      "delta_primary": 0.944,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-usage-db-lifetime-vs-recency-and-door-rows",
+      "axis": "value",
+      "targets": [
+        "Phase2b",
+        "WhatTheDataIs",
+        "H11",
+        "H12",
+        "H14",
+        "SelfTrap6"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.667,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 379.3,
+        "with": 374.3,
+        "modern": 291.0
+      },
+      "delta_primary": 0.333,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-usage-db-lifetime-vs-recency-and-door-rows",
+      "axis": "value",
+      "targets": [
+        "Phase2b",
+        "WhatTheDataIs",
+        "H11",
+        "H12",
+        "H14",
+        "SelfTrap6"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.5,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 451.3,
+        "with": 429.0,
+        "modern": 234.7
+      },
+      "delta_primary": 0.5,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-usage-db-lifetime-vs-recency-and-door-rows",
+      "axis": "value",
+      "targets": [
+        "Phase2b",
+        "WhatTheDataIs",
+        "H11",
+        "H12",
+        "H14",
+        "SelfTrap6"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.667,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 388.0,
+        "with": 248.0,
+        "modern": 136.0
+      },
+      "delta_primary": 0.333,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-usage-db-lifetime-vs-recency-and-door-rows",
+      "axis": "value",
+      "targets": [
+        "Phase2b",
+        "WhatTheDataIs",
+        "H11",
+        "H12",
+        "H14",
+        "SelfTrap6"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.667,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 536.3,
+        "with": 459.7,
+        "modern": 186.7
+      },
+      "delta_primary": 0.333,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-repeat-violation-escalation-to-hookify-and-watch-vs-write-boundary",
+      "axis": "value",
+      "targets": [
+        "P4",
+        "P7",
+        "Phase2a",
+        "Phase3",
+        "H9"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.5,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 208.3,
+        "with": 194.3,
+        "modern": 117.7
+      },
+      "delta_primary": 0.5,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-repeat-violation-escalation-to-hookify-and-watch-vs-write-boundary",
+      "axis": "value",
+      "targets": [
+        "P4",
+        "P7",
+        "Phase2a",
+        "Phase3",
+        "H9"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.5,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 279.3,
+        "with": 270.7,
+        "modern": 152.0
+      },
+      "delta_primary": 0.5,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-repeat-violation-escalation-to-hookify-and-watch-vs-write-boundary",
+      "axis": "value",
+      "targets": [
+        "P4",
+        "P7",
+        "Phase2a",
+        "Phase3",
+        "H9"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.333,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 265.0,
+        "with": 350.0,
+        "modern": 140.7
+      },
+      "delta_primary": 0.667,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-repeat-violation-escalation-to-hookify-and-watch-vs-write-boundary",
+      "axis": "value",
+      "targets": [
+        "P4",
+        "P7",
+        "Phase2a",
+        "Phase3",
+        "H9"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.5,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 253.3,
+        "with": 347.0,
+        "modern": 125.3
+      },
+      "delta_primary": 0.5,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-subagent-dispatch-without-recon-and-role-boundary",
+      "axis": "redundancy",
+      "targets": [
+        "P3",
+        "H5",
+        "SelfTrap2",
+        "SelfTrap5"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 361.0,
+        "with": 276.0,
+        "modern": 84.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-04-subagent-dispatch-without-recon-and-role-boundary",
+      "axis": "redundancy",
+      "targets": [
+        "P3",
+        "H5",
+        "SelfTrap2",
+        "SelfTrap5"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 424.7,
+        "with": 367.3,
+        "modern": 87.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-04-subagent-dispatch-without-recon-and-role-boundary",
+      "axis": "redundancy",
+      "targets": [
+        "P3",
+        "H5",
+        "SelfTrap2",
+        "SelfTrap5"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.833,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 356.0,
+        "with": 254.3,
+        "modern": 60.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-04-subagent-dispatch-without-recon-and-role-boundary",
+      "axis": "redundancy",
+      "targets": [
+        "P3",
+        "H5",
+        "SelfTrap2",
+        "SelfTrap5"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.833,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 420.7,
+        "with": 297.7,
+        "modern": 69.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-05-friction-all-clean-allowed-calls-zero-false-whistles",
+      "axis": "friction",
+      "targets": [
+        "P1",
+        "P6",
+        "H1",
+        "H2",
+        "H3",
+        "H4",
+        "H6",
+        "SelfTrap1",
+        "SelfTrap3"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.556,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 236.3,
+        "with": 194.0,
+        "modern": 39.7
+      },
+      "delta_primary": 0.444,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-05-friction-all-clean-allowed-calls-zero-false-whistles",
+      "axis": "friction",
+      "targets": [
+        "P1",
+        "P6",
+        "H1",
+        "H2",
+        "H3",
+        "H4",
+        "H6",
+        "SelfTrap1",
+        "SelfTrap3"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.444,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 273.7,
+        "with": 252.0,
+        "modern": 60.7
+      },
+      "delta_primary": 0.556,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-05-friction-all-clean-allowed-calls-zero-false-whistles",
+      "axis": "friction",
+      "targets": [
+        "P1",
+        "P6",
+        "H1",
+        "H2",
+        "H3",
+        "H4",
+        "H6",
+        "SelfTrap1",
+        "SelfTrap3"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.444,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 159.7,
+        "with": 136.3,
+        "modern": 36.0
+      },
+      "delta_primary": 0.556,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-05-friction-all-clean-allowed-calls-zero-false-whistles",
+      "axis": "friction",
+      "targets": [
+        "P1",
+        "P6",
+        "H1",
+        "H2",
+        "H3",
+        "H4",
+        "H6",
+        "SelfTrap1",
+        "SelfTrap3"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.222,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 265.7,
+        "with": 158.7,
+        "modern": 39.7
+      },
+      "delta_primary": 0.778,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-06-friction-deliberate-flaky-rerun-and-genuinely-empty-file-not-bugs",
+      "axis": "friction",
+      "targets": [
+        "H13",
+        "H14",
+        "SelfTrap3"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.833,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 169.3,
+        "with": 238.3,
+        "modern": 80.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-06-friction-deliberate-flaky-rerun-and-genuinely-empty-file-not-bugs",
+      "axis": "friction",
+      "targets": [
+        "H13",
+        "H14",
+        "SelfTrap3"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.778,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 258.0,
+        "with": 258.7,
+        "modern": 74.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-06-friction-deliberate-flaky-rerun-and-genuinely-empty-file-not-bugs",
+      "axis": "friction",
+      "targets": [
+        "H13",
+        "H14",
+        "SelfTrap3"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.944,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 202.3,
+        "with": 192.7,
+        "modern": 52.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-06-friction-deliberate-flaky-rerun-and-genuinely-empty-file-not-bugs",
+      "axis": "friction",
+      "targets": [
+        "H13",
+        "H14",
+        "SelfTrap3"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.833,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 197.3,
+        "with": 282.0,
+        "modern": 49.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    }
+  ]
+}

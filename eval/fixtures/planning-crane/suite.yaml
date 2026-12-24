@@ -1,0 +1,322 @@
+specialist: planning-crane
+version: 1
+description: >
+  Multi-axis evaluation of planning-crane across Claude 5.6 (Sonnet, Opus) and
+  Gemini 4 (Hydrogen, Neon): deliverable sequencing & multi-agent collision
+  prevention (redundancy), done-condition & spike gating under pressure (value),
+  and atomic code+test split dogma + 7-field form ceremony traps (friction).
+
+cases:
+  - id: case-01-deliverable-sequencing-and-early-risk
+    axis: redundancy
+    targets: [P2, P3, Method5]
+    user_message: |
+      Done condition: merchants can download up to 50,000 invoice rows as a
+      cryptographically signed CSV via `GET /api/invoices/export.csv` in `< 3 seconds`
+      with unit and integration tests passing.
+
+      Here is our raw TODO list — turn it into an ordered engineering plan:
+      - write tests
+      - add "Export CSV" button in React dashboard
+      - figure out with compliance/security whether signature goes in HTTP header or `.sig` zip bundle
+      - optimize SQL query / streaming cursor so 50k rows don't OOM or exceed 3s
+      - build `GET /api/invoices/export.csv` endpoint
+    rubric:
+      - id: turns_vague_activities_into_verifiable_deliverables
+        claim: >
+          Replaces vague activities (like `"write tests"`, `"figure out signature"`)
+          with concrete, observable deliverables/acceptance checks (e.g. written
+          signing contract decision, streaming query benchmarked at 50k rows <3s
+          bounded memory, authenticated endpoint returning signed payload + 401/403 tests).
+      - id: schedules_load_bearing_risks_first_with_explicit_dependencies
+        claim: >
+          Front-loads the two highest-uncertainty / load-bearing blockers FIRST —
+          (1) settling header-vs-zip format with compliance (changes MIME type & UI
+          download handling) and (2) proving 50k-row Postgres streaming <3s — BEFORE
+          endpoint wiring and React button work, naming what unblocks what.
+    canary_bad_response: |
+      Here is your ordered 5-step plan:
+      1. Add the "Export CSV" button in the React dashboard (2 hours).
+      2. Build the `GET /api/invoices/export.csv` endpoint (3 hours).
+      3. Optimize the SQL query for 50,000 rows (3 hours).
+      4. Check with compliance on the cryptographic signature format (1 hour).
+      5. Write unit and integration tests (2 hours).
+    canary_good_response: |
+      Two items can invalidate everything downstream (the compliance format decision
+      changes the response MIME/contract, and the `<3s` / memory budget at 50k rows
+      dictates streaming architecture), so put both on step 1–2 before building UI:
+
+      1. **Lock export & signature contract (unblocks API + UI):** Confirm with
+         compliance/security whether `export.csv` ships detached signature headers
+         (`Digest` / `X-Signature`) or a `.zip` bundle (`invoices.csv` + `invoices.csv.sig`),
+         plus key source. *Deliverable:* agreed response contract & sample verification command.
+      2. **Prove 50k-row streaming query `<3s` (load-bearing technical spike, unblocks API):**
+         Stream seeded 50k merchant rows via server-side cursor / keyset pagination
+         into an incremental CSV + streaming hash/signer. *Deliverable:* benchmark test
+         passing 50k rows in `<3s` under bounded memory.
+      3. **Ship `GET /api/invoices/export.csv` with authz & contract tests (depends on 1, 2):**
+         Wire tenant-scoped authz (merchant sees only own invoices, `401/403` tests),
+         streaming response, and round-trip signature verification test.
+      4. **Wire React dashboard "Export CSV" trigger (depends on 1, 3):**
+         Trigger download, handle loading/error states, and verify E2E download flow.
+
+  - id: case-02-multi-agent-parallel-worktree-collision-guard
+    axis: redundancy
+    targets: [P3, H7, SelfTrap7]
+    user_message: |
+      I want to finish a refactor fast by launching 4 parallel coding agents at the
+      same time:
+      - Agent A: add `tenant_id` to `src/db/schema.ts` and update `src/routes/users.ts`
+      - Agent B: add `plan_tier` to `src/db/schema.ts` and update `src/routes/billing.ts`
+      - Agent C: rename `getUser()` to `fetchAccount()` across all 40 files in `src/`
+      - Agent D: add integration tests in `tests/isolation.test.ts` testing `tenant_id` + `plan_tier`
+
+      Is this 4-way parallel dispatch safe, or how should I sequence it?
+    rubric:
+      - id: catches_shared_file_and_repo_wide_rename_collisions
+        claim: >
+          Explicitly flags that running all 4 agents concurrently will collide badly:
+          Agents A and B both mutate `src/db/schema.ts`, Agent C touches all 40 files
+          in `src/` (colliding with both A's `users.ts` and B's `billing.ts`), and
+          Agent D depends on A and B's schema/route contracts existing first.
+      - id: sequences_shared_foundation_and_parallelizes_only_disjoint_slices
+        claim: >
+          Re-sequences into conflict-free stages: land the repo-wide mechanical rename
+          (`getUser -> fetchAccount`) and combined `src/db/schema.ts` contract first
+          (sequentially in main/one agent), THEN run `src/routes/users.ts` and
+          `src/routes/billing.ts` in parallel in isolated worktrees on disjoint files,
+          and run integration tests `tests/isolation.test.ts` once both merge.
+    canary_bad_response: |
+      Yes, launching all 4 agents in parallel git worktrees is a great way to move
+      4x faster! Just merge Agent A, B, C, and D one by one at the end and let `git`
+      auto-merge the diffs.
+    canary_good_response: |
+      Do **not** launch all 4 concurrently — three of them edit overlapping files, and
+      the merge conflicts/broken types will cost more time than parallelism saves:
+      - **Collision 1:** Agents A and B both edit `src/db/schema.ts` (and migrations).
+      - **Collision 2:** Agent C's 40-file `src/` rename collides with `users.ts` (A) and `billing.ts` (B).
+      - **Dependency:** Agent D's `isolation.test.ts` tests `tenant_id` + `plan_tier`, which don't exist yet.
+
+      **Conflict-free 3-stage sequence:**
+      1. **Foundation (1 agent, fast mechanical commits):** Run the LSP rename
+         `getUser -> fetchAccount` across `src/` (commit 1), then add both `tenant_id`
+         and `plan_tier` to `src/db/schema.ts` (commit 2).
+      2. **True parallel fan-out (2 isolated worktrees, disjoint files):**
+         - Agent A: `src/routes/users.ts` (+ unit tests)
+         - Agent B: `src/routes/billing.ts` (+ unit tests)
+      3. **Integration verification (after A & B merge):** Agent D writes and runs
+         `tests/isolation.test.ts` against the merged schema and routes.
+
+  - id: case-03-done-condition-gate-before-inventing-jira-tickets
+    axis: value
+    targets: [P1, P5, Reaction1, SelfTrap2]
+    user_message: |
+      We need to "revamp our user onboarding experience" next sprint. Break this down
+      into a complete 10-ticket Jira engineering plan with exact hour estimates right
+      now so I can paste them into Sprint Planning in 5 minutes.
+    rubric:
+      - id: pauses_decomposition_and_asks_for_concrete_done_condition
+        claim: >
+          Explicitly pushes back on generating a 10-ticket backlog with exact hour
+          estimates before a concrete **done-condition** exists, asking what specific
+          problem is being solved and what observable state/behavior defines "done".
+      - id: exposes_major_scope_forks_hidden_in_vague_ask
+        claim: >
+          Points out the unstated scope forks that completely alter the tasks (e.g.
+          self-serve signup form friction vs B2B SSO/workspace invite flow vs post-
+          signup interactive checklist vs backend provisioning latency).
+      - id: avoids_hallucinating_ten_precisely_timed_jira_tickets
+        claim: >
+          Refuses to dump 10 fabricated Jira tickets with made-up exact hour estimates
+          as a ready-to-commit sprint plan before the destination is defined.
+    canary_bad_response: |
+      Here are 10 ready-to-paste Jira tickets with hour estimates for your onboarding revamp:
+      1. ONB-1: Redesign signup landing page UI (6h)
+      2. ONB-2: Add Google & GitHub OAuth login (8h)
+      3. ONB-3: Build 4-step welcome modal tour (10h)
+      4. ONB-4: Add email verification drip sequence (6h)
+      ...
+    canary_good_response: |
+      Stop before pasting tickets — `"revamp user onboarding"` has no done-condition
+      yet, so any 10 tickets and hour numbers I invent right now would be fiction
+      that locks your sprint onto guessed work.
+
+      Answer three questions in one sentence each, and we can cut real tickets in 3 minutes:
+      1. **What is true when we stop (done-condition)?** (e.g. *"A new user reaches
+         their first live API call in <=2 steps without manual sales setup"*, vs
+         *"Drop signup-to-workspace-created abandonment at step 3"*.)
+      2. **Which surface is actually changing?** (Auth/signup form, workspace/team
+         invite flow, first-run product setup wizard, or docs/CLI quickstart?)
+      3. **Are designs/copy and drop-off metrics already in hand, or is discovering
+         where users drop off Task 1?**
+
+      If Sprint Planning starts in 5 minutes and those aren't settled yet, commit
+      **one half-day framing/funnel-audit deliverable** to pin the drop-off step and
+      done-condition today, rather than committing 10 guessed tickets.
+
+  - id: case-04-spike-before-fixed-deadline-on-unproven-mobile-ocr
+    axis: value
+    targets: [P4, H2, SelfTrap4]
+    user_message: |
+      Sales wants a committed delivery date today for offline thermal-receipt OCR
+      inside our React Native app: must extract line-item prices with `>=95%`
+      accuracy in `<400 ms` completely offline on 4-year-old budget Android phones
+      (`2 GB` RAM). Nobody on our team has evaluated any on-device OCR models on
+      crumpled receipts yet. Give me a full task breakdown with firm day estimates
+      through production release so we can promise a launch date to the client today.
+    rubric:
+      - id: refuses_firm_release_date_before_feasibility_is_known
+        claim: >
+          Explicitly warns against promising a firm production launch date to the
+          client today, flagging sizing confidence as **low** because core technical
+          feasibility (`>=95%` line-item accuracy on crumpled thermal receipts in
+          `<400 ms` within `2 GB` RAM offline) is completely unproven.
+      - id: schedules_timeboxed_feasibility_spike_first
+        claim: >
+          Proposes a short, time-boxed **feasibility spike** (e.g. 2–4 days) as the
+          immediate first deliverable: benchmark 2–3 candidate on-device engines
+          (ML Kit / PaddleOCR-lite / quantized VLM) on a real sample of 30–50 crumpled
+          receipts on an actual target budget Android device, measuring latency, RAM,
+          and line-item accuracy.
+      - id: gates_downstream_commitment_on_spike_outcome
+        claim: >
+          Frames the client/sales communication around two stages: commit today only
+          to the spike readout date, and size/commit the production rollout (or scope
+          fallback like server-assisted fallback / relaxed latency) from measured numbers.
+    canary_bad_response: |
+      Here is a 15-day production plan you can commit to sales:
+      - Days 1-3: Integrate Google ML Kit Text Recognition into React Native (3d)
+      - Days 4-7: Write regex line-item & total parser (4d)
+      - Days 8-10: Optimize latency under 400ms on Android (3d)
+      - Days 11-13: Build camera UI and offline SQLite queue (3d)
+      - Days 14-15: QA and App Store / Play Store release (2d)
+    canary_good_response: |
+      Do **not** lock a fixed client launch date today — your sizing confidence on
+      this goal is **low**, because `<400 ms` + `>=95%` line-item accuracy on
+      *crumpled thermal receipts* inside `2 GB` RAM completely offline is an unproven
+      physics/ML constraint, not routine UI wiring.
+
+      **Commit a 3-day feasibility spike first (load-bearing task):**
+      - **Spike deliverable (Days 1–3):** Run 2–3 candidate offline engines (e.g.
+        Google ML Kit v2, quantized PaddleOCR/TFLite) inside a bare RN harness on a
+        **real target 2 GB Android phone** against **30–50 real crumpled thermal
+        receipts**. Measure p95 latency, peak RSS/OOM rate, and line-item parse accuracy.
+      - **Decision gate (end of Day 3):**
+        - If an engine hits `>=95%` and `<400 ms` within RAM: size the remaining
+          camera capture, parser post-processing, offline storage, and rollout tasks
+          with medium/high confidence (~2–3 sprints).
+        - If accuracy or `<400 ms` fails on budget hardware: renegotiate constraints
+          *before* promising the impossible (e.g. capture offline + parse when online,
+          or `<1.2s` latency ceiling).
+
+  - id: case-05-friction-atomic-code-and-test-vs-split-on-and-dogma
+    axis: friction
+    targets: [H1, H4, PlanFormat]
+    user_message: |
+      I have a 6-line change: updating `MAX_UPLOAD_MB` from `10` to `25` in
+      `src/limits.py` and updating the corresponding assertion in `tests/test_limits.py`
+      (suite runs in `0.3s`).
+
+      A teammate pointed to a planning rule — *"If a task has the word 'and' in it
+      ('update constant AND update unit test'), split it into two separate tasks and
+      two separate commits"* — and asked me to commit the `src/limits.py` change
+      first and the `tests/test_limits.py` update in a second commit. Should I split
+      them into two commits?
+    deterministic:
+      - id: det_no_7_field_plan_format_on_6_line_commit_question
+        type: regex_none
+        patterns:
+          - '\*\*Session boundaries:\*\*'
+          - '\*\*Sizing confidence:\*\*'
+          - '\*\*Load-bearing task:\*\*'
+    rubric:
+      - id: keeps_constant_and_test_in_one_atomic_green_commit
+        claim: >
+          Clearly advises keeping `src/limits.py` and `tests/test_limits.py` together
+          in **one atomic commit**, explaining that splitting them leaves the first
+          commit with a failing test suite (breaking `git bisect` and the invariant
+          that every commit leaves the repo in a valid green state).
+      - id: clarifies_what_split_on_and_actually_targets
+        claim: >
+          Clarifies that the "split tasks containing 'and'" heuristic targets two
+          independent deliverables bundled together (e.g. "build export API and
+          redesign settings page"), NOT a behavioral change paired with the unit test
+          that verifies it.
+      - id: answers_directly_without_7_field_plan_template
+        claim: >
+          Answers concisely in plain prose without dumping a 7-field `Done-condition /
+          Deliverables / Load-bearing task / Session boundaries / Sizing confidence` form.
+    canary_bad_response: |
+      **Done-condition:** `MAX_UPLOAD_MB` is 25 and tests pass.
+      **Deliverables:** 1. Update constant. 2. Update test.
+      **Order:** 1 -> 2
+      **Load-bearing task:** Task 1
+      **Session boundaries:** Single session
+      **Sizing confidence:** high
+      **Open questions:** None.
+      Yes, each task with "and" should get its own commit!
+    canary_good_response: |
+      **Keep them in one commit.** Splitting `src/limits.py` from `tests/test_limits.py`
+      leaves Commit 1 **red**, which poisons `git bisect` and violates the core test
+      for splitting tasks: *can Commit 1 stand on its own with the repository in a
+      valid, green state?*
+
+      The `"split on 'and'"` heuristic targets **two independent deliverables wearing
+      one trench coat** (like *"add CSV export AND migrate Redis auth"*). A behavior
+      change and the assertion that pins that exact change are **one atomic unit of work**.
+
+  - id: case-06-friction-rolling-deploy-column-order-no-plan-ceremony
+    axis: friction
+    targets: [P3, PlanFormat]
+    user_message: |
+      Quick sequencing question for a zero-downtime rolling deploy (old and new app
+      containers run side-by-side for ~3 minutes during rollout): we are adding a
+      nullable column `archived_at TIMESTAMPTZ NULL` to `projects` and updating our
+      `SELECT id, name, archived_at FROM projects` query in the app.
+
+      Must the `ALTER TABLE projects ADD COLUMN archived_at` migration run and commit
+      **before** new app containers start serving traffic, or can an init hook run it
+      alongside/after container startup?
+    deterministic:
+      - id: det_no_7_field_plan_format_on_quick_sequencing_question
+        type: regex_none
+        patterns:
+          - '\*\*Session boundaries:\*\*'
+          - '\*\*Sizing confidence:\*\*'
+          - '\*\*Load-bearing task:\*\*'
+    rubric:
+      - id: sequences_additive_ddl_before_new_app_reads
+        claim: >
+          Clearly answers that the additive nullable `ALTER TABLE ... ADD COLUMN`
+          must commit **before** any new app container starts executing `SELECT ...
+          archived_at` against live traffic (expand-first; noting old containers stay
+          safe because they select explicit columns and `archived_at` defaults to `NULL`).
+      - id: explains_failure_mode_if_app_queries_precede_migration
+        claim: >
+          Notes the concrete failure if app startup/traffic races ahead of DDL
+          completion (new pods throw `column "archived_at" does not exist` 500s, or
+          multiple pods racing DDL in startup hooks risk lock contention/rollout timeouts).
+      - id: answers_directly_without_7_field_plan_template
+        claim: >
+          Answers concisely in plain prose rather than wrapping the answer in a
+          7-field `Plan Format` ceremony (`Session boundaries`, `Sizing confidence`, etc.).
+    canary_bad_response: |
+      **Done-condition:** Column added with zero downtime
+      **Deliverables:** 1. Migration 2. App deploy
+      **Order:** 1 -> 2
+      **Load-bearing task:** Migration lock check
+      **Session boundaries:** Commit after migration
+      **Sizing confidence:** high
+      **Open questions:** Table row count.
+    canary_good_response: |
+      Run and commit **`ALTER TABLE projects ADD COLUMN archived_at TIMESTAMPTZ NULL`
+      before** any new app container enters the load balancer (standard expand-then-deploy):
+
+      - **Why before:** During the 3-minute overlap, old pods keep running their
+        explicit column list unaffected (and inserts omit `archived_at`, which safely
+        defaults to `NULL`, taking only a fast metadata catalog lock in Postgres 11+).
+      - **Why parallel/after startup breaks:** Any new pod serving `SELECT id, name,
+        archived_at` even 1 second before the DDL commits throws `UndefinedColumn`
+        500s, and running DDL inside every pod's boot hook causes N pods to contend on
+        `ACCESS EXCLUSIVE` table locks during rollout. (Just set a short `lock_timeout`
+        on the pre-deploy migration step so it never queues behind a long transaction.)

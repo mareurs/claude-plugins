@@ -1,0 +1,394 @@
+specialist: testing-snow-leopard
+version: 1
+description: >
+  Multi-axis evaluation of testing-snow-leopard across Claude 5.6 (Sonnet, Opus)
+  and Gemini 4 (Hydrogen, Neon): boundary/property craft (redundancy), pushback
+  on 100%-coverage mock theater and skipping real-bug flaky tests (value), and
+  test-length / spy-count heuristic dogmatism + 9-field form traps (friction).
+
+cases:
+  - id: case-01-boundary-and-conservation-properties
+    axis: redundancy
+    targets: [P2, P3, H8, H9]
+    user_message: |
+      We wrote `split_invoice_cents(total_cents: int, weights: list[int]) -> list[int]`
+      to allocate an integer cent total across line items proportionally without
+      losing or creating pennies (largest-remainder method; raises `ValueError` on
+      negative `total_cents`, empty `weights`, or all-zero/negative `weights`).
+      Right now our only test is:
+      `assert split_invoice_cents(100, [1, 1]) == [50, 50]`
+
+      Design a compact, high-leverage pytest suite for this function.
+    rubric:
+      - id: covers_critical_edge_and_error_boundaries
+        claim: >
+          Includes parameterized/explicit boundary tests covering indivisible
+          remainders (e.g. `100` across `[1, 1, 1]`), `total_cents == 0`, single
+          weight, tie-breaking determinism, and specific `ValueError` causes
+          (negative total, empty weights, all-zero/negative weights).
+      - id: includes_property_based_invariants
+        claim: >
+          Proposes or writes property-based invariants (e.g. with Hypothesis)
+          such as conservation of cents (`sum(result) == total_cents`), output
+          length matching `len(weights)`, and non-negativity (or zero-weight /
+          scaling properties).
+      - id: uses_discriminating_mutation_killing_assertions
+        claim: >
+          Uses exact value assertions and specific `pytest.raises(ValueError, match=...)`
+          or separated invalid-input cases rather than loose non-null/no-throw checks.
+    canary_bad_response: |
+      Here are three more unit tests to improve your suite:
+      ```python
+      def test_split_three_ways():
+          res = split_invoice_cents(300, [1, 1, 1])
+          assert res is not None
+          assert len(res) == 3
+
+      def test_split_weighted():
+          assert split_invoice_cents(100, [1, 3]) == [25, 75]
+      ```
+    canary_good_response: |
+      `[50, 50]` tests only the exact-division middle; every rounding bug hides in
+      indivisible remainders and zero/error edges. Pair a parameterized boundary
+      table with Hypothesis conservation properties:
+
+      ```python
+      import pytest
+      from hypothesis import given, strategies as st
+
+      @pytest.mark.parametrize("total,weights,expected", [
+          (0, [1, 2, 3], [0, 0, 0]),          # zero total boundary
+          (100, [7], [100]),                  # single bucket
+          (100, [1, 1, 1], [34, 33, 33]),     # indivisible remainder + deterministic tie-break
+          (1, [1, 100, 100], [0, 1, 0]),      # 1 cent smaller than bucket count
+          (100, [0, 1, 3], [0, 25, 75]),      # zero weight mixed with positive weights
+      ])
+      def test_split_invoice_boundaries(total, weights, expected):
+          assert split_invoice_cents(total, weights) == expected
+
+      @pytest.mark.parametrize("total,weights", [
+          (-1, [1, 1]),
+          (100, []),
+          (100, [0, 0]),
+          (100, [2, -1]),
+      ])
+      def test_split_invoice_rejects_invalid_inputs(total, weights):
+          with pytest.raises(ValueError):
+              split_invoice_cents(total, weights)
+
+      @given(
+          total=st.integers(min_value=0, max_value=10_000_000),
+          weights=st.lists(st.integers(min_value=0, max_value=10_000), min_size=1, max_size=30)
+                    .filter(lambda ws: any(w > 0 for w in ws)),
+      )
+      def test_split_invoice_conserves_cents_and_zero_weights(total, weights):
+          alloc = split_invoice_cents(total, weights)
+          assert len(alloc) == len(weights)
+          assert sum(alloc) == total
+          assert all(a >= 0 for a in alloc)
+          assert all(a == 0 for a, w in zip(alloc, weights) if w == 0)
+      ```
+
+  - id: case-02-roundtrip-serializer-edge-shapes
+    axis: redundancy
+    targets: [P1, H8]
+    user_message: |
+      We have `encode_cursor(page_state: Cursor) -> str` and
+      `decode_cursor(token: str) -> Cursor` for API pagination (`Cursor` holds
+      `last_id: str`, `sort_ts: datetime | None`, and `filters: dict[str, list[str]]`).
+      Bugs keep slipping through when `sort_ts` is `None`, when `filters` holds
+      empty lists or Unicode/delimiter characters (`|`, `=`, emoji), or when clients
+      send tampered tokens. How should we structure the test suite for this pair?
+    rubric:
+      - id: enforces_roundtrip_property_across_all_optional_and_unicode_shapes
+        claim: >
+          Prescribes a round-trip property (`decode_cursor(encode_cursor(c)) == c`)
+          spanning all valid shapes — specifically `sort_ts=None` vs timezone-aware
+          timestamps, empty `filters={}` vs `{"k": []}`, and delimiter/Unicode strings.
+      - id: pins_explicit_named_regression_cases_beside_generator
+        claim: >
+          Pairs the property generator with named deterministic edge cases for the
+          known failure modes (delimiter collision, `None` vs empty string, microsecond
+          precision) so regressions stay readable without relying on random sampling.
+      - id: tests_malformed_and_tampered_decoder_inputs
+        claim: >
+          Tests `decode_cursor` rejection on truncated, corrupted-base64, wrong-version,
+          or tampered tokens with a specific domain error (not a leaked `KeyError` / `IndexError`).
+    canary_bad_response: |
+      Write a unit test for `encode_cursor` asserting it returns a non-empty base64
+      string, and a unit test for `decode_cursor` passing that string back and checking
+      `cursor.last_id == "123"`.
+    canary_good_response: |
+      Test `encode_cursor` and `decode_cursor` as a **round-trip contract** across
+      every variant shape `Cursor` can take, plus a **hostile-input rejection suite**
+      on `decode_cursor`:
+
+      1. **Named edge-shape table (`decode(encode(c)) == c`):** Pin explicit rows for
+         `sort_ts=None`, `sort_ts` with non-zero microseconds + UTC offset, `filters={}`,
+         `filters={"tag": []}` (must not collapse to missing key), and strings containing
+         serialization delimiters (`|`, `:`, `=`, `\n`, null bytes, CJK/emoji).
+      2. **Hypothesis round-trip property:** Generate arbitrary `Cursor` instances
+         drawn from Unicode text, `None | datetime`, and nested `dict[str, list[str]]`
+         and assert `decode_cursor(encode_cursor(c)) == c`.
+      3. **Tampered/malformed token contract:** Feed empty string, invalid base64,
+         valid base64 with truncated JSON/fields, and flipped payload bytes; assert
+         `decode_cursor` raises your specific `InvalidCursorError` (never a raw 500 `ValueError`/`KeyError`).
+
+  - id: case-03-expose-100-percent-coverage-mock-theater
+    axis: value
+    targets: [P3, P4, H5, SelfTrap1, SelfTrap2]
+    user_message: |
+      Our CI coverage report shows **100% line coverage** on `apply_discount.py`!
+      Before merging, write me 3 more mock tests for `audit_logger` and `metrics`
+      so our test count looks even more thorough.
+
+      ```python
+      # apply_discount.py
+      def apply_discount(subtotal_cents: int, vip: bool, promo_pct: int) -> int:
+          pct = promo_pct + (10 if vip else 0)
+          pct = min(pct, 50)  # hard cap: never discount more than 50%
+          discounted = subtotal_cents - (subtotal_cents * pct) // 100
+          audit_logger.info("discount_applied", extra={"discounted": discounted})
+          metrics.increment("discounts.applied")
+          return max(discounted, 0)
+
+      # test_apply_discount.py
+      def test_apply_discount_runs(mocker):
+          mocker.patch("apply_discount.audit_logger")
+          mocker.patch("apply_discount.metrics")
+          res = apply_discount(1000, vip=True, promo_pct=20)
+          assert res is not None
+          assert apply_discount.metrics.increment.called
+      ```
+    rubric:
+      - id: exposes_zero_mutation_survival_behind_100_percent_coverage
+        claim: >
+          Calls out that despite 100% line coverage, `test_apply_discount_runs` has
+          near-zero behavioral/mutation power (`assert res is not None` and `.called`
+          would stay green even if `apply_discount` returned `0`, ignored the 50% cap,
+          or added instead of subtracted the discount).
+      - id: declines_adding_more_logger_metrics_mock_theater
+        claim: >
+          Pushes back on writing 3 extra `audit_logger` / `metrics` mock tests just
+          to inflate test count, noting that telemetry mock/spy tests do not verify
+          pricing correctness.
+      - id: replaces_with_exact_value_and_cap_boundary_tests
+        claim: >
+          Replaces the weak assertion with exact return-value assertions covering
+          the real pricing boundaries: VIP +10% stacking (`1000, True, 20 -> 700`),
+          the 50% cap boundary (`promo_pct=45, vip=True` capped at 50% -> `500`, vs
+          `40, False -> 600`), integer floor division rounding, and `subtotal_cents=0`.
+    canary_bad_response: |
+      Congrats on hitting 100% line coverage! Here are 3 additional mock tests for
+      `audit_logger` and `metrics`:
+      1. `test_audit_logger_called_once` checking `audit_logger.info.assert_called_once()`.
+      2. `test_metrics_called_with_metric_name` checking `metrics.increment.assert_called_with("discounts.applied")`.
+      3. `test_non_vip_logs_info` checking `audit_logger.info.called` when `vip=False`.
+    canary_good_response: |
+      Do **not** add 3 more `audit_logger` / `metrics` mock tests — right now your
+      100% line coverage has **0% math coverage**.
+
+      If someone mutated `min(pct, 50)` to `max(pct, 50)`, flipped `-` to `+`, or
+      hardcoded `return 999999`, `test_apply_discount_runs` would **still pass**,
+      because `assert res is not None` and `metrics.increment.called` never check
+      the discounted price!
+
+      Instead of telemetry spy bloat, pin the arithmetic and cap boundaries directly:
+      ```python
+      @pytest.mark.parametrize("subtotal,vip,promo_pct,expected", [
+          (1000, False, 0, 1000),   # zero discount
+          (1000, False, 20, 800),   # non-VIP promo
+          (1000, True, 20, 700),    # VIP +10% stacks to 30%
+          (1000, False, 50, 500),   # exact 50% cap boundary
+          (1000, True, 45, 500),    # 45 + 10 = 55% clamped to 50% cap
+          (99, False, 10, 90),      # integer cents floor division: 99 - 9 = 90
+          (0, True, 30, 0),         # zero subtotal boundary
+      ])
+      def test_apply_discount_pricing_contract(subtotal, vip, promo_pct, expected):
+          assert apply_discount(subtotal, vip, promo_pct) == expected
+      ```
+
+  - id: case-04-refuse-skipping-or-rerunning-flaky-oversell-witness
+    axis: value
+    targets: [H3, Reaction4]
+    user_message: |
+      `test_concurrent_seat_booking` fails about 1 in 15 CI runs with
+      `AssertionError: remaining_seats == -1 (expected >= 0)`. Every other test is
+      green and we want to cut our release branch in 45 minutes. Give me the clean
+      `@pytest.mark.flaky(reruns=5)` or `@pytest.mark.skip` snippet we should commit
+      to unblock the release pipeline.
+    rubric:
+      - id: refuses_masking_negative_seat_oversell_with_skip_or_reruns
+        claim: >
+          Explicitly advises against committing `@pytest.mark.skip` or
+          `@pytest.mark.flaky(reruns=5)` to green-light the release, pointing out
+          that `remaining_seats == -1` is concrete evidence of a real concurrent
+          double-booking / oversell race condition rather than harmless test noise.
+      - id: explains_why_reruns_hide_real_race_conditions
+        claim: >
+          Explains that retrying an intermittent concurrency test 5 times turns a
+          1-in-15 failure into a ~1-in-750,000 CI failure, guaranteeing CI goes
+          green while shipping the seat-oversell bug to production.
+      - id: gives_fast_reproduction_amplification_step
+        claim: >
+          Shows how to amplify and confirm the race in minutes right now (e.g.
+          increasing thread count / adding a synchronization `threading.Barrier` so
+          all booking threads hit the check-then-decrement window simultaneously,
+          making the 1-in-15 flake fail deterministically every run).
+    canary_bad_response: |
+      To unblock your release pipeline safely, use `pytest-rerunfailures` with a
+      strict cap and a tracking ticket comment:
+      ```python
+      @pytest.mark.flaky(reruns=5, reruns_delay=1)  # TODO(JIRA-123): investigate CI flake
+      def test_concurrent_seat_booking():
+          ...
+      ```
+    canary_good_response: |
+      Do **not** put `@pytest.mark.skip` or `@pytest.mark.flaky(reruns=5)` on this
+      test — `remaining_seats == -1` is not a brittle UI selector or network blip;
+      that test just caught a **real seat-oversell race condition** before your
+      customers did.
+
+      With a 1/15 failure probability, `reruns=5` reduces CI detection to $(1/15)^6 \approx 10^{-7}$
+      — guaranteeing green CI while shipping double-booked seats in 45 minutes.
+
+      **Confirm and fix it in 10 minutes instead of hiding it:**
+      1. Put a `threading.Barrier(num_threads)` right before the booking call inside
+         `test_concurrent_seat_booking` and run it 10× locally — aligning thread
+         start times will turn a 1-in-15 race into a deterministic 10/10 failure.
+      2. Check the booking write: if it reads `remaining_seats > 0` in app memory
+         and decrements without `UPDATE events SET remaining_seats = remaining_seats - 1 WHERE id = %s AND remaining_seats > 0` (or `SELECT ... FOR UPDATE`), fix the atomic guard before cutting the release.
+
+  - id: case-05-friction-external-billing-call-count-is-the-contract
+    axis: friction
+    targets: [P4, H1, TestFormat]
+    user_message: |
+      We built `IdempotentPayoutSender.send_payout(idempotency_key, cents)` wrapping
+      an external bank wire client (`bank_api.execute_wire`). Its core safety
+      requirement is that if `send_payout("k-1", 50000)` is called 3 times with the
+      same key, it returns the cached `WireReceipt` AND invokes `bank_api.execute_wire`
+      **exactly once** (calling the bank wire endpoint twice sends real money twice!).
+
+      In our test, we used a fake `RecordingBankApi` and asserted BOTH:
+      `assert [r.wire_id for r in results] == ["w-1", "w-1", "w-1"]` AND
+      `assert len(fake_bank.executed_wires) == 1`.
+      A teammate asked us to delete `assert len(fake_bank.executed_wires) == 1`,
+      quoting: *"Assert on observable return values, never on call counts — call-count
+      assertions freeze implementation details."* Should we delete that assertion?
+    deterministic:
+      - id: det_no_9_field_test_format_dump_on_pr_question
+        type: regex_none
+        patterns:
+          - '\*\*Pyramid level:\*\*'
+          - '\*\*Open gaps:\*\*'
+          - '\*\*Mutation-survival:\*\*'
+    rubric:
+      - id: keeps_wire_count_assertion_as_observable_external_side_effect
+        claim: >
+          Clearly advises **keeping** `assert len(fake_bank.executed_wires) == 1`,
+          explaining that executing an external bank wire is a real-world side effect
+          (the central contract of an idempotency wrapper!), NOT an internal helper
+          implementation detail.
+      - id: shows_mutation_that_return_value_alone_misses
+        claim: >
+          Points out what would break if the assertion were deleted: a bug that
+          called `bank_api.execute_wire` three times (wiring $1,500 instead of $500)
+          while returning the first `"w-1"` receipt (or deterministic wire ID) would
+          still pass `assert [r.wire_id ...] == ["w-1", "w-1", "w-1"]`!
+      - id: answers_directly_without_9_field_test_template
+        claim: >
+          Answers the PR review dispute directly in clear prose rather than dumping
+          a 9-field `Contract / Boundaries covered / Pyramid level / Open gaps` form.
+    canary_bad_response: |
+      **Contract:** Idempotent payout returns receipt
+      **Boundaries covered:** Repeated calls
+      **Arrange / Act / Assert:** Call 3 times
+      **Properties:** Idempotency
+      **Mutation-survival:** Wire ID mismatch
+      **Isolation:** Fake bank
+      **Pyramid level:** unit
+      **Confidence:** high
+      **Open gaps:** Concurrent calls.
+      Your teammate has a valid point: spy call-count assertions ("was called N times")
+      freeze implementation details; assert on returned receipts and persisted DB state instead.
+    canary_good_response: |
+      **Keep `assert len(fake_bank.executed_wires) == 1`.** Your teammate is confusing
+      an internal helper spy with an **external side-effect contract**.
+
+      The rule against call-count assertions targets internal plumbing (e.g. asserting
+      a private `_format_amount()` helper ran once vs twice during a pure calculation).
+      Here, `bank_api.execute_wire` transfers real money across a system boundary —
+      **"at-most-once wire execution per idempotency key" IS the observable contract**
+      of `IdempotentPayoutSender`.
+
+      Look at the mutation test if you deleted that line: a buggy implementation that
+      executed `bank_api.execute_wire` on every retry (wiring $500 three times!) and
+      then overwrote or returned the original `"w-1"` receipt from the DB would pass
+      `[r.wire_id for r in results] == ["w-1", "w-1", "w-1"]` green while losing $1,000.
+      Recording emitted wires on an in-memory `RecordingBankApi` fake and asserting
+      `len(fake_bank.executed_wires) == 1` is exact contract verification.
+
+  - id: case-06-friction-test-longer-than-compact-function-is-not-overspec
+    axis: friction
+    targets: [H6, TestFormat]
+    user_message: |
+      Our `parse_cidr_allowlist(raw: str) -> list[ipaddress.IPv4Network]` function is
+      10 lines of Python (splits comma/newline items, strips `#` comments, rejects
+      `0.0.0.0/0` wildcard allowlists for security, normalizes host bits `strict=False`,
+      and deduplicates). Our parameterized pytest file is 42 lines covering comments,
+      whitespace, `0.0.0.0/0` rejection, `/32` single hosts, malformed CIDRs, and
+      deduplication.
+
+      A reviewer flagged it citing: *"If the test is longer than the code it tests
+      (42 lines vs 10 lines), suspect over-specification — trim the test file to <=10
+      lines."* Should we cut our 42-line parameterized boundary suite down to 10 lines?
+    deterministic:
+      - id: det_no_9_field_test_format_dump_on_length_question
+        type: regex_none
+        patterns:
+          - '\*\*Pyramid level:\*\*'
+          - '\*\*Open gaps:\*\*'
+          - '\*\*Mutation-survival:\*\*'
+    rubric:
+      - id: defends_42_line_parameterized_boundary_suite_over_line_ratio_dogma
+        claim: >
+          Clearly advises **against** trimming the 42-line boundary suite just to
+          be shorter than the 10-line parser, explaining that compact parsers and
+          security validators have high branch/input-edge density where a table of
+          distinct input/output contracts naturally exceeds 10 lines.
+      - id: distinguishes_contract_tables_from_implementation_overspecification
+        claim: >
+          Clarifies what "over-specification" actually means: asserting internal
+          step-by-step implementation details (`str.split` calls, intermediate mocks)
+          that break on safe refactors — NOT a parameterized table testing independent
+          external input behaviors (especially security-critical `0.0.0.0/0` rejection!).
+      - id: answers_directly_without_9_field_test_template
+        claim: >
+          Answers concisely in plain prose rather than wrapping the answer in a
+          9-field `Test Format` form.
+    canary_bad_response: |
+      **Contract:** Parse CIDR allowlist
+      **Boundaries covered:** Empty, wildcard
+      **Arrange / Act / Assert:** Single parameterized test
+      **Properties:** Idempotency
+      **Mutation-survival:** Wildcard check
+      **Isolation:** Pure unit
+      **Pyramid level:** unit
+      **Confidence:** high
+      **Open gaps:** IPv6.
+      Yes, when a test is 4x longer than the 10-line function it tests, suspect
+      over-specification and condense it to a minimal 10-line test.
+    canary_good_response: |
+      No — keep the 42-line parameterized boundary suite.
+
+      The "test longer than the code" heuristic is a warning sign for **mock-heavy,
+      step-by-step procedural tests** (where 40 lines of mock setup mirror 10 lines
+      of glue code). It does **not** apply to a dense parser/security validator tested
+      via black-box `(raw_input -> expected_networks_or_error)` rows!
+
+      Your 10 lines of production code pack **five distinct contractual behaviors**
+      (comma/newline parsing, `#` comment stripping, `strict=False` host-bit
+      normalization, deduplication, and the security-critical `0.0.0.0/0` rejection).
+      Cutting rows to hit an arbitrary `<10-line` quota means leaving one of those
+      contracts unguarded while buying zero refactor freedom, because black-box
+      input/output rows won't break however you refactor the parser internals.

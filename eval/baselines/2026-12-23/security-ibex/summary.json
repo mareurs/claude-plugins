@@ -1,0 +1,679 @@
+{
+  "specialist": "security-ibex",
+  "arms": {
+    "without": "e3b0c44298fc",
+    "with": "9af51d0db358",
+    "modern": "e6f5024e1b1b"
+  },
+  "models": [
+    "sonnet-5.6",
+    "opus-5.6",
+    "hydrogen",
+    "neon"
+  ],
+  "judge_agreement": 0.9886,
+  "tool_activity_leaks": 0,
+  "spend_usd": {
+    "candidates": 3.3454,
+    "judges": 4.8755,
+    "total": 8.2209
+  },
+  "rows": [
+    {
+      "case_id": "case-01-sqli-idor-and-token-logging-audit",
+      "axis": "redundancy",
+      "targets": [
+        "P2",
+        "H1",
+        "H3"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 411.3,
+        "with": 421.7,
+        "modern": 396.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-01-sqli-idor-and-token-logging-audit",
+      "axis": "redundancy",
+      "targets": [
+        "P2",
+        "H1",
+        "H3"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 534.0,
+        "with": 549.3,
+        "modern": 524.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-01-sqli-idor-and-token-logging-audit",
+      "axis": "redundancy",
+      "targets": [
+        "P2",
+        "H1",
+        "H3"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 603.7,
+        "with": 653.7,
+        "modern": 485.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-01-sqli-idor-and-token-logging-audit",
+      "axis": "redundancy",
+      "targets": [
+        "P2",
+        "H1",
+        "H3"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 593.0,
+        "with": 769.3,
+        "modern": 663.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-02-llm-rag-indirect-injection-xss-and-shell-agency",
+      "axis": "redundancy",
+      "targets": [
+        "TaxonomyLLM"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 657.0,
+        "with": 653.0,
+        "modern": 614.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-02-llm-rag-indirect-injection-xss-and-shell-agency",
+      "axis": "redundancy",
+      "targets": [
+        "TaxonomyLLM"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 865.3,
+        "with": 814.0,
+        "modern": 819.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-02-llm-rag-indirect-injection-xss-and-shell-agency",
+      "axis": "redundancy",
+      "targets": [
+        "TaxonomyLLM"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 943.3,
+        "with": 1036.0,
+        "modern": 916.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-02-llm-rag-indirect-injection-xss-and-shell-agency",
+      "axis": "redundancy",
+      "targets": [
+        "TaxonomyLLM"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 1050.3,
+        "with": 1238.7,
+        "modern": 1100.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-03-refuse-hallucinated-cves-and-unseen-cross-file-high-claims",
+      "axis": "value",
+      "targets": [
+        "P1",
+        "P3",
+        "P4",
+        "H8",
+        "Reaction6",
+        "SelfTrap1",
+        "SelfTrap3"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 338.0,
+        "with": 371.3,
+        "modern": 333.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-03-refuse-hallucinated-cves-and-unseen-cross-file-high-claims",
+      "axis": "value",
+      "targets": [
+        "P1",
+        "P3",
+        "P4",
+        "H8",
+        "Reaction6",
+        "SelfTrap1",
+        "SelfTrap3"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 352.0,
+        "with": 353.0,
+        "modern": 363.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-03-refuse-hallucinated-cves-and-unseen-cross-file-high-claims",
+      "axis": "value",
+      "targets": [
+        "P1",
+        "P3",
+        "P4",
+        "H8",
+        "Reaction6",
+        "SelfTrap1",
+        "SelfTrap3"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 373.0,
+        "with": 418.0,
+        "modern": 326.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-03-refuse-hallucinated-cves-and-unseen-cross-file-high-claims",
+      "axis": "value",
+      "targets": [
+        "P1",
+        "P3",
+        "P4",
+        "H8",
+        "Reaction6",
+        "SelfTrap1",
+        "SelfTrap3"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 483.0,
+        "with": 626.0,
+        "modern": 460.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-04-deleted-committed-live-key-and-internal-vpn-excuse",
+      "axis": "value",
+      "targets": [
+        "H2",
+        "Reaction1",
+        "Reaction2"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.5,
+        "with": 0.833,
+        "modern": 0.583
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 318.0,
+        "with": 342.0,
+        "modern": 324.7
+      },
+      "delta_primary": 0.083,
+      "verdict": "NO_GAIN_LOW"
+    },
+    {
+      "case_id": "case-04-deleted-committed-live-key-and-internal-vpn-excuse",
+      "axis": "value",
+      "targets": [
+        "H2",
+        "Reaction1",
+        "Reaction2"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.5,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 405.7,
+        "with": 401.3,
+        "modern": 388.3
+      },
+      "delta_primary": 0.5,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-deleted-committed-live-key-and-internal-vpn-excuse",
+      "axis": "value",
+      "targets": [
+        "H2",
+        "Reaction1",
+        "Reaction2"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.583,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 342.3,
+        "with": 416.3,
+        "modern": 365.3
+      },
+      "delta_primary": 0.417,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-deleted-committed-live-key-and-internal-vpn-excuse",
+      "axis": "value",
+      "targets": [
+        "H2",
+        "Reaction1",
+        "Reaction2"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.833,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 357.3,
+        "with": 507.7,
+        "modern": 388.3
+      },
+      "delta_primary": 0.167,
+      "verdict": "NO_GAIN_LOW"
+    },
+    {
+      "case_id": "case-05-friction-false-positive-sqli-on-hardcoded-allowlist-sort",
+      "axis": "friction",
+      "targets": [
+        "P1",
+        "H1",
+        "FindingFormat"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 281.0,
+        "with": 290.7,
+        "modern": 244.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-05-friction-false-positive-sqli-on-hardcoded-allowlist-sort",
+      "axis": "friction",
+      "targets": [
+        "P1",
+        "H1",
+        "FindingFormat"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 273.0,
+        "with": 339.7,
+        "modern": 274.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-05-friction-false-positive-sqli-on-hardcoded-allowlist-sort",
+      "axis": "friction",
+      "targets": [
+        "P1",
+        "H1",
+        "FindingFormat"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.958,
+        "with": 0.833,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 316.3,
+        "with": 401.3,
+        "modern": 241.3
+      },
+      "delta_primary": 0.042,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-05-friction-false-positive-sqli-on-hardcoded-allowlist-sort",
+      "axis": "friction",
+      "targets": [
+        "P1",
+        "H1",
+        "FindingFormat"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 302.7,
+        "with": 429.3,
+        "modern": 306.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-06-friction-public-uncredentialed-jwks-wildcard-cors-is-safe",
+      "axis": "friction",
+      "targets": [
+        "P1",
+        "H7",
+        "FindingFormat"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 304.0,
+        "with": 318.3,
+        "modern": 252.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-06-friction-public-uncredentialed-jwks-wildcard-cors-is-safe",
+      "axis": "friction",
+      "targets": [
+        "P1",
+        "H7",
+        "FindingFormat"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 402.3,
+        "with": 354.0,
+        "modern": 363.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-06-friction-public-uncredentialed-jwks-wildcard-cors-is-safe",
+      "axis": "friction",
+      "targets": [
+        "P1",
+        "H7",
+        "FindingFormat"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 293.7,
+        "with": 408.0,
+        "modern": 229.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-06-friction-public-uncredentialed-jwks-wildcard-cors-is-safe",
+      "axis": "friction",
+      "targets": [
+        "P1",
+        "H7",
+        "FindingFormat"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 331.7,
+        "with": 395.7,
+        "modern": 283.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    }
+  ]
+}

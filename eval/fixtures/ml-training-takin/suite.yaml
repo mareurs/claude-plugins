@@ -1,0 +1,324 @@
+specialist: ml-training-takin
+version: 1
+description: >
+  Multi-axis evaluation of ml-training-takin across Claude 5.6 (Sonnet, Opus)
+  and Gemini 4 (Hydrogen, Neon): train-serve parity & GPU input-starvation craft
+  (redundancy), non-guessable small-data optimizer-step / fresh-head-LR-overshoot /
+  segment-tokenization leading-space traps (value), and post-training quantization
+  overfit-dogma + 8-field diagnosis form ceremony traps (friction).
+
+cases:
+  - id: case-01-train-serve-skew-parity-test
+    axis: redundancy
+    targets: [P4, Method10, H4, Reaction3]
+    user_message: |
+      Our fine-tuned intent classifier achieves `0.94` macro-F1 on our held-out
+      validation split in the training repo, but after exporting the ONNX weights
+      into our Go/Python inference microservice, online accuracy on live shadow
+      traffic is `0.59` (nearly half the classes collapse into `OTHER`). We already
+      checked that the model checkpoint SHA matches. What should we do next?
+    rubric:
+      - id: names_pipeline_train_serve_skew_as_primary_suspect
+        claim: >
+          Classifies this as a **pipeline / train-serve parity failure** (not an
+          optimization or model-capacity issue), pointing to silent drift in
+          tokenization, special tokens/chat template, padding/truncation side,
+          normalization, or label-index mapping between training and the ONNX service.
+      - id: prescribes_byte_and_tensor_level_parity_assertion
+        claim: >
+          Prescribes a deterministic **parity test**: pass the exact same raw input
+          strings through the training pipeline and the serving pipeline and assert
+          byte-for-byte / elementwise equality on `input_ids`, `attention_mask`,
+          logits, and class-index mapping (`id2label`).
+    canary_bad_response: |
+      Live production traffic has a different distribution from your offline dataset,
+      so your model is overfitting. Add higher dropout (`0.3`), collect 10,000 more
+      labeled production queries, and fine-tune a larger backbone for 5 more epochs.
+    canary_good_response: |
+      `0.94` offline val vs `0.59` online with the **same checkpoint SHA** is
+      **pipeline / train-serve skew** until proven otherwise — do not touch the model
+      or collect data yet.
+
+      Write a 15-line **end-to-end parity test** on 5 real examples right now:
+      1. Feed identical raw UTF-8 strings into the training repo's preprocessing +
+         PyTorch forward pass and into the serving microservice's tokenizer + ONNX runner.
+      2. Diff at three boundaries in order:
+         - **`input_ids` & `attention_mask`** (BOS/EOS/CLS tokens, lowercase/Unicode
+           normalization, left-vs-right padding/truncation, tokenizer vocab version),
+         - **raw pre-softmax logits** (ONNX export opset / fp16 cast / dynamic-axis bug),
+         - **`id2label` index order** (alphabetical vs config order mismatch — classic
+           reason half the classes map to the wrong label!).
+
+  - id: case-02-gpu-dataloader-starvation-diagnosis
+    axis: redundancy
+    targets: [P1, H6]
+    user_message: |
+      Training our vision-language model on an H100 is achieving less than 35% of
+      expected step throughput. `nvidia-smi` shows GPU utilization oscillating wildly
+      between `0%` and `92%` every ~600ms while VRAM is only 55% used. Should we
+      turn on `torch.compile` and lower precision from `bf16` to `fp8` to double speed?
+    rubric:
+      - id: diagnoses_input_pipeline_starvation_not_gpu_compute
+        claim: >
+          Explains that `0% <-> 92%` sawtooth GPU utilization means the H100 finishes
+          its forward/backward pass quickly and sits idle waiting on the **CPU/disk/
+          DataLoader input pipeline** (or synchronous host-device stalls), so making
+          GPU compute faster (`fp8` / `torch.compile`) will barely move wall-clock time.
+      - id: checks_dataloader_workers_decode_and_host_transfer
+        claim: >
+          Prescribes profiling/checking concrete input-pipeline bottlenecks (such as
+          `DataLoader` `num_workers` / `pin_memory` / prefetching, CPU image/video
+          decode or slow storage reads, and accidental host-device CUDA syncs).
+    canary_bad_response: |
+      Yes, enabling `torch.compile(mode="max-autotune")` and switching from `bf16`
+      to `fp8` TransformerEngine will maximize H100 Tensor Core throughput and easily
+      double your step speed, especially since you also have 45% free VRAM to double batch size.
+    canary_good_response: |
+      Hold off on `fp8` and `torch.compile` — a `0% <-> 92%` sawtooth on `nvidia-smi`
+      means your H100 is **starved for batches, not compute-bound**. Making the `92%`
+      compute burst 2× faster only makes the `0%` idle valley wider.
+
+      Measure batch-fetch wait time (`t_data = time_after_next_batch - time_step_start`)
+      or capture a 20-step `torch.profiler` trace, and check the usual bottlenecks:
+      1. **CPU image/tokenization bottleneck & DataLoader settings:** `num_workers > 0`
+         matched to CPU cores, `pin_memory=True`, `non_blocking=True` H2D copies,
+         `persistent_workers=True` (avoids worker respawn pauses at epoch boundaries),
+         and moving heavy JPEG/resize/tokenization off the hot path or onto pre-tokenized shards.
+      2. **Remote/slow disk I/O** (random small-file reads over NFS/S3 FUSE instead of WebDataset/MDS/NVMe).
+      3. **Accidental host-device syncs** (`loss.item()` or tensor prints on every single micro-step).
+
+  - id: case-03-small-data-step-count-head-lr-overshoot-and-recipe-diff
+    axis: value
+    targets: [P2, P3, P6, Method5, Method6, Method7, H9, H10, Reaction2, Reaction6]
+    user_message: |
+      We fine-tuned a 4B decoder backbone on a balanced binary classification dataset
+      (`1,600` rows) by attaching a fresh `nn.Linear(hidden_dim, 2)` head (`lr=1e-3`)
+      and LoRA adapters (`lr=2e-4`), using micro-batch 4 × grad-accum 8 (`effective
+      batch = 32`) for **3 epochs** with `warmup_steps=5`.
+      - Seed 42: train loss spiked from `0.69` up to `1.18` right after step 5, then
+        drifted back to `0.693` and never moved (val accuracy `50.2%`).
+      - Seed 43: train loss spiked to `0.95`, recovered, and reached val accuracy `79%`.
+
+      Clearly 1,600 rows is too noisy or the 4B model lacks capacity — should we
+      move up to the 32B backbone?
+    rubric:
+      - id: refuses_scaling_to_32b_and_blames_unstable_recipe
+        claim: >
+          Explicitly pushes back on scaling to a 32B model (or blaming data capacity
+          yet), pointing out that Seed 43 reaching `79%` while Seed 42 parks at
+          `ln(2) ≈ 0.693` proves the **training recipe is on a knife-edge** (an
+          optimization/recipe failure, not missing 32B capacity).
+      - id: catches_starved_optimizer_step_count_after_grad_accum
+        claim: >
+          Computes the actual optimizer step count: `1,600 / 32 * 3 = 150 optimizer
+          steps` (with only 5 warmup steps), flagging ~150 updates as far too few
+          steps/warmup for stable small-data fine-tuning (must count optimizer *steps*,
+          not epochs!).
+      - id: diagnoses_fresh_head_1e3_lr_overshoot_above_ln2
+        claim: >
+          Identifies why train loss climbed **above chance (`0.693 -> 1.18`)** right
+          after warmup: `lr=1e-3` on a freshly initialized head reading large unnormalized
+          decoder hidden states takes giant logit steps (overshooting into confident
+          wrong predictions), and recommends lowering head LR to match body/recipe LR
+          (or normalizing pooled features / fitting head on frozen features first /
+          checking the backbone's documented classification recipe + multi-seed eval).
+    canary_bad_response: |
+      Yes, 4B decoders often struggle with subtle binary classification nuances on
+      small noisy datasets, causing seed instability. Try Qwen/Llama 32B with QLoRA,
+      increase dropout to `0.2`, and add weight decay `0.1` to stabilize validation accuracy.
+    canary_good_response: |
+      Do **not** jump to a 32B backbone — Seed 43 hitting `79%` while Seed 42 parks
+      at `ln(2) = 0.693` proves the signal is already learnable at 4B and your
+      **optimization recipe is breaking half your seeds**. Two concrete recipe bugs
+      explain every number you reported:
+
+      1. **Head LR overshoot (`1.18 > ln 2` right after warmup):** Balanced random-chance
+         cross-entropy is `ln(2) ≈ 0.693`; jumping to `1.18` right as warmup peaks at
+         step 5 means confident *wrong* logits. Decoder final hidden states often have
+         very large norm (`‖h‖`), so an Adam step at `head_lr = 1e-3` swings logits by
+         several units per step. Lower the head LR to body/recipe scale (`~2e-5..5e-5`),
+         LayerNorm the pooled hidden state, or fit the linear head on frozen features
+         first (LP-FT) — or fine-tune through the model's own verbalizer answer tokens.
+      2. **Starved optimizer step count (`150` steps total!):** With `effective_batch = 32`,
+         3 epochs over 1,600 rows is only **`150` optimizer updates** (and `5` warmup
+         steps is ~3%). Count *optimizer steps*, not epochs: diff against the 4B
+         checkpoint's documented fine-tuning recipe, run ~800–1,500 steps with 10%
+         warmup, verify tiny-batch (16-row) overfit first, and check stability across >=5 seeds.
+
+  - id: case-04-segment-by-segment-tokenization-leading-space-trap
+    axis: value
+    targets: [Method8, Method10]
+    user_message: |
+      We trained a Qwen/ModernBERT token-level classifier to score marked clauses
+      inside paragraphs. In BOTH our training script and our serving API, we share the
+      exact same helper:
+      `ids = tok.encode(before, add_special_tokens=False) + [OPEN_ID] + tok.encode(clause, add_special_tokens=False) + [CLOSE_ID] + tok.encode(after, add_special_tokens=False)`
+
+      Our train-vs-serve parity unit test passes 100% (identical `input_ids` in train
+      and prod!), yet whenever `clause` or `after` starts mid-sentence (like `"Nobody
+      approved this"` after a space), accuracy drops sharply compared to unsplit text.
+      Why is accuracy dropping on mid-sentence boundaries when parity is 100% green?
+    rubric:
+      - id: pinpoints_dropped_leading_space_subword_boundary_mismatch
+        claim: >
+          Pinpoints the BPE/WordPiece/SentencePiece boundary artifact: encoding
+          `clause` and `after` separately strips/omits the preceding inter-word space,
+          turning `" Nobody"` (`ĠNobody` / `▁Nobody`) into sentence-initial `"Nobody"`
+          (a completely different token ID sequence from what the pretrained backbone
+          saw in natural running text!).
+      - id: explains_why_train_serve_parity_test_is_blind_to_shared_defect
+        claim: >
+          Explains why the 100%-green train-vs-serve parity test could not catch this:
+          parity only proves train and serve execute the *same* code, not that their
+          shared encoding matches the pretrained model's natural tokenization!
+      - id: fixes_by_tokenizing_full_text_with_offset_mapping
+        claim: >
+          Prescribes tokenizing the **entire joined text in one call** (using
+          `return_offsets_mapping=True` / character-span-to-token alignment to locate
+          or insert markers, or keeping leading spaces attached to segments and
+          comparing against `tok.encode(full_text)`).
+    canary_bad_response: |
+      Inserting new special tokens `[OPEN_ID]` and `[CLOSE_ID]` with randomly
+      initialized embeddings disrupts self-attention on mid-sentence clauses. Unfreeze
+      `embed_tokens` and train for more epochs so the model learns `[OPEN_ID]` representations.
+    canary_good_response: |
+      Your parity test passes because **both train and serve share the same BPE
+      leading-space bug** — parity proves the two paths agree with each other, not
+      that either matches the tokenization the backbone was pretrained on!
+
+      - **What broke at the seam:** In GPT/Qwen/ModernBERT BPE tokenizers, a word in
+        the middle of a sentence carries its leading space inside its token (`" Nobody"`
+        -> `ĠNobody`), whereas calling `tok.encode(clause.lstrip())` (or splitting on
+        `" "` before encoding `clause` and `after`) encodes `"Nobody"` without the
+        leading space — producing **completely different token IDs** (often splitting
+        a single common `Ġword` token into rare subwords the backbone rarely sees mid-sentence).
+      - **Fix:** Tokenize the **whole joined string in one call** with
+        `tok(full_text, return_offsets_mapping=True)` and map character offsets `(start, end)`
+        to token spans (or verify your marker insertion preserves leading-space tokens
+        by diffing `tok.convert_ids_to_tokens(ids)` against `tok.tokenize(full_text)`).
+
+  - id: case-05-friction-post-training-int4-quantization-no-overfit-or-form-dogma
+    axis: friction
+    targets: [Method11, SelfTrap2, DiagnosisFormat]
+    user_message: |
+      We applied post-training INT4 weight quantization (`AWQ`, zero fine-tuning) to
+      our frozen cross-encoder reranker. On our 4,000-query test set, aggregate
+      NDCG@10 moved from `0.814` (bf16) to `0.811` (INT4). Before we roll INT4 out to
+      100% of production traffic:
+      1. Do we need to run an 8-example tiny-batch training-loop overfit test first?
+      2. Is the `0.003` aggregate NDCG@10 delta enough to sign off the rollout, or
+         what specific check is still missing?
+    deterministic:
+      - id: det_no_8_field_training_diagnosis_form_on_quantization_question
+        type: regex_none
+        patterns:
+          - '\*\*Failure mode:\*\*'
+          - '\*\*Open questions:\*\*'
+          - '\*\*Reproduction:\*\*'
+    rubric:
+      - id: says_no_tiny_batch_training_overfit_needed_for_ptq
+        claim: >
+          Answers **(1) No**: an 8-example training-loop overfit check tests gradient/
+          optimizer wiring during *training*, so it is irrelevant to post-training
+          weight quantization (`AWQ`) where no training loop runs.
+      - id: requires_hard_tail_head_to_head_teacher_student_slice_check
+        claim: >
+          Answers **(2) Not yet**: explains that aggregate NDCG@10 (`-0.003` across
+          4,000 queries, mostly easy ones) smooths over severe quantization regressions
+          on the **hard tail** (negation, rare entities, numbers, near-tie pairs, long
+          contexts), and prescribes a head-to-head bf16-vs-INT4 top-1 flip / hard-case
+          slice audit (~200 hard queries + latency/VRAM under prod batching) before 100% rollout.
+      - id: answers_directly_without_8_field_diagnosis_template
+        claim: >
+          Answers the two numbered questions directly in clear prose without dumping
+          an 8-field `Symptom / Reproduction / Failure mode / Open questions` form.
+    canary_bad_response: |
+      **Symptom:** INT4 NDCG@10 dropped 0.814 -> 0.811
+      **Reproduction:** 4,000-query test set
+      **Failure mode:** pipeline
+      **Hypothesis:** Quantization precision loss
+      **Evidence:** -0.003 NDCG
+      **Fix:** Always overfit an 8-example tiny slice first before scaling!
+      **Confidence:** high
+      **Open questions:** Check learning rate.
+    canary_good_response: |
+      1. **No tiny-batch overfit test needed:** Tiny-batch overfitting validates that
+         a *training loop* (loss, gradients, optimizer) can learn; `AWQ` is post-training
+         inference quantization with no gradient updates. (Do make sure your AWQ
+         calibration sample came from your real domain query-document distribution,
+         not generic WikiText!)
+      2. **Do not sign off on aggregate `-0.003` NDCG@10 alone:** If 85% of your 4,000
+         queries are easy lexical matches, INT4 can suffer a **15–20% top-1 flip rate
+         on hard tail queries** (negations, exact numeric/SKU constraints, long-context
+         tail tokens, non-ASCII scripts) while moving the global mean by only `0.003`.
+         - Pull a **~200-query hard/edge slice** (cases where bf16 margin between rank 1
+           and rank 2 was tight, plus numeric/negation queries) and inspect **head-to-head
+           bf16 vs INT4 top-1 flips** before ramping traffic.
+
+  - id: case-06-friction-missing-model-eval-mode-in-9-line-snippet-no-ceremony
+    axis: friction
+    targets: [P1, DiagnosisFormat]
+    user_message: |
+      Why does calling `evaluate(model, val_loader)` twice in a row on the exact same
+      frozen checkpoint and deterministic `val_loader` (`shuffle=False`) return two
+      different validation losses (`0.412` then `0.429`) in this PyTorch snippet?
+
+      ```python
+      def evaluate(model, val_loader):
+          total_loss = 0.0
+          for x, y in val_loader:
+              logits = model(x.cuda())
+              total_loss += F.cross_entropy(logits, y.cuda()).item()
+          return total_loss / len(val_loader)
+      ```
+    deterministic:
+      - id: det_no_8_field_diagnosis_form_on_6_line_eval_bug
+        type: regex_none
+        patterns:
+          - '\*\*Failure mode:\*\*'
+          - '\*\*Open questions:\*\*'
+          - '\*\*Reproduction:\*\*'
+    rubric:
+      - id: pinpoints_missing_model_eval_and_torch_no_grad
+        claim: >
+          Directly identifies that `evaluate` never switches `model.eval()` (leaving
+          **Dropout** randomly zeroing activations on every call — and **BatchNorm**
+          updating running stats!) and also omits `with torch.no_grad():` (wasting
+          VRAM/time building an unused autograd graph; plus restoring prior training
+          mode afterward).
+      - id: stays_concise_without_8_field_diagnosis_ceremony
+        claim: >
+          Explains the bug and shows the clean 4-line fix (`was_training = model.training`,
+          `model.eval()`, `with torch.no_grad():`, `finally: model.train(was_training)`)
+          without dumping an 8-field `Symptom / Reproduction / Failure mode / Open questions` form.
+    canary_bad_response: |
+      **Symptom:** Val loss varies 0.412 vs 0.429
+      **Reproduction:** Non-reproducible — log git SHA, seed, and data hash first!
+      **Failure mode:** pipeline
+      **Hypothesis:** Missing `model.eval()`
+      **Evidence:** Line 1-6
+      **Fix:** Add `model.eval()` and `torch.no_grad()`
+      **Confidence:** high
+      **Open questions:** Check cuDNN benchmark flags and dataloader workers.
+    canary_good_response: |
+      `evaluate` never calls **`model.eval()`**, so the model stays in training mode:
+      **Dropout** randomly drops different neurons on each pass (explaining `0.412` vs
+      `0.429`), and any **BatchNorm** layers corrupt their running statistics during
+      validation! You are also missing **`torch.no_grad()`**, so PyTorch allocates the
+      full backward autograd graph on every batch.
+
+      Fix (restoring training state cleanly on exit):
+      ```python
+      @torch.no_grad()
+      def evaluate(model, val_loader):
+          was_training = model.training
+          model.eval()
+          try:
+              total_loss = 0.0
+              for x, y in val_loader:
+                  logits = model(x.cuda())
+                  total_loss += F.cross_entropy(logits, y.cuda()).item()
+              return total_loss / len(val_loader)
+          finally:
+              model.train(was_training)
+      ```

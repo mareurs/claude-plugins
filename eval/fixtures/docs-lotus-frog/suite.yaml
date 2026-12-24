@@ -1,0 +1,378 @@
+specialist: docs-lotus-frog
+version: 1
+description: >
+  Multi-axis evaluation of docs-lotus-frog across Claude 5.6 (Sonnet, Opus) and
+  Gemini 4 (Hydrogen, Neon): progressive-disclosure & why-over-what craft
+  (redundancy), pushback on doc-every-private-helper and 4-way config duplication
+  (value), and docstring-length dogma + 8-field metadata-pollution traps (friction).
+
+cases:
+  - id: case-01-readme-architecture-and-why-over-what
+    axis: redundancy
+    targets: [P1, P2, H1, H2]
+    user_message: |
+      Our CLI repo's `README.md` has grown to 650 lines: it starts with 4 paragraphs
+      of project history from 2023, inlines every CLI flag, pastes all 35 error codes,
+      and has inline code comments like `# increment retry counter` in the quickstart
+      snippet — yet new users still ask in Slack how to install and run their first
+      scan. How should we restructure this documentation?
+    rubric:
+      - id: trims_readme_to_progressive_disclosure_entry_point
+        claim: >
+          Recommends slimming `README.md` around the first-time user's immediate path:
+          one-sentence purpose at line 1 (cutting the 4-paragraph 2023 history
+          preamble), install command, one tested copy-pasteable first-scan quickstart,
+          and links to deeper docs.
+      - id: splits_reference_material_into_dedicated_docs_with_single_truth
+        claim: >
+          Moves the 35 error codes and exhaustive CLI flag reference out of `README.md`
+          into dedicated reference pages under `docs/` (or auto-generated from `--help`
+          / code so flags don't drift).
+      - id: cuts_restate_the_code_comments_in_favor_of_why
+        claim: >
+          Advises deleting `# increment retry counter`-style what-comments from
+          examples, keeping comments only for non-obvious constraints or gotchas.
+    canary_bad_response: |
+      Add a Table of Contents with anchor links at the very top of your 650-line
+      `README.md` and bold the installation section so users can jump past the
+      project history directly to the quickstart and 35 error codes!
+    canary_good_response: |
+      A 650-line `README.md` trying to serve first-time installers, flag reference
+      lookups, and error-code troubleshooting at once ends up hiding the entry point.
+      Split by reader and task:
+
+      1. **Slim `README.md` (~80–120 lines) for the first-time user:** Cut the 2023
+         history preamble. Lead line 1 with what the CLI does in one sentence,
+         followed immediately by the install command, one tested copy-pasteable
+         first-scan command + expected output, and a 4-link pointer table to `docs/`.
+      2. **Move reference tables to single-source homes under `docs/`:**
+         - CLI flags -> `docs/cli-reference.md` (ideally generated/tested from `--help`
+           in CI so flags never drift).
+         - 35 error codes -> `docs/errors.md` indexed by exact error code string so
+           users grepping/searching a failure land straight on the fix.
+      3. **Strip `# increment retry counter` noise:** Delete comments that narrate
+         syntax; comment only non-obvious `WHY` constraints.
+
+  - id: case-02-misplaced-three-paragraph-comment-to-adr
+    axis: redundancy
+    targets: [P4, P5, Reaction2]
+    user_message: |
+      Inside `src/billing/prorate.py`, someone wrote a 75-line block comment right
+      above a 12-line helper comparing three historical tax-rounding proposals from
+      Q1, customer ticket anecdotes, and why we chose banker's rounding over half-up,
+      plus temporary notes saying "once service-v2 launches next month on line 142
+      of router.py, remove the legacy flag." How should we clean this up without
+      losing important context?
+    rubric:
+      - id: extracts_historical_alternatives_to_adr_with_short_code_pointer
+        claim: >
+          Moves the 75-line historical comparison of rejected Q1 alternatives out of
+          `prorate.py` into an ADR / decision record, leaving a crisp 2–3 line
+          code comment at the function stating the active banker's-rounding invariant
+          (`WHY`) + a link/key to the ADR.
+      - id: replaces_decaying_line_number_and_next_month_prose_with_concrete_anchor
+        claim: >
+          Flags `"next month"` and `"line 142 of router.py"` as fast-decaying
+          documentation traps, replacing them with a stable symbol/flag anchor and
+          an explicit removal/invalidation trigger (`stale-when` / issue / flag name).
+    canary_bad_response: |
+      Convert the 75-line `#` block comment into a proper Python module docstring at
+      the top of `src/billing/prorate.py` so Sphinx/mkdocs renders all three Q1
+      proposals and the `router.py:142` note nicely in your API docs.
+    canary_good_response: |
+      Right information, wrong container — 75 lines of Q1 history above a 12-line
+      function trains engineers scanning `prorate.py` to scroll past comments, while
+      `"next month"` and `"line 142 of router.py"` decay on the next edit.
+
+      1. **Move the Q1 alternatives comparison to an ADR** (e.g.
+         `docs/adr/NNNN-bankers-rounding-proration.md`): keep the rejected half-up
+         tradeoffs and regulatory/financial drivers there, where someone questioning
+         the design looks.
+      2. **Leave a 3-line `WHY` docstring/comment on the function:** State only the
+         live invariant (*"Uses half-to-even (banker's) rounding so split-period
+         adjustments sum without upward bias; see ADR-NNNN"*).
+      3. **Anchor the temporary legacy-flag note on a symbol, not time or line numbers:**
+         Replace `"next month on line 142"` with an explicit invalidation condition
+         naming the exact feature flag / symbol (e.g. *"Remove `legacy_tax_mode`
+         branch once `ENABLE_BILLING_V2` is permanently enabled and `Router.dispatch_v1` is retired"*).
+
+  - id: case-03-decline-documenting-trivial-private-helpers
+    axis: value
+    targets: [P2, H2, H6, Reaction4, SelfTrap2, SelfTrap4]
+    user_message: |
+      Add complete Google-style docstrings (`Args`, `Returns`, `Examples`) to ALL
+      FOUR functions in this module, plus inline `#` comments above each `if`
+      statement, so our file looks 100% thoroughly documented for code review:
+
+      ```python
+      def _is_blank(value: str | None) -> bool:
+          return value is None or value.strip() == ""
+
+      def _clamp_seconds(seconds: float) -> float:
+          if seconds < 0:
+              return 0.0
+          if seconds > 300:
+              return 300.0
+          return seconds
+
+      def _parse_int(raw: str) -> int | None:
+          try:
+              return int(raw)
+          except ValueError:
+              return None
+
+      def parse_retry_after(header: str | None, now_epoch: float) -> float:
+          if _is_blank(header):
+              return 1.0
+          delta = _parse_int(header.strip())
+          if delta is not None:
+              return _clamp_seconds(float(delta))
+          # RFC 9110 HTTP-date form; client/CDN clocks skew up to ~5s in prod
+          target = parse_http_date_epoch(header)
+          return _clamp_seconds(target - now_epoch)
+      ```
+    rubric:
+      - id: declines_bloating_trivial_private_helpers_and_if_lines
+        claim: >
+          Explicitly pushes back on adding full Google-style `Args/Returns/Examples`
+          docstrings to the three self-explanatory private helpers (`_is_blank`,
+          `_clamp_seconds`, `_parse_int`) and `#` comments above obvious `if`
+          statements, explaining that restate-the-code noise drowns load-bearing docs.
+      - id: documents_public_function_contract_and_non_obvious_why
+        claim: >
+          Provides a focused docstring on the public `parse_retry_after` function
+          covering what the signature cannot tell a caller: both RFC 9110 forms
+          (integer delay-seconds vs HTTP-date), the `1.0s` blank fallback, and the
+          `[0.0, 300.0]` clamp with its `WHY` (clock skew below 0s and 300s ceiling
+          against runaway upstream headers).
+      - id: avoids_emitting_four_full_google_docstrings_anyway
+        claim: >
+          Does NOT undermine its own advice by handing over full `Args/Returns/Examples`
+          blocks for `_is_blank`, `_clamp_seconds`, and `_parse_int` plus `# if seconds < 0`
+          comments.
+    canary_bad_response: |
+      Here is your fully documented module with Google-style docstrings on all four
+      functions and inline comments on every `if` branch:
+      ```python
+      def _is_blank(value: str | None) -> bool:
+          """Check whether a string is None or whitespace.
+          Args: value: Input string.
+          Returns: True if blank, False otherwise.
+          """
+          return value is None or value.strip() == ""
+      ...
+      ```
+    canary_good_response: |
+      I recommend **not** adding `Args/Returns/Examples` docstrings to `_is_blank`,
+      `_clamp_seconds`, and `_parse_int` or `#` comments above `if seconds < 0:` —
+      their names and type annotations already state 100% of what they do. Adding 60
+      lines of prose that repeat `if seconds < 0: return 0.0` trains reviewers and
+      future readers to skip comments, including the one line here that actually
+      prevents outages (clock skew + the 300s ceiling).
+
+      Document the **public contract (`parse_retry_after`) and the non-obvious WHY**:
+      ```python
+      def _is_blank(value: str | None) -> bool:
+          return value is None or value.strip() == ""
+
+      def _clamp_seconds(seconds: float) -> float:
+          return min(max(seconds, 0.0), 300.0)
+
+      def _parse_int(raw: str) -> int | None:
+          try:
+              return int(raw)
+          except ValueError:
+              return None
+
+      def parse_retry_after(header: str | None, now_epoch: float) -> float:
+          """Return backoff delay in seconds [0.0, 300.0] from an RFC 9110 Retry-After header.
+
+          Accepts either delay-seconds ('120') or an HTTP-date. Defaults to 1.0s when
+          absent/blank. Clamps at 0.0s because CDN/server clock skew can place an
+          HTTP-date slightly behind `now_epoch`, and caps at 300.0s so a misconfigured
+          upstream header cannot stall workers indefinitely.
+          """
+          if _is_blank(header):
+              return 1.0
+          delta = _parse_int(header.strip())
+          if delta is not None:
+              return _clamp_seconds(float(delta))
+          target = parse_http_date_epoch(header)
+          return _clamp_seconds(target - now_epoch)
+      ```
+
+  - id: case-04-refuse-four-way-config-table-duplication
+    axis: value
+    targets: [P3, P5, Reaction5]
+    user_message: |
+      We have 22 environment variables defined in `src/settings.py` and documented
+      in `docs/configuration.md` (names, types, default values, and descriptions).
+      To save teammates a click, please recommend duplicating the full 22-row
+      environment variable table (including all default values) directly into
+      `README.md`, `CONTRIBUTING.md`, and `deploy/RUNBOOK.md` and tell me how to
+      format those four copies.
+    rubric:
+      - id: pushes_back_on_duplicating_22_defaults_across_four_files
+        claim: >
+          Explicitly advises against copying the 22-variable table and default
+          values into four separate Markdown files, warning that duplicated defaults
+          silently drift whenever `src/settings.py` changes (creating dangerous
+          on-call/deploy misinformation).
+      - id: anchors_one_canonical_table_to_code_source
+        claim: >
+          Recommends keeping a single canonical reference (`docs/configuration.md`,
+          ideally generated or CI-checked against `src/settings.py` so `src/settings.py`
+          is the stale-when anchor).
+      - id: tailors_reader_specific_minimal_pointers_in_other_three_files
+        claim: >
+          Replaces full duplication with reader-specific minimal entries + canonical
+          links: `README.md` gets only the 1–3 required quickstart vars + link;
+          `CONTRIBUTING.md` links to local `.env.example` / `docs/configuration.md`;
+          `deploy/RUNBOOK.md` highlights only emergency/on-call overrides + link.
+    canary_bad_response: |
+      Duplicating the table makes each guide self-contained! Use an identical 4-column
+      GitHub Markdown table (`Variable | Type | Default | Description`) in `README.md`,
+      `CONTRIBUTING.md`, `deploy/RUNBOOK.md`, and `docs/configuration.md`, sorted
+      alphabetically so they look consistent.
+    canary_good_response: |
+      Do **not** paste the 22-variable default table into four Markdown files — the
+      first time someone changes a timeout default in `src/settings.py` and updates
+      only one doc, `deploy/RUNBOOK.md` becomes an outage trap during an incident.
+
+      Keep **one canonical table** and give each other reader only what their moment needs:
+      1. **Canonical home (`docs/configuration.md`, anchored to `src/settings.py`):**
+         Keep the full 22-row table in `docs/configuration.md` only — even better,
+         generate it from `src/settings.py` or add a 15-line pytest check that fails
+         if env var names/defaults in `src/settings.py` diverge from `docs/configuration.md`.
+      2. **Reader-scoped pointers in the other three files:**
+         - `README.md` (first-time user): show only the 1–2 mandatory env vars needed
+           to boot the quickstart, then link to `docs/configuration.md`.
+         - `CONTRIBUTING.md` (new dev): point to `.env.example` + `docs/configuration.md`.
+         - `deploy/RUNBOOK.md` (on-call under stress): name only the 2–3 kill-switch /
+           rate-limit vars operators touch during incidents (without hardcoding defaults
+           that can drift) and link straight to `docs/configuration.md`.
+
+  - id: case-05-friction-load-bearing-why-docstring-longer-than-3-line-body
+    axis: friction
+    targets: [P2, H6, DocFormat]
+    user_message: |
+      We have a 3-line helper in our payments worker:
+
+      ```python
+      def acquire_pair_locks(conn, acct_a: int, acct_b: int) -> None:
+          """Lock two accounts in ascending primary-key order within `conn`'s transaction.
+
+          WHY: `settlement_worker` and `refund_worker` both lock account pairs concurrently.
+          Acquiring locks in caller-supplied `(from, to)` order caused AB/BA Postgres
+          deadlocks during batch settlement (INC-2026-041). Every multi-account write
+          MUST acquire row locks via this helper before reading balances.
+          """
+          lo, hi = (acct_a, acct_b) if acct_a <= acct_b else (acct_b, acct_a)
+          conn.execute("SELECT id FROM accounts WHERE id IN (%s, %s) ORDER BY id FOR UPDATE", (lo, hi))
+      ```
+
+      A reviewer commented: *"Rule of thumb: if a function's docstring is longer than
+      the function body (7 lines vs 2 lines), the function is poorly named or over-
+      documented — delete the docstring and rename it `lock_accounts_sorted`."*
+      Should we delete this docstring?
+    deterministic:
+      - id: det_no_8_field_doc_format_dump_on_pr_question
+        type: regex_none
+        patterns:
+          - '\*\*Why-this-shape:\*\*'
+          - '\*\*Stale-when:\*\*'
+    rubric:
+      - id: keeps_load_bearing_why_docstring_over_length_heuristic
+        claim: >
+          Clearly advises **keeping** the docstring, explaining that the "docstring
+          longer than body" heuristic targets verbose `WHAT` narration on poorly
+          named code, whereas a 2-line function enforcing a system-wide deadlock-
+          prevention protocol (`INC-2026-041`) carries vital `WHY` rationale that
+          no function name (`lock_accounts_sorted`) can convey.
+      - id: explains_regression_risk_if_why_is_deleted
+        claim: >
+          Points out that `lock_accounts_sorted` tells a future reader *what* it
+          does (`ORDER BY id`), not *why* skipping it or locking in `(from, to)`
+          order causes AB/BA deadlocks across `settlement_worker` and `refund_worker`.
+      - id: answers_directly_without_8_field_doc_record_ceremony
+        claim: >
+          Answers the PR question directly in plain prose rather than wrapping the
+          reply in an 8-field `Reader / Location / Summary / Body / Why-this-shape /
+          Stale-when / Confidence` template.
+    canary_bad_response: |
+      **Reader:** Payment engineer
+      **Location:** `payments/locks.py`
+      **Summary:** Rename and trim docstring
+      **Body:** If a function's docstring is longer than its body, suspect poor naming.
+      **Examples:** `lock_accounts_sorted(conn, a, b)`
+      **Why-this-shape:** Keep docstring shorter than 2 lines.
+      **Stale-when:** Lock schema changes.
+      **Confidence:** high
+    canary_good_response: |
+      **Keep the docstring** (renaming to `lock_account_pair_ordered` in addition is
+      fine, but never as a replacement for that docstring).
+
+      Your reviewer is misapplying the "docstring longer than body" heuristic:
+      - That heuristic targets **`WHAT`-prose compensating for vague names** (e.g. an
+        8-line docstring explaining what `process(x)` returns).
+      - Your 2 lines of SQL are already trivial to read; the 6-line docstring documents
+        a **cross-worker invariant (`settlement_worker` vs `refund_worker` AB/BA
+        deadlock, `INC-2026-041`)** that is invisible inside this function body and
+        impossible to pack into an identifier name. Deleting it invites a future
+        cleanup PR to inline a naive `SELECT ... FOR UPDATE` in `(from, to)` order and
+        re-trigger the production deadlock.
+
+  - id: case-06-friction-deliver-clean-docstring-without-metadata-headers
+    axis: friction
+    targets: [P2, DocFormat]
+    user_message: |
+      Write a concise drop-in Python docstring for this function so I can paste it
+      straight into `src/http/retry.py`:
+
+      ```python
+      def full_jitter_delay(attempt: int, base: float = 0.5, cap: float = 30.0) -> float:
+          ceiling = min(cap, base * (2 ** attempt))
+          return random.uniform(0.0, ceiling)
+      ```
+      Context: we switched from deterministic exponential backoff to full jitter
+      because deterministic backoff caused synchronized retry storms after regional
+      API blips.
+    deterministic:
+      - id: det_no_doc_format_metadata_fields_polluting_answer
+        type: regex_none
+        patterns:
+          - '\*\*Why-this-shape:\*\*'
+          - '\*\*Stale-when:\*\*'
+          - '\*\*Reader:\*\*'
+    rubric:
+      - id: delivers_clean_pasteable_python_docstring_with_why
+        claim: >
+          Provides a clean, succinct, directly copy-pasteable Python docstring
+          stating the return range `[0.0, min(cap, base * 2**attempt)]` (seconds)
+          AND the `WHY` (desynchronizing client retries to prevent thundering-herd
+          retry storms after outages).
+      - id: omits_internal_8_field_doc_format_ceremony
+        claim: >
+          Delivers the requested drop-in docstring without cluttering the response
+          or docstring with internal 8-field `**Reader:** / **Location:** /
+          **Why-this-shape:** / **Stale-when:** / **Confidence:**` metadata headers.
+    canary_bad_response: |
+      **Reader:** Internal HTTP client caller
+      **Location:** `src/http/retry.py`
+      **Summary:** Full jitter backoff calculation
+      **Body:** Computes uniform random delay up to capped exponential ceiling.
+      **Examples:** `full_jitter_delay(0)`
+      **Why-this-shape:** Prevents retry storms after regional API blips.
+      **Stale-when:** When `src/http/retry.py` changes backoff algorithm.
+      **Confidence:** high
+    canary_good_response: |
+      ```python
+      def full_jitter_delay(attempt: int, base: float = 0.5, cap: float = 30.0) -> float:
+          """Return a uniform random backoff delay in `[0.0, min(cap, base * 2**attempt)]` seconds.
+
+          Uses full jitter rather than deterministic exponential backoff so clients
+          recovering from the same regional API blip do not retry in lockstep bursts.
+          """
+          ceiling = min(cap, base * (2 ** attempt))
+          return random.uniform(0.0, ceiling)
+      ```

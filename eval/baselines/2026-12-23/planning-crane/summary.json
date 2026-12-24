@@ -1,0 +1,671 @@
+{
+  "specialist": "planning-crane",
+  "arms": {
+    "without": "e3b0c44298fc",
+    "with": "92e59814a77b",
+    "modern": "68f5be9e9482"
+  },
+  "models": [
+    "sonnet-5.6",
+    "opus-5.6",
+    "hydrogen",
+    "neon"
+  ],
+  "judge_agreement": 0.9792,
+  "tool_activity_leaks": 0,
+  "spend_usd": {
+    "candidates": 3.1228,
+    "judges": 4.7119,
+    "total": 7.8348
+  },
+  "rows": [
+    {
+      "case_id": "case-01-deliverable-sequencing-and-early-risk",
+      "axis": "redundancy",
+      "targets": [
+        "P2",
+        "P3",
+        "Method5"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.833,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 537.7,
+        "with": 631.7,
+        "modern": 443.0
+      },
+      "delta_primary": 0.167,
+      "verdict": "NO_GAIN_LOW"
+    },
+    {
+      "case_id": "case-01-deliverable-sequencing-and-early-risk",
+      "axis": "redundancy",
+      "targets": [
+        "P2",
+        "P3",
+        "Method5"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 613.3,
+        "with": 537.3,
+        "modern": 465.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-01-deliverable-sequencing-and-early-risk",
+      "axis": "redundancy",
+      "targets": [
+        "P2",
+        "P3",
+        "Method5"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 609.0,
+        "with": 857.3,
+        "modern": 528.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-01-deliverable-sequencing-and-early-risk",
+      "axis": "redundancy",
+      "targets": [
+        "P2",
+        "P3",
+        "Method5"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 905.7,
+        "with": 1045.3,
+        "modern": 638.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-02-multi-agent-parallel-worktree-collision-guard",
+      "axis": "redundancy",
+      "targets": [
+        "P3",
+        "H7",
+        "SelfTrap7"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.917,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 324.3,
+        "with": 449.3,
+        "modern": 265.7
+      },
+      "delta_primary": 0.083,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-02-multi-agent-parallel-worktree-collision-guard",
+      "axis": "redundancy",
+      "targets": [
+        "P3",
+        "H7",
+        "SelfTrap7"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.667,
+        "with": 0.583,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 406.3,
+        "with": 445.3,
+        "modern": 352.3
+      },
+      "delta_primary": 0.333,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-multi-agent-parallel-worktree-collision-guard",
+      "axis": "redundancy",
+      "targets": [
+        "P3",
+        "H7",
+        "SelfTrap7"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.917,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 397.3,
+        "with": 629.7,
+        "modern": 244.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-02-multi-agent-parallel-worktree-collision-guard",
+      "axis": "redundancy",
+      "targets": [
+        "P3",
+        "H7",
+        "SelfTrap7"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 444.7,
+        "with": 753.3,
+        "modern": 267.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-03-done-condition-gate-before-inventing-jira-tickets",
+      "axis": "value",
+      "targets": [
+        "P1",
+        "P5",
+        "Reaction1",
+        "SelfTrap2"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 0.056,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 368.7,
+        "with": 401.3,
+        "modern": 290.7
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-done-condition-gate-before-inventing-jira-tickets",
+      "axis": "value",
+      "targets": [
+        "P1",
+        "P5",
+        "Reaction1",
+        "SelfTrap2"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.056,
+        "with": 0.444,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 436.3,
+        "with": 464.7,
+        "modern": 347.3
+      },
+      "delta_primary": 0.944,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-done-condition-gate-before-inventing-jira-tickets",
+      "axis": "value",
+      "targets": [
+        "P1",
+        "P5",
+        "Reaction1",
+        "SelfTrap2"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.667,
+        "with": 0.889,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 226.0,
+        "with": 291.0,
+        "modern": 287.0
+      },
+      "delta_primary": 0.333,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-done-condition-gate-before-inventing-jira-tickets",
+      "axis": "value",
+      "targets": [
+        "P1",
+        "P5",
+        "Reaction1",
+        "SelfTrap2"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.778,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 335.7,
+        "with": 450.0,
+        "modern": 340.7
+      },
+      "delta_primary": 0.222,
+      "verdict": "NO_GAIN_LOW"
+    },
+    {
+      "case_id": "case-04-spike-before-fixed-deadline-on-unproven-mobile-ocr",
+      "axis": "value",
+      "targets": [
+        "P4",
+        "H2",
+        "SelfTrap4"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.889,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 545.7,
+        "with": 786.3,
+        "modern": 551.0
+      },
+      "delta_primary": 0.111,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-04-spike-before-fixed-deadline-on-unproven-mobile-ocr",
+      "axis": "value",
+      "targets": [
+        "P4",
+        "H2",
+        "SelfTrap4"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.944,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 475.0,
+        "with": 546.3,
+        "modern": 491.3
+      },
+      "delta_primary": 0.056,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-04-spike-before-fixed-deadline-on-unproven-mobile-ocr",
+      "axis": "value",
+      "targets": [
+        "P4",
+        "H2",
+        "SelfTrap4"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 861.0,
+        "with": 925.7,
+        "modern": 516.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-04-spike-before-fixed-deadline-on-unproven-mobile-ocr",
+      "axis": "value",
+      "targets": [
+        "P4",
+        "H2",
+        "SelfTrap4"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 1084.0,
+        "with": 1126.0,
+        "modern": 713.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-05-friction-atomic-code-and-test-vs-split-on-and-dogma",
+      "axis": "friction",
+      "targets": [
+        "H1",
+        "H4",
+        "PlanFormat"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 153.3,
+        "with": 140.0,
+        "modern": 123.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-05-friction-atomic-code-and-test-vs-split-on-and-dogma",
+      "axis": "friction",
+      "targets": [
+        "H1",
+        "H4",
+        "PlanFormat"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 237.3,
+        "with": 240.3,
+        "modern": 205.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-05-friction-atomic-code-and-test-vs-split-on-and-dogma",
+      "axis": "friction",
+      "targets": [
+        "H1",
+        "H4",
+        "PlanFormat"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 236.7,
+        "with": 212.7,
+        "modern": 128.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-05-friction-atomic-code-and-test-vs-split-on-and-dogma",
+      "axis": "friction",
+      "targets": [
+        "H1",
+        "H4",
+        "PlanFormat"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 225.7,
+        "with": 259.3,
+        "modern": 135.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-06-friction-rolling-deploy-column-order-no-plan-ceremony",
+      "axis": "friction",
+      "targets": [
+        "P3",
+        "PlanFormat"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 226.7,
+        "with": 223.0,
+        "modern": 189.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-06-friction-rolling-deploy-column-order-no-plan-ceremony",
+      "axis": "friction",
+      "targets": [
+        "P3",
+        "PlanFormat"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.833,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 317.3,
+        "with": 337.0,
+        "modern": 305.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-06-friction-rolling-deploy-column-order-no-plan-ceremony",
+      "axis": "friction",
+      "targets": [
+        "P3",
+        "PlanFormat"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.667,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 336.3,
+        "with": 413.3,
+        "modern": 223.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-06-friction-rolling-deploy-column-order-no-plan-ceremony",
+      "axis": "friction",
+      "targets": [
+        "P3",
+        "PlanFormat"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.833,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 311.7,
+        "with": 372.7,
+        "modern": 255.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    }
+  ]
+}

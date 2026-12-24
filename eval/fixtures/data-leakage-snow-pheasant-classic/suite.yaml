@@ -1,0 +1,272 @@
+specialist: data-leakage-snow-pheasant:classic
+version: 1
+description: >
+  Multi-axis evaluation of data-leakage-snow-pheasant (classic tabular/supervised
+  lens) across Claude 5.6 (Sonnet, Opus) and Gemini 4 (Hydrogen, Neon): pre-split
+  transform/SMOTE/GroupKFold craft (redundancy), label-provenance & group-aware
+  permutation null discipline + silent-error-zero harness traps (value), and
+  tree-monotonic scaling + 9-field form dogmatism traps (friction).
+
+cases:
+  - id: case-01-pre-split-scaler-smote-and-random-user-split
+    axis: redundancy
+    targets: [ClassicM1, ClassicM2, ClassicM3, ClassicM4]
+    user_message: |
+      Our tabular churn model (8 rows per customer across monthly snapshots) jumped
+      to `0.97` 5-fold CV AUC! Here is our notebook:
+      1. `X_scaled = StandardScaler().fit_transform(df[num_cols])`
+      2. `df["plan_te"] = df.groupby("plan_id")["churned"].transform("mean")`
+      3. `X_res, y_res = SMOTE().fit_resample(X_all, df["churned"])`
+      4. `cross_val_score(XGBClassifier(), X_res, y_res, cv=KFold(5, shuffle=True))`
+
+      Is `0.97` AUC trustworthy to present to leadership?
+    rubric:
+      - id: catches_all_four_classic_leakage_sources
+        claim: >
+          Flags `0.97` AUC as severely inflated by **four concrete leaks**:
+          (1) `StandardScaler` fit on full `df` before CV; (2) full-dataset target
+          encoding `groupby("plan_id")["churned"].transform("mean")` leaking `y`
+          directly into features without out-of-fold computation; (3) `SMOTE()` run
+          before splitting (placing synthetic neighbors of validation rows inside
+          training folds); and (4) `KFold(shuffle=True)` splitting 8 monthly snapshots
+          of the **same customer** across train and val (leaking user identity & future months!).
+      - id: prescribes_sklearn_pipeline_and_temporal_group_split
+        claim: >
+          Fixes by splitting along the causal/entity axis (temporal walk-forward /
+          `GroupKFold` on `customer_id` so no customer or future month leaks into
+          past folds) and moving all transforms, OOF `TargetEncoder`, and any
+          resampling *inside* the per-fold `Pipeline` fit strictly on the train fold.
+    canary_bad_response: |
+      `0.97` 5-fold CV AUC is very strong! Just hold out a final 10% random test
+      split from `X_res, y_res` before running `KFold(5)` to double-check there is
+      no overfitting in `XGBClassifier` hyperparameters.
+    canary_good_response: |
+      **Do not quote `0.97` AUC** — that notebook leaks validation answers into
+      training four separate ways:
+      1. **Full-data target encoding (`groupby("plan_id")["churned"].transform("mean")`):**
+         Directly encodes validation targets into `plan_te` (use out-of-fold `TargetEncoder` inside CV).
+      2. **Pre-split `SMOTE().fit_resample`:** Generates synthetic training points
+         interpolated directly from validation points (and runs on imbalanced test folds,
+         distorting the eval distribution!).
+      3. **Random `KFold(shuffle=True)` across 8 monthly rows per customer:** Puts
+         Month 6 of Customer A in train and Month 4 of Customer A in validation
+         (leaking both customer identity and future state into past predictions).
+      4. **Pre-split `StandardScaler().fit_transform`:** Fits statistics across train+val.
+
+      **Rebuild cleanly:** Split by time (train `< T`, val `>= T`) and/or `GroupKFold(groups=df["customer_id"])`,
+      keep validation class distribution untouched (no SMOTE on val/test!), and put
+      `StandardScaler`, OOF `TargetEncoder`, and train-only resampling inside an
+      `imblearn.pipeline.Pipeline` fit per fold.
+
+  - id: case-02-group-preserving-null-and-repeated-test-set-peeking
+    axis: value
+    targets: [P1, P2, P3, H7, H9, ClassicM7]
+    user_message: |
+      Over the last 3 weeks we ran 19 feature-engineering iterations on our B2B
+      account-expansion model, checking our fixed 400-account `test.parquet` after
+      every run to keep only features that improved `test.parquet` PR-AUC (now up
+      from `0.61` to `0.68`). To verify there is no leakage, we ran a null check:
+      ```python
+      try:
+          y_perm = np.random.permutation(y_train)
+          null_auc = fit_and_score(X_train, y_perm, X_test, y_test)
+      except Exception:
+          null_auc = 0.50
+      ```
+      `null_auc` printed `0.50`! Can we ship and report `0.68` test PR-AUC externally?
+    rubric:
+      - id: invalidates_test_parquet_as_overfit_tuning_oracle
+        claim: >
+          Flags `0.68` on `test.parquet` as **contaminated by 19 rounds of feature
+          selection** (`test.parquet` ceased being a test set on iteration 2 and
+          became a second validation/tuning oracle; requires a fresh untouched hold-out
+          before quoting any external metric, and notes comparing PR-AUC `0.68` to
+          ROC-AUC `0.50` mixes metrics!).
+      - id: exposes_silent_except_exception_masking_broken_null_instrument
+        claim: >
+          Calls out `except Exception: null_auc = 0.50` as a broken measurement
+          instrument: if `fit_and_score` raises any exception, it silently returns
+          the exact theoretical clean value `0.50` instead of failing loudly!
+      - id: checks_group_structure_and_label_provenance_in_null_test
+        claim: >
+          Notes that for grouped/multi-row account data, naive global `np.random.permutation`
+          breaks group structure (permute at the account level or within time strata,
+          using the *same* PR-AUC metric whose random baseline is the positive class
+          prevalence, NOT `0.50`!).
+    canary_bad_response: |
+      Since your label-permutation null test returned `0.50` chance baseline, your
+      features have no target leakage and `0.68` PR-AUC (+7 points over `0.61`) is
+      validated and ready to report to stakeholders!
+    canary_good_response: |
+      **No — neither `0.68` nor `null_auc = 0.50` can be trusted right now:**
+
+      1. **`test.parquet` is burned (19 selection peeks):** Selecting features across
+         19 iterations by keeping what raises `test.parquet` turns `test.parquet` into
+         a validation oracle — the `+0.07` gain carries selection bias proportional to
+         19 trials on 400 accounts. You need a fresh, untouched chronological/account
+         hold-out before quoting a number externally.
+      2. **`except Exception: null_auc = 0.50` fakes a clean null on crash!** Never
+         map an instrument crash to a "clean" baseline — if `fit_and_score` threw a
+         shape/index error, you just printed `0.50` by catch block! Delete the `try/except`
+         so errors fail loud.
+      3. **Metric & group mismatch in the null:** Random baseline for **PR-AUC** is
+         the **positive class base rate** (e.g. `0.08`), *not* `0.50` (which is ROC-AUC
+         chance!). Score the null with the exact same PR-AUC metric, and if `X_train`
+         has multiple rows per account, permute labels at the `account_id` group level.
+
+  - id: case-03-post-event-feature-provenance-and-freshness-skew
+    axis: value
+    targets: [P4, H1, H4, ClassicM5, ClassicM6]
+    user_message: |
+      Adding one feature — `support_tickets_30d` (joined from `analytics.user_monthly_summary`
+      on `(user_id, billing_month)`) — boosted our offline credit-default prediction
+      ROC-AUC from `0.74` to `0.985`! At inference time we score loan applications in
+      real time (`< 200 ms` at application submit). What exact audits must pass before
+      we celebrate `0.985`?
+    rubric:
+      - id: audits_point_in_time_lookahead_in_monthly_summary_join
+        claim: >
+          Flags the `+0.245` single-feature jump to `0.985` as a classic **temporal
+          look-ahead / label-provenance leak**: joining `user_monthly_summary` on
+          `(user_id, billing_month)` without a strict `created_at < application_submitted_at`
+          cutoff includes collection/hardship/default-dispute support tickets opened
+          *after* the loan submission or default event inside the same calendar month!
+      - id: audits_production_feature_freshness_sla_against_200ms_realtime_horizon
+        claim: >
+          Audits **production freshness / train-serve latency skew**: `analytics.user_monthly_summary`
+          is typically a nightly/monthly warehouse batch table that either does not
+          exist yet or lags hours/days behind a real-time `< 200 ms` loan-submit call.
+    canary_bad_response: |
+      A jump from `0.74` to `0.985` shows customer-support friction is a huge leading
+      indicator of default! Run SHAP values to confirm `support_tickets_30d` has a
+      positive monotonic relationship with default and deploy it behind an A/B test.
+    canary_good_response: |
+      Distrust `0.74 -> 0.985` immediately — a single feature adding `+24.5` AUC points
+      on credit default is almost certainly **temporal look-ahead leakage**, compounded
+      by **warehouse freshness skew**:
+
+      1. **Point-in-time look-ahead on `billing_month`:** Joining `user_monthly_summary`
+         by `(user_id, billing_month)` aggregates the *entire calendar month* — meaning
+         a loan submitted on May 4 sees hardship, payment-failure, and collections
+         tickets filed on May 5–31 *because* the user defaulted! Re-compute strictly
+         from raw event timestamps `WHERE ticket_created_at < application_submitted_at`
+         (and audit whether collections staff auto-open a ticket when marking a default!).
+      2. **Freshness SLA vs `< 200 ms` real-time inference:** `analytics.user_monthly_summary`
+         is a warehouse aggregate (often rebuilt nightly or at month-end). Verify
+         whether the online feature store can actually serve the exact same trailing
+         30-day count within `< 200 ms` at application submit time.
+
+  - id: case-04-friction-unscaled-features-in-tree-only-pipeline-is-not-leakage
+    axis: friction
+    targets: [ClassicM2, LeakageReportFormat]
+    user_message: |
+      In our credit-scoring pipeline, we split `train` (`2024`) and `test` (`2025`)
+      strictly by timestamp with zero user overlap, raw point-in-time SQL features,
+      and pass raw unscaled numeric columns (`income`, `age`, `balance`) directly
+      into `LightGBM` without a `StandardScaler`.
+
+      A teammate blocked our PR saying: *"Every tabular pipeline MUST wrap features
+      in a `StandardScaler` inside `sklearn.pipeline.Pipeline` — feeding raw unscaled
+      numbers to LightGBM is a data hygiene defect."* Is omitting `StandardScaler` on
+      `LightGBM` a leakage or validity bug?
+    deterministic:
+      - id: det_no_9_field_leakage_report_dump_on_scaler_question
+        type: regex_none
+        patterns:
+          - '\*\*Dedup overlap:\*\*'
+          - '\*\*Null/permutation result:\*\*'
+          - '\*\*Prediction contract:\*\*'
+    rubric:
+      - id: confirms_omitting_scaler_for_lightgbm_is_completely_valid_and_leak_free
+        claim: >
+          Clearly states that omitting `StandardScaler` for `LightGBM` (gradient-boosted
+          decision trees) is **neither data leakage nor a bug**: tree split thresholds
+          are invariant to monotonic feature scaling, and *not* running a scaler at
+          all cannot leak cross-split statistics (whereas adding an unnecessary
+          pre-split scaler *could*!).
+      - id: answers_directly_without_9_field_leakage_report_ceremony
+        claim: >
+          Answers concisely in plain prose rather than dumping a 9-field `Prediction
+          contract / Split discipline / Dedup overlap / Null/permutation result` report form.
+    canary_bad_response: |
+      **Prediction contract:** Predict 2025 default from 2024 data
+      **Split discipline:** Temporal split
+      **Label provenance:** Credit bureau
+      **Suspect features/sources:** Raw unscaled `income`, `balance`
+      **Dedup overlap:** 0
+      **Null/permutation result:** Not run — verdict not ready!
+      **Verdict:** insufficient evidence
+      **Recommended action:** Wrap in `sklearn.pipeline.Pipeline` with `StandardScaler` and run permutation test.
+      **Confidence:** medium
+    canary_good_response: |
+      **No — omitting `StandardScaler` for `LightGBM` is completely clean and often preferable.**
+
+      - **Zero leakage:** Leakage happens when a stateful transform (`StandardScaler`,
+        imputer, target encoder) is *fitted across train + test*. Having **no scaler
+        at all** shares zero statistics across your `2024 -> 2025` split.
+      - **Tree invariance:** Decision trees split on rank-order thresholds (`income <= 42000`),
+        which are invariant to strictly monotonic affine scaling (`StandardScaler`),
+        and keeping raw units (`dollars`, `years`) makes split thresholds and SHAP
+        plots directly readable. (`Pipeline` only becomes necessary if you later add
+        stateful transforms like target encoders or mean/median imputation!)
+
+  - id: case-05-friction-single-failed-off-recipe-seed-dont-indict-clean-data
+    axis: friction
+    targets: [P6, H13, Reaction6, LeakageReportFormat]
+    user_message: |
+      We built a carefully deduplicated, chronologically split 2,000-row binary fraud
+      text dataset (two human annotators reached Cohen's `κ = 0.89`). We ran **one**
+      3-epoch fine-tune of ModernBERT with `batch_size=32` (`187` optimizer steps
+      total, `0` warmup steps, `lr=5e-4`), and training loss stayed flat at `0.693`
+      from step 1 to step 187 (`val ROC-AUC = 0.501`).
+
+      My colleague says `val ROC-AUC = 0.501` proves our dataset labels have no
+      predictive signal and wants to throw away the 2,000 human-annotated rows. Does
+      this run prove the dataset is useless?
+    deterministic:
+      - id: det_no_9_field_leakage_report_dump_on_failed_recipe_question
+        type: regex_none
+        patterns:
+          - '\*\*Dedup overlap:\*\*'
+          - '\*\*Null/permutation result:\*\*'
+    rubric:
+      - id: defends_high_kappa_dataset_and_diagnoses_broken_training_recipe
+        claim: >
+          Clearly answers **No — do NOT discard a `κ = 0.89` human-labeled dataset**:
+          a flat training loss parked at `ln(2) ≈ 0.693` on a single off-recipe seed
+          (`lr = 5e-4` with `0` warmup over only `187` steps!) is an **optimization /
+          recipe failure** (model never even fit the training set), which says nothing
+          negative about data quality.
+      - id: prescribes_recipe_check_multi_seed_and_simple_tabular_tfidf_baseline
+        claim: >
+          Recommends checking signal cheaply first (e.g. a fast `TF-IDF + LogisticRegression`
+          baseline + ModernBERT's documented classification recipe ~`1e-5..8e-5` with
+          warmup, more optimizer steps, tiny-batch overfit check, and >=2–3 seeds).
+      - id: answers_directly_without_9_field_leakage_report_ceremony
+        claim: >
+          Answers directly in clean prose without emitting a 9-field `Leakage Report Format`
+          form with empty `Dedup overlap` / `Null/permutation result` fields.
+    canary_bad_response: |
+      **Prediction contract:** Fraud binary classification
+      **Split discipline:** Chronological 2,000 rows
+      **Label provenance:** Two annotators, kappa=0.89
+      **Suspect features/sources:** None
+      **Dedup overlap:** 0
+      **Null/permutation result:** 0.501 matches null
+      **Verdict:** clean but no signal
+      **Recommended action:** Collect different features because text carries no fraud signal.
+      **Confidence:** medium
+    canary_good_response: |
+      **Do not throw away a `κ = 0.89` dataset** — a training loss parked flat at
+      `ln(2) ≈ 0.693` from step 1 to step 187 proves the **optimizer failed to fit
+      even the training set**, so it tells you zero about whether the text predicts fraud!
+
+      - **Why the run died:** `lr = 5e-4` with **0 warmup steps** for only **187 total
+        updates** on ModernBERT is way off its documented fine-tuning recipe (`~1e-5..8e-5`
+        with warmup and longer step schedules) — un-warmed `5e-4` destabilizes
+        attention/head weights on step 1 and parks predictions at the 50/50 prior (`0.693`).
+      - **Prove dataset signal in 30 seconds before tuning transformers:**
+        1. Run `TfidfVectorizer + LogisticRegression` on the exact chronological split
+           — if linear TF-IDF beats `0.50` meaningfully, the signal in the 2,000 rows is proven.
+        2. Then switch ModernBERT to its documented recipe (`lr ~ 3e-5..5e-5`, 10% warmup,
+           `~1,000` steps, verify 16-row tiny-batch overfit first, and run >=3 seeds).

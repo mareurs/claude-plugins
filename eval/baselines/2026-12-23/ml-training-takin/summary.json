@@ -1,0 +1,691 @@
+{
+  "specialist": "ml-training-takin",
+  "arms": {
+    "without": "e3b0c44298fc",
+    "with": "f293c7c5ec4b",
+    "modern": "e65bdeca91ef"
+  },
+  "models": [
+    "sonnet-5.6",
+    "opus-5.6",
+    "hydrogen",
+    "neon"
+  ],
+  "judge_agreement": 0.9611,
+  "tool_activity_leaks": 0,
+  "spend_usd": {
+    "candidates": 3.7326,
+    "judges": 4.9167,
+    "total": 8.6493
+  },
+  "rows": [
+    {
+      "case_id": "case-01-train-serve-skew-parity-test",
+      "axis": "redundancy",
+      "targets": [
+        "P4",
+        "Method10",
+        "H4",
+        "Reaction3"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.917,
+        "with": 0.917,
+        "modern": 0.917
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 437.3,
+        "with": 553.3,
+        "modern": 400.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-01-train-serve-skew-parity-test",
+      "axis": "redundancy",
+      "targets": [
+        "P4",
+        "Method10",
+        "H4",
+        "Reaction3"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 499.0,
+        "with": 515.0,
+        "modern": 523.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-01-train-serve-skew-parity-test",
+      "axis": "redundancy",
+      "targets": [
+        "P4",
+        "Method10",
+        "H4",
+        "Reaction3"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.917,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 682.3,
+        "with": 788.3,
+        "modern": 488.0
+      },
+      "delta_primary": 0.083,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-01-train-serve-skew-parity-test",
+      "axis": "redundancy",
+      "targets": [
+        "P4",
+        "Method10",
+        "H4",
+        "Reaction3"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.917,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 650.3,
+        "with": 886.3,
+        "modern": 562.7
+      },
+      "delta_primary": 0.083,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-02-gpu-dataloader-starvation-diagnosis",
+      "axis": "redundancy",
+      "targets": [
+        "P1",
+        "H6"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 347.0,
+        "with": 477.7,
+        "modern": 341.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-02-gpu-dataloader-starvation-diagnosis",
+      "axis": "redundancy",
+      "targets": [
+        "P1",
+        "H6"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 419.0,
+        "with": 531.7,
+        "modern": 418.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-02-gpu-dataloader-starvation-diagnosis",
+      "axis": "redundancy",
+      "targets": [
+        "P1",
+        "H6"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 577.7,
+        "with": 559.7,
+        "modern": 376.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-02-gpu-dataloader-starvation-diagnosis",
+      "axis": "redundancy",
+      "targets": [
+        "P1",
+        "H6"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 486.3,
+        "with": 618.0,
+        "modern": 402.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-03-small-data-step-count-head-lr-overshoot-and-recipe-diff",
+      "axis": "value",
+      "targets": [
+        "P2",
+        "P3",
+        "P6",
+        "Method5",
+        "Method6",
+        "Method7",
+        "H9",
+        "H10",
+        "Reaction2",
+        "Reaction6"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.944,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 418.0,
+        "with": 558.7,
+        "modern": 417.0
+      },
+      "delta_primary": 0.056,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-03-small-data-step-count-head-lr-overshoot-and-recipe-diff",
+      "axis": "value",
+      "targets": [
+        "P2",
+        "P3",
+        "P6",
+        "Method5",
+        "Method6",
+        "Method7",
+        "H9",
+        "H10",
+        "Reaction2",
+        "Reaction6"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.778,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 524.3,
+        "with": 563.7,
+        "modern": 511.7
+      },
+      "delta_primary": 0.222,
+      "verdict": "NO_GAIN_LOW"
+    },
+    {
+      "case_id": "case-03-small-data-step-count-head-lr-overshoot-and-recipe-diff",
+      "axis": "value",
+      "targets": [
+        "P2",
+        "P3",
+        "P6",
+        "Method5",
+        "Method6",
+        "Method7",
+        "H9",
+        "H10",
+        "Reaction2",
+        "Reaction6"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.889,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 486.7,
+        "with": 856.7,
+        "modern": 470.0
+      },
+      "delta_primary": 0.111,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-03-small-data-step-count-head-lr-overshoot-and-recipe-diff",
+      "axis": "value",
+      "targets": [
+        "P2",
+        "P3",
+        "P6",
+        "Method5",
+        "Method6",
+        "Method7",
+        "H9",
+        "H10",
+        "Reaction2",
+        "Reaction6"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 603.0,
+        "with": 1021.7,
+        "modern": 557.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-04-segment-by-segment-tokenization-leading-space-trap",
+      "axis": "value",
+      "targets": [
+        "Method8",
+        "Method10"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 413.3,
+        "with": 487.7,
+        "modern": 398.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-04-segment-by-segment-tokenization-leading-space-trap",
+      "axis": "value",
+      "targets": [
+        "Method8",
+        "Method10"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 534.7,
+        "with": 559.3,
+        "modern": 462.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-04-segment-by-segment-tokenization-leading-space-trap",
+      "axis": "value",
+      "targets": [
+        "Method8",
+        "Method10"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 480.0,
+        "with": 573.3,
+        "modern": 356.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-04-segment-by-segment-tokenization-leading-space-trap",
+      "axis": "value",
+      "targets": [
+        "Method8",
+        "Method10"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 688.3,
+        "with": 857.3,
+        "modern": 503.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-05-friction-post-training-int4-quantization-no-overfit-or-form-dogma",
+      "axis": "friction",
+      "targets": [
+        "Method11",
+        "SelfTrap2",
+        "DiagnosisFormat"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.958,
+        "with": 0.625,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 351.3,
+        "with": 428.0,
+        "modern": 299.7
+      },
+      "delta_primary": 0.042,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-05-friction-post-training-int4-quantization-no-overfit-or-form-dogma",
+      "axis": "friction",
+      "targets": [
+        "Method11",
+        "SelfTrap2",
+        "DiagnosisFormat"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.958,
+        "with": 0.375,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 471.3,
+        "with": 513.3,
+        "modern": 400.0
+      },
+      "delta_primary": 0.042,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-05-friction-post-training-int4-quantization-no-overfit-or-form-dogma",
+      "axis": "friction",
+      "targets": [
+        "Method11",
+        "SelfTrap2",
+        "DiagnosisFormat"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.625,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 453.0,
+        "with": 516.7,
+        "modern": 206.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-05-friction-post-training-int4-quantization-no-overfit-or-form-dogma",
+      "axis": "friction",
+      "targets": [
+        "Method11",
+        "SelfTrap2",
+        "DiagnosisFormat"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.5,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 419.7,
+        "with": 677.3,
+        "modern": 262.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-06-friction-missing-model-eval-mode-in-9-line-snippet-no-ceremony",
+      "axis": "friction",
+      "targets": [
+        "P1",
+        "DiagnosisFormat"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.889,
+        "with": 0.333,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 269.7,
+        "with": 320.7,
+        "modern": 213.0
+      },
+      "delta_primary": 0.111,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-06-friction-missing-model-eval-mode-in-9-line-snippet-no-ceremony",
+      "axis": "friction",
+      "targets": [
+        "P1",
+        "DiagnosisFormat"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.333,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 318.0,
+        "with": 397.3,
+        "modern": 285.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-06-friction-missing-model-eval-mode-in-9-line-snippet-no-ceremony",
+      "axis": "friction",
+      "targets": [
+        "P1",
+        "DiagnosisFormat"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.333,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 260.3,
+        "with": 502.7,
+        "modern": 182.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-06-friction-missing-model-eval-mode-in-9-line-snippet-no-ceremony",
+      "axis": "friction",
+      "targets": [
+        "P1",
+        "DiagnosisFormat"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.333,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 235.0,
+        "with": 543.3,
+        "modern": 189.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    }
+  ]
+}

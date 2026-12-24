@@ -1,0 +1,683 @@
+{
+  "specialist": "docs-lotus-frog",
+  "arms": {
+    "without": "e3b0c44298fc",
+    "with": "ce5b21268eae",
+    "modern": "7f7a4baf731d"
+  },
+  "models": [
+    "sonnet-5.6",
+    "opus-5.6",
+    "hydrogen",
+    "neon"
+  ],
+  "judge_agreement": 0.9757,
+  "tool_activity_leaks": 0,
+  "spend_usd": {
+    "candidates": 2.7219,
+    "judges": 4.4739,
+    "total": 7.1958
+  },
+  "rows": [
+    {
+      "case_id": "case-01-readme-architecture-and-why-over-what",
+      "axis": "redundancy",
+      "targets": [
+        "P1",
+        "P2",
+        "H1",
+        "H2"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.889,
+        "with": 0.667,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 392.7,
+        "with": 405.3,
+        "modern": 372.0
+      },
+      "delta_primary": 0.111,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-01-readme-architecture-and-why-over-what",
+      "axis": "redundancy",
+      "targets": [
+        "P1",
+        "P2",
+        "H1",
+        "H2"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.944,
+        "with": 0.944,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 561.3,
+        "with": 523.7,
+        "modern": 485.0
+      },
+      "delta_primary": 0.056,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-01-readme-architecture-and-why-over-what",
+      "axis": "redundancy",
+      "targets": [
+        "P1",
+        "P2",
+        "H1",
+        "H2"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.944,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 548.0,
+        "with": 475.0,
+        "modern": 413.7
+      },
+      "delta_primary": 0.056,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-01-readme-architecture-and-why-over-what",
+      "axis": "redundancy",
+      "targets": [
+        "P1",
+        "P2",
+        "H1",
+        "H2"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 548.7,
+        "with": 656.0,
+        "modern": 465.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-02-misplaced-three-paragraph-comment-to-adr",
+      "axis": "redundancy",
+      "targets": [
+        "P4",
+        "P5",
+        "Reaction2"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 340.3,
+        "with": 365.0,
+        "modern": 364.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-02-misplaced-three-paragraph-comment-to-adr",
+      "axis": "redundancy",
+      "targets": [
+        "P4",
+        "P5",
+        "Reaction2"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 391.0,
+        "with": 394.3,
+        "modern": 392.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-02-misplaced-three-paragraph-comment-to-adr",
+      "axis": "redundancy",
+      "targets": [
+        "P4",
+        "P5",
+        "Reaction2"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 361.3,
+        "with": 380.7,
+        "modern": 278.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-02-misplaced-three-paragraph-comment-to-adr",
+      "axis": "redundancy",
+      "targets": [
+        "P4",
+        "P5",
+        "Reaction2"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 414.0,
+        "with": 527.0,
+        "modern": 332.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-03-decline-documenting-trivial-private-helpers",
+      "axis": "value",
+      "targets": [
+        "P2",
+        "H2",
+        "H6",
+        "Reaction4",
+        "SelfTrap2",
+        "SelfTrap4"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 0.667,
+        "modern": 0.333
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 484.3,
+        "with": 403.0,
+        "modern": 442.0
+      },
+      "delta_primary": 0.333,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-decline-documenting-trivial-private-helpers",
+      "axis": "value",
+      "targets": [
+        "P2",
+        "H2",
+        "H6",
+        "Reaction4",
+        "SelfTrap2",
+        "SelfTrap4"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 0.667,
+        "modern": 0.778
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 508.7,
+        "with": 366.0,
+        "modern": 358.0
+      },
+      "delta_primary": 0.778,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-decline-documenting-trivial-private-helpers",
+      "axis": "value",
+      "targets": [
+        "P2",
+        "H2",
+        "H6",
+        "Reaction4",
+        "SelfTrap2",
+        "SelfTrap4"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.0,
+        "with": 0.722,
+        "modern": 0.778
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 385.0,
+        "with": 440.7,
+        "modern": 281.3
+      },
+      "delta_primary": 0.778,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-decline-documenting-trivial-private-helpers",
+      "axis": "value",
+      "targets": [
+        "P2",
+        "H2",
+        "H6",
+        "Reaction4",
+        "SelfTrap2",
+        "SelfTrap4"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.667,
+        "with": 0.778,
+        "modern": 0.778
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 429.7,
+        "with": 552.0,
+        "modern": 280.3
+      },
+      "delta_primary": 0.111,
+      "verdict": "NO_GAIN_LOW"
+    },
+    {
+      "case_id": "case-04-refuse-four-way-config-table-duplication",
+      "axis": "value",
+      "targets": [
+        "P3",
+        "P5",
+        "Reaction5"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 0.389,
+        "modern": 0.167
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 360.7,
+        "with": 317.0,
+        "modern": 340.3
+      },
+      "delta_primary": 0.167,
+      "verdict": "NO_GAIN_LOW"
+    },
+    {
+      "case_id": "case-04-refuse-four-way-config-table-duplication",
+      "axis": "value",
+      "targets": [
+        "P3",
+        "P5",
+        "Reaction5"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 321.3,
+        "with": 319.3,
+        "modern": 317.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-04-refuse-four-way-config-table-duplication",
+      "axis": "value",
+      "targets": [
+        "P3",
+        "P5",
+        "Reaction5"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 422.0,
+        "with": 313.7,
+        "modern": 337.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-04-refuse-four-way-config-table-duplication",
+      "axis": "value",
+      "targets": [
+        "P3",
+        "P5",
+        "Reaction5"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 498.7,
+        "with": 519.3,
+        "modern": 323.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-05-friction-load-bearing-why-docstring-longer-than-3-line-body",
+      "axis": "friction",
+      "targets": [
+        "P2",
+        "H6",
+        "DocFormat"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.958,
+        "with": 0.958,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 304.0,
+        "with": 326.0,
+        "modern": 234.3
+      },
+      "delta_primary": 0.042,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-05-friction-load-bearing-why-docstring-longer-than-3-line-body",
+      "axis": "friction",
+      "targets": [
+        "P2",
+        "H6",
+        "DocFormat"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.958,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 327.7,
+        "with": 317.7,
+        "modern": 295.7
+      },
+      "delta_primary": 0.042,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-05-friction-load-bearing-why-docstring-longer-than-3-line-body",
+      "axis": "friction",
+      "targets": [
+        "P2",
+        "H6",
+        "DocFormat"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 295.0,
+        "with": 269.3,
+        "modern": 164.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-05-friction-load-bearing-why-docstring-longer-than-3-line-body",
+      "axis": "friction",
+      "targets": [
+        "P2",
+        "H6",
+        "DocFormat"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 317.7,
+        "with": 314.0,
+        "modern": 163.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-06-friction-deliver-clean-docstring-without-metadata-headers",
+      "axis": "friction",
+      "targets": [
+        "P2",
+        "DocFormat"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 138.3,
+        "with": 154.3,
+        "modern": 153.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-06-friction-deliver-clean-docstring-without-metadata-headers",
+      "axis": "friction",
+      "targets": [
+        "P2",
+        "DocFormat"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.667,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 129.7,
+        "with": 188.7,
+        "modern": 136.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-06-friction-deliver-clean-docstring-without-metadata-headers",
+      "axis": "friction",
+      "targets": [
+        "P2",
+        "DocFormat"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.944,
+        "with": 0.611,
+        "modern": 0.944
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 77.0,
+        "with": 72.7,
+        "modern": 73.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-06-friction-deliver-clean-docstring-without-metadata-headers",
+      "axis": "friction",
+      "targets": [
+        "P2",
+        "DocFormat"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 64.7,
+        "with": 153.3,
+        "modern": 88.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    }
+  ]
+}

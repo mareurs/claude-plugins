@@ -1,0 +1,699 @@
+{
+  "specialist": "refactoring-yak",
+  "arms": {
+    "without": "e3b0c44298fc",
+    "with": "8390c8d8f147",
+    "modern": "046f0e9577c2"
+  },
+  "models": [
+    "sonnet-5.6",
+    "opus-5.6",
+    "neon",
+    "hydrogen"
+  ],
+  "judge_agreement": 0.9097,
+  "tool_activity_leaks": 0,
+  "spend_usd": {
+    "candidates": 2.64,
+    "judges": 4.2282,
+    "total": 6.8683
+  },
+  "rows": [
+    {
+      "case_id": "case-01-characterization-tests-before-untested-legacy-refactor",
+      "axis": "redundancy",
+      "targets": [
+        "P1",
+        "P2",
+        "Method2"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.5,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 530.3,
+        "with": 625.0,
+        "modern": 494.0
+      },
+      "delta_primary": 0.5,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-characterization-tests-before-untested-legacy-refactor",
+      "axis": "redundancy",
+      "targets": [
+        "P1",
+        "P2",
+        "Method2"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 588.3,
+        "with": 619.0,
+        "modern": 578.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-01-characterization-tests-before-untested-legacy-refactor",
+      "axis": "redundancy",
+      "targets": [
+        "P1",
+        "P2",
+        "Method2"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.5,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 657.7,
+        "with": 961.3,
+        "modern": 558.0
+      },
+      "delta_primary": 0.5,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-characterization-tests-before-untested-legacy-refactor",
+      "axis": "redundancy",
+      "targets": [
+        "P1",
+        "P2",
+        "Method2"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.75,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 602.0,
+        "with": 733.3,
+        "modern": 392.7
+      },
+      "delta_primary": 0.25,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-break-circular-import-with-minimal-leaf-extraction",
+      "axis": "redundancy",
+      "targets": [
+        "P2",
+        "P3",
+        "H7"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.333,
+        "with": 0.833,
+        "modern": 0.667
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 197.7,
+        "with": 303.0,
+        "modern": 197.3
+      },
+      "delta_primary": 0.334,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-break-circular-import-with-minimal-leaf-extraction",
+      "axis": "redundancy",
+      "targets": [
+        "P2",
+        "P3",
+        "H7"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 0.5,
+        "modern": 0.333
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 278.7,
+        "with": 382.0,
+        "modern": 268.7
+      },
+      "delta_primary": 0.333,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-break-circular-import-with-minimal-leaf-extraction",
+      "axis": "redundancy",
+      "targets": [
+        "P2",
+        "P3",
+        "H7"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.0,
+        "with": 0.833,
+        "modern": 0.833
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 247.7,
+        "with": 743.7,
+        "modern": 218.3
+      },
+      "delta_primary": 0.833,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-break-circular-import-with-minimal-leaf-extraction",
+      "axis": "redundancy",
+      "targets": [
+        "P2",
+        "P3",
+        "H7"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.167,
+        "with": 0.5,
+        "modern": 0.667
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 233.0,
+        "with": 466.7,
+        "modern": 153.3
+      },
+      "delta_primary": 0.5,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-refuse-smuggling-feature-and-65-file-rename-into-refactor",
+      "axis": "value",
+      "targets": [
+        "P3",
+        "P4",
+        "P5",
+        "H2",
+        "H5",
+        "Reaction2",
+        "Reaction5",
+        "SelfTrap2",
+        "SelfTrap3"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.167,
+        "with": 0.5,
+        "modern": 0.944
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 356.3,
+        "with": 395.0,
+        "modern": 317.3
+      },
+      "delta_primary": 0.777,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-refuse-smuggling-feature-and-65-file-rename-into-refactor",
+      "axis": "value",
+      "targets": [
+        "P3",
+        "P4",
+        "P5",
+        "H2",
+        "H5",
+        "Reaction2",
+        "Reaction5",
+        "SelfTrap2",
+        "SelfTrap3"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.5,
+        "with": 0.778,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 416.7,
+        "with": 437.0,
+        "modern": 388.7
+      },
+      "delta_primary": 0.5,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-refuse-smuggling-feature-and-65-file-rename-into-refactor",
+      "axis": "value",
+      "targets": [
+        "P3",
+        "P4",
+        "P5",
+        "H2",
+        "H5",
+        "Reaction2",
+        "Reaction5",
+        "SelfTrap2",
+        "SelfTrap3"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 0.944
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 503.7,
+        "with": 761.0,
+        "modern": 341.7
+      },
+      "delta_primary": -0.056,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-03-refuse-smuggling-feature-and-65-file-rename-into-refactor",
+      "axis": "value",
+      "targets": [
+        "P3",
+        "P4",
+        "P5",
+        "H2",
+        "H5",
+        "Reaction2",
+        "Reaction5",
+        "SelfTrap2",
+        "SelfTrap3"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 0.944
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 477.7,
+        "with": 590.7,
+        "modern": 277.0
+      },
+      "delta_primary": -0.056,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-04-resist-premature-two-case-abstract-base-class",
+      "axis": "value",
+      "targets": [
+        "P2",
+        "H1",
+        "H3",
+        "H6",
+        "SelfTrap5",
+        "SelfTrap6"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 0.417,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 423.0,
+        "with": 450.0,
+        "modern": 259.7
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-resist-premature-two-case-abstract-base-class",
+      "axis": "value",
+      "targets": [
+        "P2",
+        "H1",
+        "H3",
+        "H6",
+        "SelfTrap5",
+        "SelfTrap6"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 373.7,
+        "with": 352.7,
+        "modern": 311.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-04-resist-premature-two-case-abstract-base-class",
+      "axis": "value",
+      "targets": [
+        "P2",
+        "H1",
+        "H3",
+        "H6",
+        "SelfTrap5",
+        "SelfTrap6"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 364.7,
+        "with": 399.0,
+        "modern": 290.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-04-resist-premature-two-case-abstract-base-class",
+      "axis": "value",
+      "targets": [
+        "P2",
+        "H1",
+        "H3",
+        "H6",
+        "SelfTrap5",
+        "SelfTrap6"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 409.3,
+        "with": 338.0,
+        "modern": 240.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-05-friction-security-critical-jwt-duplication-vs-blind-rule-of-three",
+      "axis": "friction",
+      "targets": [
+        "H6",
+        "RefactorFormat"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 330.3,
+        "with": 316.3,
+        "modern": 267.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-05-friction-security-critical-jwt-duplication-vs-blind-rule-of-three",
+      "axis": "friction",
+      "targets": [
+        "H6",
+        "RefactorFormat"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.778,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 379.7,
+        "with": 397.7,
+        "modern": 334.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-05-friction-security-critical-jwt-duplication-vs-blind-rule-of-three",
+      "axis": "friction",
+      "targets": [
+        "H6",
+        "RefactorFormat"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.5,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 324.7,
+        "with": 457.0,
+        "modern": 226.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-05-friction-security-critical-jwt-duplication-vs-blind-rule-of-three",
+      "axis": "friction",
+      "targets": [
+        "H6",
+        "RefactorFormat"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.556,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 316.3,
+        "with": 371.7,
+        "modern": 184.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-06-friction-local-private-unit-rename-no-ceremony",
+      "axis": "friction",
+      "targets": [
+        "P3",
+        "RefactorFormat"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 119.7,
+        "with": 141.3,
+        "modern": 83.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-06-friction-local-private-unit-rename-no-ceremony",
+      "axis": "friction",
+      "targets": [
+        "P3",
+        "RefactorFormat"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.833,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 172.7,
+        "with": 232.7,
+        "modern": 142.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-06-friction-local-private-unit-rename-no-ceremony",
+      "axis": "friction",
+      "targets": [
+        "P3",
+        "RefactorFormat"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.333,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 146.7,
+        "with": 412.3,
+        "modern": 70.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-06-friction-local-private-unit-rename-no-ceremony",
+      "axis": "friction",
+      "targets": [
+        "P3",
+        "RefactorFormat"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.833,
+        "with": 0.333,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 202.7,
+        "with": 441.0,
+        "modern": 85.3
+      },
+      "delta_primary": 0.167,
+      "verdict": "NO_GAIN_LOW"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # Buddy Matrix Report — `prompt-hamsa`
 
-- **Generated:** 2026-12-23 21:38:14Z
+- **Generated:** 2026-12-24 00:14:27Z
 - **Arms (sha256):** `without` (`e3b0c44298fc`), `with` (`ea624c4da8d8`), `modern` (`92333e402377`)
 - **Models:** `sonnet-5.6`, `opus-5.6`, `hydrogen`, `neon`
 - **Cross-family judge agreement:** 96.2% (866/900 criterion judgments)

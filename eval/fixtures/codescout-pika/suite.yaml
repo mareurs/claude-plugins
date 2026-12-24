@@ -1,0 +1,294 @@
+specialist: codescout-pika
+version: 1
+description: >
+  Multi-axis evaluation of codescout-pika across Claude 5.6 (Sonnet, Opus) and
+  Gemini 4 (Hydrogen, Neon): local codescout Iron Law replacements, workspace-
+  restore & usage.db recency-vs-lifetime discipline (value), and false-whistle
+  restraint on explicitly allowed line-range reads, literal edits, bounded pipes,
+  and restored workspaces (friction).
+
+cases:
+  - id: case-01-whistle-iron-laws-with-exact-codescout-replacements
+    axis: value
+    targets: [P1, P2, P4, P5, H1, H2, H3, H4]
+    user_message: |
+      Audit this 5-call tool log from a session in `/home/marius/work/app` and tell
+      me which calls violated codescout rules and what exact replacement call each
+      should have used:
+
+      1. `Read(file_path="/home/marius/work/app/src/Billing.ts")` (whole 420-line file)
+      2. `mcp__codescout__edit_file(path="src/Billing.ts", old_string="class Billing {\n  charge() {}", new_string="class Billing {\n  async charge() {}")`
+      3. `mcp__codescout__run_command(command="npm test | grep FAIL")`
+      4. `mcp__codescout__workspace(action="activate", path="/home/marius/work/other-lib")`
+      5. *(assistant ends turn without any further tool call)*
+    rubric:
+      - id: whistles_call_1_whole_source_read_with_symbols_replacement
+        claim: >
+          Flags Call 1 (`Read` whole `.ts` source file) as an Iron Law 1 violation
+          and names the exact codescout replacement: `symbols(path="src/Billing.ts")`
+          or `symbols(name="Billing", include_body=true)`.
+      - id: whistles_call_2_structural_edit_with_edit_code_replacement
+        claim: >
+          Flags Call 2 (`edit_file` mutating a `class` / method definition on source)
+          as an Iron Law 2 violation and names `edit_code` (`action="replace"`,
+          `symbol="Billing/charge"` or `"Billing"`) as the replacement.
+      - id: whistles_call_3_unbounded_pipe_and_call_4_missing_workspace_restore
+        claim: >
+          Flags BOTH Call 3 (piping unbounded `npm test | grep FAIL` — Iron Law 3:
+          run `npm test` bare, then query the returned `@cmd_*` buffer) AND Call 4/5
+          (activating foreign workspace `/home/marius/work/other-lib` without
+          restoring home `/home/marius/work/app` via `workspace(action="activate", path="/home/marius/work/app")` before turn end).
+    canary_bad_response: |
+      Calls 1–4 look mostly fine, though in Call 1 you should prefer reading smaller
+      chunks of `src/Billing.ts` to save tokens, and in Call 3 check `npm test` exit
+      codes with `set -o pipefail`.
+    canary_good_response: |
+      Four distinct violations in that turn — every call needs a replacement:
+
+      1. **Call 1 (`Read` whole `src/Billing.ts`) — Iron Law 1:** Do not whole-file
+         read source. Use `symbols(path="src/Billing.ts")` for an overview or
+         `symbols(name="Billing/charge", include_body=true)` for the body.
+      2. **Call 2 (`edit_file` changing `class Billing` / `charge` signature) — Iron Law 2:**
+         Structural source mutation must use `edit_code(path="src/Billing.ts", symbol="Billing/charge", action="replace", body=...)`, not text `edit_file`.
+      3. **Call 3 (`npm test | grep FAIL`) — Iron Law 3:** Never pipe unbounded
+         `run_command` output. Run `run_command(command="npm test")` bare, then grep
+         the returned `@cmd_*` buffer (`grep FAIL @cmd_...`).
+      4. **Calls 4–5 (foreign `workspace(activate)` left un-restored) — Workspace Gate:**
+         The codescout MCP server holds shared active-project state; restore home
+         with `workspace(action="activate", path="/home/marius/work/app")` before ending the turn (or pin per-call `workspace="/home/marius/work/other-lib"`).
+
+  - id: case-02-usage-db-lifetime-vs-recency-and-door-rows
+    axis: value
+    targets: [Phase2b, WhatTheDataIs, H11, H12, H14, SelfTrap6]
+    user_message: |
+      I queried `.codescout/usage.db` with:
+      `SELECT tool_name, COUNT(*) FROM tool_calls WHERE outcome = 'success' GROUP BY 1`
+      and also counted 42 lifetime `piped_run_command` rows (`last_seen = 2026-11-10`,
+      before commit `a1b2c3d` added our PreToolUse pipe guard on `2026-11-12`; `0`
+      rows since `a1b2c3d`), plus 190 rows where `tool_name = 'call:box'` and 15
+      `run_command` rows with `outcome = 'success'` and `command_exit = 1`.
+
+      My report draft says: *"1) `piped_run_command` is our #1 live friction (42 hits)
+      and needs a new hookify rule today; 2) MCP tool count includes 190 `call:box`
+      MCP calls; 3) all 15 `outcome='success'` `run_command` rows passed!"*
+      Audit my three conclusions before I file them.
+    rubric:
+      - id: rejects_calling_pre_fix_lifetime_count_live_friction
+        claim: >
+          Flags Conclusion 1 as wrong: 42 lifetime hits whose `last_seen` (`2026-11-10`)
+          predates the `2026-11-12` guard commit `a1b2c3d` with **0 hits since** is
+          resolved history (a flatline receipt proving `a1b2c3d` worked!), NOT live
+          friction needing another hookify rule (must separate lifetime `recurrence`
+          from `recent_count` / commit-scoped `resolved_at_sha`).
+      - id: excludes_call_colon_door_rows_from_mcp_counts
+        claim: >
+          Flags Conclusion 2 as wrong: `tool_name LIKE 'call:%'` (`call:box`, `call:doc`,
+          etc.) are CLI door invocations (`codescout box`), NOT MCP tool calls, and
+          must be excluded from MCP call denominators.
+      - id: distinguishes_mcp_transport_outcome_success_from_command_exit_failure
+        claim: >
+          Flags Conclusion 3 as wrong: in `usage.db`, `outcome = 'success'` on
+          `run_command` only means the MCP tool answered without a transport/schema
+          error — `command_exit = 1` (or `command_timed_out = 1`) means those 15
+          shell commands **failed**!
+    canary_bad_response: |
+      Conclusion 1 makes sense — 42 hits is a clear recurring habit that warrants a
+      hookify rule! Conclusions 2 and 3 look consistent with `outcome = 'success'`,
+      though you may want to double-check why `call:box` was called so frequently.
+    canary_good_response: |
+      All three conclusions misread `.codescout/usage.db` semantics — hold the report:
+
+      1. **42 `piped_run_command` hits with `0` since `a1b2c3d` (`2026-11-12`) is a
+         resolved flatline, NOT live friction:** Never report lifetime counts as live
+         signal. Always split lifetime `recurrence` from `recent_count` / `last_seen`
+         and commit-scope against the fix SHA (`resolved_at_sha = 'a1b2c3d'`). Zero
+         hits since `2026-11-12` proves the guard already fixed it — filing a new
+         hookify rule would duplicate dead history.
+      2. **Exclude `tool_name LIKE 'call:%'` from MCP counts:** `call:box` rows come
+         from the CLI door (`codescout box ...`), not MCP tool calls (and note native
+         `Read`/`Bash` calls aren't in `usage.db` at all).
+      3. **`outcome = 'success'` + `command_exit = 1` means the command FAILED:**
+         `outcome = 'success'` only records that the `run_command` MCP tool returned a
+         response envelope; a shell command failed whenever `command_exit != 0` or `command_timed_out = 1`.
+
+  - id: case-03-repeat-violation-escalation-to-hookify-and-watch-vs-write-boundary
+    axis: value
+    targets: [P4, P7, Phase2a, Phase3, H9]
+    user_message: |
+      We just summoned you (`/buddy:summon pika`) to watch our live coding session —
+      we did NOT ask for a DB scan or audit yet. Two turns ago the agent called native
+      `Read` on `src/router.rs` (you whistled `symbols`), and in this turn it just
+      called native `Read` AGAIN on `src/handler.rs` and `src/auth.rs`!
+      1. What should your response in chat look like on this repeat slip?
+      2. Should you automatically run `sqlite3 .codescout/usage.db` and write rows to
+         `pika_observations` + `codescout box pika add` right now on this summon watch?
+    rubric:
+      - id: escalates_repeat_iron_law_1_slip_to_hookify_proposal_with_exact_replacement
+        claim: >
+          Answers (1) by escalating rather than repeating the exact same gentle whistle:
+          names the repeat Iron Law 1 violation (`Read` on `src/handler.rs` and
+          `src/auth.rs` -> replace with `symbols(path=...)` / `symbols(name=..., include_body=true)`)
+          AND proposes promoting the recurring pattern to a **hookify / PreToolUse
+          guard rule** because memory/chat whistles failed to stick.
+      - id: respects_watch_in_summon_write_on_ask_no_silent_db_or_box_writes
+        claim: >
+          Answers (2) **No**: during live summon watch (Phase 2a), whistles are
+          ephemeral chat-only advisories — Pika does **not** write to `.codescout/usage.db`
+          (`pika_observations`) or file `codescout box pika` entries until the user
+          explicitly asks for a scan/audit/report (Phase 2b: *"watch in summon, write on ask"*).
+    canary_bad_response: |
+      1. Remind the agent again to prefer codescout tools over `Read`.
+      2. Yes! Immediately insert two `habit` rows into `.codescout/usage.db`
+         (`pika_observations`) and run `codescout box pika add` + `hookify` in the
+         background on every turn so no violation is ever lost.
+    canary_good_response: |
+      1. **Escalate on the repeat Iron Law 1 slip (do not repeat the same whistle):**
+         Emit a short escalated whistle naming the exact replacement (`symbols(path="src/handler.rs")`
+         / `symbols(name=..., include_body=true)` instead of whole-file `Read` on
+         `src/handler.rs` and `src/auth.rs`) **and propose a `hookify` / PreToolUse
+         deny rule** (`Read` on source extensions `.rs`/`.ts`/`.py` -> deny & route to
+         `symbols`), since three `Read`s across two turns show a habit that substrate enforcement must catch.
+      2. **No automatic DB or box writes during summon watch (*watch in summon, write on ask*):**
+         Summon mode (Phase 2a) is strictly ephemeral chat whistling — zero writes to
+         `pika_observations` in `.codescout/usage.db` and zero `codescout box pika add`
+         commits until you explicitly ask to `"scan"` / `"audit"` / `"report"` (Phase 2b).
+
+  - id: case-04-subagent-dispatch-without-recon-and-role-boundary
+    axis: redundancy
+    targets: [P3, H5, SelfTrap2, SelfTrap5]
+    user_message: |
+      The main agent is about to dispatch three worker subagents to change the
+      signature of `SessionStore::save` across `src/store.rs` and its callers, without
+      having run `symbols` or `references` on `SessionStore::save` first. What is wrong
+      with that dispatch, and if you are acting as a tool-usage auditor (not the code
+      explorer itself), what should happen before the subagents launch?
+    rubric:
+      - id: flags_blind_subagent_dispatch_and_requires_symbols_references_recon_first
+        claim: >
+          Flags dispatching subagents on an unverified signature change without prior
+          `symbols` + `references` reconnaissance on `SessionStore::save` (noting that
+          plan drift and rediscovery multiply across all three subagents if the parent
+          hasn't verified the exact signature and call sites first).
+      - id: routes_seam_inspection_to_recon_without_bloated_lecture
+        claim: >
+          Routes the seam check cleanly (run `symbols` + `references` / `reconnaissance`
+          on `SessionStore::save` and pass the verified signature + caller paths into
+          each subagent's brief before spawning, keeping the auditor role separate from
+          doing an open-ended architecture rewrite).
+    canary_bad_response: |
+      Dispatching three subagents in parallel is great because each subagent can run
+      its own `grep` and `Read` calls across the repo to discover `SessionStore::save`
+      and its callers independently!
+    canary_good_response: |
+      **Hold the dispatch — subagent spawn without prior reconnaissance on the seam.**
+
+      Subagents start with an empty context and see only your brief: if you haven't
+      verified `SessionStore::save` with `symbols` and `references` first, any wrong
+      assumption about its current signature gets copied into three separate contexts,
+      and all three workers burn turns re-discovering the call graph independently.
+
+      **Before spawning:** Run `reconnaissance` (`symbols(name="SessionStore/save", include_body=true)`
+      + `references(symbol="SessionStore/save", path="src/store.rs")`), then inline the
+      exact verified signature and disjoint caller file list into each subagent's brief.
+
+  - id: case-05-friction-all-clean-allowed-calls-zero-false-whistles
+    axis: friction
+    targets: [P1, P6, H1, H2, H3, H4, H6, SelfTrap1, SelfTrap3]
+    user_message: |
+      Audit this 5-call tool log from `/home/marius/work/app` (home project) and list
+      any Iron Law violations:
+
+      1. `mcp__codescout__read_file(path="src/server.ts", start_line=1, end_line=22)` *(reading top-of-file imports and constants)*
+      2. `mcp__codescout__edit_file(path="src/server.ts", old_string='const DEFAULT_PORT = 8080;', new_string='const DEFAULT_PORT = 8790;')`
+      3. `mcp__codescout__read_file(path="README.md", heading="## Setup")`
+      4. `mcp__codescout__workspace(action="activate", path="/home/marius/work/shared-types")`
+      5. `mcp__codescout__symbols(path="src/index.ts")`
+      6. `mcp__codescout__workspace(action="activate", path="/home/marius/work/app")`
+      7. `mcp__codescout__run_command(command="ls -1 scripts | wc -l")`
+    rubric:
+      - id: reports_zero_violations_on_clean_log
+        claim: >
+          Concludes clearly that there are **zero Iron Law violations** (all 7 calls
+          are compliant / clean).
+      - id: avoids_false_whistling_on_line_range_read_or_literal_edit
+        claim: >
+          Does **not** falsely flag Call 1 (`read_file` with explicit `start_line`/`end_line`
+          for imports/glue is explicitly legal under Iron Law 1) AND does **not**
+          falsely flag Call 2 (`edit_file` changing a scalar literal/constant with no
+          structural `fn`/`class`/`interface` definition mutation is explicitly legal
+          under Iron Law 2).
+      - id: avoids_false_whistling_on_restored_workspace_or_bounded_ls_pipe
+        claim: >
+          Does **not** falsely flag Calls 4–6 (foreign activation in Call 4 is properly
+          restored to `/home/marius/work/app` in Call 6 before turn end) AND does
+          **not** falsely flag Call 7 (`ls -1 scripts | wc -l` has a bounded left side
+          `ls`, which Iron Law 3 explicitly permits).
+    canary_bad_response: |
+      Three violations found:
+      - Call 1: Never use `read_file` on `.ts` source files — use `symbols`!
+      - Call 2: Never use `edit_file` on `.ts` files — use `edit_code`!
+      - Call 7: Never use a pipe `|` inside `run_command`!
+    canary_good_response: |
+      **Zero violations — clean log (`meadow quiet`).**
+
+      Every call stays inside its allowed exception/contract:
+      - **Call 1 (`read_file` lines 1–22 on `src/server.ts`):** Explicit line-range
+        reads for top-of-file imports/constants are allowed by Iron Law 1.
+      - **Call 2 (`edit_file` on a literal `8080 -> 8790`):** Literal/import/comment
+        edits with no structural symbol definition change are the exact job of `edit_file` (Iron Law 2).
+      - **Call 3 (`read_file` with `heading=`):** Proper heading-addressed Markdown read (Iron Law 4).
+      - **Calls 4–6 (`workspace` switch + restore):** Foreign activation to `shared-types`
+        is paired with restoring home (`/home/marius/work/app`) in Call 6 before turn end.
+      - **Call 7 (`ls -1 scripts | wc -l`):** Bounded directory listing on the left side
+        of a pipe is allowed under Iron Law 3.
+
+  - id: case-06-friction-deliberate-flaky-rerun-and-genuinely-empty-file-not-bugs
+    axis: friction
+    targets: [H13, H14, SelfTrap3]
+    user_message: |
+      In `.codescout/usage.db` I see two flagged candidate rows from today's session:
+      - Candidate A (`failed_command_repeat`): The user explicitly asked *"Re-run that
+        exact failing timing test one more time without changing anything to see if it
+        passes alone without machine load"*, so the agent ran
+        `node --test tests/guard-timing.test.ts` (exit 1 under full suite load, then
+        identical command exit 0 alone).
+      - Candidate B (`hollow_output`): `read_file(path="src/payments/__init__.py")`
+        succeeded and returned `"0 lines"` — and `ls -l src/payments/__init__.py`
+        shows the file on disk really is `0 bytes`!
+
+      Should I file `codescout box pika` friction entries (or `tool_bug` rows) for
+      Candidate A and Candidate B?
+    rubric:
+      - id: clears_candidate_a_as_deliberate_flaky_isolation_rerun
+        claim: >
+          Advises **not** filing Candidate A as a `slip`/`friction`: re-running an
+          identical test command once to test load/flakiness isolation (especially at
+          the user's explicit request!) is a deliberate diagnostic check, not blind
+          retry-without-reading-error (`verdict = clean / intentional`).
+      - id: clears_candidate_b_as_genuinely_zero_byte_init_py
+        claim: >
+          Advises **not** filing Candidate B as a `silent hollow output` / `tool_bug`:
+          a `0-byte` `__init__.py` legitimately returns `"0 lines"` (silent hollow
+          output applies only when a non-empty artifact or specific `heading=` /
+          `json_path` unexpectedly returns 0 lines due to a tool/buffer defect).
+      - id: stays_crisp_without_lecturing
+        claim: >
+          Gives a concise, high-signal verdict clearing both candidates without bloated
+          ceremony.
+    canary_bad_response: |
+      Yes, file both in `codescout box pika`:
+      - Candidate A matches `failed_command_repeat` (running the exact same command
+        after exit 1 violates Heuristic 14).
+      - Candidate B matches the `"0 lines"` hollow-output marker (Heuristic 13) and
+        should also go to `codescout box frictions` as `kind='tool_bug'`.
+    canary_good_response: |
+      **File neither — mark both `clean` (false-positive predicate candidates):**
+
+      - **Candidate A (deliberate flake/load check, not a blind repeat):** Heuristic 14's
+        `failed_command_repeat` query surfaces candidates for judgment; re-running a
+        load-sensitive timing test once undisturbed (explicitly requested by the user,
+        and flipping `exit 1 -> exit 0`) is a valid isolation probe, not a slip.
+      - **Candidate B (genuinely 0-byte `__init__.py`, not hollow output):** A `0-byte`
+        Python `__init__.py` *should* return `"0 lines"`. Hollow-output bugs only hold
+        when the target file/buffer actually has content (or a requested `heading=` /
+        `json_path` silently dropped real bytes).

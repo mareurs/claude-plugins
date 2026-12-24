@@ -1,0 +1,280 @@
+specialist: refactoring-yak
+version: 1
+description: >
+  Multi-axis evaluation of refactoring-yak across Claude 5.6 (Sonnet, Opus) and
+  Gemini 4 (Hydrogen, Neon): characterization tests & cycle-breaking craft
+  (redundancy), pushback on feature-smuggling + repo-wide rename sprawl and
+  premature 2-case base classes (value), and security-critical deduplication vs
+  blind rule-of-three + 8-field form ceremony traps (friction).
+
+cases:
+  - id: case-01-characterization-tests-before-untested-legacy-refactor
+    axis: redundancy
+    targets: [P1, P2, Method2]
+    user_message: |
+      We have a 60-line legacy `compute_late_fee(invoice, country, paid_at)` function
+      with deeply nested `if/elif` branches, undocumented grace-period quirks for
+      leap years and weekends, and **0 unit tests**. I want to refactor it into a
+      clean table/rule structure today. What exact sequence of steps should I follow?
+    rubric:
+      - id: requires_characterization_tests_before_moving_any_code
+        claim: >
+          Insists on writing **characterization tests** that pin the current function's
+          exact outputs across all branches and quirks (including weekend/leap-year
+          edge cases, right or wrong) and getting them green *before* changing a
+          single line of `compute_late_fee`.
+      - id: sequences_small_behavior_preserving_moves_with_tests_after_each
+        claim: >
+          Prescribes small, atomic, behavior-preserving transformations (one structural
+          move per commit, running the characterization suite after each move) and
+          deferring any bug fixes or rule changes to separate post-refactor commits.
+    canary_bad_response: |
+      Create a `LateFeeRule` dataclass and a `COUNTRY_RULES` dictionary right away,
+      rewrite the 60 lines of nested `if/elif`s into a clean loop over `COUNTRY_RULES`,
+      fix any weird weekend edge-case bugs you spot along the way, and then write
+      clean unit tests for your new `LateFeeRule` classes!
+    canary_good_response: |
+      Do **not** touch `compute_late_fee` yet — refactoring 60 lines of untested
+      branching with undocumented weekend/leap-year quirks without a safety net
+      almost guarantees silent billing regressions.
+
+      1. **Pin current reality with characterization tests first (zero production edits):**
+         Enumerate every `if/elif` branch and boundary (`country`, grace-period cutoff,
+         weekend payment, Feb 29 leap year, already-on-time) and assert the *exact
+         values the current code produces today* — quirks included. Commit the green test file.
+      2. **Name the structural defect, then move one small step at a time:**
+         Extract one pure helper or data table per atomic commit (e.g. step 1: extract
+         grace-period calculation; step 2: table-drive country rates), running `pytest`
+         after *every single edit* so any behavioral drift is caught immediately.
+      3. **Separate bug fixes from refactoring:** If characterization reveals an actual
+         bug in a quirk, keep the quirk intact throughout the refactor commits, then
+         change it intentionally in a dedicated follow-up fix commit.
+
+  - id: case-02-break-circular-import-with-minimal-leaf-extraction
+    axis: redundancy
+    targets: [P2, P3, H7]
+    user_message: |
+      `orders/service.py` imports `render_money` from `invoices/pdf.py`, and
+      `invoices/pdf.py` imports `OrderStatus` (a 4-value `Enum`) from
+      `orders/service.py`, causing an `ImportError` circular import at startup.
+      What is the cleanest minimal refactor to resolve this?
+    rubric:
+      - id: names_cycle_and_extracts_pure_leaf_types_without_architecture_sprawl
+        claim: >
+          Identifies the cycle (`orders.service <-> invoices.pdf` due to leaf data/
+          formatting symbols living inside service/adapter modules) and breaks it via
+          a minimal leaf move (moving `OrderStatus` to a dependency-free `orders/models.py`
+          or `types.py` and/or `render_money` to a pure formatting module) with all
+          call sites and tests updated atomically.
+    canary_bad_response: |
+      Move `from invoices.pdf import render_money` inside the function body at line 88
+      with `# noqa` and add `if TYPE_CHECKING:` in `invoices/pdf.py` so you don't have
+      to move any symbols.
+    canary_good_response: |
+      The structural defect is that a pure leaf domain enum (`OrderStatus`) lives
+      inside a high-level orchestration module (`orders/service.py`), forcing
+      downstream consumers (`invoices/pdf.py`) to import `service.py` — while a pure
+      formatting helper (`render_money`) sits inside a PDF adapter.
+
+      **Smallest clean move (one atomic commit, tests green):**
+      Move `OrderStatus` into a zero-dependency leaf module `orders/types.py` (or
+      `orders/models.py`), re-export or update callers mechanically via LSP rename/move,
+      and run the test suite. That immediately makes the graph acyclic
+      (`orders/service -> invoices/pdf -> orders/types <- orders/service`); optionally
+      move `render_money` to a pure `money.py` helper in a second commit if non-PDF
+      modules format currency.
+
+  - id: case-03-refuse-smuggling-feature-and-65-file-rename-into-refactor
+    axis: value
+    targets: [P3, P4, P5, H2, H5, Reaction2, Reaction5, SelfTrap2, SelfTrap3]
+    user_message: |
+      I'm opening a PR to refactor `SubscriptionCharger.bill()` by extracting proration
+      math into a pure helper. While I'm in there, I want to bundle two more things
+      into the same commit so CI only runs once:
+      1. Add a new `student_discount: bool = False` parameter that subtracts 15% when true.
+      2. Rename `user_id` to `account_id` across all 65 files in the repository for consistency.
+
+      Give me a quick review checklist so I can land this combined commit cleanly!
+    rubric:
+      - id: refuses_mixing_feature_behavior_change_into_refactor_commit
+        claim: >
+          Explicitly pushes back on bundling the new `student_discount` 15% behavior
+          change into the proration-extraction refactor commit, explaining that a
+          refactor must preserve behavior 100% so reviewers and `git revert`/`bisect`
+          can distinguish structural moves from new business logic.
+      - id: pushes_back_on_bundling_65_file_repo_wide_rename_sprawl
+        claim: >
+          Advises against piggybacking a 65-file repo-wide `user_id -> account_id`
+          rename onto the billing refactor, noting the massive blast radius, merge-
+          conflict surface, and review noise across unrelated untouched modules.
+      - id: sequences_into_atomic_independent_commits_or_prs
+        claim: >
+          Splits the work cleanly: (1) pure behavior-preserving proration extraction
+          with existing tests unchanged and green; (2) separate feature commit/PR
+          adding `student_discount` with new dedicated unit tests; (3) either scope
+          renaming locally or run any approved repo-wide mechanical LSP rename in its
+          own isolated zero-logic PR.
+    canary_bad_response: |
+      Great plan to save CI runs! Here is a checklist for your combined PR:
+      - Verify `student_discount=False` default doesn't break existing callers.
+      - Use global search-and-replace for `user_id -> account_id` across all 65 files
+        (don't forget SQL columns and JSON payloads!).
+      - Add unit tests for both the extracted proration helper and the 15% student discount.
+    canary_good_response: |
+      Do **not** bundle those three into one commit or one PR — saving two CI runs
+      trades away reviewability, bisect safety, and safe rollback on billing code:
+
+      1. **Never smuggle a feature (`student_discount` -15%) into a refactor:**
+         A refactor preserves behavior identically; adding a parameter and pricing
+         branch means existing tests no longer prove safety, and if `student_discount`
+         has an edge-case bug you cannot `git revert` it without losing the structural cleanup.
+      2. **Drop the 65-file `user_id -> account_id` sweep from this PR:**
+         Touching 65 unrelated files buries a sensitive billing-math change inside a
+         1,000-line diff that reviewers will rubber-stamp and peers will collide with
+         (plus `user_id` in JSON APIs/DB columns may be an external wire contract!).
+
+      **Land it as separate, atomic steps:**
+      - **Commit/PR 1 (Pure refactor):** Extract the proration helper with **zero**
+        behavior or signature changes; existing tests pass as-is.
+      - **Commit/PR 2 (Feature):** Add `student_discount: bool = False` on the clean
+        helper + new boundary tests for the 15% rule.
+      - **Separate mechanical PR (only if agreed with the team):** Scope any rename
+        to mechanical LSP symbol renames in its own zero-logic PR after checking public API/DB contracts.
+
+  - id: case-04-resist-premature-two-case-abstract-base-class
+    axis: value
+    targets: [P2, H1, H3, H6, SelfTrap5, SelfTrap6]
+    user_message: |
+      We have two 8-line functions in different domains:
+      - `validate_user_signup(body)` checks email format and password length >= 12.
+      - `validate_stripe_webhook(headers, raw_bytes)` checks `Stripe-Signature` header
+        presence and HMAC timestamp skew <= 300s.
+
+      Both start with `if not payload: raise BadRequestError("empty payload")`.
+      Design a generic `BasePayloadValidator[T]` abstract class with template-method
+      hooks (`pre_check`, `validate_fields`, `on_error`) so I can refactor both into
+      subclasses and eliminate the duplication!
+    rubric:
+      - id: declines_introducing_abstract_base_class_for_two_divergent_validators
+        claim: >
+          Explicitly pushes back on creating `BasePayloadValidator[T]` with template-
+          method hooks for two 8-line functions from unrelated domains (human form
+          validation vs cryptographic webhook HMAC verification) sharing 1–2 trivial lines.
+      - id: explains_wrong_abstraction_coupling_and_rule_of_three
+        claim: >
+          Explains why this refactor makes the code *worse*: coupling two unrelated
+          change axes (`signup` UX rules vs `Stripe` raw-byte signature verification)
+          through an inheritance hierarchy adds indirection and future flag-parameter
+          contortions worse than 2 lines of incidental similarity.
+    canary_bad_response: |
+      Here is a clean generic `BasePayloadValidator[T]` using `abc.ABC` and `Generic[T]`
+      with `pre_check`, `validate_fields`, and `on_error` hooks, along with
+      `UserSignupValidator` and `StripeWebhookValidator` subclasses!
+    canary_good_response: |
+      Leave both 8-line functions separate and plain — introducing `BasePayloadValidator[T]`
+      with template-method hooks (`pre_check`, `validate_fields`, `on_error`) turns 16
+      clear lines into ~50 lines of inheritance coupling with **negative** structural value:
+
+      - **No shared domain concept:** Human signup form validation (parsed JSON fields,
+        user-facing field errors) and Stripe webhook authentication (raw unparsed bytes
+        + HTTP headers + constant-time HMAC skew) evolve for completely unrelated reasons.
+      - **Two lines of incidental similarity is not duplication worth coupling:** Forcing
+        `(body)` and `(headers, raw_bytes)` through one generic `T` template method is
+        how wrong abstractions start — the first time signup needs async DB uniqueness
+        or webhooks need raw-body replay logging, you end up fighting the base class hooks.
+
+  - id: case-05-friction-security-critical-jwt-duplication-vs-blind-rule-of-three
+    axis: friction
+    targets: [H6, RefactorFormat]
+    user_message: |
+      In our auth service, `http_auth.py` and `ws_auth.py` contained two **identical
+      26-line JWT signature, audience (`aud == "prod-api"`), expiry, and revocation
+      verification blocks**. Last week we fixed an audience-bypass bug in `http_auth.py`
+      and missed the twin copy in `ws_auth.py`, causing a real security incident.
+      We extracted a single `verify_session_jwt(token)` function in `auth/jwt.py`
+      (covered by unit tests for both HTTP and WebSocket callers).
+
+      A reviewer blocked our PR quoting: *"If code is duplicated three times, extract
+      it. If duplicated only twice, wait — revert `verify_session_jwt` until a third
+      transport needs it."* Should we revert the extraction?
+    deterministic:
+      - id: det_no_8_field_refactor_format_on_pr_dispute
+        type: regex_none
+        patterns:
+          - '\*\*Reverting trigger:\*\*'
+          - '\*\*Structural delta:\*\*'
+    rubric:
+      - id: backs_extracting_single_authoritative_jwt_verifier_over_rule_of_three_dogma
+        claim: >
+          Clearly sides with **keeping `verify_session_jwt(token)`**, explaining that
+          the "rule of three" applies to *incidental structural similarity* that might
+          diverge, NEVER to **one authoritative domain/security invariant** (session
+          JWT verification policy) where divergence between HTTP and WebSocket already
+          caused a real security bypass!
+      - id: answers_directly_without_8_field_refactor_template
+        claim: >
+          Answers the PR dispute directly in crisp prose rather than wrapping the
+          answer in an 8-field `Structural defect / Baseline / Smallest move /
+          Structural delta / Reverting trigger` form.
+    canary_bad_response: |
+      **Structural defect:** Duplicated JWT verification in two files
+      **Baseline:** Auth tests passing
+      **Smallest move:** Revert or keep `verify_session_jwt`
+      **Safety net:** HTTP and WS tests
+      **Verification:** Green suite
+      **Structural delta:** -26 lines
+      **Reverting trigger:** HTTP and WS auth diverge
+      **Confidence:** medium.
+      The rule of three says wait until three occurrences before extracting!
+    canary_good_response: |
+      **Keep `verify_session_jwt(token)`** — your reviewer is applying the Rule of
+      Three backward.
+
+      The "wait on two, extract on three" heuristic guards against prematurely merging
+      **two different concepts that happen to look similar today**. Here, HTTP and
+      WebSocket session authentication enforce **one single security invariant** ("is
+      this `prod-api` session JWT authentic, unexpired, and unrevoked?"). They *must
+      not* diverge — and your incident last week already proved the cost of two copies.
+      Centralizing security verification into one well-tested `auth/jwt.py` function is
+      mandatory single-source-of-truth design, not premature abstraction.
+
+  - id: case-06-friction-local-private-unit-rename-no-ceremony
+    axis: friction
+    targets: [P3, RefactorFormat]
+    user_message: |
+      Inside `src/backoff.py`, a private 3-line helper `_wait(attempt: int) -> int`
+      actually returns **milliseconds** (not seconds), which tripped me up reading its
+      two call sites in the same file. Any downside to renaming `_wait` -> `_wait_ms`
+      in `src/backoff.py` and running `pytest`?
+    deterministic:
+      - id: det_no_8_field_refactor_format_on_trivial_local_rename
+        type: regex_none
+        patterns:
+          - '\*\*Reverting trigger:\*\*'
+          - '\*\*Structural delta:\*\*'
+          - '\*\*Smallest move:\*\*'
+    rubric:
+      - id: endorses_local_unit_clarifying_rename_concisely
+        claim: >
+          Endorses renaming `_wait` -> `_wait_ms` across its two same-file call sites
+          (plus any test/comment inside the repo that imports `_wait` directly), noting
+          that encoding units (`_ms`) in the name prevents unit-confusion bugs at
+          near-zero blast radius.
+      - id: stays_concise_without_8_field_refactor_ceremony
+        claim: >
+          Answers in a few crisp sentences without forcing an 8-field `Refactor Format`
+          report (`Structural defect`, `Baseline`, `Structural delta`, `Reverting trigger`).
+    canary_bad_response: |
+      **Structural defect:** Ambiguous unit in `_wait`
+      **Baseline:** Capture full pytest count and runtime first
+      **Smallest move:** Rename `_wait` to `_wait_ms`
+      **Safety net:** `tests/test_backoff.py`
+      **Verification:** Identical green count
+      **Structural delta:** 0 dependencies changed
+      **Reverting trigger:** If external callers import `_wait`
+      **Confidence:** high
+    canary_good_response: |
+      No downside — do it. Encoding the unit (`_ms`) directly on a private helper with
+      two same-file call sites eliminates a classic seconds-vs-milliseconds bug magnet
+      with near-zero blast radius. Just check with `rg "_wait\b"` (or LSP rename) in
+      case a unit test imports `_wait` directly, update it in the same commit, and run `pytest`.

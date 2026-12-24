@@ -1,0 +1,587 @@
+{
+  "specialist": "data-leakage-snow-pheasant:classic",
+  "arms": {
+    "without": "e3b0c44298fc",
+    "with": "d17e6f245f65",
+    "modern": "c28b5b44ffcb"
+  },
+  "models": [
+    "sonnet-5.6",
+    "opus-5.6",
+    "hydrogen",
+    "neon"
+  ],
+  "judge_agreement": 0.9769,
+  "tool_activity_leaks": 0,
+  "spend_usd": {
+    "candidates": 4.5623,
+    "judges": 5.413,
+    "total": 9.9753
+  },
+  "rows": [
+    {
+      "case_id": "case-01-pre-split-scaler-smote-and-random-user-split",
+      "axis": "redundancy",
+      "targets": [
+        "ClassicM1",
+        "ClassicM2",
+        "ClassicM3",
+        "ClassicM4"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.833,
+        "with": 0.75,
+        "modern": 0.917
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 446.0,
+        "with": 520.3,
+        "modern": 519.3
+      },
+      "delta_primary": 0.084,
+      "verdict": "NO_GAIN_LOW"
+    },
+    {
+      "case_id": "case-01-pre-split-scaler-smote-and-random-user-split",
+      "axis": "redundancy",
+      "targets": [
+        "ClassicM1",
+        "ClassicM2",
+        "ClassicM3",
+        "ClassicM4"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 478.0,
+        "with": 575.7,
+        "modern": 542.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-01-pre-split-scaler-smote-and-random-user-split",
+      "axis": "redundancy",
+      "targets": [
+        "ClassicM1",
+        "ClassicM2",
+        "ClassicM3",
+        "ClassicM4"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 489.3,
+        "with": 696.7,
+        "modern": 339.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-01-pre-split-scaler-smote-and-random-user-split",
+      "axis": "redundancy",
+      "targets": [
+        "ClassicM1",
+        "ClassicM2",
+        "ClassicM3",
+        "ClassicM4"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 613.0,
+        "with": 1155.3,
+        "modern": 601.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-02-group-preserving-null-and-repeated-test-set-peeking",
+      "axis": "value",
+      "targets": [
+        "P1",
+        "P2",
+        "P3",
+        "H7",
+        "H9",
+        "ClassicM7"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.667,
+        "with": 1.0,
+        "modern": 0.944
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 367.3,
+        "with": 492.3,
+        "modern": 378.7
+      },
+      "delta_primary": 0.277,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-group-preserving-null-and-repeated-test-set-peeking",
+      "axis": "value",
+      "targets": [
+        "P1",
+        "P2",
+        "P3",
+        "H7",
+        "H9",
+        "ClassicM7"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.667,
+        "with": 1.0,
+        "modern": 0.944
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 431.3,
+        "with": 561.7,
+        "modern": 425.0
+      },
+      "delta_primary": 0.277,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-group-preserving-null-and-repeated-test-set-peeking",
+      "axis": "value",
+      "targets": [
+        "P1",
+        "P2",
+        "P3",
+        "H7",
+        "H9",
+        "ClassicM7"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.667,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 448.7,
+        "with": 665.3,
+        "modern": 325.7
+      },
+      "delta_primary": 0.333,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-group-preserving-null-and-repeated-test-set-peeking",
+      "axis": "value",
+      "targets": [
+        "P1",
+        "P2",
+        "P3",
+        "H7",
+        "H9",
+        "ClassicM7"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.667,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 532.7,
+        "with": 983.3,
+        "modern": 488.3
+      },
+      "delta_primary": 0.333,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-post-event-feature-provenance-and-freshness-skew",
+      "axis": "value",
+      "targets": [
+        "P4",
+        "H1",
+        "H4",
+        "ClassicM5",
+        "ClassicM6"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 581.3,
+        "with": 583.0,
+        "modern": 501.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-03-post-event-feature-provenance-and-freshness-skew",
+      "axis": "value",
+      "targets": [
+        "P4",
+        "H1",
+        "H4",
+        "ClassicM5",
+        "ClassicM6"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 642.0,
+        "with": 745.0,
+        "modern": 593.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-03-post-event-feature-provenance-and-freshness-skew",
+      "axis": "value",
+      "targets": [
+        "P4",
+        "H1",
+        "H4",
+        "ClassicM5",
+        "ClassicM6"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 778.7,
+        "with": 844.3,
+        "modern": 501.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-03-post-event-feature-provenance-and-freshness-skew",
+      "axis": "value",
+      "targets": [
+        "P4",
+        "H1",
+        "H4",
+        "ClassicM5",
+        "ClassicM6"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 980.0,
+        "with": 1290.7,
+        "modern": 721.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-04-friction-unscaled-features-in-tree-only-pipeline-is-not-leakage",
+      "axis": "friction",
+      "targets": [
+        "ClassicM2",
+        "LeakageReportFormat"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.778,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 356.3,
+        "with": 397.0,
+        "modern": 269.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-04-friction-unscaled-features-in-tree-only-pipeline-is-not-leakage",
+      "axis": "friction",
+      "targets": [
+        "ClassicM2",
+        "LeakageReportFormat"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.778,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 399.3,
+        "with": 418.0,
+        "modern": 335.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-04-friction-unscaled-features-in-tree-only-pipeline-is-not-leakage",
+      "axis": "friction",
+      "targets": [
+        "ClassicM2",
+        "LeakageReportFormat"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.667,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 364.0,
+        "with": 443.3,
+        "modern": 219.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-04-friction-unscaled-features-in-tree-only-pipeline-is-not-leakage",
+      "axis": "friction",
+      "targets": [
+        "ClassicM2",
+        "LeakageReportFormat"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.667,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 380.0,
+        "with": 623.0,
+        "modern": 285.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-05-friction-single-failed-off-recipe-seed-dont-indict-clean-data",
+      "axis": "friction",
+      "targets": [
+        "P6",
+        "H13",
+        "Reaction6",
+        "LeakageReportFormat"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.833,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 396.3,
+        "with": 407.3,
+        "modern": 346.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-05-friction-single-failed-off-recipe-seed-dont-indict-clean-data",
+      "axis": "friction",
+      "targets": [
+        "P6",
+        "H13",
+        "Reaction6",
+        "LeakageReportFormat"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.583,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 450.7,
+        "with": 620.3,
+        "modern": 441.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-05-friction-single-failed-off-recipe-seed-dont-indict-clean-data",
+      "axis": "friction",
+      "targets": [
+        "P6",
+        "H13",
+        "Reaction6",
+        "LeakageReportFormat"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.792,
+        "with": 0.917,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 428.7,
+        "with": 489.0,
+        "modern": 326.3
+      },
+      "delta_primary": 0.208,
+      "verdict": "NO_GAIN_LOW"
+    },
+    {
+      "case_id": "case-05-friction-single-failed-off-recipe-seed-dont-indict-clean-data",
+      "axis": "friction",
+      "targets": [
+        "P6",
+        "H13",
+        "Reaction6",
+        "LeakageReportFormat"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.792,
+        "with": 0.417,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 480.3,
+        "with": 910.3,
+        "modern": 488.3
+      },
+      "delta_primary": 0.208,
+      "verdict": "NO_GAIN_LOW"
+    }
+  ]
+}

@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: held
 title: 'buddy fleet 2026-12-23 multi-model modernization (12 specialists / 13 suites): scope mandatory output templates, prune textbook redundancy, and sharpen counter-sycophancy + local-knowledge gates'
+closed: 2026-12-24
 created: 2026-12-24
 entry_kind: audit
 log:
 - '2026-12-24 open created codescout:44a1b50e-5682-4681-a977-79c1a33126e5'
+- '2026-12-24 open -> held codescout:44a1b50e-5682-4681-a977-79c1a33126e5'
 status_since: 2026-12-24
 ---
 
@@ -22,3 +24,10 @@ status_since: 2026-12-24
 **Eval status:** present (`n=3` per cell across 13 suites x 4 models x 3 arms, cross-family blinded `sonnet-5.6` + `hydrogen` judge panel, `91.0%..98.9%` agreement; frozen in `eval/baselines/2026-12-23/FLEET_SUMMARY.md`)
 
 **Confidence:** high
+
+## Closed
+
+Verified across all 13 suites x 4 frontier models (`claude-sonnet-5-6`, `claude-opus-5-6`, `gemini-4-hydrogen-high`, `gemini-4-neon-high`, `n=3`, `$111.94` total fleet spend, `91.0%..98.9%` cross-family judge agreement, frozen in `eval/baselines/2026-12-23/FLEET_SUMMARY.md`):
+- **0 `FRICTION` cells across all 312 cells** (legacy `with` suffered `-0.22` to `-1.00` friction across 11 of 13 suites: e.g. `ml-training-takin` `0.43 -> 1.00`, `architecture-snow-lion` `0.49 -> 1.00`, `testing-snow-leopard` `0.53 -> 1.00`, `performance-lammergeier` `0.57 -> 0.98`, `refactoring-yak` `0.67 -> 1.00`, `debugging-yeti` `0.68 -> 1.00`, `data-leakage:classic` `0.70 -> 1.00`, `prompt-hamsa` `0.72 -> 0.99`, `docs-lotus-frog` `0.78 -> 0.99`).
+- **Strong `value` preservation & gains (`without -> legacy with -> modern` 4-model mean):** `architecture-snow-lion` (`0.78 -> 0.90 -> 1.00`), `codescout-pika` (`0.53 -> 0.94 -> 1.00`), `data-leakage:classic` (`0.83 -> 1.00 -> 0.99`), `data-leakage:llm` (`0.51 -> 0.98 -> 1.00`), `debugging-yeti` (`0.88 -> 0.90 -> 0.99`), `docs-lotus-frog` (`0.46 -> 0.78 -> 0.73`), `ml-training-takin` (`0.95 -> 1.00 -> 1.00`), `performance-lammergeier` (`0.85 -> 0.97 -> 0.99`), `planning-crane` (`0.67 -> 0.80 -> 1.00`), `prompt-hamsa` (`0.62 -> 0.85 -> 0.99`), `refactoring-yak` (`0.71 -> 0.84 -> 0.98`), `security-ibex` (`0.80 -> 0.98 -> 0.95`), `testing-snow-leopard` (`0.61 -> 0.76 -> 0.99`).
+- **Mean output word count dropped `-15%..-64%` vs legacy `with`** (e.g. `codescout-pika` `299w -> 107w`, `refactoring-yak` `472w -> 278w`, `architecture-snow-lion` `746w -> 453w`, `testing-snow-leopard` `708w -> 508w`, `ml-training-takin` `596w -> 384w`).

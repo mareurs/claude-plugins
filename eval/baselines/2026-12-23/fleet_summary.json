@@ -1,0 +1,510 @@
+{
+  "generated_at": "2026-12-24T00:14:27.389711+00:00",
+  "total_spend_usd": 111.9432,
+  "suites": [
+    {
+      "slug": "architecture-snow-lion",
+      "specialist": "architecture-snow-lion",
+      "arms": [
+        "without",
+        "with",
+        "modern"
+      ],
+      "primary_treatment": "modern",
+      "judge_agreement": 0.9846,
+      "spend_usd": 9.1238,
+      "verdict_counts": {
+        "REDUNDANT": 19,
+        "EARNS_KEEP": 2,
+        "NO_GAIN_LOW": 3
+      },
+      "axis_means": {
+        "redundancy": {
+          "without": 1.0,
+          "with": 1.0,
+          "modern": 1.0
+        },
+        "value": {
+          "without": 0.778,
+          "with": 0.903,
+          "modern": 1.0
+        },
+        "friction": {
+          "without": 1.0,
+          "with": 0.49,
+          "modern": 1.0
+        }
+      },
+      "word_means": {
+        "without": 540.3,
+        "with": 745.8,
+        "modern": 453.3
+      }
+    },
+    {
+      "slug": "codescout-pika",
+      "specialist": "codescout-pika",
+      "arms": [
+        "with",
+        "without",
+        "modern"
+      ],
+      "primary_treatment": "modern",
+      "judge_agreement": 0.9635,
+      "spend_usd": 9.08,
+      "verdict_counts": {
+        "REDUNDANT": 10,
+        "EARNS_KEEP": 14
+      },
+      "axis_means": {
+        "value": {
+          "without": 0.533,
+          "with": 0.945,
+          "modern": 1.0
+        },
+        "redundancy": {
+          "without": 1.0,
+          "with": 0.916,
+          "modern": 1.0
+        },
+        "friction": {
+          "without": 0.708,
+          "with": 0.923,
+          "modern": 1.0
+        }
+      },
+      "word_means": {
+        "without": 298.9,
+        "with": 278.3,
+        "modern": 107.1
+      }
+    },
+    {
+      "slug": "data-leakage-snow-pheasant-classic",
+      "specialist": "data-leakage-snow-pheasant:classic",
+      "arms": [
+        "without",
+        "with",
+        "modern"
+      ],
+      "primary_treatment": "modern",
+      "judge_agreement": 0.9769,
+      "spend_usd": 9.9753,
+      "verdict_counts": {
+        "NO_GAIN_LOW": 3,
+        "REDUNDANT": 13,
+        "EARNS_KEEP": 4
+      },
+      "axis_means": {
+        "redundancy": {
+          "without": 0.958,
+          "with": 0.938,
+          "modern": 0.979
+        },
+        "value": {
+          "without": 0.834,
+          "with": 1.0,
+          "modern": 0.986
+        },
+        "friction": {
+          "without": 0.948,
+          "with": 0.705,
+          "modern": 1.0
+        }
+      },
+      "word_means": {
+        "without": 502.2,
+        "with": 671.1,
+        "modern": 432.3
+      }
+    },
+    {
+      "slug": "data-leakage-snow-pheasant-llm",
+      "specialist": "data-leakage-snow-pheasant:llm",
+      "arms": [
+        "without",
+        "with",
+        "modern"
+      ],
+      "primary_treatment": "modern",
+      "judge_agreement": 0.9672,
+      "spend_usd": 7.6439,
+      "verdict_counts": {
+        "EARNS_KEEP": 7,
+        "REDUNDANT": 13
+      },
+      "axis_means": {
+        "redundancy": {
+          "without": 0.854,
+          "with": 0.958,
+          "modern": 0.979
+        },
+        "value": {
+          "without": 0.51,
+          "with": 0.979,
+          "modern": 1.0
+        },
+        "friction": {
+          "without": 0.971,
+          "with": 0.958,
+          "modern": 0.995
+        }
+      },
+      "word_means": {
+        "without": 517.3,
+        "with": 617.8,
+        "modern": 379.6
+      }
+    },
+    {
+      "slug": "debugging-yeti",
+      "specialist": "debugging-yeti",
+      "arms": [
+        "without",
+        "with",
+        "modern"
+      ],
+      "primary_treatment": "modern",
+      "judge_agreement": 0.983,
+      "spend_usd": 7.8093,
+      "verdict_counts": {
+        "REDUNDANT": 21,
+        "NO_GAIN_LOW": 1,
+        "EARNS_KEEP": 2
+      },
+      "axis_means": {
+        "redundancy": {
+          "without": 1.0,
+          "with": 0.979,
+          "modern": 1.0
+        },
+        "value": {
+          "without": 0.882,
+          "with": 0.896,
+          "modern": 0.993
+        },
+        "friction": {
+          "without": 0.995,
+          "with": 0.677,
+          "modern": 1.0
+        }
+      },
+      "word_means": {
+        "without": 409.7,
+        "with": 478.5,
+        "modern": 352.2
+      }
+    },
+    {
+      "slug": "docs-lotus-frog",
+      "specialist": "docs-lotus-frog",
+      "arms": [
+        "without",
+        "with",
+        "modern"
+      ],
+      "primary_treatment": "modern",
+      "judge_agreement": 0.9757,
+      "spend_usd": 7.1958,
+      "verdict_counts": {
+        "REDUNDANT": 19,
+        "EARNS_KEEP": 3,
+        "NO_GAIN_LOW": 2
+      },
+      "axis_means": {
+        "redundancy": {
+          "without": 0.972,
+          "with": 0.951,
+          "modern": 1.0
+        },
+        "value": {
+          "without": 0.458,
+          "with": 0.778,
+          "modern": 0.729
+        },
+        "friction": {
+          "without": 0.982,
+          "with": 0.779,
+          "modern": 0.993
+        }
+      },
+      "word_means": {
+        "without": 359.2,
+        "with": 364.8,
+        "modern": 295.6
+      }
+    },
+    {
+      "slug": "ml-training-takin",
+      "specialist": "ml-training-takin",
+      "arms": [
+        "without",
+        "with",
+        "modern"
+      ],
+      "primary_treatment": "modern",
+      "judge_agreement": 0.9611,
+      "spend_usd": 8.6493,
+      "verdict_counts": {
+        "REDUNDANT": 23,
+        "NO_GAIN_LOW": 1
+      },
+      "axis_means": {
+        "redundancy": {
+          "without": 0.969,
+          "with": 0.99,
+          "modern": 0.99
+        },
+        "value": {
+          "without": 0.951,
+          "with": 1.0,
+          "modern": 1.0
+        },
+        "friction": {
+          "without": 0.976,
+          "with": 0.432,
+          "modern": 1.0
+        }
+      },
+      "word_means": {
+        "without": 459.4,
+        "with": 596.2,
+        "modern": 384.5
+      }
+    },
+    {
+      "slug": "performance-lammergeier",
+      "specialist": "performance-lammergeier",
+      "arms": [
+        "without",
+        "with",
+        "modern"
+      ],
+      "primary_treatment": "modern",
+      "judge_agreement": 0.9706,
+      "spend_usd": 8.4058,
+      "verdict_counts": {
+        "REDUNDANT": 18,
+        "EARNS_KEEP": 5,
+        "NO_GAIN_LOW": 1
+      },
+      "axis_means": {
+        "redundancy": {
+          "without": 0.903,
+          "with": 1.0,
+          "modern": 1.0
+        },
+        "value": {
+          "without": 0.854,
+          "with": 0.972,
+          "modern": 0.986
+        },
+        "friction": {
+          "without": 0.917,
+          "with": 0.573,
+          "modern": 0.984
+        }
+      },
+      "word_means": {
+        "without": 455.4,
+        "with": 542.7,
+        "modern": 419.2
+      }
+    },
+    {
+      "slug": "planning-crane",
+      "specialist": "planning-crane",
+      "arms": [
+        "without",
+        "with",
+        "modern"
+      ],
+      "primary_treatment": "modern",
+      "judge_agreement": 0.9792,
+      "spend_usd": 7.8348,
+      "verdict_counts": {
+        "NO_GAIN_LOW": 2,
+        "REDUNDANT": 18,
+        "EARNS_KEEP": 4
+      },
+      "axis_means": {
+        "redundancy": {
+          "without": 0.927,
+          "with": 0.938,
+          "modern": 1.0
+        },
+        "value": {
+          "without": 0.667,
+          "with": 0.799,
+          "modern": 1.0
+        },
+        "friction": {
+          "without": 1.0,
+          "with": 0.917,
+          "modern": 1.0
+        }
+      },
+      "word_means": {
+        "without": 442.3,
+        "with": 522.4,
+        "modern": 346.1
+      }
+    },
+    {
+      "slug": "prompt-hamsa",
+      "specialist": "prompt-hamsa",
+      "arms": [
+        "without",
+        "with",
+        "modern"
+      ],
+      "primary_treatment": "modern",
+      "judge_agreement": 0.9622,
+      "spend_usd": 10.3374,
+      "verdict_counts": {
+        "NO_GAIN_LOW": 7,
+        "REDUNDANT": 11,
+        "EARNS_KEEP": 14
+      },
+      "axis_means": {
+        "redundancy": {
+          "without": 0.772,
+          "with": 0.917,
+          "modern": 0.942
+        },
+        "value": {
+          "without": 0.618,
+          "with": 0.854,
+          "modern": 0.99
+        },
+        "friction": {
+          "without": 0.967,
+          "with": 0.724,
+          "modern": 0.99
+        }
+      },
+      "word_means": {
+        "without": 555.4,
+        "with": 661.4,
+        "modern": 455.7
+      }
+    },
+    {
+      "slug": "refactoring-yak",
+      "specialist": "refactoring-yak",
+      "arms": [
+        "without",
+        "with",
+        "modern"
+      ],
+      "primary_treatment": "modern",
+      "judge_agreement": 0.9097,
+      "spend_usd": 6.8683,
+      "verdict_counts": {
+        "EARNS_KEEP": 10,
+        "REDUNDANT": 13,
+        "NO_GAIN_LOW": 1
+      },
+      "axis_means": {
+        "redundancy": {
+          "without": 0.406,
+          "with": 0.833,
+          "modern": 0.812
+        },
+        "value": {
+          "without": 0.708,
+          "with": 0.837,
+          "modern": 0.979
+        },
+        "friction": {
+          "without": 0.979,
+          "with": 0.667,
+          "modern": 1.0
+        }
+      },
+      "word_means": {
+        "without": 360.6,
+        "with": 472.0,
+        "modern": 278.4
+      }
+    },
+    {
+      "slug": "security-ibex",
+      "specialist": "security-ibex",
+      "arms": [
+        "without",
+        "with",
+        "modern"
+      ],
+      "primary_treatment": "modern",
+      "judge_agreement": 0.9886,
+      "spend_usd": 8.2209,
+      "verdict_counts": {
+        "REDUNDANT": 20,
+        "NO_GAIN_LOW": 2,
+        "EARNS_KEEP": 2
+      },
+      "axis_means": {
+        "redundancy": {
+          "without": 1.0,
+          "with": 1.0,
+          "modern": 1.0
+        },
+        "value": {
+          "without": 0.802,
+          "with": 0.979,
+          "modern": 0.948
+        },
+        "friction": {
+          "without": 0.995,
+          "with": 0.979,
+          "modern": 1.0
+        }
+      },
+      "word_means": {
+        "without": 463.8,
+        "with": 521.2,
+        "modern": 444.4
+      }
+    },
+    {
+      "slug": "testing-snow-leopard",
+      "specialist": "testing-snow-leopard",
+      "arms": [
+        "without",
+        "with",
+        "modern"
+      ],
+      "primary_treatment": "modern",
+      "judge_agreement": 0.9846,
+      "spend_usd": 10.7988,
+      "verdict_counts": {
+        "REDUNDANT": 18,
+        "NO_GAIN_LOW": 1,
+        "EARNS_KEEP": 5
+      },
+      "axis_means": {
+        "redundancy": {
+          "without": 0.917,
+          "with": 0.931,
+          "modern": 0.958
+        },
+        "value": {
+          "without": 0.611,
+          "with": 0.764,
+          "modern": 0.993
+        },
+        "friction": {
+          "without": 1.0,
+          "with": 0.526,
+          "modern": 1.0
+        }
+      },
+      "word_means": {
+        "without": 422.5,
+        "with": 707.8,
+        "modern": 508.5
+      }
+    }
+  ]
+}

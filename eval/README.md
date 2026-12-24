@@ -26,6 +26,17 @@ Each specialist suite (`eval/fixtures/<specialist>/suite.yaml`) groups cases alo
 ## Commands
 
 ```bash
+# 0. Periodic full-fleet evaluation across ALL buddies in one parallel streaming pool
+#    Writes per-specialist SUMMARY.md + top-level FLEET_SUMMARY.md / fleet_summary.json
+python3 eval/scripts/matrix.py fleet \
+  --run-root ~/.cache/buddy-eval/runs \
+  --tag $(date +%Y%m%d) \
+  --arms without,with \
+  --reps 3 \
+  --claude-jobs 14 \
+  --agy-jobs 12 \
+  --max-usd 80 --operator-approved-over-30
+
 # 1. Pre-flight: verify rubrics & cross-family judge against known-good / known-bad canaries
 python3 eval/scripts/matrix.py verify-judge eval/fixtures/prompt-hamsa/suite.yaml
 
@@ -54,6 +65,11 @@ python3 eval/scripts/matrix.py run eval/fixtures/prompt-hamsa/suite.yaml \
 python3 eval/scripts/matrix.py report ~/.cache/buddy-eval/runs/prompt-hamsa-20261223 \
   --suite eval/fixtures/prompt-hamsa/suite.yaml
 ```
+
+## Frozen Fleet Baselines
+
+- `eval/baselines/2026-12-23/FLEET_SUMMARY.md` (`fleet_summary.json` + per-suite `<slug>/{SUMMARY.md,summary.json}`): full 13-suite (`12` builtin specialists, including `data-leakage-snow-pheasant` `classic` and `llm` lenses) × 4-model (`claude-sonnet-5-6`, `claude-opus-5-6`, `gemini-4-hydrogen-high`, `gemini-4-neon-high`) × 3-arm (`without`, legacy `with`, modernized `modern`, `n=3`) baseline (`0` friction cells across all 312 cells, `91.0%–98.9%` cross-family judge agreement).
+- When a new frontier model ships, run `python3 eval/scripts/matrix.py fleet --models claude:<new-claude>,agy:<new-gemini> --arms without,with --reps 3 ...` to surface newly redundant heuristics (`REDUNDANT`) and new model-skill regressions (`FRICTION`) in one pass.
 
 ## Legacy OpenRouter harness
 

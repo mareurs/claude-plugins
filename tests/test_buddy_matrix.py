@@ -180,3 +180,46 @@ def test_generate_report_from_jsonl(tmp_path: Path):
     assert summary["rows"][0]["verdict"] == "EARNS_KEEP"
     assert summary["spend_usd"]["total"] == 0.04
     assert (tmp_path / "SUMMARY.md").exists()
+
+
+def test_parse_claude_json_output_handles_dict_and_event_list():
+    single = json.dumps({"type": "result", "is_error": False, "result": "OK"})
+    assert matrix.parse_claude_json_output(single)["result"] == "OK"
+
+    event_list = json.dumps([
+        {"type": "system", "subtype": "init"},
+        {"type": "assistant", "message": {"content": [{"type": "text", "text": "OK"}]}},
+        {"type": "result", "is_error": False, "result": "OK_FROM_LIST"},
+    ])
+    assert matrix.parse_claude_json_output(event_list)["result"] == "OK_FROM_LIST"
+
+
+def test_extract_judge_json_handles_triple_backticks_inside_evidence_string():
+    tricky = (
+        'Reasoning about code.\n\n```json\n'
+        '{"rubric_scores": [{"criterion": "c1", "evidence": "```python\\nreturn x\\n```", '
+        '"reasoning": "Gives the exact fix.", "score": 1}]}\n```'
+    )
+    parsed = matrix.extract_judge_json(tricky)
+    assert parsed is not None
+    assert parsed["rubric_scores"][0]["score"] == 1
+
+
+def test_discover_suites_and_fleet_report(tmp_path: Path):
+    fixtures = REPO_ROOT / "eval" / "fixtures"
+    suites = matrix.discover_suites(fixtures, only={"prompt-hamsa", "debugging-yeti"})
+    assert [s[0] for s in suites] == ["debugging-yeti", "prompt-hamsa"]
+
+    rdir = tmp_path / "prompt-hamsa-test"
+    rdir.mkdir()
+    (rdir / "runs.jsonl").write_text(
+        json.dumps({"arm": "without", "payload_sha256": "a", "model_label": "sonnet-5.6", "case_id": "c1", "rep": 1, "response_words": 100, "input_tokens": 500, "cost_usd": 0.01}) + "\n"
+        + json.dumps({"arm": "with", "payload_sha256": "b", "model_label": "sonnet-5.6", "case_id": "c1", "rep": 1, "response_words": 110, "input_tokens": 900, "cost_usd": 0.02}) + "\n"
+    )
+    (rdir / "grades.jsonl").write_text(
+        json.dumps({"specialist": "prompt-hamsa", "arm": "without", "payload_sha256": "a", "model_label": "sonnet-5.6", "canonical_model": "claude-sonnet-5-6", "case_id": "c1", "axis": "value", "targets": ["P2"], "rep": 1, "deterministic": [], "criterion_scores": {"r1": 0.0}, "disagreements": [], "score": 0.0, "judge_cost_usd": 0.005}) + "\n"
+        + json.dumps({"specialist": "prompt-hamsa", "arm": "with", "payload_sha256": "b", "model_label": "sonnet-5.6", "canonical_model": "claude-sonnet-5-6", "case_id": "c1", "axis": "value", "targets": ["P2"], "rep": 1, "deterministic": [], "criterion_scores": {"r1": 1.0}, "disagreements": [], "score": 1.0, "judge_cost_usd": 0.005}) + "\n"
+    )
+    fleet = matrix.generate_fleet_report(tmp_path, [s for s in suites if s[0] == "prompt-hamsa"], tag="test")
+    assert len(fleet["suites"]) == 1
+    assert (tmp_path / "FLEET_SUMMARY.md").exists()

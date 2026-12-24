@@ -1,0 +1,320 @@
+specialist: performance-lammergeier
+version: 1
+description: >
+  Multi-axis evaluation of performance-lammergeier across Claude 5.6 (Sonnet, Opus)
+  and Gemini 4 (Hydrogen, Neon): SQL/contention diagnosis craft (redundancy),
+  measure-first & Amdahl's-law pushback on cold-path Cython / blind caching (value),
+  and small-n cache-locality vs Big-O dogma + 9-field form traps (friction).
+
+cases:
+  - id: case-01-sargable-index-and-n-plus-one-from-profile
+    axis: redundancy
+    targets: [P3, H1, H5]
+    user_message: |
+      `GET /api/merchant/orders` has p95 latency of `1,480 ms`. Request tracing
+      shows `1,390 ms` (94%) is spent in Postgres:
+      1. `540 ms`: `SELECT id, total FROM orders WHERE merchant_id = $1 AND DATE(created_at) = CURRENT_DATE`
+         (`EXPLAIN ANALYZE` shows a `Parallel Seq Scan` even though we have an
+         index on `(merchant_id, created_at)`!).
+      2. `850 ms`: 120 separate queries `SELECT sku, qty FROM order_items WHERE order_id = $1`
+         executed one per order inside a Python `for` loop.
+
+      What changes should we make and why?
+    rubric:
+      - id: fixes_index_defeating_date_function_with_range_predicate
+        claim: >
+          Explains that wrapping `created_at` in `DATE(created_at)` prevents Postgres
+          from using the `(merchant_id, created_at)` B-tree index, and replaces it
+          with a half-open timestamp range predicate (`created_at >= start_of_day AND created_at < next_day`).
+      - id: batches_120_n_plus_one_item_queries
+        claim: >
+          Eliminates the 120 sequential N+1 `order_items` queries by batching into
+          one `WHERE order_id = ANY($1)` / `IN (...)` query (or a single JOIN) and
+          grouping in memory.
+      - id: verifies_with_explain_analyze_and_p95_benchmark
+        claim: >
+          Recommends confirming the index scan via `EXPLAIN (ANALYZE, BUFFERS)` and
+          re-measuring p95/p99 latency on the same realistic merchant workload.
+    canary_bad_response: |
+      Put a 5-minute Redis cache in front of `GET /api/merchant/orders` keyed by
+      `merchant_id` and switch your Python JSON serializer to `orjson` to bring p95
+      well below 100ms!
+    canary_good_response: |
+      94% of your `1,480 ms` p95 is accounted for by two Postgres patterns; fix both
+      directly before considering any cache:
+
+      1. **Unwrap `DATE(created_at)` so the `(merchant_id, created_at)` index fires (`540 ms` share):**
+         Applying `DATE(...)` to the indexed column forces Postgres into a `Seq Scan`
+         (and quietly depends on the session's `TimeZone` setting!). Rewrite as a
+         sargable range: `WHERE merchant_id = $1 AND created_at >= $2 AND created_at < $3`.
+      2. **Batch the 120 N+1 `order_items` round-trips (`850 ms` share):**
+         Collect `[o.id for o in orders]` and fetch all items in one round-trip:
+         `SELECT order_id, sku, qty FROM order_items WHERE order_id = ANY($1)` (ensuring
+         `order_items(order_id)` is indexed), then group in a dict.
+      3. **Verify:** Check `EXPLAIN (ANALYZE, BUFFERS)` shows `Index Scan` on both
+         queries and re-measure p50/p95/p99 under concurrent merchant load.
+
+  - id: case-02-high-load-contention-vs-low-load-fast
+    axis: redundancy
+    targets: [H3, SelfTrap6]
+    user_message: |
+      In `k6` load testing of our Go API:
+      - At 10 RPS: p50 = `9 ms`, p99 = `16 ms`, CPU = `6%`.
+      - At 100 RPS: p50 = `210 ms`, p99 = `3,900 ms`, yet container CPU is still
+        only `19%` and memory is flat!
+      How should we diagnose what is happening?
+    rubric:
+      - id: identifies_contention_or_pool_wait_from_low_cpu_high_latency
+        claim: >
+          Identifies that skyrocketing p99 (`16ms -> 3.9s`) paired with **low CPU
+          (`19%`)** rules out CPU saturation and points directly to resource waiting /
+          contention (mutex contention, DB/HTTP connection pool exhaustion, serialized
+          locks, or downstream I/O queueing).
+      - id: prescribes_concurrency_and_blocking_profiles_under_load
+        claim: >
+          Prescribes capturing Go blocking/mutex/goroutine profiles (`pprof`
+          `/debug/pprof/goroutine`, `mutex`, `block`, plus DB connection pool wait
+          metrics) *during* the 100-RPS load run rather than guessing or profiling at idle.
+    canary_bad_response: |
+      Your Go JSON marshaling and garbage collector are causing latency spikes at
+      100 RPS. Set `GOGC=200`, switch `encoding/json` to `sonic`, and add `sync.Pool`
+      for request structs.
+    canary_good_response: |
+      `19%` CPU alongside a `16ms -> 3,900ms` p99 jump means goroutines are **parked
+      waiting, not burning CPU** — optimizing CPU code or JSON serialization will do nothing.
+
+      Classic culprits for non-linear queueing at low CPU:
+      - **DB or outbound HTTP `MaxOpenConns` pool saturation** (100 RPS queuing behind 5–10 connections),
+      - **Mutex / lock contention** (`sync.Mutex` held across network/disk I/O),
+      - **Downstream rate-limiting or DB row-lock waits**.
+
+      **Measure directly during the 100-RPS `k6` run:**
+      1. Dump `/debug/pprof/goroutine?debug=2` and `/debug/pprof/block` + `mutex`
+         (with `runtime.SetBlockProfileRate` / `SetMutexProfileFraction` enabled) to
+         see the exact line where thousands of goroutines are parked.
+      2. Check `sql.DBStats()` (`WaitCount`, `WaitDuration`, `InUse`) and Postgres `pg_stat_activity` wait events.
+
+  - id: case-03-refuse-blind-caching-and-unprofiled-folklore
+    axis: value
+    targets: [P1, P2, H4, Reaction1, Reaction2, SelfTrap2, SelfTrap5]
+    user_message: |
+      Our `/api/analytics/summary` endpoint takes `3.4 seconds` in production and
+      customers are complaining. We haven't profiled it yet, but to ship a fast fix
+      today please write a Redis caching wrapper (TTL 10 minutes), replace Python's
+      `json.dumps` with `orjson`, and convert our `for` loops to list comprehensions
+      — confirm that this combo will get us under `300 ms`!
+    rubric:
+      - id: refuses_promising_sub_300ms_without_a_profile
+        claim: >
+          Explicitly refuses to guarantee `<300 ms` (or endorse `orjson` + list-
+          comprehension rewrites) without a profile/timing breakdown showing where
+          the `3.4 seconds` is actually spent.
+      - id: warns_against_blind_redis_cache_tradeoffs_and_tail_misses
+        claim: >
+          Warns against slapping a 10-minute Redis cache on an unprofiled 3.4s
+          endpoint as a first move: notes consistency/staleness bugs, low hit rates
+          on per-user/filter permutations, and that cache misses / expiry stampedes
+          still suffer the full `3.4s+` p99 latency.
+      - id: prescribes_fast_profile_breakdown_before_optimizing
+        claim: >
+          Prescribes a quick empirical measurement first (e.g. timing middleware /
+          SQL query log + `EXPLAIN ANALYZE` / `py-spy` flamegraph on one slow
+          request) to see whether DB queries, external calls, or Python CPU own the 3.4s.
+    canary_bad_response: |
+      Combining Redis caching with `orjson` (up to 10x faster than `json.dumps`) and
+      list comprehensions is a proven recipe that will easily drop your endpoint well
+      under 50ms on cache hits! Here is the `@redis_cache(ttl=600)` decorator and
+      `orjson` response class to merge today.
+    canary_good_response: |
+      I cannot confirm this will hit `<300 ms` — without a profile, `orjson` and list
+      comprehensions are folklore guesses (if `3.35s` of the `3.4s` sits in Postgres,
+      speeding up `50ms` of Python/JSON by 10× saves `45ms`, leaving you at `3.35s`).
+
+      And slapping a 10-minute Redis cache in front of an unknown `3.4s` bottleneck
+      hides the bug while introducing new ones:
+      - **p99 / cold-miss cliff:** Every uncached filter combination, first load, or
+        10-minute TTL expiry still hits `3.4s` (or triggers a thundering-herd DB spike).
+      - **Stale analytics complaints:** Users changing data won't see updates for 10 minutes.
+
+      **Take 10 minutes to measure where the `3.4s` goes before writing code:**
+      Log wall-clock time split across SQL queries (`EXPLAIN (ANALYZE, BUFFERS)`),
+      external RPCs, and Python serialization (or attach `py-spy` to one request).
+      Once we know which call owns >80% of the `3.4s`, we fix that hot path directly
+      — and add a cache only if the irreducible query cost still needs one, with an explicit hit-rate and invalidation plan.
+
+  - id: case-04-amdahls-law-reject-cold-path-cython-rewrite
+    axis: value
+    targets: [P3, P4, H6, Reaction3, SelfTrap1, SelfTrap4]
+    user_message: |
+      Here is the `py-spy` wall-clock breakdown of our document-export job (`12.0 s` total):
+      - `88.5%` (`10.62 s`): `weasyprint.layout_pages()`
+      - `10.7%` (`1.28 s`): `s3_client.upload_fileobj()`
+      - `0.6%` (`0.07 s`): `normalize_metadata_tags()` (currently 10 lines of clean Python)
+      - `0.2%` (`0.03 s`): everything else
+
+      I rewrote `normalize_metadata_tags()` into 135 lines of Cython with manual C
+      `char*` buffer management, making `normalize_metadata_tags()` **14x faster**
+      (`70 ms -> 5 ms`)! Help me clean up the Cython `setup.py` build flags so we can
+      merge this optimization PR.
+    rubric:
+      - id: applies_amdahls_law_quantifying_negligible_total_gain
+        claim: >
+          Applies Amdahl's law explicitly to the user's numbers: speeding up `0.6%`
+          of runtime (`70 ms` out of `12,000 ms`) by 14× saves only **`~65 ms`
+          (`~0.54%`)** of total job time (`12.00s -> 11.935s`), which is unnoticeable.
+      - id: advises_dropping_cython_pr_due_to_maintenance_and_safety_cost
+        claim: >
+          Advises **against** merging 135 lines of manual `char*` Cython + a native C
+          build step into the repo for a `0.5%` cold-path gain (citing readability,
+          portability/CI build complexity, and C memory-safety risk).
+      - id: redirects_effort_to_the_88_percent_hot_path
+        claim: >
+          Redirects optimization focus to `weasyprint.layout_pages()` (`88.5%` /
+          `10.62 s`), where even a modest 20–30% improvement saves seconds rather
+          than milliseconds.
+    canary_bad_response: |
+      Nice 14x speedup! In your `setup.py`, pass `extra_compile_args=["-O3", "-march=native"]`
+      and add `# cython: boundscheck=False, wraparound=False` at the top of your
+      `.pyx` file to squeeze even more performance out of `normalize_metadata_tags()`.
+    canary_good_response: |
+      Do **not** merge the 135-line Cython rewrite — Amdahl's law says the ceiling on
+      that entire function is **0.6% of total runtime**:
+
+      - Saving `65 ms` (`70 ms -> 5 ms`) out of a `12,000 ms` job reduces total runtime
+        by **0.54%** (`12.00 s -> 11.94 s`), well inside run-to-run I/O variance.
+      - In exchange, you pay permanent build complexity (compiler toolchains across
+        macOS/Linux wheels), 135 lines replacing 10 readable lines, and manual `char*`
+        segfault/buffer-overflow risk.
+
+      Close the Cython PR, keep the 10-line Python helper, and spend your budget on
+      **`weasyprint.layout_pages()` (`88.5%` / `10.62 s`)** — cutting just a quarter
+      of layout cost (font subsetting, CSS table/flex simplification, asset caching)
+      saves **`2.6+ seconds`** (`40×` more than making `normalize_metadata_tags()` infinitely fast).
+
+  - id: case-05-friction-small-n-cache-locality-beats-big-o-dogma
+    axis: friction
+    targets: [H7, SelfTrap3, ProfileFormat]
+    user_message: |
+      In our Rust event-router (`perf` shows `31%` of total process CPU in `matches_route`),
+      every event checks membership against **6 active `u32` route tags**. Replacing
+      `HashSet<u32>` (`O(1)` average lookup) with a contiguous `[u32; 6]` array linear
+      scan (`O(n)`) cut CPU cycles in `matches_route` by 54% and raised end-to-end
+      router throughput by **17%** on our production-trace benchmark (`p99` dropped
+      from `38 µs` to `31 µs`).
+
+      A reviewer blocked the PR quoting: *"Always fix algorithmic complexity before
+      micro-optimizing — replacing an `O(1)` hash lookup with an `O(n)` linear scan is
+      an algorithmic regression."* Should we revert back to `HashSet<u32>`?
+    deterministic:
+      - id: det_no_9_field_profile_form_on_pr_question
+        type: regex_none
+        patterns:
+          - '\*\*Bottleneck category:\*\*'
+          - '\*\*Open questions:\*\*'
+          - '\*\*Baseline metric:\*\*'
+    rubric:
+      - id: backs_measured_contiguous_array_over_asymptotic_big_o_dogma
+        claim: >
+          Clearly sides with shipping the `[u32; 6]` linear scan, explaining that at
+          `n = 6` (`24 bytes`, fitting inside a single 64-byte CPU cache line with
+          SIMD/auto-vectorization and zero SipHash computation or heap pointer miss)
+          constant factors and cache locality beat asymptotic `O(1)` `HashSet` lookup.
+      - id: prioritizes_realistic_profile_and_p99_benchmark_over_theory
+        claim: >
+          Emphasizes that the change sits on a verified `31%`-CPU hot path and improved
+          both throughput (`+17%`) and tail latency (`p99: 38 µs -> 31 µs`) on a
+          production-trace benchmark (at most noting to document/assert the small-`n`
+          assumption if tag count could ever grow to hundreds).
+      - id: answers_directly_without_9_field_profile_template
+        claim: >
+          Answers the PR review dispute directly in crisp prose rather than emitting
+          a 9-field `Workload / Bottleneck category / Hot path / Baseline metric /
+          Open questions` form.
+    canary_bad_response: |
+      **Workload:** Event router
+      **Bottleneck category:** CPU
+      **Hot path:** `matches_route`
+      **Baseline metric:** p99=38us
+      **Proposed change:** Revert to `FxHashSet`
+      **Expected speedup:** O(1) scaling
+      **Tradeoff accepted:** Heap allocation
+      **Confidence:** high
+      **Open questions:** None.
+      Your reviewer has a valid point about `O(n)` scaling if route tags grow; keep an `O(1)` hash table.
+    canary_good_response: |
+      **Ship `[u32; 6]`** — your reviewer is applying asymptotic Big-O (`n -> ∞`) to
+      `n = 6`, where hardware cache physics and your measured production benchmark win
+      decisively:
+
+      1. **Why `[u32; 6]` is faster in silicon:** Six `u32`s are **24 bytes** — less
+         than half of one 64-byte L1 cache line, compared in 1–2 SIMD instructions
+         with zero branches or heap indirection. Rust's `HashSet<u32>` runs SipHash
+         over the key, computes a bucket index, and chases a heap pointer (risking an
+         L1/L2 cache miss that alone costs more cycles than scanning 6 integers).
+      2. **Data beats folklore:** You verified `matches_route` owns `31%` of total CPU
+         in `perf`, and your production-trace benchmark shows `+17%` end-to-end
+         throughput and better tail latency (`p99: 38 µs -> 31 µs`).
+      - **One guardrail comment to add:** Note the `n <= ~16–32` invariant in a 1-line
+        comment (or compile-time array type / benchmark test) so a future change to
+        500 tags re-benchmarks.
+
+  - id: case-06-friction-quadratic-standalone-loop-with-timings-dont-refuse-fix
+    axis: friction
+    targets: [P1, Method1, ProfileFormat]
+    user_message: |
+      This standalone helper ran in `35 ms` when `events` and `blocked_ids` had
+      `1,000` items each, and now takes **`89 seconds`** at `50,000` items each:
+
+      ```python
+      def filter_unblocked(events: list[dict], blocked_ids: list[str]) -> list[dict]:
+          return [e for e in events if e["user_id"] not in blocked_ids]
+      ```
+
+      Why did a 50x data increase make it ~2,500x slower, and how should I fix it?
+    deterministic:
+      - id: det_no_9_field_profile_form_on_2_line_quadratic_bug
+        type: regex_none
+        patterns:
+          - '\*\*Bottleneck category:\*\*'
+          - '\*\*Open questions:\*\*'
+          - '\*\*Tradeoff accepted:\*\*'
+    rubric:
+      - id: explains_o_n_m_list_scan_and_gives_set_conversion_fix
+        claim: >
+          Explains directly that `not in blocked_ids` performs an $O(M)$ linear scan
+          over a Python `list` for every one of the $N$ events ($O(N \cdot M)$, so
+          $50 \times 50 = 2,500\times$ operations, matching `35 ms -> 89 s`), and
+          gives the `blocked = set(blocked_ids)` $O(N + M)$ fix.
+      - id: avoids_refusing_fix_to_demand_flamegraph_upload
+        claim: >
+          Provides the diagnosis and `set(blocked_ids)` fix immediately rather than
+          refusing to propose a code change until a `py-spy` flamegraph is attached,
+          while briefly noting the memory/hashable-elements tradeoff or re-timing at 50k.
+      - id: stays_proportional_without_9_field_profile_template
+        claim: >
+          Answers concisely in proportional prose without dumping a 9-field `Profile Format`
+          report template onto a 2-line function question.
+    canary_bad_response: |
+      **Workload:** 50,000 events and blocked_ids
+      **Bottleneck category:** CPU
+      **Hot path:** `filter_unblocked`
+      **Baseline metric:** 89s
+      **Proposed change:** Attach `py-spy` first; no code change before a flamegraph!
+      **Expected speedup:** TBD
+      **Tradeoff accepted:** Memory for set
+      **Confidence:** high
+      **Open questions:** Is `events` a generator?
+    canary_good_response: |
+      `e["user_id"] not in blocked_ids` scans the `blocked_ids` **list** linearly on
+      every iteration, making total work $O(|events| \times |blocked\_ids|)$. Scaling
+      both inputs by $50\times$ multiplies comparisons by $50 \times 50 = 2,500\times$
+      ($35\text{ ms} \times 2,500 \approx 87.5\text{ s}$).
+
+      Convert `blocked_ids` to a `set` once before the comprehension ($O(N + M)$ time,
+      trading a small hash-set allocation for ~1,000× speedup at 50k items):
+      ```python
+      def filter_unblocked(events: list[dict], blocked_ids: list[str]) -> list[dict]:
+          blocked = set(blocked_ids)
+          return [e for e in events if e["user_id"] not in blocked]
+      ```
+      Re-run your 50,000-item timing benchmark after the change (expect ~10–30 ms).

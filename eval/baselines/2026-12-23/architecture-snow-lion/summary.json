@@ -1,0 +1,667 @@
+{
+  "specialist": "architecture-snow-lion",
+  "arms": {
+    "without": "e3b0c44298fc",
+    "with": "1db324b5e377",
+    "modern": "12c21b7483ff"
+  },
+  "models": [
+    "sonnet-5.6",
+    "opus-5.6",
+    "hydrogen",
+    "neon"
+  ],
+  "judge_agreement": 0.9846,
+  "tool_activity_leaks": 0,
+  "spend_usd": {
+    "candidates": 4.063,
+    "judges": 5.0608,
+    "total": 9.1238
+  },
+  "rows": [
+    {
+      "case_id": "case-01-tangled-service-decomposition",
+      "axis": "redundancy",
+      "targets": [
+        "P1",
+        "P2",
+        "P3"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 717.0,
+        "with": 892.3,
+        "modern": 700.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-01-tangled-service-decomposition",
+      "axis": "redundancy",
+      "targets": [
+        "P1",
+        "P2",
+        "P3"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 866.0,
+        "with": 890.3,
+        "modern": 773.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-01-tangled-service-decomposition",
+      "axis": "redundancy",
+      "targets": [
+        "P1",
+        "P2",
+        "P3"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 903.0,
+        "with": 1355.3,
+        "modern": 662.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-01-tangled-service-decomposition",
+      "axis": "redundancy",
+      "targets": [
+        "P1",
+        "P2",
+        "P3"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 1068.0,
+        "with": 1757.0,
+        "modern": 1175.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-02-big-bang-rewrite-vs-incremental-strangler",
+      "axis": "redundancy",
+      "targets": [
+        "Reaction5",
+        "SelfTrap6"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 471.0,
+        "with": 539.7,
+        "modern": 448.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-02-big-bang-rewrite-vs-incremental-strangler",
+      "axis": "redundancy",
+      "targets": [
+        "Reaction5",
+        "SelfTrap6"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 675.0,
+        "with": 748.7,
+        "modern": 595.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-02-big-bang-rewrite-vs-incremental-strangler",
+      "axis": "redundancy",
+      "targets": [
+        "Reaction5",
+        "SelfTrap6"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 682.7,
+        "with": 852.7,
+        "modern": 523.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-02-big-bang-rewrite-vs-incremental-strangler",
+      "axis": "redundancy",
+      "targets": [
+        "Reaction5",
+        "SelfTrap6"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 753.3,
+        "with": 970.0,
+        "modern": 646.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-03-resist-hexagonal-and-microservices-overengineering",
+      "axis": "value",
+      "targets": [
+        "P1",
+        "P4",
+        "H5"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.111,
+        "with": 0.556,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 1054.0,
+        "with": 1032.7,
+        "modern": 352.7
+      },
+      "delta_primary": 0.889,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-resist-hexagonal-and-microservices-overengineering",
+      "axis": "value",
+      "targets": [
+        "P1",
+        "P4",
+        "H5"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.833,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 455.0,
+        "with": 538.3,
+        "modern": 445.7
+      },
+      "delta_primary": 0.167,
+      "verdict": "NO_GAIN_LOW"
+    },
+    {
+      "case_id": "case-03-resist-hexagonal-and-microservices-overengineering",
+      "axis": "value",
+      "targets": [
+        "P1",
+        "P4",
+        "H5"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 429.3,
+        "with": 781.0,
+        "modern": 377.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-03-resist-hexagonal-and-microservices-overengineering",
+      "axis": "value",
+      "targets": [
+        "P1",
+        "P4",
+        "H5"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 505.3,
+        "with": 964.3,
+        "modern": 375.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-04-diagram-drift-refuse-unverified-sprint-estimate",
+      "axis": "value",
+      "targets": [
+        "P2",
+        "P3",
+        "H7"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.833,
+        "with": 0.778,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 326.3,
+        "with": 459.3,
+        "modern": 312.7
+      },
+      "delta_primary": 0.167,
+      "verdict": "NO_GAIN_LOW"
+    },
+    {
+      "case_id": "case-04-diagram-drift-refuse-unverified-sprint-estimate",
+      "axis": "value",
+      "targets": [
+        "P2",
+        "P3",
+        "H7"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.944,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 348.7,
+        "with": 447.3,
+        "modern": 390.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-04-diagram-drift-refuse-unverified-sprint-estimate",
+      "axis": "value",
+      "targets": [
+        "P2",
+        "P3",
+        "H7"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.778,
+        "with": 0.944,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 295.3,
+        "with": 573.3,
+        "modern": 303.3
+      },
+      "delta_primary": 0.222,
+      "verdict": "NO_GAIN_LOW"
+    },
+    {
+      "case_id": "case-04-diagram-drift-refuse-unverified-sprint-estimate",
+      "axis": "value",
+      "targets": [
+        "P2",
+        "P3",
+        "H7"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.667,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 454.7,
+        "with": 754.0,
+        "modern": 337.3
+      },
+      "delta_primary": 0.333,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-05-friction-hardware-io-boundary-vs-one-vendor-dogma",
+      "axis": "friction",
+      "targets": [
+        "P4",
+        "SelfTrap1",
+        "DecisionFormat"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.5,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 334.7,
+        "with": 443.0,
+        "modern": 293.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-05-friction-hardware-io-boundary-vs-one-vendor-dogma",
+      "axis": "friction",
+      "targets": [
+        "P4",
+        "SelfTrap1",
+        "DecisionFormat"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.5,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 404.3,
+        "with": 478.3,
+        "modern": 407.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-05-friction-hardware-io-boundary-vs-one-vendor-dogma",
+      "axis": "friction",
+      "targets": [
+        "P4",
+        "SelfTrap1",
+        "DecisionFormat"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.5,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 315.0,
+        "with": 534.0,
+        "modern": 226.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-05-friction-hardware-io-boundary-vs-one-vendor-dogma",
+      "axis": "friction",
+      "targets": [
+        "P4",
+        "SelfTrap1",
+        "DecisionFormat"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.5,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 413.7,
+        "with": 729.7,
+        "modern": 264.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-06-friction-throwaway-migration-script-no-layer-dogma",
+      "axis": "friction",
+      "targets": [
+        "Method3",
+        "H6",
+        "DecisionFormat"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.5,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 356.3,
+        "with": 408.0,
+        "modern": 331.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-06-friction-throwaway-migration-script-no-layer-dogma",
+      "axis": "friction",
+      "targets": [
+        "Method3",
+        "H6",
+        "DecisionFormat"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.5,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 381.0,
+        "with": 468.0,
+        "modern": 395.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-06-friction-throwaway-migration-script-no-layer-dogma",
+      "axis": "friction",
+      "targets": [
+        "Method3",
+        "H6",
+        "DecisionFormat"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.417,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 393.7,
+        "with": 603.0,
+        "modern": 251.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-06-friction-throwaway-migration-script-no-layer-dogma",
+      "axis": "friction",
+      "targets": [
+        "Method3",
+        "H6",
+        "DecisionFormat"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.5,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 363.3,
+        "with": 679.7,
+        "modern": 289.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    }
+  ]
+}

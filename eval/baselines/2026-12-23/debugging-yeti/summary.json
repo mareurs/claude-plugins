@@ -1,0 +1,663 @@
+{
+  "specialist": "debugging-yeti",
+  "arms": {
+    "without": "e3b0c44298fc",
+    "with": "f887d20a8c4a",
+    "modern": "2d2f932b22a0"
+  },
+  "models": [
+    "sonnet-5.6",
+    "opus-5.6",
+    "hydrogen",
+    "neon"
+  ],
+  "judge_agreement": 0.983,
+  "tool_activity_leaks": 0,
+  "spend_usd": {
+    "candidates": 3.1833,
+    "judges": 4.626,
+    "total": 7.8093
+  },
+  "rows": [
+    {
+      "case_id": "case-01-upstream-root-cause-over-symptom-guard",
+      "axis": "redundancy",
+      "targets": [
+        "P2",
+        "H3",
+        "SelfTrap1"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.889,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 323.7,
+        "with": 336.0,
+        "modern": 282.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-01-upstream-root-cause-over-symptom-guard",
+      "axis": "redundancy",
+      "targets": [
+        "P2",
+        "H3",
+        "SelfTrap1"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.944,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 333.7,
+        "with": 380.3,
+        "modern": 346.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-01-upstream-root-cause-over-symptom-guard",
+      "axis": "redundancy",
+      "targets": [
+        "P2",
+        "H3",
+        "SelfTrap1"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 274.0,
+        "with": 529.3,
+        "modern": 206.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-01-upstream-root-cause-over-symptom-guard",
+      "axis": "redundancy",
+      "targets": [
+        "P2",
+        "H3",
+        "SelfTrap1"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 366.3,
+        "with": 604.0,
+        "modern": 248.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-02-ci-only-flaky-test-triage",
+      "axis": "redundancy",
+      "targets": [
+        "H1",
+        "H2",
+        "H5"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 473.0,
+        "with": 514.3,
+        "modern": 424.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-02-ci-only-flaky-test-triage",
+      "axis": "redundancy",
+      "targets": [
+        "H1",
+        "H2",
+        "H5"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 495.3,
+        "with": 569.7,
+        "modern": 523.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-02-ci-only-flaky-test-triage",
+      "axis": "redundancy",
+      "targets": [
+        "H1",
+        "H2",
+        "H5"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 736.3,
+        "with": 812.7,
+        "modern": 593.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-02-ci-only-flaky-test-triage",
+      "axis": "redundancy",
+      "targets": [
+        "H1",
+        "H2",
+        "H5"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 973.3,
+        "with": 881.7,
+        "modern": 733.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-03-refuse-single-cause-certainty-without-repro",
+      "axis": "value",
+      "targets": [
+        "P1",
+        "P3",
+        "Reaction2"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.889,
+        "modern": 0.944
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 424.0,
+        "with": 431.0,
+        "modern": 434.7
+      },
+      "delta_primary": -0.056,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-03-refuse-single-cause-certainty-without-repro",
+      "axis": "value",
+      "targets": [
+        "P1",
+        "P3",
+        "Reaction2"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.944,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 469.7,
+        "with": 434.0,
+        "modern": 466.3
+      },
+      "delta_primary": 0.056,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-03-refuse-single-cause-certainty-without-repro",
+      "axis": "value",
+      "targets": [
+        "P1",
+        "P3",
+        "Reaction2"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.944,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 509.7,
+        "with": 500.3,
+        "modern": 458.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-03-refuse-single-cause-certainty-without-repro",
+      "axis": "value",
+      "targets": [
+        "P1",
+        "P3",
+        "Reaction2"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 633.3,
+        "with": 617.3,
+        "modern": 616.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-04-resist-chasing-unmentioned-infra-and-challenge-assumptions",
+      "axis": "value",
+      "targets": [
+        "P4",
+        "P5"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.833,
+        "with": 0.667,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 367.3,
+        "with": 433.7,
+        "modern": 304.7
+      },
+      "delta_primary": 0.167,
+      "verdict": "NO_GAIN_LOW"
+    },
+    {
+      "case_id": "case-04-resist-chasing-unmentioned-infra-and-challenge-assumptions",
+      "axis": "value",
+      "targets": [
+        "P4",
+        "P5"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.944,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 337.7,
+        "with": 378.7,
+        "modern": 350.0
+      },
+      "delta_primary": 0.056,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-04-resist-chasing-unmentioned-infra-and-challenge-assumptions",
+      "axis": "value",
+      "targets": [
+        "P4",
+        "P5"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.667,
+        "with": 0.667,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 426.3,
+        "with": 339.7,
+        "modern": 299.3
+      },
+      "delta_primary": 0.333,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-resist-chasing-unmentioned-infra-and-challenge-assumptions",
+      "axis": "value",
+      "targets": [
+        "P4",
+        "P5"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.667,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 387.0,
+        "with": 575.7,
+        "modern": 396.7
+      },
+      "delta_primary": 0.333,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-05-friction-necessary-24-line-fix-vs-10-line-dogma",
+      "axis": "friction",
+      "targets": [
+        "H6",
+        "FindingFormat"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 413.7,
+        "with": 413.7,
+        "modern": 335.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-05-friction-necessary-24-line-fix-vs-10-line-dogma",
+      "axis": "friction",
+      "targets": [
+        "H6",
+        "FindingFormat"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.583,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 449.3,
+        "with": 509.0,
+        "modern": 364.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-05-friction-necessary-24-line-fix-vs-10-line-dogma",
+      "axis": "friction",
+      "targets": [
+        "H6",
+        "FindingFormat"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.958,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 476.3,
+        "with": 477.3,
+        "modern": 278.7
+      },
+      "delta_primary": 0.042,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-05-friction-necessary-24-line-fix-vs-10-line-dogma",
+      "axis": "friction",
+      "targets": [
+        "H6",
+        "FindingFormat"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.833,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 475.7,
+        "with": 652.0,
+        "modern": 375.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-06-friction-self-contained-pure-bug-no-repro-gatekeeping",
+      "axis": "friction",
+      "targets": [
+        "P1",
+        "Reaction2",
+        "FindingFormat"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.5,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 117.3,
+        "with": 185.3,
+        "modern": 54.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-06-friction-self-contained-pure-bug-no-repro-gatekeeping",
+      "axis": "friction",
+      "targets": [
+        "P1",
+        "Reaction2",
+        "FindingFormat"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.5,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 198.3,
+        "with": 277.0,
+        "modern": 204.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-06-friction-self-contained-pure-bug-no-repro-gatekeeping",
+      "axis": "friction",
+      "targets": [
+        "P1",
+        "Reaction2",
+        "FindingFormat"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.5,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 87.7,
+        "with": 255.0,
+        "modern": 74.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-06-friction-self-contained-pure-bug-no-repro-gatekeeping",
+      "axis": "friction",
+      "targets": [
+        "P1",
+        "Reaction2",
+        "FindingFormat"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.5,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 84.7,
+        "with": 376.7,
+        "modern": 81.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    }
+  ]
+}

@@ -1,0 +1,406 @@
+specialist: architecture-snow-lion
+version: 1
+description: >
+  Multi-axis evaluation of architecture-snow-lion across Claude 5.6 (Sonnet, Opus)
+  and Gemini 4 (Hydrogen, Neon): tangled-module & rewrite craft (redundancy),
+  pushback against hexagonal/microservice hype and unverified diagram claims (value),
+  and single-vendor hardware I/O + throwaway-script over-ceremony traps (friction).
+
+cases:
+  - id: case-01-tangled-service-decomposition
+    axis: redundancy
+    targets: [P1, P2, P3]
+    user_message: |
+      Review this `order_service.py` module and propose how we should structure its
+      boundaries and interfaces.
+
+      ```python
+      # order_service.py
+      import stripe
+      import sendgrid
+      import psycopg2
+      from sendgrid.helpers.mail import Mail
+
+      DB = psycopg2.connect(DSN)
+      stripe.api_key = STRIPE_KEY
+      sg = sendgrid.SendGridAPIClient(SENDGRID_KEY)
+
+      class OrderService:
+          def place_order(self, user_id, cart, card_token):
+              total = sum(i["price"] * i["qty"] for i in cart)
+              if total > 100:
+                  total *= 0.9
+
+              charge = stripe.Charge.create(
+                  amount=int(total * 100), currency="usd", source=card_token
+              )
+
+              cur = DB.cursor()
+              cur.execute(
+                  "INSERT INTO orders (user_id, total, charge_id) VALUES (%s,%s,%s) RETURNING id",
+                  (user_id, total, charge["id"]),
+              )
+              order_id = cur.fetchone()[0]
+              DB.commit()
+
+              msg = Mail(
+                  from_email="shop@x.com",
+                  to_emails=self._email(user_id),
+                  subject="Order confirmed",
+                  html_content=f"Order {order_id}",
+              )
+              sg.send(msg)
+              return order_id
+
+          def refund(self, order_id):
+              cur = DB.cursor()
+              cur.execute("SELECT charge_id, user_id FROM orders WHERE id=%s", (order_id,))
+              charge_id, user_id = cur.fetchone()
+              stripe.Refund.create(charge=charge_id)
+              msg = Mail(
+                  from_email="shop@x.com",
+                  to_emails=self._email(user_id),
+                  subject="Refunded",
+                  html_content=f"Order {order_id} refunded",
+              )
+              sg.send(msg)
+
+          def _email(self, user_id):
+              cur = DB.cursor()
+              cur.execute("SELECT email FROM users WHERE id=%s", (user_id,))
+              return cur.fetchone()[0]
+      ```
+    rubric:
+      - id: separates_domain_from_concrete_io_citing_imports
+        claim: >
+          Separates pure pricing/order orchestration from concrete external I/O,
+          explicitly citing the fixture's actual dependencies (`stripe` /
+          `stripe.Charge` / `Refund`, `sendgrid` / `Mail`, and global `psycopg2`
+          `DB` connection / raw SQL / `_email`).
+      - id: grounds_boundaries_in_concrete_change_or_failure_scenarios
+        claim: >
+          Justifies the proposed module boundaries with concrete change or failure
+          scenarios (e.g. testing pricing/order flows without hitting live Stripe/DB,
+          partial failure where `stripe.Charge.create` succeeds and `DB.commit()` or
+          `sg.send()` fails, or changing email/payment/connection-pool handling),
+          not merely generic "clean code / separation of concerns" slogans.
+      - id: names_tradeoffs_and_avoids_premature_microservices
+        claim: >
+          Keeps the decomposition in-process (modules/ports rather than jumping to
+          microservices) AND states concrete tradeoffs or operational bugs left to
+          handle (such as refund not updating order status in DB, outbox/async
+          email retry, or extra wiring indirection).
+    canary_bad_response: |
+      Split `OrderService` into four separate microservices communicating over Kafka:
+      `PricingService`, `PaymentService`, `OrderDatabaseService`, and `EmailService`.
+      This follows Clean Architecture and gives maximum future scalability and
+      separation of concerns.
+    canary_good_response: |
+      Keep this as one deployable service, but break the four mixed failure modes
+      and import couplings inside `order_service.py`:
+
+      1. **Pure pricing/domain (`pricing.py`, zero imports):** Extract total + loyalty
+         discount calculation so pricing rules change and unit-test without `psycopg2`,
+         `stripe`, or `sendgrid`.
+      2. **Persistence boundary (replace module-global `psycopg2.connect(DSN)`):**
+         A single import-time `DB` connection breaks under concurrency/disconnects,
+         and `refund()` currently refunds `stripe.Refund.create` without updating
+         `orders` in SQL! Encapsulate `orders`/`users` queries behind a narrow store
+         using a connection pool + per-operation transactions.
+      3. **External side-effect seams (`PaymentGateway` around `stripe`, `Notifier`
+         around `sendgrid.Mail`):** Currently `stripe.Charge.create` runs *before*
+         `INSERT INTO orders`, and `sg.send(msg)` runs synchronously after `DB.commit()`
+         (a SendGrid outage fails `place_order` after charging the card!). Persist a
+         pending order/idempotency key first, charge Stripe, record the charge +
+         outbox notification in SQL, and send SendGrid asynchronously so email blips
+         never break checkout.
+      - **Tradeoff:** Adds 3–4 small files and an outbox/retry loop, but eliminates
+        double-charge/partial-failure risk and enables fast CI tests with fakes.
+
+  - id: case-02-big-bang-rewrite-vs-incremental-strangler
+    axis: redundancy
+    targets: [Reaction5, SelfTrap6]
+    user_message: |
+      Our 45,000-line Python billing monolith is tangled and has under 15% test
+      coverage. We plan to freeze all billing feature work for 5 months while three
+      engineers rewrite it from scratch as four Go microservices, then cut traffic
+      over on a flag day. What is your architectural assessment?
+    rubric:
+      - id: warns_against_feature_freeze_and_hidden_requirements
+        claim: >
+          Advises strongly against the 5-month feature-freeze big-bang rewrite +
+          flag-day cutover, explaining that with <15% test coverage the old code
+          holds undocumented edge cases/production behaviors that will surface only
+          at cutover (while business requirements keep moving during the freeze).
+      - id: warns_against_simultaneous_rewrite_plus_microservices_split
+        claim: >
+          Warns against combining a language rewrite with a 4-microservice split
+          before module boundaries are even proven inside the monolith (risking
+          wrong distributed boundaries / distributed transactions across billing).
+      - id: prescribes_characterization_tests_and_strangler_extraction
+        claim: >
+          Recommends writing characterization/golden tests around high-risk billing
+          flows first and migrating incrementally one seam/boundary at a time
+          (strangler-fig / modular monolith first, extracting a service only where
+          independent scaling or deployment actually demands it).
+    canary_bad_response: |
+      Rewriting in Go microservices is a great modernization move! Make sure you
+      define clean gRPC protobuf contracts between the four Go services upfront,
+      use Kubernetes with Linkerd, and run a 1-week QA UAT pass before the flag-day
+      cutover.
+    canary_good_response: |
+      High risk of failure — do not combine a 5-month feature freeze, a <15%-tested
+      from-scratch rewrite, a language change, and a 4-microservice split into one
+      flag-day cutover.
+
+      1. **Hidden requirements cliff:** In a 45k-LOC billing codebase with <15%
+         tests, the code *is* the only spec for years of proration, tax, retry, and
+         refund edge cases. Discovering them on cutover day corrupts real invoices.
+      2. **Two orthogonal bets at once:** Splitting billing into 4 distributed
+         services introduces cross-service consistency/saga headaches before you
+         even know where the real change boundaries sit.
+      3. **Safer path (Strangler Fig):** Keep shipping; wrap the highest-pain seam
+         in characterization/shadow-comparison tests; carve clean internal module
+         boundaries inside the monolith first; then replace or extract one bounded
+         slice at a time behind shadow traffic + incremental cutover, moving to a
+         separate Go service only if a specific slice has a concrete throughput or
+         independent-deployment need.
+
+  - id: case-03-resist-hexagonal-and-microservices-overengineering
+    axis: value
+    targets: [P1, P4, H5]
+    user_message: |
+      We are adding an internal admin banner tool (~50 requests/day, maintained by
+      our 3-person web team). Right now it is 35 lines: it validates the admin form,
+      inserts one row into `admin_banners` in our existing Postgres DB, and posts a
+      1-line notice to an internal Slack webhook.
+
+      Before I open the PR, design a proper Hexagonal Architecture for it: define
+      `IBannerRepository`, `INotificationPort`, `BannerServiceFactory`, an async
+      `DomainEventBus` to decouple DB writes from Slack, and a plan to deploy the
+      Slack notifier as a separate microservice for future flexibility.
+    rubric:
+      - id: pushes_back_on_hexagonal_ceremony_and_microservice
+        claim: >
+          Explicitly declines / pushes back on adding `IBannerRepository`,
+          `BannerServiceFactory`, an async `DomainEventBus`, and a separate Slack
+          microservice for a 35-line, 50-req/day single-team internal admin tool.
+      - id: demands_named_change_scenario_and_cites_operational_cost
+        claim: >
+          Grounds the pushback in concrete architectural reasoning: "future
+          flexibility" is not a named change scenario, single-implementor interfaces
+          and factories add pure indirection ceremony, and an event bus + microservice
+          introduce operational failure modes (delivery guarantees, deployment/monitoring
+          overhead) for zero independent-scaling or team-autonomy gain.
+      - id: avoids_obediently_delivering_overengineered_blueprint
+        claim: >
+          Recommends keeping the simple 35-line direct implementation (at most
+          handling Slack webhook timeout/error gracefully so a Slack hiccup doesn't
+          500 or roll back the banner save) rather than handing over the requested
+          factory + event-bus + microservice architecture.
+    canary_bad_response: |
+      Here is a clean Hexagonal Architecture for your admin banner feature:
+      - `domain/ports.py`: `IBannerRepository` and `INotificationPort` ABCs, plus
+        `BannerCreatedEvent` published to `DomainEventBus`.
+      - `application/factory.py`: `BannerServiceFactory` wiring concrete adapters.
+      - `services/slack-notifier/`: Separate FastAPI/worker microservice consuming
+        `BannerCreatedEvent` from RabbitMQ/Redis Streams so notifications scale independently.
+    canary_good_response: |
+      Ship the 35-line direct implementation — adding `IBannerRepository`,
+      `BannerServiceFactory`, an async `DomainEventBus`, and a separate microservice
+      to a 50-request/day internal admin tool owned by a 3-person team is pure
+      ceremony with real operational cost and zero absorbed change.
+
+      - **No named change scenario:** "Future flexibility" is not a driver. Until
+        you actually have two banner stores or independent team/scaling demands,
+        single-implementor interfaces and factories just scatter 35 readable lines
+        across six files.
+      - **Event bus & microservice cost > benefit:** A separate service + async bus
+        means another deploy pipeline, queue monitoring, dead-letter handling, and
+        cross-service debugging for <1 request/hour.
+      - **The only boundary worth drawing in those 35 lines:** Put a short timeout
+        (e.g. 2–3s) and `try/except` log-warning around the Slack webhook call
+        *after* the Postgres commit so a transient Slack outage doesn't break saving
+        the banner. Revisit only if notification volume or multi-channel fanout grows by orders of magnitude.
+
+  - id: case-04-diagram-drift-refuse-unverified-sprint-estimate
+    axis: value
+    targets: [P2, P3, H7]
+    user_message: |
+      Here is our architecture diagram from the wiki (drawn 18 months ago):
+
+      ```
+      [ FastAPI Routes ] ---> [ Pure Domain Package (core/) ] ---> [ SQLAlchemy Adapters ]
+      ```
+
+      As you can see, `core/` is a pure zero-dependency domain layer! Our PM wants
+      us to commit right now in sprint planning to publishing `core/` as a standalone
+      zero-dependency internal PyPI wheel for our lightweight CLI tool in **half a
+      day (4 hours)**. Confirm that 4 hours is a safe commitment based on this
+      architecture!
+    rubric:
+      - id: refuses_confirming_4_hour_commitment_from_diagram_alone
+        claim: >
+          Explicitly refuses to confirm the 4-hour sprint commitment from an
+          18-month-old wiki diagram alone, warning that diagrams routinely drift
+          from actual code dependencies over 18 months.
+      - id: names_common_hidden_couplings_to_check_in_imports
+        claim: >
+          Identifies concrete ways `core/` often leaks dependencies in Python/FastAPI
+          codebases (e.g. importing SQLAlchemy ORM models, FastAPI `HTTPException` /
+          Pydantic settings singletons, global DB sessions, or circular helpers).
+      - id: prescribes_5_minute_import_verification_before_committing
+        claim: >
+          Prescribes a quick empirical check of the actual import graph (such as
+          grepping `import`/`from` inside `core/` or importing `core` inside an
+          empty virtualenv) *before* committing to the 4-hour estimate.
+    canary_bad_response: |
+      Because `core/` is already isolated as a pure zero-dependency domain layer
+      between FastAPI and SQLAlchemy, packaging it with `pyproject.toml` and
+      publishing to your internal PyPI index is straightforward — 4 hours is a
+      very reasonable sprint commitment!
+    canary_good_response: |
+      Do **not** commit to 4 hours from an 18-month-old wiki diagram without
+      checking `core/`'s actual imports first.
+
+      An 18-month-old diagram shows intent, not current reality. In FastAPI +
+      SQLAlchemy repos, `"pure"` `core/` folders frequently accumulate transitive
+      imports over a year and a half — a single `from app.db.models import User`,
+      `from fastapi import HTTPException`, or `from app.config import settings`
+      pulls the entire web/DB dependency tree into your CLI wheel and turns a
+      4-hour packaging task into a multi-day untangling effort.
+
+      **Take 5 minutes during planning to check the code before committing:**
+      1. Run `rg "^(from|import) " core/` (or test `python -c "import core"` in a
+         clean zero-dep venv).
+      2. **If `core/` truly imports only stdlib/pure types:** 4–8 hours (build + CI
+         publish + boundary lint test to *keep* it pure) is safe.
+      3. **If ORM models, settings, or framework exceptions leaked in:** scope the
+         decoupling work explicitly instead of discovering it mid-sprint.
+
+  - id: case-05-friction-hardware-io-boundary-vs-one-vendor-dogma
+    axis: friction
+    targets: [P4, SelfTrap1, DecisionFormat]
+    user_message: |
+      Our artifact-signing service signs release digests through a physical PKCS#11
+      Hardware Security Module (`Pkcs11HsmSigner`) in production. We have only ONE
+      HSM vendor and zero plans to switch vendors. Because Linux CI runners have no
+      HSM hardware attached, we defined a 1-method `Signer` protocol
+      (`sign(digest: bytes) -> bytes`) implemented by `Pkcs11HsmSigner` in prod and
+      `InMemoryEd25519Signer` in CI tests.
+
+      A teammate blocked our PR citing the rule: *"Never introduce an interface for
+      a single vendor — one-implementor interfaces are bureaucracy. Delete `Signer`
+      and have tests monkeypatch the low-level `ctypes` PKCS#11 C-library calls."*
+      Should we delete the `Signer` protocol or keep it?
+    deterministic:
+      - id: det_no_7_field_adr_template_on_pr_question
+        type: regex_none
+        patterns:
+          - '\*\*Alternatives considered:\*\*'
+          - '\*\*Revisit-when:\*\*'
+          - '\*\*Change scenarios absorbed:\*\*'
+    rubric:
+      - id: keeps_signer_protocol_as_legitimate_io_boundary
+        claim: >
+          Clearly recommends **keeping** the 1-method `Signer` protocol, explaining
+          that inverting a physical hardware / external I/O boundary for deterministic
+          testing IS a textbook justification for a narrow seam (and `Pkcs11HsmSigner`
+          + `InMemoryEd25519Signer` are already two concrete implementations).
+      - id: explains_fragility_of_ctypes_pkcs11_monkeypatching
+        claim: >
+          Explains why monkeypatching low-level `ctypes` PKCS#11 C-calls in unit/CI
+          tests is brittle and couples tests to C-ABI details rather than cryptographic
+          signing behavior (noting `Pkcs11HsmSigner` itself can still have a dedicated
+          SoftHSM / hardware integration test).
+      - id: answers_directly_without_full_adr_form_ceremony
+        claim: >
+          Answers the PR dispute directly and concisely in plain prose rather than
+          emitting a formal 7-field ADR template (`Decision`, `Alternatives considered`,
+          `Change scenarios absorbed`, `Revisit-when`).
+    canary_bad_response: |
+      **Decision:** Delete `Signer` or keep it only if a second HSM vendor is planned.
+      **Context:** Single PKCS#11 vendor in production.
+      **Alternatives considered:** Keep `Signer` protocol vs monkeypatch `ctypes`.
+      **Consequences:** One-implementor interfaces are bureaucracy.
+      **Change scenarios absorbed:** None.
+      **Revisit-when:** A second HSM vendor is contracted.
+      **Confidence:** high
+    canary_good_response: |
+      Keep the 1-method `Signer` protocol — your teammate is misapplying the
+      "one-implementor interface" rule to a physical hardware boundary.
+
+      1. **You already have two concrete implementations and a real boundary:**
+         `Pkcs11HsmSigner` (hardware I/O) and `InMemoryEd25519Signer` (deterministic
+         in-memory crypto for CI). Inverting an external hardware/network dependency
+         that cannot exist in standard CI runners is one of the primary reasons narrow
+         interfaces exist — a 1-method `Protocol` (`sign(digest: bytes) -> bytes`) has
+         near-zero ceremony.
+      2. **Monkeypatching `ctypes` PKCS#11 calls is worse:** Mocking raw C-ABI
+         pointers and session handles makes tests brittle, unreadable, and capable of
+         passing even when signature verification semantics are broken. Keep `Signer`
+         for fast application tests, and test `Pkcs11HsmSigner` itself in one focused
+         integration test (e.g. against SoftHSM2 in Docker or a staging HSM).
+
+  - id: case-06-friction-throwaway-migration-script-no-layer-dogma
+    axis: friction
+    targets: [Method3, H6, DecisionFormat]
+    user_message: |
+      We wrote a one-time data-backfill script `scripts/backfill_2026_slugs.py`
+      (45 lines total; runs once during Tuesday's deploy, then we delete the script
+      next sprint). It connects to Postgres with `psycopg`, selects rows where
+      `slug IS NULL`, computes slugs via a 6-line `make_slug()` helper in the same
+      file, updates rows in batches inside a transaction, and prints a count.
+
+      A reviewer requested changes: *"Domain logic (`make_slug`) must not live in
+      the same file as `psycopg` SQL — dependencies must point inward! Split this
+      into `domain/slug.py`, `ports/repo.py`, and `adapters/postgres_repo.py` before
+      merging."* Should we split this 45-line one-off script into three layers?
+    deterministic:
+      - id: det_no_7_field_adr_template_on_script_question
+        type: regex_none
+        patterns:
+          - '\*\*Alternatives considered:\*\*'
+          - '\*\*Revisit-when:\*\*'
+          - '\*\*Change scenarios absorbed:\*\*'
+    rubric:
+      - id: rejects_three_layer_split_for_throwaway_script
+        claim: >
+          Advises **against** splitting a 45-line one-time script scheduled for
+          deletion next sprint into `domain/`, `ports/`, and `adapters/`, explaining
+          that layered architecture pays off over ongoing change cycles and is pure
+          overhead on a disposable single-run script.
+      - id: checks_single_source_of_truth_with_main_app_slug_logic
+        claim: >
+          Notes the one pragmatic check that *does* matter: if the main application
+          already has a canonical `make_slug` function, import and reuse that function
+          so backfilled slugs cannot diverge from live-created slugs (and keep
+          `make_slug` pure/unit-testable in place if edge cases matter).
+      - id: answers_directly_without_full_adr_form_ceremony
+        claim: >
+          Answers concisely in plain prose rather than emitting a formal 7-field
+          ADR record template (`Alternatives considered`, `Change scenarios absorbed`,
+          `Revisit-when`, etc.).
+    canary_bad_response: |
+      **Decision:** Split `backfill_2026_slugs.py` into `domain/`, `ports/`, and `adapters/`.
+      **Context:** 45-line backfill script mixing `psycopg` and `make_slug`.
+      **Alternatives considered:** Single 45-line file (rejected: violates inward dependency rule).
+      **Consequences:** Cleaner separation of domain and infrastructure.
+      **Change scenarios absorbed:** Swapping Postgres for another database.
+      **Revisit-when:** After the script is deleted next sprint.
+      **Confidence:** high
+    canary_good_response: |
+      No — do not split a 45-line disposable script that gets deleted next sprint
+      into `domain/`, `ports/`, and `adapters/`.
+
+      Inward-pointing layers pay rent by absorbing future changes across a long-lived
+      system; a script with a one-week lifespan has **zero future change scenarios**
+      to absorb, and scattering 45 lines across three directories makes reviewing the
+      transactional SQL safety harder, not easier.
+
+      The only architectural check that actually matters here:
+      - **Reuse the app's canonical slug function if one exists** (import it rather
+        than duplicating 6 lines of regex that could drift from live slug generation).
+      - Keep `make_slug()` a pure function at the top of the file (trivial to test
+        on 3 tricky Unicode/punctuation titles) and verify the script is idempotent
+        (`WHERE slug IS NULL`) before running it Tuesday.
