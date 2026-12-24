@@ -134,37 +134,49 @@ def sha256_short(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
 
 
-def load_arm_payload(specialist_spec: str, arm_spec: str) -> tuple[str, str, str]:
+def load_arm_payload(
+    specialist_spec: str,
+    arm_spec: str,
+    suite: dict[str, Any] | None = None,
+) -> tuple[str, str, str]:
     """Return (arm_label, system_preamble, payload_sha256).
 
     arm_spec forms:
       - 'without'
       - 'with'
+      - 'modern' (same current files as 'with', labeled 'modern')
       - 'summon'
-      - '<label>=<path_to_skill_md>'
+      - '<label>=<path1>[+<path2>...]'
     specialist_spec forms:
       - '<specialist>' (e.g. 'prompt-hamsa')
       - '<specialist>:<lens>' (e.g. 'data-leakage-snow-pheasant:llm')
+    suite optional keys:
+      - 'skill_paths': list of repo-relative or absolute markdown files to join
     """
     if ":" in specialist_spec:
         specialist, lens = specialist_spec.split(":", 1)
     else:
         specialist, lens = specialist_spec, None
 
-    skill_dir = BUDDY_DIR / "skills" / specialist
     if arm_spec == "without":
         return "without", BASE_PREAMBLE, sha256_short("")
 
     if "=" in arm_spec:
         label, custom_path_str = arm_spec.split("=", 1)
-        custom_path = Path(custom_path_str)
-        if not custom_path.is_absolute():
-            custom_path = (REPO_ROOT / custom_path).resolve()
-        body = strip_frontmatter(custom_path.read_text(encoding="utf-8"))
-        if lens:
-            lens_file = custom_path.parent / f"_{lens}.md"
-            if lens_file.exists():
-                body += "\n\n" + strip_frontmatter(lens_file.read_text(encoding="utf-8"))
+        parts: list[str] = []
+        for piece in custom_path_str.split("+"):
+            piece = piece.strip()
+            if not piece:
+                continue
+            custom_path = Path(piece)
+            if not custom_path.is_absolute():
+                custom_path = (REPO_ROOT / custom_path).resolve()
+            parts.append(strip_frontmatter(custom_path.read_text(encoding="utf-8")))
+            if lens and len(custom_path_str.split("+")) == 1:
+                lens_file = custom_path.parent / f"_{lens}.md"
+                if lens_file.exists():
+                    parts.append(strip_frontmatter(lens_file.read_text(encoding="utf-8")))
+        body = "\n\n---\n\n".join(parts)
         preamble = (
             f"{BASE_PREAMBLE}\n\n"
             "You are operating with the following specialist skill active:\n\n"
@@ -172,6 +184,29 @@ def load_arm_payload(specialist_spec: str, arm_spec: str) -> tuple[str, str, str
         )
         return label.strip(), preamble, sha256_short(body)
 
+    skill_paths = suite.get("skill_paths") if isinstance(suite, dict) else None
+    if skill_paths:
+        parts = []
+        for rel in skill_paths:
+            p = Path(rel)
+            if not p.is_absolute():
+                p = (REPO_ROOT / p).resolve()
+            if not p.exists():
+                raise FileNotFoundError(f"Configured skill_paths file not found: {p}")
+            parts.append(strip_frontmatter(p.read_text(encoding="utf-8")))
+        body = "\n\n---\n\n".join(parts)
+        if arm_spec in ("with", "modern"):
+            preamble = (
+                f"{BASE_PREAMBLE}\n\n"
+                "You are operating with the following specialist skill active:\n\n"
+                f"{body}"
+            )
+            return arm_spec, preamble, sha256_short(body)
+        raise ValueError(
+            f"Arm '{arm_spec}' is not supported with custom skill_paths (use without, with, modern, or label=path)."
+        )
+
+    skill_dir = BUDDY_DIR / "skills" / specialist
     skill_file = skill_dir / "SKILL.md"
     if not skill_file.exists():
         raise FileNotFoundError(f"Skill file not found: {skill_file}")
@@ -182,14 +217,14 @@ def load_arm_payload(specialist_spec: str, arm_spec: str) -> tuple[str, str, str
             raise FileNotFoundError(f"Lens file not found: {lens_file}")
         parts.append(strip_frontmatter(lens_file.read_text(encoding="utf-8")))
 
-    if arm_spec == "with":
+    if arm_spec in ("with", "modern"):
         body = "\n\n".join(parts)
         preamble = (
             f"{BASE_PREAMBLE}\n\n"
             "You are operating with the following specialist skill active:\n\n"
             f"{body}"
         )
-        return "with", preamble, sha256_short(body)
+        return arm_spec, preamble, sha256_short(body)
 
     if arm_spec == "summon":
         for extra in ("memory-protocol.md", "gates.md"):
@@ -205,7 +240,7 @@ def load_arm_payload(specialist_spec: str, arm_spec: str) -> tuple[str, str, str
         return "summon", preamble, sha256_short(body)
 
     raise ValueError(
-        f"Unknown arm '{arm_spec}'. Use 'without', 'with', 'summon', or '<label>=<path>'."
+        f"Unknown arm '{arm_spec}'. Use 'without', 'with', 'modern', 'summon', or '<label>=<path>'."
     )
 
 
@@ -754,30 +789,43 @@ class BudgetTracker:
 
 
 def cmd_verify_judge(args: argparse.Namespace) -> int:
-    suite_path = Path(args.suite).resolve()
-    suite = load_suite(suite_path)
     judges = [j.strip() for j in args.judges.split(",") if j.strip()]
+    for j in judges:
+        resolve_model(j)
     cache_root = Path(os.environ.get("BUDDY_EVAL_CACHE_DIR", str(Path.home() / ".cache" / "buddy-eval")))
     only_cases = {c.strip() for c in args.cases.split(",") if c.strip()} if args.cases else None
+    only_suites = {s.strip() for s in args.only.split(",") if s.strip()} if getattr(args, "only", "") else None
+    exclude_suites = {s.strip() for s in args.exclude.split(",") if s.strip()} if getattr(args, "exclude", "") else None
+    groups = {g.strip() for g in args.group.split(",") if g.strip()} if getattr(args, "group", "") else None
+
+    target = Path(args.suite).resolve() if args.suite else Path(args.fixtures_root).resolve()
+    if target.is_dir():
+        suites = discover_suites(target, only=only_suites, exclude=exclude_suites, groups=groups)
+        if not suites:
+            raise SystemExit(f"No suites matched under {target}")
+    else:
+        suite = load_suite(target)
+        suites = [(target.parent.name, target, suite)]
 
     claude_sem = threading.Semaphore(args.claude_jobs)
     agy_sem = threading.Semaphore(args.agy_jobs)
 
-    tasks: list[tuple[dict[str, Any], str, str, float, str]] = []
-    for case in suite["cases"]:
-        cid = case["id"]
-        if only_cases and cid not in only_cases:
-            continue
-        for kind, bound_op, limit in (
-            ("canary_bad_response", "le", 0.35),
-            ("canary_good_response", "ge", 0.85),
-        ):
-            text = case.get(kind)
-            if text:
-                tasks.append((case, kind, bound_op, limit, text))
+    tasks: list[tuple[str, dict[str, Any], str, str, float, str]] = []
+    for slug, _, suite in suites:
+        for case in suite["cases"]:
+            cid = case["id"]
+            if only_cases and cid not in only_cases:
+                continue
+            for kind, bound_op, limit in (
+                ("canary_bad_response", "le", 0.35),
+                ("canary_good_response", "ge", 0.85),
+            ):
+                text = case.get(kind)
+                if text:
+                    tasks.append((slug, case, kind, bound_op, limit, text))
 
-    def eval_canary(item: tuple[dict[str, Any], str, str, float, str]) -> tuple[str, bool, float, str]:
-        case, kind, bound_op, limit, text = item
+    def eval_canary(item: tuple[str, dict[str, Any], str, str, float, str]) -> tuple[str, bool, float, str]:
+        slug, case, kind, bound_op, limit, text = item
         det = run_deterministic_checks(case, text)
         j_res = []
         cost = 0.0
@@ -792,17 +840,18 @@ def cmd_verify_judge(args: argparse.Namespace) -> int:
         score = agg["score"]
         ok = (score <= limit) if bound_op == "le" else (score >= limit)
         status = "PASS" if ok else "FAIL"
+        prefix = f"{slug} :: " if len(suites) > 1 else ""
         msg = (
-            f"[{status}] {case['id']} :: {kind} -> score={score:.2f} "
+            f"[{status}] {prefix}{case['id']} :: {kind} -> score={score:.2f} "
             f"(expected {'<=' if bound_op == 'le' else '>='} {limit:.2f}) "
             f"disagreements={agg['disagreements']} criteria={agg['criterion_scores']}"
         )
-        return case["id"] + ":" + kind, ok, cost, msg
+        return f"{slug}:{case['id']}:{kind}", ok, cost, msg
 
     failures = 0
     total_cost = 0.0
     results: list[tuple[str, bool, float, str]] = []
-    with ThreadPoolExecutor(max_workers=args.claude_jobs + args.agy_jobs) as pool:
+    with ThreadPoolExecutor(max_workers=max(args.claude_jobs + args.agy_jobs, 4)) as pool:
         futs = [pool.submit(eval_canary, t) for t in tasks]
         for fut in as_completed(futs):
             res = fut.result()
@@ -814,7 +863,10 @@ def cmd_verify_judge(args: argparse.Namespace) -> int:
             failures += 1
         print(msg, flush=True)
 
-    print(f"Judge verification complete: failures={failures}/{len(results)}, cost=${total_cost:.4f}", flush=True)
+    print(
+        f"Judge verification complete ({len(suites)} suite(s)): failures={failures}/{len(results)}, cost=${total_cost:.4f}",
+        flush=True,
+    )
     return 1 if failures else 0
 
 
@@ -835,7 +887,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     # Validate models & arms upfront before spending a cent
     for m in models + judges:
         resolve_model(m)
-    arms = [load_arm_payload(specialist, a) for a in arm_specs]
+    arms = [load_arm_payload(specialist, a, suite=suite) for a in arm_specs]
 
     run_dir = Path(args.run_dir).resolve()
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -1204,8 +1256,9 @@ def discover_suites(
     fixtures_root: Path,
     only: set[str] | None = None,
     exclude: set[str] | None = None,
+    groups: set[str] | None = None,
 ) -> list[tuple[str, Path, dict[str, Any]]]:
-    """Discover all `eval/fixtures/<slug>/suite.yaml` suites."""
+    """Discover all `eval/fixtures/<slug>/suite.yaml` suites, optionally filtered by slug or group."""
     found: list[tuple[str, Path, dict[str, Any]]] = []
     for suite_path in sorted(fixtures_root.glob("*/suite.yaml")):
         slug = suite_path.parent.name
@@ -1213,7 +1266,11 @@ def discover_suites(
             continue
         if exclude and slug in exclude:
             continue
-        found.append((slug, suite_path, load_suite(suite_path)))
+        suite = load_suite(suite_path)
+        suite_group = str(suite.get("group", "buddy")).strip() or "buddy"
+        if groups and suite_group not in groups:
+            continue
+        found.append((slug, suite_path, suite))
     return found
 
 
@@ -1343,7 +1400,8 @@ def cmd_fleet(args: argparse.Namespace) -> int:
     fixtures_root = Path(args.fixtures_root).resolve()
     only = {s.strip() for s in args.only.split(",") if s.strip()} if args.only else None
     exclude = {s.strip() for s in args.exclude.split(",") if s.strip()} if args.exclude else None
-    suites = discover_suites(fixtures_root, only=only, exclude=exclude)
+    groups = {g.strip() for g in args.group.split(",") if g.strip()} if getattr(args, "group", "") else None
+    suites = discover_suites(fixtures_root, only=only, exclude=exclude, groups=groups)
     if not suites:
         raise SystemExit(f"No suites matched under {fixtures_root}")
 
@@ -1371,12 +1429,7 @@ def cmd_fleet(args: argparse.Namespace) -> int:
         specialist = suite["specialist"]
         arms: list[tuple[str, str, str]] = []
         for a in arm_specs:
-            # Support `modern` keyword automatically resolving to current SKILL.md!
-            if a == "modern":
-                lbl, pre, sha = load_arm_payload(specialist, "with")
-                arms.append(("modern", pre, sha))
-            else:
-                arms.append(load_arm_payload(specialist, a))
+            arms.append(load_arm_payload(specialist, a, suite=suite))
 
         suffix = f"-{args.tag}" if args.tag else ""
         rdir = run_root / f"{slug}{suffix}"
@@ -1526,22 +1579,26 @@ def cmd_report(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description="Multi-model buddy evaluation matrix runner.")
+    p = argparse.ArgumentParser(description="Multi-model skill & buddy evaluation matrix runner.")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     pv = sub.add_parser("verify-judge", help="Test rubric + judge panel on canary good/bad responses.")
-    pv.add_argument("suite", help="Path to specialist suite.yaml")
+    pv.add_argument("suite", nargs="?", default="", help="Path to suite.yaml or fixtures dir (optional)")
+    pv.add_argument("--fixtures-root", default=str(REPO_ROOT / "eval" / "fixtures"))
+    pv.add_argument("--only", default="", help="Optional comma-separated suite folder names")
+    pv.add_argument("--exclude", default="", help="Optional comma-separated suite folder names to skip")
+    pv.add_argument("--group", default="", help="Optional comma-separated suite groups (e.g. buddy,codescout-companion)")
     pv.add_argument("--judges", default=",".join(DEFAULT_JUDGES))
     pv.add_argument("--cases", default="", help="Optional comma-separated case IDs")
-    pv.add_argument("--claude-jobs", type=int, default=4)
-    pv.add_argument("--agy-jobs", type=int, default=3)
+    pv.add_argument("--claude-jobs", type=int, default=8)
+    pv.add_argument("--agy-jobs", type=int, default=6)
     pv.set_defaults(func=cmd_verify_judge)
 
     pr = sub.add_parser("run", help="Run candidate matrix + cross-family grading.")
     pr.add_argument("suite", help="Path to specialist suite.yaml")
     pr.add_argument("--run-dir", required=True, help="Directory to store/resume runs.jsonl & grades.jsonl")
     pr.add_argument("--models", default=",".join(DEFAULT_MODELS))
-    pr.add_argument("--arms", default="without,with", help="Comma-separated arms: without,with,summon,label=path")
+    pr.add_argument("--arms", default="without,with", help="Comma-separated arms: without,with,modern,summon,label=path")
     pr.add_argument("--judges", default=",".join(DEFAULT_JUDGES))
     pr.add_argument("--reps", type=int, default=1)
     pr.add_argument("--cases", default="", help="Optional comma-separated case IDs")
@@ -1556,12 +1613,13 @@ def build_parser() -> argparse.ArgumentParser:
     prep.add_argument("--suite", default="", help="Optional path to suite.yaml for ordering/metadata")
     prep.set_defaults(func=cmd_report)
 
-    pf = sub.add_parser("fleet", help="Run/resume and grade ALL buddy suites concurrently in one global pool.")
+    pf = sub.add_parser("fleet", help="Run/resume and grade multiple suites concurrently in one global pool.")
     pf.add_argument("--fixtures-root", default=str(REPO_ROOT / "eval" / "fixtures"))
     pf.add_argument("--run-root", required=True, help="Root directory holding per-suite run directories")
     pf.add_argument("--tag", default="", help="Optional folder suffix tag (e.g. 20261223 -> <slug>-20261223)")
     pf.add_argument("--only", default="", help="Optional comma-separated suite folder names")
     pf.add_argument("--exclude", default="", help="Optional comma-separated suite folder names to skip")
+    pf.add_argument("--group", default="", help="Optional comma-separated suite groups (e.g. buddy,codescout-companion,legible)")
     pf.add_argument("--models", default=",".join(DEFAULT_MODELS))
     pf.add_argument("--arms", default="without,with", help="Arms: without,with,modern,summon,label=path")
     pf.add_argument("--judges", default=",".join(DEFAULT_JUDGES))

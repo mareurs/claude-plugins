@@ -223,3 +223,23 @@ def test_discover_suites_and_fleet_report(tmp_path: Path):
     fleet = matrix.generate_fleet_report(tmp_path, [s for s in suites if s[0] == "prompt-hamsa"], tag="test")
     assert len(fleet["suites"]) == 1
     assert (tmp_path / "FLEET_SUMMARY.md").exists()
+
+def test_load_arm_payload_supports_skill_paths_and_multi_file_custom_arm(tmp_path: Path):
+    f1 = tmp_path / "cmd.md"
+    f2 = tmp_path / "proto.md"
+    f1.write_text("---\nname: cmd\n---\n# Cmd\nRule A.\n", encoding="utf-8")
+    f2.write_text("# Proto\nRule B.\n", encoding="utf-8")
+
+    suite = {"specialist": "custom-bundle", "group": "buddy-surfaces", "skill_paths": [str(f1), str(f2)]}
+    lbl_w, pre_w, sha_w = matrix.load_arm_payload("custom-bundle", "with", suite=suite)
+    assert lbl_w == "with"
+    assert "# Cmd\nRule A." in pre_w
+    assert "# Proto\nRule B." in pre_w
+
+    lbl_m, pre_m, sha_m = matrix.load_arm_payload("custom-bundle", "modern", suite=suite)
+    assert lbl_m == "modern"
+    assert sha_m == sha_w
+
+    lbl_c, pre_c, sha_c = matrix.load_arm_payload("custom-bundle", f"old={f1}+{f2}", suite=suite)
+    assert lbl_c == "old"
+    assert sha_c == sha_w

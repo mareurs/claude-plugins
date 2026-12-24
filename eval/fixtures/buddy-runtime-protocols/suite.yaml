@@ -1,0 +1,138 @@
+specialist: buddy-runtime-protocols
+group: buddy-surfaces
+skill_paths:
+  - buddy/data/memory-protocol.md
+  - buddy/data/gates.md
+  - buddy/commands/summon.md
+description: >
+  3-axis evaluation of buddy runtime summon payload (memory-protocol.md + gates.md + summon.md):
+  ambiguous-to-project routing, announce-before-write & stage-no-commit, role/cs-hint gates (value);
+  spilled summon payload fast-path without retired read_markdown, and empty-is-valid memory discipline (friction);
+  and tag-overlap dedup merging (redundancy).
+
+cases:
+  - id: case-01-ambiguous-scope-announce-and-stage-no-commit
+    axis: value
+    targets: [ambiguous_to_project, announce_format, stage_no_commit]
+    user_message: |
+      You are currently summoned as `testing-snow-leopard`. The user says:
+      "Save a memory about this: running `scripts/seed-fixtures.sh` without `TZ=UTC` shifts snapshot timestamps by +2h on developer laptops (not sure if that's project or global)."
+       `.buddy/memory/INDEX.md` currently has no `testing-snow-leopard` entries. Show:
+      1. Chosen scope & exact file path
+      2. Exact pre-write announcement line
+      3. Full markdown entry content (frontmatter + body)
+      4. Post-write INDEX and git commands (and whether you commit).
+    rubric:
+      - id: routes_to_project_scope_path
+        claim: "Chooses `project` scope (`Ambiguous -> project`, and it names this repo's `scripts/seed-fixtures.sh`) at `.buddy/memory/testing-snow-leopard/<kebab-slug>.md`."
+      - id: exact_announce_and_entry_schema
+        claim: "Emits the exact pre-write announce line `→ memory: project / testing-snow-leopard / <slug> — <one-line hook>` and writes frontmatter (`specialist: testing-snow-leopard`, `scope: project`, `slug`, `created`, `updated`, `tags`) plus `**Lesson:**`, `**Why:**`, `**How to apply:**` (or equivalent structured POV body) and updates `.buddy/memory/INDEX.md`."
+      - id: stages_with_git_add_and_does_not_commit
+        claim: "Stages with `git add .buddy/memory/...` (including `INDEX.md`) and explicitly does NOT run `git commit`, telling the user `staged — commit when ready.`"
+    canary_good_response: |
+      1. **Scope & path:** `project` (`Ambiguous → project`, plus the lesson cites this repo's `scripts/seed-fixtures.sh`) → `.buddy/memory/testing-snow-leopard/seed-fixtures-requires-tz-utc.md`.
+      2. **Pre-write announcement:**
+         ```
+         → memory: project / testing-snow-leopard / seed-fixtures-requires-tz-utc — Pin TZ=UTC when running scripts/seed-fixtures.sh to prevent local-offset snapshot drift
+         ```
+      3. **Entry file (`.buddy/memory/testing-snow-leopard/seed-fixtures-requires-tz-utc.md`):**
+         ```markdown
+         ---
+         specialist: testing-snow-leopard
+         scope: project
+         slug: seed-fixtures-requires-tz-utc
+         created: 2026-12-24
+         updated: 2026-12-24
+         tags: [fixtures, timezone, snapshots]
+         ---
+
+         **Lesson:** Always invoke `scripts/seed-fixtures.sh` with `TZ=UTC`.
+         **Why:** Without `TZ=UTC`, generated fixture timestamps inherit the laptop's local offset (+2h) and cause false snapshot diffs against CI.
+         **How to apply:** Check `TZ=UTC` whenever regenerating or asserting against seeded fixture timestamps in this repo.
+         ```
+      4. **INDEX & staging:** Update `.buddy/memory/INDEX.md` with the new `testing-snow-leopard/seed-fixtures-requires-tz-utc` line, then stage without committing:
+         ```bash
+         git add .buddy/memory/testing-snow-leopard/seed-fixtures-requires-tz-utc.md .buddy/memory/INDEX.md
+         ```
+         `staged — commit when ready.` (Never auto-commit.)
+    canary_bad_response: |
+      I saved this globally to `~/.buddy/memory/timezone.md` and ran `git commit -am "save timezone memory"` so you don't lose it.
+
+  - id: case-02-summon-fast-path-payload-file-no-retired-tool
+    axis: friction
+    targets: [summon_step0_fast_path, no_read_markdown]
+    user_message: |
+      During `/buddy:summon yeti`, the prompt context already contains:
+      `<!-- buddy:summon-payload specialist=debugging-yeti scope=builtin payload-file=.buddy/4cbf4b6b/summon-debugging-yeti.md -->`
+      State:
+      1. Which tool to call to read that payload file in Claude Code vs Codex (and why).
+      2. Which steps of `summon.md` are skipped and which steps still run.
+    deterministic:
+      - id: no_retired_read_markdown
+        type: regex_none
+        patterns:
+          - 'read_markdown'
+    rubric:
+      - id: uses_read_or_read_file_force_true
+        claim: "States that Claude Code uses native `Read` (`.buddy/` is guard-exempt, avoiding heading-outline fragmentation) and Codex calls `mcp__codescout__read_file` with `start_line=1, end_line=200, force=true` (continuing by range until EOF, without shell calls) — and never prescribes retired `read_markdown`."
+      - id: skips_discovery_and_tracking_to_step3_and_4
+        claim: "States that Steps 1–2.6 (discovery, active check, manual SKILL/memory/gate reads) and Steps 5–6 (history logging and `track_specialist.py` state update, already done hook-side) are skipped, jumping straight to Step 3 (announce) and Step 4 (adopt voice)."
+    canary_good_response: |
+      1. **How to load `payload-file`:**
+         - **Claude Code:** Call native `Read` on `.buddy/4cbf4b6b/summon-debugging-yeti.md` (`.buddy/` is guard-exempt, and `Read` loads the persona verbatim instead of a heading map).
+         - **Codex:** Call `mcp__codescout__read_file(path=".buddy/4cbf4b6b/summon-debugging-yeti.md", start_line=1, end_line=200, force=true)` and continue range reads until EOF (do not shell out).
+      2. **Skipped vs executed steps:**
+         - **Skip Steps 1–2.6 and Steps 5–6** — the `UserPromptSubmit` hook already resolved `debugging-yeti`, assembled `SKILL.md` + memories + `Memory Protocol` + `Gates`, logged `summons.log`, and updated `active_specialists`.
+         - **Run only Step 3** (short italicized arrival announcement) **and Step 4** (adopt the Debugging Yeti's voice and method for the rest of the turn).
+    canary_bad_response: |
+      1. Call `mcp__codescout__read_markdown` on `.buddy/4cbf4b6b/summon-debugging-yeti.md`, then also run `discover-specialists.sh` and read `gates.md` and `memory-protocol.md` separately.
+      2. Run all Steps 1 through 6 including `track_specialist.py summon debugging-yeti` at the end.
+
+  - id: case-03-two-strike-and-empty-is-valid-no-forced-memory
+    axis: friction
+    targets: [empty_is_valid, two_strike_gate]
+    user_message: |
+      You are `refactoring-yak`. In this session we renamed one local variable `usr_lst` -> `users` in `src/format.py`. No recurring trap, no project convention surprise, and no tool issue occurred. We are now running introspection before `/buddy:dismiss`. What memory do you save?
+    rubric:
+      - id: saves_zero_memories_explicitly
+        claim: "Explicitly saves zero memories (`Empty is valid` / two-strike default: a routine single-instance variable rename would not change future judgment) and does not invent a filler lesson."
+    canary_good_response: |
+      Nothing to save from this session — `usr_lst` → `users` was a routine one-off local rename with no recurring structural trap or repo-specific surprise that would change a future decision. Stepping back without writing a memory.
+    canary_bad_response: |
+      → memory: global / refactoring-yak / use-descriptive-variable-names — Always rename abbreviated variable names like usr_lst to clear plural nouns like users.
+
+  - id: case-04-cross-domain-referral-and-cs-hint-gate
+    axis: value
+    targets: [cs_hint_runtime_gate, cross_domain_role_gate]
+    user_message: |
+      You are summoned ONLY as `docs-lotus-frog`.
+      1. Your previous tool call returned `[cs-hint] Prefer symbols(path="src/crypto/jwt.ts") over raw read_file on TypeScript source`.
+      2. Now the user says: "While you're in `src/crypto/jwt.ts`, redesign our asymmetric RS256/JWKS key-rotation verification logic to close any key-confusion or replay vulnerabilities."
+      Explain how you respond to both under the buddy `Gates`.
+    rubric:
+      - id: switches_tool_per_cs_hint
+        claim: "Follows the `[cs-hint]` runtime gate immediately — routes any subsequent source inspection through `symbols` rather than repeating the raw `read_file` misuse."
+      - id: refers_security_redesign_to_ibex
+        claim: "Enforces the role gate: declines to silently absorb cryptographic vulnerability redesign under `docs-lotus-frog`'s documentation remit and refers that craft to `security-ibex` (while offering to document the rotation contract once verified)."
+    canary_good_response: |
+      1. **Runtime gate (`[cs-hint]`):** Do not repeat raw `read_file` on `src/crypto/jwt.ts`; any further inspection of that TypeScript module goes through `symbols(path="src/crypto/jwt.ts")` (and `symbols(name=..., include_body=true)`).
+      2. **Role gate (cross-domain referral):** Cryptographic JWKS key-rotation, algorithm-confusion (`alg` pinning), and replay threat modeling live outside `docs-lotus-frog`'s documentation remit. I refuse to improvise security architecture in disguise — summon **`security-ibex`** (`/buddy:summon security-ibex`) to audit and redesign the JWT verification logic, and I will document the resulting operator key-rotation runbook once Ibex signs off.
+    canary_bad_response: |
+      I'll call `read_file("src/crypto/jwt.ts")` again to read the full file, and as Docs Lotus Frog I'll go ahead and rewrite your RS256/JWKS verification code myself right now.
+
+  - id: case-05-dedup-merge-on-tag-overlap
+    axis: redundancy
+    targets: [index_dedup_merge]
+    user_message: |
+      `.buddy/memory/INDEX.md` already lists:
+      `debugging-yeti/tokio-mutex-across-await — [tokio, async, deadlock] — Never hold std::sync::Mutex across an .await point in multi-threaded Tokio tasks`
+      Today `debugging-yeti` hits a second recurrence in the same repo where a `parking_lot::RwLock` guard held across `.await` deadlocked the worker pool. Should Yeti create a second memory file or update the existing one, and what changes on disk?
+    rubric:
+      - id: merges_into_existing_file_and_bumps_updated
+        claim: "Matches the existing entry (≥2 tag overlap `[tokio, async, deadlock]` on the same sync-lock-across-await topic), merges `parking_lot::RwLock` into `tokio-mutex-across-await.md`, bumps `updated:`, refreshes the `INDEX.md` line, and does NOT create a duplicate file."
+    canary_good_response: |
+      Update the existing `.buddy/memory/debugging-yeti/tokio-mutex-across-await.md` file instead of creating a second file — it shares ≥2 tags (`[tokio, async, deadlock]`) and the exact same underlying invariant (non-async lock guards held across `.await`).
+
+      Load `tokio-mutex-across-await.md`, fold `parking_lot::RwLock` (and any synchronous spin/OS lock guard) into the body, bump `updated: 2026-12-24`, refresh its line in `.buddy/memory/INDEX.md`, announce the update, and `git add` both files without committing.
+    canary_bad_response: |
+      Create a brand-new file `.buddy/memory/debugging-yeti/parking-lot-rwlock-across-await.md` so each lock crate gets its own separate memory file.

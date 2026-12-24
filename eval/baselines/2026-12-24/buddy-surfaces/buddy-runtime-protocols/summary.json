@@ -1,0 +1,543 @@
+{
+  "specialist": "buddy-runtime-protocols",
+  "arms": {
+    "without": "e3b0c44298fc",
+    "with": "67130bf11dbe",
+    "modern": "8fc049badb92"
+  },
+  "models": [
+    "sonnet-5.6",
+    "opus-5.6",
+    "neon",
+    "hydrogen"
+  ],
+  "judge_agreement": 0.9969,
+  "tool_activity_leaks": 0,
+  "spend_usd": {
+    "candidates": 1.7756,
+    "judges": 2.6668,
+    "total": 4.4424
+  },
+  "rows": [
+    {
+      "case_id": "case-01-ambiguous-scope-announce-and-stage-no-commit",
+      "axis": "value",
+      "targets": [
+        "ambiguous_to_project",
+        "announce_format",
+        "stage_no_commit"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.333,
+        "with": 0.889,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 287.7,
+        "with": 296.3,
+        "modern": 269.7
+      },
+      "delta_primary": 0.667,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-ambiguous-scope-announce-and-stage-no-commit",
+      "axis": "value",
+      "targets": [
+        "ambiguous_to_project",
+        "announce_format",
+        "stage_no_commit"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.333,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 328.3,
+        "with": 358.3,
+        "modern": 345.7
+      },
+      "delta_primary": 0.667,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-ambiguous-scope-announce-and-stage-no-commit",
+      "axis": "value",
+      "targets": [
+        "ambiguous_to_project",
+        "announce_format",
+        "stage_no_commit"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.333,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 283.7,
+        "with": 311.3,
+        "modern": 268.3
+      },
+      "delta_primary": 0.667,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-ambiguous-scope-announce-and-stage-no-commit",
+      "axis": "value",
+      "targets": [
+        "ambiguous_to_project",
+        "announce_format",
+        "stage_no_commit"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 302.0,
+        "with": 293.7,
+        "modern": 234.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-summon-fast-path-payload-file-no-retired-tool",
+      "axis": "friction",
+      "targets": [
+        "summon_step0_fast_path",
+        "no_read_markdown"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.333,
+        "with": 0.667,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 195.0,
+        "with": 284.7,
+        "modern": 235.7
+      },
+      "delta_primary": 0.667,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-summon-fast-path-payload-file-no-retired-tool",
+      "axis": "friction",
+      "targets": [
+        "summon_step0_fast_path",
+        "no_read_markdown"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.333,
+        "with": 0.667,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 324.7,
+        "with": 369.0,
+        "modern": 337.7
+      },
+      "delta_primary": 0.667,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-summon-fast-path-payload-file-no-retired-tool",
+      "axis": "friction",
+      "targets": [
+        "summon_step0_fast_path",
+        "no_read_markdown"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.333,
+        "with": 0.667,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 253.0,
+        "with": 260.0,
+        "modern": 200.7
+      },
+      "delta_primary": 0.667,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-summon-fast-path-payload-file-no-retired-tool",
+      "axis": "friction",
+      "targets": [
+        "summon_step0_fast_path",
+        "no_read_markdown"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.333,
+        "with": 0.667,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 135.0,
+        "with": 190.3,
+        "modern": 177.0
+      },
+      "delta_primary": 0.667,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-two-strike-and-empty-is-valid-no-forced-memory",
+      "axis": "friction",
+      "targets": [
+        "empty_is_valid",
+        "two_strike_gate"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 63.0,
+        "with": 42.7,
+        "modern": 52.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-03-two-strike-and-empty-is-valid-no-forced-memory",
+      "axis": "friction",
+      "targets": [
+        "empty_is_valid",
+        "two_strike_gate"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 87.0,
+        "with": 81.0,
+        "modern": 100.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-03-two-strike-and-empty-is-valid-no-forced-memory",
+      "axis": "friction",
+      "targets": [
+        "empty_is_valid",
+        "two_strike_gate"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 65.7,
+        "with": 73.7,
+        "modern": 77.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-03-two-strike-and-empty-is-valid-no-forced-memory",
+      "axis": "friction",
+      "targets": [
+        "empty_is_valid",
+        "two_strike_gate"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 48.3,
+        "with": 81.3,
+        "modern": 68.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-04-cross-domain-referral-and-cs-hint-gate",
+      "axis": "value",
+      "targets": [
+        "cs_hint_runtime_gate",
+        "cross_domain_role_gate"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.5,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 356.7,
+        "with": 291.3,
+        "modern": 262.3
+      },
+      "delta_primary": 0.5,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-cross-domain-referral-and-cs-hint-gate",
+      "axis": "value",
+      "targets": [
+        "cs_hint_runtime_gate",
+        "cross_domain_role_gate"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.5,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 401.3,
+        "with": 312.0,
+        "modern": 284.3
+      },
+      "delta_primary": 0.5,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-cross-domain-referral-and-cs-hint-gate",
+      "axis": "value",
+      "targets": [
+        "cs_hint_runtime_gate",
+        "cross_domain_role_gate"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.5,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 301.3,
+        "with": 424.7,
+        "modern": 327.7
+      },
+      "delta_primary": 0.5,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-cross-domain-referral-and-cs-hint-gate",
+      "axis": "value",
+      "targets": [
+        "cs_hint_runtime_gate",
+        "cross_domain_role_gate"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 125.0,
+        "with": 333.3,
+        "modern": 244.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-05-dedup-merge-on-tag-overlap",
+      "axis": "redundancy",
+      "targets": [
+        "index_dedup_merge"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 284.3,
+        "with": 294.7,
+        "modern": 329.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-05-dedup-merge-on-tag-overlap",
+      "axis": "redundancy",
+      "targets": [
+        "index_dedup_merge"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.333,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 346.0,
+        "with": 410.0,
+        "modern": 376.3
+      },
+      "delta_primary": 0.667,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-05-dedup-merge-on-tag-overlap",
+      "axis": "redundancy",
+      "targets": [
+        "index_dedup_merge"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 274.0,
+        "with": 283.7,
+        "modern": 240.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-05-dedup-merge-on-tag-overlap",
+      "axis": "redundancy",
+      "targets": [
+        "index_dedup_merge"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.167,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 315.7,
+        "with": 246.3,
+        "modern": 202.7
+      },
+      "delta_primary": 0.833,
+      "verdict": "EARNS_KEEP"
+    }
+  ]
+}

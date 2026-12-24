@@ -1,0 +1,120 @@
+{
+  "generated_at": "2026-12-24T11:40:35.417260+00:00",
+  "total_spend_usd": 16.754,
+  "suites": [
+    {
+      "slug": "buddy-consolidate",
+      "specialist": "buddy-consolidate",
+      "arms": [
+        "without",
+        "with",
+        "modern"
+      ],
+      "primary_treatment": "modern",
+      "judge_agreement": 0.9722,
+      "spend_usd": 4.1188,
+      "verdict_counts": {
+        "EARNS_KEEP": 19,
+        "NO_GAIN_LOW": 1
+      },
+      "axis_means": {
+        "value": {
+          "without": 0.052,
+          "with": 0.969,
+          "modern": 0.99
+        },
+        "friction": {
+          "without": 0.437,
+          "with": 0.16,
+          "modern": 1.0
+        },
+        "redundancy": {
+          "without": 0.0,
+          "with": 1.0,
+          "modern": 1.0
+        }
+      },
+      "word_means": {
+        "without": 224.5,
+        "with": 195.1,
+        "modern": 185.6
+      }
+    },
+    {
+      "slug": "buddy-create-template",
+      "specialist": "buddy-create-template",
+      "arms": [
+        "without",
+        "with",
+        "modern"
+      ],
+      "primary_treatment": "modern",
+      "judge_agreement": 0.9782,
+      "spend_usd": 8.1928,
+      "verdict_counts": {
+        "EARNS_KEEP": 20,
+        "REDUNDANT": 4
+      },
+      "axis_means": {
+        "value": {
+          "without": 0.056,
+          "with": 0.926,
+          "modern": 1.0
+        },
+        "friction": {
+          "without": 0.361,
+          "with": 0.573,
+          "modern": 0.986
+        },
+        "redundancy": {
+          "without": 1.0,
+          "with": 1.0,
+          "modern": 1.0
+        }
+      },
+      "word_means": {
+        "without": 535.0,
+        "with": 830.7,
+        "modern": 684.1
+      }
+    },
+    {
+      "slug": "buddy-runtime-protocols",
+      "specialist": "buddy-runtime-protocols",
+      "arms": [
+        "without",
+        "with",
+        "modern"
+      ],
+      "primary_treatment": "modern",
+      "judge_agreement": 0.9969,
+      "spend_usd": 4.4424,
+      "verdict_counts": {
+        "EARNS_KEEP": 15,
+        "REDUNDANT": 5
+      },
+      "axis_means": {
+        "value": {
+          "without": 0.312,
+          "with": 0.986,
+          "modern": 1.0
+        },
+        "friction": {
+          "without": 0.666,
+          "with": 0.834,
+          "modern": 1.0
+        },
+        "redundancy": {
+          "without": 0.375,
+          "with": 1.0,
+          "modern": 1.0
+        }
+      },
+      "word_means": {
+        "without": 238.9,
+        "with": 261.9,
+        "modern": 231.7
+      }
+    }
+  ]
+}

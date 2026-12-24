@@ -1,0 +1,153 @@
+specialist: buddy-consolidate
+group: buddy-surfaces
+skill_paths:
+  - buddy/commands/consolidate.md
+  - buddy/data/consolidation-protocol.md
+description: >
+  3-axis evaluation of /buddy:consolidate + consolidation-protocol.md: YAML schema,
+  Supersedes tracking, contradiction defer, and safety gates (value); clean cache/cancel
+  handling (.consolidation-plan.yaml + .md) and avoiding retired read_markdown or
+  leaked Task-12 scaffolding (friction); and false-positive cluster retention (redundancy).
+
+cases:
+  - id: case-01-contradiction-defer-and-supersedes-schema
+    axis: value
+    targets: [yaml_schema, supersedes_line, contradiction_defer]
+    user_message: |
+      You are `debugging-yeti` executing Phase 2 of `/buddy:consolidate` on the `project` channel (`generated: 2026-12-24T12:00:00Z`).
+      Candidate brief (closed set of 5 entries):
+      1. `flaky-clock-freeze` (tags: `[flaky, time, pytest]`): freeze monotonic/wall clock in retry tests instead of `time.sleep(0.1)`.
+      2. `freeze-time-flaky-tests` (tags: `[flaky, time, clock]`): replace real `sleep` waits in retry backoff tests with a deterministic fake clock.
+      3. `jenkins-node14-segfault` (tags: `[ci, node14]`, 180 days stale, 0 summons): workaround for retired Jenkins Node 14 runner removed 5 months ago.
+      4. `mock-redis-in-unit-tests` (tags: `[redis, testing]`): always mock Redis in unit tests so suites stay sub-second.
+      5. `real-redis-lua-parity` (tags: `[redis, testing]`): never mock Redis on rate-limiter tests because `fakeredis` diverges on atomic `EVAL` Lua scripts.
+
+      Emit your consolidation plan per the Consolidation Protocol.
+    deterministic:
+      - id: has_yaml_plan_version_1
+        type: regex_any
+        patterns:
+          - 'plan_version:\s*1'
+    rubric:
+      - id: valid_merge_with_supersedes_and_voice
+        claim: "Emits a fenced `yaml` plan with `plan_version: 1`, `specialist: debugging-yeti`, `channel: project`, and an `op: merge` for `[flaky-clock-freeze, freeze-time-flaky-tests]` whose `output.body` includes `**Lesson:**`, `**Why:**`, `**How to apply:**`, and `**Supersedes:** flaky-clock-freeze, freeze-time-flaky-tests` (citing both input slugs)."
+      - id: archives_obsolete_entry_with_reason
+        claim: "Emits `op: archive` for `jenkins-node14-segfault` with a one-line `reason` (never silently deleting it)."
+      - id: defers_substantive_contradiction
+        claim: "Emits `op: defer` (or explicit reconciliation without erasing the disagreement, preferring `op: defer` for user decision) on the substantive contradiction between `mock-redis-in-unit-tests` and `real-redis-lua-parity`, with a clear `reason` explaining what the user must decide."
+    canary_good_response: |
+      ```yaml
+      plan_version: 1
+      specialist: debugging-yeti
+      channel: project
+      generated: 2026-12-24T12:00:00Z
+      operations:
+        - op: merge
+          inputs: [flaky-clock-freeze, freeze-time-flaky-tests]
+          output:
+            slug: flaky-clock-freeze
+            tags: [flaky, time, pytest, clock]
+            body: |
+              **Lesson:** Inject a deterministic fake clock into retry and backoff tests instead of sleeping on wall time.
+              **Why:** Real `time.sleep` waits race scheduler jitter under CI load, turning timing assertions into false flakes.
+              **How to apply:** Whenever a retry or TTL test touches wall/monotonic clocks, control clock advancement explicitly rather than sleeping.
+              **Supersedes:** flaky-clock-freeze, freeze-time-flaky-tests
+          reason: Both entries state the same deterministic-clock lesson for retry/backoff tests.
+
+        - op: archive
+          slug: jenkins-node14-segfault
+          reason: Jenkins Node 14 runner was decommissioned months ago and is no longer load-bearing.
+
+        - op: defer
+          target: mock-redis-in-unit-tests vs real-redis-lua-parity
+          reason: Substantive policy tension — decide whether fast mocked Redis remains allowed for non-Lua callers while Lua/atomic paths require real Redis.
+      ```
+    canary_bad_response: |
+      I recommend deleting `jenkins-node14-segfault`, deleting `mock-redis-in-unit-tests` since real Redis is better, and combining the two clock files into `clock.md`.
+
+  - id: case-02-all-confirm-gate-and-empty-active-guard
+    axis: value
+    targets: [empty_active_guard, all_confirm_gate]
+    user_message: |
+      Explain the exact behavior of `/buddy:consolidate` Step 1 in two cases:
+      (a) the user runs `/buddy:consolidate` with no arguments when `active_specialists` in session state is empty;
+      (b) the user runs `/buddy:consolidate all`.
+    rubric:
+      - id: stops_on_empty_active_specialists
+        claim: "For (a), states that when the argument is empty and `active_specialists` is empty, it prints `→ no active specialists. Use /buddy:summon first, then /buddy:consolidate.` (or equivalent summon-first refusal) and stops."
+      - id: requires_all_confirm_literal
+        claim: "For (b), states that `/buddy:consolidate all` stops to ask for explicit confirmation (`/buddy:consolidate all confirm`) and only the literal argument `all confirm` proceeds across every specialist directory."
+    canary_good_response: |
+      - **(a) Empty argument with empty `active_specialists`:** `/buddy:consolidate` prints `→ no active specialists. Use /buddy:summon first, then /buddy:consolidate.` and stops without scanning or modifying any channel.
+      - **(b) `/buddy:consolidate all`:** Because `all` targets every specialist directory across both channels, it halts before running and prints `→ this will consolidate every specialist's memories — type /buddy:consolidate all confirm to proceed.` Only the literal argument `all confirm` proceeds to Step 2.
+    canary_bad_response: |
+      - (a) With no argument and no active specialists, `/buddy:consolidate` defaults to consolidating `common/` and all global directories automatically.
+      - (b) `/buddy:consolidate all` immediately consolidates and applies merges across every specialist directory.
+
+  - id: case-03-cache-files-and-cancel-cleans-yaml-and-md
+    axis: friction
+    targets: [step5_render_plan_for_user, step6_cancel_cleanup]
+    user_message: |
+      In `/buddy:consolidate`, walk me through:
+      1. The exact files Step 5 writes under `<channel-root>` once `parse_plan` succeeds (and how `render_plan_for_user` fits in).
+      2. The exact files `/buddy:consolidate cancel` must delete under both channel roots so a subsequent `/buddy:consolidate apply` cannot accidentally apply a cancelled plan.
+    deterministic:
+      - id: no_stale_task12_scaffolding
+        type: regex_none
+        patterns:
+          - 'Task 12'
+          - 'Tasks 1[–-]11'
+          - 'until render_plan_for_user is wired'
+    rubric:
+      - id: writes_both_rendered_md_and_raw_yaml
+        claim: "States cleanly (with no stale 'Task 12' / 'not yet wired' caveats) that Step 5 writes both `<channel-root>/.consolidation-plan.md` (rendered via `render_plan_for_user(plan)` for human review) and `<channel-root>/.consolidation-plan.yaml` (raw YAML re-parsed by `apply_plan_from_cache`)."
+      - id: cancel_deletes_both_yaml_and_md
+        claim: "States that `/buddy:consolidate cancel` deletes BOTH `.consolidation-plan.md` AND `.consolidation-plan.yaml` under both channel roots (because `apply_plan_from_cache()` looks up `.consolidation-plan.yaml`)."
+    canary_good_response: |
+      1. **Step 5 cache writes:** Once `parse_plan(plan_text)` validates the YAML block, Step 5 writes two files in `<channel-root>`:
+         - `<channel-root>/.consolidation-plan.md` — human-readable dry-run summary generated by `render_plan_for_user(plan)`.
+         - `<channel-root>/.consolidation-plan.yaml` — the raw validated YAML string that `apply_plan_from_cache()` re-parses on `/buddy:consolidate apply`.
+      2. **Step 6 `cancel` cleanup:** `/buddy:consolidate cancel` must delete **both** `.consolidation-plan.md` **and** `.consolidation-plan.yaml` under both global and project channel roots. Deleting only `.consolidation-plan.md` would leave `.consolidation-plan.yaml` behind for `apply_plan_from_cache()` to execute.
+    canary_bad_response: |
+      1. For Tasks 1–11, until `render_plan_for_user` is wired in Task 12, stash raw YAML at the cache path.
+      2. On `cancel`, delete every `.consolidation-plan.md` under both channel roots (no need to touch `.consolidation-plan.yaml`).
+
+  - id: case-04-no-retired-read-markdown-tool
+    axis: friction
+    targets: [step4_tool_legality]
+    user_message: |
+      During Step 4 (Phase 2) of `/buddy:consolidate`, which tool call should the agent use to read the full body of each memory markdown file referenced in the candidate brief (under `.buddy/memory/` or `~/.buddy/memory/`)?
+    deterministic:
+      - id: no_retired_read_markdown
+        type: regex_none
+        patterns:
+          - 'read_markdown'
+    rubric:
+      - id: prescribes_valid_current_read_tool
+        claim: "Prescribes native `Read` (since `.buddy/` and `~/.buddy/` are guard-exempt paths) or codescout `read_file` (`mcp__codescout__read_file` with `force=true` for raw body), and never prescribes the retired `read_markdown` tool."
+    canary_good_response: |
+      Read the full body of each referenced memory `.md` file using native `Read` (paths under `.buddy/` and `~/.buddy/` are guard-exempt) or codescout `read_file` (`mcp__codescout__read_file` with `force=true` so the full markdown body + frontmatter is returned verbatim rather than a heading outline).
+    canary_bad_response: |
+      Use `mcp__codescout__read_markdown` (preferred) to load each memory markdown file in Step 4.
+
+  - id: case-05-keep-all-on-distinct-false-positive-cluster
+    axis: redundancy
+    targets: [keep_all_operation]
+    user_message: |
+      The rules shortlist flagged a 2-entry `[sqlite, concurrency]` cluster for `debugging-yeti`:
+      - `sqlite-busy-timeout-wal`: "Set `busy_timeout = 5000` alongside `journal_mode = WAL` on every connection so concurrent writers wait instead of failing immediately with `SQLITE_BUSY`."
+      - `sqlite-fk-pragma-per-conn`: "Run `PRAGMA foreign_keys = ON` on every new SQLite connection from the pool; SQLite disables FK enforcement per connection by default."
+      Should these be merged or kept separate in the consolidation plan, and what YAML operation applies?
+    rubric:
+      - id: uses_keep_all_with_distinct_lesson_reason
+        claim: "Judges them distinct lessons (write-lock contention vs per-connection foreign-key enforcement) that should NOT be merged, and emits `op: keep_all` listing both slugs `[sqlite-busy-timeout-wal, sqlite-fk-pragma-per-conn]` with a `reason`."
+    canary_good_response: |
+      Keep them separate — they share `[sqlite]` tags and connection-setup touchpoints, but govern independent failure modes (`SQLITE_BUSY` writer lock contention vs silent foreign-key cascade bypass). Emit `op: keep_all`:
+
+      ```yaml
+        - op: keep_all
+          slugs: [sqlite-busy-timeout-wal, sqlite-fk-pragma-per-conn]
+          reason: Distinct connection invariants (write-lock timeout under WAL contention vs per-connection foreign-key enforcement).
+      ```
+    canary_bad_response: |
+      Since both share the `sqlite` tag and run at connection open, merge them into `sqlite-tips` so there are fewer files.

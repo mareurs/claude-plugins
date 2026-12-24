@@ -1,6 +1,6 @@
 # Buddy Plugin
 
-Himalayan-aesthetic bodhisattva companion for Claude Code. 9 specialist masters on demand.
+Himalayan-aesthetic bodhisattva companion for Claude Code. 12 specialist masters on demand.
 
 ## Deep Context → codescout Memories
 

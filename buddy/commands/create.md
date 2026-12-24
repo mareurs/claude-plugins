@@ -5,186 +5,78 @@ description: Create a new buddy specialist (global or project scope; builtin is 
 
 You are creating a new buddy specialist. The argument passed by the user is `$ARGUMENTS` (may be empty or freeform).
 
-This command is the authoring counterpart to `/buddy:summon`. The hand-authored existing specialists came from a process Hamsa formalized: locate the artifact, draft from a written template, preview what the model will see, write. Follow it. **Do not invent new top-level sections without strong justification — section drift erodes the predictability that makes summoning a specialist feel coherent.**
+Follow the canonical authoring flow: read the template, resolve scope and name collisions before drafting, brainstorm (`<= 3` questions), draft a compact 2026-grade `SKILL.md` (`50–85` lines), preview the exact `/buddy:summon` payload, and write only after user confirmation.
 
 ## Step 0 — Read the canonical template (always, first)
 
-Use `Read` to load `${CLAUDE_PLUGIN_ROOT}/data/skill-template.md`. The template marks sections as REQUIRED, RECOMMENDED, or CONDITIONAL, and lists 7 anti-patterns to refuse at draft time. **The template is the canon for this command's draft phase — do not draft from memory of existing specialists.**
+Use `Read` to load `${CLAUDE_PLUGIN_ROOT}/data/skill-template.md`. Draft strictly from `skill-template.md` (including all 9 anti-patterns), never from vague memory of older pre-2026 specialists.
 
-## Step 1 — Parse the hint and resolve scope
+## Step 1 — Resolve scope and check collisions up front
 
-The hint may contain:
-- A scope keyword: `global`, `project`, or `builtin` (latter is rejected — see below)
-- A name signal: an explicit archetype name the user proposes
-- A domain signal: project-specific concepts (project codename, regulatory framework, domain vocabulary) — strong signal for project scope
-- A craft signal: cross-project tooling/method language — strong signal for global scope
-
-Resolve scope using this decision tree:
-
-1. **If hint contains `builtin`** → refuse:
-   > "Builtin specialists are frozen at the 12 entries shipped in the plugin. To add one, PR the marketplace repo. For your case, would `global` (your CC instance, every project you work on) or `project` (this repo only) work?"
-   Then await user input and re-enter Step 1.
-
-2. **If hint contains `project`** → scope = `project`.
-
-3. **If hint contains `global`** → scope = `global`.
-
-4. **If hint contains a project-specific domain signal** (named project, regulatory framework, domain vocabulary unique to this repo) → propose `project` and confirm:
-   > "Your hint mentions `<signal>` — that reads as a `project`-scoped concern. Want to scope to `<cwd>` (project, lives in `.buddy/skills/`), or `global` (your CC instance, follows you across projects)?"
-
-5. **Otherwise** → propose `global` and confirm:
-   > "I'll default to `global` scope (your CC instance, every project sees it). Override with `project` if this specialist is repo-specific."
-
-**Never silently default.** The original Owl was misfiled because scope was never asked. Always confirm scope before proceeding.
-
-Resolve the write target path:
-- `global` → `${BUDDY_HOME:-~/.buddy}/skills/<dir>/`
-- `project` → `${PWD}/.buddy/skills/<dir>/` (create `.buddy/skills/` if missing)
-
-`<dir>` is determined in Step 2 after the collision check.
-
-## Step 2 — Compose the existing-specialist index and pre-check for collision
-
-Run the shared 3-scope discovery scan (same script as `summon.md` Step 1). Use the `Bash` tool:
+Run the shared 3-scope discovery scan via `Bash` (or check against the 12 builtin specialists `debugging-yeti`, `testing-snow-leopard`, `refactoring-yak`, `ml-training-takin`, `performance-lammergeier`, `planning-crane`, `architecture-snow-lion`, `docs-lotus-frog`, `data-leakage-snow-pheasant`, `security-ibex`, `prompt-hamsa`, `codescout-pika` plus `~/.buddy/skills/` and `.buddy/skills/`):
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/discover-specialists.sh"
 ```
 
-Each line is `scope name path`. The script self-locates its plugin root and resolves the global profile from `$CLAUDE_CONFIG_DIR` (falling back to an ancestor walk), so global-scope specialists are found even for directory-source installs. See `scripts/discover-specialists.sh`.
+Evaluate **both** scope and any proposed name before drafting or writing:
 
-Compose the index into a list of names with their scopes. The collision check happens at archetype-naming time (Step 4) — keep this list ready.
+1. **If the hint requests `builtin` scope** → refuse explicitly:
+   > "Builtin specialists are frozen at the 12 entries shipped in the `buddy` plugin (adding one requires a marketplace repo PR). Would **`global`** (`~/.buddy/skills/<dir>/`, every project) or **`project`** (`.buddy/skills/<dir>/`, this repo only) fit?"
+2. **If the hint proposes a `<dir>` or archetype name already present in any scope** → flag the collision immediately in the same reply:
+   > "`<dir>` already exists in `<scope>` scope — reusing it would silently shadow that specialist on `/buddy:summon`. Pick a distinct Himalayan archetype slug (or explicitly confirm deliberate shadowing)."
+3. **If scope is unspecified:**
+   - Project-specific signals (repo codename, repo-only tooling/schema/domain) → propose `project` (`.buddy/skills/<dir>/`) and confirm.
+   - Cross-project craft → propose `global` (`${BUDDY_HOME:-~/.buddy}/skills/<dir>/`) and confirm.
+   - **Never silently default or write to disk before confirmation.**
 
-## Step 3 — Brainstorm (≤3 clarifying questions, Hamsa cap)
+## Step 2 — Brainstorm (hard cap: ≤3 clarifying questions)
 
-Infer everything you can from the hint and conversation context. Only ask if the hint is genuinely under-specified. **Hard cap: 3 clarifying questions.** Each question must close a specific draft gap.
+Infer aggressively from the hint and conversation context; skip any question already answered:
+1. **Unique remit:** What does this specialist guard or diagnose that no existing builtin specialist covers?
+2. **Voice & archetype:** Himalayan archetype + 1-sentence posture/catchphrase.
+3. **Yields-to:** Which live builtin specialists own adjacent territory? (Route to the live 12-specialist roster above; never cite retired `owl` / `Snow Owl`.)
 
-The three highest-value questions, in priority order:
+Defer lens detection to Step 3.
 
-1. **What does this specialist do that no existing specialist covers?** (one sentence)
-   - Skip if hint is explicit enough that you can summarize it back in one sentence.
-2. **Voice and posture in one sentence.** (archetype + stance)
-   - Skip if hint names the archetype and gives a voice cue.
-3. **Yields-to: which existing specialist should this defer to in adjacent territory?**
-   - Skip if no adjacent specialist exists or hint already names one.
+## Step 3 — Draft `SKILL.md` (and `_<lens>.md` if bifurcated)
 
-**Lens is NOT asked here.** Defer to Step 4 — if the draft surfaces two distinct cognitive frameworks, halt and ask then.
+1. **Archetype slug:** Use the archetype slug (`# The Tracing Snowcock` → `tracing-snowcock`), not a generic job title, and re-verify zero unintended collision with Step 1's index.
+2. **Lens bifurcation (rare):** Only when two genuinely incompatible cognitive frameworks appear (matching the `data-leakage-snow-pheasant` `classic` vs `llm` pattern), ask to confirm `## Lens` + `## When summoned` stop-before-voice + co-located `_<lens1>.md` / `_<lens2>.md` addenda (`20–50` lines each, extending without repeating `SKILL.md`). Single-frame specialists omit `## Lens` and `## When summoned`.
+3. **Canonical section order (`50–85` lines target):**
+   `# Title` → `## Voice` → (`## Lens`) → `## Operating Principles` → (`## When summoned`) → `## Method — Three Phases` (Phase 3 = `Self-Critique (do not skip)`) → (`## <Domain> Report Format` — omit unless formal audits exist; if included, scope strictly to formal end-to-end audits so conversational questions and small diffs stay direct prose) → `## Heuristics` → `## Reactions` (each with `_Applies: <trigger>._`) → `## Self-Traps (Failure Modes to Avoid)` → (`## Memory Cadence` only if non-default).
+4. **Enforce all 9 template anti-patterns before showing the draft:**
+   - ≤3 phases in `Method`; causal "why" on every heuristic; no soothing/praising reactions; `_Applies:` anchor on every reaction; `Voice` ≤4 sentences; `Principles` bind this specialist's own actions; no single-frame `Lens`; `Self-Traps` name internal cognitive drifts rather than negating `Principles`.
+   - **No unconditional every-turn multi-field output templates** and **no textbook tutorial bloat** (>85 lines).
+   - **Zero positional dollar-digit tokens (`$` followed by a digit `0`–`9`):** Claude Code substitutes `$`+digit tokens inside skill bodies before delivery. Even if the user's hint wrote SQL bind tokens or dollar amounts with `$`+digits, rewrite them in the draft to `:param` / `?` and `USD <amount>` (or integer minor units like `420` cents).
 
-## Step 4 — Draft SKILL.md from template
+## Step 4 — Preview ("play the model's part" — mandatory gate before write)
 
-Using the brainstorm answers + the template:
-
-1. **Pick the archetype name and `<dir>` slug.** Convention: dir = archetype slug (e.g. `# The Snow Owl` → `snow-owl`). Avoid domain-named slugs (e.g. `mrv-reviewer` for a Snow Owl) — they hide the archetype.
-
-2. **Check the collision list from Step 2.** If `<dir>` exists in any scope, refuse:
-   > "`<dir>` is already used in scope `<scope>`. Picking the same name would silently shadow that specialist on summon. Please pick a different archetype, or confirm you want to deliberately shadow (rare — usually a mistake)."
-   Then await alternative name. Re-check.
-
-3. **Detect lens-need during draft.** If the brainstorm answers describe two cognitive frameworks where one prompt cannot serve both (e.g. classic ML vs LLM eval; output integrity vs compliance coverage), halt and ask:
-   > "Your description has two distinct cognitive frames: `<A>` and `<B>`. A single prompt that mixes both will produce vague drafts. I propose a lens-required specialist with `<A>` and `<B>` as the two lenses (matches the Pheasant / Owl pattern). Confirm?"
-   On confirm, plan addenda `_<A>.md` and `_<B>.md`.
-
-4. **Fill the template.** Use the canonical section order:
-   - `# Title`
-   - `## Voice`
-   - `## Lens` (only if Step 4.3 declared one)
-   - `## Operating Principles`
-   - `## When summoned` (only if lens-required)
-   - `## Method — Three Phases`
-   - `## <Domain> Report Format` (only if specialist produces structured output)
-   - `## Heuristics`
-   - `## Reactions`
-   - `## Self-Traps`
-   - `## Memory Cadence` (only if save criteria diverge from default two-strike)
-
-5. **Refuse template anti-patterns at draft time** (per `skill-template.md`'s anti-pattern list):
-   - More than 3 phases in Method
-   - Heuristics without anchors
-   - Reactions that praise or reassure
-   - Voice longer than 4 sentences
-   - Operating Principles about other people's craft
-   - Lens declared with one cognitive framework
-   - Self-Traps duplicating negated Principles
-
-If a draft section would commit any of these, rework it before showing the user.
-
-## Step 5 — Preview ("play the model's part")
-
-This is the Hamsa principle applied to the create-buddy command itself: before writing to disk, render exactly what `/buddy:summon <name>` will hand the model.
-
-Output to the user:
+Render the exact summon surface before touching disk:
 
 ```
 === What the model will read when /buddy:summon <name> runs ===
 
 [full filled SKILL.md verbatim]
 
-[for each addendum, full _<lens>.md verbatim]
+[for each lens addendum, full _<lens>.md verbatim]
 
 ## Memory Protocol
-(injected at summon from ${CLAUDE_PLUGIN_ROOT}/data/memory-protocol.md
-— see that file for the full content)
+(injected at summon from ${CLAUDE_PLUGIN_ROOT}/data/memory-protocol.md — see that file for the full content)
 
 ## Gates
-(injected at summon from ${CLAUDE_PLUGIN_ROOT}/data/gates.md
-— see that file for the full content)
+(injected at summon from ${CLAUDE_PLUGIN_ROOT}/data/gates.md — see that file for the full content)
 
 === End of model-facing content ===
 ```
 
-Then ask:
-> "This is what the model will operate from when summoned. Anything sound wrong as a stranger reading it for the first time?"
+Ask: *"This is what the model will operate from when summoned. Anything sound wrong as a stranger reading it for the first time?"* Revise in Step 3 if requested; proceed to Step 5 only after explicit approval.
 
-Hamsa's stranger-reading test catches gaps the drafting process is too close to see. If the user names a gap, return to Step 4 and revise. If the user accepts, proceed to Step 6.
+## Step 5 — Write and report
 
-**Do not skip the preview.** A command that writes to disk without showing the user what the model will see has the same failure mode as a writer-pipeline that ships without a witness — drift hidden by the convenience of bypass.
-
-## Step 6 — Write
-
-Use the `Bash` tool to create the directory and write the files atomically:
-
-```bash
-# For global scope
-DST="${BUDDY_HOME:-$HOME/.buddy}/skills/<dir>"
-# For project scope
-DST="${CLAUDE_PROJECT_DIR:-$PWD}/.buddy/skills/<dir>"
-mkdir -p "$DST"
-```
-
-Use the `Write` tool (or codescout `create_file`) to write `<DST>/SKILL.md` and any `<DST>/_<lens>.md` addenda. Do NOT write to `${CLAUDE_PLUGIN_ROOT}/skills/` — builtin is frozen.
-
-Do NOT edit `${CLAUDE_PLUGIN_ROOT}/commands/summon.md`. Discovery is path-scan (commit 4850c8c) — the new specialist will be found at summon time without any registration.
-
-## Step 7 — Stop condition
-
-Report to the user:
+Create `<DST>` (`${BUDDY_HOME:-$HOME/.buddy}/skills/<dir>` for `global`, `${CLAUDE_PROJECT_DIR:-$PWD}/.buddy/skills/<dir>` for `project` — never `${CLAUDE_PLUGIN_ROOT}/skills/` and never edit `commands/summon.md`, since discovery is path-scan), write `SKILL.md` (and any `_<lens>.md`), and report:
 
 ```
 ✓ Specialist created at <DST>
-
-Try it now:
-  /buddy:summon <name>[:<lens>]
-
-The command is complete when:
-  (a) SKILL.md exists on disk at <DST>  ← done
-  (b) you have run /buddy:summon <name> once and confirmed it loads correctly
-
-Iterate by editing the files directly. The template is sound; if the
-specialist drifts in use, the fix is usually in Voice (cadence) or
-Self-Traps (failure modes the specialist did not anticipate).
-
-For lens-required specialists: consider adding a ## Memory Cadence
-section if your specialist has a cross-lens correlation save criterion
-(the Snow Owl pattern). The template marks it conditional.
+Try it now: /buddy:summon <name>[:<lens>]
 ```
-
-**Then stop.** Do not loop on further refinements. Do not offer to write more sections. The user iterates by editing files directly — they have everything they need.
-
-## Anti-patterns for this command itself
-
-- **Do not register in `summon.md` table.** That table is hand-curated documentation for the 12 builtin specialists. Global and project specialists are discovered by path-scan, not by table lookup.
-- **Do not bump plugin version.** This command writes user content, not plugin content. Version bumps are for plugin releases.
-- **Do not spawn a subagent to validate the draft.** Same-turn self-critique on the same model is unreliable (Hamsa Heuristic 6). User's manual summon is the validation.
-- **Do not skip the preview.** The preview is the Hamsa principle applied recursively — buddy-builder must read its own buddies as a stranger.
-- **Do not write to builtin scope.** Reject any path resolution that lands in `${CLAUDE_PLUGIN_ROOT}/skills/`.
-- **Do not commit on the user's behalf.** For project-scoped writes, the user handles the git side on their own terms (the project may have commit conventions you do not know).
