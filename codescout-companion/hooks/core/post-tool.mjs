@@ -355,7 +355,7 @@ function answeredRoot(response) {
     try {
       return answeredRoot(JSON.parse(response));
     } catch {
-      return /^activated .*? at (.+) · moved: /m.exec(response)?.[1] ?? null;
+      return /^activated .*? at ((?:\/|[A-Za-z]:[\\/]).+) · moved: /m.exec(response)?.[1] ?? null;
     }
   }
   if (Array.isArray(response)) return response.map((block) => answeredRoot(block?.text)).find(Boolean) ?? null;

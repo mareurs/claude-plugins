@@ -138,6 +138,9 @@ test('the text answer records the root it names, and leaves the marker of the se
   await activate('some-project-id', 'a1', { response: answered(other) });
   assert.equal(await readAgentRoot(write('a1'), base), other);
   assert.equal(existsSync(join(profile, 'codescout-active', 's1')), false);
+  const named = [{ type: 'text', text: answered(other)[0].text.replace('activated other', 'activated look at me') }];
+  await activate('some-project-id', 'a3', { response: named });
+  assert.equal(await readAgentRoot(write('a3'), base), other, 'a project name that holds " at "');
   // The same words with `every caller` are the session's own move.
   await activate(other, 'a2', { response: answered(other, 'every caller') });
   assert.equal(await readAgentRoot(write('a2'), base), null);
@@ -265,6 +268,7 @@ test('a buffer handle and a home path are no relative paths', () => sandbox(asyn
   // codescout answers a write outside the project with a handle to repeat as the path.
   assert.equal(await call('create_file', 'a1', { path: '@ack_944eb615' }), null);
   assert.equal(await edit('a1', { path: '~/notes.md' }), null);
+  assert.ok(await edit('a1', { path: '@types/x.d.ts' }), 'a folder whose name starts with @');
 }));
 
 test('a relative path that already leads into the pinned worktree passes', () => sandbox(async (t) => {

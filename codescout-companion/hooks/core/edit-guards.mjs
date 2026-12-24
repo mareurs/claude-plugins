@@ -158,7 +158,7 @@ export async function relativeWriteDenyReason(input, io) {
   if (typeof toolInput.workspace === 'string' && toolInput.workspace) return null;
   const path = typeof toolInput.path === 'string' ? toolInput.path : '';
   // `@ack_…` is a handle codescout gave out: the target behind it is an absolute path.
-  if (!path || isAbsolute(path) || /^[~@]/.test(path)) return null;
+  if (!path || isAbsolute(path) || /^(~|@ack_)/.test(path)) return null;
 
   const elsewhere = await pinnedElsewhere(input, path, io);
   if (elsewhere) return elsewhere;
