@@ -199,18 +199,30 @@ const memoryRoot = (cwd && git(cwd, ['rev-parse', '--show-toplevel'])) || cwd;
 const memoryCollections = findMemoriesCollections(memoryRoot);
 if (memoryCollections.length > 0) {
   const MAX_MEM_COLLECTIONS = 6;
-  const shown = memoryCollections.slice(0, MAX_MEM_COLLECTIONS).join(' ');
-  const extra = memoryCollections.length > MAX_MEM_COLLECTIONS
-    ? ` (+${memoryCollections.length - MAX_MEM_COLLECTIONS} more)`
-    : '';
+  const MAX_MEM_SHOWN_CHARS = 60;
   const extraTopics = d.HAS_CS_MEMORIES === 'true'
     ? (d.CS_MEMORY_NAMES || '').trim().split(/\s+/).filter((n) => n && n !== 'onboarding')
     : [];
   const topicNote = extraTopics.length > 0
     ? `; + ${extraTopics.length} topic${extraTopics.length === 1 ? '' : 's'} via memory(action="list")`
     : '';
+  const shownBudget = topicNote ? 36 : MAX_MEM_SHOWN_CHARS;
+  const picked = [];
+  let used = 0;
+  for (const col of memoryCollections) {
+    if (picked.length >= MAX_MEM_COLLECTIONS) break;
+    const nextUsed = used + (picked.length > 0 ? 1 : 0) + col.length;
+    if (picked.length > 0 && nextUsed > shownBudget) break;
+    picked.push(col);
+    used = nextUsed;
+  }
+  const shown = picked.length === 1 && picked[0].length > shownBudget
+    ? `${picked[0].slice(0, shownBudget - 1)}…`
+    : picked.join(' ');
+  const hidden = memoryCollections.length - picked.length;
+  const extra = hidden > 0 ? ` (+${hidden} more)` : '';
   msg += `codescout MEMORIES: ${shown}${extra}${topicNote}
-→ Read relevant memories before exploring code (\`codescout box memories\` lists entries; \`codescout box memories show <entry> --full\` reads one)
+→ Read relevant memories before exploring code (\`codescout box memories list\`, then \`show <entry> --full\`)
 
 `;
 } else if (d.HAS_CS_MEMORIES === 'true') {

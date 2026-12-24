@@ -113,4 +113,22 @@ check_scratch_payload() { # <label> <text the payload must hold> <context>
 
 check_scratch_payload "scratch start text" 'before your first change, file your plan with its body' "$(run_fake_hook)"
 
+# Test 9: >6 deep nested docs/boxes/memories/* collections + extra legacy topics + scratch start text
+# must stay within the 2,900 B budget, keep recon in the first 2 KB, truncate with (+N more), and direct
+# to `codescout box memories list`.
+echo "# onboarding" > "$T/proj/.codescout/memories/onboarding.md"
+for col in core context-engineering/composition context-engineering/context-map \
+           architecture/module-boundaries infrastructure/release-pipeline \
+           testing/isolation-and-fixtures extra-one/sub extra-two/sub; do
+  mkdir -p "$T/proj/docs/boxes/memories/$col"
+  printf -- '---\ntype: memory\n---\n# mem\n' > "$T/proj/docs/boxes/memories/$col/readme.md"
+done
+MEM_CTX="$(run_fake_hook)"
+check_scratch_payload "memories box (>6 nested collections + topics + scratch)" 'codescout box memories list' "$MEM_CTX"
+if printf '%s' "$MEM_CTX" | grep -qE 'codescout MEMORIES: .* \(\+[0-9]+ more\); \+ 2 topics via memory\(action="list"\)'; then
+  pass "memories box truncation: caps shown collections with (+N more) and notes extra topics"
+else
+  fail "memories box truncation" "$MEM_CTX"
+fi
+
 print_summary "session-start payload"

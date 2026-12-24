@@ -344,7 +344,7 @@ type: memory
 EOF
 OUT=$(printf '{"cwd":"%s"}' "$T/t15" | node "$HOOK" 2>/dev/null)
 if assert_context_contains "$OUT" "codescout MEMORIES: memories/core" \
-   && assert_context_contains "$OUT" 'codescout box memories' \
+   && assert_context_contains "$OUT" 'codescout box memories list' \
    && ! assert_context_contains "$OUT" 'codescout MEMORIES: onboarding' \
    && ! assert_context_contains "$OUT" 'memory(action="read"'; then
   pass "memories box: prefers memories/core and filters onboarding marker"

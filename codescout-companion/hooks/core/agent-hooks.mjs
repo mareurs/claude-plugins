@@ -127,7 +127,52 @@ async function firstForeignRoot(cwd, prompt, io) {
   return '';
 }
 
-function buildDirective(root, agentType) {
+const PLAIN_KEY_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const RESERVED_BOX_SEGMENTS = new Set(['scripts', 'files', 'archive']);
+
+// Does `<root>/docs/boxes/memories/` hold at least one live (non-ended) collection? Pure over `io`
+// with bounded depth (<= 4), matching `findMemoriesCollections` in `lib.mjs` (ADR 2026-12-21).
+async function hasLiveMemoriesBox(root, io) {
+  const walk = async (dir, depth) => {
+    if (depth > 4) return false;
+    let names;
+    try {
+      names = await io.list(dir);
+    } catch {
+      return false;
+    }
+    if (!Array.isArray(names) || names.length === 0) return false;
+    if (depth > 0) {
+      const readme = names.find((n) => n.toLowerCase() === 'readme.md');
+      if (readme) {
+        const readmePath = join(dir, readme);
+        const st = await io.stat(readmePath);
+        if (st && st.kind === 'file') {
+          let ended = false;
+          try {
+            const text = ((await io.read(readmePath)) || '').replace(/^\uFEFF/, '');
+            const fm = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+            if (fm && /^ended:[ \t]*\S/m.test(fm[1])) ended = true;
+          } catch {
+            /* keep collection when readme is unreadable */
+          }
+          if (!ended) return true;
+        }
+      }
+    }
+    for (const name of names) {
+      if (!PLAIN_KEY_RE.test(name) || RESERVED_BOX_SEGMENTS.has(name)) continue;
+      const sub = join(dir, name);
+      if (await isDir(sub, io)) {
+        if (await walk(sub, depth + 1)) return true;
+      }
+    }
+    return false;
+  };
+  return walk(join(root, 'docs', 'boxes', 'memories'), 0);
+}
+
+function buildDirective(root, agentType, hasMemoriesBox = false) {
   // Read-only agent types get a read-only tool list. Claude Code strips native
   // Edit/Write from these, but NOT codescout's edit_code — so naming an editing
   // tool here would invite a write the dispatcher never asked for.
@@ -138,7 +183,12 @@ function buildDirective(root, agentType) {
   const rule = readOnly
     ? ' READ-ONLY task: do not write or modify any file in that project.'
     : '';
-  return `${MARKER} This task targets a FOREIGN project at ${root} (a different git repo than the session cwd). Before the task below, load its context: read_file("${root}/CLAUDE.md") if present, and memory(action="list", workspace="${root}") then read the relevant topics. Pin every codescout call to it with workspace="${root}". Use codescout tools (${tools}) — not native Read/Grep/Bash on source.${rule}
+  const memClause = hasMemoriesBox
+    ? readOnly
+      ? `tree(path="docs/boxes/memories", workspace="${root}") then read_file the relevant memory entries`
+      : `run_command(command="codescout box memories list", workspace="${root}") then show the relevant entries with --full`
+    : `memory(action="list", workspace="${root}") then read the relevant topics`;
+  return `${MARKER} This task targets a FOREIGN project at ${root} (a different git repo than the session cwd). Before the task below, load its context: read_file("${root}/CLAUDE.md") if present, and ${memClause}. Pin every codescout call to it with workspace="${root}". Use codescout tools (${tools}) — not native Read/Grep/Bash on source.${rule}
 
 --- original task ---`;
 }
@@ -175,8 +225,9 @@ export async function exploreInjectInput(input, io, facts) {
   const root = await firstForeignRoot(cwd, prompt, io);
   if (!root) return null;
 
+  const hasMemBox = await hasLiveMemoriesBox(root, io);
   const toolInput = input.tool_input || {};
-  return { ...toolInput, prompt: `${buildDirective(root, toolInput.subagent_type)}\n${prompt}` };
+  return { ...toolInput, prompt: `${buildDirective(root, toolInput.subagent_type, hasMemBox)}\n${prompt}` };
 }
 
 // ---------------------------------------------------------------------------

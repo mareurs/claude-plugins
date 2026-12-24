@@ -50,8 +50,9 @@ Questions to answer:
 
 If a foreign-project bootstrap directive was not already prepended above this line,
 first read_file("<path>/CLAUDE.md") (if present) and check
-memory(action="list", workspace="<path>") for that project, reading the relevant
-topics — before exploring.
+tree(path="docs/boxes/memories", workspace="<path>") (reading relevant entries with
+read_file) or memory(action="list", workspace="<path>") for that project — before
+exploring.
 
 Rules:
 - READ-ONLY. Do not write or modify any file. If a directive above this line named

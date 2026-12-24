@@ -66,10 +66,15 @@ const bugLine = bugsBox
 // against scripts/detect.py and can't be touched, so the guard belongs here.
 const memoryCollections = findMemoriesCollections(root);
 const memoryNames = (d.CS_MEMORY_NAMES || '').trim();
-const memoryCount = d.HAS_CS_MEMORIES === 'true' && memoryNames ? memoryNames.split(/\s+/).length : 0;
+const allTopics = d.HAS_CS_MEMORIES === 'true' && memoryNames ? memoryNames.split(/\s+/) : [];
+const memoryCount = allTopics.length;
+const extraTopicCount = allTopics.filter((n) => n && n !== 'onboarding').length;
+const extraTopicNote = extraTopicCount > 0
+  ? ` (+ ${extraTopicCount} topic${extraTopicCount === 1 ? '' : 's'} via memory(action="list"))`
+  : '';
 const memoryLine =
   memoryCollections.length > 0
-    ? `run_command(command="codescout box memories") lists the project memories; \`codescout box memories show <entry> --full\` reads the ones matching your task.`
+    ? `run_command(command="codescout box memories list") lists the project memories (\`codescout box memories show <entry> --full\` reads one)${extraTopicNote}.`
     : memoryCount > 0
       ? `${memoryCount} project memories exist: memory(action="list"), then memory(action="read", topic="…") for the ones that match your task.`
       : `memory(action="list"), then read the topics matching your task.`;

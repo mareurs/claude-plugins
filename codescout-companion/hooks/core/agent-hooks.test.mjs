@@ -197,3 +197,39 @@ test('over modIo the same dispatch gives the same answer', async () => {
   assert.deepEqual(back(gotM, rootM), back(gotN, rootN));
   assert.deepEqual(back(delta({}, snapshot(rootM)), rootM), back(delta({}, snapshot(rootN)), rootN));
 });
+
+test('explore-inject prefers docs/boxes/memories/* (ADR 2026-12-21) on migrated foreign repos, skipping ended collections', async () => {
+  const root = mkRoot();
+  buildHooksWorld(root, sub([
+    { git: 'home' }, { git: 'endedOnly' }, { git: 'migrated' },
+    { file: 'home/.mcp.json', content: MCP },
+    { file: 'endedOnly/docs/boxes/memories/old/readme.md', content: '---\ntype: memory\nended: 2026-12-20\n---\n' },
+    { file: 'migrated/docs/boxes/memories/infra/ci/readme.md', content: '---\ntype: memory\n---\n' },
+  ], root));
+  let runs = 0;
+  const io = { ...worldIo(root), run: async () => { runs += 1; return null; } };
+  const facts = { HAS_CODESCOUT: 'true', BLOCK_READS: 'true' };
+
+  // Ended-only collection falls back to legacy memory(action="list")
+  const endedOut = await exploreInjectInput({
+    tool_name: 'Agent', cwd: `${root}/home`, session_id: 's',
+    tool_input: { subagent_type: 'general-purpose', prompt: `Check ${root}/endedOnly please` },
+  }, io, facts);
+  assert.ok(endedOut && endedOut.prompt.includes(`memory(action="list", workspace="${root}/endedOnly")`));
+
+  // Live memories box: general-purpose gets `codescout box memories list`, Explore gets read-only `tree`
+  const gpOut = await exploreInjectInput({
+    tool_name: 'Agent', cwd: `${root}/home`, session_id: 's',
+    tool_input: { subagent_type: 'general-purpose', prompt: `Check ${root}/migrated please` },
+  }, io, facts);
+  assert.ok(gpOut && gpOut.prompt.includes(`run_command(command="codescout box memories list", workspace="${root}/migrated")`), gpOut?.prompt);
+  assert.ok(!gpOut.prompt.includes('memory(action="list"'), gpOut.prompt);
+
+  const roOut = await exploreInjectInput({
+    tool_name: 'Agent', cwd: `${root}/home`, session_id: 's',
+    tool_input: { subagent_type: 'Explore', prompt: `Check ${root}/migrated please` },
+  }, io, facts);
+  assert.ok(roOut && roOut.prompt.includes(`tree(path="docs/boxes/memories", workspace="${root}/migrated")`), roOut?.prompt);
+  assert.ok(!roOut.prompt.includes('run_command(') && !roOut.prompt.includes('edit_code'), roOut.prompt);
+  assert.equal(runs, 0, 'no subprocess spawned');
+});

@@ -428,11 +428,20 @@ mkdir -p "$T/boxmem/.codescout/memories" "$T/boxmem/docs/boxes/memories/core"
 echo "# onboarding" > "$T/boxmem/.codescout/memories/onboarding.md"
 printf -- '---\ntype: memory\n---\n' > "$T/boxmem/docs/boxes/memories/core/readme.md"
 OUT=$(run_hook "$T/boxmem" "general-purpose")
-if assert_context_contains "$OUT" 'codescout box memories' \
+if assert_context_contains "$OUT" 'codescout box memories list' \
    && ! assert_context_contains "$OUT" 'project memories exist' \
+   && ! assert_context_contains "$OUT" 'memory(action="list")' \
    && ! assert_context_contains "$OUT" 'usually pay off'; then
-  pass "memories box: points subagent to codescout box memories without legacy topic bait"
-else fail "memories box: points subagent to codescout box memories" "$OUT"; fi
+  pass "memories box: points subagent to codescout box memories list without legacy topic bait"
+else fail "memories box: points subagent to codescout box memories list" "$OUT"; fi
+
+# Partially migrated repo (`memories/core` + non-onboarding `.codescout/memories/gotchas.md`) notes remaining topic count.
+echo "# gotchas" > "$T/boxmem/.codescout/memories/gotchas.md"
+OUT=$(run_hook "$T/boxmem" "general-purpose")
+if assert_context_contains "$OUT" 'codescout box memories list' \
+   && assert_context_contains "$OUT" '+ 1 topic via memory(action="list")'; then
+  pass "memories box (partial migration): notes remaining legacy topic count"
+else fail "memories box (partial migration): notes remaining legacy topic count" "$OUT"; fi
 
 # --- Non-git cwd → the `|| cwd` fallback. Every fixture above is a git repo,
 # --- so root always resolved via `git rev-parse --show-toplevel`; a plain
