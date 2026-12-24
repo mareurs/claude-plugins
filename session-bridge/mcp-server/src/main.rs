@@ -139,6 +139,12 @@ fn operator_sender(args: &OperatorArgs) -> String {
     }
 }
 
+/// The most characters of an operator's text: the limit of a Codex and an OpenCode question and message too.
+/// A question goes to the fork as one argument, which Linux caps at 128 KiB: 16000 characters are at most 64 KB.
+const MAX_OPERATOR_CHARS: usize = 16_000;
+/// Room for the JSON of the longest text, its characters escaped.
+const MAX_OPERATOR_INPUT: u64 = 128 * 1024;
+
 /// The `ask` request for an operator call: the model is the caller's, or the tool's default.
 fn operator_ask_args(args: OperatorArgs) -> session_bridge_mcp::tools::AskArgs {
     session_bridge_mcp::tools::AskArgs {
@@ -155,17 +161,20 @@ async fn operator_output(action: OperatorAction) -> anyhow::Result<String> {
 
     let mut raw = String::new();
     std::io::stdin()
-        .take(32 * 1024 + 1)
+        .take(MAX_OPERATOR_INPUT + 1)
         .read_to_string(&mut raw)?;
-    anyhow::ensure!(raw.len() <= 32 * 1024, "operator input exceeds 32 KiB");
+    anyhow::ensure!(
+        raw.len() as u64 <= MAX_OPERATOR_INPUT,
+        "operator input exceeds 128 KiB"
+    );
     let args: OperatorArgs = serde_json::from_str(&raw).context("invalid operator input")?;
     anyhow::ensure!(
         !args.key.is_empty()
             && !args.session_id.is_empty()
             && !args.text.trim().is_empty()
             && !args.text.contains('\0')
-            && args.text.chars().count() <= 1900,
-        "an exact key, a session id and 1 to 1900 characters of text are required"
+            && args.text.chars().count() <= MAX_OPERATOR_CHARS,
+        "an exact key, a session id and 1 to {MAX_OPERATOR_CHARS} characters of text are required"
     );
 
     let roots = Roots::system();
