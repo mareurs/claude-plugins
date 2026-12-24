@@ -32,7 +32,10 @@ run_hook() {
 INPUT=$(printf '{"cwd":"%s","session_id":"size-sid","source":"startup"}' "$T/proj")
 OUT=$(echo "$INPUT" | run_hook)
 CTX=$(echo "$OUT" | jq -r '.hookSpecificOutput.additionalContext // empty')
-SIZE=${#CTX}
+# The size in bytes, with the fixture path replaced by a project path of 41 B, so that the result depends on neither
+# TMPDIR nor the locale.
+payload_size() { local s=${1//"$T/proj"//home/user/work/some-group/a-project-name}; printf '%s' "$s" | wc -c; }
+SIZE=$(payload_size "$CTX")
 
 # Test 1: total payload size budget. 2900 B, not 2048: the start text of the scratch box alone takes up to
 # 1200 B; Test 8 measures the payload that holds it with a fake binary. The 2 KB preview guard is Test 2.
@@ -102,7 +105,7 @@ run_fake_hook() {
     | jq -r '.hookSpecificOutput.additionalContext // empty'
 }
 check_scratch_payload() { # <label> <text the payload must hold> <context>
-  local size=${#3}
+  local size; size=$(payload_size "$3")
   if [ "$size" -le 2900 ] && printf '%s' "$3" | grep -qF "$2" \
      && printf '%s' "$3" | head -c 2048 | grep -q "codescout-companion:reconnaissance"; then
     pass "$1: payload $size B <= 2900, recon pointer in first 2 KB"

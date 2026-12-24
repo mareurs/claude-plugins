@@ -176,8 +176,8 @@ if (source === 'compact') {
 const BOOTSTRAP_SUPPRESSED_SOURCES = new Set(['compact', 'resume', 'clear']);
 if (!inWorktree && !BOOTSTRAP_SUPPRESSED_SOURCES.has(source) && cwd) {
   msg += `PROJECT BOOTSTRAP: As your FIRST codescout action, call
-workspace(action="activate", path="${cwd}") to
-bootstrap this project — it prewarms LSP and auto-registers dependencies.
+workspace(action="activate", path="${cwd}").
+It prewarms LSP and registers dependencies.
 
 `;
 }
@@ -568,11 +568,11 @@ if (sessionId) {
 }
 
 // Iron Laws reminder.
-msg += `CODESCOUT RULES (compression-resilient reminder):
+msg += `CODESCOUT RULES:
 • Source code: symbols (list + find), not whole-file read_file/Read
 • Code edits: edit_code (LSP-aware; action=replace/insert/remove/rename), NOT edit_file/Edit for structural changes
 • Shell commands: run_command, NOT Bash — output buffers save tokens
-• Markdown: read_file returns the heading map (heading= for a section); edit_file edits by heading — managed trackers go through codescout box or codescout call doc
+• Markdown: read_file returns the heading map (heading= for a section); edit_file edits by heading; trackers: codescout box or codescout call doc
 • Never pipe unbounded run_command output — run bare, query @cmd_* buffer. No && or ; after a pipe
 
 `;
