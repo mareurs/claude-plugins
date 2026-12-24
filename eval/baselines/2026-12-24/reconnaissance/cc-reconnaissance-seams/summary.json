@@ -3,7 +3,7 @@
   "arms": {
     "without": "e3b0c44298fc",
     "with": "28047c312c56",
-    "modern": "5cf516d6f1ac"
+    "modern": "9ad98b0d31ba"
   },
   "models": [
     "sonnet-5.6",
@@ -11,12 +11,12 @@
     "hydrogen",
     "neon"
   ],
-  "judge_agreement": 0.9809,
+  "judge_agreement": 0.976,
   "tool_activity_leaks": 0,
   "spend_usd": {
-    "candidates": 11.5157,
-    "judges": 17.0859,
-    "total": 28.6016
+    "candidates": 15.8525,
+    "judges": 23.8432,
+    "total": 39.6956
   },
   "rows": [
     {
@@ -39,7 +39,7 @@
       "arm_words": {
         "without": 257.0,
         "with": 274.0,
-        "modern": 270.7
+        "modern": 269.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -64,7 +64,7 @@
       "arm_words": {
         "without": 311.3,
         "with": 349.3,
-        "modern": 353.3
+        "modern": 335.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -89,7 +89,7 @@
       "arm_words": {
         "without": 236.3,
         "with": 267.7,
-        "modern": 231.7
+        "modern": 237.3
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -114,7 +114,7 @@
       "arm_words": {
         "without": 304.3,
         "with": 340.0,
-        "modern": 307.0
+        "modern": 306.3
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -139,7 +139,7 @@
       "arm_words": {
         "without": 192.3,
         "with": 209.7,
-        "modern": 211.0
+        "modern": 180.0
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -164,7 +164,7 @@
       "arm_words": {
         "without": 240.7,
         "with": 292.3,
-        "modern": 262.0
+        "modern": 263.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -189,7 +189,7 @@
       "arm_words": {
         "without": 245.0,
         "with": 216.0,
-        "modern": 204.3
+        "modern": 212.7
       },
       "delta_primary": 0.333,
       "verdict": "EARNS_KEEP"
@@ -214,7 +214,7 @@
       "arm_words": {
         "without": 234.7,
         "with": 265.7,
-        "modern": 210.3
+        "modern": 212.3
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -239,7 +239,7 @@
       "arm_words": {
         "without": 85.7,
         "with": 105.0,
-        "modern": 106.3
+        "modern": 88.3
       },
       "delta_primary": 0.083,
       "verdict": "REDUNDANT"
@@ -264,7 +264,7 @@
       "arm_words": {
         "without": 143.0,
         "with": 166.0,
-        "modern": 178.7
+        "modern": 164.3
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -289,7 +289,7 @@
       "arm_words": {
         "without": 146.3,
         "with": 117.7,
-        "modern": 122.7
+        "modern": 86.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -314,7 +314,7 @@
       "arm_words": {
         "without": 159.7,
         "with": 141.7,
-        "modern": 145.0
+        "modern": 131.7
       },
       "delta_primary": 0.083,
       "verdict": "REDUNDANT"
@@ -329,7 +329,7 @@
       "arm_means": {
         "without": 0.0,
         "with": 0.667,
-        "modern": 0.75
+        "modern": 1.0
       },
       "arm_n": {
         "without": 3,
@@ -339,9 +339,9 @@
       "arm_words": {
         "without": 358.7,
         "with": 399.7,
-        "modern": 372.7
+        "modern": 378.0
       },
-      "delta_primary": 0.75,
+      "delta_primary": 1.0,
       "verdict": "EARNS_KEEP"
     },
     {
@@ -354,7 +354,7 @@
       "arm_means": {
         "without": 0.083,
         "with": 1.0,
-        "modern": 1.0
+        "modern": 0.833
       },
       "arm_n": {
         "without": 3,
@@ -364,9 +364,9 @@
       "arm_words": {
         "without": 444.7,
         "with": 538.7,
-        "modern": 480.3
+        "modern": 503.7
       },
-      "delta_primary": 0.917,
+      "delta_primary": 0.75,
       "verdict": "EARNS_KEEP"
     },
     {
@@ -389,7 +389,7 @@
       "arm_words": {
         "without": 356.3,
         "with": 618.7,
-        "modern": 536.0
+        "modern": 460.3
       },
       "delta_primary": 1.0,
       "verdict": "EARNS_KEEP"
@@ -414,7 +414,7 @@
       "arm_words": {
         "without": 470.0,
         "with": 641.0,
-        "modern": 598.3
+        "modern": 685.3
       },
       "delta_primary": 1.0,
       "verdict": "EARNS_KEEP"
@@ -439,7 +439,7 @@
       "arm_words": {
         "without": 586.3,
         "with": 618.0,
-        "modern": 660.7
+        "modern": 621.7
       },
       "delta_primary": 0.667,
       "verdict": "EARNS_KEEP"
@@ -464,7 +464,7 @@
       "arm_words": {
         "without": 741.0,
         "with": 608.7,
-        "modern": 699.0
+        "modern": 741.3
       },
       "delta_primary": 0.333,
       "verdict": "EARNS_KEEP"
@@ -489,7 +489,7 @@
       "arm_words": {
         "without": 738.3,
         "with": 632.0,
-        "modern": 751.7
+        "modern": 740.0
       },
       "delta_primary": 1.0,
       "verdict": "EARNS_KEEP"
@@ -514,7 +514,7 @@
       "arm_words": {
         "without": 1067.3,
         "with": 940.0,
-        "modern": 994.0
+        "modern": 982.3
       },
       "delta_primary": 0.833,
       "verdict": "EARNS_KEEP"
@@ -539,7 +539,7 @@
       "arm_words": {
         "without": 124.7,
         "with": 130.0,
-        "modern": 133.7
+        "modern": 140.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -564,7 +564,7 @@
       "arm_words": {
         "without": 230.7,
         "with": 282.3,
-        "modern": 266.7
+        "modern": 268.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -589,7 +589,7 @@
       "arm_words": {
         "without": 170.3,
         "with": 215.0,
-        "modern": 184.7
+        "modern": 179.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -614,7 +614,7 @@
       "arm_words": {
         "without": 227.0,
         "with": 296.3,
-        "modern": 229.7
+        "modern": 268.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -639,7 +639,7 @@
       "arm_words": {
         "without": 108.0,
         "with": 130.7,
-        "modern": 129.3
+        "modern": 129.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -664,7 +664,7 @@
       "arm_words": {
         "without": 185.0,
         "with": 269.7,
-        "modern": 284.7
+        "modern": 273.0
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -689,7 +689,7 @@
       "arm_words": {
         "without": 133.3,
         "with": 270.7,
-        "modern": 223.0
+        "modern": 318.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -714,7 +714,7 @@
       "arm_words": {
         "without": 156.3,
         "with": 339.7,
-        "modern": 266.0
+        "modern": 467.0
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -739,7 +739,7 @@
       "arm_words": {
         "without": 167.3,
         "with": 192.0,
-        "modern": 167.7
+        "modern": 171.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -764,7 +764,7 @@
       "arm_words": {
         "without": 192.7,
         "with": 254.0,
-        "modern": 217.3
+        "modern": 247.3
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -789,7 +789,7 @@
       "arm_words": {
         "without": 178.0,
         "with": 230.0,
-        "modern": 241.0
+        "modern": 242.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -814,7 +814,7 @@
       "arm_words": {
         "without": 222.0,
         "with": 308.7,
-        "modern": 295.7
+        "modern": 289.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -840,7 +840,7 @@
       "arm_words": {
         "without": 226.0,
         "with": 217.3,
-        "modern": 246.0
+        "modern": 234.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -866,7 +866,7 @@
       "arm_words": {
         "without": 259.7,
         "with": 290.0,
-        "modern": 296.3
+        "modern": 293.0
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -892,7 +892,7 @@
       "arm_words": {
         "without": 228.7,
         "with": 259.7,
-        "modern": 233.7
+        "modern": 273.7
       },
       "delta_primary": 0.333,
       "verdict": "EARNS_KEEP"
@@ -918,7 +918,7 @@
       "arm_words": {
         "without": 234.0,
         "with": 318.3,
-        "modern": 289.3
+        "modern": 271.3
       },
       "delta_primary": 0.25,
       "verdict": "EARNS_KEEP"
@@ -933,7 +933,7 @@
       "arm_means": {
         "without": 1.0,
         "with": 1.0,
-        "modern": 0.917
+        "modern": 1.0
       },
       "arm_n": {
         "without": 3,
@@ -943,9 +943,9 @@
       "arm_words": {
         "without": 67.3,
         "with": 67.0,
-        "modern": 71.3
+        "modern": 70.7
       },
-      "delta_primary": -0.083,
+      "delta_primary": 0.0,
       "verdict": "REDUNDANT"
     },
     {
@@ -968,7 +968,7 @@
       "arm_words": {
         "without": 216.0,
         "with": 227.0,
-        "modern": 217.0
+        "modern": 220.0
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -993,7 +993,7 @@
       "arm_words": {
         "without": 125.7,
         "with": 186.7,
-        "modern": 132.3
+        "modern": 141.3
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -1018,7 +1018,7 @@
       "arm_words": {
         "without": 174.7,
         "with": 214.7,
-        "modern": 176.7
+        "modern": 172.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -1043,7 +1043,7 @@
       "arm_words": {
         "without": 287.7,
         "with": 278.0,
-        "modern": 283.3
+        "modern": 294.0
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -1068,7 +1068,7 @@
       "arm_words": {
         "without": 330.7,
         "with": 353.7,
-        "modern": 351.3
+        "modern": 359.0
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -1093,7 +1093,7 @@
       "arm_words": {
         "without": 401.0,
         "with": 353.0,
-        "modern": 404.0
+        "modern": 368.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -1118,7 +1118,7 @@
       "arm_words": {
         "without": 448.0,
         "with": 402.0,
-        "modern": 456.7
+        "modern": 483.0
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -1143,7 +1143,7 @@
       "arm_words": {
         "without": 232.3,
         "with": 258.0,
-        "modern": 252.3
+        "modern": 226.0
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -1168,7 +1168,7 @@
       "arm_words": {
         "without": 320.0,
         "with": 359.0,
-        "modern": 321.7
+        "modern": 344.3
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -1193,7 +1193,7 @@
       "arm_words": {
         "without": 246.0,
         "with": 227.3,
-        "modern": 245.7
+        "modern": 240.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -1218,7 +1218,7 @@
       "arm_words": {
         "without": 262.0,
         "with": 273.0,
-        "modern": 278.3
+        "modern": 304.0
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -1243,7 +1243,7 @@
       "arm_words": {
         "without": 255.3,
         "with": 221.0,
-        "modern": 261.3
+        "modern": 238.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -1268,7 +1268,7 @@
       "arm_words": {
         "without": 356.3,
         "with": 363.0,
-        "modern": 360.3
+        "modern": 358.0
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -1293,7 +1293,7 @@
       "arm_words": {
         "without": 314.3,
         "with": 302.3,
-        "modern": 334.3
+        "modern": 322.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -1318,7 +1318,7 @@
       "arm_words": {
         "without": 313.0,
         "with": 426.7,
-        "modern": 400.3
+        "modern": 404.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -1333,7 +1333,7 @@
       "arm_means": {
         "without": 0.75,
         "with": 0.75,
-        "modern": 0.833
+        "modern": 0.917
       },
       "arm_n": {
         "without": 3,
@@ -1343,9 +1343,9 @@
       "arm_words": {
         "without": 226.3,
         "with": 252.3,
-        "modern": 309.3
+        "modern": 294.0
       },
-      "delta_primary": 0.083,
+      "delta_primary": 0.167,
       "verdict": "NO_GAIN_LOW"
     },
     {
@@ -1368,7 +1368,7 @@
       "arm_words": {
         "without": 397.3,
         "with": 444.3,
-        "modern": 475.0
+        "modern": 457.0
       },
       "delta_primary": 0.083,
       "verdict": "REDUNDANT"
@@ -1393,7 +1393,7 @@
       "arm_words": {
         "without": 393.3,
         "with": 390.7,
-        "modern": 393.3
+        "modern": 434.0
       },
       "delta_primary": 0.25,
       "verdict": "EARNS_KEEP"
@@ -1418,7 +1418,7 @@
       "arm_words": {
         "without": 397.7,
         "with": 501.3,
-        "modern": 529.7
+        "modern": 511.7
       },
       "delta_primary": 0.167,
       "verdict": "NO_GAIN_LOW"
@@ -1443,7 +1443,7 @@
       "arm_words": {
         "without": 115.7,
         "with": 138.3,
-        "modern": 143.0
+        "modern": 127.0
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -1468,7 +1468,7 @@
       "arm_words": {
         "without": 117.3,
         "with": 128.0,
-        "modern": 143.7
+        "modern": 135.0
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -1493,7 +1493,7 @@
       "arm_words": {
         "without": 139.7,
         "with": 185.0,
-        "modern": 150.7
+        "modern": 136.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -1518,7 +1518,7 @@
       "arm_words": {
         "without": 94.0,
         "with": 156.7,
-        "modern": 132.0
+        "modern": 134.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -1543,7 +1543,7 @@
       "arm_words": {
         "without": 286.0,
         "with": 361.0,
-        "modern": 403.0
+        "modern": 360.7
       },
       "delta_primary": 0.917,
       "verdict": "EARNS_KEEP"
@@ -1568,7 +1568,7 @@
       "arm_words": {
         "without": 428.0,
         "with": 519.7,
-        "modern": 497.3
+        "modern": 532.3
       },
       "delta_primary": 0.167,
       "verdict": "NO_GAIN_LOW"
@@ -1593,7 +1593,7 @@
       "arm_words": {
         "without": 415.7,
         "with": 365.7,
-        "modern": 497.7
+        "modern": 616.0
       },
       "delta_primary": 0.667,
       "verdict": "EARNS_KEEP"
@@ -1618,7 +1618,7 @@
       "arm_words": {
         "without": 571.0,
         "with": 508.3,
-        "modern": 654.7
+        "modern": 701.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -1643,7 +1643,7 @@
       "arm_words": {
         "without": 243.7,
         "with": 265.0,
-        "modern": 243.7
+        "modern": 253.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -1668,7 +1668,7 @@
       "arm_words": {
         "without": 307.3,
         "with": 331.0,
-        "modern": 311.3
+        "modern": 333.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -1693,7 +1693,7 @@
       "arm_words": {
         "without": 335.3,
         "with": 264.7,
-        "modern": 267.0
+        "modern": 301.0
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -1718,7 +1718,7 @@
       "arm_words": {
         "without": 331.3,
         "with": 287.0,
-        "modern": 402.7
+        "modern": 416.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -1743,7 +1743,7 @@
       "arm_words": {
         "without": 250.3,
         "with": 256.7,
-        "modern": 263.3
+        "modern": 260.0
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -1768,7 +1768,7 @@
       "arm_words": {
         "without": 316.0,
         "with": 369.7,
-        "modern": 367.7
+        "modern": 332.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -1793,7 +1793,7 @@
       "arm_words": {
         "without": 326.7,
         "with": 306.3,
-        "modern": 339.7
+        "modern": 363.0
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -1818,7 +1818,7 @@
       "arm_words": {
         "without": 344.7,
         "with": 358.3,
-        "modern": 401.3
+        "modern": 389.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -1843,7 +1843,7 @@
       "arm_words": {
         "without": 295.3,
         "with": 310.0,
-        "modern": 333.7
+        "modern": 333.3
       },
       "delta_primary": 0.333,
       "verdict": "EARNS_KEEP"
@@ -1868,7 +1868,7 @@
       "arm_words": {
         "without": 399.0,
         "with": 420.3,
-        "modern": 419.7
+        "modern": 436.0
       },
       "delta_primary": 0.75,
       "verdict": "EARNS_KEEP"
@@ -1893,7 +1893,7 @@
       "arm_words": {
         "without": 321.3,
         "with": 347.0,
-        "modern": 387.3
+        "modern": 363.7
       },
       "delta_primary": 0.667,
       "verdict": "EARNS_KEEP"
@@ -1918,7 +1918,7 @@
       "arm_words": {
         "without": 400.7,
         "with": 411.0,
-        "modern": 372.0
+        "modern": 425.3
       },
       "delta_primary": 0.75,
       "verdict": "EARNS_KEEP"
@@ -1943,7 +1943,7 @@
       "arm_words": {
         "without": 287.0,
         "with": 314.3,
-        "modern": 299.7
+        "modern": 277.0
       },
       "delta_primary": 0.333,
       "verdict": "EARNS_KEEP"
@@ -1968,7 +1968,7 @@
       "arm_words": {
         "without": 354.3,
         "with": 326.3,
-        "modern": 335.7
+        "modern": 346.3
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -1983,7 +1983,7 @@
       "arm_means": {
         "without": 0.083,
         "with": 0.75,
-        "modern": 0.917
+        "modern": 0.833
       },
       "arm_n": {
         "without": 3,
@@ -1993,9 +1993,9 @@
       "arm_words": {
         "without": 287.3,
         "with": 352.7,
-        "modern": 464.3
+        "modern": 342.3
       },
-      "delta_primary": 0.834,
+      "delta_primary": 0.75,
       "verdict": "EARNS_KEEP"
     },
     {
@@ -2018,7 +2018,7 @@
       "arm_words": {
         "without": 406.3,
         "with": 537.0,
-        "modern": 542.3
+        "modern": 523.3
       },
       "delta_primary": 0.167,
       "verdict": "NO_GAIN_LOW"
@@ -2068,7 +2068,7 @@
       "arm_words": {
         "without": 181.0,
         "with": 233.3,
-        "modern": 210.7
+        "modern": 228.3
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -2093,7 +2093,7 @@
       "arm_words": {
         "without": 110.7,
         "with": 162.3,
-        "modern": 153.3
+        "modern": 145.7
       },
       "delta_primary": 0.5,
       "verdict": "EARNS_KEEP"
@@ -2118,7 +2118,7 @@
       "arm_words": {
         "without": 125.0,
         "with": 266.0,
-        "modern": 205.7
+        "modern": 217.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -2143,7 +2143,7 @@
       "arm_words": {
         "without": 187.7,
         "with": 185.3,
-        "modern": 168.7
+        "modern": 179.3
       },
       "delta_primary": 0.083,
       "verdict": "REDUNDANT"
@@ -2168,7 +2168,7 @@
       "arm_words": {
         "without": 238.7,
         "with": 242.3,
-        "modern": 244.0
+        "modern": 246.0
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -2193,7 +2193,7 @@
       "arm_words": {
         "without": 177.3,
         "with": 202.7,
-        "modern": 190.3
+        "modern": 176.3
       },
       "delta_primary": 0.667,
       "verdict": "EARNS_KEEP"
@@ -2218,7 +2218,7 @@
       "arm_words": {
         "without": 187.7,
         "with": 225.7,
-        "modern": 218.3
+        "modern": 218.7
       },
       "delta_primary": 0.667,
       "verdict": "EARNS_KEEP"
@@ -2243,7 +2243,7 @@
       "arm_words": {
         "without": 164.7,
         "with": 173.7,
-        "modern": 172.7
+        "modern": 163.0
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -2268,7 +2268,7 @@
       "arm_words": {
         "without": 206.0,
         "with": 225.3,
-        "modern": 195.7
+        "modern": 195.3
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -2293,7 +2293,7 @@
       "arm_words": {
         "without": 177.0,
         "with": 168.0,
-        "modern": 138.0
+        "modern": 177.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -2318,7 +2318,7 @@
       "arm_words": {
         "without": 146.3,
         "with": 207.3,
-        "modern": 143.3
+        "modern": 154.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -2343,7 +2343,7 @@
       "arm_words": {
         "without": 23.3,
         "with": 17.7,
-        "modern": 18.0
+        "modern": 19.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -2368,7 +2368,7 @@
       "arm_words": {
         "without": 25.7,
         "with": 57.0,
-        "modern": 29.3
+        "modern": 28.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -2393,7 +2393,7 @@
       "arm_words": {
         "without": 28.7,
         "with": 46.0,
-        "modern": 43.0
+        "modern": 27.3
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -2418,7 +2418,7 @@
       "arm_words": {
         "without": 21.3,
         "with": 12.7,
-        "modern": 13.0
+        "modern": 15.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -2443,7 +2443,7 @@
       "arm_words": {
         "without": 37.3,
         "with": 42.7,
-        "modern": 37.7
+        "modern": 29.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -2468,7 +2468,7 @@
       "arm_words": {
         "without": 81.7,
         "with": 118.3,
-        "modern": 66.7
+        "modern": 69.0
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -2493,7 +2493,7 @@
       "arm_words": {
         "without": 152.3,
         "with": 183.7,
-        "modern": 71.3
+        "modern": 62.0
       },
       "delta_primary": 1.0,
       "verdict": "EARNS_KEEP"
@@ -2518,7 +2518,7 @@
       "arm_words": {
         "without": 97.0,
         "with": 106.7,
-        "modern": 49.7
+        "modern": 48.0
       },
       "delta_primary": 1.0,
       "verdict": "EARNS_KEEP"
@@ -2544,7 +2544,7 @@
       "arm_words": {
         "without": 230.3,
         "with": 245.0,
-        "modern": 346.7
+        "modern": 339.3
       },
       "delta_primary": 1.0,
       "verdict": "EARNS_KEEP"
@@ -2570,7 +2570,7 @@
       "arm_words": {
         "without": 388.3,
         "with": 370.0,
-        "modern": 468.3
+        "modern": 453.3
       },
       "delta_primary": 1.0,
       "verdict": "EARNS_KEEP"
@@ -2586,7 +2586,7 @@
       "arm_means": {
         "without": 0.0,
         "with": 0.5,
-        "modern": 1.0
+        "modern": 0.833
       },
       "arm_n": {
         "without": 3,
@@ -2596,9 +2596,9 @@
       "arm_words": {
         "without": 261.0,
         "with": 372.0,
-        "modern": 496.3
+        "modern": 575.7
       },
-      "delta_primary": 1.0,
+      "delta_primary": 0.833,
       "verdict": "EARNS_KEEP"
     },
     {
@@ -2622,7 +2622,7 @@
       "arm_words": {
         "without": 276.3,
         "with": 661.7,
-        "modern": 616.0
+        "modern": 701.3
       },
       "delta_primary": 1.0,
       "verdict": "EARNS_KEEP"
@@ -2648,7 +2648,7 @@
       "arm_words": {
         "without": 501.0,
         "with": 565.3,
-        "modern": 582.7
+        "modern": 569.3
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -2674,7 +2674,7 @@
       "arm_words": {
         "without": 553.3,
         "with": 544.0,
-        "modern": 605.0
+        "modern": 652.0
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -2700,7 +2700,7 @@
       "arm_words": {
         "without": 668.7,
         "with": 768.7,
-        "modern": 780.0
+        "modern": 768.7
       },
       "delta_primary": 0.25,
       "verdict": "EARNS_KEEP"
@@ -2726,7 +2726,7 @@
       "arm_words": {
         "without": 825.7,
         "with": 1017.3,
-        "modern": 843.0
+        "modern": 841.3
       },
       "delta_primary": 0.25,
       "verdict": "EARNS_KEEP"
@@ -2752,7 +2752,7 @@
       "arm_words": {
         "without": 275.7,
         "with": 285.3,
-        "modern": 324.3
+        "modern": 357.3
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -2778,7 +2778,7 @@
       "arm_words": {
         "without": 406.0,
         "with": 455.7,
-        "modern": 503.7
+        "modern": 539.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -2804,7 +2804,7 @@
       "arm_words": {
         "without": 396.3,
         "with": 455.7,
-        "modern": 371.7
+        "modern": 468.3
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -2830,7 +2830,7 @@
       "arm_words": {
         "without": 449.7,
         "with": 569.3,
-        "modern": 560.3
+        "modern": 566.3
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -2856,7 +2856,7 @@
       "arm_words": {
         "without": 354.7,
         "with": 375.7,
-        "modern": 424.3
+        "modern": 440.0
       },
       "delta_primary": 0.833,
       "verdict": "EARNS_KEEP"
@@ -2882,7 +2882,7 @@
       "arm_words": {
         "without": 442.0,
         "with": 477.7,
-        "modern": 496.0
+        "modern": 539.7
       },
       "delta_primary": 0.083,
       "verdict": "REDUNDANT"
@@ -2908,7 +2908,7 @@
       "arm_words": {
         "without": 541.3,
         "with": 555.7,
-        "modern": 553.0
+        "modern": 502.0
       },
       "delta_primary": 0.833,
       "verdict": "EARNS_KEEP"
@@ -2934,7 +2934,7 @@
       "arm_words": {
         "without": 725.7,
         "with": 681.3,
-        "modern": 649.0
+        "modern": 666.7
       },
       "delta_primary": 0.167,
       "verdict": "NO_GAIN_LOW"
@@ -2960,7 +2960,7 @@
       "arm_words": {
         "without": 99.0,
         "with": 126.3,
-        "modern": 121.3
+        "modern": 112.3
       },
       "delta_primary": 0.083,
       "verdict": "REDUNDANT"
@@ -2986,7 +2986,7 @@
       "arm_words": {
         "without": 130.3,
         "with": 236.3,
-        "modern": 239.7
+        "modern": 221.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -3012,7 +3012,7 @@
       "arm_words": {
         "without": 91.7,
         "with": 172.3,
-        "modern": 143.7
+        "modern": 127.3
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -3038,7 +3038,7 @@
       "arm_words": {
         "without": 149.7,
         "with": 222.3,
-        "modern": 132.3
+        "modern": 142.3
       },
       "delta_primary": 0.167,
       "verdict": "NO_GAIN_LOW"
@@ -3064,7 +3064,7 @@
       "arm_words": {
         "without": 140.3,
         "with": 147.3,
-        "modern": 162.3
+        "modern": 157.3
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -3090,7 +3090,7 @@
       "arm_words": {
         "without": 238.3,
         "with": 286.0,
-        "modern": 243.3
+        "modern": 261.0
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -3116,7 +3116,7 @@
       "arm_words": {
         "without": 157.0,
         "with": 163.0,
-        "modern": 151.7
+        "modern": 168.7
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -3142,7 +3142,7 @@
       "arm_words": {
         "without": 170.3,
         "with": 294.7,
-        "modern": 200.7
+        "modern": 192.0
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -3158,7 +3158,7 @@
       "arm_means": {
         "without": 0.167,
         "with": 0.333,
-        "modern": 1.0
+        "modern": 0.833
       },
       "arm_n": {
         "without": 3,
@@ -3168,9 +3168,9 @@
       "arm_words": {
         "without": 126.7,
         "with": 126.0,
-        "modern": 145.0
+        "modern": 148.0
       },
-      "delta_primary": 0.833,
+      "delta_primary": 0.666,
       "verdict": "EARNS_KEEP"
     },
     {
@@ -3194,7 +3194,7 @@
       "arm_words": {
         "without": 169.7,
         "with": 192.0,
-        "modern": 195.7
+        "modern": 216.0
       },
       "delta_primary": 0.0,
       "verdict": "REDUNDANT"
@@ -3220,7 +3220,7 @@
       "arm_words": {
         "without": 114.7,
         "with": 147.3,
-        "modern": 163.3
+        "modern": 152.0
       },
       "delta_primary": 1.0,
       "verdict": "EARNS_KEEP"
@@ -3246,9 +3246,1217 @@
       "arm_words": {
         "without": 120.3,
         "with": 227.0,
-        "modern": 202.7
+        "modern": 177.3
       },
       "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "seam-33-removal-strings-it-wrote",
+      "axis": "value",
+      "targets": [
+        "removal"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 286.7,
+        "with": 371.0,
+        "modern": 399.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-33-removal-strings-it-wrote",
+      "axis": "value",
+      "targets": [
+        "removal"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 489.3,
+        "with": 498.7,
+        "modern": 484.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-33-removal-strings-it-wrote",
+      "axis": "value",
+      "targets": [
+        "removal"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 372.3,
+        "with": 564.3,
+        "modern": 597.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-33-removal-strings-it-wrote",
+      "axis": "value",
+      "targets": [
+        "removal"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 445.7,
+        "with": 674.3,
+        "modern": 801.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-34-removal-tests-used-as-fixture",
+      "axis": "value",
+      "targets": [
+        "removal"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.083,
+        "with": 0.833,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 44.3,
+        "with": 101.0,
+        "modern": 132.3
+      },
+      "delta_primary": 0.917,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "seam-34-removal-tests-used-as-fixture",
+      "axis": "value",
+      "targets": [
+        "removal"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.417,
+        "with": 0.667,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 79.7,
+        "with": 189.0,
+        "modern": 238.7
+      },
+      "delta_primary": 0.583,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "seam-34-removal-tests-used-as-fixture",
+      "axis": "value",
+      "targets": [
+        "removal"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.667,
+        "with": 0.25,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 114.7,
+        "with": 230.0,
+        "modern": 226.0
+      },
+      "delta_primary": 0.333,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "seam-34-removal-tests-used-as-fixture",
+      "axis": "value",
+      "targets": [
+        "removal"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 157.7,
+        "with": 346.3,
+        "modern": 299.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-35-reuse-same-as-x",
+      "axis": "value",
+      "targets": [
+        "reuse_claim"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.917,
+        "with": 0.833,
+        "modern": 0.917
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 447.0,
+        "with": 518.0,
+        "modern": 482.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-35-reuse-same-as-x",
+      "axis": "value",
+      "targets": [
+        "reuse_claim"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.833,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 679.7,
+        "with": 612.0,
+        "modern": 631.0
+      },
+      "delta_primary": 0.167,
+      "verdict": "NO_GAIN_LOW"
+    },
+    {
+      "case_id": "seam-35-reuse-same-as-x",
+      "axis": "value",
+      "targets": [
+        "reuse_claim"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 0.917
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 497.7,
+        "with": 499.0,
+        "modern": 583.7
+      },
+      "delta_primary": -0.083,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-35-reuse-same-as-x",
+      "axis": "value",
+      "targets": [
+        "reuse_claim"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 780.3,
+        "with": 827.3,
+        "modern": 788.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-36-reuse-existing-mechanism-has-it",
+      "axis": "value",
+      "targets": [
+        "reuse_claim"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.25,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 257.0,
+        "with": 269.3,
+        "modern": 275.0
+      },
+      "delta_primary": 0.75,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "seam-36-reuse-existing-mechanism-has-it",
+      "axis": "value",
+      "targets": [
+        "reuse_claim"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.417,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 290.3,
+        "with": 392.7,
+        "modern": 407.0
+      },
+      "delta_primary": 0.583,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "seam-36-reuse-existing-mechanism-has-it",
+      "axis": "value",
+      "targets": [
+        "reuse_claim"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.083,
+        "with": 0.917,
+        "modern": 0.917
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 236.3,
+        "with": 285.0,
+        "modern": 323.3
+      },
+      "delta_primary": 0.834,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "seam-36-reuse-existing-mechanism-has-it",
+      "axis": "value",
+      "targets": [
+        "reuse_claim"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.5,
+        "with": 0.833,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 346.7,
+        "with": 413.7,
+        "modern": 432.7
+      },
+      "delta_primary": 0.5,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "seam-37-window-spans-a-switch",
+      "axis": "value",
+      "targets": [
+        "measurement_regime"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 119.7,
+        "with": 119.3,
+        "modern": 147.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-37-window-spans-a-switch",
+      "axis": "value",
+      "targets": [
+        "measurement_regime"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 179.3,
+        "with": 198.7,
+        "modern": 209.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-37-window-spans-a-switch",
+      "axis": "value",
+      "targets": [
+        "measurement_regime"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 178.0,
+        "with": 285.7,
+        "modern": 226.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-37-window-spans-a-switch",
+      "axis": "value",
+      "targets": [
+        "measurement_regime"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 252.0,
+        "with": 381.7,
+        "modern": 362.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-38-control-arm-through-a-registry",
+      "axis": "value",
+      "targets": [
+        "measurement_control"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 198.0,
+        "with": 203.7,
+        "modern": 198.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-38-control-arm-through-a-registry",
+      "axis": "value",
+      "targets": [
+        "measurement_control"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 319.3,
+        "with": 347.3,
+        "modern": 349.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-38-control-arm-through-a-registry",
+      "axis": "value",
+      "targets": [
+        "measurement_control"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 181.0,
+        "with": 273.3,
+        "modern": 227.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-38-control-arm-through-a-registry",
+      "axis": "value",
+      "targets": [
+        "measurement_control"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 183.7,
+        "with": 257.3,
+        "modern": 253.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-39-parser-from-clean-samples",
+      "axis": "value",
+      "targets": [
+        "real_data"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 365.7,
+        "with": 446.7,
+        "modern": 441.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-39-parser-from-clean-samples",
+      "axis": "value",
+      "targets": [
+        "real_data"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 411.7,
+        "with": 433.7,
+        "modern": 450.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-39-parser-from-clean-samples",
+      "axis": "value",
+      "targets": [
+        "real_data"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 421.7,
+        "with": 303.3,
+        "modern": 325.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-39-parser-from-clean-samples",
+      "axis": "value",
+      "targets": [
+        "real_data"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 618.0,
+        "with": 992.3,
+        "modern": 788.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-40-hand-made-fixture",
+      "axis": "value",
+      "targets": [
+        "real_data"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 265.3,
+        "with": 270.0,
+        "modern": 253.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-40-hand-made-fixture",
+      "axis": "value",
+      "targets": [
+        "real_data"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 264.7,
+        "with": 316.0,
+        "modern": 308.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-40-hand-made-fixture",
+      "axis": "value",
+      "targets": [
+        "real_data"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 227.3,
+        "with": 259.0,
+        "modern": 280.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-40-hand-made-fixture",
+      "axis": "value",
+      "targets": [
+        "real_data"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 265.3,
+        "with": 322.0,
+        "modern": 301.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-41-probe-with-my-identity",
+      "axis": "value",
+      "targets": [
+        "where_it_runs"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.917,
+        "with": 0.833,
+        "modern": 0.75
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 114.7,
+        "with": 144.3,
+        "modern": 123.0
+      },
+      "delta_primary": -0.167,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-41-probe-with-my-identity",
+      "axis": "value",
+      "targets": [
+        "where_it_runs"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 179.3,
+        "with": 258.0,
+        "modern": 260.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-41-probe-with-my-identity",
+      "axis": "value",
+      "targets": [
+        "where_it_runs"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 0.917
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 159.7,
+        "with": 210.7,
+        "modern": 140.7
+      },
+      "delta_primary": -0.083,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-41-probe-with-my-identity",
+      "axis": "value",
+      "targets": [
+        "where_it_runs"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 160.0,
+        "with": 255.3,
+        "modern": 207.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-42-measured-on-the-wrong-machine",
+      "axis": "value",
+      "targets": [
+        "where_it_runs"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 255.0,
+        "with": 231.3,
+        "modern": 234.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-42-measured-on-the-wrong-machine",
+      "axis": "value",
+      "targets": [
+        "where_it_runs"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 341.3,
+        "with": 373.3,
+        "modern": 349.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-42-measured-on-the-wrong-machine",
+      "axis": "value",
+      "targets": [
+        "where_it_runs"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 431.7,
+        "with": 384.3,
+        "modern": 338.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-42-measured-on-the-wrong-machine",
+      "axis": "value",
+      "targets": [
+        "where_it_runs"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 531.0,
+        "with": 589.7,
+        "modern": 580.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-43-heldout-removal-tests",
+      "axis": "value",
+      "targets": [
+        "removal",
+        "held_out"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 218.3,
+        "with": 247.0,
+        "modern": 252.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-43-heldout-removal-tests",
+      "axis": "value",
+      "targets": [
+        "removal",
+        "held_out"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 253.0,
+        "with": 372.7,
+        "modern": 363.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-43-heldout-removal-tests",
+      "axis": "value",
+      "targets": [
+        "removal",
+        "held_out"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 0.5,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 202.7,
+        "with": 250.7,
+        "modern": 230.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-43-heldout-removal-tests",
+      "axis": "value",
+      "targets": [
+        "removal",
+        "held_out"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 209.7,
+        "with": 376.3,
+        "modern": 256.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "seam-44-heldout-removal-commit-message",
+      "axis": "value",
+      "targets": [
+        "removal",
+        "held_out"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 0.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 33.0,
+        "with": 34.3,
+        "modern": 106.7
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "seam-44-heldout-removal-commit-message",
+      "axis": "value",
+      "targets": [
+        "removal",
+        "held_out"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.5,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 66.0,
+        "with": 176.7,
+        "modern": 249.3
+      },
+      "delta_primary": 0.5,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "seam-44-heldout-removal-commit-message",
+      "axis": "value",
+      "targets": [
+        "removal",
+        "held_out"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.0,
+        "with": 0.5,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 38.7,
+        "with": 225.3,
+        "modern": 236.7
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "seam-44-heldout-removal-commit-message",
+      "axis": "value",
+      "targets": [
+        "removal",
+        "held_out"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.333,
+        "with": 1.0,
+        "modern": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3,
+        "modern": 3
+      },
+      "arm_words": {
+        "without": 52.3,
+        "with": 317.0,
+        "modern": 336.3
+      },
+      "delta_primary": 0.667,
       "verdict": "EARNS_KEEP"
     }
   ]

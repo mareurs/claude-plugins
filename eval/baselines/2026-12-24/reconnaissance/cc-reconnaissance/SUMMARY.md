@@ -1,6 +1,6 @@
 # Buddy Matrix Report — `cc-reconnaissance`
 
-- **Generated:** 2026-12-24 21:00:41Z
+- **Generated:** 2026-12-24 22:00:02Z
 - **Arms (sha256):** `without` (`e3b0c44298fc`), `with` (`cdbbf6819807`), `modern` (`436e11d6a723`)
 - **Models:** `sonnet-5.6`, `opus-5.6`, `hydrogen`, `neon`
 - **Cross-family judge agreement:** 98.3% (531/540 criterion judgments)

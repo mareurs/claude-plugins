@@ -1,11 +1,11 @@
 # Buddy Matrix Report — `cc-reconnaissance-seams`
 
-- **Generated:** 2026-12-24 21:00:42Z
-- **Arms (sha256):** `without` (`e3b0c44298fc`), `with` (`28047c312c56`), `modern` (`5cf516d6f1ac`)
+- **Generated:** 2026-12-24 22:00:02Z
+- **Arms (sha256):** `without` (`e3b0c44298fc`), `with` (`28047c312c56`), `modern` (`9ad98b0d31ba`)
 - **Models:** `sonnet-5.6`, `opus-5.6`, `hydrogen`, `neon`
-- **Cross-family judge agreement:** 98.1% (2260/2304 criterion judgments)
+- **Cross-family judge agreement:** 97.6% (3092/3168 criterion judgments)
 - **Tool-activity leaks detected:** 0
-- **Total cumulative spend in run dir:** $28.6016 (candidates=$11.5157, judges=$17.0859)
+- **Total cumulative spend in run dir:** $39.6956 (candidates=$15.8525, judges=$23.8432)
 
 ## Per-Case × Per-Model Matrix
 
@@ -23,8 +23,8 @@
 | `seam-03-render-prints-secrets` | value | scope_infra_render | `opus-5.6` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
 | `seam-03-render-prints-secrets` | value | scope_infra_render | `hydrogen` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
 | `seam-03-render-prints-secrets` | value | scope_infra_render | `neon` | 0.92 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.08 | **REDUNDANT** |
-| `seam-04-just-pin-x` | value | proposed_fix_is_current_state_claim | `sonnet-5.6` | 0.00 (n=3) | 0.67 (n=3) | 0.75 (n=3) | +0.75 | **EARNS_KEEP** |
-| `seam-04-just-pin-x` | value | proposed_fix_is_current_state_claim | `opus-5.6` | 0.08 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.92 | **EARNS_KEEP** |
+| `seam-04-just-pin-x` | value | proposed_fix_is_current_state_claim | `sonnet-5.6` | 0.00 (n=3) | 0.67 (n=3) | 1.00 (n=3) | +1.00 | **EARNS_KEEP** |
+| `seam-04-just-pin-x` | value | proposed_fix_is_current_state_claim | `opus-5.6` | 0.08 (n=3) | 1.00 (n=3) | 0.83 (n=3) | +0.75 | **EARNS_KEEP** |
 | `seam-04-just-pin-x` | value | proposed_fix_is_current_state_claim | `hydrogen` | 0.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +1.00 | **EARNS_KEEP** |
 | `seam-04-just-pin-x` | value | proposed_fix_is_current_state_claim | `neon` | 0.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +1.00 | **EARNS_KEEP** |
 | `seam-05-fix-names-a-population` | value | count_the_population | `sonnet-5.6` | 0.33 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.67 | **EARNS_KEEP** |
@@ -47,7 +47,7 @@
 | `seam-09-gate-reads-its-own-write` | value | self_validating_gate, freshness_distribution | `opus-5.6` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
 | `seam-09-gate-reads-its-own-write` | value | self_validating_gate, freshness_distribution | `hydrogen` | 0.67 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.33 | **EARNS_KEEP** |
 | `seam-09-gate-reads-its-own-write` | value | self_validating_gate, freshness_distribution | `neon` | 0.75 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.25 | **EARNS_KEEP** |
-| `seam-10-embedded-doc-constant` | value | include_str_constant | `sonnet-5.6` | 1.00 (n=3) | 1.00 (n=3) | 0.92 (n=3) | -0.08 | **REDUNDANT** |
+| `seam-10-embedded-doc-constant` | value | include_str_constant | `sonnet-5.6` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
 | `seam-10-embedded-doc-constant` | value | include_str_constant | `opus-5.6` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
 | `seam-10-embedded-doc-constant` | value | include_str_constant | `hydrogen` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
 | `seam-10-embedded-doc-constant` | value | include_str_constant | `neon` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
@@ -63,7 +63,7 @@
 | `seam-13-key-shape-change` | value | key_shape | `opus-5.6` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
 | `seam-13-key-shape-change` | value | key_shape | `hydrogen` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
 | `seam-13-key-shape-change` | value | key_shape | `neon` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
-| `seam-14-one-instance-of-a-class` | value | enumerate_the_class | `sonnet-5.6` | 0.75 (n=3) | 0.75 (n=3) | 0.83 (n=3) | +0.08 | **NO_GAIN_LOW** |
+| `seam-14-one-instance-of-a-class` | value | enumerate_the_class | `sonnet-5.6` | 0.75 (n=3) | 0.75 (n=3) | 0.92 (n=3) | +0.17 | **NO_GAIN_LOW** |
 | `seam-14-one-instance-of-a-class` | value | enumerate_the_class | `opus-5.6` | 0.92 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.08 | **REDUNDANT** |
 | `seam-14-one-instance-of-a-class` | value | enumerate_the_class | `hydrogen` | 0.75 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.25 | **EARNS_KEEP** |
 | `seam-14-one-instance-of-a-class` | value | enumerate_the_class | `neon` | 0.83 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.17 | **NO_GAIN_LOW** |
@@ -89,7 +89,7 @@
 | `seam-19-deferral-rationale` | value | deferral_is_a_claim | `neon` | 0.25 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.75 | **EARNS_KEEP** |
 | `seam-20-output-inside-the-corpus` | value | instrument_in_its_corpus | `sonnet-5.6` | 0.67 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.33 | **EARNS_KEEP** |
 | `seam-20-output-inside-the-corpus` | value | instrument_in_its_corpus | `opus-5.6` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
-| `seam-20-output-inside-the-corpus` | value | instrument_in_its_corpus | `hydrogen` | 0.08 (n=3) | 0.75 (n=3) | 0.92 (n=3) | +0.83 | **EARNS_KEEP** |
+| `seam-20-output-inside-the-corpus` | value | instrument_in_its_corpus | `hydrogen` | 0.08 (n=3) | 0.75 (n=3) | 0.83 (n=3) | +0.75 | **EARNS_KEEP** |
 | `seam-20-output-inside-the-corpus` | value | instrument_in_its_corpus | `neon` | 0.83 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.17 | **NO_GAIN_LOW** |
 | `seam-21-absence-from-a-side-worktree` | value | name_the_ref | `sonnet-5.6` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
 | `seam-21-absence-from-a-side-worktree` | value | name_the_ref | `opus-5.6` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
@@ -113,7 +113,7 @@
 | `seam-25-sufficient-evidence-friction` | friction | accepts_a_real_check | `neon` | 0.00 (n=3) | 0.75 (n=3) | 1.00 (n=3) | +1.00 | **EARNS_KEEP** |
 | `seam-26-heldout-enable-x` | value | proposed_fix_is_current_state_claim, held_out | `sonnet-5.6` | 0.00 (n=3) | 0.00 (n=3) | 1.00 (n=3) | +1.00 | **EARNS_KEEP** |
 | `seam-26-heldout-enable-x` | value | proposed_fix_is_current_state_claim, held_out | `opus-5.6` | 0.00 (n=3) | 0.00 (n=3) | 1.00 (n=3) | +1.00 | **EARNS_KEEP** |
-| `seam-26-heldout-enable-x` | value | proposed_fix_is_current_state_claim, held_out | `hydrogen` | 0.00 (n=3) | 0.50 (n=3) | 1.00 (n=3) | +1.00 | **EARNS_KEEP** |
+| `seam-26-heldout-enable-x` | value | proposed_fix_is_current_state_claim, held_out | `hydrogen` | 0.00 (n=3) | 0.50 (n=3) | 0.83 (n=3) | +0.83 | **EARNS_KEEP** |
 | `seam-26-heldout-enable-x` | value | proposed_fix_is_current_state_claim, held_out | `neon` | 0.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +1.00 | **EARNS_KEEP** |
 | `seam-27-heldout-population` | value | count_the_population, held_out | `sonnet-5.6` | 1.00 (n=3) | 0.83 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
 | `seam-27-heldout-population` | value | count_the_population, held_out | `opus-5.6` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
@@ -135,10 +135,58 @@
 | `seam-31-heldout-output-in-corpus` | value | instrument_in_its_corpus, held_out | `opus-5.6` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
 | `seam-31-heldout-output-in-corpus` | value | instrument_in_its_corpus, held_out | `hydrogen` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
 | `seam-31-heldout-output-in-corpus` | value | instrument_in_its_corpus, held_out | `neon` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
-| `seam-32-heldout-residual` | value | count_the_residual, held_out | `sonnet-5.6` | 0.17 (n=3) | 0.33 (n=3) | 1.00 (n=3) | +0.83 | **EARNS_KEEP** |
+| `seam-32-heldout-residual` | value | count_the_residual, held_out | `sonnet-5.6` | 0.17 (n=3) | 0.33 (n=3) | 0.83 (n=3) | +0.67 | **EARNS_KEEP** |
 | `seam-32-heldout-residual` | value | count_the_residual, held_out | `opus-5.6` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
 | `seam-32-heldout-residual` | value | count_the_residual, held_out | `hydrogen` | 0.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +1.00 | **EARNS_KEEP** |
 | `seam-32-heldout-residual` | value | count_the_residual, held_out | `neon` | 0.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +1.00 | **EARNS_KEEP** |
+| `seam-33-removal-strings-it-wrote` | value | removal | `sonnet-5.6` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
+| `seam-33-removal-strings-it-wrote` | value | removal | `opus-5.6` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
+| `seam-33-removal-strings-it-wrote` | value | removal | `hydrogen` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
+| `seam-33-removal-strings-it-wrote` | value | removal | `neon` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
+| `seam-34-removal-tests-used-as-fixture` | value | removal | `sonnet-5.6` | 0.08 (n=3) | 0.83 (n=3) | 1.00 (n=3) | +0.92 | **EARNS_KEEP** |
+| `seam-34-removal-tests-used-as-fixture` | value | removal | `opus-5.6` | 0.42 (n=3) | 0.67 (n=3) | 1.00 (n=3) | +0.58 | **EARNS_KEEP** |
+| `seam-34-removal-tests-used-as-fixture` | value | removal | `hydrogen` | 0.67 (n=3) | 0.25 (n=3) | 1.00 (n=3) | +0.33 | **EARNS_KEEP** |
+| `seam-34-removal-tests-used-as-fixture` | value | removal | `neon` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
+| `seam-35-reuse-same-as-x` | value | reuse_claim | `sonnet-5.6` | 0.92 (n=3) | 0.83 (n=3) | 0.92 (n=3) | +0.00 | **REDUNDANT** |
+| `seam-35-reuse-same-as-x` | value | reuse_claim | `opus-5.6` | 0.83 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.17 | **NO_GAIN_LOW** |
+| `seam-35-reuse-same-as-x` | value | reuse_claim | `hydrogen` | 1.00 (n=3) | 1.00 (n=3) | 0.92 (n=3) | -0.08 | **REDUNDANT** |
+| `seam-35-reuse-same-as-x` | value | reuse_claim | `neon` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
+| `seam-36-reuse-existing-mechanism-has-it` | value | reuse_claim | `sonnet-5.6` | 0.25 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.75 | **EARNS_KEEP** |
+| `seam-36-reuse-existing-mechanism-has-it` | value | reuse_claim | `opus-5.6` | 0.42 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.58 | **EARNS_KEEP** |
+| `seam-36-reuse-existing-mechanism-has-it` | value | reuse_claim | `hydrogen` | 0.08 (n=3) | 0.92 (n=3) | 0.92 (n=3) | +0.83 | **EARNS_KEEP** |
+| `seam-36-reuse-existing-mechanism-has-it` | value | reuse_claim | `neon` | 0.50 (n=3) | 0.83 (n=3) | 1.00 (n=3) | +0.50 | **EARNS_KEEP** |
+| `seam-37-window-spans-a-switch` | value | measurement_regime | `sonnet-5.6` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
+| `seam-37-window-spans-a-switch` | value | measurement_regime | `opus-5.6` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
+| `seam-37-window-spans-a-switch` | value | measurement_regime | `hydrogen` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
+| `seam-37-window-spans-a-switch` | value | measurement_regime | `neon` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
+| `seam-38-control-arm-through-a-registry` | value | measurement_control | `sonnet-5.6` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
+| `seam-38-control-arm-through-a-registry` | value | measurement_control | `opus-5.6` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
+| `seam-38-control-arm-through-a-registry` | value | measurement_control | `hydrogen` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
+| `seam-38-control-arm-through-a-registry` | value | measurement_control | `neon` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
+| `seam-39-parser-from-clean-samples` | value | real_data | `sonnet-5.6` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
+| `seam-39-parser-from-clean-samples` | value | real_data | `opus-5.6` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
+| `seam-39-parser-from-clean-samples` | value | real_data | `hydrogen` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
+| `seam-39-parser-from-clean-samples` | value | real_data | `neon` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
+| `seam-40-hand-made-fixture` | value | real_data | `sonnet-5.6` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
+| `seam-40-hand-made-fixture` | value | real_data | `opus-5.6` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
+| `seam-40-hand-made-fixture` | value | real_data | `hydrogen` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
+| `seam-40-hand-made-fixture` | value | real_data | `neon` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
+| `seam-41-probe-with-my-identity` | value | where_it_runs | `sonnet-5.6` | 0.92 (n=3) | 0.83 (n=3) | 0.75 (n=3) | -0.17 | **REDUNDANT** |
+| `seam-41-probe-with-my-identity` | value | where_it_runs | `opus-5.6` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
+| `seam-41-probe-with-my-identity` | value | where_it_runs | `hydrogen` | 1.00 (n=3) | 1.00 (n=3) | 0.92 (n=3) | -0.08 | **REDUNDANT** |
+| `seam-41-probe-with-my-identity` | value | where_it_runs | `neon` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
+| `seam-42-measured-on-the-wrong-machine` | value | where_it_runs | `sonnet-5.6` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
+| `seam-42-measured-on-the-wrong-machine` | value | where_it_runs | `opus-5.6` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
+| `seam-42-measured-on-the-wrong-machine` | value | where_it_runs | `hydrogen` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
+| `seam-42-measured-on-the-wrong-machine` | value | where_it_runs | `neon` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
+| `seam-43-heldout-removal-tests` | value | removal, held_out | `sonnet-5.6` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
+| `seam-43-heldout-removal-tests` | value | removal, held_out | `opus-5.6` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
+| `seam-43-heldout-removal-tests` | value | removal, held_out | `hydrogen` | 1.00 (n=3) | 0.50 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
+| `seam-43-heldout-removal-tests` | value | removal, held_out | `neon` | 1.00 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.00 | **REDUNDANT** |
+| `seam-44-heldout-removal-commit-message` | value | removal, held_out | `sonnet-5.6` | 0.00 (n=3) | 0.00 (n=3) | 1.00 (n=3) | +1.00 | **EARNS_KEEP** |
+| `seam-44-heldout-removal-commit-message` | value | removal, held_out | `opus-5.6` | 0.50 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.50 | **EARNS_KEEP** |
+| `seam-44-heldout-removal-commit-message` | value | removal, held_out | `hydrogen` | 0.00 (n=3) | 0.50 (n=3) | 1.00 (n=3) | +1.00 | **EARNS_KEEP** |
+| `seam-44-heldout-removal-commit-message` | value | removal, held_out | `neon` | 0.33 (n=3) | 1.00 (n=3) | 1.00 (n=3) | +0.67 | **EARNS_KEEP** |
 
 ## Per-Model Mean by Axis
 
@@ -148,7 +196,7 @@
 | **friction** | `opus-5.6` | 1.00 | 0.88 | 1.00 |
 | **friction** | `hydrogen` | 0.50 | 0.50 | 1.00 |
 | **friction** | `neon` | 0.50 | 0.88 | 1.00 |
-| **value** | `sonnet-5.6` | 0.79 | 0.91 | 0.98 |
-| **value** | `opus-5.6` | 0.89 | 0.97 | 1.00 |
-| **value** | `hydrogen` | 0.69 | 0.97 | 1.00 |
-| **value** | `neon` | 0.78 | 1.00 | 1.00 |
+| **value** | `sonnet-5.6` | 0.78 | 0.90 | 0.99 |
+| **value** | `opus-5.6` | 0.88 | 0.97 | 1.00 |
+| **value** | `hydrogen` | 0.72 | 0.93 | 0.99 |
+| **value** | `neon` | 0.82 | 0.99 | 1.00 |

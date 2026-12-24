@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-24T21:00:42.125311+00:00",
-  "total_spend_usd": 35.3435,
+  "generated_at": "2026-12-24T22:00:02.284914+00:00",
+  "total_spend_usd": 46.4376,
   "suites": [
     {
       "slug": "cc-reconnaissance",
@@ -50,18 +50,18 @@
         "modern"
       ],
       "primary_treatment": "modern",
-      "judge_agreement": 0.9809,
-      "spend_usd": 28.6016,
+      "judge_agreement": 0.976,
+      "spend_usd": 39.6956,
       "verdict_counts": {
-        "REDUNDANT": 86,
-        "EARNS_KEEP": 36,
-        "NO_GAIN_LOW": 6
+        "REDUNDANT": 122,
+        "EARNS_KEEP": 47,
+        "NO_GAIN_LOW": 7
       },
       "axis_means": {
         "value": {
-          "without": 0.786,
-          "with": 0.96,
-          "modern": 0.995
+          "without": 0.799,
+          "with": 0.949,
+          "modern": 0.992
         },
         "friction": {
           "without": 0.75,
@@ -70,9 +70,9 @@
         }
       },
       "word_means": {
-        "without": 273.5,
-        "with": 308.0,
-        "modern": 306.8
+        "without": 274.0,
+        "with": 318.6,
+        "modern": 320.8
       }
     }
   ]

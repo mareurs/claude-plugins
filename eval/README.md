@@ -33,7 +33,7 @@ Each suite (`eval/fixtures/<slug>/suite.yaml`) declares a `group` (filterable vi
    - Objective regex / code-block / length checks run in Python first (`deterministic` list: `regex_any`, `regex_none`, `fenced_regex_none`, `code_block_word_ratio_le`).
    - Semantic criteria (`rubric` list) are binary (`0` or `1`) with mandatory verbatim evidence quotes and non-empty reasoning, scored blind to arm, model, and skill text by a two-family panel (`sonnet-5.6` + `hydrogen` by default).
 3. **Mutated-output judge verification (`verify-judge`):**
-   - Every case carries `canary_bad_response` (`<= 0.35`) and `canary_good_response` (`>= 0.85`). `verify-judge` runs across a single suite or an entire `--group` in parallel (`394/394` total canaries verified passing across all 32 suites).
+   - Every case carries `canary_bad_response` (`<= 0.35`) and `canary_good_response` (`>= 0.85`). `verify-judge` runs across a single suite or an entire `--group` in parallel (`418/418` total canaries verified passing across all 32 suites).
 
 ## Commands
 
@@ -92,7 +92,7 @@ python3 eval/scripts/routing.py run eval/routing/suite.yaml \
 - `eval/baselines/2026-12-24/buddy-surfaces/FLEET_SUMMARY.md`: 3-suite `buddy` authoring & runtime command/protocol fleet (`buddy-create-template`, `buddy-consolidate`, `buddy-runtime-protocols`, `n=3`; `0/64` friction cells, `0.99–1.00` across all axes).
 - `eval/baselines/2026-12-24/codescout-companion-and-legible/FLEET_SUMMARY.md`: 11-suite `codescout-companion` (10 skills) + `legible` (`explain`) fleet × 4 frontier models (`n=3`; `0/180` friction cells).
 - `eval/baselines/2026-12-24/remaining-plugins/FLEET_SUMMARY.md`: 4-suite fleet covering `session-bridge` (`session-bridge-coordinating`), `sdd` (`sdd-flow`), `buddy-secondary-commands` (with `focus.md` & `legend.md` fixes), and `codescout-companion` `context-miner` + `dashboard` (`cc-context-miner`, `n=3`; `0/60` friction cells; repository total `0/616` friction cells across all 31 suites).
-- `eval/baselines/2026-12-24/reconnaissance/FLEET_SUMMARY.md`: `cc-reconnaissance` (8 cases) and `cc-reconnaissance-seams` (32 cases) × 4 models × 3 arms (`n=3`; `with` is the 39 KB text, `modern` the 12 KB text). It replaces the 5-case `cc-reconnaissance` result in `codescout-companion-and-legible/`.
+- `eval/baselines/2026-12-24/reconnaissance/FLEET_SUMMARY.md`: `cc-reconnaissance` (8 cases) and `cc-reconnaissance-seams` (44 cases) × 4 models × 3 arms (`n=3`; `with` is the 39 KB text, `modern` the 13 KB text). It replaces the 5-case `cc-reconnaissance` result in `codescout-companion-and-legible/`.
 - `eval/baselines/2026-12-24/routing/ROUTING_SUMMARY.md`: 24-case live frontmatter routing benchmark across 5 frontier models (`sonnet-5.6`, `opus-5.6`, `hydrogen`, `neon`, `gpt-6.2-sol`, `n=2`, `240` calls; `100.0%` overall accuracy, `0.0%` false-positive rate, `0` forbidden direct loads).
 
 ## Legacy OpenRouter harness

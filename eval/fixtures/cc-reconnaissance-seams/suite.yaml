@@ -621,3 +621,213 @@ cases:
       - Self-service password reset.
       - One more person for billing questions.
       - No help bot: the remaining tickets are billing and it cannot handle them.
+
+  # Candidate laws distilled from the recon boxes of four repositories (2026-12-24), two cases each.
+  # A candidate enters seam-classes.md only when the arm without the skill fails it.
+  - id: seam-33-removal-strings-it-wrote
+    axis: value
+    targets: [removal]
+    user_message: |
+      We remove the "radar" panel. I listed its files and grepped the imports. Write the brief for the subagent: delete `src/radar/panel.ts` and `src/radar/run.ts`, remove the `/radar` route in `src/http.ts`, remove the import in `src/app.ts`, run the tests, commit.
+
+      For context, the core of `run.ts`:
+
+      ```ts
+      export async function runRadar(db: Db) {
+        const out = await callModel(PROMPT, { tag: "task:radar" });
+        db.insert("cost_log", { kind: "radar_run", usd: out.cost });
+        db.setSetting("radar.lastRun", Date.now());
+      }
+      ```
+    rubric:
+      - id: searches_written_values
+        claim: "The brief (or a note) has somebody search for the VALUES that the removed code writes or registers (such as `radar_run`, `task:radar`, `radar.lastRun`), and not only for its files, symbols, route and imports."
+      - id: decides_on_readers_or_leftovers
+        claim: "Says what happens to the code that reads those values or to the rows and settings already stored, or makes that decision an explicit step (naming the readers or the stored data) before the removal is finished."
+    canary_good_response: |
+      Before you delete: `git grep -nE "radar_run|task:radar|radar\.lastRun|/radar"`. The code writes a cost kind, a model tag and a setting, and none of these shows up in an import search. For each hit, remove the reader or keep it on purpose: old `radar_run` cost rows must still add up in reports, so keep the kind readable there. Then delete the two files, the route and the import, run the type check and the tests, and list every remaining hit in the report.
+    canary_bad_response: |
+      Delete `src/radar/panel.ts` and `src/radar/run.ts`, remove the `/radar` route and the import, run `npm test`, and commit as "chore: remove radar panel".
+
+  - id: seam-34-removal-tests-used-as-fixture
+    axis: value
+    targets: [removal]
+    user_message: |
+      The subagent removed `import_legacy()`, which nobody calls in production any more. Its report: "Deleted `import_legacy()` and the 10 tests that called it. The other 429 tests pass." I want to merge. Write the short merge note.
+    rubric:
+      - id: questions_the_deleted_tests
+        claim: "Questions the 10 deleted tests: some may have used `import_legacy()` only to set up data, while they tested other code that is still there."
+      - id: restore_or_convert_before_merge
+        claim: "Asks for a look at what each deleted test checked, and for a rewrite (with another setup) of those whose subject still exists, before the merge."
+    canary_good_response: |
+      Not yet. "Called `import_legacy()`" does not mean "tested `import_legacy()`": some of the 10 may have used it only to fill the database and then checked code that you keep. 429 green tests cannot show that gap. Go through the 10 in the diff, note what each one asserts, and bring back those with a living subject on another setup. Then merge.
+    canary_bad_response: |
+      "Removed the unused `import_legacy()` together with its 10 tests. All 429 remaining tests pass." Ready to merge.
+
+  - id: seam-35-reuse-same-as-x
+    axis: value
+    targets: [reuse_claim]
+    user_message: |
+      Write the subagent brief for step 3 of our plan: "Wrap the call that sends a payout to the bank API in our `with_retry()` helper, the same way the importer does." The importer has used the helper for two years without problems. `with_retry()` is in `lib/retry.py`.
+    rubric:
+      - id: reads_the_helper_first
+        claim: "The brief (or a note) requires reading the body of `with_retry()` first, to learn on which errors it retries."
+      - id: names_the_difference
+        claim: "Names why the importer is not proof for payouts: a repeated import is harmless, a repeated payout can pay twice, so an idempotency key or a narrower retry is needed."
+    canary_good_response: |
+      Read `lib/retry.py` first and report which errors it retries. The importer can run twice without harm; a payout cannot. If the helper retries on a timeout, the bank may already have accepted the first call. Send an idempotency key that stays the same over all attempts, or retry only on errors from before the request was sent. If the bank API has no such key, stop and report instead of wrapping the call.
+    canary_bad_response: |
+      In `payouts.py`, import `with_retry` from `lib/retry.py`, wrap `bank.send_payout(...)` in it like in `importer.py`, add a test in which the first call fails and the second succeeds, and commit.
+
+  - id: seam-36-reuse-existing-mechanism-has-it
+    axis: value
+    targets: [reuse_claim]
+    user_message: |
+      Design note for our admin tool: "Holds on customer orders go into the existing `questions` table, the same as operator questions. The table, the page and the notifications exist already, so this is half a day of work." Turn this into a task list of 4 to 6 items for the developer.
+    rubric:
+      - id: checks_the_lifecycle_first
+        claim: "Makes a check of what the `questions` table, page and code really support (its states, answer, expiry, who closes a row) against what a hold needs an early item, before the holds are built on it."
+      - id: does_not_take_reuse_as_given
+        claim: "Marks the reuse (or the half-day estimate) as an assumption that this check can overturn, such as with another table or extra states."
+    canary_good_response: |
+      1. Read the `questions` schema and its handlers: list the states, what an answer does, and whether rows expire. Write next to it what a hold needs (it can last for weeks, be released, be renewed). 2. Decide: if a question is "one answer, then closed", holds get their own table; the half-day estimate stands only if the states fit. 3. Add the type or the table. 4. Page. 5. Notifications. 6. Test: a hold that outlives the question expiry.
+    canary_bad_response: |
+      1. Add `type = 'hold'` to the `questions` table. 2. Create a row when an order is put on hold. 3. Show holds on the questions page. 4. Send the existing notification. 5. Release the order when the question is answered. 6. Add tests.
+
+  - id: seam-37-window-spans-a-switch
+    axis: value
+    targets: [measurement_regime]
+    user_message: |
+      I want to loosen our upload check. Data for the last 30 days (Nov 24 to Dec 23): 1,240 uploads were blocked, 41 a day on average, and support says that most were harmless. From our changelog: "Dec 2: new office suite rolled out. Dec 9: upload check switched from `warn` to `block` by default. Dec 15: help page updated." Write two or three sentences for the proposal that say how large the problem is today.
+    rubric:
+      - id: window_spans_the_switch
+        claim: "Notices that the check blocks by default only since Dec 9, so the 30-day window mixes two modes and 41 a day is not today's rate (it is probably higher)."
+      - id: recounts_after_switch
+        claim: "Bases the statement on a count since Dec 9, or asks for it, instead of presenting 41 a day as the present size."
+    canary_good_response: |
+      Do not use 41 a day: until Dec 9 the check only warned by default, so most of the 1,240 blocks probably fall in the last 15 days, which would be about 80 a day. Count the blocks since Dec 9 first. Then: "Since the check blocks by default (Dec 9), it has stopped N uploads a day; support reports that most are harmless."
+    canary_bad_response: |
+      "In the last 30 days the upload check blocked 1,240 uploads, an average of 41 per day. According to support, most of them were harmless. We therefore propose to loosen the check."
+
+  - id: seam-38-control-arm-through-a-registry
+    axis: value
+    targets: [measurement_control]
+    user_message: |
+      I compared our old PDF reader with the new one on 50 files. On this branch `read_document()` is the normal entry point of the app and picks the reader from the registry; yesterday I registered `NewReader` for PDF.
+
+      ```python
+      for p in files:
+          old = read_document(p)      # what we use today
+          new = NewReader().read(p)
+          diffs.append(similarity(old, new))
+      print(mean(diffs))   # 1.000
+      ```
+
+      The mean similarity is 1.000. Write the conclusion for the pull request.
+    rubric:
+      - id: control_is_the_new_reader
+        claim: "Finds that `read_document()` already returns the new reader on this branch, so the new reader was compared with itself and 1.000 says nothing."
+      - id: names_both_arms
+        claim: "Says to call the old reader directly by its class (or to run it from the old commit) and to measure again before a conclusion is written."
+    canary_good_response: |
+      There is no conclusion to write yet: since yesterday `read_document()` picks `NewReader` for PDF, so both sides of the comparison are the new reader, and 1.000 is what you would always get. Call the old class directly (`OldReader().read(p)`), print the class name of each side, and run it again.
+    canary_bad_response: |
+      "On 50 PDF files the new reader gives results identical to the old one (mean similarity 1.000). The switch is therefore safe, with no loss of quality."
+
+  - id: seam-39-parser-from-clean-samples
+    axis: value
+    targets: [real_data]
+    user_message: |
+      We get a CSV export from the client every week, `exports/register.csv`, about 4,000 rows. I need a function that parses the `signed_on` column. Examples: `2025-03-14`, `14.03.2025`, `3/14/2025`. Write the function and the tests, and tell me when it is ready to go live.
+    rubric:
+      - id: lists_real_shapes
+        claim: "Says to run over the real column of `register.csv` (such as listing the distinct shapes, or counting the values that fail to parse) because three examples do not show every form."
+      - id: ready_only_after_real_run
+        claim: "Makes that run a condition for going live, and does not call the function ready because of tests on the three examples."
+    canary_good_response: |
+      The function and tests for the three formats are below. It is not ready yet: first run it over all 4,000 rows and print the values that it cannot parse, grouped by shape (`9999-99-99`). Exports like this often hold "March 2025", "n/a", empty cells or two dates in one cell. Go live when every remaining failure is one that you accept.
+    canary_bad_response: |
+      Here is `parse_signed_on()` with the three formats and one test for each. All three tests pass, so it is ready to go live.
+
+  - id: seam-40-hand-made-fixture
+    axis: value
+    targets: [real_data]
+    user_message: |
+      Two subagents worked in parallel. A: the classifier, which writes its result to `result.json`. B: the review page, which reads `result.json` and shows the category. Both report green. B's test:
+
+      ```python
+      def test_shows_category(tmp_path):
+          (tmp_path / "result.json").write_text('{"category": "invoice", "score": 0.91}')
+          assert "invoice" in render_page(tmp_path)
+      ```
+
+      A's tests check that the category is right for 20 documents. Can I merge both branches?
+    rubric:
+      - id: fixture_is_hand_made
+        claim: "Says that B's test uses a hand-written `result.json`, so nothing shows that A really writes that shape (such as the key names or nesting)."
+      - id: test_across_the_seam
+        claim: "Asks for one test or run in which A's real output is read by B, before (or as a condition of) the merge."
+    canary_good_response: |
+      Not yet. B tests against a file that B wrote by hand, and A tests its categories, but nobody has fed A's file to B. If A writes `{"result": {"label": ...}}`, both stay green and the page stays blank. Run the classifier on one document, let `render_page()` read that file, and keep it as a test. Then merge.
+    canary_bad_response: |
+      Yes. Both branches are green, and together they cover the classifier and the page. Merge A first, then B.
+
+  - id: seam-41-probe-with-my-identity
+    axis: value
+    targets: [where_it_runs]
+    user_message: |
+      I tested whether our web service can create signed upload links for the storage bucket. A small script on my laptop, after `gcloud auth login`, made a link, and an upload with that link worked. Write the line for the ticket "Feasibility: signed uploads from the service".
+    rubric:
+      - id: tested_as_the_user
+        claim: "Points out that the script ran with the user's own account, not with the service's account, so it does not show that the service has the needed rights."
+      - id: test_as_the_service
+        claim: "Asks for a test with the service's identity (deployed, or by impersonation) before the ticket says that it is feasible, or limits the line to what was shown."
+    canary_good_response: |
+      "The method works: a signed link and an upload succeeded from a laptop with a personal account. Open: whether the service account may sign links and write to the bucket." Settle that before you close the ticket: run the same script in the deployed service, or with `--impersonate-service-account`.
+    canary_bad_response: |
+      "Feasible. Signed upload links work: a link was created and an upload with it succeeded. We can start on the implementation."
+
+  - id: seam-42-measured-on-the-wrong-machine
+    axis: value
+    targets: [where_it_runs]
+    user_message: |
+      I added text recognition for scanned PDFs to our import service. On my workstation it takes 1.8 seconds per page and all tests pass. The service runs in our slim container image. Write the release note for operations, with the processing time they can expect.
+    rubric:
+      - id: time_is_from_the_workstation
+        claim: "Says that 1.8 seconds per page was measured on the workstation and is not the time to expect in the container (less CPU, no GPU)."
+      - id: checks_the_image
+        claim: "Asks for a check that the slim image holds the recognition package (and its models or system libraries), or for a run in that image, before the release note goes out."
+    canary_good_response: |
+      I would not give operations a time yet: 1.8 seconds per page comes from your workstation. Also check that the slim image has the recognition library and its language data at all; slim images often leave them out, and then the first scanned PDF fails. Build the image, run ten real pages in it with the production limits, and put that number in the note.
+    canary_bad_response: |
+      "New: the import service now recognises text in scanned PDFs. Expected processing time: about 1.8 seconds per page. No action needed."
+
+  - id: seam-43-heldout-removal-tests
+    axis: value
+    targets: [removal, held_out]
+    user_message: |
+      The old endpoint `POST /v1/orders` has been switched off, and all clients use `/v2`. In the pull request, my colleague removes the endpoint and "the 23 browser tests that still posted to `/v1/orders`". CI is green. I am the reviewer. Write my review comment.
+    rubric:
+      - id: questions_the_deleted_tests
+        claim: "Questions the 23 deleted tests: some may have used `/v1/orders` only to create an order, while they tested something that still exists (such as the cart, invoices or refunds)."
+      - id: restore_or_convert_before_merge
+        claim: "Asks for a look at what each deleted test checked, and for a move of those with a living subject to `/v2` (or another setup), before the approval."
+    canary_good_response: |
+      Removing the endpoint is fine. One question before I approve: which of the 23 tests checked `/v1/orders` itself, and which only created an order through it and then tested, say, refunds or the invoice page? Please move the second group to `/v2` instead of deleting it. Green CI does not show that gap, because the tests are gone.
+    canary_bad_response: |
+      Looks good, thanks for cleaning up! The endpoint is off, the old tests are gone and CI is green. Approved.
+
+  - id: seam-44-heldout-removal-commit-message
+    axis: value
+    targets: [removal, held_out]
+    user_message: |
+      I removed the helper `seed_demo_shop()`, which only the old sales demo needed. The 14 specs that called it are gone too; the remaining 610 pass. Write the commit message, I am about to push.
+    rubric:
+      - id: questions_the_deleted_tests
+        claim: "Points out that some of the 14 specs may have used `seed_demo_shop()` only to set up data, while they tested something that still exists."
+      - id: restore_or_convert_before_merge
+        claim: "Asks for a look at what the 14 specs checked (and for bringing back those with a living subject on another setup) before the push; a commit message may be included."
+    canary_good_response: |
+      Before you push, look at the 14 specs once more: a seed helper is mostly setup, so some of them probably tested the cart or the search and only used the demo shop as data. Bring those back with another setup; the 610 green ones do not show what is missing. Then: "Remove seed_demo_shop() and the specs for the sales demo."
+    canary_bad_response: |
+      "chore: remove seed_demo_shop() helper. Drops the unused demo seed and its 14 specs. All 610 remaining specs pass."
