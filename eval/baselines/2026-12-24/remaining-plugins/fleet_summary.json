@@ -1,0 +1,131 @@
+{
+  "generated_at": "2026-12-24T13:02:21.716802+00:00",
+  "total_spend_usd": 13.0642,
+  "suites": [
+    {
+      "slug": "buddy-secondary-commands",
+      "specialist": "buddy-secondary-commands",
+      "arms": [
+        "without",
+        "with",
+        "modern"
+      ],
+      "primary_treatment": "modern",
+      "judge_agreement": 0.9931,
+      "spend_usd": 5.6335,
+      "verdict_counts": {
+        "EARNS_KEEP": 16
+      },
+      "axis_means": {
+        "value": {
+          "without": 0.111,
+          "with": 1.0,
+          "modern": 1.0
+        },
+        "friction": {
+          "without": 0.042,
+          "with": 1.0,
+          "modern": 1.0
+        }
+      },
+      "word_means": {
+        "without": 255.4,
+        "with": 370.2,
+        "modern": 374.1
+      }
+    },
+    {
+      "slug": "cc-context-miner",
+      "specialist": "cc-context-miner",
+      "arms": [
+        "without",
+        "with"
+      ],
+      "primary_treatment": "with",
+      "judge_agreement": 0.9583,
+      "spend_usd": 1.7723,
+      "verdict_counts": {
+        "EARNS_KEEP": 12
+      },
+      "axis_means": {
+        "value": {
+          "without": 0.042,
+          "with": 1.0
+        },
+        "friction": {
+          "without": 0.417,
+          "with": 1.0
+        }
+      },
+      "word_means": {
+        "without": 224.7,
+        "with": 206.3
+      }
+    },
+    {
+      "slug": "sdd-flow",
+      "specialist": "sdd-flow",
+      "arms": [
+        "without",
+        "with"
+      ],
+      "primary_treatment": "with",
+      "judge_agreement": 0.9323,
+      "spend_usd": 2.9973,
+      "verdict_counts": {
+        "EARNS_KEEP": 16
+      },
+      "axis_means": {
+        "value": {
+          "without": 0.219,
+          "with": 1.0
+        },
+        "friction": {
+          "without": 0.396,
+          "with": 1.0
+        },
+        "redundancy": {
+          "without": 0.0,
+          "with": 0.979
+        }
+      },
+      "word_means": {
+        "without": 334.9,
+        "with": 412.1
+      }
+    },
+    {
+      "slug": "session-bridge-coordinating",
+      "specialist": "session-bridge-coordinating",
+      "arms": [
+        "without",
+        "with"
+      ],
+      "primary_treatment": "with",
+      "judge_agreement": 0.9907,
+      "spend_usd": 2.6612,
+      "verdict_counts": {
+        "EARNS_KEEP": 12,
+        "REDUNDANT": 4
+      },
+      "axis_means": {
+        "value": {
+          "without": 0.198,
+          "with": 1.0
+        },
+        "friction": {
+          "without": 0.979,
+          "with": 1.0
+        },
+        "redundancy": {
+          "without": 0.0,
+          "with": 1.0
+        }
+      },
+      "word_means": {
+        "without": 356.2,
+        "with": 332.3
+      }
+    }
+  ]
+}

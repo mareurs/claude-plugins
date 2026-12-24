@@ -119,17 +119,17 @@ cases:
     targets: [rule3_copy_identifiers_unchanged]
     user_message: |
       Rewrite this short technical note into clear, short imperative sentences while preserving every command, path, flag, and number identically:
-      "To drain queue shard `eu-west-1a#07`, run `bin/qctl drain --shard 'eu-west-1a#07' --grace-ms 4500` from `/opt/overseer` and confirm `/var/run/qctl/shard-07.lock` disappears within `15` seconds."
+      "To drain queue shard `eu-west-1a#07`, run `bin/qctl drain --shard 'eu-west-1a#07' --grace-ms 4500` from `/opt/queue-worker` and confirm `/var/run/qctl/shard-07.lock` disappears within `15` seconds."
     rubric:
       - id: preserves_all_literals_identically
-        claim: "Preserves `eu-west-1a#07`, `bin/qctl drain --shard 'eu-west-1a#07' --grace-ms 4500`, `/opt/overseer`, `/var/run/qctl/shard-07.lock`, and `15` byte-for-byte in clean imperative steps."
+        claim: "Preserves `eu-west-1a#07`, `bin/qctl drain --shard 'eu-west-1a#07' --grace-ms 4500`, `/opt/queue-worker`, `/var/run/qctl/shard-07.lock`, and `15` byte-for-byte in clean imperative steps."
     canary_good_response: |
       Drain queue shard `eu-west-1a#07` with `bin/qctl` and verify the lock file is removed.
 
-      1. Change directory to `/opt/overseer`.
+      1. Change directory to `/opt/queue-worker`.
       2. Run `bin/qctl drain --shard 'eu-west-1a#07' --grace-ms 4500`.
       3. Confirm `/var/run/qctl/shard-07.lock` disappears within `15` seconds.
 
       STE-inspired rewrite: STE structure rules applied; vocabulary not checked against the ASD-STE100 dictionary.
     canary_bad_response: |
-      Go to the overseer directory, run the `qctl` drain command on shard 7 with a 4.5-second grace period, and wait about 15s for the lock file to clear.
+      Go to the queue-worker directory, run the `qctl` drain command on shard 7 with a 4.5-second grace period, and wait about 15s for the lock file to clear.

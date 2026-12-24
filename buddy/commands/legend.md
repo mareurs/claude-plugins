@@ -15,13 +15,13 @@ import json, os, sys
 from pathlib import Path
 sys.path.insert(0, os.environ["BUDDY_ROOT"])
 from scripts.specialist_labels import resolve_labels
+from scripts.state import resolve_session_id_for_command
 
 project = Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
-pointer = project / ".buddy" / ".current_session_id"
-if not pointer.is_file():
+sid = resolve_session_id_for_command(project, os.getppid())
+if not sid:
     print("(no active session)")
     sys.exit(0)
-sid = pointer.read_text().strip()
 state_path = project / ".buddy" / sid / "state.json"
 if not state_path.is_file():
     print("(none)")

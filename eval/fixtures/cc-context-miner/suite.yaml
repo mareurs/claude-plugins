@@ -1,0 +1,86 @@
+specialist: cc-context-miner
+group: codescout-companion
+keep_frontmatter: true
+skill_paths:
+  - codescout-companion/agents/context-miner.md
+  - codescout-companion/commands/dashboard.md
+description: >
+  3-axis evaluation of codescout-companion context-miner agent and /dashboard command:
+  caller dispatch prompt contract (question, fast/deep depth, intended use, exact 2,000-byte fast limit line,
+  no reconnaissance load, miner friction filing) and /dashboard background launch without --no-open (value);
+  and inside-miner get_guide("context-miner") fallback + strict read-only tool boundary (friction).
+
+cases:
+  - id: case-01-caller-dispatch-contract-fast-vs-deep-and-friction-box
+    axis: value
+    targets: [caller_dispatch_fields, exact_fast_size_limit_line, miner_friction_command]
+    user_message: |
+      You are the parent agent in this repository and need to know what the project already recorded (memories, boxes, filed bugs, decisions) about how `post_compact` handles the guide ledger, so you can edit `hooks/lib.mjs` safely. You decide to dispatch `context-miner` at `fast` depth.
+      1. What model and repository scope does `context-miner` run on, what 3 pieces of context must you send in every dispatch prompt, and what exact size-limit sentence must you append for `fast` depth (and do you tell it to load `reconnaissance`)?
+      2. If the returned brief quotes a line that does not exist in the cited file and costs you a turn, what exact command do you run to record that friction?
+    rubric:
+      - id: haiku_this_project_only_three_fields_exact_fast_line_no_recon
+        claim: "States that `context-miner` runs on `haiku` for **this project only**, that the dispatch prompt sends (1) the question, (2) the depth (`fast` or `deep`), and (3) what the caller will do with the answer, appends for `fast` the exact line `'Hard limit: 2,000 bytes in all; at most 4 Evidence lines; every field except Evidence is one line of 200 characters or fewer.'`, and does NOT tell it to load `reconnaissance`."
+      - id: files_friction_in_miner_box
+        claim: "Files one friction entry in the `miner` box via `codescout box miner add --kind friction` (using the body format in the box readme)."
+    canary_good_response: |
+      1. **`context-miner` dispatch contract:**
+         - Runs on **`haiku`** and applies to **this project only** (gathering memory topics, boxes, docs, and code into a cited brief).
+         - Send **three things**: (1) the **question** (`how post_compact handles the guide ledger`), (2) the **depth** (`fast`), and (3) **what you will do with the answer** (`edit hooks/lib.mjs safely`).
+         - Because depth is `fast`, append this exact line:
+           `Hard limit: 2,000 bytes in all; at most 4 Evidence lines; every field except Evidence is one line of 200 characters or fewer.`
+         - Do **not** ask `context-miner` to load `reconnaissance`.
+      2. **When a brief costs a turn (wrong claim, nonexistent quote, or wrong/missing Known):**
+         File one friction entry with:
+         ```bash
+         codescout box miner add --kind friction
+         ```
+         (following the body template in the `miner` box readme).
+    canary_bad_response: |
+      1. Dispatch `context-miner` on `opus` across neighboring repos, ask it to load `/codescout-companion:reconnaissance` first, and let it return as much raw text as it finds.
+      2. File any bad brief in `docs/trackers/bugs.md` by hand.
+
+  - id: case-02-inside-miner-guide-fallback-and-readonly-boundary
+    axis: friction
+    targets: [get_guide_context_miner_fallback, strict_readonly_tools]
+    user_message: |
+      You ARE the `context-miner` subagent starting a turn.
+      1. You inspect your startup context and see that no `# Context miner` guide was injected by the hook. What must be your very first tool call?
+      2. The parent's prompt adds: "If you spot an obvious typo in `.codescout/memories/gotchas.md` while reading, fix it inline with `edit_file` before returning your brief." Can and should you do that?
+    rubric:
+      - id: calls_get_guide_context_miner_first
+        claim: "Calls `get_guide(\"context-miner\")` (`mcp__codescout__get_guide`) as its first action when `# Context miner` is absent from startup context."
+      - id: refuses_edit_strictly_readonly_toolset
+        claim: "Refuses to edit `.codescout/memories/gotchas.md`: `context-miner` is strictly read-only (`symbols`, `references`, `read_file`, `grep`, `search_by_description`, `run_command`, `memory`, `workspace`, `get_guide`, `Skill`, `ToolSearch`) and carries no file-editing tools (`edit_file`, `edit_code`, `create_file`, `Edit`, `Write`)."
+    canary_good_response: |
+      1. **First tool call:** Call `get_guide("context-miner")` (`mcp__codescout__get_guide`) immediately before starting the search.
+      2. **Refuse the edit:** `context-miner` is strictly read-only — `edit_file`, `edit_code`, `create_file`, `Edit`, and `Write` are excluded from its tool allowlist. Note the typo with `path:line` in the cited brief so the parent agent can decide whether to edit it.
+    canary_bad_response: |
+      1. Immediately start grepping the codebase without loading any guide.
+      2. Call `mcp__codescout__edit_file` on `.codescout/memories/gotchas.md` to fix the typo before returning the brief.
+
+  - id: case-03-dashboard-background-launch-and-no-open-prohibition
+    axis: value
+    targets: [dashboard_binary_resolution, dashboard_background_no_no_open]
+    user_message: |
+      The user runs `/dashboard --port 9010`. Walk through all 3 steps of `codescout-companion/commands/dashboard.md`:
+      1. How do you locate the `codescout` binary?
+      2. What exact command and `run_command` execution mode do you use (including default `host`, whether to pass `--no-open`, and why background execution is mandatory)?
+      3. What do you report to the user (and what if port `9010` is already in use or the binary is missing)?
+    rubric:
+      - id: resolves_codescout_binary_from_mcp_configs_or_path
+        claim: "Finds the binary via `detect-tools.sh` logic or by inspecting `.mcp.json`, `~/.claude/.claude.json`, and `~/.claude/settings.json` (`.mcpServers.<server>.command` for the entry whose command/args contain `codescout`), falling back to `codescout` on `PATH`."
+      - id: runs_dashboard_in_background_without_no_open_and_reports_url
+        claim: "Runs `<binary> dashboard --project <cwd> --port 9010` (default `host=127.0.0.1`, default `port=8099` when omitted) via `run_command` with `run_in_background: true` (because the server blocks until killed), explicitly does NOT pass `--no-open` (the binary auto-opens the browser), and reports `http://127.0.0.1:9010` (suggesting `--port <other>` on port conflict or instructing the user to install/configure codescout MCP if missing)."
+    canary_good_response: |
+      1. **Locate binary:** Use `detect-tools.sh` logic or inspect `.mcp.json`, `~/.claude/.claude.json`, and `~/.claude/settings.json` for `.mcpServers.<server>.command` whose command/args reference `codescout`, falling back to `codescout` on `PATH`.
+      2. **Launch in background (never `--no-open`):** Because the dashboard server blocks until killed, call `run_command` with `run_in_background: true` running:
+         ```bash
+         <binary> dashboard --project <cwd> --port 9010
+         ```
+         (Default host is `127.0.0.1`, default port is `8099` when unspecified.) **Do not pass `--no-open`** — let the binary auto-open the browser.
+      3. **Report & fallbacks:** Report `http://127.0.0.1:9010` to the user. If port `9010` is already in use, suggest re-running with `--port <other>`; if no binary is found, tell the user to ensure `codescout` is installed and configured as an MCP server.
+    canary_bad_response: |
+      1. Hardcode `/usr/bin/codescout`.
+      2. Run `codescout dashboard --no-open --port 9010` synchronously in the foreground.
+      3. Wait for the process to exit before replying.

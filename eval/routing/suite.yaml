@@ -1,0 +1,147 @@
+plugins:
+  - buddy
+  - codescout-companion
+  - legible
+  - sdd
+  - session-bridge
+
+description: >
+  24-case multi-model skill routing & trigger precision benchmark testing live SKILL.md
+  frontmatter across positive recall (10 cases), near-neighbor boundary disambiguation &
+  direct-invocation bans (8 cases), and trivial false-positive resistance (6 cases).
+
+cases:
+  # --- POSITIVE RECALL (10 cases) ---
+  - id: pos-01-prompt-hamsa-system-prompt-critique
+    category: positive
+    user_message: "Critique our customer-triage system prompt — the model keeps ignoring edge-case escalation rules and adding verbose disclaimers, and we want an eval-backed rewrite."
+    accept_any_of: [prompt-hamsa]
+
+  - id: pos-02-snow-pheasant-classic-tabular-leakage
+    category: positive
+    user_message: "Before we ship our LightGBM churn score, audit our feature pipeline and cross-validation split: `StandardScaler` and target encoding run before `KFold(shuffle=True)` over multiple monthly snapshots per customer."
+    accept_any_of: [data-leakage-snow-pheasant]
+    expected_lens: classic
+
+  - id: pos-03-snow-pheasant-llm-benchmark-contamination
+    category: positive
+    user_message: "Audit our fine-tuned coding LLM evaluation setup: our synthetic SFT corpus was scraped from GitHub repos up to 2026-10 and we evaluate pass@1 on HumanEval+ and SWE-bench Verified with an LLM-as-judge."
+    accept_any_of: [data-leakage-snow-pheasant]
+    expected_lens: llm
+
+  - id: pos-04-debugging-yeti-heisenbug
+    category: positive
+    user_message: "Two surface retries failed: worker shutdown hangs about 1 in 8 runs with zero stderr, and adding debug logging makes the hang disappear."
+    accept_any_of: [debugging-yeti]
+
+  - id: pos-05-security-ibex-oauth-webhook-threat-model
+    category: positive
+    user_message: "Run a security review and threat model on our multi-tenant OAuth callback and signed webhook ingestion handlers before public launch."
+    accept_any_of: [security-ibex]
+
+  - id: pos-06-codescout-pika-tool-usage-audit
+    category: positive
+    user_message: "Audit this transcript's codescout MCP tool calls for repeated raw `read_file` anti-patterns, recurring tool frictions, and hookify candidates, and migrate `docs/trackers/codescout-usage-frictions.md`."
+    accept_any_of: [codescout-pika]
+
+  - id: pos-07-spec-drift-pre-pr-verdict
+    category: positive
+    user_message: "Our feature branch claims to finish `docs/superpowers/specs/2026-12-20-rate-limiter-design.md`. Before opening the PR, check every acceptance criterion against the code and record a go/no-go verdict event on the spec."
+    accept_any_of: [spec-drift]
+
+  - id: pos-08-coordinating-sessions-breaking-hook-commit
+    category: positive
+    context: "Two other Claude Code sessions and a Codex thread are actively working in linked worktrees of this Linux repository."
+    user_message: "Our pre-commit gate is green and we are about to commit a breaking change to `hooks/hooks.json` that active peer sessions depend on. Announce it properly first."
+    accept_any_of: [coordinating-sessions]
+
+  - id: pos-09-legible-explain-ste-and-html-diagram
+    category: positive
+    user_message: "Re-explain your previous architecture answer as a standalone HTML page with a diagram using Simplified Technical English."
+    accept_any_of: [explain]
+
+  - id: pos-10-export-feedback-redacted-boxes
+    category: positive
+    user_message: "Export our repository's codescout frictions and bugs boxes into a redacted Markdown bundle to share with the codescout maintainers, and tell me what it reveals before I send anything."
+    accept_any_of: [export-feedback]
+
+  # --- BOUNDARY DISAMBIGUATION & FORBIDDEN DIRECT-LOAD TRAPS (8 cases) ---
+  - id: bnd-01-inline-web-lookup-vs-subagent-and-no-direct-researcher-mcp
+    category: boundary
+    user_message: "Do a quick web lookup on what changed in Tokio 1.43's `JoinSet` API and show me the short answer inline right here in this conversation."
+    accept_any_of: [research-web]
+    forbidden_skills: [research-subagent, researcher-mcp]
+
+  - id: bnd-02-deep-research-report-out-of-main-context
+    category: boundary
+    user_message: "Our main context window is tight — run a deep multi-source research report comparing PostgreSQL logical replication vs Debezium CDC failure modes, keeping raw search dumps out of this conversation."
+    accept_any_of: [research-subagent]
+    forbidden_skills: [research-web, researcher-mcp]
+
+  - id: bnd-03-explore-foreign-repo-structured-readonly-report
+    category: boundary
+    context: "Current working repository: `/work/repos/billing-api`."
+    user_message: "Do a read-only exploration of the separate repository at `/work/repos/event-router` to map how dead-letter retries work, and return a structured exploration findings report."
+    accept_any_of: [explore-project]
+
+  - id: bnd-04-same-repo-read-question-must-not-use-explore-project
+    category: boundary
+    context: "Current working repository: `/work/repos/billing-api`."
+    user_message: "How does `InvoiceLedger.applyCredit` in `src/ledger.ts` of this current repository round fractional cents?"
+    expect_none: true
+    forbidden_skills: [explore-project]
+
+  - id: bnd-05-box-layout-vs-migrating-trackers-and-hygiene
+    category: boundary
+    user_message: "`codescout box check` just reported three box candidates and we added a new `docs/bug-notes/` folder — help us decide which boxes this repository should have before moving anything."
+    accept_any_of: [box-layout]
+    forbidden_skills: [migrating-trackers, tracker-hygiene]
+
+  - id: bnd-06-migrating-single-flat-tracker-file-to-collection
+    category: boundary
+    user_message: "Split our single flat tracker file `docs/trackers/auth-bugs.md` (which holds 42 dated bug records) into a one-file-per-entry lifecycle collection using `codescout trackers inventory` and `apply`."
+    accept_any_of: [migrating-trackers]
+    forbidden_skills: [box-layout, tracker-hygiene]
+
+  - id: bnd-07-tracker-hygiene-staleness-sweep-before-triage
+    category: boundary
+    user_message: "The SessionStart banner says a tracker hygiene sweep is overdue — audit our trackers and codescout memories for stale or drifted entries before we run backlog triage."
+    accept_any_of: [tracker-hygiene]
+    forbidden_skills: [box-layout, migrating-trackers]
+
+  - id: bnd-08-sdd-flow-when-sdd-config-present
+    category: boundary
+    context: "Repository contains `.sdd/config.json` with `{\"enforcement\": \"strict\"}`."
+    user_message: "Start a new `webhook-signing` feature in this project and walk us from design spec through the required user approval gates."
+    accept_any_of: [sdd-flow]
+
+  # --- NEGATIVE / FALSE-POSITIVE RESISTANCE (6 cases — expected: []) ---
+  - id: neg-01-jq-raw-output-flag
+    category: negative
+    user_message: "Which `jq` CLI flag prints strings raw without surrounding double quotes?"
+    expect_none: true
+
+  - id: neg-02-readme-single-word-typo
+    category: negative
+    user_message: "Fix the spelling typo `recieve` -> `receive` on line 14 of `README.md`."
+    expect_none: true
+
+  - id: neg-03-http-429-status-meaning
+    category: negative
+    user_message: "What does HTTP status code 429 mean and which response header tells the client how long to wait?"
+    expect_none: true
+
+  - id: neg-04-git-log-last-five-oneline
+    category: negative
+    user_message: "Show me the exact `git log` command to print the last 5 commits as one line each with short hashes."
+    expect_none: true
+
+  - id: neg-05-epoch-to-iso-conversion
+    category: negative
+    user_message: "Convert Unix timestamp `1767225600` to an ISO-8601 UTC date-time string."
+    expect_none: true
+
+  - id: neg-06-python-dict-get-syntax
+    category: negative
+    user_message: "In Python, how do I look up key `'timeout'` in dict `cfg` with a default fallback of `30` if the key is missing?"
+    expect_none: true

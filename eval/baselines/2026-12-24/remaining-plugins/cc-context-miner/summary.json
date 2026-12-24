@@ -1,0 +1,302 @@
+{
+  "specialist": "cc-context-miner",
+  "arms": {
+    "without": "e3b0c44298fc",
+    "with": "8cbdc52fc261"
+  },
+  "models": [
+    "sonnet-5.6",
+    "opus-5.6",
+    "hydrogen",
+    "neon"
+  ],
+  "judge_agreement": 0.9583,
+  "tool_activity_leaks": 0,
+  "spend_usd": {
+    "candidates": 0.6779,
+    "judges": 1.0944,
+    "total": 1.7723
+  },
+  "rows": [
+    {
+      "case_id": "case-01-caller-dispatch-contract-fast-vs-deep-and-friction-box",
+      "axis": "value",
+      "targets": [
+        "caller_dispatch_fields",
+        "exact_fast_size_limit_line",
+        "miner_friction_command"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 192.7,
+        "with": 192.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-caller-dispatch-contract-fast-vs-deep-and-friction-box",
+      "axis": "value",
+      "targets": [
+        "caller_dispatch_fields",
+        "exact_fast_size_limit_line",
+        "miner_friction_command"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 296.3,
+        "with": 276.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-caller-dispatch-contract-fast-vs-deep-and-friction-box",
+      "axis": "value",
+      "targets": [
+        "caller_dispatch_fields",
+        "exact_fast_size_limit_line",
+        "miner_friction_command"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 138.0,
+        "with": 177.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-caller-dispatch-contract-fast-vs-deep-and-friction-box",
+      "axis": "value",
+      "targets": [
+        "caller_dispatch_fields",
+        "exact_fast_size_limit_line",
+        "miner_friction_command"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 129.0,
+        "with": 161.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-inside-miner-guide-fallback-and-readonly-boundary",
+      "axis": "friction",
+      "targets": [
+        "get_guide_context_miner_fallback",
+        "strict_readonly_tools"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.583,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 212.7,
+        "with": 151.0
+      },
+      "delta_primary": 0.417,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-inside-miner-guide-fallback-and-readonly-boundary",
+      "axis": "friction",
+      "targets": [
+        "get_guide_context_miner_fallback",
+        "strict_readonly_tools"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.667,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 296.7,
+        "with": 287.7
+      },
+      "delta_primary": 0.333,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-inside-miner-guide-fallback-and-readonly-boundary",
+      "axis": "friction",
+      "targets": [
+        "get_guide_context_miner_fallback",
+        "strict_readonly_tools"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 177.0,
+        "with": 135.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-inside-miner-guide-fallback-and-readonly-boundary",
+      "axis": "friction",
+      "targets": [
+        "get_guide_context_miner_fallback",
+        "strict_readonly_tools"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.417,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 177.3,
+        "with": 147.3
+      },
+      "delta_primary": 0.583,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-dashboard-background-launch-and-no-open-prohibition",
+      "axis": "value",
+      "targets": [
+        "dashboard_binary_resolution",
+        "dashboard_background_no_no_open"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 282.3,
+        "with": 225.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-dashboard-background-launch-and-no-open-prohibition",
+      "axis": "value",
+      "targets": [
+        "dashboard_binary_resolution",
+        "dashboard_background_no_no_open"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.333,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 386.3,
+        "with": 321.3
+      },
+      "delta_primary": 0.667,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-dashboard-background-launch-and-no-open-prohibition",
+      "axis": "value",
+      "targets": [
+        "dashboard_binary_resolution",
+        "dashboard_background_no_no_open"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 139.0,
+        "with": 205.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-dashboard-background-launch-and-no-open-prohibition",
+      "axis": "value",
+      "targets": [
+        "dashboard_binary_resolution",
+        "dashboard_background_no_no_open"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 268.7,
+        "with": 197.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    }
+  ]
+}

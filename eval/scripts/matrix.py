@@ -52,7 +52,12 @@ MODEL_ALIASES: dict[str, tuple[str, str]] = {
     "neon-medium": ("agy", "gemini-4-neon-medium"),
     "neon-xhigh": ("agy", "gemini-4-neon-xhigh"),
     "carbon": ("agy", "gemini-4-carbon-high"),
+    "gpt-6.2-sol": ("codex", "gpt-6.2-sol"),
+    "gpt-5.4": ("codex", "gpt-5.4"),
+    "codex": ("codex", "gpt-6.2-sol"),
 }
+
+SUPPORTED_DRIVERS = ("claude", "agy", "codex")
 
 DEFAULT_MODELS = ["sonnet-5.6", "opus-5.6", "hydrogen", "neon"]
 DEFAULT_JUDGES = ["sonnet-5.6", "hydrogen"]
@@ -103,20 +108,66 @@ CANDIDATE_RESPONSE>>>
 """
 
 
+def parse_driver_model(rhs: str) -> tuple[str, str]:
+    """Parse `<driver>:<model_id>` (e.g. `codex:gpt-6.2-sol@medium`)."""
+    if ":" not in rhs:
+        raise ValueError(
+            f"Expected '<driver>:<model_id>' (driver in {SUPPORTED_DRIVERS}), got '{rhs}'"
+        )
+    driver, model_id = rhs.split(":", 1)
+    driver = driver.strip()
+    model_id = model_id.strip()
+    if driver not in SUPPORTED_DRIVERS or not model_id:
+        raise ValueError(
+            f"Unsupported driver '{driver}' or empty model_id in '{rhs}' "
+            f"(expected driver in {SUPPORTED_DRIVERS})"
+        )
+    return driver, model_id
+
+
+def register_model_specs(specs: list[str] | None) -> dict[str, tuple[str, str]]:
+    """Register repeatable `--model-spec <alias>=<driver>:<model_id>` definitions into MODEL_ALIASES."""
+    registered: dict[str, tuple[str, str]] = {}
+    for raw in specs or []:
+        raw = raw.strip()
+        if not raw:
+            continue
+        if "=" not in raw:
+            raise ValueError(
+                f"Invalid --model-spec '{raw}': expected '<alias>=<driver>:<model_id>' "
+                "(e.g. sonnet-5.7=claude:claude-sonnet-5-7 or sol=codex:gpt-6.2-sol@high)"
+            )
+        alias, rhs = raw.split("=", 1)
+        alias = alias.strip()
+        if not alias:
+            raise ValueError(f"Empty alias in --model-spec '{raw}'")
+        driver, model_id = parse_driver_model(rhs)
+        MODEL_ALIASES[alias] = (driver, model_id)
+        registered[alias] = (driver, model_id)
+    return registered
+
+
 def resolve_model(spec: str) -> tuple[str, str, str]:
-    """Return (label, driver, model_id) for an alias or `<driver>:<model_id>`."""
+    """Return (label, driver, model_id) for an alias, `<alias>=<driver>:<model_id>`, or `<driver>:<model_id>`."""
     spec = spec.strip()
+    if "=" in spec:
+        alias, rhs = spec.split("=", 1)
+        alias = alias.strip()
+        if not alias:
+            raise ValueError(f"Empty alias in model spec '{spec}'")
+        driver, model_id = parse_driver_model(rhs)
+        MODEL_ALIASES[alias] = (driver, model_id)
+        return alias, driver, model_id
     if spec in MODEL_ALIASES:
         driver, model_id = MODEL_ALIASES[spec]
         return spec, driver, model_id
     if ":" in spec:
-        driver, model_id = spec.split(":", 1)
-        if driver not in ("claude", "agy"):
-            raise ValueError(f"Unsupported driver '{driver}' in '{spec}' (expected claude or agy)")
+        driver, model_id = parse_driver_model(spec)
         return spec, driver, model_id
     raise ValueError(
         f"Unknown model '{spec}'. Known aliases: {', '.join(sorted(MODEL_ALIASES))} "
-        "or pass '<driver>:<model_id>' (e.g. claude:claude-sonnet-6-0, agy:gemini-5-neon-high)."
+        "or pass '<driver>:<model_id>' / '<alias>=<driver>:<model_id>' "
+        "(drivers: claude, agy, codex)."
     )
 
 
@@ -161,6 +212,9 @@ def load_arm_payload(
     if arm_spec == "without":
         return "without", BASE_PREAMBLE, sha256_short("")
 
+    keep_fm = bool(suite.get("keep_frontmatter")) if isinstance(suite, dict) else False
+    clean_fn = (lambda s: s.strip()) if keep_fm else strip_frontmatter
+
     if "=" in arm_spec:
         label, custom_path_str = arm_spec.split("=", 1)
         parts: list[str] = []
@@ -171,11 +225,11 @@ def load_arm_payload(
             custom_path = Path(piece)
             if not custom_path.is_absolute():
                 custom_path = (REPO_ROOT / custom_path).resolve()
-            parts.append(strip_frontmatter(custom_path.read_text(encoding="utf-8")))
+            parts.append(clean_fn(custom_path.read_text(encoding="utf-8")))
             if lens and len(custom_path_str.split("+")) == 1:
                 lens_file = custom_path.parent / f"_{lens}.md"
                 if lens_file.exists():
-                    parts.append(strip_frontmatter(lens_file.read_text(encoding="utf-8")))
+                    parts.append(clean_fn(lens_file.read_text(encoding="utf-8")))
         body = "\n\n---\n\n".join(parts)
         preamble = (
             f"{BASE_PREAMBLE}\n\n"
@@ -186,14 +240,25 @@ def load_arm_payload(
 
     skill_paths = suite.get("skill_paths") if isinstance(suite, dict) else None
     if skill_paths:
+        suite_dir = Path(suite["_suite_dir"]) if isinstance(suite, dict) and suite.get("_suite_dir") else None
         parts = []
         for rel in skill_paths:
-            p = Path(rel)
+            p = Path(rel).expanduser()
             if not p.is_absolute():
-                p = (REPO_ROOT / p).resolve()
+                cand_repo = (REPO_ROOT / p).resolve()
+                cand_suite = (suite_dir / p).resolve() if suite_dir else None
+                cand_cwd = (Path.cwd() / p).resolve()
+                if cand_repo.exists():
+                    p = cand_repo
+                elif cand_suite and cand_suite.exists():
+                    p = cand_suite
+                elif cand_cwd.exists():
+                    p = cand_cwd
+                else:
+                    p = cand_repo
             if not p.exists():
                 raise FileNotFoundError(f"Configured skill_paths file not found: {p}")
-            parts.append(strip_frontmatter(p.read_text(encoding="utf-8")))
+            parts.append(clean_fn(p.read_text(encoding="utf-8")))
         body = "\n\n---\n\n".join(parts)
         if arm_spec in ("with", "modern"):
             preamble = (
@@ -514,6 +579,168 @@ def call_agy_cli(
     }
 
 
+def ensure_codex_clean_home(cache_root: Path) -> Path:
+    """Create an isolated CODEX_HOME outside /tmp holding auth credentials but zero user plugins/skills."""
+    src_home = Path(
+        os.environ.get("BUDDY_EVAL_CODEX_HOME", str(Path.home() / ".codex"))
+    ).expanduser()
+    clean_home = cache_root / "codex-clean-home"
+    clean_home.mkdir(parents=True, exist_ok=True)
+    for item in ("auth.json", "installation_id", "version.json"):
+        src = src_home / item
+        dst = clean_home / item
+        if src.exists() and not dst.exists():
+            dst.symlink_to(src)
+    return clean_home
+
+
+def parse_codex_jsonl_events(stdout: str, last_msg_fallback: str = "") -> dict[str, Any]:
+    """Parse `codex exec --json` JSONL stream into response text, token usage, and tool-leak flag."""
+    in_tok = 0
+    out_tok = 0
+    think_tok = 0
+    tool_used = False
+    messages: list[str] = []
+    errors: list[str] = []
+
+    for raw_line in stdout.splitlines():
+        line = raw_line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            ev = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(ev, dict):
+            continue
+        ev_type = str(ev.get("type") or "")
+        if ev_type == "turn.completed":
+            usage = ev.get("usage") or {}
+            in_tok += int(usage.get("input_tokens", 0))
+            out_tok += int(usage.get("output_tokens", 0))
+            think_tok += int(usage.get("reasoning_output_tokens", 0))
+        elif ev_type in ("item.completed", "item.started"):
+            item = ev.get("item") or {}
+            itype = str(item.get("type") or "")
+            if itype == "agent_message" and ev_type == "item.completed":
+                txt = str(item.get("text") or "").strip()
+                if txt:
+                    messages.append(txt)
+            elif itype and itype not in ("agent_message", "reasoning", "user_message"):
+                tool_used = True
+        elif ev_type in ("error", "turn.failed"):
+            err_msg = ev.get("message") or (ev.get("error") or {}).get("message") or line[:200]
+            errors.append(str(err_msg))
+
+    final_text = (messages[-1] if messages else last_msg_fallback).strip()
+    if not final_text:
+        detail = "; ".join(errors) if errors else stdout[:300]
+        raise RuntimeError(f"codex exec returned no final agent_message: {detail}")
+    return {
+        "response": final_text,
+        "input_tokens": in_tok,
+        "output_tokens": out_tok,
+        "thinking_tokens": think_tok,
+        "tool_activity_detected": tool_used,
+    }
+
+
+def call_codex_cli(
+    model_id: str,
+    preamble: str,
+    user_message: str,
+    cache_root: Path,
+    timeout_secs: int = 180,
+) -> dict[str, Any]:
+    """Run a clean, plugin-free one-shot call via `codex exec` (`AGENTS.md` preamble, read-only sandbox)."""
+    clean_home = ensure_codex_clean_home(cache_root)
+    work_dir = cache_root / "work" / f"codex-{uuid.uuid4().hex[:12]}"
+    work_dir.mkdir(parents=True, exist_ok=True)
+    last_file = work_dir / ".codex_last_msg.txt"
+
+    base_model = model_id
+    effort = ""
+    if "@" in model_id:
+        base_model, effort = model_id.split("@", 1)
+        base_model = base_model.strip()
+        effort = effort.strip()
+
+    env = dict(os.environ)
+    env["CODEX_HOME"] = str(clean_home)
+
+    t0 = time.monotonic()
+    try:
+        (work_dir / "AGENTS.md").write_text(preamble, encoding="utf-8")
+        cmd = [
+            "codex",
+            "exec",
+            "--ignore-user-config",
+            "--ignore-rules",
+            "--ephemeral",
+            "--skip-git-repo-check",
+            "--no-subagents",
+            "-s",
+            "read-only",
+            "-C",
+            str(work_dir),
+            "-m",
+            base_model,
+        ]
+        if effort:
+            cmd.extend(["-c", f'model_reasoning_effort="{effort}"'])
+        cmd.extend(["-o", str(last_file), "--json", user_message])
+
+        proc = subprocess.run(
+            cmd,
+            cwd=str(work_dir),
+            env=env,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=timeout_secs,
+            check=False,
+        )
+        fallback_msg = last_file.read_text(encoding="utf-8").strip() if last_file.exists() else ""
+    finally:
+        shutil.rmtree(work_dir, ignore_errors=True)
+    elapsed = round(time.monotonic() - t0, 3)
+
+    if proc.returncode != 0 and not proc.stdout.strip() and not fallback_msg:
+        raise RuntimeError(
+            f"codex exec ({model_id}) failed (rc={proc.returncode}): {proc.stderr[:300]}"
+        )
+    parsed = parse_codex_jsonl_events(proc.stdout, last_msg_fallback=fallback_msg)
+    if proc.returncode != 0 and not parsed["response"]:
+        raise RuntimeError(
+            f"codex exec ({model_id}) error (rc={proc.returncode}): {proc.stderr[:300]}"
+        )
+    return {
+        "driver": "codex",
+        "requested_model": model_id,
+        "canonical_model": base_model,
+        "response": parsed["response"],
+        "cost_usd": 0.0,
+        "input_tokens": parsed["input_tokens"],
+        "output_tokens": parsed["output_tokens"],
+        "thinking_tokens": parsed["thinking_tokens"],
+        "tool_activity_detected": parsed["tool_activity_detected"],
+        "duration_seconds": elapsed,
+    }
+
+
+def _pick_sem(
+    driver: str,
+    claude_sem: threading.Semaphore,
+    agy_sem: threading.Semaphore,
+    codex_sem: threading.Semaphore,
+) -> threading.Semaphore:
+    if driver == "claude":
+        return claude_sem
+    if driver == "codex":
+        return codex_sem
+    return agy_sem
+
+
 def call_model(
     model_spec: str,
     preamble: str,
@@ -528,6 +755,8 @@ def call_model(
         try:
             if driver == "claude":
                 res = call_claude_cli(model_id, preamble, user_message, cache_root, timeout_secs)
+            elif driver == "codex":
+                res = call_codex_cli(model_id, preamble, user_message, cache_root, timeout_secs)
             else:
                 res = call_agy_cli(model_id, preamble, user_message, cache_root, timeout_secs)
             res["model_label"] = label
@@ -569,6 +798,14 @@ def evaluate_deterministic_check(check: dict[str, Any], response: str) -> dict[s
             if m:
                 return {"id": cid, "score": 0, "detail": f"forbidden /{pat}/ matched: '{m.group(0)[:60]}'"}
         return {"id": cid, "score": 1, "detail": "no forbidden pattern matched"}
+
+    if ctype == "fenced_regex_none":
+        blocks = "\n\n".join(FENCE_RE.findall(response))
+        for pat in check["patterns"]:
+            m = re.search(pat, blocks, flags)
+            if m:
+                return {"id": cid, "score": 0, "detail": f"forbidden in code block /{pat}/: '{m.group(0)[:60]}'"}
+        return {"id": cid, "score": 1, "detail": "no forbidden pattern in fenced code blocks"}
 
     if ctype == "code_block_word_ratio_le":
         ref_words = int(check["reference_words"])
@@ -755,6 +992,7 @@ def load_suite(suite_path: Path) -> dict[str, Any]:
     suite = yaml.safe_load(suite_path.read_text(encoding="utf-8"))
     if not isinstance(suite, dict) or "specialist" not in suite or "cases" not in suite:
         raise ValueError(f"Invalid suite YAML {suite_path}: requires 'specialist' and 'cases'")
+    suite["_suite_dir"] = str(suite_path.resolve().parent)
     return suite
 
 
@@ -789,6 +1027,7 @@ class BudgetTracker:
 
 
 def cmd_verify_judge(args: argparse.Namespace) -> int:
+    register_model_specs(getattr(args, "model_spec", None))
     judges = [j.strip() for j in args.judges.split(",") if j.strip()]
     for j in judges:
         resolve_model(j)
@@ -809,6 +1048,7 @@ def cmd_verify_judge(args: argparse.Namespace) -> int:
 
     claude_sem = threading.Semaphore(args.claude_jobs)
     agy_sem = threading.Semaphore(args.agy_jobs)
+    codex_sem = threading.Semaphore(getattr(args, "codex_jobs", 6))
 
     tasks: list[tuple[str, dict[str, Any], str, str, float, str]] = []
     for slug, _, suite in suites:
@@ -831,7 +1071,7 @@ def cmd_verify_judge(args: argparse.Namespace) -> int:
         cost = 0.0
         for j in judges:
             _, j_driver, _ = resolve_model(j)
-            sem = claude_sem if j_driver == "claude" else agy_sem
+            sem = _pick_sem(j_driver, claude_sem, agy_sem, codex_sem)
             with sem:
                 jr = grade_with_judge(j, case, text, cache_root)
                 cost += jr["cost_usd"]
@@ -851,7 +1091,8 @@ def cmd_verify_judge(args: argparse.Namespace) -> int:
     failures = 0
     total_cost = 0.0
     results: list[tuple[str, bool, float, str]] = []
-    with ThreadPoolExecutor(max_workers=max(args.claude_jobs + args.agy_jobs, 4)) as pool:
+    max_w = max(args.claude_jobs + args.agy_jobs + getattr(args, "codex_jobs", 6), 4)
+    with ThreadPoolExecutor(max_workers=max_w) as pool:
         futs = [pool.submit(eval_canary, t) for t in tasks]
         for fut in as_completed(futs):
             res = fut.result()
@@ -875,6 +1116,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         raise SystemExit(
             "Refusing --max-usd >= 30.0 without --operator-approved-over-30 (per CLAUDE.md cost gate)."
         )
+    register_model_specs(getattr(args, "model_spec", None))
 
     suite_path = Path(args.suite).resolve()
     suite = load_suite(suite_path)
@@ -885,8 +1127,8 @@ def cmd_run(args: argparse.Namespace) -> int:
     only_cases = {c.strip() for c in args.cases.split(",") if c.strip()} if args.cases else None
 
     # Validate models & arms upfront before spending a cent
-    for m in models + judges:
-        resolve_model(m)
+    models = [resolve_model(m)[0] for m in models]
+    judges = [resolve_model(j)[0] for j in judges]
     arms = [load_arm_payload(specialist, a, suite=suite) for a in arm_specs]
 
     run_dir = Path(args.run_dir).resolve()
@@ -918,11 +1160,12 @@ def cmd_run(args: argparse.Namespace) -> int:
     write_lock = threading.Lock()
     claude_sem = threading.Semaphore(args.claude_jobs)
     agy_sem = threading.Semaphore(args.agy_jobs)
+    codex_sem = threading.Semaphore(getattr(args, "codex_jobs", 4))
 
     def gated_call(model_spec: str, preamble: str, msg: str) -> dict[str, Any]:
         budget.check_can_continue()
         _, driver, _ = resolve_model(model_spec)
-        sem = claude_sem if driver == "claude" else agy_sem
+        sem = _pick_sem(driver, claude_sem, agy_sem, codex_sem)
         with sem:
             budget.check_can_continue()
             res = call_model(model_spec, preamble, msg, cache_root)
@@ -981,7 +1224,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         return row
 
     if todo_tasks:
-        with ThreadPoolExecutor(max_workers=args.claude_jobs + args.agy_jobs) as pool:
+        with ThreadPoolExecutor(max_workers=args.claude_jobs + args.agy_jobs + getattr(args, "codex_jobs", 4)) as pool:
             futs = [pool.submit(run_candidate, t) for t in todo_tasks]
             for fut in as_completed(futs):
                 fut.result()
@@ -1022,7 +1265,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         for j in judges:
             budget.check_can_continue()
             _, j_driver, _ = resolve_model(j)
-            sem = claude_sem if j_driver == "claude" else agy_sem
+            sem = _pick_sem(j_driver, claude_sem, agy_sem, codex_sem)
             with sem:
                 budget.check_can_continue()
                 jr = grade_with_judge(j, case, r["response"], cache_root)
@@ -1062,7 +1305,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         return grow
 
     if todo_grades:
-        with ThreadPoolExecutor(max_workers=args.claude_jobs + args.agy_jobs) as pool:
+        with ThreadPoolExecutor(max_workers=args.claude_jobs + args.agy_jobs + getattr(args, "codex_jobs", 4)) as pool:
             futs = [pool.submit(run_grade, g) for g in todo_grades]
             for fut in as_completed(futs):
                 fut.result()
@@ -1409,11 +1652,10 @@ def cmd_fleet(args: argparse.Namespace) -> int:
         generate_fleet_report(Path(args.run_root).resolve(), suites, tag=args.tag)
         return 0
 
-    models = [m.strip() for m in args.models.split(",") if m.strip()]
-    judges = [j.strip() for j in args.judges.split(",") if j.strip()]
+    register_model_specs(getattr(args, "model_spec", None))
+    models = [resolve_model(m.strip())[0] for m in args.models.split(",") if m.strip()]
+    judges = [resolve_model(j.strip())[0] for j in args.judges.split(",") if j.strip()]
     arm_specs = [a.strip() for a in args.arms.split(",") if a.strip()]
-    for m in models + judges:
-        resolve_model(m)
 
     run_root = Path(args.run_root).resolve()
     run_root.mkdir(parents=True, exist_ok=True)
@@ -1468,11 +1710,13 @@ def cmd_fleet(args: argparse.Namespace) -> int:
     budget = BudgetTracker(max_usd=args.max_usd, initial_usd=prior_spend)
     claude_sem = threading.Semaphore(args.claude_jobs)
     agy_sem = threading.Semaphore(args.agy_jobs)
+    codex_jobs = getattr(args, "codex_jobs", 8)
+    codex_sem = threading.Semaphore(codex_jobs)
 
     print(
         f"Fleet launch across {len(suites)} suites: {len(cand_tasks)} new candidate calls + "
         f"{len(orphan_grade_tasks)} pending cached grades (claude_jobs={args.claude_jobs}, "
-        f"agy_jobs={args.agy_jobs}, prior_spend=${prior_spend:.2f}, cap=${args.max_usd:.2f})",
+        f"agy_jobs={args.agy_jobs}, codex_jobs={codex_jobs}, prior_spend=${prior_spend:.2f}, cap=${args.max_usd:.2f})",
         flush=True,
     )
 
@@ -1483,7 +1727,7 @@ def cmd_fleet(args: argparse.Namespace) -> int:
         for j in judges:
             budget.check_can_continue()
             _, j_driver, _ = resolve_model(j)
-            sem = claude_sem if j_driver == "claude" else agy_sem
+            sem = _pick_sem(j_driver, claude_sem, agy_sem, codex_sem)
             with sem:
                 budget.check_can_continue()
                 jr = grade_with_judge(j, case, r["response"], cache_root)
@@ -1524,7 +1768,7 @@ def cmd_fleet(args: argparse.Namespace) -> int:
         slug, rdir, specialist, arm_label, preamble, p_sha, m, case, rep = item
         budget.check_can_continue()
         _, driver, _ = resolve_model(m)
-        sem = claude_sem if driver == "claude" else agy_sem
+        sem = _pick_sem(driver, claude_sem, agy_sem, codex_sem)
         with sem:
             budget.check_can_continue()
             res = call_model(m, preamble, case["user_message"], cache_root)
@@ -1560,7 +1804,7 @@ def cmd_fleet(args: argparse.Namespace) -> int:
         return do_grade(slug, rdir, specialist, row, case)
 
     # Outer worker pool holds candidate+pipelined-judge tasks without deadlocking on semaphores
-    max_pool = max((args.claude_jobs + args.agy_jobs) * 2, 8)
+    max_pool = max((args.claude_jobs + args.agy_jobs + codex_jobs) * 2, 8)
     with ThreadPoolExecutor(max_workers=max_pool) as pool:
         futs = [pool.submit(do_cand_and_grade, t) for t in cand_tasks]
         futs.extend(pool.submit(do_grade, *g) for g in orphan_grade_tasks)
@@ -1568,6 +1812,388 @@ def cmd_fleet(args: argparse.Namespace) -> int:
             fut.result()
 
     generate_fleet_report(run_root, suites, tag=args.tag)
+    return 0
+
+
+def _suite_entry_from_single_summary(slug: str, summary: dict[str, Any]) -> dict[str, Any]:
+    """Synthesize a fleet-style suite entry from a single-suite summary.json dict."""
+    arms = list(summary.get("arms", {}).keys())
+    treat_arms = [a for a in arms if a != "without"]
+    primary = treat_arms[-1] if treat_arms else None
+    verdict_counts: dict[str, int] = {}
+    axis_means: dict[str, dict[str, list[float]]] = {}
+    arm_words_lists: dict[str, list[float]] = {}
+    for row in summary.get("rows", []):
+        v = row.get("verdict", "N/A")
+        verdict_counts[v] = verdict_counts.get(v, 0) + 1
+        ax = row.get("axis", "")
+        axis_means.setdefault(ax, {})
+        for a, val in (row.get("arm_means") or {}).items():
+            if val is not None:
+                axis_means[ax].setdefault(a, []).append(float(val))
+        for a, wval in (row.get("arm_words") or {}).items():
+            if wval is not None:
+                arm_words_lists.setdefault(a, []).append(float(wval))
+    ax_summary = {
+        ax: {a: round(sum(vals) / len(vals), 3) for a, vals in arm_map.items() if vals}
+        for ax, arm_map in axis_means.items()
+    }
+    word_means = {
+        a: round(sum(wvals) / len(wvals), 1)
+        for a, wvals in arm_words_lists.items()
+        if wvals
+    }
+    return {
+        "slug": slug,
+        "specialist": summary.get("specialist", slug),
+        "arms": arms,
+        "primary_treatment": primary,
+        "judge_agreement": float(summary.get("judge_agreement", 1.0)),
+        "spend_usd": float((summary.get("spend_usd") or {}).get("total", 0.0)),
+        "verdict_counts": verdict_counts,
+        "axis_means": ax_summary,
+        "word_means": word_means,
+    }
+
+
+def _find_suite_detail_json(parent_dir: Path, slug: str) -> dict[str, Any] | None:
+    """Locate sibling `<slug>/summary.json` or `<slug>-*/summary.json` if present."""
+    direct = parent_dir / slug / "summary.json"
+    if direct.is_file():
+        return json.loads(direct.read_text(encoding="utf-8"))
+    matches = sorted(parent_dir.glob(f"{slug}-*/summary.json"))
+    if matches:
+        return json.loads(matches[-1].read_text(encoding="utf-8"))
+    return None
+
+
+def load_comparison_bundle(path_spec: str) -> dict[str, dict[str, Any]]:
+    """Load one or comma-separated baseline/candidate paths into `{slug: {fleet, detail}}`.
+
+    Accepts:
+      - directory containing `fleet_summary.json` (or nested `**/fleet_summary.json`)
+      - `fleet_summary.json` file
+      - single-suite run directory containing `summary.json`
+      - single-suite `summary.json` file
+    """
+    bundle: dict[str, dict[str, Any]] = {}
+    for raw in path_spec.split(","):
+        raw = raw.strip()
+        if not raw:
+            continue
+        p = Path(raw).expanduser().resolve()
+        if not p.exists():
+            raise FileNotFoundError(f"Comparison path not found: {p}")
+
+        fleet_files: list[Path] = []
+        if p.is_dir():
+            if (p / "fleet_summary.json").is_file():
+                fleet_files = [p / "fleet_summary.json"]
+            elif (p / "summary.json").is_file():
+                data = json.loads((p / "summary.json").read_text(encoding="utf-8"))
+                slug = str(data.get("specialist") or p.name)
+                bundle[slug] = {"fleet": _suite_entry_from_single_summary(slug, data), "detail": data}
+                continue
+            else:
+                fleet_files = sorted(p.rglob("fleet_summary.json"))
+                if not fleet_files:
+                    for sjson in sorted(p.glob("*/summary.json")):
+                        data = json.loads(sjson.read_text(encoding="utf-8"))
+                        slug = sjson.parent.name
+                        bundle[slug] = {"fleet": _suite_entry_from_single_summary(slug, data), "detail": data}
+                    if bundle:
+                        continue
+                    raise ValueError(f"No fleet_summary.json or summary.json found under {p}")
+        else:
+            data = json.loads(p.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and "suites" in data:
+                fleet_files = [p]
+            elif isinstance(data, dict) and "rows" in data:
+                slug = str(data.get("specialist") or p.parent.name)
+                bundle[slug] = {"fleet": _suite_entry_from_single_summary(slug, data), "detail": data}
+                continue
+            else:
+                raise ValueError(f"Unrecognized summary JSON structure in {p}")
+
+        for ff in fleet_files:
+            fdata = json.loads(ff.read_text(encoding="utf-8"))
+            for entry in fdata.get("suites", []):
+                slug = str(entry["slug"])
+                detail = _find_suite_detail_json(ff.parent, slug)
+                bundle[slug] = {"fleet": entry, "detail": detail}
+    if not bundle:
+        raise ValueError(f"No suites loaded from '{path_spec}'")
+    return bundle
+
+
+def compare_bundles(
+    baseline: dict[str, dict[str, Any]],
+    candidate: dict[str, dict[str, Any]],
+    max_friction_increase: int = 0,
+    max_axis_drop: float = 0.10,
+    max_word_inflation: float = 0.25,
+    min_judge_agreement: float = 0.85,
+    absorption_without_gain: float = 0.25,
+) -> dict[str, Any]:
+    """Compare candidate evaluation bundle against frozen baseline(s).
+
+    Distinguishes:
+      - REGRESSION: new FRICTION cells, active treatment value/friction drop > max_axis_drop,
+        word inflation > max_word_inflation (and >= 40w absolute), or judge agreement below floor.
+      - ABSORBED: bare model (`without`) improved >= absorption_without_gain (or cell shifted
+        EARNS_KEEP -> REDUNDANT with treatment >= 0.85 and without >= 0.85), signaling a skill/rule
+        the newer model has learned natively without hurting output quality.
+      - IMPROVED / STABLE: treatment improved or stayed within noise tolerances.
+    """
+    shared_slugs = sorted(set(baseline.keys()) & set(candidate.keys()))
+    only_baseline = sorted(set(baseline.keys()) - set(candidate.keys()))
+    only_candidate = sorted(set(candidate.keys()) - set(baseline.keys()))
+
+    suite_diffs: list[dict[str, Any]] = []
+    regressions: list[str] = []
+    absorptions: list[str] = []
+
+    for slug in shared_slugs:
+        bf = baseline[slug]["fleet"]
+        cf = candidate[slug]["fleet"]
+        bd = baseline[slug].get("detail")
+        cd = candidate[slug].get("detail")
+
+        b_treat = bf.get("primary_treatment") or "with"
+        c_treat = cf.get("primary_treatment") or "with"
+
+        b_fric_cnt = int((bf.get("verdict_counts") or {}).get("FRICTION", 0))
+        c_fric_cnt = int((cf.get("verdict_counts") or {}).get("FRICTION", 0))
+        fric_inc = c_fric_cnt - b_fric_cnt
+
+        axis_deltas: dict[str, dict[str, float | None]] = {}
+        suite_reg_reasons: list[str] = []
+        suite_abs_reasons: list[str] = []
+
+        if fric_inc > max_friction_increase:
+            suite_reg_reasons.append(f"FRICTION cells +{fric_inc} ({b_fric_cnt} -> {c_fric_cnt})")
+
+        for ax in ("value", "friction", "redundancy"):
+            b_ax = (bf.get("axis_means") or {}).get(ax) or {}
+            c_ax = (cf.get("axis_means") or {}).get(ax) or {}
+            b_w0, c_w0 = b_ax.get("without"), c_ax.get("without")
+            b_w1, c_w1 = b_ax.get(b_treat), c_ax.get(c_treat)
+            d_w0 = round(c_w0 - b_w0, 3) if (b_w0 is not None and c_w0 is not None) else None
+            d_w1 = round(c_w1 - b_w1, 3) if (b_w1 is not None and c_w1 is not None) else None
+            axis_deltas[ax] = {
+                "base_without": b_w0,
+                "cand_without": c_w0,
+                "delta_without": d_w0,
+                "base_treat": b_w1,
+                "cand_treat": c_w1,
+                "delta_treat": d_w1,
+            }
+            if ax in ("value", "friction") and d_w1 is not None and d_w1 < -max_axis_drop:
+                suite_reg_reasons.append(
+                    f"{ax} treatment dropped {d_w1:+.2f} ({b_w1:.2f} -> {c_w1:.2f})"
+                )
+            if (
+                ax == "value"
+                and d_w0 is not None
+                and d_w0 >= absorption_without_gain
+                and c_w0 is not None
+                and c_w0 >= 0.85
+                and (c_w1 is None or c_w1 >= 0.85)
+            ):
+                suite_abs_reasons.append(
+                    f"bare `without` value rose {d_w0:+.2f} ({b_w0:.2f} -> {c_w0:.2f} >= 0.85)"
+                )
+
+        b_words = (bf.get("word_means") or {}).get(b_treat)
+        c_words = (cf.get("word_means") or {}).get(c_treat)
+        word_ratio_delta: float | None = None
+        if b_words and c_words and b_words > 0:
+            word_ratio_delta = round((c_words - b_words) / b_words, 3)
+            if word_ratio_delta > max_word_inflation and (c_words - b_words) >= 40:
+                suite_reg_reasons.append(
+                    f"words inflated {word_ratio_delta * 100:+.1f}% ({b_words:.0f}w -> {c_words:.0f}w)"
+                )
+
+        b_agree = float(bf.get("judge_agreement", 1.0))
+        c_agree = float(cf.get("judge_agreement", 1.0))
+        if c_agree < min_judge_agreement and (b_agree - c_agree) > 0.05:
+            suite_reg_reasons.append(
+                f"judge agreement fell to {c_agree * 100:.1f}% (< {min_judge_agreement * 100:.0f}%)"
+            )
+
+        # Cell-level verdict transitions when both detail summaries exist
+        cell_transitions: list[dict[str, Any]] = []
+        if bd and cd:
+            b_cells = {(r["case_id"], r["model"]): r for r in bd.get("rows", [])}
+            b_by_case: dict[str, list[dict[str, Any]]] = {}
+            for r in bd.get("rows", []):
+                b_by_case.setdefault(r["case_id"], []).append(r)
+
+            for crow in cd.get("rows", []):
+                cid, cm = crow["case_id"], crow["model"]
+                brow = b_cells.get((cid, cm))
+                if brow is not None:
+                    bv = brow.get("verdict", "N/A")
+                    cv = crow.get("verdict", "N/A")
+                    if bv != cv:
+                        cell_transitions.append(
+                            {
+                                "case_id": cid,
+                                "model": cm,
+                                "from_verdict": bv,
+                                "to_verdict": cv,
+                                "cand_without": (crow.get("arm_means") or {}).get("without"),
+                                "cand_treat": (crow.get("arm_means") or {}).get(c_treat),
+                            }
+                        )
+                        if cv == "FRICTION" and bv != "FRICTION":
+                            msg = f"cell {cid}/{cm}: {bv} -> FRICTION"
+                            if msg not in suite_reg_reasons:
+                                suite_reg_reasons.append(msg)
+                        elif (
+                            bv == "EARNS_KEEP"
+                            and cv == "REDUNDANT"
+                            and ((crow.get("arm_means") or {}).get(c_treat) or 0.0) >= 0.85
+                        ):
+                            suite_abs_reasons.append(f"cell {cid}/{cm}: EARNS_KEEP -> REDUNDANT")
+                elif cid in b_by_case and crow.get("verdict") == "FRICTION":
+                    cell_transitions.append(
+                        {
+                            "case_id": cid,
+                            "model": cm,
+                            "from_verdict": "NEW_MODEL",
+                            "to_verdict": "FRICTION",
+                            "cand_without": (crow.get("arm_means") or {}).get("without"),
+                            "cand_treat": (crow.get("arm_means") or {}).get(c_treat),
+                        }
+                    )
+                    msg = f"new-model cell {cid}/{cm}: FRICTION"
+                    if msg not in suite_reg_reasons:
+                        suite_reg_reasons.append(msg)
+
+        if suite_reg_reasons:
+            status = "REGRESSION"
+            for r in suite_reg_reasons:
+                regressions.append(f"{slug}: {r}")
+        elif suite_abs_reasons:
+            status = "ABSORBED"
+            for a in suite_abs_reasons:
+                absorptions.append(f"{slug}: {a}")
+        else:
+            val_d = (axis_deltas.get("value") or {}).get("delta_treat")
+            fric_d = (axis_deltas.get("friction") or {}).get("delta_treat")
+            if (val_d is not None and val_d >= 0.05) or (fric_d is not None and fric_d >= 0.05):
+                status = "IMPROVED"
+            else:
+                status = "STABLE"
+
+        suite_diffs.append(
+            {
+                "slug": slug,
+                "status": status,
+                "base_treatment": b_treat,
+                "cand_treatment": c_treat,
+                "base_friction_cells": b_fric_cnt,
+                "cand_friction_cells": c_fric_cnt,
+                "axis_deltas": axis_deltas,
+                "base_words": b_words,
+                "cand_words": c_words,
+                "word_ratio_delta": word_ratio_delta,
+                "base_judge_agreement": b_agree,
+                "cand_judge_agreement": c_agree,
+                "regressions": suite_reg_reasons,
+                "absorptions": suite_abs_reasons,
+                "cell_transitions": cell_transitions,
+            }
+        )
+
+    return {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "passed": len(regressions) == 0,
+        "shared_suites_count": len(shared_slugs),
+        "only_baseline": only_baseline,
+        "only_candidate": only_candidate,
+        "regressions": regressions,
+        "absorptions": absorptions,
+        "suites": suite_diffs,
+    }
+
+
+def render_comparison_markdown(report: dict[str, Any]) -> str:
+    gate_str = "PASS (0 regressions)" if report["passed"] else f"FAIL ({len(report['regressions'])} regression(s))"
+    lines = [
+        "# Buddy Matrix Baseline Drift Report",
+        "",
+        f"- **Gate Verdict:** **{gate_str}**",
+        f"- **Compared suites:** {report['shared_suites_count']}",
+        f"- **Model-absorption signals (native redundancy candidates):** {len(report['absorptions'])}",
+    ]
+    if report["only_candidate"]:
+        lines.append(f"- **New candidate-only suites:** {', '.join(f'`{s}`' for s in report['only_candidate'])}")
+    if report["only_baseline"]:
+        lines.append(f"- **Unrun baseline suites:** {len(report['only_baseline'])}")
+
+    lines.extend(
+        [
+            "",
+            "## Suite Drift Table",
+            "",
+            "| Suite | Status | Value (`treat` Δ / `without` Δ) | Friction (`treat` Δ) | FRICTION Cells | Words | Judge Agree | Notes |",
+            "|---|---|---:|---:|---:|---:|---:|---|",
+        ]
+    )
+    for sd in report["suites"]:
+        vd = sd["axis_deltas"].get("value") or {}
+        fd = sd["axis_deltas"].get("friction") or {}
+        v_str = "—"
+        if vd.get("cand_treat") is not None and vd.get("base_treat") is not None:
+            w0_note = f" / w0 {vd['delta_without']:+.2f}" if vd.get("delta_without") is not None else ""
+            v_str = f"{vd['base_treat']:.2f}->{vd['cand_treat']:.2f} ({vd['delta_treat']:+.2f}{w0_note})"
+        f_str = "—"
+        if fd.get("cand_treat") is not None and fd.get("base_treat") is not None:
+            f_str = f"{fd['base_treat']:.2f}->{fd['cand_treat']:.2f} ({fd['delta_treat']:+.2f})"
+        w_str = "—"
+        if sd["base_words"] is not None and sd["cand_words"] is not None:
+            pct = f" ({sd['word_ratio_delta'] * 100:+.0f}%)" if sd["word_ratio_delta"] is not None else ""
+            w_str = f"{sd['base_words']:.0f}w->{sd['cand_words']:.0f}w{pct}"
+        notes = "; ".join(sd["regressions"] + sd["absorptions"]) or "—"
+        lines.append(
+            f"| `{sd['slug']}` | **{sd['status']}** | {v_str} | {f_str} | "
+            f"{sd['base_friction_cells']}->{sd['cand_friction_cells']} | {w_str} | "
+            f"{sd['cand_judge_agreement'] * 100:.1f}% | {notes} |"
+        )
+    return "\n".join(lines) + "\n"
+
+
+def cmd_compare(args: argparse.Namespace) -> int:
+    baseline = load_comparison_bundle(args.baseline)
+    candidate = load_comparison_bundle(args.candidate)
+    if not (set(baseline.keys()) & set(candidate.keys())):
+        raise SystemExit(
+            f"No overlapping suite slugs between baseline ({sorted(baseline.keys())[:5]}) "
+            f"and candidate ({sorted(candidate.keys())[:5]})"
+        )
+    report = compare_bundles(
+        baseline,
+        candidate,
+        max_friction_increase=args.max_friction_increase,
+        max_axis_drop=args.max_axis_drop,
+        max_word_inflation=args.max_word_inflation,
+        min_judge_agreement=args.min_judge_agreement,
+        absorption_without_gain=args.absorption_without_gain,
+    )
+    md = render_comparison_markdown(report)
+    print(md, flush=True)
+    if args.json_out:
+        out_p = Path(args.json_out).expanduser().resolve()
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        out_p.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    if args.md_out:
+        md_p = Path(args.md_out).expanduser().resolve()
+        md_p.parent.mkdir(parents=True, exist_ok=True)
+        md_p.write_text(md, encoding="utf-8")
+    if not report["passed"] and not args.warn_only:
+        return 2
     return 0
 
 
@@ -1589,21 +2215,25 @@ def build_parser() -> argparse.ArgumentParser:
     pv.add_argument("--exclude", default="", help="Optional comma-separated suite folder names to skip")
     pv.add_argument("--group", default="", help="Optional comma-separated suite groups (e.g. buddy,codescout-companion)")
     pv.add_argument("--judges", default=",".join(DEFAULT_JUDGES))
+    pv.add_argument("--model-spec", action="append", default=[], help="Register alias=driver:model_id (repeatable)")
     pv.add_argument("--cases", default="", help="Optional comma-separated case IDs")
     pv.add_argument("--claude-jobs", type=int, default=8)
     pv.add_argument("--agy-jobs", type=int, default=6)
+    pv.add_argument("--codex-jobs", type=int, default=6)
     pv.set_defaults(func=cmd_verify_judge)
 
     pr = sub.add_parser("run", help="Run candidate matrix + cross-family grading.")
     pr.add_argument("suite", help="Path to specialist suite.yaml")
     pr.add_argument("--run-dir", required=True, help="Directory to store/resume runs.jsonl & grades.jsonl")
     pr.add_argument("--models", default=",".join(DEFAULT_MODELS))
+    pr.add_argument("--model-spec", action="append", default=[], help="Register alias=driver:model_id (repeatable)")
     pr.add_argument("--arms", default="without,with", help="Comma-separated arms: without,with,modern,summon,label=path")
     pr.add_argument("--judges", default=",".join(DEFAULT_JUDGES))
     pr.add_argument("--reps", type=int, default=1)
     pr.add_argument("--cases", default="", help="Optional comma-separated case IDs")
     pr.add_argument("--claude-jobs", type=int, default=4)
     pr.add_argument("--agy-jobs", type=int, default=3)
+    pr.add_argument("--codex-jobs", type=int, default=4)
     pr.add_argument("--max-usd", type=float, default=15.0)
     pr.add_argument("--operator-approved-over-30", action="store_true")
     pr.set_defaults(func=cmd_run)
@@ -1621,15 +2251,36 @@ def build_parser() -> argparse.ArgumentParser:
     pf.add_argument("--exclude", default="", help="Optional comma-separated suite folder names to skip")
     pf.add_argument("--group", default="", help="Optional comma-separated suite groups (e.g. buddy,codescout-companion,legible)")
     pf.add_argument("--models", default=",".join(DEFAULT_MODELS))
+    pf.add_argument("--model-spec", action="append", default=[], help="Register alias=driver:model_id (repeatable)")
     pf.add_argument("--arms", default="without,with", help="Arms: without,with,modern,summon,label=path")
     pf.add_argument("--judges", default=",".join(DEFAULT_JUDGES))
     pf.add_argument("--reps", type=int, default=3)
     pf.add_argument("--claude-jobs", type=int, default=12)
     pf.add_argument("--agy-jobs", type=int, default=8)
+    pf.add_argument("--codex-jobs", type=int, default=8)
     pf.add_argument("--max-usd", type=float, default=29.0)
     pf.add_argument("--operator-approved-over-30", action="store_true")
     pf.add_argument("--report-only", action="store_true", help="Regenerate FLEET_SUMMARY.md without running models")
     pf.set_defaults(func=cmd_fleet)
+
+    pcmp = sub.add_parser(
+        "compare",
+        help="Compare a candidate run/fleet against frozen baseline(s) to flag regressions and native absorptions.",
+    )
+    pcmp.add_argument(
+        "baseline",
+        help="Baseline dir/file (or comma-separated list of baseline dirs/fleet_summary.json files)",
+    )
+    pcmp.add_argument("candidate", help="Candidate run dir, fleet dir, summary.json, or fleet_summary.json")
+    pcmp.add_argument("--max-friction-increase", type=int, default=0)
+    pcmp.add_argument("--max-axis-drop", type=float, default=0.10)
+    pcmp.add_argument("--max-word-inflation", type=float, default=0.25)
+    pcmp.add_argument("--min-judge-agreement", type=float, default=0.85)
+    pcmp.add_argument("--absorption-without-gain", type=float, default=0.25)
+    pcmp.add_argument("--json-out", default="", help="Optional path to write JSON drift report")
+    pcmp.add_argument("--md-out", default="", help="Optional path to write Markdown drift report")
+    pcmp.add_argument("--warn-only", action="store_true", help="Exit 0 even when regressions are detected")
+    pcmp.set_defaults(func=cmd_compare)
 
     return p
 

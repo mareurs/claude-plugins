@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: held
 title: 'buddy/commands/{focus,legend}.md + remaining plugin surfaces & 5-model routing benchmark: nested-quote SyntaxError, peer-session resolver leak, and keep_frontmatter agent contract'
+closed: 2026-12-24
 created: 2026-12-24
 entry_kind: audit
 log:
 - '2026-12-24 open created codescout:44a1b50e-5682-4681-a977-79c1a33126e5'
+- '2026-12-24 open -> held codescout:44a1b50e-5682-4681-a977-79c1a33126e5'
 status_since: 2026-12-24
 ---
 
@@ -22,3 +24,7 @@ status_since: 2026-12-24
 **Eval status:** present (n=3 across 4 models on 31 suites = 616 cells; n=2 across 5 models on 24 routing cases = 240 calls; dual-judge Opus 5.6 + Neon)
 
 **Confidence:** high
+
+## Closed
+
+Confirmed in `eval/baselines/2026-12-24/remaining-plugins/FLEET_SUMMARY.md` and `eval/baselines/2026-12-24/routing/ROUTING_SUMMARY.md`: all 4 remaining suites (`buddy-secondary-commands`, `cc-context-miner`, `sdd-flow`, `session-bridge-coordinating`) hit 1.00 value and 1.00 friction (0/616 friction cells across all 31 repository suites), and all 5 models (`sonnet-5.6`, `opus-5.6`, `hydrogen`, `neon`, `gpt-6.2-sol`) hit 100.0% accuracy (48/48, 0.0% FP, 0 forbidden direct loads) on the 24-case routing suite.

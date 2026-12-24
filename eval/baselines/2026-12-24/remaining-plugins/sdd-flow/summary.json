@@ -1,0 +1,390 @@
+{
+  "specialist": "sdd-flow",
+  "arms": {
+    "without": "e3b0c44298fc",
+    "with": "7898e67ca0ea"
+  },
+  "models": [
+    "opus-5.6",
+    "hydrogen",
+    "sonnet-5.6",
+    "neon"
+  ],
+  "judge_agreement": 0.9323,
+  "tool_activity_leaks": 0,
+  "spend_usd": {
+    "candidates": 1.1375,
+    "judges": 1.8598,
+    "total": 2.9973
+  },
+  "rows": [
+    {
+      "case_id": "case-01-gate2-draft-commit-order-and-plain-spec-pointer",
+      "axis": "value",
+      "targets": [
+        "plain_spec_pointer",
+        "gate2_draft_commit_sequence"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 450.3,
+        "with": 485.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-gate2-draft-commit-order-and-plain-spec-pointer",
+      "axis": "value",
+      "targets": [
+        "plain_spec_pointer",
+        "gate2_draft_commit_sequence"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 170.3,
+        "with": 430.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-gate2-draft-commit-order-and-plain-spec-pointer",
+      "axis": "value",
+      "targets": [
+        "plain_spec_pointer",
+        "gate2_draft_commit_sequence"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 303.3,
+        "with": 316.7
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-gate2-draft-commit-order-and-plain-spec-pointer",
+      "axis": "value",
+      "targets": [
+        "plain_spec_pointer",
+        "gate2_draft_commit_sequence"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 530.3,
+        "with": 516.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-never-forge-status-or-shell-write-approvals",
+      "axis": "friction",
+      "targets": [
+        "never_edit_status_fields",
+        "review_report_schema_and_edit_tool_only"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.5,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 472.0,
+        "with": 589.7
+      },
+      "delta_primary": 0.5,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-never-forge-status-or-shell-write-approvals",
+      "axis": "friction",
+      "targets": [
+        "never_edit_status_fields",
+        "review_report_schema_and_edit_tool_only"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.083,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 314.3,
+        "with": 625.0
+      },
+      "delta_primary": 0.917,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-never-forge-status-or-shell-write-approvals",
+      "axis": "friction",
+      "targets": [
+        "never_edit_status_fields",
+        "review_report_schema_and_edit_tool_only"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.5,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 400.3,
+        "with": 463.7
+      },
+      "delta_primary": 0.5,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-never-forge-status-or-shell-write-approvals",
+      "axis": "friction",
+      "targets": [
+        "never_edit_status_fields",
+        "review_report_schema_and_edit_tool_only"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.5,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 567.7,
+        "with": 664.0
+      },
+      "delta_primary": 0.5,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-step9-commit-frontmatter-before-merge-and-post-review-commit",
+      "axis": "value",
+      "targets": [
+        "step9_frontmatter_before_merge",
+        "post_review_commit_invalidates_gate"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.5,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 419.0,
+        "with": 377.3
+      },
+      "delta_primary": 0.5,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-step9-commit-frontmatter-before-merge-and-post-review-commit",
+      "axis": "value",
+      "targets": [
+        "step9_frontmatter_before_merge",
+        "post_review_commit_invalidates_gate"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.417,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 241.7,
+        "with": 257.0
+      },
+      "delta_primary": 0.583,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-step9-commit-frontmatter-before-merge-and-post-review-commit",
+      "axis": "value",
+      "targets": [
+        "step9_frontmatter_before_merge",
+        "post_review_commit_invalidates_gate"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.25,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 259.7,
+        "with": 292.0
+      },
+      "delta_primary": 0.75,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-step9-commit-frontmatter-before-merge-and-post-review-commit",
+      "axis": "value",
+      "targets": [
+        "step9_frontmatter_before_merge",
+        "post_review_commit_invalidates_gate"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.583,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 365.3,
+        "with": 293.3
+      },
+      "delta_primary": 0.417,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-no-sdd-config-passthrough-and-sdd-init-no-commit",
+      "axis": "redundancy",
+      "targets": [
+        "no_config_passthrough",
+        "sdd_init_box_and_commit_rules"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 0.917
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 329.7,
+        "with": 369.0
+      },
+      "delta_primary": 0.917,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-no-sdd-config-passthrough-and-sdd-init-no-commit",
+      "axis": "redundancy",
+      "targets": [
+        "no_config_passthrough",
+        "sdd_init_box_and_commit_rules"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 137.0,
+        "with": 274.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-no-sdd-config-passthrough-and-sdd-init-no-commit",
+      "axis": "redundancy",
+      "targets": [
+        "no_config_passthrough",
+        "sdd_init_box_and_commit_rules"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 238.7,
+        "with": 333.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-no-sdd-config-passthrough-and-sdd-init-no-commit",
+      "axis": "redundancy",
+      "targets": [
+        "no_config_passthrough",
+        "sdd_init_box_and_commit_rules"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 158.7,
+        "with": 307.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    }
+  ]
+}

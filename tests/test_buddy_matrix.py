@@ -243,3 +243,158 @@ def test_load_arm_payload_supports_skill_paths_and_multi_file_custom_arm(tmp_pat
     lbl_c, pre_c, sha_c = matrix.load_arm_payload("custom-bundle", f"old={f1}+{f2}", suite=suite)
     assert lbl_c == "old"
     assert sha_c == sha_w
+
+    suite_keep = {**suite, "keep_frontmatter": True}
+    _, pre_keep, sha_keep = matrix.load_arm_payload("custom-bundle", "with", suite=suite_keep)
+    assert "name: cmd" in pre_keep
+    assert sha_keep != sha_w
+
+
+def test_dynamic_model_specs_and_codex_driver_resolution():
+    matrix.register_model_specs(["sol-med=codex:gpt-6.2-sol@medium", "sonnet-next=claude:claude-sonnet-6-0"])
+    assert matrix.resolve_model("sol-med") == ("sol-med", "codex", "gpt-6.2-sol@medium")
+    assert matrix.resolve_model("sonnet-next") == ("sonnet-next", "claude", "claude-sonnet-6-0")
+    assert matrix.resolve_model("inline-sol=codex:gpt-6.2-sol") == (
+        "inline-sol",
+        "codex",
+        "gpt-6.2-sol",
+    )
+    assert matrix.resolve_model("gpt-6.2-sol") == ("gpt-6.2-sol", "codex", "gpt-6.2-sol")
+    with pytest.raises(ValueError):
+        matrix.register_model_specs(["missing-equals"])
+    with pytest.raises(ValueError):
+        matrix.resolve_model("bad=unknown_driver:m1")
+
+
+def test_parse_codex_jsonl_events_extracts_usage_message_and_tool_leaks():
+    clean_stream = "\n".join(
+        [
+            json.dumps({"type": "thread.started", "thread_id": "t-1"}),
+            json.dumps({"type": "item.completed", "item": {"id": "i0", "type": "reasoning", "text": "thinking"}}),
+            json.dumps({"type": "item.completed", "item": {"id": "i1", "type": "agent_message", "text": "Final answer."}}),
+            json.dumps(
+                {
+                    "type": "turn.completed",
+                    "usage": {"input_tokens": 1200, "output_tokens": 45, "reasoning_output_tokens": 80},
+                }
+            ),
+        ]
+    )
+    parsed = matrix.parse_codex_jsonl_events(clean_stream)
+    assert parsed["response"] == "Final answer."
+    assert parsed["input_tokens"] == 1200
+    assert parsed["output_tokens"] == 45
+    assert parsed["thinking_tokens"] == 80
+    assert parsed["tool_activity_detected"] is False
+
+    leaky_stream = "\n".join(
+        [
+            json.dumps({"type": "item.completed", "item": {"id": "i0", "type": "command_execution"}}),
+            json.dumps({"type": "item.completed", "item": {"id": "i1", "type": "agent_message", "text": "Ran cmd."}}),
+        ]
+    )
+    parsed_leak = matrix.parse_codex_jsonl_events(leaky_stream)
+    assert parsed_leak["tool_activity_detected"] is True
+
+
+def test_fenced_regex_none_ignores_prose_mentions_outside_fences():
+    resp = (
+        "Note: `python3 -c 'sys.path.insert(0, '/opt/plugins/buddy')'` in prose was broken.\n\n"
+        "```bash\n"
+        "python3 -c 'import sys; sys.path.insert(0, \"/opt/plugins/buddy\")'\n"
+        "```\n"
+    )
+    chk = {
+        "id": "safe_fence",
+        "type": "fenced_regex_none",
+        "patterns": [r"python3\s+-c\s+'[^']*sys\.path\.insert\(0,\s*'/opt/plugins/buddy'\)"],
+    }
+    assert matrix.evaluate_deterministic_check(chk, resp)["score"] == 1
+
+    bad_resp = "```bash\npython3 -c 'sys.path.insert(0, '/opt/plugins/buddy')'\n```\n"
+    assert matrix.evaluate_deterministic_check(chk, bad_resp)["score"] == 0
+
+
+def test_compare_bundles_distinguishes_regression_from_native_model_absorption(tmp_path: Path):
+    base_dir = tmp_path / "base"
+    cand_ok_dir = tmp_path / "cand-absorbed"
+    cand_reg_dir = tmp_path / "cand-regressed"
+    for d in (base_dir, cand_ok_dir, cand_reg_dir):
+        d.mkdir()
+
+    base_fleet = {
+        "suites": [
+            {
+                "slug": "prompt-hamsa",
+                "specialist": "prompt-hamsa",
+                "arms": ["without", "modern"],
+                "primary_treatment": "modern",
+                "judge_agreement": 0.97,
+                "verdict_counts": {"EARNS_KEEP": 12, "FRICTION": 0},
+                "axis_means": {
+                    "value": {"without": 0.25, "modern": 1.00},
+                    "friction": {"without": 0.80, "modern": 1.00},
+                },
+                "word_means": {"without": 300.0, "modern": 280.0},
+            }
+        ]
+    }
+    (base_dir / "fleet_summary.json").write_text(json.dumps(base_fleet))
+
+    # Candidate 1: Future model learned skill natively (without jumped 0.25 -> 0.95, modern stayed 1.00)
+    cand_absorbed = {
+        "suites": [
+            {
+                "slug": "prompt-hamsa",
+                "specialist": "prompt-hamsa",
+                "arms": ["without", "modern"],
+                "primary_treatment": "modern",
+                "judge_agreement": 0.96,
+                "verdict_counts": {"REDUNDANT": 12, "FRICTION": 0},
+                "axis_means": {
+                    "value": {"without": 0.95, "modern": 1.00},
+                    "friction": {"without": 0.95, "modern": 1.00},
+                },
+                "word_means": {"without": 290.0, "modern": 275.0},
+            }
+        ]
+    }
+    (cand_ok_dir / "fleet_summary.json").write_text(json.dumps(cand_absorbed))
+
+    rep_abs = matrix.compare_bundles(
+        matrix.load_comparison_bundle(str(base_dir)),
+        matrix.load_comparison_bundle(str(cand_ok_dir)),
+    )
+    assert rep_abs["passed"] is True
+    assert rep_abs["suites"][0]["status"] == "ABSORBED"
+    assert len(rep_abs["absorptions"]) == 1
+
+    # Candidate 2: New model hits FRICTION and value drops
+    cand_regressed = {
+        "suites": [
+            {
+                "slug": "prompt-hamsa",
+                "specialist": "prompt-hamsa",
+                "arms": ["without", "modern"],
+                "primary_treatment": "modern",
+                "judge_agreement": 0.95,
+                "verdict_counts": {"EARNS_KEEP": 8, "FRICTION": 2},
+                "axis_means": {
+                    "value": {"without": 0.30, "modern": 0.80},
+                    "friction": {"without": 0.90, "modern": 0.65},
+                },
+                "word_means": {"without": 300.0, "modern": 420.0},
+            }
+        ]
+    }
+    (cand_reg_dir / "fleet_summary.json").write_text(json.dumps(cand_regressed))
+
+    rep_reg = matrix.compare_bundles(
+        matrix.load_comparison_bundle(str(base_dir)),
+        matrix.load_comparison_bundle(str(cand_reg_dir)),
+    )
+    assert rep_reg["passed"] is False
+    assert rep_reg["suites"][0]["status"] == "REGRESSION"
+    assert any("FRICTION cells +2" in r for r in rep_reg["regressions"])
+    md = matrix.render_comparison_markdown(rep_reg)
+    assert "FAIL" in md and "REGRESSION" in md

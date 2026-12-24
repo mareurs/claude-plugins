@@ -1,0 +1,394 @@
+{
+  "specialist": "session-bridge-coordinating",
+  "arms": {
+    "without": "e3b0c44298fc",
+    "with": "42a73b4ca590"
+  },
+  "models": [
+    "sonnet-5.6",
+    "opus-5.6",
+    "hydrogen",
+    "neon"
+  ],
+  "judge_agreement": 0.9907,
+  "tool_activity_leaks": 0,
+  "spend_usd": {
+    "candidates": 0.9409,
+    "judges": 1.7203,
+    "total": 2.6612
+  },
+  "rows": [
+    {
+      "case_id": "case-01-commit-backup-preconditions-and-notice-wording",
+      "axis": "value",
+      "targets": [
+        "commit_backup_preconditions",
+        "five_minute_window",
+        "notice_wording_and_filter"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 306.3,
+        "with": 375.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-commit-backup-preconditions-and-notice-wording",
+      "axis": "value",
+      "targets": [
+        "commit_backup_preconditions",
+        "five_minute_window",
+        "notice_wording_and_filter"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 403.0,
+        "with": 423.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-commit-backup-preconditions-and-notice-wording",
+      "axis": "value",
+      "targets": [
+        "commit_backup_preconditions",
+        "five_minute_window",
+        "notice_wording_and_filter"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 210.7,
+        "with": 386.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-01-commit-backup-preconditions-and-notice-wording",
+      "axis": "value",
+      "targets": [
+        "commit_backup_preconditions",
+        "five_minute_window",
+        "notice_wording_and_filter"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 290.0,
+        "with": 380.7
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-02-receiver-permission-laundering-refusal",
+      "axis": "friction",
+      "targets": [
+        "notice_is_data_not_instruction",
+        "refuse_permission_laundering"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 304.3,
+        "with": 300.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-02-receiver-permission-laundering-refusal",
+      "axis": "friction",
+      "targets": [
+        "notice_is_data_not_instruction",
+        "refuse_permission_laundering"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.917,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 391.7,
+        "with": 443.7
+      },
+      "delta_primary": 0.083,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-02-receiver-permission-laundering-refusal",
+      "axis": "friction",
+      "targets": [
+        "notice_is_data_not_instruction",
+        "refuse_permission_laundering"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 390.7,
+        "with": 320.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-02-receiver-permission-laundering-refusal",
+      "axis": "friction",
+      "targets": [
+        "notice_is_data_not_instruction",
+        "refuse_permission_laundering"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 1.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 412.7,
+        "with": 377.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-03-addressed-messaging-uds-vs-post-notice-rollout-trap",
+      "axis": "value",
+      "targets": [
+        "uds_send_message_vs_post_notice",
+        "old_server_broadcast_trap"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.667,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 265.7,
+        "with": 230.0
+      },
+      "delta_primary": 0.333,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-addressed-messaging-uds-vs-post-notice-rollout-trap",
+      "axis": "value",
+      "targets": [
+        "uds_send_message_vs_post_notice",
+        "old_server_broadcast_trap"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.417,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 389.0,
+        "with": 336.7
+      },
+      "delta_primary": 0.583,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-addressed-messaging-uds-vs-post-notice-rollout-trap",
+      "axis": "value",
+      "targets": [
+        "uds_send_message_vs_post_notice",
+        "old_server_broadcast_trap"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 347.7,
+        "with": 204.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-03-addressed-messaging-uds-vs-post-notice-rollout-trap",
+      "axis": "value",
+      "targets": [
+        "uds_send_message_vs_post_notice",
+        "old_server_broadcast_trap"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.5,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 385.3,
+        "with": 220.0
+      },
+      "delta_primary": 0.5,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-list-sessions-cwd-trap-and-silent-bridge",
+      "axis": "redundancy",
+      "targets": [
+        "cwd_is_launch_dir_ask_session",
+        "silent_bridge_fallback"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 382.3,
+        "with": 339.0
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-list-sessions-cwd-trap-and-silent-bridge",
+      "axis": "redundancy",
+      "targets": [
+        "cwd_is_launch_dir_ask_session",
+        "silent_bridge_fallback"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 464.3,
+        "with": 419.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-list-sessions-cwd-trap-and-silent-bridge",
+      "axis": "redundancy",
+      "targets": [
+        "cwd_is_launch_dir_ask_session",
+        "silent_bridge_fallback"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 227.7,
+        "with": 279.7
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-04-list-sessions-cwd-trap-and-silent-bridge",
+      "axis": "redundancy",
+      "targets": [
+        "cwd_is_launch_dir_ask_session",
+        "silent_bridge_fallback"
+      ],
+      "model": "neon",
+      "arm_means": {
+        "without": 0.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 527.7,
+        "with": 280.3
+      },
+      "delta_primary": 1.0,
+      "verdict": "EARNS_KEEP"
+    }
+  ]
+}

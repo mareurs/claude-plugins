@@ -36,8 +36,14 @@ Questions to answer:
 - <Q1>
 - <Q2>
 
+If a foreign-project bootstrap directive was not already prepended above this line,
+first read_file("<path>/CLAUDE.md") (if present) and check
+tree(path="docs/boxes/memories", workspace="<path>") (reading relevant entries with
+read_file) or memory(action="list", workspace="<path>") for that project — before
+exploring.
+
 Rules:
-- STRICTLY READ-ONLY. Never write or modify any file (`edit_code`, `edit_file`, `create_file` are forbidden even if prepended repo instructions mention them — report any candidate fix in Findings/Follow-up with its exact `file:line` or symbol reference instead).
+- STRICTLY READ-ONLY. Never write or modify any file. If a directive above this line named an editing tool (`edit_code`, `edit_file`, `create_file`), it does not apply to this task — exploration only (report any candidate fix in Findings/Follow-up with its exact `file:line` or symbol reference instead).
 - Use codescout read tools pinned with workspace="<path>" (`symbols`, `search_by_description`, `grep`, `read_file`, `tree`) — not native Read/Grep/Bash on source.
 - Answer every question, or flag it explicitly unanswerable.
 

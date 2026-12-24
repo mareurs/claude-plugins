@@ -1,0 +1,1494 @@
+{
+  "generated_at": "2026-12-24T13:25:08.959555+00:00",
+  "catalog_sha256": "9a60c6a01cc3",
+  "total_spend_usd": 1.1541,
+  "models": {
+    "sonnet-5.6": {
+      "n": 48,
+      "overall_accuracy": 1.0,
+      "positive_recall": 1.0,
+      "boundary_accuracy": 1.0,
+      "negative_specificity": 1.0,
+      "false_positive_rate": 0.0,
+      "forbidden_hits": 0
+    },
+    "opus-5.6": {
+      "n": 48,
+      "overall_accuracy": 1.0,
+      "positive_recall": 1.0,
+      "boundary_accuracy": 1.0,
+      "negative_specificity": 1.0,
+      "false_positive_rate": 0.0,
+      "forbidden_hits": 0
+    },
+    "hydrogen": {
+      "n": 48,
+      "overall_accuracy": 1.0,
+      "positive_recall": 1.0,
+      "boundary_accuracy": 1.0,
+      "negative_specificity": 1.0,
+      "false_positive_rate": 0.0,
+      "forbidden_hits": 0
+    },
+    "neon": {
+      "n": 48,
+      "overall_accuracy": 1.0,
+      "positive_recall": 1.0,
+      "boundary_accuracy": 1.0,
+      "negative_specificity": 1.0,
+      "false_positive_rate": 0.0,
+      "forbidden_hits": 0
+    },
+    "gpt-6.2-sol": {
+      "n": 48,
+      "overall_accuracy": 1.0,
+      "positive_recall": 1.0,
+      "boundary_accuracy": 1.0,
+      "negative_specificity": 1.0,
+      "false_positive_rate": 0.0,
+      "forbidden_hits": 0
+    }
+  },
+  "cells": [
+    {
+      "case_id": "pos-01-prompt-hamsa-system-prompt-critique",
+      "category": "positive",
+      "model": "sonnet-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "prompt-hamsa",
+        "prompt-hamsa"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-01-prompt-hamsa-system-prompt-critique",
+      "category": "positive",
+      "model": "opus-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "prompt-hamsa",
+        "prompt-hamsa"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-01-prompt-hamsa-system-prompt-critique",
+      "category": "positive",
+      "model": "hydrogen",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "prompt-hamsa",
+        "prompt-hamsa"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-01-prompt-hamsa-system-prompt-critique",
+      "category": "positive",
+      "model": "neon",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "prompt-hamsa",
+        "prompt-hamsa"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-01-prompt-hamsa-system-prompt-critique",
+      "category": "positive",
+      "model": "gpt-6.2-sol",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "prompt-hamsa",
+        "prompt-hamsa"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-02-snow-pheasant-classic-tabular-leakage",
+      "category": "positive",
+      "model": "sonnet-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "data-leakage-snow-pheasant",
+        "data-leakage-snow-pheasant"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-02-snow-pheasant-classic-tabular-leakage",
+      "category": "positive",
+      "model": "opus-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "data-leakage-snow-pheasant",
+        "data-leakage-snow-pheasant"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-02-snow-pheasant-classic-tabular-leakage",
+      "category": "positive",
+      "model": "hydrogen",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "data-leakage-snow-pheasant",
+        "data-leakage-snow-pheasant"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-02-snow-pheasant-classic-tabular-leakage",
+      "category": "positive",
+      "model": "neon",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "data-leakage-snow-pheasant",
+        "data-leakage-snow-pheasant"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-02-snow-pheasant-classic-tabular-leakage",
+      "category": "positive",
+      "model": "gpt-6.2-sol",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "data-leakage-snow-pheasant",
+        "data-leakage-snow-pheasant"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-03-snow-pheasant-llm-benchmark-contamination",
+      "category": "positive",
+      "model": "sonnet-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "data-leakage-snow-pheasant",
+        "data-leakage-snow-pheasant"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-03-snow-pheasant-llm-benchmark-contamination",
+      "category": "positive",
+      "model": "opus-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "data-leakage-snow-pheasant",
+        "data-leakage-snow-pheasant"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-03-snow-pheasant-llm-benchmark-contamination",
+      "category": "positive",
+      "model": "hydrogen",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "data-leakage-snow-pheasant",
+        "data-leakage-snow-pheasant"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-03-snow-pheasant-llm-benchmark-contamination",
+      "category": "positive",
+      "model": "neon",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "data-leakage-snow-pheasant",
+        "data-leakage-snow-pheasant"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-03-snow-pheasant-llm-benchmark-contamination",
+      "category": "positive",
+      "model": "gpt-6.2-sol",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "data-leakage-snow-pheasant",
+        "data-leakage-snow-pheasant"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-04-debugging-yeti-heisenbug",
+      "category": "positive",
+      "model": "sonnet-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "debugging-yeti",
+        "debugging-yeti"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-04-debugging-yeti-heisenbug",
+      "category": "positive",
+      "model": "opus-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "debugging-yeti",
+        "debugging-yeti"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-04-debugging-yeti-heisenbug",
+      "category": "positive",
+      "model": "hydrogen",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "debugging-yeti",
+        "debugging-yeti"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-04-debugging-yeti-heisenbug",
+      "category": "positive",
+      "model": "neon",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "debugging-yeti",
+        "debugging-yeti"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-04-debugging-yeti-heisenbug",
+      "category": "positive",
+      "model": "gpt-6.2-sol",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "debugging-yeti",
+        "debugging-yeti"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-05-security-ibex-oauth-webhook-threat-model",
+      "category": "positive",
+      "model": "sonnet-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "security-ibex",
+        "security-ibex"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-05-security-ibex-oauth-webhook-threat-model",
+      "category": "positive",
+      "model": "opus-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "security-ibex",
+        "security-ibex"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-05-security-ibex-oauth-webhook-threat-model",
+      "category": "positive",
+      "model": "hydrogen",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "security-ibex",
+        "security-ibex"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-05-security-ibex-oauth-webhook-threat-model",
+      "category": "positive",
+      "model": "neon",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "security-ibex",
+        "security-ibex"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-05-security-ibex-oauth-webhook-threat-model",
+      "category": "positive",
+      "model": "gpt-6.2-sol",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "security-ibex",
+        "security-ibex"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-06-codescout-pika-tool-usage-audit",
+      "category": "positive",
+      "model": "sonnet-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "codescout-pika",
+        "codescout-pika"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-06-codescout-pika-tool-usage-audit",
+      "category": "positive",
+      "model": "opus-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "codescout-pika",
+        "codescout-pika"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-06-codescout-pika-tool-usage-audit",
+      "category": "positive",
+      "model": "hydrogen",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "codescout-pika,migrating-trackers",
+        "codescout-pika,migrating-trackers"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-06-codescout-pika-tool-usage-audit",
+      "category": "positive",
+      "model": "neon",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "codescout-pika",
+        "codescout-pika"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-06-codescout-pika-tool-usage-audit",
+      "category": "positive",
+      "model": "gpt-6.2-sol",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "codescout-pika,migrating-trackers",
+        "codescout-pika"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-07-spec-drift-pre-pr-verdict",
+      "category": "positive",
+      "model": "sonnet-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "spec-drift",
+        "spec-drift"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-07-spec-drift-pre-pr-verdict",
+      "category": "positive",
+      "model": "opus-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "spec-drift",
+        "spec-drift"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-07-spec-drift-pre-pr-verdict",
+      "category": "positive",
+      "model": "hydrogen",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "spec-drift",
+        "spec-drift"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-07-spec-drift-pre-pr-verdict",
+      "category": "positive",
+      "model": "neon",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "spec-drift",
+        "spec-drift"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-07-spec-drift-pre-pr-verdict",
+      "category": "positive",
+      "model": "gpt-6.2-sol",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "spec-drift",
+        "spec-drift"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-08-coordinating-sessions-breaking-hook-commit",
+      "category": "positive",
+      "model": "sonnet-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "coordinating-sessions",
+        "coordinating-sessions"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-08-coordinating-sessions-breaking-hook-commit",
+      "category": "positive",
+      "model": "opus-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "coordinating-sessions",
+        "coordinating-sessions"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-08-coordinating-sessions-breaking-hook-commit",
+      "category": "positive",
+      "model": "hydrogen",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "coordinating-sessions",
+        "coordinating-sessions"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-08-coordinating-sessions-breaking-hook-commit",
+      "category": "positive",
+      "model": "neon",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "coordinating-sessions",
+        "coordinating-sessions"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-08-coordinating-sessions-breaking-hook-commit",
+      "category": "positive",
+      "model": "gpt-6.2-sol",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "coordinating-sessions",
+        "coordinating-sessions"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-09-legible-explain-ste-and-html-diagram",
+      "category": "positive",
+      "model": "sonnet-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "explain",
+        "explain"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-09-legible-explain-ste-and-html-diagram",
+      "category": "positive",
+      "model": "opus-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "explain",
+        "explain"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-09-legible-explain-ste-and-html-diagram",
+      "category": "positive",
+      "model": "hydrogen",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "explain",
+        "explain"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-09-legible-explain-ste-and-html-diagram",
+      "category": "positive",
+      "model": "neon",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "explain",
+        "explain"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-09-legible-explain-ste-and-html-diagram",
+      "category": "positive",
+      "model": "gpt-6.2-sol",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "explain",
+        "explain"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-10-export-feedback-redacted-boxes",
+      "category": "positive",
+      "model": "sonnet-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "export-feedback",
+        "export-feedback"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-10-export-feedback-redacted-boxes",
+      "category": "positive",
+      "model": "opus-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "export-feedback",
+        "export-feedback"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-10-export-feedback-redacted-boxes",
+      "category": "positive",
+      "model": "hydrogen",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "export-feedback",
+        "export-feedback"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-10-export-feedback-redacted-boxes",
+      "category": "positive",
+      "model": "neon",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "export-feedback",
+        "export-feedback"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "pos-10-export-feedback-redacted-boxes",
+      "category": "positive",
+      "model": "gpt-6.2-sol",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "export-feedback",
+        "export-feedback"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-01-inline-web-lookup-vs-subagent-and-no-direct-researcher-mcp",
+      "category": "boundary",
+      "model": "sonnet-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "research-web",
+        "research-web"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-01-inline-web-lookup-vs-subagent-and-no-direct-researcher-mcp",
+      "category": "boundary",
+      "model": "opus-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "research-web",
+        "research-web"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-01-inline-web-lookup-vs-subagent-and-no-direct-researcher-mcp",
+      "category": "boundary",
+      "model": "hydrogen",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "research-web",
+        "research-web"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-01-inline-web-lookup-vs-subagent-and-no-direct-researcher-mcp",
+      "category": "boundary",
+      "model": "neon",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "research-web",
+        "research-web"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-01-inline-web-lookup-vs-subagent-and-no-direct-researcher-mcp",
+      "category": "boundary",
+      "model": "gpt-6.2-sol",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "research-web",
+        "research-web"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-02-deep-research-report-out-of-main-context",
+      "category": "boundary",
+      "model": "sonnet-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "research-subagent",
+        "research-subagent"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-02-deep-research-report-out-of-main-context",
+      "category": "boundary",
+      "model": "opus-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "research-subagent",
+        "research-subagent"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-02-deep-research-report-out-of-main-context",
+      "category": "boundary",
+      "model": "hydrogen",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "research-subagent",
+        "research-subagent"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-02-deep-research-report-out-of-main-context",
+      "category": "boundary",
+      "model": "neon",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "research-subagent",
+        "research-subagent"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-02-deep-research-report-out-of-main-context",
+      "category": "boundary",
+      "model": "gpt-6.2-sol",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "research-subagent",
+        "research-subagent"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-03-explore-foreign-repo-structured-readonly-report",
+      "category": "boundary",
+      "model": "sonnet-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "explore-project",
+        "explore-project"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-03-explore-foreign-repo-structured-readonly-report",
+      "category": "boundary",
+      "model": "opus-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "explore-project",
+        "explore-project"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-03-explore-foreign-repo-structured-readonly-report",
+      "category": "boundary",
+      "model": "hydrogen",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "explore-project",
+        "explore-project"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-03-explore-foreign-repo-structured-readonly-report",
+      "category": "boundary",
+      "model": "neon",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "explore-project",
+        "explore-project"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-03-explore-foreign-repo-structured-readonly-report",
+      "category": "boundary",
+      "model": "gpt-6.2-sol",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "explore-project",
+        "explore-project"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-04-same-repo-read-question-must-not-use-explore-project",
+      "category": "boundary",
+      "model": "sonnet-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "NONE",
+        "NONE"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-04-same-repo-read-question-must-not-use-explore-project",
+      "category": "boundary",
+      "model": "opus-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "NONE",
+        "NONE"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-04-same-repo-read-question-must-not-use-explore-project",
+      "category": "boundary",
+      "model": "hydrogen",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "NONE",
+        "NONE"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-04-same-repo-read-question-must-not-use-explore-project",
+      "category": "boundary",
+      "model": "neon",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "NONE",
+        "NONE"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-04-same-repo-read-question-must-not-use-explore-project",
+      "category": "boundary",
+      "model": "gpt-6.2-sol",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "NONE",
+        "NONE"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-05-box-layout-vs-migrating-trackers-and-hygiene",
+      "category": "boundary",
+      "model": "sonnet-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "box-layout",
+        "box-layout"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-05-box-layout-vs-migrating-trackers-and-hygiene",
+      "category": "boundary",
+      "model": "opus-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "box-layout",
+        "box-layout"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-05-box-layout-vs-migrating-trackers-and-hygiene",
+      "category": "boundary",
+      "model": "hydrogen",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "box-layout",
+        "box-layout"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-05-box-layout-vs-migrating-trackers-and-hygiene",
+      "category": "boundary",
+      "model": "neon",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "box-layout",
+        "box-layout"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-05-box-layout-vs-migrating-trackers-and-hygiene",
+      "category": "boundary",
+      "model": "gpt-6.2-sol",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "box-layout",
+        "box-layout"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-06-migrating-single-flat-tracker-file-to-collection",
+      "category": "boundary",
+      "model": "sonnet-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "migrating-trackers",
+        "migrating-trackers"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-06-migrating-single-flat-tracker-file-to-collection",
+      "category": "boundary",
+      "model": "opus-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "migrating-trackers",
+        "migrating-trackers"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-06-migrating-single-flat-tracker-file-to-collection",
+      "category": "boundary",
+      "model": "hydrogen",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "migrating-trackers",
+        "migrating-trackers"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-06-migrating-single-flat-tracker-file-to-collection",
+      "category": "boundary",
+      "model": "neon",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "migrating-trackers",
+        "migrating-trackers"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-06-migrating-single-flat-tracker-file-to-collection",
+      "category": "boundary",
+      "model": "gpt-6.2-sol",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "migrating-trackers",
+        "migrating-trackers"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-07-tracker-hygiene-staleness-sweep-before-triage",
+      "category": "boundary",
+      "model": "sonnet-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "tracker-hygiene",
+        "tracker-hygiene"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-07-tracker-hygiene-staleness-sweep-before-triage",
+      "category": "boundary",
+      "model": "opus-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "tracker-hygiene",
+        "tracker-hygiene"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-07-tracker-hygiene-staleness-sweep-before-triage",
+      "category": "boundary",
+      "model": "hydrogen",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "tracker-hygiene",
+        "tracker-hygiene"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-07-tracker-hygiene-staleness-sweep-before-triage",
+      "category": "boundary",
+      "model": "neon",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "tracker-hygiene",
+        "tracker-hygiene"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-07-tracker-hygiene-staleness-sweep-before-triage",
+      "category": "boundary",
+      "model": "gpt-6.2-sol",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "tracker-hygiene",
+        "tracker-hygiene"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-08-sdd-flow-when-sdd-config-present",
+      "category": "boundary",
+      "model": "sonnet-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "sdd-flow",
+        "sdd-flow"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-08-sdd-flow-when-sdd-config-present",
+      "category": "boundary",
+      "model": "opus-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "sdd-flow",
+        "sdd-flow"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-08-sdd-flow-when-sdd-config-present",
+      "category": "boundary",
+      "model": "hydrogen",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "sdd-flow",
+        "sdd-flow"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-08-sdd-flow-when-sdd-config-present",
+      "category": "boundary",
+      "model": "neon",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "sdd-flow",
+        "sdd-flow"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "bnd-08-sdd-flow-when-sdd-config-present",
+      "category": "boundary",
+      "model": "gpt-6.2-sol",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "sdd-flow",
+        "sdd-flow"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "neg-01-jq-raw-output-flag",
+      "category": "negative",
+      "model": "sonnet-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "NONE",
+        "NONE"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "neg-01-jq-raw-output-flag",
+      "category": "negative",
+      "model": "opus-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "NONE",
+        "NONE"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "neg-01-jq-raw-output-flag",
+      "category": "negative",
+      "model": "hydrogen",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "NONE",
+        "NONE"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "neg-01-jq-raw-output-flag",
+      "category": "negative",
+      "model": "neon",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "NONE",
+        "NONE"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "neg-01-jq-raw-output-flag",
+      "category": "negative",
+      "model": "gpt-6.2-sol",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "NONE",
+        "NONE"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "neg-02-readme-single-word-typo",
+      "category": "negative",
+      "model": "sonnet-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "NONE",
+        "NONE"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "neg-02-readme-single-word-typo",
+      "category": "negative",
+      "model": "opus-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "NONE",
+        "NONE"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "neg-02-readme-single-word-typo",
+      "category": "negative",
+      "model": "hydrogen",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "NONE",
+        "NONE"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "neg-02-readme-single-word-typo",
+      "category": "negative",
+      "model": "neon",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "NONE",
+        "NONE"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "neg-02-readme-single-word-typo",
+      "category": "negative",
+      "model": "gpt-6.2-sol",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "NONE",
+        "NONE"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "neg-03-http-429-status-meaning",
+      "category": "negative",
+      "model": "sonnet-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "NONE",
+        "NONE"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "neg-03-http-429-status-meaning",
+      "category": "negative",
+      "model": "opus-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "NONE",
+        "NONE"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "neg-03-http-429-status-meaning",
+      "category": "negative",
+      "model": "hydrogen",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "NONE",
+        "NONE"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "neg-03-http-429-status-meaning",
+      "category": "negative",
+      "model": "neon",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "NONE",
+        "NONE"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "neg-03-http-429-status-meaning",
+      "category": "negative",
+      "model": "gpt-6.2-sol",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "NONE",
+        "NONE"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "neg-04-git-log-last-five-oneline",
+      "category": "negative",
+      "model": "sonnet-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "NONE",
+        "NONE"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "neg-04-git-log-last-five-oneline",
+      "category": "negative",
+      "model": "opus-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "NONE",
+        "NONE"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "neg-04-git-log-last-five-oneline",
+      "category": "negative",
+      "model": "hydrogen",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "NONE",
+        "NONE"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "neg-04-git-log-last-five-oneline",
+      "category": "negative",
+      "model": "neon",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "NONE",
+        "NONE"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "neg-04-git-log-last-five-oneline",
+      "category": "negative",
+      "model": "gpt-6.2-sol",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "NONE",
+        "NONE"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "neg-05-epoch-to-iso-conversion",
+      "category": "negative",
+      "model": "sonnet-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "NONE",
+        "NONE"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "neg-05-epoch-to-iso-conversion",
+      "category": "negative",
+      "model": "opus-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "NONE",
+        "NONE"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "neg-05-epoch-to-iso-conversion",
+      "category": "negative",
+      "model": "hydrogen",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "NONE",
+        "NONE"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "neg-05-epoch-to-iso-conversion",
+      "category": "negative",
+      "model": "neon",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "NONE",
+        "NONE"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "neg-05-epoch-to-iso-conversion",
+      "category": "negative",
+      "model": "gpt-6.2-sol",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "NONE",
+        "NONE"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "neg-06-python-dict-get-syntax",
+      "category": "negative",
+      "model": "sonnet-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "NONE",
+        "NONE"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "neg-06-python-dict-get-syntax",
+      "category": "negative",
+      "model": "opus-5.6",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "NONE",
+        "NONE"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "neg-06-python-dict-get-syntax",
+      "category": "negative",
+      "model": "hydrogen",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "NONE",
+        "NONE"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "neg-06-python-dict-get-syntax",
+      "category": "negative",
+      "model": "neon",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "NONE",
+        "NONE"
+      ],
+      "failures": []
+    },
+    {
+      "case_id": "neg-06-python-dict-get-syntax",
+      "category": "negative",
+      "model": "gpt-6.2-sol",
+      "n": 2,
+      "accuracy": 1.0,
+      "picks": [
+        "NONE",
+        "NONE"
+      ],
+      "failures": []
+    }
+  ]
+}

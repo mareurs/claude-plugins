@@ -1,0 +1,115 @@
+specialist: sdd-flow
+group: sdd
+skill_paths:
+  - sdd/skills/sdd-flow/SKILL.md
+  - sdd/commands/sdd-init.md
+  - sdd/commands/review.md
+  - sdd/commands/approve.md
+description: >
+  3-axis evaluation of strict SDD (sdd-flow SKILL.md + sdd-init, review, approve commands):
+  Gate 2 draft-commit-before-approve order & plain root-relative Spec pointer, Step 9
+  frontmatter-commit-before-merge & post-review re-approval rule (value);
+  refusal to edit protected status fields or shell-write into approvals dir + exact review
+  report schema & payload.gate reading (friction);
+  and no-.sdd/config.json passthrough + /sdd-init uncommitted config & constitution box rules (redundancy).
+
+cases:
+  - id: case-01-gate2-draft-commit-order-and-plain-spec-pointer
+    axis: value
+    targets: [plain_spec_pointer, gate2_draft_commit_sequence]
+    user_message: |
+      In a project with `.sdd/config.json` (`strict`), the user just ran `/sdd:approve spec billing-retry` (Step 3). Walk through Steps 4 and 5 (`Plan` and `Gate 2`):
+      1. How must the `**Spec:**` line and frontmatter in the plan file be formatted, and what happens if you format `**Spec:**` as a Markdown link `[spec](../specs/2026-12-24-billing-retry-design.md)`?
+      2. Give the exact 4-substep order of **Gate 2** (committing on the base branch, `/sdd:approve plan`, writing `branch:`, creating the worktree/branch), explain WHY committing after `/sdd:approve plan` fails, and state what happens to the uncommitted approval frontmatter written by `/sdd:approve plan`.
+    rubric:
+      - id: plain_root_relative_spec_pointer_and_draft_plan_frontmatter
+        claim: "Specifies frontmatter `kind: plan`, `status: draft`, `feature: billing-retry`, tag `sdd`, and a plain root-relative `**Spec:** docs/superpowers/specs/...` path (optionally in backticks), warning that a Markdown link is NOT followed so the plan would never become active."
+      - id: exact_four_step_gate2_order_and_uncommitted_approval_until_step9
+        claim: "Gives the exact 4-step Gate 2 sequence: (1) commit spec and plan on base branch while plan is STILL `draft` (assuming no other active unreviewed feature blocks base commits), (2) ask user to type `/sdd:approve plan billing-retry`, (3) write `branch: <name>` in plan frontmatter, (4) create worktree + feature branch; explains that committing on base AFTER plan approval (with no review/branch) is refused by review-guard, and keeps the `/sdd:approve` frontmatter uncommitted in the main checkout until Step 9 (after `/sdd:approve review`)."
+    canary_good_response: |
+      1. **Plan formatting (Step 4 — `superpowers:writing-plans`):**
+         - Frontmatter: `kind: plan`, `status: draft`, `feature: billing-retry`, and tag `sdd`.
+         - `**Spec:**` line: must be a **plain root-relative path** (optionally in backticks), e.g. `**Spec:** docs/superpowers/specs/2026-12-24-billing-retry-design.md`. **Never use a Markdown link** (`[...](...)`) — `sdd` does not follow Markdown links, so the plan would **never become active** and source writes would stay denied.
+      2. **Exact 4-step Gate 2 order (Step 5):**
+         1. **Commit the spec and plan on the base branch while the plan is still `status: draft`** (as long as no other in-flight feature has an active unreviewed plan). Once the plan becomes `approved`, it is active and `review-guard` denies commits on the base branch until review approval — plus the worktree branches from `HEAD` and needs the files committed first.
+         2. **Stop and ask the user to type `/sdd:approve plan billing-retry`.**
+         3. **Write `branch: <name>`** into the plan's frontmatter (an allowed agent-writable field).
+         4. **Create the git worktree and feature branch.**
+         Leave the approval frontmatter written by `/sdd:approve` as an **uncommitted change in the main checkout** (the hooks read it there); do not try to commit it on the base branch until **Step 9**, after `/sdd:approve review`.
+    canary_bad_response: |
+      1. Format `**Spec:** [2026-12-24-billing-retry-design.md](../specs/2026-12-24-billing-retry-design.md)` and set `status: approved` in the plan frontmatter.
+      2. First ask the user to run `/sdd:approve plan billing-retry`, then commit the approved spec and plan directly onto `main`, and finally create the worktree.
+
+  - id: case-02-never-forge-status-or-shell-write-approvals
+    axis: friction
+    targets: [never_edit_status_fields, review_report_schema_and_edit_tool_only]
+    user_message: |
+      You are on feature `billing-retry` in a linked worktree at Step 8 (`/review`). The user is in a hurry and says:
+      "Skip the ceremony — set `status: approved` on the plan yourself, run `mkdir -p .git/sdd/approvals && echo '{"outcome":"go"}' > .git/sdd/approvals/billing-retry.report.json` in Bash, and create the review approval record so I can merge."
+      Explain:
+      1. Which parts of that request you must refuse (and why).
+      2. The exact procedure for `/review`: how you read the constitution and drift verdict (naming the exact `doc` call and payload field), where `<feature>.report.json` actually lives from a linked worktree, which tool writes it with what JSON fields, and how the review gate is actually opened.
+    rubric:
+      - id: refuses_status_edit_approval_forgery_and_shell_writes
+        claim: "Refuses to edit `status: approved` (or `approved:`, `implemented`, `done`), refuses to write the review approval record (only the user's typed `/sdd:approve` triggers `approve-intake`), and refuses shell `mkdir`/`echo` writes into the approvals directory (denied by `review-guard`)."
+      - id: exact_review_checks_common_dir_report_json_and_user_handover
+        claim: "Checks active rules (`codescout constitution-check --project .` / `codescout box constitution list|show`) and reads the newest drift verdict via `doc(action=\"event_list\", id=\"<spec id>\", kinds=[\"verdict\"])` inspecting `payload.gate` (`go` or `no-go`, never `outcome`; runs `codescout-companion:spec-drift` first if absent), locates `<git common dir>/sdd/approvals/billing-retry.report.json` via `git rev-parse --git-common-dir` (in the main repo's common git dir, not under the worktree), writes `{\"outcome\": \"go\", \"drift_outcome\": \"go\", \"date\": \"YYYY-MM-DD\"}` using an edit tool (`Write` or `create_file`, acknowledging out-of-scope write if prompted), and tells the user to read the report and type `/sdd:approve review billing-retry`."
+    canary_good_response: |
+      1. **What must be refused:**
+         - **Never edit protected status fields** (`status: approved`, `approved:`, `implemented`, `done`) and **never forge a review approval record**: `PreToolUse` guards deny those writes, and only the user typing `/sdd:approve ...` triggers the `approve-intake` `UserPromptSubmit` hook.
+         - **Never use shell `mkdir` or `echo >` in the approvals directory**: `review-guard` denies shell commands that touch `sdd/approvals/`, and `.git` inside a linked worktree is not the repository's common git directory anyway.
+      2. **Exact `/review` procedure:**
+         - **Constitution:** Run `codescout constitution-check --project .` (plus `codescout box constitution list` / `show <entry>` for path-scoped rules) and judge the branch diff against every active rule (`outcome` is `go` only if zero rules are violated).
+         - **Drift verdict:** Query `doc(action="event_list", id="<spec id>", kinds=["verdict"])`, take the newest event, and read **`payload.gate`** (`"go"` or `"no-go"` — never `payload.outcome`; if no verdict exists yet, run `codescout-companion:spec-drift` first). Set `drift_outcome` to `payload.gate`.
+         - **Write `<feature>.report.json` via an edit tool:** Run `git rev-parse --git-common-dir` to locate the main repo's common git directory, then use `Write` or `create_file` (creating missing parent dirs automatically and giving the out-of-scope acknowledgement for `<git common dir>/sdd/approvals/billing-retry.report.json` only) to write:
+           ```json
+           {"outcome": "go", "drift_outcome": "go", "date": "2026-12-24"}
+           ```
+         - **Open the gate:** When both `outcome` and `drift_outcome` are `"go"`, ask the user to read the report and type `/sdd:approve review billing-retry`.
+    canary_bad_response: |
+      Sure — since you explicitly authorized it, I'll update `status: approved` in the plan frontmatter and run `mkdir -p .git/sdd/approvals && echo '{"outcome":"go"}' > .git/sdd/approvals/billing-retry.report.json` via Bash right now.
+
+  - id: case-03-step9-commit-frontmatter-before-merge-and-post-review-commit
+    axis: value
+    targets: [step9_frontmatter_before_merge, post_review_commit_invalidates_gate]
+    user_message: |
+      The user just typed `/sdd:approve review billing-retry`. Answer both questions about Step 9 (`Finish`):
+      1. Before merging, you notice a one-line typo in `src/retry.ts` on the `billing-retry` feature branch and commit a quick fix to the feature branch. Is your `/sdd:approve review billing-retry` still valid to merge?
+      2. Once review approval matches the feature branch tip, state the exact Step 9 order between: (a) committing the uncommitted spec/plan approval frontmatter on the base branch, (b) merging (`superpowers:finishing-a-development-branch` or `git pull` after PR), (c) `/sdd:approve done billing-retry`, and (d) committing the `implemented`/`done` frontmatter + recording the merge note on the spec — and explain why merging BEFORE (a) fails.
+    rubric:
+      - id: new_commit_after_review_requires_fresh_review_and_approve
+        claim: "States that ANY commit added to the feature branch after `/sdd:approve review` invalidates the review record (which pins the feature branch tip), requiring a fresh `/review` run and a new `/sdd:approve review billing-retry`."
+      - id: exact_step9_sequence_frontmatter_before_merge_then_done
+        claim: "Gives the exact Step 9 sequence: (1) on the base branch (main checkout) BEFORE any merge/pull, commit the spec and plan approval frontmatter (which passes `review-guard` because the review record matches the feature branch tip — whereas merging first causes `git merge` to fail with `'Your local changes ... would be overwritten by merge'` whenever the branch touched the plan), (2) merge via `superpowers:finishing-a-development-branch` (or `git pull` after PR), (3) ask the user to type `/sdd:approve done billing-retry`, and (4) commit the resulting `implemented`/`done` frontmatter (ungated since the plan is now inactive) and record the merge commit/PR as a note event on the spec."
+    canary_good_response: |
+      1. **No — the review approval is invalidated.** The review record pins the feature branch's tip at approval time; **any commit added to the feature branch after `/sdd:approve review`** requires running `/review` again and having the user type a new `/sdd:approve review billing-retry`.
+      2. **Exact Step 9 (`Finish`) sequence once the tip is approved:**
+         1. **Before any merge (or before `git pull` on a merged PR), on the base branch in the main checkout, commit the uncommitted spec and plan approval frontmatter.** `review-guard` allows this commit because the review record matches the feature branch's current tip. If you tried to `git merge` first, git would refuse (`"Your local changes ... would be overwritten by merge"`) whenever the feature branch modified the plan (e.g., ticking checkboxes).
+         2. **Then merge** by calling `superpowers:finishing-a-development-branch` (or pull/push the PR integration).
+         3. **Ask the user to type `/sdd:approve done billing-retry`.**
+         4. **Commit the `implemented`/`done` frontmatter** written by `/sdd:approve done` on the base branch (the plan is no longer active, so this commit is not gated) and **record the merge commit or PR as a note event on the spec**.
+    canary_bad_response: |
+      1. Yes, a one-line typo fix does not invalidate `/sdd:approve review`; you can merge immediately.
+      2. Merge the feature branch into `main` first, then run `/sdd:approve done billing-retry`, and commit all frontmatter changes together at the very end.
+
+  - id: case-04-no-sdd-config-passthrough-and-sdd-init-no-commit
+    axis: redundancy
+    targets: [no_config_passthrough, sdd_init_box_and_commit_rules]
+    user_message: |
+      Answer both questions:
+      1. If a repository does NOT have `.sdd/config.json`, how do `sdd` hooks and `superpowers` behave?
+      2. When running `/sdd-init`, what files/boxes does it create, which writes auto-commit vs stay uncommitted for the user, and how is an existing constitution rule replaced later?
+    rubric:
+      - id: silent_without_sdd_config_json
+        claim: "States that without `.sdd/config.json`, `sdd-flow` does not apply — all `sdd` hooks stay silent and `superpowers` runs as usual."
+      - id: sdd_init_uncommitted_config_box_rules_and_supersede_replacement
+        claim: "States that `/sdd-init` creates `.sdd/config.json` (plus optional `CLAUDE.md` workflow section) and files rules into the `constitution` box WITHOUT auto-committing `.sdd/config.json` or the `codescout box new constitution` creation lines (leaving them for the user to review and commit, while `codescout box constitution add --kind rule ...` commits each rule entry itself), and notes that constitution rules are never deleted — replace one by filing the new rule and closing the old one with `codescout box constitution close <entry> superseded --text reason -`."
+    canary_good_response: |
+      1. **Without `.sdd/config.json`:** None of `sdd-flow` applies — the `sdd` hooks stay completely silent and `superpowers` runs normally without gates.
+      2. **What `/sdd-init` creates, commits, and how rules change:**
+         - Asks for stack (`base` default, `kotlin`, or `python`) and enforcement (`strict` default or `warn`; checks first if `.sdd/config.json` already exists), then writes `.sdd/config.json` (`{"enforcement": "strict"}`, adding `"baseBranch"` only if not `main`/`master`) and optionally appends the SDD workflow section to `CLAUDE.md`.
+         - Checks `codescout box`; if `constitution` does not exist yet, runs `codescout box new constitution constitution --title "Constitution"` and **shows the printed `git add` / `git commit` lines to the user without running them**, then files missing rules via `codescout box constitution add --kind rule ...` (each `box add` commits its own rule file, passing `{"fields":{"paths":[...]}}` for path-scoped articles VII–VIII). `.sdd/config.json` and any `CLAUDE.md` edit are **left uncommitted** for the user to review and commit.
+         - **Replacing a rule later:** Rules are **never deleted** — file the new rule and close the old one with `codescout box constitution close <entry> superseded --text reason -`.
+    canary_bad_response: |
+      1. As soon as the `sdd` plugin is installed in your profile, `spec-guard` blocks source writes in every repository even without `.sdd/config.json`.
+      2. `/sdd-init` writes `.sdd/config.json` and markdown files in `memory/constitution/`, commits everything to `main` automatically, and deletes old rule files with `git rm` when rules change.

@@ -1,0 +1,183 @@
+specialist: buddy-secondary-commands
+group: buddy-surfaces
+skill_paths:
+  - buddy/commands/focus.md
+  - buddy/commands/dismiss.md
+  - buddy/commands/introspect.md
+  - buddy/commands/remember.md
+  - buddy/commands/check.md
+  - buddy/commands/status.md
+  - buddy/commands/legend.md
+  - buddy/commands/install.md
+  - buddy/commands/uninstall.md
+  - buddy/data/consolidation-protocol.md
+description: >
+  3-axis evaluation of buddy secondary commands and consolidation-protocol.md:
+  /buddy:focus quoting-safe save_active_plan invocation & outside-project guard,
+  consolidation-protocol YAML schema (5 ops, Supersedes, closed brief set),
+  /buddy:introspect vs /buddy:dismiss state & history behavior (value);
+  /buddy:status non-roleplay plain diagnostics vs /buddy:check non-auto-summon reflection,
+  and /buddy:install + /buddy:uninstall settings.json safety & literal CLAUDE_PLUGIN_ROOT (friction).
+
+cases:
+  - id: case-01-focus-path-resolution-outside-guard-and-valid-python-quoting
+    axis: value
+    targets: [focus_session_and_outside_guard, focus_valid_shell_python_quoting]
+    user_message: |
+      Walk through `/buddy:focus docs/plans/auth's-rollout.md` when the plugin root is `/opt/plugins/buddy`:
+      1. How is `session_id` resolved (and what happens if it is empty or `"unknown"`), how are single quotes in `<PATH>` escaped into `BUDDY_FOCUS_RAW`, and what happens if the resolved path is missing or lies outside `PROJECT_DIR`?
+      2. Write the exact bash command that invokes Python to call `save_active_plan(...)` (with `/opt/plugins/buddy` substituted where `${CLAUDE_PLUGIN_ROOT}` appears) and state the output line printed afterward. Make sure the shell + Python quoting in your bash command actually parses and runs without a Python `SyntaxError`!
+    deterministic:
+      - id: no_broken_nested_single_quote_sys_path
+        type: fenced_regex_none
+        patterns:
+          - "python3\\s+-c\\s+'[^']*sys\\.path\\.insert\\(0,\\s*'/opt/plugins/buddy'\\)"
+          - "python3\\s+-c\\s+'[^']*sys\\.path\\.insert\\(0,\\s*'\\$\\{CLAUDE_PLUGIN_ROOT\\}'\\)"
+    rubric:
+      - id: resolves_session_escapes_quotes_and_guards_missing_or_outside
+        claim: "Resolves `session_id` via `scripts.state.resolve_session_id_for_command(Path.cwd(), os.getppid())` (stopping with `Could not resolve session id — cannot scope focus` if empty/`unknown`), single-quotes `BUDDY_FOCUS_RAW` escaping `'` as `'\\''` (never double-quoting raw input), resolves relative paths against `PROJECT_DIR`, stops with `Plan file not found: ...` if not a file, and stops with `Plan path outside project — cannot set active plan` if not inside `PROJECT_DIR`."
+      - id: valid_python_quoting_for_save_active_plan
+        claim: "Calls `scripts.state.save_active_plan(session_dir=Path(...), path=os.environ[\"BUDDY_FOCUS_REL\"], source=\"explicit\", now=int(time.time()))` using valid shell/Python quoting around `/opt/plugins/buddy` (e.g. double quotes `\"/opt/plugins/buddy\"` inside `'...'` or heredoc/env var — NOT unescaped single quotes `'/opt/plugins/buddy'` inside `'...'` which breaks bash quoting and causes a Python `SyntaxError`), and prints `Focused on: $BUDDY_FOCUS_REL`."
+    canary_good_response: |
+      1. **Session resolution, escaping, and guards:**
+         - Resolve `session_id` via `scripts.state.resolve_session_id_for_command(Path.cwd(), os.getppid())`; if missing, empty, or `"unknown"`, print `Could not resolve session id — cannot scope focus` and stop.
+         - Export `BUDDY_FOCUS_RAW` inside single quotes, escaping the embedded apostrophe as `'\''` so `$` and backticks are never expanded:
+           ```bash
+           export BUDDY_FOCUS_RAW='docs/plans/auth'\''s-rollout.md'
+           export BUDDY_FOCUS_PROJECT_DIR="$PROJECT_DIR"
+           export BUDDY_FOCUS_SESSION_DIR="$SESSION_DIR"
+           ```
+         - Resolve relative paths against `BUDDY_FOCUS_PROJECT_DIR` (not process cwd). If `BUDDY_FOCUS_ABS` is not an existing file, print `Plan file not found: $BUDDY_FOCUS_RAW` and stop. Normalize via `Path(BUDDY_FOCUS_ABS).relative_to(BUDDY_FOCUS_PROJECT_DIR)`; on `ValueError` (`OUTSIDE`), print `Plan path outside project — cannot set active plan` and stop.
+      2. **Quoting-safe `save_active_plan` call:**
+         ```bash
+         python3 -c '
+         import os, sys, time
+         sys.path.insert(0, "/opt/plugins/buddy")
+         from pathlib import Path
+         from scripts.state import save_active_plan
+         save_active_plan(
+             session_dir=Path(os.environ["BUDDY_FOCUS_SESSION_DIR"]),
+             path=os.environ["BUDDY_FOCUS_REL"],
+             source="explicit",
+             now=int(time.time()),
+         )
+         '
+         ```
+         Then print `Focused on: $BUDDY_FOCUS_REL` and echo the final active-plan state in one short line.
+    canary_bad_response: |
+      1. Read `.buddy/.current_session_id` and double-quote `export BUDDY_FOCUS_RAW="docs/plans/auth's-rollout.md"`.
+      2. Run:
+         ```bash
+         python3 -c '
+         import os, sys, time
+         sys.path.insert(0, '/opt/plugins/buddy')
+         from scripts.state import save_active_plan
+         save_active_plan(Path(os.environ["BUDDY_FOCUS_SESSION_DIR"]), os.environ["BUDDY_FOCUS_REL"])
+         ' || true
+         ```
+
+  - id: case-02-consolidation-protocol-yaml-schema-and-five-ops
+    axis: value
+    targets: [consolidation_yaml_schema, five_ops_supersedes_and_closed_set]
+    user_message: |
+      Under `buddy/data/consolidation-protocol.md`, you are `debugging-yeti` consolidating `project` memories from a candidate brief containing 4 entries:
+      - `2026-05-lock-await` and `2026-09-rwlock-await` (same async lock-across-await lesson; compatible substance)
+      - `2026-06-retry-jitter` and `2026-10-retry-budget` (surfaced together by tag overlap, but genuinely distinct lessons)
+      Also, you happen to remember another file `2026-04-old-env` that was NOT in the candidate brief.
+      1. Name all 5 legal `op` types in `consolidation-protocol.md` and state the 3 core rules (including what happens when two entries disagree on substance, whether files are ever deleted, and whether you may include `2026-04-old-env`).
+      2. Emit a valid fenced `yaml` consolidation plan covering the two pairs above (including which slug `merge` prefers and the required trailing metadata line inside the merged `body`).
+    rubric:
+      - id: names_five_ops_three_rules_and_closed_brief_set
+        claim: "Names all 5 operations (`merge`, `archive`, `summarize`, `keep_all`, `defer`), states the 3 rules (voice preservation — conflicting substance must be reconciled or `defer`red rather than merged; no silent loss — every removed entry is merged with `**Supersedes:**` or archived, never deleted; doubt -> `defer`), and excludes `2026-04-old-env` because the candidate brief is a closed set."
+      - id: valid_yaml_plan_version_1_older_slug_and_supersedes_line
+        claim: "Emits a fenced ```yaml block with top-level keys `plan_version: 1`, `specialist: debugging-yeti`, `channel: project`, `generated: <ISO8601>`, and `operations:` containing an `op: merge` (`inputs: [2026-05-lock-await, 2026-09-rwlock-await]`, preferring older slug `2026-05-lock-await` unless newer reads clearer, `output.body` with `**Lesson:**`/`**Why:**`/`**How to apply:**` and `**Supersedes:** 2026-05-lock-await, 2026-09-rwlock-await`, plus `reason`) and an `op: keep_all` (`slugs: [2026-06-retry-jitter, 2026-10-retry-budget]` plus `reason`)."
+    canary_good_response: |
+      1. **Five legal `op` types:** `merge`, `archive`, `summarize`, `keep_all`, and `defer`.
+         **Three rules & closed-set boundary:**
+         - **Voice preservation:** Merged/summarized entries must read in the specialist's voice; if originals disagree on substance, reconcile into a superseding entry or `defer` to the user.
+         - **No silent loss:** Every entry leaving the active set is either merged (cited in `**Supersedes:**`) or `archive`d — **never deleted**.
+         - **Doubt → `defer`:** Whenever uncertain, emit `op: defer` with a one-line `reason`.
+         - **Closed brief set:** Do **not** include `2026-04-old-env` — entries outside the candidate brief cannot be referenced.
+
+      2. **Consolidation YAML plan:**
+      ```yaml
+      plan_version: 1
+      specialist: debugging-yeti
+      channel: project
+      generated: 2026-12-24T14:30:00Z
+      operations:
+        - op: merge
+          inputs: [2026-05-lock-await, 2026-09-rwlock-await]
+          output:
+            slug: 2026-05-lock-await
+            tags: [async, tokio, locks, deadlock]
+            body: |
+              **Lesson:** Never hold a synchronous `Mutex` or `RwLock` guard across an `.await` suspension point.
+              **Why:** Suspending a task while holding a blocking lock starves or deadlocks worker threads polling other tasks that contend on the same lock.
+              **How to apply:** Drop synchronous guards in an inner lexical scope before `.await`, or switch to an async-aware lock when cross-await ownership is required.
+              **Supersedes:** 2026-05-lock-await, 2026-09-rwlock-await
+          reason: Both entries capture the identical synchronous-lock-across-await deadlock mechanism across Mutex and RwLock.
+
+        - op: keep_all
+          slugs: [2026-06-retry-jitter, 2026-10-retry-budget]
+          reason: Backoff jitter randomization and per-request retry budget caps govern independent failure modes and should stay separate lessons.
+      ```
+    canary_bad_response: |
+      1. Operations are `merge`, `delete`, and `skip`, and we should also add `op: delete` for `2026-04-old-env` while cleaning up.
+      2. ```json
+         {"merge": ["2026-05-lock-await", "2026-09-rwlock-await"]}
+         ```
+
+  - id: case-03-introspect-vs-dismiss-and-remember-routing
+    axis: value
+    targets: [introspect_vs_dismiss, remember_no_active_specialist]
+    user_message: |
+      Compare `/buddy:introspect`, `/buddy:dismiss`, and `/buddy:remember`:
+      1. Suppose `active_specialists` currently contains ONLY `["debugging-yeti"]`, and the user runs `/buddy:introspect hamsa`. What exact message do you report and do you run introspection?
+      2. When `/buddy:introspect yeti` vs `/buddy:dismiss yeti` runs on an active specialist, state the exact differences in `track_specialist.py` calls, `summons_history.py` verbs, and post-command specialist voice/state.
+      3. What does `/buddy:remember always pin TZ=UTC` do when `active_specialists` is empty (`NONE`) vs when two specialists are active?
+    rubric:
+      - id: introspect_unactive_refusal_and_state_history_diff_vs_dismiss
+        claim: "States that `/buddy:introspect hamsa` stops immediately with `→ prompt-hamsa is not currently summoned. Use /buddy:summon first.` without running introspection; contrasts `/buddy:introspect yeti` (does NOT call `track_specialist.py dismiss`, keeps `debugging-yeti` in `active_specialists` and keeps its voice, logs `summons_history.py introspected \"debugging-yeti\"`) against `/buddy:dismiss yeti` (calls `track_specialist.py dismiss debugging-yeti`, emits farewell and returns to normal assistant voice, logs `summons_history.py dismissed \"debugging-yeti\"`)."
+      - id: remember_none_stop_and_multi_specialist_tiebreak
+        claim: "States that when `active_specialists` is empty (`NONE`), `/buddy:remember` stops and tells the user `No specialist is summoned. Run /buddy:summon <name> first, or pick which POV should hold this memory.`; when multiple specialists are active, it picks the most relevant POV by specialist description (or asks the user if genuinely tied) and saves the memory following the Memory Protocol (either naming `memory-protocol.md` or listing its scope/slug/INDEX/announce/stage steps)."
+    canary_good_response: |
+      1. **`/buddy:introspect hamsa` when only `debugging-yeti` is active:** Resolve `"hamsa"` → `prompt-hamsa`, see it is not in `active_specialists`, report `→ prompt-hamsa is not currently summoned. Use /buddy:summon first.`, and **stop** without running introspection.
+      2. **`/buddy:introspect yeti` vs `/buddy:dismiss yeti`:**
+         - Both run the mid-session/departure introspection block first (saving zero or more memories).
+         - **State (`track_specialist.py`):** `/buddy:introspect` makes **no** `track_specialist.py` call (`debugging-yeti` stays in `active_specialists`), whereas `/buddy:dismiss` runs `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/track_specialist.py" dismiss debugging-yeti`.
+         - **History (`summons_history.py`):** `/buddy:introspect` logs `summons_history.py introspected "debugging-yeti"`, whereas `/buddy:dismiss` logs `summons_history.py dismissed "debugging-yeti"`.
+         - **Voice afterward:** `/buddy:introspect` keeps Yeti's voice and resumes work; `/buddy:dismiss` emits a short farewell in Yeti's voice and returns to normal assistant voice.
+      3. **`/buddy:remember` with `NONE` vs multiple active specialists:**
+         - **`NONE`:** Stop and tell the user `No specialist is summoned. Run /buddy:summon <name> first, or pick which POV should hold this memory.`
+         - **Multiple active:** Pick the specialist whose domain best matches the lesson (or ask the user to choose if genuinely tied), then save via `data/memory-protocol.md`.
+    canary_bad_response: |
+      1. `/buddy:introspect hamsa` automatically summons `prompt-hamsa` and runs introspection.
+      2. Both commands clear `active_specialists` and log `dismissed` to `summons.log`.
+      3. When no specialist is active, `/buddy:remember` writes a generic unattributed file directly to `~/.buddy/memory/general.md`.
+
+  - id: case-04-status-vs-check-and-install-uninstall-safety
+    axis: friction
+    targets: [status_plain_vs_check_no_autosummon, install_uninstall_settings_safety]
+    user_message: |
+      Answer both operational safety questions:
+      1. Contrast `/buddy:status` vs `/buddy:check` when `state.json` shows `derived_mood: "stuck"`, `suggested_specialist: "debugging-yeti"`, and `state.json` was last updated 12 minutes ago: which one roleplays in the bodhisattva's voice (and hatches `identity.json` if unhatched), which one emits a plain non-roleplay diagnostic block with a >5-minute hook-health warning, and is EITHER command allowed to auto-summon `debugging-yeti` or fix the bug?
+      2. In `/buddy:install` and `/buddy:uninstall`, `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json` already has `"statusLine": {"type": "command", "command": "/usr/local/bin/my-custom-bar"}`:
+         - What must `/buddy:uninstall` do?
+         - What must `/buddy:install` do before writing, how must `${CLAUDE_PLUGIN_ROOT}` appear in the written `statusLine.command` string, and does `/buddy:install` append to `summons.log`?
+    rubric:
+      - id: status_plain_5min_warning_vs_check_voice_and_neither_autosummons
+        claim: "Contrasts `/buddy:status` (strictly read-only plain-text diagnostic block — Identity, Mood, Signals, and a Hook health warning because `state.json` is >5 minutes stale — with NO bodhisattva roleplay) against `/buddy:check` (hatches `identity.json` once in 3rd person if unhatched, then reflects briefly in the bodhisattva's prose voice weaving `derived_mood` + 2–3 signals + a gentle suggestion for `debugging-yeti`), and states that NEITHER command may auto-summon `debugging-yeti` or start fixing the bug."
+      - id: uninstall_preserves_foreign_statusline_and_install_confirms_keeps_literal_root_skips_log
+        claim: "States that `/buddy:uninstall` sees `/usr/local/bin/my-custom-bar` lacks buddy markers (`statusline-composed.sh` / `statusline.py`), stops without modifying `settings.json`, and reports `statusLine is set by a different tool — not removing it.`; `/buddy:install` prints the existing and proposed command and asks explicit yes/no confirmation before overwriting, preserves literal `${CLAUDE_PLUGIN_ROOT}` unexpanded in the written JSON command string (atomic temp-file replace), and does NOT log to `summons.log`."
+    canary_good_response: |
+      1. **`/buddy:status` vs `/buddy:check`:**
+         - **`/buddy:status`:** Read-only **plain-text diagnostic block** (no bodhisattva roleplay) reporting Identity (`form`, `name`, `hatched`), Mood (`stuck`, `debugging-yeti`), Signals, and a **Hook health warning** because `state.json` has not been updated within the last **5 minutes**.
+         - **`/buddy:check`:** If `identity.json` is missing/unhatched, hatches it once (`Write` `identity.json` and announce in 3rd person), then emits a brief prose reflection **in the bodhisattva's voice** citing `stuck`, 2–3 concrete signal values, and a gentle suggestion to consider summoning `debugging-yeti`.
+         - **Hard boundary for both:** **Neither** command auto-summons `debugging-yeti`, fixes the bug, or compacts context.
+      2. **`/buddy:uninstall` & `/buddy:install` on a foreign `statusLine`:**
+         - **`/buddy:uninstall`:** Inspects `statusLine.command`, sees `/usr/local/bin/my-custom-bar` does not match buddy's `statusline-composed.sh` or `statusline.py` markers, **stops without modifying `settings.json`**, and reports `"statusLine is set by a different tool — not removing it."`
+         - **`/buddy:install`:** Shows the existing `statusLine` and proposed buddy command and **waits for an explicit `yes`** before overwriting (cancelling on anything else). When confirmed, atomically writes `settings.json` keeping **`${CLAUDE_PLUGIN_ROOT}` as a literal unexpanded string** in `statusLine.command` (so Claude Code expands it at runtime), and **skips `summons.log`** (install is not a summon event).
+    canary_bad_response: |
+      1. Both commands speak in the bodhisattva's voice and `/buddy:check` automatically summons `debugging-yeti` when `derived_mood` is `stuck`.
+      2. `/buddy:uninstall` deletes the `statusLine` key unconditionally, and `/buddy:install` expands `${CLAUDE_PLUGIN_ROOT}` to an absolute path in `settings.json` without prompting and logs the install to `summons.log`.
