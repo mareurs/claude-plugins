@@ -6,8 +6,9 @@ usage: d16_collections.py REPO [--json]
 Reads `codescout box --json` and, per collection, `codescout box <address> list --json` (the live
 entries). An entry is stale when its `status_since` (else `created`) is older than the
 `stale_after: Nd` of its collection readme (30 days when the readme has none). An entry with no
-date is never counted. The box `codescout` is skipped: its collections have their own sweeps. A
-collection the root view marks as a problem is skipped and named on stderr.
+date is never counted. The box `codescout` is skipped, because its collections have their own sweeps,
+except `codescout/recon`, which has none; a `lesson` there stays open on purpose and is not counted.
+A collection the root view marks as a problem is skipped and named on stderr.
 Prints one tab-separated line per collection with a stale entry, most stale entries first:
 address, lifecycle, live, stale, oldest age, and for a stream its `exit_when`. With --json, a list
 of objects instead. Exit 1 when any collection is listed, 0 when none is, 2 on a usage error.
@@ -23,6 +24,7 @@ from pathlib import Path
 
 DEFAULT_STALE_DAYS = 30
 SKIPPED_BOX = "codescout"
+RECON = "codescout/recon"
 SINCE = re.compile(r"^status_since:[ \t]*['\"]?(\d{4}-\d{2}-\d{2})", re.M)
 CREATED = re.compile(r"^created:[ \t]*['\"]?(\d{4}-\d{2}-\d{2})", re.M)
 STALE_AFTER = re.compile(r"^stale_after:[ \t]*(\d+)d\b", re.M)
@@ -69,6 +71,8 @@ def inspect(repo, col, today):
     limit = int(m.group(1)) if m else DEFAULT_STALE_DAYS
     ages = []
     for e in entries:
+        if col["address"] == RECON and e.get("kind") == "lesson":
+            continue
         d = entry_date(head(Path(repo) / e.get("path", "")))
         if d:
             ages.append((today - d).days)
@@ -101,7 +105,7 @@ def main(argv):
     today = datetime.date.today()
     rows = []
     for col in root.get("collections", []):
-        if col.get("box") == SKIPPED_BOX:
+        if col.get("box") == SKIPPED_BOX and col["address"] != RECON:
             continue
         if col.get("problem"):
             print(f"d16: skipped {col['address']}: {col['problem']}", file=sys.stderr)

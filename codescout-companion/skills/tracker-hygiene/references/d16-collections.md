@@ -5,8 +5,8 @@ means, how to verify an entry, the gate and the fixes.
 
 **The signal.** A collection lists when a live entry has a `status_since` (else `created`) older
 than the `stale_after` of its readme (30 days when it has none). The script skips the box
-`codescout`, whose collections have their own sweeps, and names on stderr a collection that
-`codescout box --json` marks as a problem. A collection with no live entry is not listed: a
+`codescout`, whose collections have their own sweeps, except `codescout/recon` (its open lessons are
+not counted). It names on stderr a collection that `codescout box --json` marks as a problem. A collection with no live entry is not listed: a
 stream that has none belongs to `box-layout` (unused box). Age is a signal, never proof that the
 work ended: an old entry may still be the open item.
 
@@ -43,6 +43,24 @@ new `Now` line from its owner, or a `miss` `meta` entry when nobody owns it.
   commit also needs the files staged (`git add -- <paths>` first).
 - `close … promoted` writes no `**Promoted to:**` line. Add it to the entry, then run
   `codescout box <address> check`: it reports a promoted entry that lacks the line.
+
+## Many stale entries in one collection
+
+Above about 15 entries, use one table and one gate instead of a question per entry:
+
+1. Read each entry whole and look for its rule in the places an agent reads: the code, a test, the
+   memories, `CLAUDE.md`, a box readme, a skill. For a large box, give parts of the list to
+   read-only subagents and check their rows yourself in step 3.
+2. Write one tab-separated line per entry: key, status, where, reason. `where` is the evidence as
+   `path:line` or `[[key]]`. Three findings end an entry: its rule is written elsewhere, its work has
+   ended, or it is a general habit that names nothing of the repository. A rule that is specific to
+   the repository, true in the code today and written nowhere is worth keeping: file it first (in a
+   recon box as one `lesson` for all the entries that taught it) and cite its key. Something that is
+   still wrong becomes a bug entry first.
+3. `python3 <skill dir>/box_triage.py <repo> <address> <table>` prints the text behind each `where`
+   and writes nothing. Correct every row whose text does not hold the rule.
+4. Show the operator the counts, the lessons and the bugs. After the answer, run it again with
+   `--apply`, then the commit command that it prints.
 
 ## The session-start line
 

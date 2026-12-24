@@ -3,7 +3,7 @@
 # A fake `codescout` on PATH answers `box --json` and `box <address> list --json` from a fixture.
 # The fixture holds a stream with two entries past its own stale_after, a ledger whose entries are
 # fresh, a ledger that falls back to the default of 30 days and to `created`, a collection of the
-# box `codescout` (skipped), a collection the root view marks as a problem (skipped, named on
+# box `codescout` (skipped), its `recon` collection (counted, its lessons not), a collection the root view marks as a problem (skipped, named on
 # stderr), and a collection whose only entry has no date (never counted as stale).
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -32,6 +32,8 @@ cols = [
      [("a", [f"created: {ago(45)}"])]),
     ("codescout/hygiene", "codescout", "stream", ["stale_after: 30d"],
      [("a", [f"status_since: {ago(100)}"])]),
+    ("codescout/recon", "codescout", "stream", ["stale_after: 30d"],
+     [("a", [f"status_since: {ago(35)}"]), ("lesson-b", [f"status_since: {ago(90)}"])]),
     ("proj/broken", "proj", "ledger", ["stale_after: 30d"], [("a", [f"status_since: {ago(90)}"])]),
     ("proj/no-date", "proj", "ledger", ["stale_after: 30d"], [("a", ["title: x"])]),
 ]
@@ -44,7 +46,8 @@ for addr, box, life, readme, ents in cols:
     for name, fm in ents:
         p = f"{d}/2026-01-01-{name}.md"
         open(f"{repo}/{p}", "w").write("---\nkind: entry\nstatus: open\n" + "\n".join(fm) + "\n---\n\nbody\n")
-        lst["entries"].append({"key": f"2026-01-01-{name}", "status": "open", "title": name, "path": p, "archived": False})
+        lst["entries"].append({"key": f"2026-01-01-{name}", "status": "open", "title": name, "path": p, "archived": False,
+                               "kind": "lesson" if name.startswith("lesson") else "friction"})
     json.dump(lst, open(f"{fx}/{addr.replace('/', '__')}.json", "w"))
     root["collections"].append({"address": addr, "box": box, "key": addr.split("/")[1], "dir": d,
                                 "lifecycle": life, "problem": "unreadable readme" if addr.endswith("broken") else None})
@@ -72,7 +75,9 @@ echo "$OUT" | grep -q "^proj/default-30.*stale 1 (>30d).*oldest 45d" \
   && pass "no stale_after means 30 days, and created stands in for status_since" || fail "default-30 line" "$OUT"
 echo "$OUT" | grep -q "proj/fresh" && fail "fresh listed" "$OUT" || pass "a ledger with fresh entries is not listed"
 echo "$OUT" | grep -q "proj/no-date" && fail "no-date listed" "$OUT" || pass "an entry with no date is never counted as stale"
-echo "$OUT" | grep -q "codescout/hygiene" && fail "box codescout listed" "$OUT" || pass "the box codescout is skipped"
+echo "$OUT" | grep -q "codescout/hygiene" && fail "box codescout listed" "$OUT" || pass "the other collections of the box codescout are skipped"
+echo "$OUT" | grep -q "^codescout/recon.*stale 1 (>30d).*oldest 35d" \
+  && pass "codescout/recon is listed, and an open lesson is never stale" || fail "recon line" "$OUT"
 echo "$OUT" | grep -q "proj/broken" && fail "problem collection listed" "$OUT" || pass "a collection the root view marks as a problem is skipped"
 grep -q "proj/broken" "$TMP/err" && pass "the skipped problem collection is named on stderr" || fail "stderr note" "$(cat "$TMP/err")"
 [ "$(echo "$OUT" | head -1 | cut -f1)" = "proj/old-stream" ] && pass "the collection with the most stale entries comes first" || fail "order" "$OUT"
@@ -82,13 +87,13 @@ python3 -I -c '
 import json, sys
 rows = json.loads(sys.stdin.read())
 by = {r["address"]: r for r in rows}
-assert list(by) == ["proj/old-stream", "proj/default-30"], list(by)
+assert list(by) == ["proj/old-stream", "codescout/recon", "proj/default-30"], list(by)
 r = by["proj/old-stream"]
 assert (r["live"], r["stale"], r["stale_after_days"], r["oldest_days"]) == (3, 2, 14, 40), r
 assert r["lifecycle"] == "stream" and r["exit_when"].startswith("every flat tracker"), r
 ' <<< "$JSON" && pass "--json carries the same rows with counts and exit_when" || fail "--json" "$JSON"
 
-for a in old-stream default-30; do rm "$REPO/docs/boxes/proj/$a/"2026-*.md; python3 -I - "$TMP/fixture/proj__$a.json" <<'PY'
+for a in proj/old-stream proj/default-30 codescout/recon; do rm "$REPO/docs/boxes/$a/"2026-*.md; python3 -I - "$TMP/fixture/${a/\//__}.json" <<'PY'
 import json, sys
 p = sys.argv[1]; d = json.load(open(p)); d["entries"] = []; json.dump(d, open(p, "w"))
 PY
