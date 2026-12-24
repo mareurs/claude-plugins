@@ -32,13 +32,13 @@ The log of the reconnaissance of this repository. It ends when every entry is te
 - `friction`: plan drift. The plan, a doc or a memory said one thing and the code held another. Say what happened and what you did.
 - `win`: a way of working that prevented a worse outcome. Say what would have happened without it.
 - `residual`: work that this stream leaves undone.
-- `lesson`: one rule that the next scout must follow, written after a friction or a win. The scout reads every open lesson before it scouts (`codescout box <box>/<collection> lessons`).
+- `lesson`: one rule that the next scout must follow, written after a friction or a win. The scout reads every open lesson before it scouts (`codescout box codescout/recon lessons`).
 
 ## Lessons
 
 File a lesson when a friction or a win taught a rule that a scout can apply without reading that entry. One lesson holds one rule. Cite the entries that taught it.
 
-`codescout box <box>/<collection> add --kind lesson --title "<topic>: <rule in one line>" --text body -`, with the body from the entry template below.
+`codescout box codescout/recon add --kind lesson --title "<topic>: <rule in one line>" --text body -`, with the body from the entry template below.
 
 A lesson stays `open` while the scout must read it. It ends:
 
@@ -57,7 +57,7 @@ A confirmed win stays `open` until it is promoted or dropped.
 
 ## Check
 
-`codescout box <box>/<collection> check` reports a `lesson` that lacks a `**Rule:**` line, an `**Applies when:**` line, or a `[[key]]` in its `**Because:**` line.
+`codescout box codescout/recon check` reports a `lesson` that lacks a `**Rule:**` line, an `**Applies when:**` line, or a `[[key]]` in its `**Because:**` line.
 
 ## Entry template
 

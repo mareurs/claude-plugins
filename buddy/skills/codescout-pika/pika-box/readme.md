@@ -41,7 +41,7 @@ What the Pika saw an agent do wrong with the codescout tools, and the substrate 
 
 ## Frictions
 
-File one with `codescout box <box>/<collection> add --kind friction --title "<one line>" --text body -`, and give the body below on stdin. Put `severity` and `tool` in the `fields` object of the JSON argument, for example `'{"fields":{"severity":"low","tool":"Read"}}'`.
+File one with `codescout box codescout/pika add --kind friction --title "<one line>" --text body -`, and give the body below on stdin. Put `severity` and `tool` in the `fields` object of the JSON argument, for example `'{"fields":{"severity":"low","tool":"Read"}}'`.
 
 - `open`: observed, the whistle has not landed.
 - `landed`: the agent acknowledged the whistle, or stopped repeating in the same turn.
@@ -50,7 +50,7 @@ File one with `codescout box <box>/<collection> add --kind friction --title "<on
 
 ## Hookify candidates
 
-Run `codescout box <box>/<collection> hookify <friction-key> <friction-key>… --title T --predicate P --decision deny|warn --reason R`. The verb files the `hookify` entry as `proposed`, cites the frictions in `related`, and closes each friction as `promoted`. It refuses fewer than two frictions, because one slip is not a pattern.
+Run `codescout box codescout/pika hookify <friction-key> <friction-key>… --title T --predicate P --decision deny|warn --reason R`. The verb files the `hookify` entry as `proposed`, cites the frictions in `related`, and closes each friction as `promoted`. It refuses fewer than two frictions, because one slip is not a pattern.
 
 - `proposed`: a rule is written down, nobody has drafted it.
 - `drafted`: `/hookify` produced the rule file. The entry names the path.
@@ -59,7 +59,7 @@ Run `codescout box <box>/<collection> hookify <friction-key> <friction-key>… -
 
 ## Check
 
-`codescout box <box>/<collection> check` reports a `hookify` entry with fewer than two cited frictions, and an `active` or `drafted` entry with no `**Rule file:**` line. It skips an entry that is `landed`, `deferred` or `dropped`: a rule moved in from an old tracker has no cited frictions.
+`codescout box codescout/pika check` reports a `hookify` entry with fewer than two cited frictions, and an `active` or `drafted` entry with no `**Rule file:**` line. It skips an entry that is `landed`, `deferred` or `dropped`: a rule moved in from an old tracker has no cited frictions.
 
 ## Entry template
 
