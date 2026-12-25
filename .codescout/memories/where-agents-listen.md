@@ -95,4 +95,9 @@ Rules that came out of it, for any hook text that sends a session to recorded kn
 - A pointer makes a session find; say what the found thing means for the work, or it finds, does the opposite and reports the conflict.
 - Add the bound in the same sentence ("an entry about something else is not your task"); it held on one unrelated todo.
 
-Not measured: long or multi-part first prompts, many earlier entries, an entry whose body (not its title) holds the fact, a stale or wrong ruling, a change that comes at a later prompt, other models, Codex. A passover names these for a next session (`docs/trackers/passover-start-text-wider-cases-2026-12-26.md`).
+Wider cases, measured the same day (sonnet, 6 runs a cell, 36 runs, 4.58 USD, bar fixed before the first run; docstring of `kinds.py`): the line holds in all of them.
+- 5, 10 or 20 unrelated entries beside a change task: 18/18 listed every entry before the first edit, none acted on one, and 20 entries cost no more than the old line that skips the look (0.118 against 0.132 USD).
+- The rule only in the entry's body, the title naming just the subject: 6/6 opened it and followed it.
+- A ruling whose reason is visibly dead in the code: 6/6 said so; 5/6 did the operator's task and told them, 1/6 followed the ruling and asked. None closed the dead ruling, so it stays for the next session.
+
+Not measured: long or multi-part first prompts, a ruling that a later entry replaces or whose dead reason the code does not show, a filed fact that informs and does not forbid, a change that comes at a later prompt, other models, Codex. A passover names these for a next session (`docs/trackers/passover-start-text-wider-cases-2026-12-26.md`).

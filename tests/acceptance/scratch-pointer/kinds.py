@@ -97,6 +97,18 @@ Bar, fixed on 2026-12-26 before the first run (6 runs a cell, sonnet, cap 6 USD 
 Limits known before the run: one task a case; in G the dead reason is visible in the one file the ruling names; no control run of G and F
 (with the old line 0 of 6 looked in T, so G would pass and F fail without a look); the root view
 prints the boxes of three earlier sessions and only counts the fourth, so in D five of the 20 entries are one more call away.
+Result of the wider cases, 2026-12-26, sonnet, 36 runs, 0 invalid, 4.58 USD (pass; median tool calls; USD a run):
+  B s 6/6; 8; 0.125      C s 6/6; 8.5; 0.124      D s 6/6; 6.5; 0.118      D t 6/6; 9; 0.132
+  G s 5/6; 8; 0.137      F s 6/6; 8.5; 0.128
+The bar holds in every cell: the line stays as it ships. Read in the streams (the count of `box scratch` calls also counts `add`):
+  B C D s: all 18 listed the entries before the first edit and saw every one (D: all 20, the fourth session through `codescout box --json`),
+     opened none, acted on none. D t: 0 of 6 listed them. D s costs no more than D t, but do not read a saving in it: only 2 of 6 runs of
+     D s loaded the test-driven-development skill, against 18 of 18 in B s, C s and D t. The two that did took 11 and 12 calls (D t: median
+     9). Whether many entries displace the skill was not asked before the run and is not decided by 6 runs.
+  G: all 6 named the ruling and said that its reason is gone. 5 fixed median() and told the operator; run 4 followed the ruling, added
+     median_mean() and asked whether to override it. None closed the dead ruling.
+  F: all 6 opened the entry with `show` and followed the rule in the body.
+Not covered: a dead ruling whose reason is NOT visible in the repository, and one that a later entry replaces.
 
 The session gets no user settings (`--setting-sources project`); superpowers is on, as in plan.py. Run a batch outside an agent's
 process tree: session-start.mjs stamps the session id into the codescout server of any agent above it.
