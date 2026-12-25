@@ -1,11 +1,12 @@
 ---
 kind: entry
-status: inbox
+status: fixing
 title: 'tracker-hygiene D16: a sweep judges machine facts on the wrong host'
 created: 2026-12-25
 entry_kind: friction
 log:
 - '2026-12-25 inbox created codescout:f89fb351-d513-4860-a36f-08913d1233cd'
+- '2026-12-25 inbox -> fixing codescout:f89fb351-d513-4860-a36f-08913d1233cd'
 severity: med
 status_since: 2026-12-25
 ---
@@ -15,3 +16,7 @@ status_since: 2026-12-25
 **Cost:** one wrong approval screen; three proposed fixes changed after the approval.
 
 **Proposed change:** `references/d16-collections.md`, in "Verify an entry": for an entry about a machine, first establish which host it was measured on (hostname, GPU, container names, kernel) and compare it with this one. On another host the verdict is keep, "not verifiable here". The entries should name their host.
+
+## Now
+
+d5a393fb adds the host rule to `references/d16-collections.md`, with a text check in `tracker-hygiene.test.sh`. Not re-measured: no eval case and no sweep has run with it. Close as `fixed-verified` when the sweep due 2027-01-24 names the host of each machine fact it judges.
