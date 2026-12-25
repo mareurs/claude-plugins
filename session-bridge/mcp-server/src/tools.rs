@@ -3,7 +3,7 @@
 //! resolved caller; how the caller was identified is the entry point's job.
 
 use crate::agy_ask::{answers_waiting_ask, ask_agy};
-use crate::agy_send::{send_agy, waiting};
+use crate::agy_send::{send_agy, waiting, MESSAGE_TITLE};
 use crate::ask::{ask, clamp_timeout, fork_binary};
 use crate::codex::thread_is_free;
 use crate::codex_process::{ask_codex, locate_codex};
@@ -18,7 +18,7 @@ use crate::server::{addressed_result, now_ms, post_notice_from, receiver_label};
 use crate::sessions::{resolve_noted, resolve_session, split_by_repo, Session};
 use crate::socket_send::{self, new_msg_id, wire_line};
 use crate::state::{endpoint_path, load_or_default, update};
-use crate::store::{advised_note, check_bounds};
+use crate::store::{advised_note, check_bounds, check_message};
 use crate::wake::{guard_allows, HOUR_MS};
 use anyhow::{anyhow, Result};
 use rmcp::schemars;
@@ -48,10 +48,10 @@ pub struct AskArgs {
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct SendMessageArgs {
-    /// Codex, OpenCode or agy session (a Claude Code session: use post_notice(to=...)). Exact address from list_sessions, UUID/prefix or unambiguous name. `to` is accepted as an alias.
+    /// Exact address from list_sessions, UUID/prefix or unambiguous name. `to` is accepted as an alias.
     #[serde(alias = "to")]
     pub target: String,
-    /// Peer message, at most 16000 characters (4000 to an agy session). Starts a normal target turn.
+    /// Peer message, at most 16000 characters (4000 to a Claude Code or agy session). Starts a normal target turn.
     pub message: String,
     /// Queue/observation budget in seconds (default 20, clamped to 1..=30).
     #[serde(default)]
@@ -202,6 +202,17 @@ pub async fn send_message(
         let result = send_agy(caller, agy, &args.message, timeout_s, roots, state).await?;
         return Ok(serde_json::to_string_pretty(&result)?);
     }
+    // A message to a Claude Code session is an addressed notice: one path, one plafond.
+    if matches!(target, Session::Claude(_)) {
+        check_message("a Claude Code session", &args.message)?;
+        let notice = PostNoticeArgs {
+            title: MESSAGE_TITLE.into(),
+            body: args.message,
+            refs: vec![],
+            to: Some(target.key()),
+        };
+        return post_notice(caller, sessions, notice, roots, state).await;
+    }
     send_target(target, &sender, &args, roots).await
 }
 
@@ -223,14 +234,9 @@ pub async fn send_target(
             let result = send_opencode(&api, target, sender, &args.message, timeout_s).await?;
             return Ok(serde_json::to_string_pretty(&result)?);
         }
-        Session::Claude(_) => {
+        Session::Claude(_) | Session::Agy(_) => {
             return Err(anyhow!(
-                "direct messages support Codex and OpenCode targets only; use post_notice(to=...) to message a Claude Code session, or ask_session for a question"
-            ));
-        }
-        Session::Agy(_) => {
-            return Err(anyhow!(
-                "a message to an agy session needs a live sending session, which this sender is not: send it from a session with send_message"
+                "a message to a Claude Code or agy session needs a live sending session, which this sender is not: send it from a session with send_message"
             ));
         }
     };

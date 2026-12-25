@@ -407,7 +407,7 @@ async fn ask_target_and_send_refuse_an_agy_target() {
     .unwrap_err();
     assert_eq!(
         send.to_string(),
-        "a message to an agy session needs a live sending session, which this sender is not: send it from a session with send_message"
+        "a message to a Claude Code or agy session needs a live sending session, which this sender is not: send it from a session with send_message"
     );
 }
 

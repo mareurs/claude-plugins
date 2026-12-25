@@ -7,7 +7,8 @@
 //! `SendMessage`. The line carries no `from`: Claude Code answers a message without one the way
 //! its text says, and the text names `post_notice(to=...)` as the way back.
 
-use crate::deliver::{clean, AUTHORITY};
+use crate::agy_send::MESSAGE_TITLE;
+use crate::deliver::{clean, reply_call, AUTHORITY};
 use std::io::Write;
 use std::os::unix::net::UnixStream;
 use std::path::Path;
@@ -32,17 +33,16 @@ fn tame(s: &str) -> String {
 }
 
 /// The notice as the text of a message: title, body, refs, that it is information, and the way back.
-/// `reply_to` is the target string with which the receiver answers by `post_notice`.
+/// `reply_to` is the session id that the receiver answers (`reply_call`). The fixed title of a
+/// `send_message` says nothing, and a receiver shows the first line as the preview: it is left out.
 pub fn notice_text(reply_to: &str, title: &str, body: &str, refs: &[String]) -> String {
+    let title = if title == MESSAGE_TITLE { "" } else { title };
     let mut parts = vec![tame(title), tame(body)];
     let refs: Vec<String> = refs.iter().map(|r| clean(r)).collect();
     if !refs.is_empty() {
         parts.push(format!("Refs: {}", refs.join(", ")));
     }
-    parts.push(format!(
-        "{AUTHORITY} To reply: post_notice(to=\"{}\", title=…, body=…).",
-        clean(reply_to).replace('"', "'")
-    ));
+    parts.push(format!("{AUTHORITY} To reply: {}.", reply_call(reply_to)));
     let parts: Vec<String> = parts.into_iter().filter(|p| !p.is_empty()).collect();
     parts.join("\n")
 }

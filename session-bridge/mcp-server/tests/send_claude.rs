@@ -1,7 +1,7 @@
-//! `send_message` never delivers to a Claude Code session: a Claude target is refused with
-//! an explicit error pointing at `ask_session`, and nothing is stored. A notices.db left
-//! behind by a build that stored direct messages (with a `direct_messages` table) still
-//! opens and carries notices.
+//! `send_message` to a Claude Code session is an addressed notice without a title: stored for that
+//! session when its socket is not used, refused when it cannot travel as a notice. The delivery by
+//! socket is in `socket_send.rs`. A notices.db left behind by a build that stored direct messages
+//! (with a `direct_messages` table) still opens and carries notices.
 
 use session_bridge_mcp::endpoints::{Endpoint, Roots};
 use session_bridge_mcp::opencode::OpenCodeEndpoint;
@@ -10,9 +10,6 @@ use session_bridge_mcp::store::{NewNotice, Origin, Store};
 use session_bridge_mcp::tools::{send_message, SendMessageArgs};
 use std::path::Path;
 use tempfile::TempDir;
-
-const UNSUPPORTED: &str =
-    "direct messages support Codex and OpenCode targets only; use post_notice(to=...) to message a Claude Code session, or ask_session for a question";
 
 fn claude(profile: &str, pid: u32, session: &str, root: &Path) -> Session {
     Session::Claude(Endpoint {
@@ -40,53 +37,68 @@ fn opencode(id: &str, root: &Path) -> Session {
     })
 }
 
-/// Every file under `dir`, recursively.
-fn files(dir: &Path) -> Vec<std::path::PathBuf> {
-    let mut out = vec![];
-    for e in std::fs::read_dir(dir).unwrap() {
-        let p = e.unwrap().path();
-        if p.is_dir() {
-            out.extend(files(&p));
-        } else {
-            out.push(p);
-        }
-    }
-    out
-}
-
-#[tokio::test]
-async fn send_message_to_claude_is_unsupported() {
-    let tmp = TempDir::new().unwrap();
-    let root = tmp.path();
+async fn send(
+    caller: &Session,
+    target: &Session,
+    message: &str,
+    root: &Path,
+) -> anyhow::Result<String> {
     let roots = Roots {
         proc_root: root.join("proc"),
         socks: root.join("socks"),
     };
+    let args = SendMessageArgs {
+        target: "stef:20".into(),
+        message: message.into(),
+        timeout_s: None,
+    };
+    let sessions = vec![target.clone(), caller.clone()];
+    send_message(caller, &sessions, &[], args, &roots, &root.join("state")).await
+}
+
+#[tokio::test]
+async fn send_message_to_claude_is_stored_as_a_notice_for_that_session() {
+    let tmp = TempDir::new().unwrap();
+    let root = tmp.path();
+    std::fs::create_dir_all(root.join("repo")).unwrap();
+    assert!(std::process::Command::new("git")
+        .args(["init", "-q"])
+        .current_dir(root.join("repo"))
+        .status()
+        .unwrap()
+        .success());
     let target = claude(".claude-stef", 20, "S", root);
     let callers = [
         claude(".claude-kat", 5, "K", root),
         opencode("ses_caller1", root),
     ];
     for caller in &callers {
-        let sessions = vec![target.clone(), caller.clone()];
-        let err = send_message(
-            caller,
-            &sessions,
-            &[],
-            SendMessageArgs {
-                target: "stef:20".into(),
-                message: "hello".into(),
-                timeout_s: None,
-            },
-            &roots,
-            &root.join("state"),
-        )
-        .await
-        .expect_err("a Claude target is refused");
-        assert_eq!(err.to_string(), UNSUPPORTED, "caller {}", caller.identity());
+        let res = send(caller, &target, "hello", root).await.unwrap();
+        assert!(res.starts_with("Posted notice "), "{res}");
+        assert!(res.contains("queued"), "{res}");
     }
-    // nothing was written anywhere: no store, no state
-    assert!(files(root).is_empty(), "{:?}", files(root));
+    let store = Store::open(&root.join("state/notices.db")).unwrap();
+    let got = store.direct_after("S", 0, 10).unwrap();
+    let authors: Vec<&str> = got.iter().map(|n| n.author_session.as_str()).collect();
+    assert_eq!(authors, ["K", "ses_caller1"]);
+    assert!(got.iter().all(|n| n.body == "hello"), "{got:?}");
+}
+
+#[tokio::test]
+async fn a_message_that_cannot_be_a_notice_is_refused_and_nothing_is_stored() {
+    let tmp = TempDir::new().unwrap();
+    let root = tmp.path();
+    let target = claude(".claude-stef", 20, "S", root);
+    let caller = claude(".claude-kat", 5, "K", root);
+    for bad in ["  ".to_string(), "a\0b".to_string(), "x".repeat(4801)] {
+        let err = send(&caller, &target, &bad, root).await.unwrap_err();
+        assert!(
+            err.to_string()
+                .starts_with("a message to a Claude Code session must contain 1..=4800 characters"),
+            "{err}"
+        );
+    }
+    assert!(!root.join("state").exists(), "nothing was written");
 }
 
 #[test]

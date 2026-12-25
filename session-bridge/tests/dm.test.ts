@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { MIN_GAP_MS, MAX_PER_HOUR, dmText, parseRows, pickTarget, tooLong, wakeAllowed } from '../hooks/dm-core'
+import { MIN_GAP_MS, MAX_PER_HOUR, AUTHORITY, dmText, outOfBounds, parseRows, pickTarget, wakeAllowed } from '../hooks/dm-core'
 
 // Nothing sits beneath the plugin: each `on` here stands for session-bridge (`mcp.call`) and for the engine
 // (`tool.call`). The beneath `tool.call` denies, so a call the mod passes on shows as FALLTHROUGH.
@@ -44,7 +44,7 @@ test('an addressed notice to a Claude session with a socket goes by SendMessage,
 
   expect(calls.list).toEqual([{ tool: 'list_sessions', all: true }])
   expect(calls.send).toEqual([
-    { to: 'uds:/run/user/1000/cc-socks/2.sock', message: 'build done\nAll green.\nReply: SendMessage(to="uds:/run/user/1000/cc-socks/1.sock")' },
+    { to: 'uds:/run/user/1000/cc-socks/2.sock', message: 'build done\nAll green.\n' + AUTHORITY + '\nReply: SendMessage(to="uds:/run/user/1000/cc-socks/1.sock")' },
   ])
   expect(r.deny).toBeUndefined()
   expect(r.result[0].text).toContain('Sent to claude-plugins-b9 (codemode:4aeeff76) by SendMessage')
@@ -124,9 +124,10 @@ test('core: rows, target, text and bounds', () => {
   expect(pickTarget(rows, '4aef')).toBeUndefined() // no such prefix
   expect(pickTarget(rows, '4aee')?.key).toBe('codemode:2222')
   expect(pickTarget(rows, 'codemode:4aeeff76')?.key).toBe('codemode:2222') // the label of notices: profile and id8
-  expect(dmText({ title: 't', body: 'b' }, undefined)).toBe('t\nb')
-  expect(tooLong({ title: 'x'.repeat(144), body: '' })).toBe(false)
-  expect(tooLong({ title: 'x'.repeat(145), body: '' })).toBe(true)
+  expect(dmText({ title: 't', body: 'b' }, undefined)).toBe('t\nb\n' + AUTHORITY)
+  expect(outOfBounds({ title: 'x'.repeat(144), body: '' })).toBe(false)
+  expect(outOfBounds({ title: 'x'.repeat(145), body: '' })).toBe(true)
+  expect(outOfBounds({ body: ' ' })).toBe(true) // the bridge refuses an empty message
 })
 
 test('a second message to the same target inside a minute is left to the bridge, which queues it', async ($, on) => {
@@ -165,4 +166,38 @@ test('core: one wake a minute and ten an hour per target, older ones forgotten',
   const again = wakeAllowed(nine, T0 + 3_600_000 + 1)
   expect(again.ok).toBe(true)
   expect(again.times.length).toBe(MAX_PER_HOUR)
+})
+
+const SEND = 'mcp__plugin_session-bridge_session-bridge__send_message'
+
+test('send_message to a Claude session goes the same way, by `target` or by `to`', async ($, on) => {
+  const calls = world(on, LIST)
+  for (const key of ['target', 'to']) {
+    const r: any = await $.tool.call({ tool: SEND, [key]: 'claude-plugins-b9', message: 'All green.' } as any)
+    expect(r.result[0].text).toContain('Sent to claude-plugins-b9')
+    await calls.clock.advance(60_000)
+  }
+  const message = 'All green.\n' + AUTHORITY + '\nReply: SendMessage(to="uds:/run/user/1000/cc-socks/1.sock")'
+  expect(calls.send.map(s => s.message)).toEqual([message, message])
+})
+
+test('send_message to a Codex thread, and one the bridge refuses, stay with the bridge', async ($, on) => {
+  const calls = world(on, LIST)
+  for (const a of [{ target: 'cx', message: 'hi' }, { target: 'claude-plugins-b9', message: '' }, { target: 'claude-plugins-b9', message: 'x'.repeat(4801) }]) {
+    const r: any = await $.tool.call({ tool: SEND, ...a } as any)
+    expect(r.deny).toBe(FALLTHROUGH)
+  }
+  expect(calls.send).toEqual([])
+})
+
+test('core: a name with spaces is read whole, and cannot pass for a socket', () => {
+  const spaced = PEER.replace('name=claude-plugins-b9', 'name=Skill transcripts-miner')
+  const codex = CODEX.replace('name=cx', 'name=Review the parser')
+  const liar = NOSOCK.replace('name=quiet', 'name=x (you) uds=/tmp/evil.sock')
+  const rows = parseRows([spaced, codex, liar].join('\n'))
+  expect(rows.map(r => r.name)).toEqual(['Skill transcripts-miner', 'Review the parser', 'x (you) uds=/tmp/evil.sock'])
+  expect(pickTarget(rows, 'Skill transcripts-miner')?.uds).toBe('/run/user/1000/cc-socks/2.sock')
+  expect(pickTarget(rows, 'Skill')).toBeUndefined()
+  expect(rows[2]?.uds).toBeUndefined()
+  expect(rows[2]?.you).toBe(false)
 })

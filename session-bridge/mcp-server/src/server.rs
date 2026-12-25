@@ -322,7 +322,7 @@ impl Bridge {
     }
 
     #[tool(
-        description = "Send a peer message into an original loaded Codex thread, a live OpenCode session or a live agy conversation, potentially starting a normal tool-using turn under its existing account/model/permissions. Not for a Claude Code session: use post_notice(to=...) for a message, or ask_session for a question. Does not fork, interrupt, steer a busy turn or resume dormant threads; OpenCode messages are queued behind any running turn. An agy conversation gets the message as an addressed notice of at most 4000 characters: an idle one wakes when its agent runs `session-bridge agy-wait`, which its hook asks for, and the reason in the result says whether one runs. Returns queued, observed or unknown evidence; never retries a possibly enqueued message."
+        description = "Send a peer message into an original live session (Claude Code, Codex, OpenCode or agy), potentially starting a normal tool-using turn under its existing account/model/permissions. For a Claude Code session it is post_notice(to=...) without a title: at most 4000 characters, and the text result says whether it wakes an idle session. Does not fork, interrupt, steer a busy turn or resume dormant threads; OpenCode messages are queued behind any running turn. An agy conversation gets the message as an addressed notice of at most 4000 characters: an idle one wakes when its agent runs `session-bridge agy-wait`, which its hook asks for, and the reason in the result says whether one runs. For the other harnesses it returns queued, observed or unknown evidence; never retries a possibly enqueued message."
     )]
     async fn send_message(
         &self,
@@ -366,7 +366,7 @@ impl ServerHandler for Bridge {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build()).with_instructions(
             "Use ask_session(target, question) to put a question to another live Claude Code session, \
              loaded Codex thread or live OpenCode session; a fork of it answers, and the target's account pays. \
-             Use send_message(target, message) to message a Codex thread, an OpenCode session or an agy conversation. \
+             Use send_message(target, message) to message one live session of any harness. \
              Use post_notice(title, body, refs) to tell the other sessions of this repository about a change they may depend on, \
              or post_notice(title, body, to=<target>) to send one message to one Claude Code, Codex or agy session in any repository or profile.",
         )

@@ -91,8 +91,9 @@ Ask one specific question the peer can answer from its context. Then read the an
 not where the session works: a session can change its project without changing it. So do not read
 occupancy from `list_sessions` or blame a nearby session for a file change. Ask the session.
 
-`send_message` starts a turn that may use tools in a Codex, OpenCode or agy session. For agy,
-`observed` means its model got it. agy's built-in `send_message` to another window runs unseen.
+`send_message(target, message)` starts a turn that may use tools in a Codex, OpenCode or agy
+session; to Claude Code it is `post_notice(to=)` without a title. For agy, `observed` means its
+model got it; agy's own `send_message` runs unseen.
 
 ## Messaging one session
 

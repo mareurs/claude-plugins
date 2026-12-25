@@ -152,6 +152,16 @@ pub fn check_bounds(title: &str, body: &str, refs: usize) -> Result<()> {
     check("refs", "items", MAX_REFS, MAX_REFS, refs)
 }
 
+/// Refuse a `send_message` text that cannot travel as a notice, for `receiver` ("an agy session").
+pub fn check_message(receiver: &str, message: &str) -> anyhow::Result<()> {
+    let length = message.chars().count();
+    anyhow::ensure!(
+        !message.trim().is_empty() && length <= HARD_BODY && !message.contains('\0'),
+        "a message to {receiver} must contain 1..={HARD_BODY} characters and no NUL (this one has {length}): put long detail in a file and name it"
+    );
+    Ok(())
+}
+
 /// One line for the tool result when a title or body went over its advised length but inside
 /// the tolerance, so the sender learns the limit without a refusal. `None` when both fit.
 pub fn advised_note(title: &str, body: &str) -> Option<String> {

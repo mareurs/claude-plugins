@@ -2,6 +2,7 @@
 //! the delivery history an endpoint keeps.
 
 use crate::endpoints::{discover, Endpoint, Roots};
+use crate::opencode::is_session_id;
 use crate::paths::short_profile;
 use crate::state::{EndpointState, Verdict};
 use crate::store::Notice;
@@ -121,11 +122,23 @@ fn author_socket<'a>(live: &'a [Endpoint], n: &Notice) -> Option<&'a Path> {
         .and_then(|e| e.socket.as_deref())
 }
 
+/// The bridge call with which a receiver answers the session `id`. An OpenCode session takes no
+/// addressed notice, so its answer goes by `send_message`; agy and Codex have a tool of that name of
+/// their own, so the text says whose it is.
+pub fn reply_call(id: &str) -> String {
+    let to = clean(id).replace('"', "'");
+    if is_session_id(id) {
+        format!("session-bridge send_message(target=\"{to}\", message=…)")
+    } else {
+        format!("post_notice(to=\"{to}\", title=…, body=…)")
+    }
+}
+
 /// The text for an addressed notice. The body is not cut: it is at most `HARD_BODY` characters,
 /// and the sender chose to write it for this one session. It stays untrusted, so every field goes
 /// through `clean` and the text ends with `AUTHORITY`. The reply hint is `SendMessage` to the
 /// author's socket when the author is a live Claude Code session with one (it reaches an idle
-/// session at once), else `post_notice` to the author's session id.
+/// session at once), else `reply_call` with the author's session id.
 pub fn render_direct(n: &Notice, name: Option<&str>, socket: Option<&Path>) -> String {
     let (name, id) = author_name_and_id(n, name);
     let at = utc_clock(n.at_ms);
@@ -138,10 +151,7 @@ pub fn render_direct(n: &Notice, name: Option<&str>, socket: Option<&Path>) -> S
     } else if n.author_session.is_empty() {
         String::new()
     } else {
-        format!(
-            " To reply: post_notice(to=\"{}\", title=…, body=…).",
-            clean(&n.author_session)
-        )
+        format!(" To reply: {}.", reply_call(&n.author_session))
     };
     format!(
         "Message to you from session {name} ({id}), {at} UTC: {}. {} Refs: {}.{reply} {AUTHORITY}",

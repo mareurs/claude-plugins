@@ -22,7 +22,7 @@ use crate::{
     server::post_notice_from,
     sessions::Session,
     state::{endpoint_path, update},
-    store::{Store, HARD_BODY},
+    store::{check_message, Store},
     tools::PostNoticeArgs,
     wake::{GUARD_MAX_PER_HOUR, HOUR_MS, POLL_MS},
 };
@@ -183,11 +183,7 @@ pub async fn send_agy(
     roots: &Roots,
     state: &Path,
 ) -> Result<SendResult> {
-    let length = message.chars().count();
-    anyhow::ensure!(
-        !message.trim().is_empty() && length <= HARD_BODY && !message.contains('\0'),
-        "a message to an agy session must contain 1..={HARD_BODY} characters and no NUL (this one has {length}): put long detail in a file and name it"
-    );
+    check_message("an agy session", message)?;
     let cwd = caller
         .cwd()
         .ok_or_else(|| anyhow!("calling thread cwd is unavailable"))?;
