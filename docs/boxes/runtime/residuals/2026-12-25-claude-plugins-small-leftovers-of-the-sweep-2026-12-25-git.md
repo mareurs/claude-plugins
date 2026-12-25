@@ -1,0 +1,16 @@
+---
+kind: entry
+status: open
+title: 'claude-plugins: small leftovers of the sweep 2026-12-25 (git remote, orphan sdd pins, one suspect decision)'
+created: 2026-12-25
+entry_kind: residual
+log:
+- '2026-12-25 open created codescout:43a23936-25e7-4fd2-b484-f11544bf98da'
+status_since: 2026-12-25
+---
+
+- The git remote `desktop` points at `/home/marius/restore-staging/work/claude/claude-plugins`, which does not exist on the laptop. The operator decides whether to repoint or remove it.
+- `check-profile-parity.sh` lists 3 orphan `sdd` pins (one in `~/.claude-codemode`, two in `~/.claude-stef`); `scripts/prune-orphan-pins.sh sdd` shows them, `--apply` removes them.
+- `knowledge/patterns/2026-11-24-a-result-too-large-for-the-context-becomes-a-pointer-and-a` is suspect: its anchor `subagent-guidance.mjs` changed. `tests/test-subagent-guidance.sh` passes (78 of 78, 2026-12-25); read the diff since 2026-12-20, then `reaffirm`.
+
+**Promoted from:** scratch box of session f89fb351-d513-4860-a36f-08913d1233cd, entry 2026-12-25-claude-plugins-small-leftovers-of-the-sweep-2026-12-25-git (moved by the root view of session 43a23936-25e7-4fd2-b484-f11544bf98da)
