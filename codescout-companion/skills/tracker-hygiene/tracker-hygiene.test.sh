@@ -108,7 +108,7 @@ row_has D16 '`references/d16-collections.md`' "the D16 row names its reference"
 row_has D16 '| low, by design |' "D16 confidence is low, by design"
 grep -qF -- '`python3 <skill dir>/d16_collections.py <repo>`' "$SKILL" \
   && pass "Phase 2 gives the d16_collections.py call" || fail "Phase 2 gives the d16_collections.py call" "missing"
-for needle in 'Age is a signal, never proof' 'Verify an entry before you propose a verdict' 'One gate per collection' \
+for needle in 'Age is a signal, never proof' 'Verify an entry before you propose a verdict' 'One gate per collection' 'find its host first' \
   '`close … promoted` writes no `**Promoted to:**` line' 'needs the files staged'; do
   grep -qF -- "$needle" "$SCRIPT_DIR/references/d16-collections.md" 2>/dev/null \
     && pass "d16-collections.md says: $needle" || fail "d16-collections.md says: $needle" "missing"

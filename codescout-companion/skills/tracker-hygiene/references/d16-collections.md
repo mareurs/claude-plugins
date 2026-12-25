@@ -18,6 +18,13 @@ then check what it points at, each against the bytes:
 - a memory topic or tracker it names: whether it still exists;
 - a task with an acceptance line: whether the acceptance holds in the code today.
 
+**An entry about a machine: find its host first.** A profile list, a container name, an installed
+version or a path in the home folder is true on the host where it was measured. Compare what the
+entry says (hostname, kernel, GPU, container names) with this machine, and read what the repository
+says about its hosts (`docker-compose.yml`, `.env`, a memory topic). When it is another host, or you
+cannot tell, the verdict is keep, "not verifiable here": a different value on this machine is no
+evidence. An entry that does not name its host gets a `Now` line that does, once you know it.
+
 A claim you could not check stays in the evidence as "not verified". An entry whose linked bug is
 closed is the commonest hit; a queue entry that repeats a bug it points at owns no status of its own.
 
