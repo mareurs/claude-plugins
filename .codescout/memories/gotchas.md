@@ -38,3 +38,11 @@ Codex loads at most one instruction file per directory, in the order `AGENTS.ove
 Before any push of a branch made from local `main`, run `git diff origin/main..<branch> --stat` and read what goes out: local `main` can be hundreds of commits ahead of `origin/main`, and a branch made from `HEAD` carries them all. For a branch that only needs one change, build it from `origin/main` and cherry-pick that commit.
 
 Incident 2026-11-28: a runtime entry naming such products reached a public branch; the branch was deleted, the commit was dropped from local `main` with `commit-tree` + `update-ref`, and the branch was rebuilt from `origin/main` with one commit.
+
+## A prompt an agent types into a Claude Code terminal is recorded as typed by a human (2026-12-26)
+
+Claude Code writes `origin: {kind: "human"}` on a user row whose keys an agent sent to the terminal (`tmux send-keys`, a pty script such as a `send.py`). A transcript cannot tell such a start from the operator's own. Anything that mines "the operator's prompts" (session kinds, the transcripts miner, usage counts by first prompt) takes harness probes for real sessions.
+
+Measured 2026-12-26 on 496 mined sessions of the six profiles: 33 first prompts (6.7%) had a typing tool call in another transcript in the 90 s before them, 32 of these with the prompt text in the command; 17 came from one harness session. A labeller gave every such start in the held-out set the kind `errand`, so they inflated that kind and its agreement.
+
+Screen before you count: for each session, look in every transcript (subagent files included) for a tool call that names `send-keys` or a pty script shortly before the first prompt, and compare its text with the prompt. Limit: a script that types from inside its own file is not seen. Run a positive control on a start you know was typed. Headless `claude -p` runs are a separate case and were not measured here.
