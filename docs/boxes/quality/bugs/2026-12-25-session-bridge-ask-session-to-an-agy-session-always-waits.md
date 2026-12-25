@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: 'session-bridge: ask_session to an agy session always waits out its timeout, because the answer goes to the asker''s socket and never reaches the store'
+closed: 2026-12-25
 created: 2026-12-25
 entry_kind: bug
 log:
 - '2026-12-25 open created codescout:2883ec2a-3bbf-49e8-af65-5f1551f4196e'
+- '2026-12-25 open -> fixed codescout:2883ec2a-3bbf-49e8-af65-5f1551f4196e'
 severity: medium
 status_since: 2026-12-25
 ---
@@ -17,3 +19,7 @@ status_since: 2026-12-25
 **Effect:** the asker is blocked for the whole timeout (default 120 s), and the answer lands in its inbox as a message of its own.
 
 **Fix idea:** a notice whose title is an ask answer (`answer_title`) skips the socket and goes to the store while the ask still waits; after the ask gave up, the socket is right. Needs a test with an asker that has a socket.
+
+## Closed
+
+Fixed in fb3eb1d2: an ask marks itself as waiting, and an answer to a waiting ask is stored, not sent by the socket. Live 2026-12-25: the answer of an idle agy conversation came back as the result of ask_session after 9.5 s; before, the call returned pending after 90 s.

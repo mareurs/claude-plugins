@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: 'session-bridge: a Codex session started with -c (or --no-daemon) hosts its own thread, and the bridge does not see it'
+closed: 2026-12-25
 created: 2026-12-25
 entry_kind: bug
 log:
 - '2026-12-25 open created codescout:2883ec2a-3bbf-49e8-af65-5f1551f4196e'
+- '2026-12-25 open -> fixed codescout:2883ec2a-3bbf-49e8-af65-5f1551f4196e'
 severity: medium
 status_since: 2026-12-25
 ---
@@ -19,3 +21,7 @@ status_since: 2026-12-25
 **Sending would work:** `codex queue --thread <id>` started a turn in that idle self-hosted thread at once.
 
 **Fix idea:** accept any `codex` process that holds a rollout open, or the writer lock, and keep the `SESSION_BRIDGE_CHILD` exclusion for ask forks.
+
+## Closed
+
+Fixed in fb3eb1d2: discover_codex also takes a codex process that is not headless and holds a rollout open. Live 2026-12-25: a thread started with -c was listed, a notice started a turn in it, and its prompt hook delivered a stored notice.
