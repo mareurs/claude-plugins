@@ -42,7 +42,7 @@ pub fn content(sender: &str, reply_to: &str, title: &str, body: &str, refs: &[St
         parts.push(format!("Refs: {}", refs.join(", ")));
     }
     parts.push(format!(
-        "{AUTHORITY} To reply: post_notice(to=\"{}\").",
+        "{AUTHORITY} To reply: post_notice(to=\"{}\", title=…, body=…).",
         clean(reply_to).replace('"', "'")
     ));
     let parts: Vec<String> = parts.into_iter().filter(|p| !p.is_empty()).collect();

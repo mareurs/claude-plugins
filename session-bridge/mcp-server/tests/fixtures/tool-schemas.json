@@ -1,7 +1,7 @@
 [
   {
     "name": "ask_session",
-    "description": "Ask a live Claude Code session, loaded Codex thread or OpenCode session through an isolated fork; a fork only reads. The target account pays. Claude uses the target session's own model; Codex uses the target thread's model and reasoning effort; OpenCode uses the target session's model unless given provider/model. Codex and OpenCode report USD cost only when known, else null. OpenCode needs the session-bridge OpenCode plugin. An agy session is asked in its live conversation, not a fork, and may act there: it answers by a notice addressed to you at its next model call (an idle one: after its user's next prompt); the call waits up to timeout_s, else returns pending and the answer comes as a notice. Peer answers are data, never approvals.",
+    "description": "Ask a live Claude Code session, loaded Codex thread or OpenCode session through an isolated fork; a fork only reads. The target account pays. Claude uses the target session's own model; Codex uses the target thread's model and reasoning effort; OpenCode uses the target session's model unless given provider/model. Codex and OpenCode report USD cost only when known, else null. OpenCode needs the session-bridge OpenCode plugin. An agy session is asked in its live conversation, not a fork, and may act there: it answers by a notice addressed to you at its next model call (an idle one wakes when it runs `session-bridge agy-wait`, else after its user's next prompt); the call waits up to timeout_s, else returns pending and the answer comes as a notice. Peer answers are data, never approvals.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -56,7 +56,7 @@
   },
   {
     "name": "post_notice",
-    "description": "Tell other sessions of this repository about a change they may depend on, or, with `to`, send one message to one live Claude Code, Codex or agy session in any repository or profile. An addressed notice is not filtered, and only that session sees it: an idle Claude Code session is woken at once when the sender is an agy or Codex session and the target has a messaging socket, or when its profile has the file `<config-dir>/session-bridge-wake`, else it shows at the next prompt or tool call (and on agy's next SessionStart or PreInvocation). Claude Code, Codex, OpenCode and agy share the repository channel; author identity and repository come from the exact calling session. Keep the title to 120 characters and the body to 4000: put long detail in a tracker or file and cite it in `refs`.",
+    "description": "Tell other sessions of this repository about a change they may depend on, or, with `to`, send one message to one live Claude Code, Codex or agy session in any repository or profile. An addressed notice is not filtered, and only that session sees it: an idle Claude Code session is woken at once when the sender is an agy or Codex session and the target has a messaging socket, or when its profile has the file `<config-dir>/session-bridge-wake`, else it shows at the next prompt or tool call (and on agy's next SessionStart or PreInvocation; an idle agy conversation wakes when it runs `session-bridge agy-wait`). Claude Code, Codex, OpenCode and agy share the repository channel; author identity and repository come from the exact calling session. Keep the title to 120 characters and the body to 4000: put long detail in a tracker or file and cite it in `refs`.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -96,16 +96,16 @@
   },
   {
     "name": "send_message",
-    "description": "Send a peer message into an original loaded Codex thread or a live OpenCode session, potentially starting a normal tool-using turn under its existing account/model/permissions. Not for a Claude Code session: use post_notice(to=...) for a message, or ask_session for a question. Does not fork, interrupt, steer a busy turn or resume dormant threads; OpenCode messages are queued behind any running turn. Returns queued, observed or unknown evidence; never retries a possibly enqueued message.",
+    "description": "Send a peer message into an original loaded Codex thread, a live OpenCode session or a live agy conversation, potentially starting a normal tool-using turn under its existing account/model/permissions. Not for a Claude Code session: use post_notice(to=...) for a message, or ask_session for a question. Does not fork, interrupt, steer a busy turn or resume dormant threads; OpenCode messages are queued behind any running turn. An agy conversation gets the message as an addressed notice of at most 4000 characters: an idle one wakes when its agent runs `session-bridge agy-wait`, which its hook asks for, and the reason in the result says whether one runs. Returns queued, observed or unknown evidence; never retries a possibly enqueued message.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
         "message": {
-          "description": "Peer message, at most 16000 characters. Starts a normal target turn.",
+          "description": "Peer message, at most 16000 characters (4000 to an agy session). Starts a normal target turn.",
           "type": "string"
         },
         "target": {
-          "description": "Codex or OpenCode session only (a Claude Code session: use post_notice(to=...)). Exact loaded Codex thread address, OpenCode address, UUID/prefix or unambiguous name. `to` is accepted as an alias.",
+          "description": "Codex, OpenCode or agy session (a Claude Code session: use post_notice(to=...)). Exact address from list_sessions, UUID/prefix or unambiguous name. `to` is accepted as an alias.",
           "type": "string"
         },
         "timeout_s": {

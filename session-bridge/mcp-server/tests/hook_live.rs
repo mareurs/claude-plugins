@@ -923,7 +923,9 @@ fn a_receiver_without_send_message_gets_the_post_notice_hint() {
         .expect("delivered");
     assert!(!out.contains("SendMessage"), "{out}");
     assert!(
-        out.contains(&format!("To reply: post_notice(to=\"{AUTHOR_SESSION}\").")),
+        out.contains(&format!(
+            "To reply: post_notice(to=\"{AUTHOR_SESSION}\", title=…, body=…)."
+        )),
         "{out}"
     );
 }
@@ -935,7 +937,9 @@ fn the_reply_hint_stays_post_notice_when_the_author_has_no_socket() {
     e.post_to(now, "S", "ping from a peer", "please read");
     let out = e.trigger_at(&e.plain(), now + 1).expect("delivered");
     assert!(
-        out.contains(&format!("To reply: post_notice(to=\"{AUTHOR_SESSION}\").")),
+        out.contains(&format!(
+            "To reply: post_notice(to=\"{AUTHOR_SESSION}\", title=…, body=…)."
+        )),
         "{out}"
     );
     assert!(!out.contains("SendMessage"), "{out}");

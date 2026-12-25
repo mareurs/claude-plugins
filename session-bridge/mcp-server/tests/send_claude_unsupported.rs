@@ -79,6 +79,7 @@ async fn send_message_to_claude_is_unsupported() {
                 timeout_s: None,
             },
             &roots,
+            &root.join("state"),
         )
         .await
         .expect_err("a Claude target is refused");

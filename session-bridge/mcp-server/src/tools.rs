@@ -3,6 +3,7 @@
 //! resolved caller; how the caller was identified is the entry point's job.
 
 use crate::agy_ask::ask_agy;
+use crate::agy_send::{send_agy, waiting};
 use crate::ask::{ask, clamp_timeout, fork_binary};
 use crate::codex_process::{ask_codex, locate_codex};
 use crate::diag;
@@ -46,10 +47,10 @@ pub struct AskArgs {
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct SendMessageArgs {
-    /// Codex or OpenCode session only (a Claude Code session: use post_notice(to=...)). Exact loaded Codex thread address, OpenCode address, UUID/prefix or unambiguous name. `to` is accepted as an alias.
+    /// Codex, OpenCode or agy session (a Claude Code session: use post_notice(to=...)). Exact address from list_sessions, UUID/prefix or unambiguous name. `to` is accepted as an alias.
     #[serde(alias = "to")]
     pub target: String,
-    /// Peer message, at most 16000 characters. Starts a normal target turn.
+    /// Peer message, at most 16000 characters (4000 to an agy session). Starts a normal target turn.
     pub message: String,
     /// Queue/observation budget in seconds (default 20, clamped to 1..=30).
     #[serde(default)]
@@ -190,9 +191,16 @@ pub async fn send_message(
     notes: &[String],
     args: SendMessageArgs,
     roots: &Roots,
+    state: &Path,
 ) -> Result<String> {
     let sender = caller.identity();
     let target = resolve_noted(sessions, &args.target, Some(&sender), notes)?;
+    // A message to agy travels as a notice, which needs its author's session and repository.
+    if let Session::Agy(agy) = target {
+        let timeout_s = args.timeout_s.unwrap_or(20);
+        let result = send_agy(caller, agy, &args.message, timeout_s, roots, state).await?;
+        return Ok(serde_json::to_string_pretty(&result)?);
+    }
     send_target(target, &sender, &args, roots).await
 }
 
@@ -221,7 +229,7 @@ pub async fn send_target(
         }
         Session::Agy(_) => {
             return Err(anyhow!(
-                "direct messages support Codex and OpenCode targets only; use post_notice(to=...) to message an agy session"
+                "a message to an agy session needs a live sending session, which this sender is not: send it from a session with send_message"
             ));
         }
     };
@@ -289,7 +297,11 @@ pub fn post_notice(
         None => format!("Posted notice {seq}."),
         Some(t) => {
             let (profile, pid) = t.storage_id();
-            let st = load_or_default(&endpoint_path(state, &profile, pid));
+            let mut st = load_or_default(&endpoint_path(state, &profile, pid));
+            // The wait of an agy conversation is a process, not a claim in its endpoint state.
+            if matches!(t, Session::Agy(_)) && waiting(&Roots::system(), t.session_id()) {
+                st.watch_until_ms = i64::MAX;
+            }
             addressed_result(seq, &label_of(t), &st, now_ms(), t.harness())
         }
     };

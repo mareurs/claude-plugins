@@ -91,14 +91,14 @@ Ask one specific question the peer can answer from its context. Then read the an
 not where the session works: a session can change its project without changing it. So do not read
 occupancy from `list_sessions` or blame a nearby session for a file change. Ask the session.
 
-`send_message` reaches only a loaded Codex thread, and it starts a normal turn that may use tools.
-For a Claude Code session see Messaging one session.
+`send_message` starts a turn that may use tools in a Codex, OpenCode or agy session. For agy,
+`observed` means its model got it. agy's built-in `send_message` to another window runs unseen.
 
 ## Messaging one session
 
 Use `post_notice(title, body, to=<target>)` to send one message to one live session, in any
 repository or profile. `to` takes a key, a session id, an id prefix of 4 or more characters, or a
-name, as `ask_session` does. It works for Claude Code sessions and Codex threads.
+name, as `ask_session` does. It works for Claude Code, Codex and agy.
 
 - Only that session sees it, at its next prompt or tool call. A socket send (next point) wakes an
   idle Claude Code session at once; else only the file `<config-dir>/session-bridge-wake` in its

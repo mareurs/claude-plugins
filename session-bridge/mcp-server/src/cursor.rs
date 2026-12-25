@@ -145,6 +145,30 @@ pub fn get_direct(dir: &Path, profile: &str, session_id: &str) -> i64 {
         .unwrap_or(0)
 }
 
+/// The direct cursor of agy conversation `session_id`, whatever data dir its profile names (the
+/// profile is `agy-<hash of the data dir>-<conversation id>`): the furthest one, 0 when none.
+/// `agy-wait` has the id only.
+pub fn get_agy_direct(dir: &Path, session_id: &str) -> i64 {
+    let end = format!("-{session_id}__{session_id}.direct");
+    let Ok(entries) = std::fs::read_dir(dir.join("cursors")) else {
+        return 0;
+    };
+    entries
+        .flatten()
+        .filter_map(|e| e.file_name().into_string().ok())
+        .filter(|n| n.starts_with("agy-"))
+        .filter_map(|n| {
+            let profile = n.strip_suffix(&end)?;
+            Some(get_direct(
+                dir,
+                &format!("{profile}-{session_id}"),
+                session_id,
+            ))
+        })
+        .max()
+        .unwrap_or(0)
+}
+
 /// Moves the direct cursor to `value`, never backward: it stores the larger of the old value and
 /// `value`. Refuses unsafe components before it builds a path.
 pub fn set_direct(dir: &Path, profile: &str, session_id: &str, value: i64) -> Result<()> {

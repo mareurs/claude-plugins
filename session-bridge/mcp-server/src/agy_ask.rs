@@ -163,7 +163,7 @@ pub async fn ask_agy(
                 "question_notice": question_seq,
                 "secs": started.elapsed().as_secs_f64(),
                 "note": format!(
-                    "Delivered to the agy conversation, which reads it at its next model call; an idle one reads it after its user's next prompt. Its answer arrives as a notice addressed to you, titled \"{}\".",
+                    "Delivered to the agy conversation, which reads it at its next model call; an idle one wakes for it when it runs `session-bridge agy-wait`, else it reads it after its user's next prompt. Its answer arrives as a notice addressed to you, titled \"{}\".",
                     answer_title(&ask_id)
                 ),
             }))?);

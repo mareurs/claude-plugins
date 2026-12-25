@@ -126,7 +126,7 @@ pub fn render_direct(n: &Notice, name: Option<&str>, socket: Option<&Path>) -> S
         String::new()
     } else {
         format!(
-            " To reply: post_notice(to=\"{}\").",
+            " To reply: post_notice(to=\"{}\", title=…, body=…).",
             clean(&n.author_session)
         )
     };

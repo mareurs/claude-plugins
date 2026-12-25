@@ -2,9 +2,11 @@
 //!
 //! `agy` invokes `session-bridge hook <event> --harness agy` with camelCase JSON on stdin
 //! (`conversationId`, `cwd`, `workspacePaths`, `transcriptPath`, `hookEventName`) and expects
-//! a JSON object on stdout (`{}` for no-op, or `{"injectSteps": [{"systemMessage": ...}]}`).
+//! a JSON object on stdout (`{}` for no-op, `{"injectSteps": [{"systemMessage": ...}]}`, or for
+//! `stop` `{"decision": "continue", "reason": ...}`).
 use crate::{
     agy::{discover_agy, AgyEndpoint},
+    agy_send::ask_to_arm,
     codex::is_thread_id,
     endpoints::Roots,
     hook::{on_trigger, session_start, HookInput},
@@ -92,6 +94,39 @@ pub fn handle(
     now: i64,
     spawn: &dyn Fn(&str, u32) -> Option<u32>,
 ) -> Option<String> {
+    notices(event, input, target, roots, state, store, now, spawn).map(|text| emit(&text))
+}
+
+/// The `Stop` hook: keep an interactive conversation going for one step, to start `agy-wait`, when
+/// none runs. agy sets `continuationActive` on the stop that follows, so one turn is asked once.
+/// Any other end than a finished answer (canceled, an error, a limit) is left alone.
+pub fn stop(
+    raw: &str,
+    target: &AgyEndpoint,
+    roots: &Roots,
+    state: &Path,
+    now: i64,
+) -> Option<String> {
+    let value: serde_json::Value = serde_json::from_str(raw).ok()?;
+    if value["terminationReason"] != "NO_TOOL_CALL" || value["continuationActive"] == true {
+        return None;
+    }
+    let reason = ask_to_arm(target, roots, state, now)?;
+    Some(serde_json::json!({"decision": "continue", "reason": reason}).to_string())
+}
+
+/// The notice text of one hook event, or `None`.
+#[allow(clippy::too_many_arguments)]
+fn notices(
+    event: &str,
+    input: &HookInput,
+    target: &AgyEndpoint,
+    roots: &Roots,
+    state: &Path,
+    store: &Store,
+    now: i64,
+    spawn: &dyn Fn(&str, u32) -> Option<u32>,
+) -> Option<String> {
     if input.agent_id.is_some() || input.session_id != target.session_id {
         return None;
     }
@@ -104,13 +139,9 @@ pub fn handle(
     }
     let profile = target.storage_profile();
     match event {
-        "session-start" => {
-            let text = session_start(&normalized, (&profile, 0), roots, state, store)?;
-            Some(emit(&text))
-        }
+        "session-start" => session_start(&normalized, (&profile, 0), roots, state, store),
         "prompt" | "pre-invocation" => {
-            let text = on_trigger(&normalized, (&profile, 0), roots, state, store, now, spawn)?;
-            Some(emit(&text))
+            on_trigger(&normalized, (&profile, 0), roots, state, store, now, spawn)
         }
         _ => None,
     }
@@ -177,6 +208,10 @@ pub fn output(
     let [target] = found.as_slice() else {
         return Some("{}".into());
     };
+    if event == "stop" {
+        let out = stop(raw, target, roots, state, crate::hook::now_ms());
+        return Some(out.unwrap_or_else(|| "{}".into()));
+    }
     Some(
         handle(
             event,

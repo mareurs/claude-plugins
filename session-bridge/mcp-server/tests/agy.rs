@@ -407,7 +407,7 @@ async fn ask_target_and_send_refuse_an_agy_target() {
     .unwrap_err();
     assert_eq!(
         send.to_string(),
-        "direct messages support Codex and OpenCode targets only; use post_notice(to=...) to message an agy session"
+        "a message to an agy session needs a live sending session, which this sender is not: send it from a session with send_message"
     );
 }
 

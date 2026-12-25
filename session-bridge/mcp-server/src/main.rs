@@ -43,6 +43,12 @@ enum Command {
     },
     /// Wait for an addressed notice and wake an idle Claude session (asyncRewake hook).
     Watch,
+    /// Wait until a notice addressed to this agy conversation arrives: the agent runs it in the
+    /// background, and its end wakes the conversation.
+    AgyWait {
+        /// The conversation id.
+        conversation: String,
+    },
     /// Deny the tools a fork may not call (`PreToolUse` hook of `ask_session`'s forks), fail-closed.
     ForkGuard,
     /// Filter Claude notices against a session transcript.
@@ -592,7 +598,8 @@ async fn call_output(tool: &str, opencode_caller: &str) -> anyhow::Result<String
         "send_message" => {
             let args = serde_json::from_value(args).context("invalid send_message arguments")?;
             let caller = caller?;
-            tools::send_message(caller, &sessions, &notes, args, &roots).await
+            let state = state_dir(&env)?;
+            tools::send_message(caller, &sessions, &notes, args, &roots, &state).await
         }
         _ => {
             let args = serde_json::from_value(args).context("invalid post_notice arguments")?;
@@ -737,6 +744,19 @@ async fn run() -> anyhow::Result<()> {
                     session_bridge_mcp::opencode_hook::settle_pending(&state, &profile);
                 }
             }
+        }
+        Command::AgyWait { conversation } => {
+            let state = session_bridge_mcp::server::state_dir(&|k| std::env::var(k).ok())?;
+            let sleep = |ms| std::thread::sleep(std::time::Duration::from_millis(ms));
+            println!(
+                "{}",
+                session_bridge_mcp::agy_send::wait(
+                    &Roots::system(),
+                    &state,
+                    &conversation,
+                    &sleep
+                )?
+            );
         }
         Command::AgyFilter { profile } => {
             if is_safe_component(&profile) && profile.starts_with("agy-") {

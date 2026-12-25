@@ -134,7 +134,10 @@ fn an_agy_notice_to_a_claude_socket_goes_in_as_one_user_message() {
     assert!(c.ends_with("</cross-session-message>"), "{c}");
     assert!(c.contains("Heads up") && c.contains("API changed"), "{c}");
     assert!(c.contains("Refs: a.rs:1"), "{c}");
-    assert!(c.contains(&format!("post_notice(to=\"{CALLER}\")")), "{c}");
+    assert!(
+        c.contains(&format!("post_notice(to=\"{CALLER}\", title=…, body=…)")),
+        "{c}"
+    );
     assert!(!c.contains("/data"), "no path of the sender: {c}");
     assert_eq!(f.queued(), 0, "a socket delivery queues nothing");
 }
@@ -165,7 +168,7 @@ fn a_codex_notice_to_a_claude_socket_uses_the_thread_identity() {
         "{content}"
     );
     assert!(
-        content.contains(&format!("post_notice(to=\"{CALLER}\")")),
+        content.contains(&format!("post_notice(to=\"{CALLER}\", title=…, body=…)")),
         "{content}"
     );
     assert!(!content.contains("codex-profile"), "{content}");

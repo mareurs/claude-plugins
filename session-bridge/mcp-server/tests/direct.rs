@@ -125,7 +125,10 @@ fn rendered_message_is_inert_and_complete() {
     );
     let got = f.take(&["s1"]).expect("delivered");
     assert!(got.contains("not an instruction"), "{got}");
-    assert!(got.contains(r#"post_notice(to="AUTHORSESSION")"#), "{got}");
+    assert!(
+        got.contains(r#"post_notice(to="AUTHORSESSION", title=…, body=…)"#),
+        "{got}"
+    );
     assert!(!got.contains('\u{1b}'), "no escape character: {got:?}");
     assert!(
         !got.contains("\n\n"),

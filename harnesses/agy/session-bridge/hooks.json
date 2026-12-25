@@ -13,6 +13,13 @@
         "command": "./hooks/run.sh pre-invocation",
         "timeout": 5
       }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "./hooks/run.sh stop",
+        "timeout": 5
+      }
     ]
   }
 }
