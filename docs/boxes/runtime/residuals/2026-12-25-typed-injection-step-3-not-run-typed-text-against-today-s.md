@@ -17,7 +17,7 @@ Step 2 showed the channel works. Not measured: whether a text chosen by session 
 
 ## Now
 
-**2026-12-26: the operator's blind slice is scored and the operator reads it as 9 of 10; codebook v1 is kept** (overseer entry `system/operator-labeling/2026-12-25-session-kinds-sheet-tsv-20-held-out-session-starts-mark-the`, scored). The recount without agent-typed starts and the six boundary sentences are in [[2026-12-25-session-start-kinds-codebook-v1-is-kept-six-boundary]]; the operator said not to hold step 3 for more checks of the codebook, and the sentences are the working text of v1.1.
+**2026-12-26: the operator's blind slice is scored and the operator reads it as 9 of 10; codebook v1 is kept** (labeling entry `system/operator-labeling/2026-12-25-session-kinds-sheet-tsv-20-held-out-session-starts-mark-the`, scored). The recount without agent-typed starts and the six boundary sentences are in [[2026-12-25-session-start-kinds-codebook-v1-is-kept-six-boundary]]; the operator said not to hold step 3 for more checks of the codebook, and the sentences are the working text of v1.1.
 
 **Still before step 3:** only the operator's go-ahead for the run (about 10-15 USD). The rule questions do not block it: the slice settled the unit (the first prompt) and the human slice; the rare kinds `plan` and `thread` stay, since the operator used both; who classifies in live use is not needed for a test whose scenarios have a known kind.
 
