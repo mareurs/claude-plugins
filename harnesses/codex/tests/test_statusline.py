@@ -5,6 +5,8 @@ import json
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -146,6 +148,9 @@ class Project(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         sl._cache.clear()
+        wait = mock.patch.object(sl, "WAIT_SECS", 30)  # these tests read the files, not the clock
+        wait.start()
+        self.addCleanup(wait.stop)
 
     def git(self, *args):
         subprocess.run(["git", "-C", str(self.root), "-c", "user.name=t", "-c", "user.email=t@t", *args],
@@ -178,6 +183,23 @@ class Project(unittest.TestCase):
         self.git("init", "-b", "master")
         self.assertIn("⎇ master", self.rows()[1])
         with mock.patch.object(sl.agy, "git_info", return_value=None), mock.patch.object(sl, "CACHE_SECS", 0):
+            self.assertIn("⎇ master", self.rows()[1])
+
+    def test_a_slow_git_call_does_not_hold_the_read(self):
+        done = threading.Event()
+
+        def slow(cwd, timeout):
+            done.wait(20)
+            return ("master", 0, 0, 0)
+        with mock.patch.object(sl.agy, "git_info", slow), mock.patch.object(sl, "WAIT_SECS", 0.01):
+            self.assertEqual(len(self.rows()), 1)
+            entry, = sl._cache.values()
+            self.assertTrue(entry["busy"])
+            done.set()
+            for _ in range(200):
+                if not entry["busy"]:
+                    break
+                time.sleep(0.05)
             self.assertIn("⎇ master", self.rows()[1])
 
     def test_no_pet(self):

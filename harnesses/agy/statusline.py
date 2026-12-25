@@ -135,7 +135,7 @@ def gauge(key: str, label: str, pct: float, tail: str = "") -> tuple[str, str]:
     return key, text
 
 
-def git_info(cwd: str) -> tuple[str, int, int, int] | None:
+def git_info(cwd: str, timeout: float = 1.5) -> tuple[str, int, int, int] | None:
     if not cwd or not os.path.isdir(cwd):
         return None
     try:
@@ -143,7 +143,7 @@ def git_info(cwd: str) -> tuple[str, int, int, int] | None:
             ["git", "--no-optional-locks", "-C", cwd, "status", "-b", "--porcelain"],
             capture_output=True,
             text=True,
-            timeout=1.5,
+            timeout=timeout,
             check=False,
         )
     except Exception:

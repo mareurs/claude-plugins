@@ -12,6 +12,7 @@ import importlib.util
 import json
 import re
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -41,6 +42,8 @@ BAR = 5
 MAX_LIMITS = 6  # gauges; Codex refuses a tree of more than 256 nodes
 MAX_TEXT = 400  # characters of one text
 CACHE_SECS = 3  # Codex reads every second; git and the buddy files are read less often
+GIT_SECS = 10
+WAIT_SECS = 0.5
 
 _CONTROL = re.compile(r"\x1b\[[0-9;]*m|[\x00-\x1f\x7f]")
 _cache: dict = {}
@@ -103,17 +106,30 @@ def buddy_info(cwd: str, thread_id: str) -> dict:
         return {}
 
 
+def _refresh(entry: dict, cwd: str, thread_id: str) -> None:
+    try:
+        buddy = buddy_info(cwd, thread_id) if cwd and thread_id else {}
+        entry["info"] = (entry["info"][0], buddy)
+        git = agy.git_info(cwd, timeout=GIT_SECS)
+        entry["info"] = (git or entry["info"][0], buddy)  # a failed call keeps the last branch
+    finally:
+        entry["at"], entry["busy"] = time.monotonic(), False
+
+
 def project_info(cwd: str, thread_id: str) -> tuple:
-    """(git, buddy) of the thread's folder, at most CACHE_SECS old."""
-    key, now = (cwd, thread_id), time.monotonic()
-    hit = _cache.get(key)
-    if hit is None or now - hit[0] >= CACHE_SECS:
+    """(git, buddy) of the thread's folder. Codex gives a read 5 seconds and `git status` can take longer on
+    a loaded machine, so a thread reads them: this answers after WAIT_SECS with what is known by then."""
+    key = (cwd, thread_id)
+    entry = _cache.get(key)
+    if entry is None:
         _cache.clear()
-        # git_info gives up after 1.5 s, which a loaded machine passes: the last branch stays then.
-        git = agy.git_info(cwd) or (hit[1][0] if hit else None)
-        info = (git, buddy_info(cwd, thread_id) if cwd and thread_id else {})
-        hit = _cache[key] = (time.monotonic(), info)
-    return hit[1]
+        entry = _cache[key] = {"info": (None, {}), "at": None, "busy": False}
+    if not entry["busy"] and (entry["at"] is None or time.monotonic() - entry["at"] >= CACHE_SECS):
+        entry["busy"] = True
+        worker = threading.Thread(target=_refresh, args=(entry, cwd, thread_id), daemon=True)
+        worker.start()
+        worker.join(WAIT_SECS)
+    return entry["info"]
 
 
 # ---- drawing ----------------------------------------------------------------------------------
