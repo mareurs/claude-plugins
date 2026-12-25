@@ -10,6 +10,10 @@ use std::path::Path;
 
 /// Characters of a notice body in a nudge.
 const BODY_CHARS: usize = 600;
+/// Bytes of one hook answer. Codex cuts an answer over 10,000 bytes in its middle (measured
+/// 2026-12-25: 12,520 bytes were cut) and Claude Code shows a 2 KB preview of one of about 10 KB,
+/// so what does not fit waits for the next trigger.
+pub const ANSWER_BYTES: usize = 9_000;
 /// Characters of the transcript quote in a nudge.
 const QUOTE_CHARS: usize = 200;
 /// Verdicts an endpoint keeps (the newest by seq); undelivered ones are never dropped.
@@ -51,7 +55,8 @@ fn author_key(n: &Notice) -> String {
 
 /// The nudge for notice `n` with its verdict `v`, in the pinned shape. `name` is the
 /// author's registry name; without it the author's key stands in. An author whose session
-/// is unknown (empty id) shows its pid instead of the id prefix.
+/// is unknown (empty id) shows its pid instead of the id prefix. A cut body says so and names the
+/// command that prints the whole notice.
 pub fn render_nudge(n: &Notice, v: &Verdict, name: Option<&str>) -> String {
     let (name, id) = author_name_and_id(n, name);
     let at = utc_clock(n.at_ms);
@@ -63,10 +68,18 @@ pub fn render_nudge(n: &Notice, v: &Verdict, name: Option<&str>) -> String {
         ),
     };
     let refs: Vec<String> = n.refs.iter().map(|r| clean(r)).collect();
+    let mut body = clean(&n.body);
+    if body.chars().count() > BODY_CHARS {
+        body = format!(
+            "{}… (cut; whole text: `session-bridge notice {}`)",
+            cut(&body, BODY_CHARS),
+            n.seq
+        );
+    }
     format!(
         "Notice from session {name} ({id}), {at} UTC: {}. {why} {}. Refs: {}. {AUTHORITY}",
         clean(&n.title),
-        cut(&clean(&n.body), BODY_CHARS),
+        body,
         refs.join(", ")
     )
 }
@@ -136,6 +149,26 @@ pub fn render_direct(n: &Notice, name: Option<&str>, socket: Option<&Path>) -> S
         clean(&n.body),
         refs.join(", ")
     )
+}
+
+/// How many of the oldest `items` fit in `room` bytes as `render_direct` texts, and their size.
+pub fn direct_fit(
+    roots: &Roots,
+    items: &[Notice],
+    socket_reply: bool,
+    room: usize,
+) -> (usize, usize) {
+    let live = discover(roots);
+    let mut used = 0;
+    for (i, n) in items.iter().enumerate() {
+        let socket = author_socket(&live, n).filter(|_| socket_reply);
+        let size = render_direct(n, author_name(&live, n), socket).len() + 2;
+        if used + size > room {
+            return (i, used);
+        }
+        used += size;
+    }
+    (items.len(), used)
 }
 
 /// The addressed notices in `items`, joined by a blank line; `None` for no items. `socket_reply`
@@ -211,6 +244,33 @@ pub fn has_undelivered(s: &EndpointState) -> bool {
 pub struct Fetched {
     pub asked: HashSet<i64>,
     pub found: HashMap<i64, Notice>,
+}
+
+impl Fetched {
+    /// Keep the oldest notices whose nudges fit in `room` bytes; the rest are as if never asked
+    /// for, so they wait for the next trigger. With `at_least_one`, the first one always stays.
+    pub fn fit(&mut self, roots: &Roots, s: &EndpointState, room: usize, at_least_one: bool) {
+        let live = discover(roots);
+        let mut seqs: Vec<i64> = self.found.keys().copied().collect();
+        seqs.sort_unstable();
+        let (mut used, mut kept, mut full) = (0, 0, false);
+        for q in seqs {
+            let n = &self.found[&q];
+            let size = s
+                .verdicts
+                .iter()
+                .find(|v| v.seq == q)
+                .map_or(0, |v| render_nudge(n, v, author_name(&live, n)).len() + 2);
+            full = full || (used + size > room && !(at_least_one && kept == 0));
+            if full {
+                self.found.remove(&q);
+                self.asked.remove(&q);
+            } else {
+                used += size;
+                kept += 1;
+            }
+        }
+    }
 }
 
 /// Under the endpoint lock: mark every undelivered verdict that can be settled now and

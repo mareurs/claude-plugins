@@ -61,7 +61,7 @@
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
         "body": {
-          "description": "Notice body (at most 4000 characters).",
+          "description": "Notice body (at most 4000 characters). A broadcast shows the first 600: put the action there.",
           "maxLength": 4000,
           "type": "string"
         },

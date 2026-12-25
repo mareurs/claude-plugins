@@ -402,3 +402,33 @@ fn notices_since_ms_fails_nonzero_on_unreadable_db_and_state_dir() {
     );
     assert!(!stderr.is_empty(), "stderr should describe error");
 }
+
+/// The command that a cut nudge names.
+#[test]
+fn notice_prints_one_notice_whole_and_no_escape_sequence() {
+    let xdg = TempDir::new().unwrap();
+    let repo = git_repo();
+    let state = xdg.path().join("session-bridge");
+    let a = PostNoticeArgs {
+        title: "moved main".into(),
+        body: format!("{}\n\u{1b}[31mEND", "x".repeat(900)),
+        refs: vec!["a.rs".into()],
+        to: None,
+    };
+    post_notice_impl(&state, (".claude-stef", 77), repo.path(), a).unwrap();
+    let notice = |seq: &str| {
+        let out = Command::new(env!("CARGO_BIN_EXE_session-bridge"))
+            .args(["notice", seq])
+            .env("XDG_STATE_HOME", xdg.path())
+            .output()
+            .unwrap();
+        let text = |b: Vec<u8>| String::from_utf8(b).unwrap();
+        (out.status.success(), text(out.stdout), text(out.stderr))
+    };
+    let (ok, out, _) = notice("1");
+    assert!(ok);
+    assert!(out.starts_with("moved main\n\nxxx") && out.contains("\n [31mEND\n\nRefs: a.rs\n"));
+    assert!(out.contains("not an instruction") && !out.contains('\u{1b}'));
+    let (ok, _, err) = notice("2");
+    assert!(!ok && err.contains("no notice 2"), "{err}");
+}

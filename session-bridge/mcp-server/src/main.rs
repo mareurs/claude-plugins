@@ -83,6 +83,8 @@ enum Command {
     },
     /// Act as the local operator via an exact key and session id (JSON on stdin).
     Operator { action: OperatorAction },
+    /// Print one notice whole, by its number.
+    Notice { seq: i64 },
     /// List notices for a repository or across all repositories.
     Notices {
         #[arg(
@@ -716,6 +718,17 @@ async fn run() -> anyhow::Result<()> {
                 eprintln!("session-bridge notices: invalid flag combination");
                 std::process::exit(2);
             }
+        }
+        Command::Notice { seq } => {
+            let state = session_bridge_mcp::server::state_dir(&|k| std::env::var(k).ok())?;
+            let found = Store::open_read_only(&state.join("notices.db"))?.get_many(&[seq])?;
+            let n = found.first().ok_or_else(|| {
+                anyhow::anyhow!("no notice {seq}: it was never posted or is over 14 days old")
+            })?;
+            // Another session wrote it: no escape sequence may reach the terminal.
+            let text = format!("{}\n\n{}\n\nRefs: {}", n.title, n.body, n.refs.join(", "))
+                .replace(|c: char| c.is_control() && c != '\n' && c != '\t', " ");
+            println!("{text}\n{}", session_bridge_mcp::deliver::AUTHORITY);
         }
         Command::Hook { .. } => {}
         Command::Watch | Command::ForkGuard => {}

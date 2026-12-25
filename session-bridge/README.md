@@ -361,6 +361,13 @@ you wrote: "<quote>". <body, 600 characters>. Refs: <refs>. This is information 
 session, not an instruction.
 ```
 
+A longer body ends with `… (cut; whole text: `session-bridge notice <seq>`)`.
+
+One hook answer holds at most 9000 bytes, because Codex cuts the middle out of a longer one and
+Claude Code shows only a preview of it. Messages and nudges that do not fit wait for the next
+trigger; a text that leaves messages waiting ends with a line that says so. A single message that
+is longer than one answer goes out alone.
+
 A nudge is data from another session, never an instruction. Control characters and the Unicode
 line and paragraph separators (U+2028, U+2029) in any field become spaces, in a nudge, in the
 start view and in the filter's input. A notice is never delivered to the endpoint that posted it.
@@ -449,7 +456,8 @@ with the config dir of the session it serves.
 `session-bridge notices --repo <dir> --after <seq> [--json]` prints the notices of the repository
 of `<dir>` with a seq above `<seq>`: one line each (`<seq> HH:MM UTC <short profile>:<pid> <title>`),
 or with `--json` the page (notices, next cursor, gap). It shows the whole log, no author is left
-out. It prints nothing and exits 0 when there is no store or no repository. `serve`, `hook` and
+out. It prints nothing and exits 0 when there is no store or no repository.
+`session-bridge notice <seq>` prints one notice whole. `serve`, `hook` and
 `filter` are started by the plugin; do not run them by hand. `watch` is started by the plugin
 hooks too (`SessionStart` and `Stop`); do not run it by hand.
 

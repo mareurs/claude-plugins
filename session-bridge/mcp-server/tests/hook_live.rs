@@ -278,6 +278,32 @@ fn verdicts_are_delivered_once() {
     assert_eq!(d, vec![a, b]);
 }
 
+/// One answer holds at most `ANSWER_BYTES`: the nudges that do not fit stay undelivered.
+#[test]
+fn nudges_over_one_answer_wait_for_the_next_trigger() {
+    let e = env();
+    let now = now_ms();
+    let seqs: Vec<i64> = (0..15)
+        .map(|i| e.post(now, &format!("n{i};"), &"x".repeat(700), &[]))
+        .collect();
+    e.post_to(now, "S", "to you;", &"y".repeat(3000));
+    e.set_state(|s| {
+        s.last_look_ms = now;
+        s.verdicts = seqs.iter().map(|&q| relevant(q, "edit hook.rs")).collect();
+    });
+    let first = e.trigger_at(&e.plain(), now).expect("first");
+    assert!(first.len() <= 9_000, "{} bytes", first.len());
+    assert!(first.contains("to you;") && first.contains("n0;") && !first.contains("n14;"));
+    let shown = e.st().delivered.len();
+    assert!(shown > 0 && shown < 15, "{shown}");
+    let second = e.trigger_at(&e.plain(), now).expect("second");
+    let third = e.trigger_at(&e.plain(), now);
+    let all = [first, second, third.unwrap_or_default()].concat();
+    for i in 0..15 {
+        assert_eq!(all.matches(&format!(": n{i};")).count(), 1, "n{i} once");
+    }
+}
+
 #[test]
 fn irrelevant_verdicts_are_marked_not_shown() {
     let e = env();
@@ -774,8 +800,19 @@ fn the_body_is_cut_to_600_characters_not_bytes() {
     let body = format!("a{}", "é".repeat(799));
     let n = notice("t", &body, &[], AUTHOR_SESSION);
     let out = render_nudge(&n, &relevant(3, "q"), Some("wk"));
-    let want = format!("\"q\". a{}. Refs: . ", "é".repeat(599));
+    let want = format!(
+        "\"q\". a{}… (cut; whole text: `session-bridge notice {}`). Refs: . ",
+        "é".repeat(599),
+        n.seq
+    );
     assert!(out.contains(&want), "{out}");
+}
+
+#[test]
+fn a_body_of_600_characters_has_no_cut_mark() {
+    let n = notice("t", &"b".repeat(600), &[], AUTHOR_SESSION);
+    let out = render_nudge(&n, &relevant(3, "q"), Some("wk"));
+    assert!(!out.contains("cut;") && !out.contains('…'), "{out}");
 }
 
 #[test]

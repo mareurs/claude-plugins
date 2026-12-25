@@ -44,8 +44,8 @@ the backup for 5 minutes. Do not rely on the backup. The full rules are in
 `refs` at most 20 entries.
 
 - **Title:** one sentence that states the change. Not "update" or "FYI".
-- **Body:** what changed, then what the reader must do, if anything. The nudge cuts the body at
-  600 characters, so put the action in the first 600.
+- **Body:** what changed, then what the reader must do, if anything. A nudge shows the
+  first 600 characters: put the action there.
 - **Refs:** files, branches, commits or tracker entry ids.
 
 A filter decides who sees a notice. It reads only the text of the last 6000 characters of each

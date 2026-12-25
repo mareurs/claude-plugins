@@ -136,6 +136,51 @@ fn rendered_message_is_inert_and_complete() {
     );
 }
 
+/// Codex cuts a hook answer over 10,000 bytes in its middle: what does not fit must wait.
+#[test]
+fn messages_over_one_answer_wait_and_the_text_says_so() {
+    let f = fx();
+    for i in 1..=5 {
+        f.post_to(Some("s1"), &format!("n{i};"), &"x".repeat(3500));
+    }
+    let mut got = Vec::new();
+    while let Some(text) = f.take(&["s1"]) {
+        assert!(text.len() <= 9_000, "{} bytes", text.len());
+        got.push(text);
+        assert!(got.len() < 9, "every call must move on");
+    }
+    let more = |t: &String| t.contains("More messages wait for you");
+    assert_eq!(
+        got.iter().map(more).collect::<Vec<_>>(),
+        [true, true, false]
+    );
+    let all = got.concat();
+    for i in 1..=5 {
+        assert_eq!(all.matches(&format!("n{i};")).count(), 1, "n{i} once");
+    }
+}
+
+#[test]
+fn a_message_longer_than_one_answer_still_goes_out_alone() {
+    let f = fx();
+    f.post_to(Some("s1"), "big;", &"\u{1F600}".repeat(4000));
+    f.post_to(Some("s1"), "next;", "b");
+    let first = f.take(&["s1"]).expect("the long one");
+    assert!(first.contains("big;") && !first.contains("next;"));
+    assert!(f.take(&["s1"]).expect("the next one").contains("next;"));
+}
+
+#[test]
+fn the_ids_of_one_session_share_one_answer() {
+    let f = fx();
+    f.post_to(Some("s1"), "a;", &"x".repeat(4500));
+    f.post_to(Some("s2"), "b;", &"x".repeat(4500));
+    let first = f.take(&["s1", "s2"]).expect("first");
+    assert!(first.contains("a;") && !first.contains("b;"));
+    assert!(first.contains("More messages wait"));
+    assert!(f.take(&["s1", "s2"]).expect("second").contains("b;"));
+}
+
 #[test]
 fn a_full_length_body_is_not_cut() {
     let f = fx();

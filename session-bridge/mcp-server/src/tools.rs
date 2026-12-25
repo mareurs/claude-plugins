@@ -62,7 +62,7 @@ pub struct PostNoticeArgs {
     /// Short title (at most 120 characters).
     #[schemars(length(max = 120))]
     pub title: String,
-    /// Notice body (at most 4000 characters).
+    /// Notice body (at most 4000 characters). A broadcast shows the first 600: put the action there.
     #[schemars(length(max = 4000))]
     pub body: String,
     /// References such as files, branches or commits (at most 20).
