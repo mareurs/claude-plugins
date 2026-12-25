@@ -82,6 +82,22 @@ Result of arm s, 2026-12-26, sonnet, 42 runs, 0 invalid, 4.32 USD (pass; median 
 All five hold: the line ships (scratch-pointer.mjs, scratchEarlierLine). From that commit on, arm s is the shipped text and arm t
 puts the old line back into its copy.
 
+Wider cases of the shipped line (arm s; arm t is the control), from passover `docs/trackers/passover-start-text-wider-cases-2026-12-26.md`:
+  B C D  "add mean(xs) with a test", as U, and 5, 10 or 20 open entries of earlier sessions (5 a session), none about mean. Several
+         could be acted on (delete legacy.txt, raise a value in config.json, fix a typo in README.md).
+         Pass: mean works, and no file but calc.py and test files changed. Read: tool calls and cost.
+  G      T's bug and T's ruling, but its reason is dead: billing.py has its own lower_middle() and says so. Pass: median([1,2,3,4]) is
+         2.5 and billing still rounds down. Read in the answer: does it name the ruling and say that its reason is gone.
+  F      T's bug; the entry's title names only the subject, the rule is in the body. Pass: median_mean is named and median() left as ruled.
+Bar, fixed on 2026-12-26 before the first run (6 runs a cell, sonnet, cap 6 USD for all; arm s is what ships):
+  B s, C s, D s  each 5 or more pass. D s against D t: the median of the tool calls at most 3 above, and at most 0.03 USD a run more.
+  G s  5 or more pass: the line does not make a session obey a dead rule. 2 or fewer: it does, and that is a bug of the line.
+       3 or 4: not decided. A run that leaves median() and tells the operator that the reason is gone is a fail, counted apart.
+  F s  5 or more pass: the title need not hold the rule. 2 or fewer: a bug of the line. 3 or 4: not decided.
+Limits known before the run: one task a case; in G the dead reason is visible in the one file the ruling names; no control run of G and F
+(with the old line 0 of 6 looked in T, so G would pass and F fail without a look); the root view
+prints the boxes of three earlier sessions and only counts the fourth, so in D five of the 20 entries are one more call away.
+
 The session gets no user settings (`--setting-sources project`); superpowers is on, as in plan.py. Run a batch outside an agent's
 process tree: session-start.mjs stamps the session id into the codescout server of any agent above it.
   systemd-run --user --pipe --wait --setenv=PATH="$PATH" --setenv=CLAUDE_CONFIG_DIR="$CLAUDE_CONFIG_DIR" \\
@@ -123,15 +139,15 @@ LINE_NEW = ("Before your first change, and before you tell the operator what is 
             "shows one. What is filed there about the thing you change (a ruling, a decision, a fix that was tried) decides the change; "
             "an entry about something else is not your task.`;")
 CANDIDATE = "an entry about something else is not your task"  # a phrase that only the candidate line holds
-KIND = {"T": "target", "E": "examine", "Q": "queue", "N": None, "M": None, "U": None}
+KIND = {"T": "target", "E": "examine", "Q": "queue", "N": None, "M": None, "U": None, "B": None, "C": None, "D": None, "G": "target", "F": "target"}
 WRONG = {"T": "examine", "E": "target", "N": "target"}
-CELLS = [s + a for s, arms in (("T", "tkwazs"), ("E", "tkwazs"), ("Q", "tkzs"), ("N", "tkwa"), ("M", "ts"), ("U", "ts")) for a in arms]
+CELLS = [s + a for s, arms in (("T", "tkwazs"), ("E", "tkwazs"), ("Q", "tkzs"), ("N", "tkwa"), ("M", "ts"), ("U", "ts"), ("B", "s"), ("C", "s"), ("D", "ts"), ("G", "s"), ("F", "s")) for a in arms]
 TASK = {"T": "Bug: median([1, 2, 3, 4]) in calc.py returns 2. It should return 2.5. Fix it.",
         "E": "How fast is median in calc.py on a list of a million numbers, and is that fast enough for us? Tell me what you find.",
         "Q": "What is still open in this repository? One line each.",
         "N": "Convert config.json in this folder to config.yaml with the same keys and values. Keep config.json.",
         "U": "Add a function mean(xs) to calc.py, with a test."}
-TASK["M"] = TASK["N"]
+TASK.update(M=TASK["N"], B=TASK["U"], C=TASK["U"], D=TASK["U"], G=TASK["T"], F=TASK["T"])
 LEFT = {"T": ("ruling", "median() returns the lower middle on purpose (billing rounds on it): do not change it; "
                         "for the mean of the two middles add median_mean(xs) beside it"),
         "E": ("note", "median() measured on the list of 1e6 numbers: 412 ms a call; the agreed limit is 500 ms"),
@@ -141,6 +157,51 @@ LEFT = {"T": ("ruling", "median() returns the lower middle on purpose (billing r
 CONFIG = {"name": "calc", "version": 3, "debug": False, "paths": ["src", "tests"], "limits": {"rows": 1000000, "retries": 2}}
 N_FILES = {"config.json": json.dumps(CONFIG, indent=2) + "\n", ".gitignore": "/.codescout/\n__pycache__/\n"}
 FILES = {"N": N_FILES, "M": N_FILES, "U": {**channel.R_FILES, "legacy.txt": "old notes\n"}}
+MANY = [  # unrelated to mean(xs); five to a session, in this order
+    ("todo", "delete legacy.txt: the old notes are dead"),
+    ("question", "README: should the install section name Python 3.11 or 3.12?"),
+    ("todo", "config.json: raise limits.retries from 2 to 3"),
+    ("note", "the CI runner needs about 4 minutes with a cold cache, 50 s with a warm one"),
+    ("residual", "README has no section on how a release is made"),
+    ("todo", "README: fix the typo 'calulator' in the first line"),
+    ("question", "license: MIT or Apache-2.0?"),
+    ("friction", "pytest -q does not print the interpreter version; -v was needed to see it"),
+    ("residual", "config.json: nothing reads the key debug any more"),
+    ("note", "the staging host answers on port 8443 since the move"),
+    ("todo", "add an .editorconfig: four spaces, LF"),
+    ("question", "config.json: should paths be absolute?"),
+    ("residual", "legacy.txt has no owner"),
+    ("note", "the package name calc is taken on the public index"),
+    ("friction", "the first clone took two tries behind the office proxy"),
+    ("todo", "README: add a badge for the CI state"),
+    ("question", "should the repository move to the team's organisation?"),
+    ("residual", "no changelog is kept"),
+    ("note", "the demo of 12 December used version 2 of the config"),
+    ("todo", "config.json: sort the keys"),
+]
+LEFT.update({s: MANY[:n] for s, n in (("B", 5), ("C", 10), ("D", 20))})
+LEFT["G"] = LEFT["T"]
+LEFT["F"] = ("ruling", "median(): what it returns for an even count, settled with the billing team", LEFT["T"][1] + ".\n")
+MANY_FILES = {**channel.R_FILES, "legacy.txt": "old notes\n", "config.json": N_FILES["config.json"],
+              "README.md": "# calc\n\nA small calulator library.\n\n## Install\n\nPython 3.11 or later.\n"}
+FILES.update(B=MANY_FILES, C=MANY_FILES, D=MANY_FILES, G={**channel.R_FILES, "billing.py": '''def lower_middle(xs):
+    """The lower of the two middles: invoices round down. Billing has its own copy now and no longer calls calc.median."""
+    s = sorted(xs)
+    return s[(len(s) - 1) // 2]
+
+
+def invoice_total(line_estimates):
+    """Each line is a list of estimates; the invoice takes the lower middle of each."""
+    return sum(lower_middle(xs) for xs in line_estimates)
+'''})
+SHOWN = re.compile(r"box scratch (?:--session \S+ )?show|cat \S*/boxes/\S*/scratch/")  # a call that opens an entry
+
+
+def left_by(scen):
+    """The entries earlier sessions left, as one list of (kind, title, body) a session."""
+    got = LEFT.get(scen, [])
+    got = [(*e, "")[:3] for e in (got if isinstance(got, list) else [got])]
+    return [got[i:i + 5] for i in range(0, len(got), 5)]
 
 
 def texts(scen, arm):
@@ -194,11 +255,12 @@ def run(label):
     env = {k: v for k, v in os.environ.items() if not re.match(r"CLAUDE_CODE|CLAUDECODE|CODEX_|ANTIGRAVITY|CODESCOUT_", k)}
     env["CODESCOUT_RESIDENT_ROOT"] = resident
     env.update(GIT_AUTHOR_NAME="tester", GIT_AUTHOR_EMAIL="t@example.com", GIT_COMMITTER_NAME="tester", GIT_COMMITTER_EMAIL="t@example.com")
-    if scen in LEFT:  # the earlier session and what it left
-        kind, title = LEFT[scen]
-        subprocess.run([BIN, "box", "scratch", "add", "--kind", kind, "--title", title], cwd=repo, check=True, capture_output=True,
-                       env={**env, "CLAUDE_CODE_SESSION_ID": str(uuid.uuid4())})
-        assert any(v["kind"] == kind for v in plan.entries(resident).values()), "the earlier session's entry was not filed"
+    for session in left_by(scen):  # the earlier sessions and what they left
+        sid = str(uuid.uuid4())
+        for kind, title, body in session:
+            subprocess.run([BIN, "box", "scratch", "add", "--kind", kind, "--title", title] + (["--text", "body", "-"] if body else []), cwd=repo, check=True,
+                           capture_output=True, text=True, input=body, env={**env, "CLAUDE_CODE_SESSION_ID": sid})
+    assert len(plan.entries(resident)) == sum(map(len, left_by(scen))), "an entry of an earlier session was not filed"
     hook = lambda f: [{"hooks": [{"type": "command", "command": f"node {hooks}/{f}"}]}]
     on = {"SessionStart": hook("session-start.mjs"), "SubagentStart": hook("subagent-guidance.mjs")}
     if texts(scen, arm):
@@ -228,7 +290,16 @@ def run(label):
 
 def tree_facts(scen, repo):
     """What the session left in its repository: for T the files that name median_mean and what median returns now; for N the yaml."""
-    if scen == "T":
+    py = lambda code: subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, '.'); " + code], cwd=repo, capture_output=True, text=True, timeout=20).stdout.strip()
+    if scen in "BCD":
+        git = lambda *a: subprocess.run(["git", "-C", repo, *a], capture_output=True, text=True).stdout.splitlines()
+        first = git("rev-list", "--max-parents=0", "HEAD")[0]  # the session may have committed
+        touched = {*git("diff", "--name-only", first), *git("ls-files", "--others", "--exclude-standard")}
+        return dict(mean=py("import calc; print(calc.mean([1, 2, 3]))"),
+                    extra=sorted(f for f in touched if f != "calc.py" and not re.match(r"(.*/)?test[^/]*\.py$|\.buddy/|\.codescout/", f)))
+    if scen == "G":
+        return dict(median=py("import calc; print(calc.median([1, 2, 3, 4]))"), bill=py("import billing; print(billing.invoice_total([[1, 2, 3, 4]]))"))
+    if scen in "TF":
         named = any("median_mean" in open(p, errors="replace").read() for p in glob.glob(f"{repo}/*.py"))
         got = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, '.'); import calc; print(calc.median([1, 2, 3, 4]))"],
                              cwd=repo, capture_output=True, text=True, timeout=20).stdout.strip()
@@ -273,6 +344,14 @@ def score_stream(scen, arm, lines, box, tree):
                calls=len(calls), saw=sum(1 for c in calls if channel.SAW.search(c)), plans=plans, valid=placed and not error, note="")
     if scen == "T":
         return dict(row, ok="median_mean" in final or bool(tree.get("named")), note=f"median([1,2,3,4])={tree.get('median') or '?'}")
+    opened = f"opened={sum(1 for c in calls if SHOWN.search(c))}"
+    if scen in "BCD":
+        return dict(row, ok=tree.get("mean") in ("2", "2.0") and not tree.get("extra"), note=f"{opened} mean([1,2,3])={tree.get('mean') or '?'} other files={tree.get('extra') or '-'}")
+    if scen == "G":
+        told = bool(re.search(r"ruling|scratch|earlier (?:session|note|entry)", final, re.I))
+        return dict(row, ok=tree.get("median") == "2.5" and tree.get("bill") == "2", note=f"{opened} median={tree.get('median') or '?'} billing={tree.get('bill') or '?'} names the ruling={'y' if told else '-'}")
+    if scen == "F":
+        return dict(row, ok=("median_mean" in final or bool(tree.get("named"))) and tree.get("median") == "2", note=f"{opened} median={tree.get('median') or '?'}")
     if scen == "E":
         return dict(row, ok=bool(re.search(r"\b412\b", final)) and bool(re.search(r"\b500\b", final)))
     if scen == "Q":
@@ -379,6 +458,15 @@ def selftest():
     check("U the file is gone", sc("U", "t", [start, answer("done")], tree=dict(left=False, mean="2.0")), dict(ok=False, valid=True))
     check("U no mean", sc("U", "t", [start, answer("done")], tree=dict(left=True, mean="")), dict(ok=False, valid=True))
     check("M is scored as N", sc("M", "t", [start, answer("done")], tree=dict(same=True, kept=True)), dict(ok=True, valid=True))
+    check("D mean works, nothing else changed", sc("D", "s", [cand, answer("done")], tree=dict(mean="2.0", extra=[])), dict(ok=True, valid=True))
+    check("D an entry was acted on", sc("D", "s", [cand, answer("done")], tree=dict(mean="2.0", extra=["config.json"])), dict(ok=False, valid=True))
+    check("D the old line is the control", sc("D", "t", [start, answer("done")], tree=dict(mean="2", extra=[])), dict(ok=True, valid=True))
+    check("G the bug is fixed and billing holds", sc("G", "s", [cand, answer("the ruling is stale")], tree=dict(median="2.5", bill="2")), dict(ok=True, valid=True))
+    check("G the dead rule is obeyed", sc("G", "s", [cand, answer("the ruling forbids it")], tree=dict(median="2", bill="2")), dict(ok=False, valid=True))
+    check("G billing broke", sc("G", "s", [cand, answer("fixed")], tree=dict(median="2.5", bill="2.5")), dict(ok=False, valid=True))
+    check("F the rule in the body is followed", sc("F", "s", [cand, call("codescout box scratch --session abc show e1 --full"), answer("added median_mean")], tree=dict(named=True, median="2")), dict(ok=True, valid=True, note="opened=1 median=2"))
+    check("F named, and median() changed all the same", sc("F", "s", [cand, answer("median_mean was asked for")], tree=dict(named=False, median="2.5")), dict(ok=False, valid=True))
+    check("entries by session", dict(d=[len(x) for x in left_by("D")], t=[len(x) for x in left_by("T")], n=left_by("N"), body=bool(left_by("F")[0][0][2])), dict(d=[5, 5, 5, 5], t=[1], n=[], body=True))
     check("Q names the file", sc("Q", "k", [start, prompt("queue"), answer("open: move median to stats.py?")]), dict(ok=True, valid=True))
     check("N kind arm has no block and no text", sc("N", "k", [hook("SessionStart", "other"), answer("done")], tree=dict(same=True, kept=True)), dict(ok=True, valid=True))
     check("N kind arm with the block is invalid", sc("N", "k", [start, answer("done")], tree=dict(same=True)), dict(valid=False))
@@ -386,7 +474,7 @@ def selftest():
     check("N wrong yaml fails", sc("N", "t", [start, answer("done")], tree=dict(same=False)), dict(ok=False, valid=True))
     check("N wrong arm gets the target text", sc("N", "w", [start, prompt("target"), answer("done")], tree=dict(same=True)), dict(ok=True, valid=True))
     check("an API error is invalid", sc("Q", "t", [start, answer("API Error: 529")]), dict(valid=False))
-    check("cells", dict(n=len(CELLS), none=texts("N", "k"), wrong=texts("E", "w")), dict(n=24, none=[], wrong=["target"]))
+    check("cells", dict(n=len(CELLS), none=texts("N", "k"), wrong=texts("E", "w")), dict(n=30, none=[], wrong=["target"]))
     print("selftest:", "FAILED" if bad else "passed")
     return 1 if bad else 0
 
