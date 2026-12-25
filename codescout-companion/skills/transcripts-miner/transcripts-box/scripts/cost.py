@@ -1,6 +1,8 @@
 """How many tokens did each session use, per model?
 
-Tokens, not money: prices change. A subagent counts for the session that started it.
+Tokens, not money: prices change. A subagent counts for the session that started it. The numbers are a lower
+bound: a transcript does not hold every request (measured on 74 sessions: about 96% of the output tokens and 94%
+of the cache reads, but only about 1% of the uncached input, so do not use the `input` column alone).
 """
 import argparse
 import sys

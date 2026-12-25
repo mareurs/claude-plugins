@@ -24,7 +24,8 @@ def message(call):
             answer, _ = json.JSONDecoder().raw_decode(text)
         except ValueError:
             answer = {}
-        said = answer.get("error") or answer.get("stderr")
+        refusal = answer.get("stdout") if call.failure == "refused" else None
+        said = answer.get("error") or refusal or answer.get("stderr")
         if said:
             text = str(said)
         elif answer.get("exit_code"):
@@ -52,7 +53,7 @@ def main(argv):
         print(f"{count} {name} {failure} {text}")
     if len(rows) > args.top:
         print(f"({len(rows) - args.top} more rows: --top {len(rows)})")
-    print("total: " + ", ".join(f"{classes[c]} {c}" for c in ("tool_error", "refused", "exit") if classes[c]))
+    print("total: " + ", ".join(f"{classes[c]} {c}" for c in ("tool_error", "refused", "timeout", "exit") if classes[c]))
     return 0
 
 

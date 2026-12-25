@@ -79,6 +79,7 @@ def test_a_session_copied_to_a_second_profile_counts_once(home):
     home.write("b", "s1", rows)
     assert len(list(tx.messages())) == 1
     assert [c.result for c in tx.tool_calls()] == ["fine"]
+    assert [r["uuid"] for r in tx.records()] == ["u1", "u2"]
 
 
 def test_a_copy_that_goes_on_gives_the_result_to_a_call_that_was_open(home):
@@ -88,31 +89,60 @@ def test_a_copy_that_goes_on_gives_the_result_to_a_call_that_was_open(home):
     assert [c.result for c in tx.tool_calls()] == ["late"]
 
 
-def test_a_fork_adds_only_its_new_turns(home):
-    shared = [said("u1", "m1", []), said("u2", "m2", [])]
-    home.write("a", "s1", shared)
-    home.write("a", "s2", shared + [said("u3", "m3", [], session="s2")])
-    assert [r["uuid"] for r in tx.records()] == ["u1", "u2", "u3"]
+def forked(record, origin):
+    """The copy that a fork writes of a turn: the same uuid, its own session id, and where it came from."""
+    return {**record, "sessionId": "s2", "forkedFrom": {"sessionId": origin, "messageUuid": record["uuid"]}}
 
 
-def test_failure_classes(home):
-    outcome = {
-        "Bash": ("Exit code 1", True),
-        "box": (blocks("NOT DONE — no such box"), None),
-        "view": (blocks("NOT SHOWN — no such box"), None),
-        "call": (blocks('{"ok": false, "error": "bad"}'), None),
-        "run": (blocks('{"exit_code": 2, "stderr": "boom"}'), None),
-        "good": (blocks('{"exit_code": 0, "stdout": "NOT DONE"}'), None),
-        "both": (blocks('{"exit_code": 2}'), True),
-        "ok": (blocks("fine"), False),
-    }
-    rows = [said("u0", "m1", [use(n, n) for n in [*outcome, "pending"]])]
-    rows += [result(f"r-{n}", n, c, e) for n, (c, e) in outcome.items()]
-    home.write("a", "s1", rows)
-    assert {c.name: c.failure for c in tx.tool_calls()} == {
-        "Bash": "tool_error", "box": "refused", "view": "refused", "call": "refused", "run": "exit",
-        "good": None, "both": "tool_error", "ok": None, "pending": None,
-    }
+def test_a_fork_counts_only_its_own_turns_also_when_it_is_read_first(home):
+    shared = [said("u1", "m1", [])]
+    home.write("a", "s2", [forked(r, "s1") for r in shared] + [said("u3", "m3", [], session="s2")])
+    home.write("a", "s1", shared + [said("u2", "m2", [])])
+    assert sorted((m.id, m.session) for m in tx.messages()) == [("m1", "s1"), ("m2", "s1"), ("m3", "s2")]
+    assert [m.id for m in tx.messages(session="s2")] == ["m3"]
+    assert sorted(m.id for m in tx.messages(session="s1")) == ["m1", "m2"]
+
+
+def test_a_fork_subagent_does_not_take_the_call_that_started_it(home):
+    home.write("a", "s1", [said("u8", "m1", [use("t1", "Agent")]), result("u9", "t1", blocks("Fork started — go"))], agent="agent-7")
+    home.write("a", "s1", [said("u1", "m1", [use("t1", "Agent")]), result("u2", "t1", "the answer")])
+    assert [(c.agent, c.result) for c in tx.tool_calls()] == [(None, "the answer")]
+    assert [m.agent for m in tx.messages()] == [None]
+
+
+def test_the_placeholder_of_a_nested_fork_leaves_the_call_open(home):
+    home.write("a", "s1", [said("u8", "m1", [use("t1", "Agent")]), result("u9", "t1", "Fork started — go")], agent="agent-7")
+    home.write("a", "s1", [said("u1", "m1", [use("t1", "Agent")]), result("u2", "t1", "the answer")], agent="agent-8")
+    assert [c.result for c in tx.tool_calls()] == ["the answer"]
+
+
+@pytest.mark.parametrize("content, flag, want", [
+    ("Exit code 1", True, "tool_error"),
+    (blocks('{"exit_code": 2}'), True, "tool_error"),                       # the mark of the harness wins
+    (blocks("NOT DONE — no such box"), None, "refused"),
+    ("NOT SHOWN — no such box", None, "refused"),
+    (blocks('{"ok": false, "error": "bad"}'), None, "refused"),
+    (blocks('{"success": false}'), None, "refused"),
+    (blocks('{"exit_code": 2, "stdout": "NOT DONE — x"}'), None, "refused"),  # codescout box in a shell
+    (blocks('{"exit_code": 0, "stdout": "NOT SHOWN — x"}'), None, "refused"),  # the same, through a pipe
+    (blocks('{"exit_code": 2, "stderr": "boom"}'), None, "exit"),
+    (blocks('\n {"exit_code": -9}'), None, "exit"),
+    ('{"exit_code": 3}', None, "exit"),
+    (blocks('{"exit_code": null, "timed_out": true}'), None, "timeout"),
+    (blocks('{"exit_code": 0, "stdout": "it says NOT DONE"}'), None, None),
+    (blocks('{"ok": null}'), None, None),
+    (blocks("{ not json"), None, None),
+    (blocks("fine"), False, None),
+    ([], None, None),
+])
+def test_failure_class(home, content, flag, want):
+    home.write("a", "s1", [said("u1", "m1", [use("t1", "x")]), result("u2", "t1", content, flag)])
+    assert [c.failure for c in tx.tool_calls()] == [want]
+
+
+def test_a_call_with_no_result_has_no_failure(home):
+    home.write("a", "s1", [said("u1", "m1", [use("t1", "x")])])
+    assert [(c.result, c.failure) for c in tx.tool_calls()] == [(None, None)]
 
 
 def test_a_run_command_answer_with_a_second_block_keeps_its_exit_code(home):
@@ -142,6 +172,39 @@ def test_lines_that_are_no_record_are_skipped(home):
     assert [r["uuid"] for r in tx.records()] == ["u1"]
 
 
+def test_a_broken_line_or_byte_does_not_end_the_file(home):
+    path = home.write("a", "s1", [said("u1", "m1", [])])
+    more = json.dumps(said("u2", "m2", [])).encode()
+    path.write_bytes(path.read_bytes() + b'{"uuid": broken\n["uuid"]\n{"uuid": null}\n{"x": "\xff "uuid"}\n' + more + b"\n")
+    assert [r["uuid"] for r in tx.records()] == ["u1", "u2"]
+
+
+def test_a_command_that_left_the_project_keeps_its_result(home):
+    home.write("a", "s1", [said("u1", "m1", [use("t1", "Bash")]), result("u2", "t1", "Exit code 1", True, cwd="/tmp"),
+                           said("u3", "m2", [use("t2", "Bash")], cwd="/tmp"), result("u4", "t2", "x", cwd="/w/app")])
+    assert [(c.id, c.failure) for c in tx.tool_calls(project="/w/app")] == [("t1", "tool_error")]
+
+
+@pytest.mark.parametrize("read", [tx.records, tx.messages, tx.tool_calls, tx.prompts])
+def test_every_reader_takes_every_filter(home, read):
+    def rows(n, session, cwd, second):
+        where = {"session": session, "cwd": cwd, "second": second}
+        return [said(f"a{n}", f"m{n}", [use(f"t{n}", "Bash")], **where), row(f"p{n}", "user", {"content": "hi"}, **where)]
+    home.write("a", "s1", rows(1, "s1", "/w/app", 30) + rows(2, "x-s1", "/w/app", 30) + rows(3, "s1", "/w/other", 30) + rows(4, "s1", "/w/app", 1))
+    home.write("a", "s0", [{k: v for k, v in r.items() if k != "timestamp"} for r in rows(5, "s1", "/w/app", 0)])
+    since = datetime(2026, 12, 20, 10, 0, 30, tzinfo=timezone.utc)  # equal to the time of the rows that stay
+    got = list(read(since=since, project="/w/app/", session="s1"))
+    assert len(got) == (2 if read is tx.records else 1)
+    if read is not tx.records:
+        assert (got[0].session, got[0].project, got[0].time) == ("s1", "/w/app", since)
+
+
+def test_a_relative_project_is_the_folder_it_names(home, monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    home.write("a", "s1", [said("u1", "m1", [], cwd=str(tmp_path))])
+    assert len(list(tx.records(project="."))) == 1
+
+
 def test_project_keeps_subfolders_not_siblings(home):
     home.write("a", "s1", [said(f"u{i}", f"m{i}", [], cwd=c) for i, c in enumerate(["/w/app", "/w/app/src", "/w/app-old", "/w"])])
     assert [r["cwd"] for r in tx.records(project="/w/app")] == ["/w/app", "/w/app/src"]
@@ -163,7 +226,7 @@ def test_since_compares_the_time_of_the_record(home):
 def test_subagent_records_name_the_agent_and_the_session(home):
     home.write("a", "s1", [said("u1", "m1", [use("t1", "Bash")])], agent="agent-7")
     home.write("a", "s1", [said("u2", "m2", [])])
-    assert [(m.session, m.agent) for m in tx.messages()] == [("s1", "agent-7"), ("s1", None)]
+    assert [(m.session, m.agent) for m in tx.messages()] == [("s1", None), ("s1", "agent-7")]  # the main conversation first
     assert [c.agent for c in tx.tool_calls()] == ["agent-7"]
 
 
@@ -175,6 +238,14 @@ def test_human_prompts(home):
         result("u4", "t1", "not a prompt"),
     ])
     assert [(p.text, p.human) for p in tx.prompts()] == [("do it", True), ("<task-notification>", False), ("from\nblocks", False)]
+
+
+def test_a_prompt_typed_while_the_agent_works_is_a_prompt(home):
+    def queued(uuid, kind, text):
+        return {**row(uuid, "attachment", None), "attachment": {"type": "queued_command", "prompt": text, "origin": {"kind": kind}}}
+    home.write("a", "s1", [queued("u1", "human", "no, stop"), queued("u2", "task-notification", "job done"),
+                           {**row("u3", "attachment", None), "attachment": {"type": "other", "prompt": "no", "about": "queued_command"}}])
+    assert [(p.text, p.human) for p in tx.prompts()] == [("no, stop", True), ("job done", False)]
 
 
 @pytest.fixture
@@ -200,6 +271,12 @@ def test_profiles_adds_the_config_dir_and_the_siblings(user_home, monkeypatch, t
     assert tx.profiles() == [outside, user_home / ".claude", user_home / ".claude-x"]
 
 
+def test_tx_profiles_reads_a_tilde(user_home, monkeypatch):
+    (user_home / "p" / "projects").mkdir(parents=True)
+    monkeypatch.setenv("TX_PROFILES", "~/p")
+    assert tx.profiles() == [user_home / "p"]
+
+
 def test_no_profile_gives_no_record(user_home):
     assert tx.profiles() == [] and list(tx.records()) == []
 
@@ -214,7 +291,30 @@ def test_parse_since_reads_a_date_as_utc():
     assert tx.parse_since("2026-12-01") == datetime(2026, 12, 1, tzinfo=timezone.utc)
 
 
-@pytest.mark.parametrize("text", ["yesterday", "", "7", "7w"])
+def test_parse_since_keeps_the_zone_and_reads_z():
+    assert tx.parse_since("2026-12-01T10:00:00+02:00") == tx.parse_since("2026-12-01T08:00:00Z")
+
+
+def test_no_time_is_parsed_with_a_z_suffix():
+    """Python 3.10 refuses the Z that every record carries; the reader must not hand it over."""
+    seen = []
+
+    class Strict(datetime):
+        @classmethod
+        def fromisoformat(cls, text):
+            seen.append(text)
+            return datetime.fromisoformat(text)
+
+    old, tx.datetime = tx.datetime, Strict
+    try:
+        assert tx._time({"timestamp": "2026-12-01T08:00:00.000Z"}).hour == 8
+        tx.parse_since("2026-12-01T08:00:00Z")
+    finally:
+        tx.datetime = old
+    assert len(seen) == 2 and not any(text.endswith("Z") for text in seen)
+
+
+@pytest.mark.parametrize("text", ["yesterday", "", "7", "7w", "9999999999d", "2026-99-01"])
 def test_parse_since_refuses(text):
     with pytest.raises(ValueError):
         tx.parse_since(text)
@@ -234,8 +334,16 @@ def test_filters_default_to_this_repository_and_seven_days(home, monkeypatch, tm
     assert abs((datetime.now(timezone.utc) - got["since"]).total_seconds() - 7 * 86400) < 5
 
 
+def test_the_default_project_is_the_top_of_the_repository(home, monkeypatch, tmp_path):
+    import subprocess
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    (tmp_path / "deep").mkdir()
+    monkeypatch.chdir(tmp_path / "deep")
+    assert tx.filters(parse([]))["project"] == str(tmp_path)
+
+
 def test_all_projects_drops_the_project_filter(home):
-    assert tx.filters(parse(["--all-projects", "--session", "ab"]))["project"] is None
+    assert tx.filters(parse(["--all-projects", "--session", "ab"])) | {"since": 0} == {"since": 0, "project": None, "session": "ab"}
 
 
 def test_the_scope_line_names_what_was_read(home, monkeypatch, tmp_path):

@@ -44,6 +44,14 @@ def test_text_after_the_json_answer_does_not_hide_its_message(home, capsys):
     assert lines(capsys)[1] == "1 run exit boom"
 
 
+def test_a_box_refusal_and_a_timeout_show_what_happened(home, capsys):
+    failing(home, ("run", blocks('{"exit_code": 2, "stdout": "NOT DONE — no box\\nmore", "stderr": "noise"}'), None),
+            ("run", blocks('{"exit_code": null, "timed_out": true, "stderr": "Command timed out after 30 seconds"}'), None))
+    assert errors.main(ARGS) == 0
+    assert lines(capsys)[1:] == ["1 run refused NOT DONE — no box", "1 run timeout Command timed out after N seconds",
+                                 "total: 1 refused, 1 timeout"]
+
+
 def test_a_traceback_shows_its_last_line(home, capsys):
     failing(home, ("run", blocks('{"exit_code": 1, "stderr": "Traceback (most recent call last):\\n  File x\\nKeyError: a\\n"}'), None))
     assert errors.main(ARGS) == 0

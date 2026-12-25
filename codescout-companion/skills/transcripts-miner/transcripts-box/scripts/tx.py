@@ -6,7 +6,7 @@
 
 It reads Claude Code transcripts (`<profile>/projects/**/*.jsonl`) and writes nothing. Sessions are copied
 between profiles and forks repeat earlier turns, so a record counts once by `uuid`, usage once by message id,
-and a tool call once by its id. A repeated turn belongs to the file with the oldest modification time.
+and a tool call once by its id. A turn that a fork repeats belongs to the session it came from.
 Run as a script, it prints its version, the profiles and the number of transcript files.
 """
 import argparse
@@ -38,8 +38,9 @@ class Message:
 class Call:
     """One tool call. `result` is None when no result was found, for example in a session that still runs.
 
-    `failure`: "tool_error" (the harness marked it), "refused" (the tool said no in its answer), "exit" (a
-    command ended with a code other than 0, which is often a normal answer), or None.
+    `failure`: "tool_error" (the harness marked it), "refused" (the tool said no in its answer), "timeout" (a
+    command ran out of time), "exit" (a command ended with a code other than 0, which is often a normal
+    answer), or None.
     """
     id: str
     name: str
@@ -54,7 +55,8 @@ class Call:
 
 @dataclass
 class Prompt:
-    """One user message that holds no tool result. `human` is False for hooks, notifications and briefs."""
+    """One user message that holds no tool result, or one that was queued while the agent worked. `human` is
+    False for hooks, notifications and briefs."""
     session: str
     agent: str | None
     project: str
@@ -67,7 +69,7 @@ def profiles():
     """The profile folders that hold transcripts. TX_PROFILES (a path list) replaces the search."""
     fixed = os.environ.get("TX_PROFILES")
     if fixed:
-        found = [Path(p) for p in fixed.split(os.pathsep) if p]
+        found = [Path(p).expanduser() for p in fixed.split(os.pathsep) if p]
     else:
         config = os.environ.get("CLAUDE_CONFIG_DIR")
         home = Path.home()
@@ -77,39 +79,60 @@ def profiles():
 
 
 def files(since=None):
-    """The transcript files written since `since`, the oldest modification time first."""
+    """The transcript files written since `since`: main conversations before subagents, then the oldest first.
+
+    A fork subagent repeats the call that started it, so the main conversation must be read first."""
     dated = []
     for profile in profiles():
         for path in (profile / "projects").rglob("*.jsonl"):
             try:
-                dated.append((path.stat().st_mtime, str(path), path))
+                dated.append((_agent(path) is not None, path.stat().st_mtime, str(path), path))
             except OSError:  # deleted since the listing
                 continue
-    return [path for mtime, _, path in sorted(dated) if since is None or mtime >= since.timestamp()]
+    return [path for _, mtime, _, path in sorted(dated) if since is None or mtime >= since.timestamp()]
 
 
 def parse_since(text):
     """`7d`, `24h` or an ISO date or time (UTC when it names no zone)."""
     back = re.fullmatch(r"(\d+)([dh])", text)
     if back:
-        return datetime.now(timezone.utc) - timedelta(**{{"d": "days", "h": "hours"}[back[2]]: int(back[1])})
+        try:
+            return datetime.now(timezone.utc) - timedelta(**{{"d": "days", "h": "hours"}[back[2]]: int(back[1])})
+        except OverflowError:
+            raise ValueError(f"{text!r} is too far back") from None
     if not re.match(r"\d{4}-\d{2}-\d{2}", text):
         raise ValueError(f"{text!r} is not a time: use 7d, 24h or 2026-12-01")
-    when = datetime.fromisoformat(text)
+    when = _iso(text)
     return when if when.tzinfo else when.replace(tzinfo=timezone.utc)
+
+
+def _iso(text):
+    return datetime.fromisoformat(re.sub(r"Z$", "+00:00", text))  # Python 3.10 refuses the Z
 
 
 def _time(record):
     try:
-        return datetime.fromisoformat(record["timestamp"])
+        return _iso(record["timestamp"])
     except (KeyError, TypeError, ValueError):
         return None
 
 
-def _read(since=None, project=None, session=None, marker='"uuid"'):
-    """Yield (path, record) once per uuid, from the lines that hold `marker`."""
+def _session(record):
+    """The session a record belongs to: a turn that a fork copied names the one it came from."""
+    origin = record.get("forkedFrom")
+    return str((origin.get("sessionId") if isinstance(origin, dict) else None) or record.get("sessionId") or "")
+
+
+def _inside(folder, project):
+    if not project:
+        return True
+    root = os.path.abspath(os.path.expanduser(project))
+    return folder == root or folder.startswith(root.rstrip("/") + "/")
+
+
+def _read(since=None, project=None, session=None, markers=('"uuid"',)):
+    """Yield (path, record) once per uuid, from the lines that hold one of `markers`."""
     seen = set()
-    root = str(project).rstrip("/") if project else None
     for path in files(since):
         try:
             handle = open(path, encoding="utf-8", errors="replace")
@@ -117,7 +140,7 @@ def _read(since=None, project=None, session=None, marker='"uuid"'):
             continue
         with handle:
             for line in handle:
-                if marker not in line:
+                if not any(marker in line for marker in markers):
                     continue
                 try:
                     record = json.loads(line)
@@ -125,10 +148,9 @@ def _read(since=None, project=None, session=None, marker='"uuid"'):
                     continue
                 if not isinstance(record, dict) or not record.get("uuid") or record["uuid"] in seen:
                     continue
-                if session and not str(record.get("sessionId", "")).startswith(session):
+                if session and not _session(record).startswith(session):
                     continue
-                cwd = record.get("cwd") or ""
-                if root and cwd != root and not cwd.startswith(root + "/"):
+                if not _inside(record.get("cwd") or "", project):
                     continue
                 if since:
                     when = _time(record)
@@ -168,14 +190,14 @@ def _text(content):
 
 
 def _where(path, record):
-    return {"session": record.get("sessionId") or path.stem, "agent": _agent(path),
+    return {"session": _session(record) or path.stem, "agent": _agent(path),
             "project": record.get("cwd") or "", "time": _time(record)}
 
 
 def messages(since=None, project=None, session=None):
     """Messages of the model, once each: a transcript repeats the whole usage on every line of a message."""
     seen = set()
-    for path, record in _read(since, project, session, '"assistant"'):
+    for path, record in _read(since, project, session, ('"assistant"',)):
         message = record.get("message")
         if record.get("type") != "assistant" or not isinstance(message, dict):
             continue
@@ -186,52 +208,65 @@ def messages(since=None, project=None, session=None):
         yield Message(id=mid, model=message.get("model") or "?", usage=message.get("usage") or {}, **_where(path, record))
 
 
+REFUSALS = ("NOT DONE", "NOT SHOWN")  # how `codescout box` starts a refusal
+
+
 def _failure(block):
     if block.get("is_error"):
         return "tool_error"
     content = block.get("content")
     first = content if isinstance(content, str) else next(
         (b.get("text") or "" for b in content or [] if isinstance(b, dict) and b.get("type") == "text"), "")
-    if first.startswith(("NOT DONE", "NOT SHOWN")):
+    if first.startswith(REFUSALS):
         return "refused"
-    if first.lstrip().startswith("{"):
-        try:
-            answer = json.loads(first)
-        except ValueError:
-            return None
-        if answer.get("ok") is False:
-            return "refused"
-        if answer.get("exit_code"):
-            return "exit"
-    return None
+    if not first.lstrip().startswith("{"):
+        return None
+    try:
+        answer = json.loads(first)
+    except ValueError:
+        return None
+    # The text decides before the exit code: a refusal that went through a pipe ends with 0.
+    if answer.get("ok") is False or answer.get("success") is False or str(answer.get("stdout")).startswith(REFUSALS):
+        return "refused"
+    if answer.get("timed_out"):
+        return "timeout"
+    return "exit" if answer.get("exit_code") else None
 
 
 def tool_calls(since=None, project=None, session=None):
     """Tool calls, once each, with their result. The calls that have no result come last."""
     seen, waiting = set(), {}
-    for path, record in _read(since, project, session, '"tool_'):
+    # `project` is about the call: a command that leaves the project has its result under another folder.
+    for path, record in _read(since, None, session, ('"tool_',)):
         for block in _blocks(record, "tool_use"):
             tid = block.get("id")
-            if tid not in seen:
+            if tid not in seen and _inside(record.get("cwd") or "", project):
                 seen.add(tid)
                 waiting[tid] = Call(id=tid, name=block.get("name") or "?", input=block.get("input") or {},
                                     result=None, failure=None, **_where(path, record))
         for block in _blocks(record, "tool_result"):
+            text = _text(block.get("content"))
+            if text.startswith("Fork started"):  # the fork's own copy of the call; the answer comes later
+                continue
             call = waiting.pop(block.get("tool_use_id"), None)
             if call:
-                call.result, call.failure = _text(block.get("content")), _failure(block)
+                call.result, call.failure = text, _failure(block)
                 yield call
     yield from waiting.values()
 
 
 def prompts(since=None, project=None, session=None):
     """User messages that are not tool results: what a person typed, and what the harness sent."""
-    for path, record in _read(since, project, session, '"user"'):
-        if record.get("type") != "user" or any(_blocks(record, "tool_result")):
+    for path, record in _read(since, project, session, ('"user"', '"queued_command"')):
+        queued = record.get("attachment")
+        if record.get("type") == "attachment" and isinstance(queued, dict) and queued.get("type") == "queued_command":
+            text, origin = _text(queued.get("prompt")), queued.get("origin")
+        elif record.get("type") == "user" and not any(_blocks(record, "tool_result")):
+            text, origin = _text(_content(record)), record.get("origin")
+        else:
             continue
-        origin = record.get("origin")
         human = isinstance(origin, dict) and origin.get("kind") == "human"
-        yield Prompt(text=_text(_content(record)), human=human, **_where(path, record))
+        yield Prompt(text=text, human=human, **_where(path, record))
 
 
 def _since_text(text):
