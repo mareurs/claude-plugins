@@ -239,7 +239,8 @@ works across repositories and profiles, for Claude Code sessions, Codex threads 
 - Delivery is at most once. The result of the call says `queued`, never `delivered`.
 - The plugin must be enabled in the receiver's profile. When no hook has run there, the result
   carries a warning.
-- The message says how to reply: `post_notice(to=<sender session id>)`.
+- The message says how to reply: `SendMessage(to="uds:<socket>")` when the sender is a live Claude
+  Code session with a messaging socket, else `post_notice(to=<sender session id>)`.
 - At a prompt or a tool call (`UserPromptSubmit`, `PostToolUse`) the hook also gives the user the
   title and the body: a top-level `systemMessage`, `Message from <name>: <title>` and under it the
   body (at most 600 characters, ended with `…` when cut). The model reads the whole text above;
