@@ -78,8 +78,8 @@ For `.claude.json` (the file): single-profile users have it at `~/.claude.json`;
 
 **Companion plugin for the codescout MCP server.**
 
-Intentionally tightly coupled to codescout — reads its SQLite DB, calls its CLI
-binary, and references its internal schema (meta table, drift_report table, project.toml).
+Intentionally tightly coupled to codescout — calls its CLI
+binary, and references its internal schema (project.toml, the root view of `codescout box --json`).
 Update this plugin whenever codescout adds features that affect exploration workflows.
 
 **What it does:**
@@ -87,10 +87,9 @@ Update this plugin whenever codescout adds features that affect exploration work
 - **SubagentStart** (`subagent-guidance.mjs`): sends a **pointer** of about 3.4 KB: load the codescout tools with one `ToolSearch` call, enter the project, pick the tool by intent, read `.codescout/system-prompt.md` by path. Subagents do not receive codescout's `server_instructions` (`claude-code#29655`), so this hook is the only channel before their first tool call. **The payload size must not depend on any user file**: Claude Code cuts a hook payload of about 10 KB or more to a 2 KB preview, and `tests/test-subagent-guidance.sh` pins the cap (5000 B). Detail and measurement: memory `agent-dispatch-hooks`.
 - Tool hooks: in Claude Code the mod `hooks/register.ts` runs them (the redirect answers a native call from codescout; the guards deny the rest), over pure cores in `hooks/core/` that must not import `node:`; Codex runs the command hooks of `hooks/codex-hooks.json`. PreToolUse routes native Read/Grep/Glob/Bash/Edit to Codescout where the guard applies. On Linux, a Codex Bash hook payload without per-call `sandbox_permissions` goes straight to Codex for execution and any native approval.
 - Auto-reindexing: checks index staleness at session start, triggers `codescout index` in background
-- Drift warnings: surfaces high-drift files and stale docs/memories
 - **Export feedback** (skill `export-feedback`): writes every box as one redacted Markdown file that a colleague sends to the maintainers. It reads boxes through the codescout CLI, never through folder paths or SQL, so it covers any box. Privacy (default on; the file `codescout-companion-privacy-off` in the profile directory = raw) changes the export only, never recording. Redaction is a blacklist: a new leak class needs a regex and a case in `export-feedback.test.sh`. Design: `docs/superpowers/specs/2026-11-24-export-feedback-design.md`.
 
-**Dependencies:** `jq`, `sqlite3`, `git`, codescout binary on PATH or in MCP config
+**Dependencies:** `node`, `git`, codescout binary on PATH or in MCP config
 
 
 ## buddy
@@ -104,10 +103,9 @@ Lives at `buddy/` in this repo. Provides mood-reactive statusline, 12 specialist
 - PostToolUse: signal tracking, plan-focus detection, CS heuristics (sync)
 - Statusline: mood-reactive ASCII spirit animal with specialist eye expressions
 
-**Dependencies:** `jq`, `python3` (3.13+), `PyYAML` (hard dependency — `consolidate.py` imports it
-at module level and `hook_entry.run_session_start` imports from that module unguarded, so a missing
-`yaml` makes SessionStart a *silent* no-op: `hook_dispatch.main()` catches the ImportError and
-returns 0, so nothing crashes and nothing is logged)
+**Dependencies:** `jq`, `python3` (3.13+), `PyYAML` (`consolidate.py` imports it at module level;
+`hook_entry.run_session_start` guards that import, so a missing `yaml` costs the consolidation nudges
+only, and silently).
 
 The CI workflow installs PyYAML explicitly in each job; the incident is in memory `gotchas` (buddy CI entry).
 
@@ -157,13 +155,15 @@ relaunch. The SessionStart payload reports `source=startup` for a cold start.
 ```
 
 Git hooks live in `.git/hooks/` and are never cloned or synced, so this is opt-in per
-clone. It installs a `pre-push` shim carrying two guards: force-push protection on `main`,
+clone. It installs a `pre-commit` shim (the OSS boundary check) and a `pre-push` shim carrying three
+guards (`scripts/pre-push-guard.sh` header; the third refuses plugin content pushed without a version
+bump). Two of them: force-push protection on `main`,
 and version-bump parity (a bump that skipped `release.sh` cannot reach `main` while the
 profiles disagree about it). `./tests/run-all.sh` prints a notice when they are
 missing — a guard that is not installed is otherwise indistinguishable from a guard
 finding nothing wrong.
 
-- Hooks use `jq` for JSON parsing — required dependency
+- The companion's hooks are Node (`node:sqlite` for SQLite, no `jq`); buddy's status line script uses `jq`
 - Hook scripts use `${CLAUDE_PLUGIN_ROOT}` to reference files within the plugin install directory
 - Test hooks locally in a throwaway project, with the state directories redirected. A hand run with a `session_id` from inside a live session stamps that session's codescout server with the id you gave, and every later `codescout box scratch` call of the session then writes into a box that does not exist.
 
@@ -239,8 +239,8 @@ Hand a live work thread to a fresh session. Manual and selective: write one only
 
 **Discover (incoming session):** run, early in the session —
 
-    doc(action="find", kind="tracker",
-        filter={"and":[{"tags":{"contains":"passover"}}, {"status":{"eq":"active"}}]})
+    codescout call doc '{"action":"find","kind":"tracker",
+        "filter":{"and":[{"tags":{"contains":"passover"}},{"status":{"eq":"active"}}]}}'
 
 **`contains`, not `in` — `in` on a tag array silently matches nothing.** A zero result needs a positive control before you trust it (memory `session-passover`).
 
