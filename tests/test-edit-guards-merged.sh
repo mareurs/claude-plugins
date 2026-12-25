@@ -28,6 +28,9 @@ WT="$MAIN/.worktrees/feature"
 make_worktree "$MAIN" "$WT"
 SOLO="$TMP/solo"
 make_git_repo "$SOLO"
+# The recon hint needs a project where codescout is configured. The fixture says so itself: without
+# this file the answer comes from the config of the machine that runs the test.
+echo '{"mcpServers":{"codescout":{"command":"codescout"}}}' > "$SOLO/.mcp.json"
 echo "uncommitted" > "$SOLO/dirty.txt"
 echo "uncommitted" > "$WT/dirty.txt"
 # The constitution check starts the binary only in a project that has a constitution.

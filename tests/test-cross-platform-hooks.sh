@@ -118,28 +118,31 @@ if command -v node >/dev/null 2>&1; then
     || bad "launcher: pre-tool-use not a no-op (rc=$rc out=$out)"
   rm -rf "$t3" 2>/dev/null || true
 
-  # (b2) an event outside buddy's four starts NO interpreter: stub interpreters on PATH
-  #      record every start, and a pre-tool-use call must leave the record empty.
-  stubs="$(mktemp -d 2>/dev/null || mktemp -d -t cphooks)"
-  for py in python3 python py; do
-    printf '#!/bin/sh\necho "$0 $*" >> "%s/starts.log"\nexit 0\n' "$stubs" > "$stubs/$py"
-    chmod +x "$stubs/$py"
-  done
-  : > "$stubs/starts.log"
-  printf '%s' '{}' | PATH="$stubs:$PATH" node "$LAUNCH" pre-tool-use >/dev/null 2>&1 || true
-  if [ ! -s "$stubs/starts.log" ]; then
+  # (b2) an event outside buddy's four starts NO interpreter. Starts are counted at Node's
+  #      spawn boundary, as in (d2): native Windows resolution never runs a shell stub on PATH.
+  t7="$(mktemp -d 2>/dev/null || mktemp -d -t cphooks)"
+  mkdir -p "$t7/.git"
+  launch_counted() {
+    (
+      cd "$t7" || exit 1
+      printf '%s' '{}' | HOME="$t7" CPH_COUNTER_PATH="$(winpath "$t7/starts.log")" \
+        node --require "$(winpath "$ROOT/tests/lib/count-python-starts.cjs")" "$LAUNCH" "$1"
+    ) >/dev/null 2>&1 || true
+  }
+  launch_counted pre-tool-use
+  if [ ! -s "$t7/starts.log" ]; then
     ok "launcher: pre-tool-use starts no interpreter"
   else
-    bad "launcher: pre-tool-use started an interpreter: $(cat "$stubs/starts.log")"
+    bad "launcher: pre-tool-use started an interpreter $(wc -l < "$t7/starts.log") times"
   fi
-  # control: a known event does start one, so the stub setup can see a start.
-  printf '%s' '{}' | PATH="$stubs:$PATH" node "$LAUNCH" post-tool-use >/dev/null 2>&1 || true
-  if [ -s "$stubs/starts.log" ]; then
+  # control: a known event does start one, so the counter can see a start.
+  launch_counted post-tool-use
+  if [ -s "$t7/starts.log" ]; then
     ok "launcher: control, post-tool-use starts the interpreter"
   else
-    bad "launcher: control, the stub interpreter saw no start for post-tool-use"
+    bad "launcher: control, the counter saw no start for post-tool-use"
   fi
-  rm -rf "$stubs" 2>/dev/null || true
+  rm -rf "$t7" 2>/dev/null || true
 
   # (c) malformed stdin fails open (exit 0). Its fallback cwd is also isolated.
   bad_stdin="$(mktemp -d 2>/dev/null || mktemp -d -t cphooks)"

@@ -218,7 +218,9 @@ run "$(input sess-a "$TMP/plain")"
 
 # 10. no codescout binary: continue.
 reset; mkdir -p "$BATCH"; printf '%s\n' '{"session":"sess-a","pid":null}' >"$BATCH/sess-a.jsonl"
-OUT=$(printf '%s' "$(input sess-a "$REPO")" | PATH="/usr/bin:/bin" HOME="$TMP/nohome" node "$HOOK" 2>/dev/null)
+# node by its full path: it is not in /usr/bin on every machine (setup-node, nvm).
+NODE=$(command -v node)
+OUT=$(printf '%s' "$(input sess-a "$REPO")" | PATH="/usr/bin:/bin" HOME="$TMP/nohome" "$NODE" "$HOOK" 2>/dev/null)
 [ "$OUT" = '{"continue":true}' ] && pass "no codescout binary: continue" || fail "no binary" "out=$OUT"
 
 # 11. no batched folder: the hook writes no log file at all.
