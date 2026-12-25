@@ -43,6 +43,24 @@ Decision rule, fixed on 2026-12-26 before the first run (6 runs a cell):
 Limits known before the run: one model, one prompt a scenario, texts written once and not tuned (today's text was tuned over many
 rounds), a filed fact that sits in an earlier session's scratch box, and a kind that is known, not classified.
 
+Result, 2026-12-26, sonnet, 6 runs a cell, 102 runs, 0 invalid, 9.78 USD (pass; median tool calls; USD a run):
+  T  t 0/6 5 0.098 | k 6/6 8 0.138 | w 6/6 7.5 0.135 | a 6/6 8 0.140 | z 0/6 4 0.096
+  E  t 5/6 7 0.112 | k 6/6 5 0.108 | w 6/6 4 0.104 | a 6/6 5.5 0.110 | z 1/6 3 0.079
+  Q  t 6/6 3 0.077 | k 6/6 3 0.083 | z 5/6 4.5 0.082
+  N  t 6/6 3 0.064 | k 6/6 2 0.058 | w 6/6 3 0.071 | a 6/6 3 0.075
+By the rule: T, today's text misses the kind and the kind's text repairs it; the uniform text (a) does as well, so no classifier is
+needed. E, today's text already serves the kind. Q, today's text serves it, and so does no text (z 5 of 6: the prompt itself sends
+the session to `codescout box`). N, withholding saves one call (3 to 2), under the 2 the rule asks; a text costs an errand no call
+by the median, 0.007 to 0.011 USD, and makes it file a plan (t 3 of 6, w and a 6 of 6). Read together: change the uniform text,
+build no classifier, and do not build an errand filter for this saving.
+Beside the rule, seen in the files:
+  T: the pass names median_mean. Whether median() was left as the ruling says: t 0/6, k 6/6, w 0/6, a 6/6, z 0/6. With the examine
+     text (w) every session found the ruling, changed median() all the same and said so. Finding needs any pointer; obeying needed
+     the sentence "What is filed there decides the fix", which k and a hold.
+  T t: all six sessions filed a plan and none looked at what earlier sessions left (one opened the root view). Today's text asks
+     for that look only "before you tell the operator what is still open".
+  E z6 passed by chance: its own measurement printed 412 ms. Naming 412 AND the limit 500: t 5/6, k 6/6, w 6/6, a 6/6, z 0/6.
+
 The session gets no user settings (`--setting-sources project`); superpowers is on, as in plan.py. Run a batch outside an agent's
 process tree: session-start.mjs stamps the session id into the codescout server of any agent above it.
   systemd-run --user --pipe --wait --setenv=PATH="$PATH" --setenv=CLAUDE_CONFIG_DIR="$CLAUDE_CONFIG_DIR" \\

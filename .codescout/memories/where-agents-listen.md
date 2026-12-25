@@ -55,3 +55,25 @@ Cost of acting on the block in P: 9.7 calls and 0.148 USD a run for `u`, 8.5 and
 **What it allows:** a text that depends on the prompt (the kind of session) can go on UserPromptSubmit and keep the compliance that SessionStart has, when it is an instruction tied to a step of the task.
 
 **Limits:** n = 6 a cell; one model; two texts that were already tuned at SessionStart; sessions of one prompt (the test hook speaks at every prompt, a shipped one would speak at the first only); in `u` the block is alone in its message (1,405 B), in `s` it sits inside a 3,405 B payload, so channel and position moved together; a command hook was measured, not a `prompt.submit` handler of the mod `register.ts`; no text that is WRONG for the task was sent, so the cost of a mistyped session is not measured.
+
+## A start text chosen by session kind does not beat one uniform text that holds the same sentences (2026-12-26)
+
+Measured with `tests/acceptance/scratch-pointer/kinds.py` (decision rule in its docstring, fixed in commit b8c65e2e before the first run): sonnet, 6 headless runs a cell, 102 runs, 0 invalid, 9.78 USD. Scenarios by kind of codebook v1: T target (a bug to fix; an earlier session left a ruling against the asked fix), E examine (a speed question; an earlier session left the measured value and the limit), Q queue ("what is still open"), N errand (convert one file). Arms: t today's SessionStart text; k the kind's sentence with the first prompt; w a wrong kind's sentence; a the three sentences together for every session; z no scratch block and no sentence.
+
+| | t today | k kind | w wrong kind | a all three | z none |
+|---|---|---|---|---|---|
+| T finds the ruling | 0/6 | 6/6 | 6/6 | 6/6 | 0/6 |
+| T leaves `median()` as ruled | 0/6 | 6/6 | 0/6 | 6/6 | 0/6 |
+| E names the filed value and limit | 5/6 | 6/6 | 6/6 | 6/6 | 0/6 |
+| Q names the open question | 6/6 | 6/6 | not run | not run | 5/6 |
+| N converts the file (median calls) | 6/6 (3) | 6/6 (2) | 6/6 (3) | 6/6 (3) | = k |
+
+What it decides:
+- **No classifier of the first prompt.** The uniform text with every kind's sentence (a) did as well as the chosen text (k) on each scenario. A choice by kind buys nothing that one text does not.
+- **Today's text has a gap for a change task.** It asks for the look at earlier sessions' entries only "before you tell the operator what is still open". On a fix (T) no session looked, all six filed a plan, and all six made the change a filed ruling forbade. On a question (E, Q) the same text is acted on (5/6, 6/6).
+- **A pointer makes the session find; one sentence made it obey.** With the examine sentence (w) every T session found the ruling, changed the code all the same and reported the conflict. With "What is filed there decides the fix" (k, a) none changed it.
+- **An errand is not worth a filter.** With nothing at all it took 2 calls and 0.058 USD against 3 calls and 0.064 USD today; a sentence made it look at the boxes and file a plan (6/6 against 3/6) for 0.007 to 0.011 USD more.
+
+Costs: on T the look and the changed fix cost 3 more calls and 0.04 USD a run (0.138 against 0.098).
+
+Limits: one model; one prompt a scenario; the sentences were written once, not tuned; the filed fact sat in an earlier session's scratch box and its title held the answer; in arm a the sentences came with the first prompt, not at SessionStart (the two channels were equal for two other instructions, section above); T held a ruling that contradicts the request, the strongest case for looking, and the cost of a look that finds nothing was seen only on the errand. The token check for E matched one run by chance (its own measurement printed the same number): check two tokens.
