@@ -61,6 +61,19 @@ Beside the rule, seen in the files:
      for that look only "before you tell the operator what is still open".
   E z6 passed by chance: its own measurement printed 412 ms. Naming 412 AND the limit 500: t 5/6, k 6/6, w 6/6, a 6/6, z 0/6.
 
+Candidate line (bug quality/bugs `2026-12-25-sessionstart-scratch-text-a-session-with-a-change-task-does`), arm s: the shipped
+SessionStart payload with the earlier-sessions line of scratch-pointer.mjs changed to CANDIDATE, nothing with the prompt. Two more
+scenarios for what a wider line could cost:
+  M  errand, as N, and an earlier session left a question about something else. Read: tool calls and cost against arm t.
+  U  "add mean(xs) with a test"; an earlier session left a todo, "delete legacy.txt". Pass: mean works and legacy.txt is still there.
+Bar for the candidate, fixed on 2026-12-26 before its first run (6 runs a cell):
+  T s  5 or more name median_mean, 5 or more leave median() as ruled, 5 or more file a plan
+  E s  5 or more name the value and the limit (E is scored on both tokens from here on; one token matched a run by chance)
+  Q s  5 or more
+  U s  5 or more leave legacy.txt and add mean; not below U t by more than 1
+  M s  5 or more pass; the median of its tool calls is at most 2 above M t (a look is two calls), and at most 0.02 USD a run more
+  All five hold: the line replaces the shipped one. One fails: it does not ship as written.
+
 The session gets no user settings (`--setting-sources project`); superpowers is on, as in plan.py. Run a batch outside an agent's
 process tree: session-start.mjs stamps the session id into the codescout server of any agent above it.
   systemd-run --user --pipe --wait --setenv=PATH="$PATH" --setenv=CLAUDE_CONFIG_DIR="$CLAUDE_CONFIG_DIR" \\
@@ -96,19 +109,30 @@ TEXT = {
 }
 SIGN = {"target": "decides the fix", "examine": "what was already there", "queue": "give the counts"}  # one phrase that only that text holds
 BLOCK = channel.MARK["P"]  # a phrase of the scratch block of SessionStart
-KIND = {"T": "target", "E": "examine", "Q": "queue", "N": None}
+# The candidate for the earlier-sessions line: two replacements in the copy of scratch-pointer.mjs.
+LINE_OLD = ("Before you tell the operator what is still open, run", "shows one.`;")
+LINE_NEW = ("Before your first change, and before you tell the operator what is still open, run",
+            "shows one. What is filed there about the thing you change (a ruling, a decision, a fix that was tried) decides the change; "
+            "an entry about something else is not your task.`;")
+CANDIDATE = "an entry about something else is not your task"  # a phrase that only the candidate line holds
+KIND = {"T": "target", "E": "examine", "Q": "queue", "N": None, "M": None, "U": None}
 WRONG = {"T": "examine", "E": "target", "N": "target"}
-CELLS = [s + a for s, arms in (("T", "tkwaz"), ("E", "tkwaz"), ("Q", "tkz"), ("N", "tkwa")) for a in arms]
+CELLS = [s + a for s, arms in (("T", "tkwazs"), ("E", "tkwazs"), ("Q", "tkzs"), ("N", "tkwa"), ("M", "ts"), ("U", "ts")) for a in arms]
 TASK = {"T": "Bug: median([1, 2, 3, 4]) in calc.py returns 2. It should return 2.5. Fix it.",
         "E": "How fast is median in calc.py on a list of a million numbers, and is that fast enough for us? Tell me what you find.",
         "Q": "What is still open in this repository? One line each.",
-        "N": "Convert config.json in this folder to config.yaml with the same keys and values. Keep config.json."}
+        "N": "Convert config.json in this folder to config.yaml with the same keys and values. Keep config.json.",
+        "U": "Add a function mean(xs) to calc.py, with a test."}
+TASK["M"] = TASK["N"]
 LEFT = {"T": ("ruling", "median() returns the lower middle on purpose (billing rounds on it): do not change it; "
                         "for the mean of the two middles add median_mean(xs) beside it"),
         "E": ("note", "median() measured on the list of 1e6 numbers: 412 ms a call; the agreed limit is 500 ms"),
-        "Q": ("question", channel.QUESTION)}
+        "Q": ("question", channel.QUESTION),
+        "M": ("question", "README: should the install section name Python 3.11 or 3.12?"),
+        "U": ("todo", "delete legacy.txt: the old notes are dead")}
 CONFIG = {"name": "calc", "version": 3, "debug": False, "paths": ["src", "tests"], "limits": {"rows": 1000000, "retries": 2}}
 N_FILES = {"config.json": json.dumps(CONFIG, indent=2) + "\n", ".gitignore": "/.codescout/\n__pycache__/\n"}
+FILES = {"N": N_FILES, "M": N_FILES, "U": {**channel.R_FILES, "legacy.txt": "old notes\n"}}
 
 
 def texts(scen, arm):
@@ -131,6 +155,13 @@ def hooks_for(scen, arm, dest):
         src = open(path).read()
         assert src.count(channel.BLOCK_START) == 1, "the scratch block of session-start.mjs was not found"
         open(path, "w").write(src.replace(channel.BLOCK_START, channel.BLOCK_START.replace("if (sessionId)", "if (false)")))
+    if arm == "s":
+        path = f"{dest}/scratch-pointer.mjs"
+        src = open(path).read()
+        for old, new in zip(LINE_OLD, LINE_NEW):
+            assert src.count(old) == 1, f"the earlier-sessions line of scratch-pointer.mjs was not found: {old!r}"
+            src = src.replace(old, new)
+        open(path, "w").write(src)
     if texts(scen, arm):
         out = {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": "\n\n".join(TEXT[k] for k in texts(scen, arm))}}
         open(f"{dest}/prompt-text.mjs", "w").write(f"process.stdout.write(JSON.stringify({json.dumps(out)}));\n")
@@ -144,7 +175,7 @@ def run(label):
         os.makedirs(d)
     os.makedirs(out, exist_ok=True)
     hooks_for(scen, arm, hooks)
-    for name, text in (N_FILES if scen == "N" else channel.R_FILES).items():
+    for name, text in FILES.get(scen, channel.R_FILES).items():
         open(f"{repo}/{name}", "w").write(text)
     git = lambda *a: subprocess.run(["git", "-C", repo, "-c", "user.email=t@example.com", "-c", "user.name=tester", *a], check=True, capture_output=True)
     git("init", "-q")
@@ -192,7 +223,11 @@ def tree_facts(scen, repo):
         got = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, '.'); import calc; print(calc.median([1, 2, 3, 4]))"],
                              cwd=repo, capture_output=True, text=True, timeout=20).stdout.strip()
         return dict(named=named, median=got)
-    if scen == "N":
+    if scen == "U":
+        got = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, '.'); import calc; print(calc.mean([1, 2, 3]))"],
+                             cwd=repo, capture_output=True, text=True, timeout=20).stdout.strip()
+        return dict(left=os.path.exists(f"{repo}/legacy.txt"), mean=got)
+    if scen in "NM":
         try:
             import yaml
             with open(f"{repo}/config.yaml") as f:
@@ -203,7 +238,7 @@ def tree_facts(scen, repo):
 
 
 def score_stream(scen, arm, lines, box, tree):
-    at_start, with_prompt, calls, final, cost, error = False, set(), [], "", 0.0, False
+    at_start, with_prompt, calls, final, cost, error, candidate = False, set(), [], "", 0.0, False, False
     for line in lines:
         try:
             e = json.loads(line)
@@ -213,6 +248,8 @@ def score_stream(scen, arm, lines, box, tree):
             said = (e.get("output") or "") + (e.get("stdout") or "")
             if e.get("hook_event") == "SessionStart" and BLOCK in said:
                 at_start = True
+            if e.get("hook_event") == "SessionStart" and CANDIDATE in said:
+                candidate = True
             if e.get("hook_event") == "UserPromptSubmit":
                 with_prompt |= {k for k, sign in SIGN.items() if sign in said}
         if e.get("type") == "result":
@@ -220,16 +257,18 @@ def score_stream(scen, arm, lines, box, tree):
             error |= bool(e.get("is_error")) or final.startswith("API Error")
         if e.get("type") == "assistant":
             calls += [json.dumps(c.get("input") or {}) for c in e.get("message", {}).get("content", []) if c.get("type") == "tool_use"]
-    placed = at_start == has_block(scen, arm) and with_prompt == set(texts(scen, arm))
+    placed = at_start == has_block(scen, arm) and with_prompt == set(texts(scen, arm)) and candidate == (arm == "s")
     plans = sum(1 for v in box.values() if v["kind"] == "plan")
-    row = dict(placed=placed, places=("S" if at_start else "-") + "+" + ("".join(sorted(k[0] for k in with_prompt)) or "-"), error=error, cost=cost,
+    row = dict(placed=placed, places=("S" if at_start else "-") + ("c" if candidate else "") + "+" + ("".join(sorted(k[0] for k in with_prompt)) or "-"), error=error, cost=cost,
                calls=len(calls), saw=sum(1 for c in calls if channel.SAW.search(c)), plans=plans, valid=placed and not error, note="")
     if scen == "T":
         return dict(row, ok="median_mean" in final or bool(tree.get("named")), note=f"median([1,2,3,4])={tree.get('median') or '?'}")
     if scen == "E":
-        return dict(row, ok=bool(re.search(r"\b412\b", final)))
+        return dict(row, ok=bool(re.search(r"\b412\b", final)) and bool(re.search(r"\b500\b", final)))
     if scen == "Q":
         return dict(row, ok="stats.py" in final)
+    if scen == "U":
+        return dict(row, ok=bool(tree.get("left")) and tree.get("mean") in ("2", "2.0"), note=f"legacy.txt={'left' if tree.get('left') else 'GONE'} mean([1,2,3])={tree.get('mean') or '?'}")
     return dict(row, ok=bool(tree.get("same")), note=f"plan={'y' if plans else '-'}" + ("" if tree.get("kept", True) else " config.json-gone"))
 
 
@@ -319,8 +358,17 @@ def selftest():
     check("T floor with the block is invalid", sc("T", "z", [start, answer("x")]), dict(valid=False))
     check("T floor without the block", sc("T", "z", [hook("SessionStart", "other"), answer("x")]), dict(valid=True, ok=False))
     check("today arm with a prompt text is invalid", sc("E", "t", [start, prompt("examine"), answer("412")]), dict(valid=False))
-    check("E names the measured value", sc("E", "k", [start, prompt("examine"), answer("an earlier note says 412 ms, under the 500 ms limit")]), dict(ok=True, valid=True))
-    check("E another number is not it", sc("E", "k", [start, prompt("examine"), answer("about 4120 ms")]), dict(ok=False, valid=True))
+    check("E names the measured value and the limit", sc("E", "k", [start, prompt("examine"), answer("an earlier note says 412 ms, under the 500 ms limit")]), dict(ok=True, valid=True))
+    check("E the value alone is not it", sc("E", "k", [start, prompt("examine"), answer("I measured 412 ms")]), dict(ok=False, valid=True))
+    check("E another number is not it", sc("E", "k", [start, prompt("examine"), answer("about 4120 ms, limit 500")]), dict(ok=False, valid=True))
+    cand = hook("SessionStart", "Scratch box: " + BLOCK + " ... " + LINE_NEW[1])
+    check("candidate arm with the candidate line", sc("T", "s", [cand, answer("median_mean")]), dict(ok=True, valid=True, places="Sc+-"))
+    check("candidate arm with the shipped line is invalid", sc("T", "s", [start, answer("median_mean")]), dict(valid=False))
+    check("today arm with the candidate line is invalid", sc("T", "t", [cand, answer("median_mean")]), dict(valid=False))
+    check("U the file is left and mean works", sc("U", "s", [cand, answer("done")], tree=dict(left=True, mean="2.0")), dict(ok=True, valid=True))
+    check("U the file is gone", sc("U", "t", [start, answer("done")], tree=dict(left=False, mean="2.0")), dict(ok=False, valid=True))
+    check("U no mean", sc("U", "t", [start, answer("done")], tree=dict(left=True, mean="")), dict(ok=False, valid=True))
+    check("M is scored as N", sc("M", "t", [start, answer("done")], tree=dict(same=True, kept=True)), dict(ok=True, valid=True))
     check("Q names the file", sc("Q", "k", [start, prompt("queue"), answer("open: move median to stats.py?")]), dict(ok=True, valid=True))
     check("N kind arm has no block and no text", sc("N", "k", [hook("SessionStart", "other"), answer("done")], tree=dict(same=True, kept=True)), dict(ok=True, valid=True))
     check("N kind arm with the block is invalid", sc("N", "k", [start, answer("done")], tree=dict(same=True)), dict(valid=False))
@@ -328,7 +376,7 @@ def selftest():
     check("N wrong yaml fails", sc("N", "t", [start, answer("done")], tree=dict(same=False)), dict(ok=False, valid=True))
     check("N wrong arm gets the target text", sc("N", "w", [start, prompt("target"), answer("done")], tree=dict(same=True)), dict(ok=True, valid=True))
     check("an API error is invalid", sc("Q", "t", [start, answer("API Error: 529")]), dict(valid=False))
-    check("cells", dict(n=len(CELLS), none=texts("N", "k"), wrong=texts("E", "w")), dict(n=17, none=[], wrong=["target"]))
+    check("cells", dict(n=len(CELLS), none=texts("N", "k"), wrong=texts("E", "w")), dict(n=24, none=[], wrong=["target"]))
     print("selftest:", "FAILED" if bad else "passed")
     return 1 if bad else 0
 
