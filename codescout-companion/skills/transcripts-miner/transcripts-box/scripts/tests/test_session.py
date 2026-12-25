@@ -17,7 +17,7 @@ def test_prompts_calls_and_failures_in_order(home, capsys):
     assert session.main([*ARGS, "abc"]) == 0
     assert capsys.readouterr().out.splitlines()[1:] == [
         "2026-12-20 10:00:01 human fix it",
-        '2026-12-20 10:00:03 call Bash {"command": "ls"} -> tool_error: Exit code 1',
+        '2026-12-20 10:00:03 call Bash {"command": "ls"} -> exit: Exit code 1',
         '2026-12-20 10:00:03 call Read {"path": "x"}',
         "2026-12-20 10:00:09 prompt <task-notification>",
     ]

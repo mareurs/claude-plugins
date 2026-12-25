@@ -49,7 +49,25 @@ fi
 [ -z "$(find "$tmp" -name __pycache__)" ] && pass "the example leaves no __pycache__" || fail "the example leaves no __pycache__" "found one in the box"
 rm -rf "$tmp"
 
+# `box new` refuses a template with a test that has no script
+for file in "$BOX"/scripts/tests/test_*.py; do
+  verb="$(basename "$file" .py)"; verb="${verb#test_}"
+  [ -f "$BOX/scripts/$verb.py" ] && pass "test_$verb has its script" || fail "test_$verb has its script" "box new refuses the template"
+done
+
 if python3 -c 'import pytest' >/dev/null 2>&1; then
+  # the committed box stays out of the repository's own test run, also when both have a test_session.py
+  tmp="$(mktemp -d)"; box="docs/boxes/codescout/transcripts"
+  mkdir -p "$tmp/$box" "$tmp/tests"; cp -r "$BOX/scripts" "$tmp/$box/scripts"
+  echo 'def test_own(): pass' > "$tmp/tests/test_session.py"
+  collect() { (cd "$tmp" && python3 -B -m pytest -q -p no:cacheprovider --collect-only "$@" 2>&1); }
+  out="$(collect)"; [[ "$out" == *"1 test collected"* ]] \
+    && pass "a plain pytest does not collect the box" || fail "a plain pytest does not collect the box" "$out"
+  for named in "$box" "$box/scripts/tests/test_cost.py"; do
+    out="$(collect "$named")"; [[ "$out" == *test_nothing_found_says_so* ]] \
+      && pass "pytest $named collects its tests" || fail "pytest $named collects its tests" "$out"
+  done
+  rm -rf "$tmp"
   if out="$(python3 -m pytest -q -p no:cacheprovider "$BOX/scripts/tests" 2>&1)"; then
     pass "the scripts of the template: $(tail -1 <<<"$out")"
   else

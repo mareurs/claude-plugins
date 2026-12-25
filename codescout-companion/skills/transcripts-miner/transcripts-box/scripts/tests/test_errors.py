@@ -21,7 +21,7 @@ def test_equal_failures_are_one_row_and_the_most_frequent_is_first(home, capsys)
     assert errors.main(ARGS) == 0
     out = lines(capsys)
     assert out[0].startswith("scope: ")
-    assert out[1:] == ["2 Bash tool_error Exit code N", "1 Read tool_error File not found", "total: 3 tool_error"]
+    assert out[1:] == ["2 Bash exit Exit code N", "1 Read tool_error File not found", "total: 1 tool_error, 2 exit"]
 
 
 def test_each_class_has_its_own_total(home, capsys):
@@ -73,4 +73,4 @@ def test_the_text_is_cut_at_100_characters(home, capsys):
 def test_nothing_found_says_so(home, capsys):
     assert errors.main(ARGS) == 0
     out = lines(capsys)
-    assert out[0].startswith("scope: 0 profiles") and out[1].startswith("0 failed calls")
+    assert out[0].startswith("scope: Claude Code, 0 profiles") and out[1].startswith("0 failed calls")

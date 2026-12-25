@@ -117,7 +117,9 @@ def test_the_placeholder_of_a_nested_fork_leaves_the_call_open(home):
 
 
 @pytest.mark.parametrize("content, flag, want", [
-    ("Exit code 1", True, "tool_error"),
+    ("Exit code 1", True, "exit"),                                          # Claude Code's own Bash marks it
+    ("Exit code 127\nno such command", True, "exit"),
+    ("<tool_use_error>Exit code 1</tool_use_error>", True, "tool_error"),
     (blocks('{"exit_code": 2}'), True, "tool_error"),                       # the mark of the harness wins
     (blocks("NOT DONE — no such box"), None, "refused"),
     ("NOT SHOWN — no such box", None, "refused"),
@@ -132,6 +134,8 @@ def test_the_placeholder_of_a_nested_fork_leaves_the_call_open(home):
     (blocks('{"exit_code": 0, "stdout": "it says NOT DONE"}'), None, None),
     (blocks('{"ok": null}'), None, None),
     (blocks("{ not json"), None, None),
+    (blocks('{"exit_code": 1, "stdout": "NOT DONE — x"}\n[note] more'), None, "refused"),  # text after the JSON
+    (blocks('{"exit_code": 4}\n[note] more'), None, "exit"),
     (blocks("fine"), False, None),
     ([], None, None),
 ])
@@ -182,7 +186,7 @@ def test_a_broken_line_or_byte_does_not_end_the_file(home):
 def test_a_command_that_left_the_project_keeps_its_result(home):
     home.write("a", "s1", [said("u1", "m1", [use("t1", "Bash")]), result("u2", "t1", "Exit code 1", True, cwd="/tmp"),
                            said("u3", "m2", [use("t2", "Bash")], cwd="/tmp"), result("u4", "t2", "x", cwd="/w/app")])
-    assert [(c.id, c.failure) for c in tx.tool_calls(project="/w/app")] == [("t1", "tool_error")]
+    assert [(c.id, c.failure) for c in tx.tool_calls(project="/w/app")] == [("t1", "exit")]
 
 
 @pytest.mark.parametrize("read", [tx.records, tx.messages, tx.tool_calls, tx.prompts])
@@ -330,7 +334,7 @@ def parse(argv):
 def test_filters_default_to_this_repository_and_seven_days(home, monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     got = tx.filters(parse([]))
-    assert got["project"] == str(tmp_path) and got["session"] is None
+    assert got["project"] == [str(tmp_path)] and got["session"] is None
     assert abs((datetime.now(timezone.utc) - got["since"]).total_seconds() - 7 * 86400) < 5
 
 
@@ -339,7 +343,23 @@ def test_the_default_project_is_the_top_of_the_repository(home, monkeypatch, tmp
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
     (tmp_path / "deep").mkdir()
     monkeypatch.chdir(tmp_path / "deep")
-    assert tx.filters(parse([]))["project"] == str(tmp_path)
+    assert tx.filters(parse([]))["project"] == [str(tmp_path)]
+
+
+def test_a_linked_worktree_and_the_main_folder_are_one_repository(home, monkeypatch, tmp_path):
+    import subprocess
+    main, linked = tmp_path / "main", tmp_path / "linked"
+    git = ["git", "-C", str(main), "-c", "user.name=x", "-c", "user.email=x@example.com"]
+    subprocess.run(["git", "init", "-q", str(main)], check=True)
+    subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+    subprocess.run([*git, "worktree", "add", "-q", str(linked)], check=True)
+    home.write("a", "s1", [said("u1", "m1", [], cwd=str(main / "src")), said("u2", "m2", [], cwd=str(linked)),
+                           said("u3", "m3", [], cwd=str(tmp_path / "main-old"))])
+    for folder in (main, linked):
+        monkeypatch.chdir(folder)
+        args = parse(["--since", "2026-12-01"])
+        assert [m.id for m in tx.messages(**tx.filters(args))] == ["m1", "m2"]
+        assert f"{folder} and 1 other worktree," in tx.scope_line(args)
 
 
 def test_all_projects_drops_the_project_filter(home):
@@ -351,6 +371,6 @@ def test_the_scope_line_names_what_was_read(home, monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     line = tx.scope_line(parse(["--since", "2026-12-01", "--session", "ab"]))
     assert "\n" not in line
-    for part in ("1 profile", str(tmp_path), "2026-12-01", "session ab"):
+    for part in ("Claude Code", "1 profile", str(tmp_path), "2026-12-01", "session ab"):
         assert part in line
     assert "all projects" in tx.scope_line(parse(["--all-projects"]))

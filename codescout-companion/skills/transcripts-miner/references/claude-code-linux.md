@@ -18,7 +18,7 @@ Read this only to change `tx.py`. Measured on 2026-12-25 on one workstation with
 - `assistant`: one line per content block. All lines of one message share `message.id` and repeat the same `usage` (58,739 repeats, 0 with another output value). Model `<synthetic>` is the harness, not a model.
 - A transcript does not hold every request. Against the `cost-state` record of 74 sessions, the median session has 0.96 of the output tokens and 0.94 of the cache reads, and about 1% of the uncached input. The cause was not traced.
 - `user`: `message.content` is a string or a list of blocks. A `tool_result` block carries `tool_use_id`; its `content` is a string or a list of blocks.
-- `origin.kind` is `human` for typed text, also for a queued or an accepted suggestion; others are `task-notification`, `peer` and `coordinator`. Hook text and subagent briefs have no `origin`. A prompt typed while the agent works is no `user` record: it is an `attachment` with `attachment.type` `queued_command`, `attachment.prompt` and `attachment.origin.kind`. (Files of the last 3 days, two profiles; older records may lack it.)
+- `origin.kind` is `human` for typed text, also for a queued or an accepted suggestion; others are `task-notification`, `peer` and `coordinator`. Hook text, subagent briefs and most commands of the interface have no `origin` (`/compact`, `/model`, `/mcp`: 41 of 42 records of 3 days), so nothing tells a typed `/compact` from one that a tool sent. A prompt typed while the agent works is no `user` record: it is an `attachment` with `attachment.type` `queued_command`, `attachment.prompt` and `attachment.origin.kind`. (Files of the last 3 days, two profiles; older records may lack it.)
 
 ## A failed call
 
@@ -26,10 +26,10 @@ Tested in this order. Counts: all tools, 7 days, six profiles, 63,337 calls.
 
 | Class of `tx` | Shape | Calls |
 |---|---|---|
-| `tool_error` | `is_error: true` on the block | 187 |
+| `tool_error` | `is_error: true` on the block, unless its text starts with `Exit code N` | 187 |
 | `refused` | JSON with `"ok": false` or `"success": false`; text, or the `stdout` of JSON, that starts with `NOT DONE` or `NOT SHOWN` (through a pipe the exit code is 0) | 423 |
 | `timeout` | JSON with `"timed_out": true`; its `exit_code` is null | 208 |
-| `exit` | JSON with `exit_code` other than 0; it can be negative | 1,148 |
+| `exit` | JSON with `exit_code` other than 0; it can be negative. Claude Code's own Bash: `is_error: true` and text that starts with `Exit code N` (362 of 362 in 3,000 files of 60 days; none in the 7 days counted here, where a hook answers Bash) | 1,148 |
 
 A few MCP servers write `Error: …` as plain text with no flag (5 calls of one server); `tx` does not class these as failures.
 

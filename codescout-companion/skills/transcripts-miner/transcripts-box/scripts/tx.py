@@ -1,7 +1,7 @@
 """The transcript reader that the other scripts import. The transcripts-miner skill owns this file: fix it there.
 
     import tx
-    for call in tx.tool_calls(since=tx.parse_since("7d"), project="/path/to/repo"):
+    for call in tx.tool_calls(since=tx.parse_since("7d"), project=tx.repository()):
         print(call.name, call.failure)
 
 It reads Claude Code transcripts (`<profile>/projects/**/*.jsonl`) and writes nothing. Sessions are copied
@@ -56,7 +56,7 @@ class Call:
 @dataclass
 class Prompt:
     """One user message that holds no tool result, or one that was queued while the agent worked. `human` is
-    False for hooks, notifications and briefs."""
+    False for hooks, notifications, briefs and the commands of the interface (`/compact`, `/model`)."""
     session: str
     agent: str | None
     project: str
@@ -124,10 +124,11 @@ def _session(record):
 
 
 def _inside(folder, project):
+    """`project` is a folder, a list of folders, or None for every project."""
     if not project:
         return True
-    root = os.path.abspath(os.path.expanduser(project))
-    return folder == root or folder.startswith(root.rstrip("/") + "/")
+    roots = [os.path.abspath(os.path.expanduser(p)) for p in ([project] if isinstance(project, (str, Path)) else project)]
+    return any(folder == root or folder.startswith(root.rstrip("/") + "/") for root in roots)
 
 
 def _read(since=None, project=None, session=None, markers=('"uuid"',)):
@@ -212,17 +213,18 @@ REFUSALS = ("NOT DONE", "NOT SHOWN")  # how `codescout box` starts a refusal
 
 
 def _failure(block):
-    if block.get("is_error"):
-        return "tool_error"
     content = block.get("content")
+    if block.get("is_error"):  # Claude Code's own Bash marks every exit code other than 0
+        return "exit" if re.match(r"Exit code -?\d", _text(content)) else "tool_error"
     first = content if isinstance(content, str) else next(
         (b.get("text") or "" for b in content or [] if isinstance(b, dict) and b.get("type") == "text"), "")
     if first.startswith(REFUSALS):
         return "refused"
-    if not first.lstrip().startswith("{"):
+    first = first.lstrip()
+    if not first.startswith("{"):
         return None
-    try:
-        answer = json.loads(first)
+    try:  # raw_decode: more text can follow the JSON answer
+        answer, _ = json.JSONDecoder().raw_decode(first)
     except ValueError:
         return None
     # The text decides before the exit code: a refusal that went through a pipe ends with 0.
@@ -277,12 +279,18 @@ def _since_text(text):
     return text
 
 
-def _repository():
+def _git(*args):
     try:
-        top = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip()
+        return subprocess.run(["git", *args], capture_output=True, text=True).stdout.splitlines()
     except OSError:
-        top = ""
-    return top or os.getcwd()
+        return []
+
+
+def repository():
+    """The folders of this repository: the one you are in, then its other worktrees."""
+    top = (_git("rev-parse", "--show-toplevel") or [os.getcwd()])[0]
+    trees = [line[len("worktree "):] for line in _git("worktree", "list", "--porcelain") if line.startswith("worktree ")]
+    return list(dict.fromkeys([top, *trees]))
 
 
 def add_filters(parser):
@@ -295,15 +303,16 @@ def add_filters(parser):
 def filters(args):
     """The parsed flags as the arguments of records, messages, tool_calls and prompts."""
     return {"since": parse_since(args.since), "session": args.session,
-            "project": None if args.all_projects else _repository()}
+            "project": None if args.all_projects else repository()}
 
 
 def scope_line(args):
     """One line that says what was read. Print it first: a number without its scope misleads."""
-    count = len(profiles())
-    where = "all projects" if args.all_projects else _repository()
+    count, (top, *others) = len(profiles()), repository()
+    trees = f" and {len(others)} other worktree{'' if len(others) == 1 else 's'}" if others else ""
+    where = "all projects" if args.all_projects else f"{top}{trees}"
     session = f", session {args.session}" if args.session else ""
-    return f"scope: {count} profile{'' if count == 1 else 's'}, {where}, since {args.since}{session}"
+    return f"scope: Claude Code, {count} profile{'' if count == 1 else 's'}, {where}, since {args.since}{session}"
 
 
 if __name__ == "__main__":

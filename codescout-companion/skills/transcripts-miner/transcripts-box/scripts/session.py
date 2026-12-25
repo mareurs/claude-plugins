@@ -2,7 +2,7 @@
 
     codescout box codescout/transcripts session <start of the session id>
 
-`human` is a prompt that a person typed, `prompt` one that the harness sent. Each text is cut at 160 characters.
+`human` is a prompt that a person typed, `prompt` one that the harness sent or a command of the interface. Each text is cut at 160 characters.
 """
 import argparse
 import json
