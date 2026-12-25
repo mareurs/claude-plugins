@@ -69,7 +69,7 @@ pub struct PostNoticeArgs {
     #[serde(default)]
     pub refs: Vec<String>,
     /// Optional target: a session key, session id, id prefix of 4 or more characters, or name; without it the notice goes to the repository.
-    #[serde(default)]
+    #[serde(default, alias = "target")]
     pub to: Option<String>,
 }
 

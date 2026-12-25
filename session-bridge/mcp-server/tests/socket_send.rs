@@ -265,3 +265,15 @@ fn a_notice_over_the_bound_is_refused_and_nothing_is_sent() {
     assert!(err.to_string().contains("body"), "{err}");
     assert!(rx.recv_timeout(Duration::from_millis(300)).is_err());
 }
+
+/// send_message names it `target`: dropped without a word, a message to one session would go to
+/// the whole repository.
+#[test]
+fn post_notice_args_accept_target_as_an_alias_for_to() {
+    for key in ["to", "target"] {
+        let args: session_bridge_mcp::tools::PostNoticeArgs =
+            serde_json::from_value(serde_json::json!({"title": "t", "body": "b", key: TARGET}))
+                .unwrap();
+        assert_eq!(args.to.as_deref(), Some(TARGET), "{key}");
+    }
+}
