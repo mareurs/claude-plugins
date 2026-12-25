@@ -94,8 +94,8 @@ exactly the drift the release exists to repair.
 
 ## Where to push
 
-Pushes of this repository go to `origin` `experiments-albert`, not `main` (operator, 2026-12-25): `git push origin <sha>:refs/heads/experiments-albert`. Name the remote and the branch each time: on the laptop, local `main` tracks the remote `desktop`, whose folder does not exist there.
+Pushes of this repository go to `origin` `experiments-micurs`, not `main` (operator, 2026-12-25): `git push origin <sha>:refs/heads/experiments-micurs`. The operator had `experiments-albert` deleted the same day: do not make it again. Name the remote and the branch each time: on the laptop, local `main` tracks the remote `desktop`, whose folder does not exist there.
 
 A push to `origin/main` publishes to everyone who installs from GitHub and starts the workflow `auto-bump`, which can commit version bumps. Push there only when the operator names `main`.
 
-CI starts by itself only on `main` and on pull requests. For another branch: `gh workflow run cross-platform-hooks.yml --ref experiments-albert`.
+CI starts by itself only on `main` and on pull requests. For another branch: `gh workflow run cross-platform-hooks.yml --ref experiments-micurs`.
