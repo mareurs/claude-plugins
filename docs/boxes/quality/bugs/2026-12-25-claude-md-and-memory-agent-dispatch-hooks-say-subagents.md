@@ -16,4 +16,10 @@ status_since: 2026-12-25
 
 **Why it matters:** the claim is the stated reason for the 3.4 KB SubagentStart pointer. If the server instructions do arrive, the pointer's STEP 3 routing rules duplicate them, and the pointer can shrink to STEP 1-2 (load the tools, enter the project).
 
-**To verify:** dispatch one subagent with a brief that forbids tool calls and ask whether the block is present; then one that makes a single ToolSearch call. Correct both texts from the result.
+**Probed 2026-12-25 (same session, two Opus subagents, one run each):**
+- A subagent forbidden to call any tool: the codescout server-instructions section is absent; the SubagentStart block is present. Nine codescout tools were callable at once (create_file, edit_code, edit_file, grep, memory, read_file, run_command, search_by_description, symbols) and five were deferred names (get_guide, references, symbol_at, tree, workspace).
+- A subagent that made exactly one ToolSearch call: absent before the call; after it a system message arrived with "# MCP Server Instructions" and "## codescout" ("codescout MCP — code intelligence." / "## Iron Laws (never X, do Y)"). The probe cannot tell whether ToolSearch caused it or any first tool call does.
+
+**Reading:** the narrow claim holds: the hook is the only channel before the first tool call. The broad sentence "Subagents do not receive codescout server_instructions" is wrong on this version: they arrive after the first call. Memory `agent-dispatch-hooks` line 175 also says the codescout tools "are deferred in a subagent"; nine of fourteen were callable without ToolSearch.
+
+**Fix:** reword both texts to "the server instructions reach a subagent only after its first tool call". The pointer stays; whether STEP 3 can shrink needs a measurement of first-call routing errors without it.
