@@ -51,6 +51,6 @@ Each follows the operator's mark and the operator's own reason. Where the operat
 
 ## Now
 
-**Operator, 2026-12-26 (in chat, after reading this entry):** the result reads 9 of 10, not 8: the corrected mark of row 21 was the operator's own slip, not a disagreement, and scoring the first mark was a fault of the sheet (filed in overseer, `annotator/lessons/2026-12-25-a-mark-the-operator-calls-their-own-slip-is-scored-as-a`). The codebook is good enough; the caution above ("exactly on the threshold, fragile") is overstated. Do not hold step 3 for more checks of the codebook.
+**2026-12-26, after step 3:** the start text will not be chosen by kind (`kinds.py`: one uniform text did as well as the chosen one; memory `where-agents-listen`). So nothing in the product reads this codebook, and the six sentences need no ruling for it. The codebook stays a vocabulary for describing sessions (mining, reviews). The operator's revised marks on the sheet (row 1 `examine`, row 4 `shape`, row 21 `operate`) agree with sentences 1, 2 and 3 as they stand here. Close this entry when the operator says the codebook is not to be kept up, or promote it to `knowledge/patterns` if it is.
 
-The operator did not rule on the six sentences one by one. They stand as the working text of v1.1 for step 3 until the operator changes one. The open point of sentence 3 (a session copy between profiles) stays `errand`, as marked.
+Operator, 2026-12-26 (in chat): the slice reads 9 of 10 at least, the corrected mark was the operator's own slip; the codebook is good enough.
