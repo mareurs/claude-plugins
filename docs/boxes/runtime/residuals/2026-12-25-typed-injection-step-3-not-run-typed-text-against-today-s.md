@@ -15,13 +15,8 @@ Step 2 showed the channel works. Not measured: whether a text chosen by session 
 
 ## Now
 
-**2026-12-26: the operator's blind slice is scored; codebook v1 is kept.** Overseer entry `system/operator-labeling/2026-12-25-session-kinds-sheet-tsv-20-held-out-session-starts-mark-the` (status scored, overseer commit 912ae5b8). 10 random rows count; the operator's first marks agree with the whole-session model label on 8 (0.80, exactly the threshold), on 9 with one mark the operator corrected after seeing the definition. The model that saw only the first prompt: 8 of 10.
+**2026-12-26: the operator's blind slice is scored and the operator reads it as 9 of 10; codebook v1 is kept** (overseer entry `system/operator-labeling/2026-12-25-session-kinds-sheet-tsv-20-held-out-session-starts-mark-the`, scored). The recount without agent-typed starts and the six boundary sentences are in [[2026-12-25-session-start-kinds-codebook-v1-is-kept-six-boundary]]; the operator said not to hold step 3 for more checks of the codebook, and the sentences are the working text of v1.1.
 
-**Done since:** the recount without the starts an agent typed, and a draft of six boundary sentences with two rules beside them; both are in [[2026-12-25-session-start-kinds-codebook-v1-is-kept-six-boundary]].
+**Still before step 3:** only the operator's go-ahead for the run (about 10-15 USD). The rule questions do not block it: the slice settled the unit (the first prompt) and the human slice; the rare kinds `plan` and `thread` stay, since the operator used both; who classifies in live use is not needed for a test whose scenarios have a known kind.
 
-**Still before step 3, all with the operator:**
-1. The ruling on the six sentences of that entry, and its open point (is a session copy between profiles an `errand` or an `operate`).
-2. The answers to rule questions 1-4 of typed injection (unit, rare kinds, who classifies, human slice). The slice gives evidence for two of them: the first prompt alone is the unit the operator marks by, and a first prompt with no object should get no kind.
-3. The go-ahead for the run (about 10-15 USD).
-
-**For the design of step 3:** the reference for a kind near a boundary is the operator's rule, not the whole-session model label. "Four models agree" matched the operator's first mark on 10 of 14 rows.
+**For the design of step 3:** the reference for a kind near a boundary is the operator's rule, not the whole-session model label. A first prompt with no object gets no kind and keeps the uniform text.

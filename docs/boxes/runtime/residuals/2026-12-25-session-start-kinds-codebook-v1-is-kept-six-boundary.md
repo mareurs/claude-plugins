@@ -48,3 +48,9 @@ Each follows the operator's mark and the operator's own reason. Where the operat
 5 of the 80 held-out sessions had a first prompt typed by an agent; the reference labelled all 5 `errand`. Without them (75 sessions): `target` 13, `examine` 13, `delegated` 12, `queue` 10, `operate` 9, `errand` 7, `shape` 5, `unclear` 4, `thread` 1, `plan` 1. Agreement with the whole-session Opus label: Opus on the first prompt 69 of 75 (kappa 0.908; with them 74 of 80, 0.914); Opus on prompts 1 to 3: 74 of 75 (0.985); Haiku on prompts 1 to 3: 68 of 75 (0.892). The agreement between models hardly moves; the share of `errand` falls from 15% to 9%. Model against model is 0.89 to 0.99; the operator against the model is 8 of 10. The first figure is not a measure of the second.
 
 **Waits for the operator:** yes or no on each of the six sentences, the open point of sentence 3, and the two rules beside them.
+
+## Now
+
+**Operator, 2026-12-26 (in chat, after reading this entry):** the result reads 9 of 10, not 8: the corrected mark of row 21 was the operator's own slip, not a disagreement, and scoring the first mark was a fault of the sheet (filed in overseer, `annotator/lessons/2026-12-25-a-mark-the-operator-calls-their-own-slip-is-scored-as-a`). The codebook is good enough; the caution above ("exactly on the threshold, fragile") is overstated. Do not hold step 3 for more checks of the codebook.
+
+The operator did not rule on the six sentences one by one. They stand as the working text of v1.1 for step 3 until the operator changes one. The open point of sentence 3 (a session copy between profiles) stays `errand`, as marked.
