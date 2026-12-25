@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Colocated test for the transcripts-miner skill: the pytest folder of the box template, and structure checks.
+# The structure checks match phrases: they prove that the text names what it must, not that an agent follows it.
+set -uo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SKILL="$SCRIPT_DIR/SKILL.md"
+BOX="$SCRIPT_DIR/transcripts-box"
+BOXES_MD="$SCRIPT_DIR/../box-layout/references/boxes.md"
+PASS=0; FAIL=0
+pass() { echo "PASS: $1"; PASS=$((PASS+1)); }
+fail() { echo "FAIL: $1 -- $2"; FAIL=$((FAIL+1)); }
+has() { grep -qF -- "$1" "$SKILL" 2>/dev/null && pass "SKILL.md names: $1" || fail "SKILL.md names: $1" "absent"; }
+
+for text in 'codescout transcripts search' 'codescout box new' '--project <main>' 'READER_VERSION' '--hidden' \
+            '/.codescout/derived.db*' 'references/claude-code-linux.md' 'buddy:codescout-pika' \
+            'tool_error' 'refused' 'timeout' 'exit'; do
+  has "$text"
+done
+
+# every verb of the template is in SKILL.md, and every verb SKILL.md calls is in the template
+for file in "$BOX"/scripts/*.py; do
+  verb="$(basename "$file" .py)"
+  [ "$verb" = tx ] || has "\`$verb"
+done
+while read -r verb; do
+  case "$verb" in add|check|close|edit|list|promote|show) continue ;; esac
+  [ -f "$BOX/scripts/$verb.py" ] && pass "verb exists: $verb" || fail "verb exists: $verb" "no scripts/$verb.py"
+done < <(grep -oE 'codescout box codescout/transcripts [a-z]+' "$SKILL" 2>/dev/null | awk '{print $4}' | sort -u)
+
+lines=$(wc -l < "$SKILL" 2>/dev/null || echo 999)
+[ "$lines" -le 90 ] && pass "SKILL.md is at most 90 lines" || fail "SKILL.md is at most 90 lines" "$lines"
+[ -f "$SCRIPT_DIR/references/claude-code-linux.md" ] && pass "the format reference exists" || fail "the format reference exists" "missing"
+body=$(awk 'n>=2; /^---$/{n++}' "$BOX/readme.md" | wc -c)
+[ "$body" -lt 3000 ] && pass "the box readme body is under 3000 bytes" || fail "the box readme body is under 3000 bytes" "$body"
+grep -qF '| `codescout-companion:transcripts-miner` | `transcripts-box` |' "$BOXES_MD" \
+  && pass "box-layout lists the template" || fail "box-layout lists the template" "no row in references/boxes.md"
+
+if python3 -c 'import pytest' >/dev/null 2>&1; then
+  if out="$(python3 -m pytest -q -p no:cacheprovider "$BOX/scripts/tests" 2>&1)"; then
+    pass "the scripts of the template: $(tail -1 <<<"$out")"
+  else
+    echo "$out"; fail "the scripts of the template" "pytest failed"
+  fi
+else
+  echo "SKIP: pytest not found; the tests of the template's scripts were NOT run"
+fi
+
+echo; echo "transcripts-miner: $PASS passed, $FAIL failed"
+[ "$FAIL" -eq 0 ]
