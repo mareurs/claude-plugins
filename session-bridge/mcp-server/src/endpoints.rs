@@ -12,8 +12,6 @@ use crate::paths::{profile_matches, profile_of, short_profile};
 use serde::Deserialize;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::time::{Duration, Instant};
 
 /// Clock ticks per second of the times in `/proc/<pid>/stat` (USER_HZ). 100 is the Linux
 /// default and a fixed kernel ABI value on the mainstream architectures. `sysconf(_SC_CLK_TCK)`
@@ -312,43 +310,43 @@ pub fn claude_pid_of(roots: &Roots, start_pid: u32) -> Option<u32> {
     None
 }
 
-/// The repository's main work tree for `cwd` (shared by its linked worktrees), or
-/// `None` when `cwd` is not in a git repository, git is missing, or it takes over 2 s.
+/// The repository's main work tree for `cwd` (shared by its linked worktrees; for a bare repository
+/// or a submodule, the common git directory), or `None` when `cwd` is not in a git repository. It
+/// reads the files that `git rev-parse --git-common-dir` reads and starts no process: a listing asks
+/// for every session, and on a loaded machine a `git` can take seconds.
 pub fn repo_of(cwd: &Path) -> Option<PathBuf> {
-    let mut child = Command::new("git")
-        .arg("-C")
-        .arg(cwd)
-        .args(["rev-parse", "--path-format=absolute", "--git-common-dir"])
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .ok()?;
-    let deadline = Instant::now() + Duration::from_secs(2);
-    let status = loop {
-        match child.try_wait().ok()? {
-            Some(s) => break s,
-            None if Instant::now() >= deadline => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return None;
-            }
-            None => std::thread::sleep(Duration::from_millis(10)),
-        }
-    };
-    if !status.success() {
-        return None;
-    }
-    let mut out = String::new();
-    std::io::Read::read_to_string(&mut child.stdout.take()?, &mut out).ok()?;
-    let common = PathBuf::from(out.trim());
-    if !common.is_absolute() {
-        return None;
-    }
+    let start = cwd.canonicalize().ok()?;
+    let common = start.ancestors().find_map(|dir| {
+        let dot = dir.join(".git");
+        let linked = std::fs::read_to_string(&dot)
+            .ok()
+            .and_then(|s| Some(dir.join(s.strip_prefix("gitdir:")?.trim())));
+        [Some(dot), linked, Some(dir.to_path_buf())]
+            .into_iter()
+            .flatten()
+            .find_map(|d| common_dir(&d))
+    })?;
     if common.file_name().is_some_and(|n| n == ".git") {
         common.parent().map(Path::to_path_buf)
     } else {
         Some(common)
+    }
+}
+
+/// The common git directory of `dir` when `dir` is a git directory: `dir` itself, or what its
+/// `commondir` file names (a linked worktree).
+fn common_dir(dir: &Path) -> Option<PathBuf> {
+    if std::fs::symlink_metadata(dir.join("HEAD")).is_err() {
+        return None;
+    }
+    let common = match std::fs::read_to_string(dir.join("commondir")) {
+        Ok(s) => dir.join(s.trim()),
+        Err(_) => dir.to_path_buf(),
+    };
+    if common.join("objects").is_dir() && common.join("refs").is_dir() {
+        common.canonicalize().ok()
+    } else {
+        None
     }
 }
 

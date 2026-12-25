@@ -172,7 +172,7 @@ Install the native `agy` plugin bundle after building the binary:
 ./harnesses/agy/install.sh
 ```
 
-- **Caller identity:** a call made from inside `agy` resolves to its own `Session::Agy` via `ANTIGRAVITY_CONVERSATION_ID` (and `ANTIGRAVITY_APP_DATA_DIR`), or via the parent `agy` process's unique presence lock; an `agy` host still owns its calls before an outer Claude Code session or an inherited `CODEX_THREAD_ID`, and fails closed when ambiguous. `list_sessions` (repo-filtered, with `(you)`), `ask_session` (to Claude/Codex/OpenCode/agy), `send_message` (to Codex/OpenCode/agy), and `post_notice` work from `agy`.
+- **Caller identity:** a call made from inside `agy` resolves to its own `Session::Agy` via `ANTIGRAVITY_CONVERSATION_ID` (and `ANTIGRAVITY_APP_DATA_DIR`), or via the parent `agy` process's unique presence lock; an `agy` host still owns its calls before an outer Claude Code session or an inherited `CODEX_THREAD_ID`, and fails closed when ambiguous. `list_sessions` (repo-filtered, with `(you)`), `ask_session` (to Claude/Codex/OpenCode/agy), `send_message` (to any of the four), and `post_notice` work from `agy`.
 - **Receiving notices:** the plugin wires `SessionStart` and `PreInvocation` to `session-bridge hook <event> --harness agy`, injecting repo broadcasts (settled unfiltered by `agy-filter`) and addressed notices (`post_notice(to=<agy>)`).
 - **`ask_session` to `agy`:** the question goes into the live conversation as a notice addressed to it, which the `PreInvocation` hook injects at its next model call; the `agy` agent answers with `post_notice(to=<asker>)`. The asker waits up to `timeout_s`, then gets `status: pending`, and the answer arrives as an addressed notice. An idle `agy` conversation wakes for the question when its wait runs (below), else it reads it after its user's next prompt. It is not read-only: the conversation may act, and the question and the answer stay in its history. Refused before posting: a `model`, a question that is blank, longer than 3500 characters or contains NUL, an OpenCode asker (`post_notice` cannot address an answer to it), and an asker or `agy` conversation outside a git repository. A fork would pay the whole context as uncached input, because `agy` binds a conversation's prompt cache to the process that holds it. The local operator CLI cannot ask an `agy` session (it has no session to receive the answer).
 - **`send_message` to `agy`:** the message (at most 4000 characters, refused over 4800) goes in as a notice addressed to the conversation. The result says `observed` when the conversation's hook handed it to its model within `timeout_s`, else `queued`, and the reason says whether a wait runs there. The operator's `send` has no session of its own and is refused.
@@ -182,7 +182,9 @@ Install the native `agy` plugin bundle after building the binary:
 ## Tools
 
 - **`list_sessions(all = false)`** lists the live sessions, one line each, sorted by profile and pid:
-  `<key> session=<id> name=<name> kind=<kind> status=<status> cwd=<dir> repo=<dir>`. The key is
+  `<key> harness=<harness> session=<id> name=<name> status=<status> repo=<dir> uds=<socket>`. A
+  `cwd=<dir>` stands before `repo` when it is another directory, a `kind=<kind>` before `status` when it
+  is not `interactive`, and `uds` is the messaging socket of a Claude Code session. The key is
   `<short profile>:<pid>` (`main` for `.claude`, `x` for `.claude-x`). Your own line carries `(you)`.
   `repo` is the main work tree of the repository (the parent of its git common directory when that
   is named `.git`, else the common directory itself), so
@@ -453,7 +455,7 @@ with the config dir of the session it serves.
 
 ## Slash command
 
-`/sessions` calls `list_sessions` and shows key, kind, status, name and repo for each live session.
+`/sessions` calls `list_sessions` and shows key, harness, status, name and repo for each live session.
 
 ## Command line
 

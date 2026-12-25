@@ -122,24 +122,51 @@ impl Session {
         })
     }
 
+    /// One line of `list_sessions`. It leaves out what the line says already: the profile, the data
+    /// directory and the process of a Codex or agy session (its key names it), the usual kind
+    /// `interactive`, and a cwd that is the repository. `uds=` stays the last field: `dm-core.ts`
+    /// reads it there.
     pub fn render(&self, you: bool) -> String {
-        match self {
-            Self::Claude(e)=>format!("{}{} harness=claude session={} name={} kind={} status={} cwd={} repo={}{}",e.key(),if you{" (you)"}else{""},e.session_id,
-                clean(e.name.as_deref().unwrap_or("-")),clean(e.kind.as_deref().unwrap_or("-")),clean(e.status.as_deref().unwrap_or("-")),
-                clean(&e.launch_cwd.to_string_lossy()),repo_of(&e.launch_cwd).map(|p|clean(&p.to_string_lossy())).unwrap_or_else(||"-".into()),
-                e.socket.as_ref().map(|p|format!(" uds={}",clean(&p.to_string_lossy()))).unwrap_or_default()),
-            Self::Codex(e)=>format!("{}{} harness=codex session={} pid={} profile={} name={} status=loaded cwd={} repo={}",clean(&e.key()),if you{" (you)"}else{""},
-                e.session_id,e.pid,clean(&e.config_dir.to_string_lossy()),clean(e.name.as_deref().unwrap_or("-")),
-                e.cwd.as_ref().map(|p|clean(&p.to_string_lossy())).unwrap_or_else(||"-".into()),
-                e.cwd.as_ref().and_then(|p|repo_of(p)).map(|p|clean(&p.to_string_lossy())).unwrap_or_else(||"-".into())),
-            Self::OpenCode(e)=>format!("{}{} harness=opencode session={} name={} status={} cwd={} repo={}",clean(&e.key()),if you{" (you)"}else{""},
-                e.session_id,clean(e.title.as_deref().unwrap_or("-")),if e.running{"running"}else{"idle"},
-                e.directory.as_ref().map(|p|clean(&p.to_string_lossy())).unwrap_or_else(||"-".into()),
-                e.directory.as_ref().and_then(|p|repo_of(p)).map(|p|clean(&p.to_string_lossy())).unwrap_or_else(||"-".into())),
-            Self::Agy(e)=>{let (name,status)=agy_summary(&e.data_dir,&e.session_id);format!("{}{} harness=agy session={} name={} status={} pid={} data_dir={} cwd={} repo={}",clean(&e.key()),if you{" (you)"}else{""},
-                e.session_id,clean(name.as_deref().unwrap_or("-")),clean(status.as_deref().unwrap_or("-")),e.pid,clean(&e.data_dir.to_string_lossy()),clean(&e.cwd.to_string_lossy()),
-                repo_of(&e.cwd).map(|p|clean(&p.to_string_lossy())).unwrap_or_else(||"-".into()))},
+        let (name, status, cwd) = match self {
+            Self::Claude(e) => (e.name.clone(), e.status.clone(), Some(&e.launch_cwd)),
+            Self::Codex(e) => (e.name.clone(), Some("loaded".into()), e.cwd.as_ref()),
+            Self::OpenCode(e) => {
+                let status = if e.running { "running" } else { "idle" };
+                (e.title.clone(), Some(status.into()), e.directory.as_ref())
+            }
+            Self::Agy(e) => {
+                let (name, status) = agy_summary(&e.data_dir, &e.session_id);
+                (name, status, Some(&e.cwd))
+            }
+        };
+        let or_dash = |s: Option<&str>| clean(s.unwrap_or("-"));
+        let mut line = format!(
+            "{}{} harness={} session={} name={}",
+            clean(&self.key()),
+            if you { " (you)" } else { "" },
+            self.harness(),
+            self.session_id(),
+            or_dash(name.as_deref()),
+        );
+        if let Self::Claude(e) = self {
+            if let Some(kind) = e.kind.as_deref().filter(|k| *k != "interactive") {
+                line.push_str(&format!(" kind={}", clean(kind)));
+            }
         }
+        line.push_str(&format!(" status={}", or_dash(status.as_deref())));
+        let repo = cwd.and_then(|c| repo_of(c));
+        if cwd != repo.as_ref() || cwd.is_none() {
+            let cwd = cwd.map(|c| c.to_string_lossy());
+            line.push_str(&format!(" cwd={}", or_dash(cwd.as_deref())));
+        }
+        let repo = repo.as_ref().map(|r| r.to_string_lossy());
+        line.push_str(&format!(" repo={}", or_dash(repo.as_deref())));
+        if let Self::Claude(e) = self {
+            if let Some(socket) = &e.socket {
+                line.push_str(&format!(" uds={}", clean(&socket.to_string_lossy())));
+            }
+        }
+        line
     }
 }
 /// Split `sessions` into those whose repository is `repo` and those that are not.

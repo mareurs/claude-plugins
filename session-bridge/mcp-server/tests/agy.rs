@@ -191,7 +191,11 @@ fn an_agy_session_resolves_and_renders_as_harness_agy() {
     let line = hit.render(false);
     assert!(line.contains(" harness=agy "), "{line}");
     assert!(line.contains(&format!(" session={A} ")), "{line}");
-    assert!(line.contains(" pid=9 "), "{line}");
+    // The key names the data directory, and `sessions --json` has the process.
+    assert!(
+        !line.contains("pid=") && !line.contains("data_dir="),
+        "{line}"
+    );
 }
 
 /// A process tree `30 -> 31 -> 32` (32 is the bridge's MCP server). Pid 30 runs `top`; pid 31

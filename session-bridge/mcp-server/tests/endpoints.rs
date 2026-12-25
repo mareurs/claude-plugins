@@ -501,3 +501,88 @@ fn pid_alive_is_true_for_a_proc_dir_only() {
     std::fs::write(fx.dir.path().join("proc").join("14"), "").unwrap();
     assert!(!pid_alive(&fx.roots(), 14));
 }
+
+/// `repo_of` starts no process. It must name what `git` itself names, for every layout.
+#[test]
+fn repo_of_agrees_with_git_for_every_layout() {
+    let d = tempfile::Builder::new()
+        .prefix("sbg")
+        .tempdir_in("/tmp")
+        .unwrap();
+    let root = d.path().canonicalize().unwrap();
+    let git = |dir: &Path, args: &[&str]| {
+        let out = std::process::Command::new("git")
+            .current_dir(dir)
+            .args([
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                "core.hooksPath=/dev/null",
+            ])
+            .args(["-c", "protocol.file.allow=always", "-c", "user.name=T"])
+            .args(["-c", "user.email=t@example.invalid"])
+            .args(args)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .stdin(std::process::Stdio::null())
+            .output()
+            .unwrap();
+        out.status
+            .success()
+            .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
+    };
+    let ok = |dir: &Path, args: &[&str]| git(dir, args).unwrap_or_else(|| panic!("git {args:?}"));
+    for dir in ["main/a/b", "plain", "outer"] {
+        std::fs::create_dir_all(root.join(dir)).unwrap();
+    }
+    let main = root.join("main");
+    ok(&main, &["init", "-q"]);
+    ok(&main, &["commit", "-q", "--allow-empty", "-m", "one"]);
+    ok(&main, &["worktree", "add", "-q", "../linked"]);
+    ok(&root, &["clone", "-q", "--bare", "main", "bare.git"]);
+    ok(
+        &root.join("bare.git"),
+        &["worktree", "add", "-q", "../of-bare"],
+    );
+    ok(
+        &root,
+        &["init", "-q", "--separate-git-dir", "store", "apart"],
+    );
+    ok(&root.join("outer"), &["init", "-q"]);
+    ok(
+        &root.join("outer"),
+        &["submodule", "add", "-q", "../main", "sub"],
+    );
+    std::os::unix::fs::symlink(main.join("a"), root.join("link")).unwrap();
+    // A `.git` that is no repository does not hide the one above it.
+    std::fs::create_dir_all(main.join("a/empty/.git")).unwrap();
+
+    for (cwd, in_repo) in [
+        ("main", true),
+        ("main/a/b", true),
+        ("main/a/empty", true),
+        ("main/.git", true),
+        ("main/.git/refs", true),
+        ("main/.git/worktrees/linked", true),
+        ("link/b", true),
+        ("linked", true),
+        ("bare.git", true),
+        ("of-bare", true),
+        ("apart", true),
+        ("outer/sub", true),
+        ("plain", false),
+    ] {
+        let dir = root.join(cwd);
+        let want = git(
+            &dir,
+            &["rev-parse", "--path-format=absolute", "--git-common-dir"],
+        )
+        .map(PathBuf::from)
+        .map(|c| match c.file_name() {
+            Some(n) if n == ".git" => c.parent().unwrap().to_path_buf(),
+            _ => c,
+        });
+        assert_eq!(want.is_some(), in_repo, "{cwd}: what git says");
+        assert_eq!(repo_of(&dir), want, "{cwd}");
+    }
+}

@@ -9,11 +9,11 @@ const FALLTHROUGH = 'beneath'
 const TOOL = 'mcp__plugin_session-bridge_session-bridge__post_notice'
 const ok = (text: string) => ({ value: { content: [{ type: 'text', text }], isError: false } })
 
-const ME = 'codemode:1111 (you) harness=claude session=11111111-aaaa name=me kind=interactive status=idle cwd=/r repo=/r uds=/run/user/1000/cc-socks/1.sock'
-const PEER = 'codemode:2222 harness=claude session=4aeeff76-bbbb name=claude-plugins-b9 kind=interactive status=idle cwd=/r repo=/r uds=/run/user/1000/cc-socks/2.sock'
+const ME = 'codemode:1111 (you) harness=claude session=11111111-aaaa name=me status=idle repo=/r uds=/run/user/1000/cc-socks/1.sock'
+const PEER = 'codemode:2222 harness=claude session=4aeeff76-bbbb name=claude-plugins-b9 status=idle repo=/r uds=/run/user/1000/cc-socks/2.sock'
 const OTHER = 'sdd:3333 harness=claude session=4aeeff77-cccc name=claude-plugins-b9 kind=interactive status=idle cwd=/r repo=/r uds=/run/user/1000/cc-socks/3.sock'
 const NOSOCK = 'codemode:4444 harness=claude session=99999999-dddd name=quiet kind=interactive status=idle cwd=/r repo=/r'
-const CODEX = 'codex:5 harness=codex session=cx-1 pid=5 profile=/c name=cx status=loaded cwd=/r repo=/r'
+const CODEX = 'codex:5 harness=codex session=cx-1 name=cx status=loaded cwd=/r/a repo=/r'
 const LIST = [ME, PEER, NOSOCK, CODEX].join('\n')
 
 function world(on: any, list: string | 'throw', send: 'ok' | 'deny' | 'throw' = 'ok') {

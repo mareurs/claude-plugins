@@ -563,3 +563,45 @@ fn split_by_repo_counts_linked_worktrees_as_the_same_repo() {
         "33333333-3333-3333-3333-333333333333"
     );
 }
+
+/// A listing line does not say a thing twice: a cwd that is the repository, the usual kind, and
+/// what the key of a Codex thread names already.
+#[test]
+fn a_row_leaves_out_what_it_says_already() {
+    let d = tempfile::tempdir().unwrap();
+    let repo = d.path().canonicalize().unwrap().join("repo");
+    std::fs::create_dir_all(repo.join("sub")).unwrap();
+    assert!(std::process::Command::new("git")
+        .args(["init", "-q"])
+        .current_dir(&repo)
+        .status()
+        .unwrap()
+        .success());
+    let Session::Claude(mut e) = cc("id-1") else {
+        unreachable!()
+    };
+    e.name = Some("fix the parser".into());
+    e.kind = Some("interactive".into());
+    e.status = Some("idle".into());
+    e.launch_cwd = repo.clone();
+    let key = Session::Claude(e.clone()).key();
+    let at = repo.display();
+    let row =
+        |e: &session_bridge_mcp::endpoints::Endpoint| Session::Claude(e.clone()).render(false);
+    assert_eq!(
+        row(&e),
+        format!("{key} harness=claude session=id-1 name=fix the parser status=idle repo={at}")
+    );
+    e.kind = Some("background".into());
+    e.launch_cwd = repo.join("sub");
+    assert_eq!(
+        row(&e),
+        format!("{key} harness=claude session=id-1 name=fix the parser kind=background status=idle cwd={at}/sub repo={at}")
+    );
+    e.launch_cwd = "/definitely/not/here".into();
+    assert!(
+        row(&e).ends_with(" cwd=/definitely/not/here repo=-"),
+        "{}",
+        row(&e)
+    );
+}

@@ -12,6 +12,8 @@ trap 'rm -rf "$TMP"' EXIT
 echo "── session-bridge-run-sh ──"
 
 make_hook_hosts "$TMP/bin"
+# A Claude Code started through its versioned binary has the version as its process name.
+cp "$TMP/bin/claude" "$TMP/bin/2.1.357"; cp "$TMP/bin/claude" "$TMP/bin/agy"
 # Emulate unrecognized process names for the fallback case in any host.
 mkdir -p "$TMP/no-host"
 cat > "$TMP/no-host/cat" <<'EOF'
@@ -37,7 +39,7 @@ EOF
   : >"$TMP/calls.log"
 }
 
-# run_sh <claude|codex|none> <args>: sets RC, OUT, ERR.
+# run_sh <claude|codex|none> <args>: sets RC, OUT, ERR. INNER, when set, is a host started by that one.
 run_sh() {
   local host="$1"
   shift
@@ -45,7 +47,7 @@ run_sh() {
   if [ "$host" = none ]; then
     set -- env PATH="$TMP/no-host:$PATH" "$RUN_SH" "$@"
   else
-    set -- "$TMP/bin/$host" "$RUN_SH" "$@"
+    set -- "$TMP/bin/$host" ${INNER:+"$TMP/bin/$INNER"} "$RUN_SH" "$@"
   fi
   # EP, when set, is the entrypoint the host would export (cli = interactive, sdk-cli = claude -p);
   # unset otherwise, so the session that runs this suite does not leak its own.
@@ -112,6 +114,13 @@ for ev in session-start prompt post-tool; do
       pass "control: under $host, $ev still calls hook $ev with no harness flag"
     else fail "control: under $host, $ev" "rc=$RC calls=[$(cat "$TMP/calls.log")]"; fi
   done
+done
+# The nearest host decides, also when it carries its version as its name.
+for inner in 2.1.357 claude agy; do
+  fake 0; INNER=$inner run_sh codex prompt
+  if [ "$RC" -eq 0 ] && grep -qx "hook prompt" "$TMP/calls.log"; then
+    pass "codex > $inner: the nearest host is not codex, so no harness flag"
+  else fail "codex > $inner" "rc=$RC calls=[$(cat "$TMP/calls.log")]"; fi
 done
 mkdir -p "$TMP/home/.claude"; touch "$TMP/home/.claude/session-bridge-wake"
 fake 0; run_sh codex watch

@@ -4,10 +4,11 @@
 bin="$HOME/.cargo/bin/session-bridge"; [ -x "$bin" ] || exit 0
 # The same hooks.json runs under Codex when the plugin is added there. The binary's default harness
 # is claude, so name Codex when the nearest agent process above us is `codex` (comm, as the
-# companion's isCodexHost does). Linux only, like the bridge: no /proc means Claude Code.
+# companion's isCodexHost does). A Claude Code started through its versioned binary has the version
+# as comm (`2.1.357`). Linux only, like the bridge: no /proc means Claude Code.
 host=claude; pid=$$; hop=0
 while [ "$hop" -lt 10 ] && [ "${pid:-0}" -gt 1 ]; do
-  case "$(cat "/proc/$pid/comm" 2>/dev/null)" in codex) host=codex; break ;; claude) break ;; esac
+  case "$(cat "/proc/$pid/comm" 2>/dev/null)" in codex) host=codex; break ;; claude|agy|[0-9]*.[0-9]*.[0-9]*) break ;; esac
   pid="$(sed 's/^.*) //' "/proc/$pid/stat" 2>/dev/null | cut -d' ' -f2)"; hop=$((hop + 1))
 done
 case "$1" in
