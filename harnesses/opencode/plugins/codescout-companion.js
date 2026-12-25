@@ -244,7 +244,7 @@ OpenCode's native read/grep/glob/bash/edit/write on source files:
 
 Three rules that are not optional here:
 1. Never full-read a source file; take a symbols() overview first, then pull the body you need.
-2. Markdown is read with read_markdown (heading-addressed), not read_file.
+2. Markdown is read with codescout read_file: it returns the heading map, and heading= reads one section.
 3. Structural code edits go through edit_code; text/import edits through edit_file.
 
 A large result returns as an @ref buffer handle. Query the buffer
