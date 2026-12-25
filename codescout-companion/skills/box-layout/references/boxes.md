@@ -34,6 +34,7 @@ The templates `issues`, `adr`, `laws` and `residuals` make typed collections, of
 | `codescout-companion:box-layout` | `layout-box` |
 | `codescout-companion:reconnaissance` | `recon-box` |
 | `codescout-companion:tracker-hygiene` | `hygiene-box` |
+| `codescout-companion:transcripts-miner` | `transcripts-box` |
 
 A template folder holds `readme.md`, and may hold `scripts/`. Its frontmatter holds `summary`, `lifetime`, and for a template with no `type:`, `entry_kinds`, `statuses` and `initial_status`. It holds no `kind` and no `title`: `box new` writes them. A collection readme copied from another project breaks this contract. Write the whole contract into the frontmatter at once: `box new` refuses one check per call, as `NOT DONE — the bundle <folder> is broken: <problem>; fix it in its folder`, and the row's command succeeds when it prints `created`. The problems it names:
 

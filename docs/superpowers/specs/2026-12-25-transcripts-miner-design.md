@@ -1,6 +1,6 @@
 # transcripts-miner: a skill with a box of transcript mining scripts
 
-Date: 2026-12-25. Size: small to medium. The operator set the requirements (generic, for colleagues too, every agent can extend it, the skill makes the box and the scripts at its first run). The design was approved in the operator's name by Broca, not by the operator in person.
+Date: 2026-12-25. Size: small to medium. The operator set the requirements (generic, for colleagues too, every agent can extend it, the skill makes the box and the scripts at its first run). The design was approved in the operator's name by a delegate, not by the operator in person.
 
 ## Intent
 
@@ -8,7 +8,7 @@ An agent that needs a fact from past sessions runs one command or writes a few l
 
 Measured on the workstation, 2026-12-25 (six profiles, 15 GB, a regex classification, so approximate):
 
-- About 1,800 tool calls in 139 sessions carried their own transcript parser. More than half were in `overseer`.
+- About 1,800 tool calls in 139 sessions carried their own transcript parser. More than half were in one other repository.
 - Summing `output_tokens` per line over files changed in the last 14 days gives 3.22 times the sum over distinct messages. Usage repeats, identical, on each line of a message; 44 of 964 session file names are in two or more profiles.
 - `is_error` alone misses most failures: in 5 days, codescout results held 42 with `is_error: true`, 152 with JSON `"ok": false` and 944 with a non-zero `exit_code`.
 
@@ -54,15 +54,16 @@ Picked: **A**, read from the operator's words "the skill makes the box and the s
 
 - Profiles: `$CLAUDE_CONFIG_DIR`, `~/.claude` and `~/.claude-*`, those that hold `projects/`.
 - A record counts once by `uuid`, usage once by `message.id`, a tool call once by its `tool_use` id.
-- A failed call has a class: `tool_error` (`is_error`), `refused` (JSON `ok: false`, or text that starts with `NOT DONE` or `NOT SHOWN`) or `exit` (JSON `exit_code` other than 0). A non-zero exit is often a normal answer (`grep` with no match), so the classes are never added up in silence.
-- A prompt is a person's when `origin.kind` is `human`.
+- A failed call has a class: `tool_error` (`is_error`), `refused` (JSON `ok: false` or `success: false`, or text or `stdout` that starts with `NOT DONE` or `NOT SHOWN`), `timeout` (JSON `timed_out`) or `exit` (JSON `exit_code` other than 0). A non-zero exit is often a normal answer (`grep` with no match), so the classes are never added up in silence.
+- A prompt is a person's when `origin.kind` is `human`. Prompts queued while the agent works count too.
+- A turn that a fork copied belongs to the session that `forkedFrom` names.
 
 **Verbs of v1.** Each takes `--since` (default `7d`), `--session`, and `--all-projects` (default: this repository), and prints a scope line first.
 
 - `errors`: failed tool calls by tool, class and first line.
 - `cost`: tokens per session and model. Tokens only, because prices change.
 - `skills`: skill loads by the `Skill` tool and by slash command, counted apart.
-- `timeline`: one session in order: prompts, tool calls, failures. It needs `--session`.
+- `session <id>`: one session in order: prompts, tool calls, failures. (`timeline` is a core verb name of every box, so a script cannot take it.)
 
 **Method in `SKILL.md`.** The agent picks the first that fits: search by meaning; a verb the box lists; a short script over `tx`. A script that is useful a second time becomes `scripts/<verb>.py` with a test.
 
@@ -72,13 +73,13 @@ Picked: **A**, read from the operator's words "the skill makes the box and the s
 
 ## Limits
 
-- A fork copies earlier turns into its own file. They count once, for the file with the oldest modification time, so totals are right and the split between a session and its fork can be off.
+- A transcript does not hold every request, so tokens are a lower bound (about 96% of the output tokens on 74 sessions, and about 1% of the uncached input).
 - Claude Code deletes old transcripts, so a count over a long period is a lower bound.
 - `origin.kind` was measured only on files changed in the last 3 days. Older records may lack it.
 
 ## Checks
 
-- `tx.py` and each verb: pytest on made-up transcripts that hold repeated usage lines, a copied session, a fork, the three failure classes and a broken line.
+- `tx.py` and each verb: pytest on made-up transcripts that hold repeated usage lines, a copied session, a fork, the four failure classes and a broken line.
 - Proven in a throwaway repository on 2026-12-25: `box new` copies the scripts and refuses a verb with no test; a verb imports `tx`; a verb added by hand runs at once; a script through `codescout py -` reads `tx`; a replaced `tx.py` reaches every verb, and `box check` reports nothing.
 - The text of the skill is unverified until the eval: the same requests to agents with and without the skill, on made-up transcripts with a known answer.
 

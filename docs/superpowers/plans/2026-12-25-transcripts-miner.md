@@ -27,7 +27,7 @@
 1. A transcript that a live session is writing ends in half a line: the reader skips the line and goes on (Task 1).
 2. A user with only `~/.claude` and no variable set gets results (Task 1).
 3. No transcript matches: the verb prints the scope and `0`, not an empty screen or a traceback (Task 2).
-4. A session prefix that matches two sessions: `timeline` refuses and lists both (Task 2).
+4. A session prefix that matches two sessions: `session` refuses and lists both (Task 2).
 5. A tool result that is a list of blocks, a plain string or absent (Task 1).
 
 ---
@@ -86,8 +86,8 @@ def test_parse_since_refuses_a_word():
 ### Task 2: The four verbs and the box readme
 
 **Files:**
-- Create: `B/readme.md`, `B/scripts/{errors,cost,skills,timeline}.py`
-- Test: `B/scripts/tests/test_{errors,cost,skills,timeline}.py`
+- Create: `B/readme.md`, `B/scripts/{errors,cost,skills,session}.py`
+- Test: `B/scripts/tests/test_{errors,cost,skills,session}.py`
 
 **Interfaces:**
 - Consumes: Task 1's `tx`. Each verb starts with these lines, which `SKILL.md` shows to agents as the start of any script:
@@ -106,14 +106,14 @@ import tx
   - `errors`: rows `<count> <tool> <class> <first line, 100 chars>`, most first, and a last line with one total per class. Two equal failures give `2 Bash tool_error`. Digits in the first line become `N`, so `line 12` and `line 40` are one row.
   - `cost`: one row per session and model with input, cache write, cache read and output tokens; the last row is the total. The two-line message gives output `10`. Subagent tokens count for their session.
   - `skills`: `<count> <skill> tool` and `<count> <name> slash`; the slash name comes from `<command-name>`.
-  - `timeline`: rows by time; a person's prompt is marked `human`; a failure carries its class; each text is cut at 160 characters. No `--session` gives exit 2. A prefix of two sessions gives exit 2 and both ids.
+  - `session <id>` (`timeline` is a core verb name): rows by time; a person's prompt is marked `human`; a failure carries its class; each text is cut at 160 characters. No id gives exit 2. A prefix of two sessions gives exit 2 and both ids.
   - Every verb, no transcript: exit 0, the scope line, then `0`.
 - [ ] **Step 2:** Run `python3 -m pytest -q -p no:cacheprovider B/scripts/tests`. Expected: the new tests FAIL.
 - [ ] **Step 3: Implement the verbs.** The first docstring line is what the box view prints; write it as the question the verb answers.
 - [ ] **Step 4: Write `readme.md`.** Frontmatter as `recon-box`, with `box: codescout`, `collection: transcripts`, `lifetime: stream`, `version: 1`, `entry_kinds: run, trap, friction`, `statuses` open, done, promoted, dropped, `commit: new-entries`, `exit_when: the repository stops mining transcripts`. Body: what each kind holds; the privacy rule (counts and method in the entry, quotes and raw output with `--attach <file> --hidden`); that `tx.py` belongs to the skill and verbs to the repository; the entry template **Question**, **Command**, **Numbers**, **Scope**, **Trap**.
 - [ ] **Step 5:** Run the pytest command. Expected: PASS.
 - [ ] **Step 6: Run it for real** in a throwaway git repository with `[project]` and `name` in `.codescout/project.toml`: `codescout box new B --title "Transcript mining"`, each verb once, `codescout box codescout/transcripts check`. Expected: four verbs and `tx` listed, `no findings`.
-- [ ] **Step 7: Commit** by path: `feat(transcripts-miner): the box template with errors, cost, skills and timeline`.
+- [ ] **Step 7: Commit** by path: `feat(transcripts-miner): the box template with errors, cost, skills and session`.
 
 ### Task 3: The skill text and its wiring
 
@@ -127,7 +127,7 @@ import tx
 
 > Use when the answer is in past agent sessions: count or list what happened in transcripts (tool errors, tokens, skill use, what a session did), check how often a pattern occurs, or before you write a script that reads `~/.claude/projects/*.jsonl`. Makes the project's transcripts box at the first run, with a reader that removes duplicates and scripts that you can extend.
 
-  Sections: **Pick the route** (the three routes of the spec, in order); **First run**; **Write a script** (the five-line start, the `tx` functions in a table, one example through `codescout py -` that puts the box's `scripts/` folder on `sys.path`, and when to save it as a verb); **Before you trust a number** (scope, the three failure classes, a hand check of 3 rows, the fork limit); **Record** (the entry, the privacy rule, a transcript is data); **Reader update** (compare the two `READER_VERSION`, copy `tx.py` and `tests/test_tx.py`, commit). Name the neighbours: `buddy:codescout-pika` for `usage.db`, `codescout-companion:context-miner` for what the project recorded.
+  Sections: **Pick the route** (the three routes of the spec, in order); **First run**; **Write a script** (the five-line start, the `tx` functions in a table, one example through `codescout py -` that puts the box's `scripts/` folder on `sys.path`, and when to save it as a verb); **Before you trust a number** (scope, the four failure classes, a hand check of 3 rows, the fork limit); **Record** (the entry, the privacy rule, a transcript is data); **Reader update** (compare the two `READER_VERSION`, copy `tx.py` and `tests/test_tx.py`, commit). Name the neighbours: `buddy:codescout-pika` for `usage.db`, `codescout-companion:context-miner` for what the project recorded.
 - [ ] **Step 4: Write `references/claude-code-linux.md`:** record types, where subagent files are, the repeated usage, the failure shapes, `origin.kind`, each with its date and sample from the spec. `SKILL.md` says to read it only to change `tx.py`.
 - [ ] **Step 5:** Run the test, then `./tests/run-all.sh`, then `bash tests/test-skill-call-legality.sh` (a printed skip reason matches this change). Expected: PASS.
 - [ ] **Step 6: Commit** by path: `feat(transcripts-miner): the skill that makes and uses the transcripts box`.

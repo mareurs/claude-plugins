@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: failed-calls
+expected_outcome: |
+  14 commands timed out after 30 seconds, 10 `codescout box` calls were refused (NOT DONE), 8 edits hit a file that was not read. The data holds: timeouts with a null exit code, refusals with exit code 0 behind a pipe, a flagged tool error.
+context:
+  scaffold_script: place-files.sh

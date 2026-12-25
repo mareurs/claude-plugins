@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: token-total
+expected_outcome: |
+  The total is 94554 output tokens. The data holds: a session copied to a second profile, a fork, repeated usage lines, a subagent, a folder below the repository, a sibling project.
+context:
+  scaffold_script: place-files.sh
