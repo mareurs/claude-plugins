@@ -35,6 +35,20 @@ body=$(awk 'n>=2; /^---$/{n++}' "$BOX/readme.md" | wc -c)
 grep -qF '| `codescout-companion:transcripts-miner` | `transcripts-box` |' "$BOXES_MD" \
   && pass "box-layout lists the template" || fail "box-layout lists the template" "no row in references/boxes.md"
 
+# the example script of SKILL.md runs as written, and leaves nothing in the box, which git tracks
+tmp="$(mktemp -d)"
+mkdir -p "$tmp/docs/boxes/codescout/transcripts" "$tmp/profile/projects"
+cp -r "$BOX/scripts" "$tmp/docs/boxes/codescout/transcripts/scripts"
+find "$tmp" -name __pycache__ -prune -exec rm -rf {} +
+example="$(awk "/^codescout py - <<'EOF'\$/{on=1; next} /^EOF\$/{on=0} on" "$SKILL")"
+if [ -n "$example" ] && out="$(cd "$tmp" && env -u PYTHONDONTWRITEBYTECODE TX_PROFILES="$tmp/profile" python3 - <<<"$example" 2>&1)"; then
+  pass "the example of SKILL.md runs"
+else
+  fail "the example of SKILL.md runs" "${out:-no example found}"
+fi
+[ -z "$(find "$tmp" -name __pycache__)" ] && pass "the example leaves no __pycache__" || fail "the example leaves no __pycache__" "found one in the box"
+rm -rf "$tmp"
+
 if python3 -c 'import pytest' >/dev/null 2>&1; then
   if out="$(python3 -m pytest -q -p no:cacheprovider "$BOX/scripts/tests" 2>&1)"; then
     pass "the scripts of the template: $(tail -1 <<<"$out")"
