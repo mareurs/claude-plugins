@@ -26,10 +26,10 @@
 ## Search Tips
 
 ```
-search_by_description("hook deny block tool call source file", project_id="root")
-search_by_description("subagent dispatch prompt injection bootstrap", project_id="root")
-search_by_description("mood derivation session signals", project_id="buddy")
-search_by_description("plan glob active plan tracking", project_id="buddy")
+search_by_description("hook deny block tool call source file", path="codescout-companion/")
+search_by_description("subagent dispatch prompt injection bootstrap", path="codescout-companion/")
+search_by_description("mood derivation session signals", path="buddy/")
+search_by_description("plan glob active plan tracking", path="buddy/")
 grep(pattern="matcher", glob="**/hooks.json", mode="files")
 ```
 Avoid: "task" (dispatch tool is `Agent`, not `Task`), "sdd-misc-plugins" as a repo name (now `claude-plugins` and the marketplace key is `sdd-misc-plugins`).
@@ -37,7 +37,7 @@ Avoid: "task" (dispatch tool is `Agent`, not `Task`), "sdd-misc-plugins" as a re
 ## Navigation Strategy
 
 1. Hook behavior question → `symbols(path="codescout-companion/hooks/register.ts")` for the Claude Code tool hooks (the mod), `codescout-companion/hooks/codex-hooks.json` and `hooks/hooks.json` for command hooks → `symbols(path=<script>)` for that hook's structure
-2. Trace a hook's logic → `search_by_description(query, project_id="root")` → `symbols(name=<fn>, include_body=true)`
+2. Trace a hook's logic → `search_by_description(query, path="codescout-companion/")` → `symbols(name=<fn>, include_body=true)`
 3. Blast-radius before editing a shared function, or find who uses a symbol → `references(symbol, path)`, then `grep(pattern, whole_word=true)` to confirm a zero
 4. Docs, specs, SKILL.md, CLAUDE.md → `read_file(path)` for the heading map, then `read_file(path, heading="## …")`; edit with `edit_file(path, heading=…, action=…)`; managed trackers go through `doc`
 5. Version/release work → `read_file("<plugin>/.claude-plugin/plugin.json")` → `read_file("README.md")` → `run_command("./scripts/check-versions.sh")`
