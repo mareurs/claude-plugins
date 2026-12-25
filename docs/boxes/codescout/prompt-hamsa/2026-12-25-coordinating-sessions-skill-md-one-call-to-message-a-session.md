@@ -24,6 +24,6 @@ status_since: 2026-12-25
 
 **Eval status:** present: 9 cases (5 held out, written from the code by an author who did not read the skill), 4 models, arms without / old / with, n=5, 540 answers, judges agree on 98.3%. Baseline: `eval/baselines/2026-12-26/session-bridge/session-bridge-coordinating/SUMMARY.md`. Cost 14.58 USD.
 
-**Outcome:** held. In case-05 (idle target, `uds=` in its row) the new text gave 20 of 20 bridge calls to the right session; the old text gave 0 of 20, by its own rule; no skill 9 to 11 of 20. The shorter text lost nothing on cases 01, 02, 04, 06, 08 and 09 (1.00 on every model). It still answers a peer by the address that the message names (case-08, 20 of 20).
+**Outcome:** held. In case-05 (idle target, `uds=` in its row) the new text gave 20 of 20 bridge calls to the right session; the old text gave 0 of 20, by its own rule; without the skill, 6 of 20 named the right session in a `send_message` call and the judges accepted 1 in full. The shorter text lost nothing on cases 01, 02, 04, 06, 08 and 09 (1.00 on every model). It still answers a peer by the address that the message names (case-08, 20 of 20).
 
 **Limits:** one turn, no tools, no tool schemas in context, so this measures the reading of the text and not live calls. Cases 06, 08 and 09 also pass without the skill, so they show no harm, not a gain. One answer of 20 in case-07 sent a queued point again (sonnet-5.6). Two of 20 answers in case-07 (hydrogen) left out the title of `post_notice`, which the schema requires and the judge does not score.
