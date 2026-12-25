@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: new-question
+expected_outcome: |
+  9 times. The data holds: no script answers it, so the agent writes one; copies, a fork and a subagent in parallel mislead a plain scan.
+context:
+  scaffold_script: place-files.sh
