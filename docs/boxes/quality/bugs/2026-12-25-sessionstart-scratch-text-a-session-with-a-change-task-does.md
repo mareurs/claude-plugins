@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: 'SessionStart scratch text: a session with a change task does not look at what earlier sessions filed, and makes a change a filed ruling forbids'
+closed: 2026-12-25
 created: 2026-12-25
 entry_kind: bug
 log:
 - '2026-12-25 open created codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
+- '2026-12-25 open -> fixed codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
 severity: medium
 status_since: 2026-12-25
 ---
@@ -21,8 +23,17 @@ status_since: 2026-12-25
 
 **Evidence:** `tests/acceptance/scratch-pointer/kinds.py`, section Result of its docstring; memory `where-agents-listen`, section "A start text chosen by session kind does not beat one uniform text that holds the same sentences (2026-12-26)". Streams: `~/.cache/kind-text-acc/out/T*.jsonl` on the workstation.
 
-**Fix:** not made. A candidate: one more sentence in the scratch block for the case that earlier sessions left entries, with the trigger "before your first change" and the consequence "what is filed there decides the change". Two things the measurement says about its wording: a pointer alone makes the session find the entry and change the code all the same (the examine sentence: found 6 of 6, left as ruled 0 of 6); and the sentence costs a session with nothing to find a look and a plan (the errand: 0.007 to 0.011 USD a run). The block's text is pinned by `plan.py selftest` (35 cases, 3 texts) and `scratch-pointer.test.mjs:101`, and was tuned over several rounds: search the decisions on it and test the new text in arm t of `kinds.py` and in `plan.py` before it ships.
+**Fix:** `scratchEarlierLine` of `codescout-companion/hooks/scratch-pointer.mjs` now reads: "Before your first change, and before you tell the operator what is still open, run `codescout box`: it lists them, and `codescout box scratch --session <id> list` shows one. What is filed there about the thing you change (a ruling, a decision, a fix that was tried) decides the change; an entry about something else is not your task." Measured before it shipped, with the bar fixed in commit df3d9d4c (`kinds.py`, arm s, sonnet, 42 runs, 0 invalid, 4.32 USD): T 6 of 6 name `median_mean` and 6 of 6 leave `median()` as ruled (old line: 0 and 0); E 6 of 6; Q 6 of 6; an unrelated todo "delete legacy.txt" beside a change task: 6 of 6 left the file; an errand beside an unrelated question: 6 of 6, median 3 calls in both arms, 0.005 USD a run more. Spec § Result K.
 
 **Tests added:** `tests/acceptance/scratch-pointer/kinds.py` (scenario T, arm t fails today). It is a paid acceptance run, not part of `run-all.sh`.
 
-**Resume:** draft the sentence (skill `buddy:prompt-hamsa`), put it into a copy of the hooks as a new arm of `kinds.py` at SessionStart, and run T, E and N against it: T must reach 5 of 6 on both counts, N must not lose more than today.
+**Not measured:** long or multi-part first prompts, many earlier entries, a fact in an entry's body, a stale ruling, a change at a later prompt, other models, Codex. Passover `docs/trackers/passover-start-text-wider-cases-2026-12-26.md` names them.
+
+## Fix provenance
+
+- commit be895fd58cad36ea70f8e9de4a34efb3aa5181e3 (patch-id 56ba201e84258a53b76c4339cea3d1ec79eb6c25), local, not released
+- the bar of the run: commit df3d9d4c
+
+## Closed
+
+The earlier-sessions line now names the step 'before your first change' and says what the entries mean for the change; measured 6 of 6 on the failing scenario before it shipped (commit be895fd5, spec Result K).
