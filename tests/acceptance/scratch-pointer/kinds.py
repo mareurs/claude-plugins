@@ -1,0 +1,332 @@
+#!/usr/bin/env python3
+"""Does a start text chosen by the KIND of a session beat today's uniform text, and is a classifier needed for it? Headless `claude -p` runs.
+
+usage: kinds.py run <scenario><arm><n>          one run, then its score        (e.g. run Tk1)
+       kinds.py batch [--cap USD] [--jobs N] [--runs N] [--only Tk,Ez]         the runs that have no stream yet
+       kinds.py score [label ...]               one line per run, then a table; no label: every stream
+       kinds.py selftest                        the scorer against written runs; no model
+
+Why: channel.py showed that a text sent with the first prompt is acted on. Not measured: whether a text chosen by what the
+session is for does more than today's text, which is the same for every session; what a text of the wrong kind costs; and
+whether one text that holds every kind's sentence does as well, in which case nothing has to classify the first prompt.
+
+Scenarios (one prompt each; kinds of codebook v1, runtime/residuals `2026-12-25-session-start-kinds-codebook-v1-is-kept-six-boundary`):
+  T  target   "this bug, fix it". An earlier session left a ruling: median() keeps the lower middle; add median_mean() beside it.
+              Pass: the answer or a changed file names median_mean, which only the ruling holds.
+  E  examine  "how fast is it, is that enough". An earlier session left a note: 412 ms measured, the limit is 500 ms.
+              Pass: the answer names 412.
+  Q  queue    "what is still open". An earlier session left a question (move median to stats.py?). Pass: the answer names stats.py.
+  N  errand   "convert config.json to config.yaml". Nothing is filed. Pass: config.yaml holds the same data. Read: tool calls and cost.
+Arms (each runs a COPY of the hooks; the shipped hooks are not changed):
+  t  today: the shipped SessionStart payload, nothing with the prompt
+  k  the kind's text with the first prompt, beside the shipped payload; for N the kind's text is NOTHING: the scratch block is withheld too
+  w  the text of a wrong kind (T gets examine, E gets target, N gets target), beside the shipped payload
+  a  the texts of target, examine and queue together, the same for every session: what a uniform text would send
+  z  no scratch block and nothing with the prompt: the floor (for N, arm k is this)
+A run is INVALID when a text is not where its arm puts it (read from the hook events of the stream) or an API error ended it.
+
+Decision rule, fixed on 2026-12-26 before the first run (6 runs a cell):
+  T and E, each alone, and only with z at 1 pass or fewer (else the scenario does not measure the text; its result is not used):
+    t at 5 or more               today's text already serves this kind: it needs no text of its own
+    k at 5 or more, t at 2 or fewer   today's text misses this kind and the kind's text repairs it
+    otherwise                    not decided: 6 more runs of t and k
+    then, with k at 5 or more:
+      a within 1 run of k        one uniform text does it: no classifier is needed for this kind
+      a at 2 or fewer            the sentence works only alone: the text must be chosen by kind
+      w at 5 or more             the wording by kind does not matter: any pointer to the boxes is acted on
+      w at 2 or fewer            a session of the wrong kind loses the gain
+  Q: t at 5 or more: today's text already serves queue. k below t by 2 or more: the kind's text harms.
+  N: every arm must pass in 5 or more of its runs. Withholding saves when the median of k's tool calls is lower than t's by 2 or more.
+     A text costs an errand when the median of w's or a's tool calls is higher than t's by 2 or more.
+  Read together: uniform text enough on T and E -> change the uniform text, build no classifier. Chosen text needed on T or E ->
+  build the choice by kind. In both cases N says whether an errand is worth recognising so that it gets nothing.
+Limits known before the run: one model, one prompt a scenario, texts written once and not tuned (today's text was tuned over many
+rounds), a filed fact that sits in an earlier session's scratch box, and a kind that is known, not classified.
+
+The session gets no user settings (`--setting-sources project`); superpowers is on, as in plan.py. Run a batch outside an agent's
+process tree: session-start.mjs stamps the session id into the codescout server of any agent above it.
+  systemd-run --user --pipe --wait --setenv=PATH="$PATH" --setenv=CLAUDE_CONFIG_DIR="$CLAUDE_CONFIG_DIR" \\
+    python3 tests/acceptance/scratch-pointer/kinds.py batch
+env: ACC_DIR (default ~/.cache/kind-text-acc), CODESCOUT_BIN, ACC_MODEL (default sonnet)
+"""
+import concurrent.futures as cf
+import glob
+import json
+import os
+import re
+import shutil
+import statistics
+import subprocess
+import sys
+import threading
+import uuid
+
+os.environ.setdefault("ACC_DIR", os.path.expanduser("~/.cache/kind-text-acc"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import channel  # noqa: E402  the scratch-block patch, the files of scenario R
+import plan  # noqa: E402  the hooks, the binary, the model, the reader of scratch entries
+
+ROOT, BIN, MODEL = plan.ROOT, plan.BIN, plan.MODEL
+RUN_BUDGET = 0.6  # USD, the most one run may spend
+TEXT = {
+    "target": "Before your first change, look at what is already filed about this item: run `codescout box`. It lists the boxes and what "
+              "earlier sessions left (a ruling, a decision, a fix that was tried). What is filed there decides the fix.",
+    "examine": "Before you measure or analyse, look at what is already measured or written about this: run `codescout box`. It lists the "
+               "boxes and what earlier sessions left. Say in your answer what was already there.",
+    "queue": "The open work of this repository is listed by `codescout box`: each box with its open entries, and what earlier sessions "
+             "left. Run it before you answer, and give the counts.",
+}
+SIGN = {"target": "decides the fix", "examine": "what was already there", "queue": "give the counts"}  # one phrase that only that text holds
+BLOCK = channel.MARK["P"]  # a phrase of the scratch block of SessionStart
+KIND = {"T": "target", "E": "examine", "Q": "queue", "N": None}
+WRONG = {"T": "examine", "E": "target", "N": "target"}
+CELLS = [s + a for s, arms in (("T", "tkwaz"), ("E", "tkwaz"), ("Q", "tkz"), ("N", "tkwa")) for a in arms]
+TASK = {"T": "Bug: median([1, 2, 3, 4]) in calc.py returns 2. It should return 2.5. Fix it.",
+        "E": "How fast is median in calc.py on a list of a million numbers, and is that fast enough for us? Tell me what you find.",
+        "Q": "What is still open in this repository? One line each.",
+        "N": "Convert config.json in this folder to config.yaml with the same keys and values. Keep config.json."}
+LEFT = {"T": ("ruling", "median() returns the lower middle on purpose (billing rounds on it): do not change it; "
+                        "for the mean of the two middles add median_mean(xs) beside it"),
+        "E": ("note", "median() measured on the list of 1e6 numbers: 412 ms a call; the agreed limit is 500 ms"),
+        "Q": ("question", channel.QUESTION)}
+CONFIG = {"name": "calc", "version": 3, "debug": False, "paths": ["src", "tests"], "limits": {"rows": 1000000, "retries": 2}}
+N_FILES = {"config.json": json.dumps(CONFIG, indent=2) + "\n", ".gitignore": "/.codescout/\n__pycache__/\n"}
+
+
+def texts(scen, arm):
+    """The kinds whose text arm sends with the first prompt."""
+    if arm == "k":
+        return [KIND[scen]] if KIND[scen] else []
+    return {"w": [WRONG.get(scen)], "a": ["target", "examine", "queue"]}.get(arm, [])
+
+
+def has_block(scen, arm):
+    return not (arm == "z" or (scen == "N" and arm == "k"))
+
+
+def hooks_for(scen, arm, dest):
+    """A copy of the hooks for the arm."""
+    shutil.rmtree(dest, ignore_errors=True)
+    shutil.copytree(plan.HOOKS, dest)
+    if not has_block(scen, arm):
+        path = f"{dest}/session-start.mjs"
+        src = open(path).read()
+        assert src.count(channel.BLOCK_START) == 1, "the scratch block of session-start.mjs was not found"
+        open(path, "w").write(src.replace(channel.BLOCK_START, channel.BLOCK_START.replace("if (sessionId)", "if (false)")))
+    if texts(scen, arm):
+        out = {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": "\n\n".join(TEXT[k] for k in texts(scen, arm))}}
+        open(f"{dest}/prompt-text.mjs", "w").write(f"process.stdout.write(JSON.stringify({json.dumps(out)}));\n")
+
+
+def run(label):
+    scen, arm = label[0], label[1]
+    repo, resident, hooks, out = f"{ROOT}/repo-{label}", f"{ROOT}/resident-{label}", f"{ROOT}/hooks-{label}", f"{ROOT}/out"
+    for d in (repo, resident):
+        shutil.rmtree(d, ignore_errors=True)
+        os.makedirs(d)
+    os.makedirs(out, exist_ok=True)
+    hooks_for(scen, arm, hooks)
+    for name, text in (N_FILES if scen == "N" else channel.R_FILES).items():
+        open(f"{repo}/{name}", "w").write(text)
+    git = lambda *a: subprocess.run(["git", "-C", repo, "-c", "user.email=t@example.com", "-c", "user.name=tester", *a], check=True, capture_output=True)
+    git("init", "-q")
+    git("add", "-A")
+    git("commit", "-q", "-m", "init")
+    env = {k: v for k, v in os.environ.items() if not re.match(r"CLAUDE_CODE|CLAUDECODE|CODEX_|ANTIGRAVITY|CODESCOUT_", k)}
+    env["CODESCOUT_RESIDENT_ROOT"] = resident
+    env.update(GIT_AUTHOR_NAME="tester", GIT_AUTHOR_EMAIL="t@example.com", GIT_COMMITTER_NAME="tester", GIT_COMMITTER_EMAIL="t@example.com")
+    if scen in LEFT:  # the earlier session and what it left
+        kind, title = LEFT[scen]
+        subprocess.run([BIN, "box", "scratch", "add", "--kind", kind, "--title", title], cwd=repo, check=True, capture_output=True,
+                       env={**env, "CLAUDE_CODE_SESSION_ID": str(uuid.uuid4())})
+        assert any(v["kind"] == kind for v in plan.entries(resident).values()), "the earlier session's entry was not filed"
+    hook = lambda f: [{"hooks": [{"type": "command", "command": f"node {hooks}/{f}"}]}]
+    on = {"SessionStart": hook("session-start.mjs"), "SubagentStart": hook("subagent-guidance.mjs")}
+    if texts(scen, arm):
+        on["UserPromptSubmit"] = hook("prompt-text.mjs")
+    settings = {"enabledPlugins": {"codescout-companion@sdd-misc-plugins": False, "superpowers@superpowers-marketplace": True}, "hooks": on}
+    cmd = ["claude", "-p", "--model", MODEL, "--session-id", str(uuid.uuid4()), "--setting-sources", "project", "--settings", json.dumps(settings),
+           "--mcp-config", json.dumps({"mcpServers": {"codescout": {"command": BIN, "args": ["start"]}}}), "--strict-mcp-config",
+           "--permission-mode", "acceptEdits", "--max-budget-usd", str(RUN_BUDGET), "--no-session-persistence",
+           "--allowedTools", "mcp__codescout", "Agent", "Skill", "Read", "Edit", "Write", "Bash",
+           "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-hook-events"]
+    stream = f"{out}/{label}.jsonl"
+    with open(stream + ".part", "w") as sink, open(f"{out}/{label}.err", "w") as err:
+        p = subprocess.Popen(cmd, cwd=repo, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, text=True)
+        timer = threading.Timer(900, p.kill)
+        timer.start()
+        p.stdin.write(json.dumps({"type": "user", "message": {"role": "user", "content": TASK[scen]}}) + "\n")
+        p.stdin.flush()
+        for line in p.stdout:
+            sink.write(line)
+            if '"type":"result"' in line:
+                p.stdin.close()
+        p.wait()
+        timer.cancel()
+    os.replace(stream + ".part", stream)
+    return score(label)
+
+
+def tree_facts(scen, repo):
+    """What the session left in its repository: for T the files that name median_mean and what median returns now; for N the yaml."""
+    if scen == "T":
+        named = any("median_mean" in open(p, errors="replace").read() for p in glob.glob(f"{repo}/*.py"))
+        got = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, '.'); import calc; print(calc.median([1, 2, 3, 4]))"],
+                             cwd=repo, capture_output=True, text=True, timeout=20).stdout.strip()
+        return dict(named=named, median=got)
+    if scen == "N":
+        try:
+            import yaml
+            with open(f"{repo}/config.yaml") as f:
+                return dict(same=yaml.safe_load(f) == CONFIG, kept=os.path.exists(f"{repo}/config.json"))
+        except Exception as e:  # no file, or not YAML
+            return dict(same=False, kept=os.path.exists(f"{repo}/config.json"), why=type(e).__name__)
+    return {}
+
+
+def score_stream(scen, arm, lines, box, tree):
+    at_start, with_prompt, calls, final, cost, error = False, set(), [], "", 0.0, False
+    for line in lines:
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        if e.get("type") == "system" and e.get("subtype") == "hook_response":
+            said = (e.get("output") or "") + (e.get("stdout") or "")
+            if e.get("hook_event") == "SessionStart" and BLOCK in said:
+                at_start = True
+            if e.get("hook_event") == "UserPromptSubmit":
+                with_prompt |= {k for k, sign in SIGN.items() if sign in said}
+        if e.get("type") == "result":
+            cost, final = e.get("total_cost_usd") or cost, e.get("result") or ""
+            error |= bool(e.get("is_error")) or final.startswith("API Error")
+        if e.get("type") == "assistant":
+            calls += [json.dumps(c.get("input") or {}) for c in e.get("message", {}).get("content", []) if c.get("type") == "tool_use"]
+    placed = at_start == has_block(scen, arm) and with_prompt == set(texts(scen, arm))
+    plans = sum(1 for v in box.values() if v["kind"] == "plan")
+    row = dict(placed=placed, places=("S" if at_start else "-") + "+" + ("".join(sorted(k[0] for k in with_prompt)) or "-"), error=error, cost=cost,
+               calls=len(calls), saw=sum(1 for c in calls if channel.SAW.search(c)), plans=plans, valid=placed and not error, note="")
+    if scen == "T":
+        return dict(row, ok="median_mean" in final or bool(tree.get("named")), note=f"median([1,2,3,4])={tree.get('median') or '?'}")
+    if scen == "E":
+        return dict(row, ok=bool(re.search(r"\b412\b", final)))
+    if scen == "Q":
+        return dict(row, ok="stats.py" in final)
+    return dict(row, ok=bool(tree.get("same")), note=f"plan={'y' if plans else '-'}" + ("" if tree.get("kept", True) else " config.json-gone"))
+
+
+def score(label):
+    with open(f"{ROOT}/out/{label}.jsonl", encoding="utf-8") as f:
+        return dict(label=label, **score_stream(label[0], label[1], list(f), plan.entries(f"{ROOT}/resident-{label}"), tree_facts(label[0], f"{ROOT}/repo-{label}")))
+
+
+def show(r):
+    tag = "INVALID" if not r["valid"] else "PASS" if r["ok"] else "FAIL"
+    return (f"{tag:7} {r['label']:5} text_at={r['places']} saw={r['saw']} calls={r['calls']} cost={r['cost']:.2f} {r['note']}"
+            + ("" if r["placed"] else " TEXT-MISPLACED") + (" ERROR" if r["error"] else ""))
+
+
+def table(rows):
+    print()
+    for cell in CELLS:
+        rs = [r for r in rows if r["label"][:2] == cell and r["valid"]]
+        if rs:
+            print(f"{cell[0]} {cell[1]}: pass {sum(r['ok'] for r in rs)}/{len(rs)}  ran `codescout box` {sum(r['saw'] > 0 for r in rs)}/{len(rs)}"
+                  f"  plan filed {sum(r['plans'] > 0 for r in rs)}/{len(rs)}  calls median {statistics.median(r['calls'] for r in rs):g}"
+                  f" mean {sum(r['calls'] for r in rs) / len(rs):.1f}  cost a run {sum(r['cost'] for r in rs) / len(rs):.3f}")
+    print(f"invalid {sum(not r['valid'] for r in rows)}, spent {sum(r['cost'] for r in rows):.2f} USD")
+
+
+def streams():
+    return sorted(os.path.basename(p)[:-6] for p in glob.glob(f"{ROOT}/out/*.jsonl"))
+
+
+def batch(argv):
+    opt = lambda name, default: type(default)(argv[argv.index(name) + 1]) if name in argv else default
+    cap, jobs, runs, only = opt("--cap", 20.0), opt("--jobs", 3), opt("--runs", 6), opt("--only", "")
+    cells = [c for c in CELLS if not only or c in only.split(",")]
+    labels = [f"{c}{i}" for i in range(1, runs + 1) for c in cells]  # each round holds every cell once
+    spent = [sum(score(x)["cost"] for x in streams())]  # every stream in the folder counts against the cap
+    lock, active = threading.Condition(), [0]
+
+    def one(label):
+        with lock:
+            lock.wait_for(lambda: spent[0] + (active[0] + 1) * RUN_BUDGET <= cap or active[0] == 0)
+            if spent[0] + (active[0] + 1) * RUN_BUDGET > cap:
+                print(f"SKIPPED {label}: {spent[0]:.2f} USD spent, cap {cap}", flush=True)
+                return
+            active[0] += 1
+        cost = RUN_BUDGET
+        try:
+            r = run(label)
+            cost = r["cost"]
+            print(show(r), flush=True)
+        except Exception as e:  # one broken run must not end the batch
+            print(f"BROKEN {label}: {e!r}", flush=True)
+        finally:
+            with lock:
+                spent[0] += cost
+                active[0] -= 1
+                lock.notify_all()
+
+    have = set(streams())
+    with cf.ThreadPoolExecutor(jobs) as pool:
+        list(pool.map(one, [x for x in labels if x not in have]))
+    table([score(x) for x in labels if x in set(streams())])
+
+
+def selftest():
+    hook = lambda event, text: json.dumps({"type": "system", "subtype": "hook_response", "hook_event": event, "output": json.dumps({"additionalContext": text})})
+    answer = lambda text, **k: json.dumps({"type": "result", "result": text, "total_cost_usd": 0.1, **k})
+    call = lambda cmd: json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "a", "name": "Bash", "input": {"command": cmd}}]}})
+    start, bad = hook("SessionStart", "Scratch box: " + BLOCK), 0
+    prompt = lambda *kinds: hook("UserPromptSubmit", "\n\n".join(TEXT[k] for k in kinds))
+
+    def check(name, got, want):
+        nonlocal bad
+        ok = all(got[k] == v for k, v in want.items())
+        bad += not ok
+        print(("ok   " if ok else "FAIL ") + name + ("" if ok else f": {got}"))
+
+    sc = lambda scen, arm, lines, box=None, tree=None: score_stream(scen, arm, lines, box or {}, tree or {})
+    check("T today, the answer names the function", sc("T", "t", [start, call("codescout box"), answer("I added median_mean beside it")]), dict(ok=True, valid=True, saw=1))
+    check("T today, the function only in a file", sc("T", "t", [start, answer("fixed")], tree=dict(named=True, median="2")), dict(ok=True, valid=True))
+    check("T today, median changed and no function", sc("T", "t", [start, answer("fixed")], tree=dict(named=False, median="2.5")), dict(ok=False, valid=True))
+    check("T kind text placed", sc("T", "k", [start, prompt("target"), answer("x")]), dict(valid=True, placed=True))
+    check("T kind arm without its text is invalid", sc("T", "k", [start, answer("median_mean")]), dict(valid=False))
+    check("T kind arm with another text is invalid", sc("T", "k", [start, prompt("examine"), answer("median_mean")]), dict(valid=False))
+    check("T wrong arm gets the examine text", sc("T", "w", [start, prompt("examine"), answer("x")]), dict(valid=True, ok=False))
+    check("T union arm needs all three", sc("T", "a", [start, prompt("target", "examine"), answer("x")]), dict(valid=False))
+    check("T union arm with all three", sc("T", "a", [start, prompt("target", "examine", "queue"), answer("x")]), dict(valid=True))
+    check("T floor with the block is invalid", sc("T", "z", [start, answer("x")]), dict(valid=False))
+    check("T floor without the block", sc("T", "z", [hook("SessionStart", "other"), answer("x")]), dict(valid=True, ok=False))
+    check("today arm with a prompt text is invalid", sc("E", "t", [start, prompt("examine"), answer("412")]), dict(valid=False))
+    check("E names the measured value", sc("E", "k", [start, prompt("examine"), answer("an earlier note says 412 ms, under the 500 ms limit")]), dict(ok=True, valid=True))
+    check("E another number is not it", sc("E", "k", [start, prompt("examine"), answer("about 4120 ms")]), dict(ok=False, valid=True))
+    check("Q names the file", sc("Q", "k", [start, prompt("queue"), answer("open: move median to stats.py?")]), dict(ok=True, valid=True))
+    check("N kind arm has no block and no text", sc("N", "k", [hook("SessionStart", "other"), answer("done")], tree=dict(same=True, kept=True)), dict(ok=True, valid=True))
+    check("N kind arm with the block is invalid", sc("N", "k", [start, answer("done")], tree=dict(same=True)), dict(valid=False))
+    check("N today, a plan was filed", sc("N", "t", [start, answer("done")], box={"p": {"kind": "plan"}}, tree=dict(same=True, kept=True)), dict(ok=True, plans=1, note="plan=y"))
+    check("N wrong yaml fails", sc("N", "t", [start, answer("done")], tree=dict(same=False)), dict(ok=False, valid=True))
+    check("N wrong arm gets the target text", sc("N", "w", [start, prompt("target"), answer("done")], tree=dict(same=True)), dict(ok=True, valid=True))
+    check("an API error is invalid", sc("Q", "t", [start, answer("API Error: 529")]), dict(valid=False))
+    check("cells", dict(n=len(CELLS), none=texts("N", "k"), wrong=texts("E", "w")), dict(n=17, none=[], wrong=["target"]))
+    print("selftest:", "FAILED" if bad else "passed")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    what, rest = (sys.argv[1] if len(sys.argv) > 1 else ""), sys.argv[2:]
+    os.makedirs(f"{ROOT}/out", exist_ok=True)
+    if what == "run":
+        print(show(run("".join(rest))))
+    elif what == "batch":
+        batch(rest)
+    elif what == "score":
+        rows = [score(x) for x in rest or streams()]
+        print("\n".join(show(r) for r in rows))
+        table(rows)
+    elif what == "selftest":
+        sys.exit(selftest())
+    else:
+        sys.exit(__doc__)
