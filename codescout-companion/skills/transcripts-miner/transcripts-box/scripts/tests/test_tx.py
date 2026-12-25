@@ -19,7 +19,7 @@ class Home:
 
     def __init__(self, root):
         self.root = root
-        self.clock = 1_766_000_000
+        self.clock = datetime(2026, 12, 21, tzinfo=timezone.utc).timestamp()  # after every record
 
     def write(self, profile, session, rows, agent=None, raw_tail="", name=None):
         folder = self.root / profile / "projects" / "-w-app"

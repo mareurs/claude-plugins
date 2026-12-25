@@ -19,6 +19,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 READER_VERSION = 1
+WIDEN = "Read more with --since 30d or --all-projects."  # what a script adds when it found nothing
 
 
 @dataclass

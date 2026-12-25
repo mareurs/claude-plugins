@@ -62,7 +62,7 @@ Picked: **A**, read from the operator's words "the skill makes the box and the s
 - `errors`: failed tool calls by tool, class and first line.
 - `cost`: tokens per session and model. Tokens only, because prices change.
 - `skills`: skill loads by the `Skill` tool and by slash command, counted apart.
-- `timeline`: one session in order: prompts, tool calls, failures. It needs `--session`.
+- `session <id>`: one session in order: prompts, tool calls, failures. (`timeline` is a core verb name of every box, so a script cannot take it.)
 
 **Method in `SKILL.md`.** The agent picks the first that fits: search by meaning; a verb the box lists; a short script over `tx`. A script that is useful a second time becomes `scripts/<verb>.py` with a test.
 
