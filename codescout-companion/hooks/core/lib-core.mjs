@@ -167,7 +167,7 @@ async function isClaudeProcess(pid, io) {
   const configDir = io.env('CLAUDE_CONFIG_DIR') || join(homeOf(io), '.claude');
   if (await io.exists(join(configDir, 'sessions', `${pid}.json`))) return true;
   if (io.platform !== 'linux') return false;
-  return (await commOf(pid, io)) === 'claude';
+  return /^(claude|\d+\.\d+\.\d+)$/.test((await commOf(pid, io)) ?? ''); // the version: started through its versioned binary
 }
 
 async function isCodexProcess(pid, io) {

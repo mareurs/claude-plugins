@@ -642,7 +642,8 @@ export function ownAncestry() {
 //   one for interactive and `claude -p` sessions alike, on any platform. But it
 //   is written at startup, racing the hooks: measured once, 65 ms before the
 //   SessionStart stamp.
-// - comm `claude`, which is set at exec, so it wins that race. It is Linux-only,
+// - comm `claude`, or the version (`2.1.357`) when it was started through its versioned
+//   binary. It is set at exec, so it wins that race. It is Linux-only,
 //   though, and only true of the native binary (an npm install runs as `node`).
 // Residual: a stale row, left by a Claude that died without cleanup, whose pid
 // was reused by a process in our chain, ends the walk early. That leaves our own
@@ -654,7 +655,7 @@ export function isClaudeProcess(pid) {
   if (existsSync(join(configDir, 'sessions', `${pid}.json`))) return true;
   if (process.platform !== 'linux') return false;
   try {
-    return readFileSync(`/proc/${pid}/comm`, 'utf8').trim() === 'claude';
+    return /^(claude|\d+\.\d+\.\d+)$/.test(readFileSync(`/proc/${pid}/comm`, 'utf8').trim());
   } catch {
     return false;
   }

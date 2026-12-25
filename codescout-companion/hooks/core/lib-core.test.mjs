@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, realpathSync, existsSync, readFileSync, chmodSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -538,5 +538,37 @@ test('repoLayout: skips an empty .git dir, stops at a broken .git file, finds re
     assert.equal(top(join(root, 'repo', 'b')), null);
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a Claude Code process whose comm is its version ends the ancestry walk, in both copies', async () => {
+  // 30 (the hook) < 20 (Claude Code) < 10 (codex)
+  const world = (comm) => ({
+    platform: 'linux', pid: 30, env: () => undefined, exists: async () => false,
+    read: async (f) => {
+      const [, pid, what] = /^\/proc\/(\d+)\/(comm|stat)$/.exec(f) ?? [];
+      const row = { 30: ['node', 20], 20: [comm, 10], 10: ['codex', 1] }[pid];
+      if (!row) return null;
+      return what === 'comm' ? `${row[0]}\n` : `${pid} (${row[0]}) S ${row[1]} 0 0`;
+    },
+  });
+  for (const comm of ['2.1.357', 'claude']) {
+    assert.deepEqual([...(await ownAncestry(world(comm)))], [30, 20], comm);
+    assert.equal(await isCodexHost(world(comm)), false, comm);
+  }
+  assert.equal(await isCodexHost(world('2.1')), true, 'control: another name is walked through');
+
+  if (process.platform !== 'linux') return;
+  const dir = tmp();
+  for (const [name, want] of [['2.1.357', true], ['python3.14', false]]) {
+    const f = join(dir, name); // the kernel names a script process after its file
+    writeFileSync(f, '#!/bin/sh\necho up\nread x\n', { mode: 0o755 });
+    const child = spawn(f, { stdio: ['pipe', 'pipe', 'ignore'] });
+    try {
+      await new Promise((r) => child.stdout.once('data', r));
+      assert.equal(legacy.isClaudeProcess(child.pid), want, name);
+    } finally {
+      child.kill();
+    }
   }
 });
