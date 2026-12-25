@@ -16,3 +16,12 @@ Waits for the operator, before the next push of main. fd4dc305 (eval/scripts/mat
 ## Now
 
 2026-12-25: origin/experiments-albert holds 025c9121, pushed on the operator's word without a rewrite, so fd4dc305 is public there; the word already stood in 38 commits on origin. origin/main is at d61725f0, after a push of about 7 minutes by mistake. The rewrite of both public repositories is planned after 2026-12-27. It also changes experiments-albert in both, so its external user must be told before the forced push.
+
+2026-12-25, measured at main 7c085e55 against the live heads of origin (two private names, both in `.codescout/private-tokens.txt`; diffs and commit messages searched, case ignored):
+
+- origin/main holds neither name. Local main has 1,532 commits that origin/main lacks; 46 of them hold a name, the first is 176dde2c (2026-11-29). fc327952 (the design of transcripts-miner) is one of them; the current files of main are clean.
+- Public already: `experiments-micurs` (44 commits, clean tip) and `experiments-mod` (8 commits, and 8 files at its tip). `git ls-remote` shows no `experiments-albert` on origin now, so check the note above. The repository is public and has 2 forks, which a rewrite does not reach.
+- A rewrite from 176dde2c gives 1,076 commits of main a new id. 294 of the old ids are cited in 188 tracked files, 163 of them under `docs/boxes`.
+- `git-filter-repo` is not installed on the workstation.
+
+Until the rewrite, do not push main: scripts/check-oss-boundary.py reads current files only.
