@@ -36,3 +36,22 @@ Scenario: a headless `claude -p` session adds three functions and, after the fir
 - Spec: `docs/superpowers/specs/2026-11-24-scribe-fork-design.md` in the codescout repository, sections "Result — unprompted use", "the pointer in the box card", "the pointer in the project system prompt".
 - Harness: `tests/acceptance/scribe-fork/` of claude-plugins: `run.sh <A|B|F|M|L> <n>`, arms by the first letter of the run name (n, f, u, c, s).
 - The codescout rule: `src/prompts/README.md`, rule 11.
+
+## A text sent with the first prompt (UserPromptSubmit) is acted on like the same text at SessionStart (2026-12-25)
+
+Harness: `tests/acceptance/scratch-pointer/channel.py` (commit 4a0191cb), headless `claude -p`, Claude Code 2.1.358, sonnet, 6 runs a cell, 0 invalid, 3.82 USD with the probe. The decision rule was written in the docstring before the first run.
+
+The scratch block of `session-start.mjs` (earlier-sessions line and start text), built by the same functions, was sent in one of three ways over a copy of the hooks: `s` in the SessionStart payload (shipped), `u` as `additionalContext` of a UserPromptSubmit command hook with the block absent from SessionStart, `z` nowhere.
+
+| Scenario | `s` | `u` | `z` |
+|---|---|---|---|
+| P: save a plan before the first change (task e1 of `plan.py`) | 6 of 6 | 6 of 6 | 0 of 6 |
+| R: read what an earlier session left, then answer (R of `run.sh`) | 6 of 6 | 6 of 6 | 0 of 6 |
+
+Probe: a codeword sent as UserPromptSubmit context was returned by the model (1 of 1), so the text is delivered in `-p` with `--input-format stream-json`.
+
+Cost of acting on the block in P: 9.7 calls and 0.148 USD a run for `u`, 8.5 and 0.133 for `s`, 5.5 and 0.107 for `z`.
+
+**What it allows:** a text that depends on the prompt (the kind of session) can go on UserPromptSubmit and keep the compliance that SessionStart has, when it is an instruction tied to a step of the task.
+
+**Limits:** n = 6 a cell; one model; two texts that were already tuned at SessionStart; sessions of one prompt (the test hook speaks at every prompt, a shipped one would speak at the first only); in `u` the block is alone in its message (1,405 B), in `s` it sits inside a 3,405 B payload, so channel and position moved together; a command hook was measured, not a `prompt.submit` handler of the mod `register.ts`; no text that is WRONG for the task was sent, so the cost of a mistyped session is not measured.

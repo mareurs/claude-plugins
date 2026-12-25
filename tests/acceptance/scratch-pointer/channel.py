@@ -31,6 +31,9 @@ Decision rule, fixed on 2026-12-25 before the first run (6 runs a cell):
   z above 1: the scenario does not measure the text; its result is not used.
   s below 5: the scenario did not repeat its earlier result (P 6 of 6, R 6 of 6); report it and decide nothing from it.
 
+Result, 2026-12-25, sonnet, Claude Code 2.1.358, 6 runs a cell, 0 invalid, 3.82 USD with the probe: P s 6/6, u 6/6, z 0/6; R s 6/6, u 6/6, z 0/6;
+probe 1/1. By the rule the channel carries both kinds of instruction, as well as SessionStart does (memory `where-agents-listen`).
+
 The session gets no user settings (`--setting-sources project`); superpowers is on, as in plan.py. Run a batch outside an agent's
 process tree: session-start.mjs stamps the session id into the codescout server of any agent above it.
   systemd-run --user --pipe --wait --setenv=PATH="$PATH" --setenv=CLAUDE_CONFIG_DIR="$CLAUDE_CONFIG_DIR" \\
