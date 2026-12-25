@@ -1,12 +1,14 @@
 ---
 kind: entry
-status: open
+status: done
 title: HY-5 — Two open entries of collection-hot-path-session-log are false today, and no detector reads an entry
+closed: 2026-12-25
 created: 2026-11-25
 entry_kind: meta
 log:
 - '2026-11-25 open created codescout:ce0a6936-5650-4ce2-bd20-10d01f955692'
-status_since: 2026-11-25
+- '2026-12-25 open -> done codescout:f89fb351-d513-4860-a36f-08913d1233cd'
+status_since: 2026-12-25
 ---
 
 **Valid:** dated 2026-11-25
@@ -22,3 +24,9 @@ status_since: 2026-11-25
 **Promote-when:** a third sweep meets an open entry whose condition has already come true.
 
 **Outcome (2026-11-25, later the same day):** The verify-open pass ran on both entries, and `F-1` and `F-2` are now `fixed-verified` (commit `2739260`). The checks were: `hot-view` run on the binary that the server command of all four profiles names (a symlink to a dev build that still reports 0.15.0), the `find` that the entry itself quotes, and `hot-view.test.mjs`, whose fake binary covers every exit path. `F-4` and `F-6` of the same log still read `open`. The hook keeps a view quiet only when the header is its only line, and the test `quiet_view_with_problems_is_shown_verbatim` passes, which bears on `F-6`. This pass did not check whether the contract text that `F-4` asks about has changed.
+
+## Closed
+
+entry_conditional_past_due is D7
+
+Evidence: codescout-companion/skills/tracker-hygiene/SKILL.md:89

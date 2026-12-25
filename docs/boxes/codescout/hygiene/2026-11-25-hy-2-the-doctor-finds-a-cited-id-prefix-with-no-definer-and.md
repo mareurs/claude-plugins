@@ -1,12 +1,14 @@
 ---
 kind: entry
-status: open
+status: done
 title: HY-2 — The doctor finds a cited id prefix with no definer, and no detector does
+closed: 2026-12-25
 created: 2026-11-25
 entry_kind: meta
 log:
 - '2026-11-25 open created codescout:ce0a6936-5650-4ce2-bd20-10d01f955692'
-status_since: 2026-11-25
+- '2026-12-25 open -> done codescout:f89fb351-d513-4860-a36f-08913d1233cd'
+status_since: 2026-12-25
 ---
 
 **Valid:** dated 2026-10-19
@@ -20,3 +22,9 @@ status_since: 2026-11-25
 **Proposal (if any):** the v2 detector D7 (citation format) should consume the doctor's `cited_prefix_with_no_definer` check. Until D7 exists, Phase 2 could list the doctor's per-check counts that are non-zero for `docs/trackers/`.
 
 **Promote-when:** the same shape (a cited id prefix with no defining heading) is found by a doctor run in a second sweep.
+
+## Closed
+
+cited_prefix_with_no_definer is D7
+
+Evidence: codescout-companion/skills/tracker-hygiene/SKILL.md:89
