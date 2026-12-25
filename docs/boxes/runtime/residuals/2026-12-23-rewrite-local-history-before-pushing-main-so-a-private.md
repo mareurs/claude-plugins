@@ -15,4 +15,4 @@ Waits for the operator, before the next push of main. fd4dc305 (eval/scripts/mat
 
 ## Now
 
-2026-12-25: 8572b3b2 is on origin/experiments-albert (operator's word), pushed without a rewrite, so fd4dc305 is public there; the word already stood in 38 commits on origin. origin/main is at d61725f0 again after a push of about 7 minutes by mistake. Pushes of this repository go to origin experiments-albert, not main; a push to main also starts the workflow auto-bump. The rewrite of both public repositories is planned after 2026-12-27.
+2026-12-25: origin/experiments-albert holds 025c9121, pushed on the operator's word without a rewrite, so fd4dc305 is public there; the word already stood in 38 commits on origin. origin/main is at d61725f0, after a push of about 7 minutes by mistake. The rewrite of both public repositories is planned after 2026-12-27. It also changes experiments-albert in both, so its external user must be told before the forced push.
