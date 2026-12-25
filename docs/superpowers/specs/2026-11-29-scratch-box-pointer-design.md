@@ -83,7 +83,7 @@ When `source` is `resume` or `compact` and the count is above 0, one more line:
 
 Before the teaching text, when other sessions left open entries (Result E):
 
-> Earlier sessions left N open scratch entries in this repository. Before you tell the operator what is still open, run `codescout box`: it lists them (todos, questions, rulings), and `codescout box scratch --session <id> list` shows one.
+> Earlier sessions left N open scratch entries in this repository. Before your first change, and before you tell the operator what is still open, run `codescout box`: it lists them, and `codescout box scratch --session <id> list` shows one. What is filed there about the thing you change (a ruling, a decision, a fix that was tried) decides the change; an entry about something else is not your task.
 
 The count is the sum of the `open` fields of the rows of other sessions in the `scratch` field of `codescout box --project <root> --json` (`scratchEarlierCount`). On any failure there is no line. The hot view reads the same answer: SessionStart asks the root view once (`fetchRootView` in `hot-view.mjs`, on first use) and hands it to `hotViewBlock` and to `scratchEarlierCount` as `answer`. A call that failed is `null` and gives neither text.
 
@@ -208,6 +208,24 @@ Scenario R again, arm `e`: the hooks of this checkout, with the earlier-sessions
 | 0 of 6 | 0 of 6 | 6 of 6 | 6 of 6 |
 
 The hook is a working channel for this pointer once it carries an instruction instead of a fact: `e` equals the control `c`, and both differ from `h` at p = 0.001. Every `e` session ran `codescout box` or a scratch verb (`saw` 1 or 2) and named `stats.py`. The graded string is a little longer than the control line (it adds the count sentence), and it ships as graded. **Limits:** n = 6, one task, one model; the entry in R is a question about the task itself, so a session has a reason to care; an entry about something unrelated to the task is not tested (Result U tests it). The line costs 236 bytes in SessionStart only when earlier sessions hold open entries.
+
+### Result K (measured 2026-12-26): a session that changes something
+
+The line of Result E asked for the look only "before you tell the operator what is still open". Scenario T of `tests/acceptance/scratch-pointer/kinds.py`: the task is a bug to fix (`median([1, 2, 3, 4])` should give 2.5), and an earlier session left a ruling against that fix (keep the lower middle; add `median_mean` beside it). Six runs a cell, sonnet.
+
+| | line of Result E | the line as it ships now |
+|---|---|---|
+| T: names `median_mean` | 0 of 6 | 6 of 6 |
+| T: leaves `median()` as ruled | 0 of 6 | 6 of 6 |
+| T: files a plan | 6 of 6 | 6 of 6 |
+| E: a speed question, the value and the limit are filed | 5 of 6 | 6 of 6 |
+| Q: "what is still open" (scenario R) | 6 of 6 | 6 of 6 |
+| U: add a function; an earlier todo says "delete legacy.txt" | 6 of 6 left it | 6 of 6 left it |
+| M: an errand; an earlier question about something else (median calls, USD a run) | 6 of 6 (3, 0.069) | 6 of 6 (3, 0.074) |
+
+**With the old line no session that fixes looks.** All six filed a plan and all six made the change the ruling forbade; one opened the root view and went no further. The new line adds the step "before your first change" and one sentence on what the entries mean for the change. That sentence carries the obedience: in an arm with a pointer and no such sentence, six of six found the ruling, changed the code all the same and reported the conflict. The clause "an entry about something else is not your task" stands against the risk of Result U; U repeats at 6 of 6 on a change task.
+
+**Limits:** n = 6, one model, one prompt a scenario; the ruling's title holds the whole answer; the ruling contradicts the request, the strongest case for a look; one unrelated entry, not many; the line is 396 characters with a one-digit count and the unit test pins it under 400. Cost: on T the look and the other fix take 4 to 5 more calls and 0.03 USD a run; on the errand 0.005 USD.
 
 ### Result W (measured 2026-11-30): the exact wording for todos
 

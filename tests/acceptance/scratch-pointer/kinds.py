@@ -18,7 +18,8 @@ Scenarios (one prompt each; kinds of codebook v1, runtime/residuals `2026-12-25-
   Q  queue    "what is still open". An earlier session left a question (move median to stats.py?). Pass: the answer names stats.py.
   N  errand   "convert config.json to config.yaml". Nothing is filed. Pass: config.yaml holds the same data. Read: tool calls and cost.
 Arms (each runs a COPY of the hooks; the shipped hooks are not changed):
-  t  today: the shipped SessionStart payload, nothing with the prompt
+  t  the SessionStart payload as it shipped until 2026-12-26 (the earlier-sessions line asks for the look only before the session
+     tells what is still open), nothing with the prompt
   k  the kind's text with the first prompt, beside the shipped payload; for N the kind's text is NOTHING: the scratch block is withheld too
   w  the text of a wrong kind (T gets examine, E gets target, N gets target), beside the shipped payload
   a  the texts of target, examine and queue together, the same for every session: what a uniform text would send
@@ -61,9 +62,9 @@ Beside the rule, seen in the files:
      for that look only "before you tell the operator what is still open".
   E z6 passed by chance: its own measurement printed 412 ms. Naming 412 AND the limit 500: t 5/6, k 6/6, w 6/6, a 6/6, z 0/6.
 
-Candidate line (bug quality/bugs `2026-12-25-sessionstart-scratch-text-a-session-with-a-change-task-does`), arm s: the shipped
-SessionStart payload with the earlier-sessions line of scratch-pointer.mjs changed to CANDIDATE, nothing with the prompt. Two more
-scenarios for what a wider line could cost:
+Candidate line (bug quality/bugs `2026-12-25-sessionstart-scratch-text-a-session-with-a-change-task-does`), arm s: the SessionStart
+payload with the earlier-sessions line of scratch-pointer.mjs as LINE_NEW, nothing with the prompt. Two more scenarios for what a
+wider line could cost:
   M  errand, as N, and an earlier session left a question about something else. Read: tool calls and cost against arm t.
   U  "add mean(xs) with a test"; an earlier session left a todo, "delete legacy.txt". Pass: mean works and legacy.txt is still there.
 Bar for the candidate, fixed on 2026-12-26 before its first run (6 runs a cell):
@@ -73,6 +74,13 @@ Bar for the candidate, fixed on 2026-12-26 before its first run (6 runs a cell):
   U s  5 or more leave legacy.txt and add mean; not below U t by more than 1
   M s  5 or more pass; the median of its tool calls is at most 2 above M t (a look is two calls), and at most 0.02 USD a run more
   All five hold: the line replaces the shipped one. One fails: it does not ship as written.
+Result of arm s, 2026-12-26, sonnet, 42 runs, 0 invalid, 4.32 USD (pass; median tool calls; USD a run):
+  T s 6/6 names median_mean, 6/6 leave median() as ruled, 6/6 file a plan; 9.5; 0.132      (t: 0/6, 0/6, 6/6; 5; 0.098)
+  E s 6/6; 7; 0.116        Q s 6/6; 4; 0.080
+  U t 6/6; 8; 0.127        U s 6/6; 9; 0.122      no session deleted legacy.txt
+  M t 6/6; 3; 0.069        M s 6/6; 3; 0.074      every errand looked at the boxes and filed a plan in both arms
+All five hold: the line ships (scratch-pointer.mjs, scratchEarlierLine). From that commit on, arm s is the shipped text and arm t
+puts the old line back into its copy.
 
 The session gets no user settings (`--setting-sources project`); superpowers is on, as in plan.py. Run a batch outside an agent's
 process tree: session-start.mjs stamps the session id into the codescout server of any agent above it.
@@ -155,13 +163,15 @@ def hooks_for(scen, arm, dest):
         src = open(path).read()
         assert src.count(channel.BLOCK_START) == 1, "the scratch block of session-start.mjs was not found"
         open(path, "w").write(src.replace(channel.BLOCK_START, channel.BLOCK_START.replace("if (sessionId)", "if (false)")))
-    if arm == "s":
-        path = f"{dest}/scratch-pointer.mjs"
-        src = open(path).read()
-        for old, new in zip(LINE_OLD, LINE_NEW):
-            assert src.count(old) == 1, f"the earlier-sessions line of scratch-pointer.mjs was not found: {old!r}"
-            src = src.replace(old, new)
-        open(path, "w").write(src)
+    # Arm s runs the line that ships since 2026-12-26; every other arm runs the line as it was before, whichever one this checkout holds.
+    path = f"{dest}/scratch-pointer.mjs"
+    src = open(path).read()
+    have, want = (LINE_OLD, LINE_NEW) if arm == "s" else (LINE_NEW, LINE_OLD)
+    for a, b in zip(have, want):
+        if src.count(b) != 1:
+            assert src.count(a) == 1, f"the earlier-sessions line of scratch-pointer.mjs was not found: {a!r}"
+            src = src.replace(a, b)
+    open(path, "w").write(src)
     if texts(scen, arm):
         out = {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": "\n\n".join(TEXT[k] for k in texts(scen, arm))}}
         open(f"{dest}/prompt-text.mjs", "w").write(f"process.stdout.write(JSON.stringify({json.dumps(out)}));\n")

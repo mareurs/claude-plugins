@@ -69,9 +69,13 @@ export function scratchEarlierCount({ root, binary, sessionId, codex, timeoutMs 
 
 // The line for a main session when earlier sessions left open entries. An instruction tied to a step of the
 // task, not a fact: the fact ("the next session sees them") moved 0 of 6 fresh sessions; this form is Result R.
+// Two steps, because a session that changes something tells nobody "what is still open": with that step alone
+// 0 of 6 looked before a fix and all 6 made a change a filed ruling forbade. The last sentence is what made them
+// follow the ruling (6 of 6; a pointer alone: found 6 of 6, followed 0 of 6) and leave an unrelated todo alone
+// (6 of 6). Result K of the spec; tests/acceptance/scratch-pointer/kinds.py. A change of a word needs a new run.
 export function scratchEarlierLine(count) {
   if (!count) return '';
-  return `Earlier sessions left ${entries(count).replace(' open', ' open scratch')} in this repository. Before you tell the operator what is still open, run \`codescout box\`: it lists them, and \`codescout box scratch --session <id> list\` shows one.`;
+  return `Earlier sessions left ${entries(count).replace(' open', ' open scratch')} in this repository. Before your first change, and before you tell the operator what is still open, run \`codescout box\`: it lists them, and \`codescout box scratch --session <id> list\` shows one. What is filed there about the thing you change (a ruling, a decision, a fix that was tried) decides the change; an entry about something else is not your task.`;
 }
 
 // The main session's text: the teaching line whenever the gate is open, and after a resume or a

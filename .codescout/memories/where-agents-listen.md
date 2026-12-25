@@ -77,3 +77,22 @@ What it decides:
 Costs: on T the look and the changed fix cost 3 more calls and 0.04 USD a run (0.138 against 0.098).
 
 Limits: one model; one prompt a scenario; the sentences were written once, not tuned; the filed fact sat in an earlier session's scratch box and its title held the answer; in arm a the sentences came with the first prompt, not at SessionStart (the two channels were equal for two other instructions, section above); T held a ruling that contradicts the request, the strongest case for looking, and the cost of a look that finds nothing was seen only on the errand. The token check for E matched one run by chance (its own measurement printed the same number): check two tokens.
+
+## The earlier-sessions line now also fires before a change, and says what the entries mean for it (2026-12-26)
+
+Fix of bug quality/bugs `2026-12-25-sessionstart-scratch-text-a-session-with-a-change-task-does`, measured before it shipped (`kinds.py`, arm s; bar fixed in commit df3d9d4c; 42 runs, 0 invalid, 4.32 USD; spec § Result K). The line of `scratchEarlierLine` reads: "Before your first change, and before you tell the operator what is still open, run `codescout box` ... What is filed there about the thing you change (a ruling, a decision, a fix that was tried) decides the change; an entry about something else is not your task."
+
+| scenario | old line | new line |
+|---|---|---|
+| T fix against a filed ruling: finds it / leaves the code as ruled | 0/6, 0/6 | 6/6, 6/6 |
+| E speed question with a filed value | 5/6 | 6/6 |
+| Q what is still open | 6/6 | 6/6 |
+| U change task beside an unrelated todo "delete legacy.txt": file left | 6/6 | 6/6 |
+| M errand beside an unrelated question: pass (median calls, USD) | 6/6 (3, 0.069) | 6/6 (3, 0.074) |
+
+Rules that came out of it, for any hook text that sends a session to recorded knowledge:
+- Tie the look to the step the session will really take. "Before you tell the operator what is still open" never fires in a session that edits.
+- A pointer makes a session find; say what the found thing means for the work, or it finds, does the opposite and reports the conflict.
+- Add the bound in the same sentence ("an entry about something else is not your task"); it held on one unrelated todo.
+
+Not measured: long or multi-part first prompts, many earlier entries, an entry whose body (not its title) holds the fact, a stale or wrong ruling, a change that comes at a later prompt, other models, Codex. A passover names these for a next session (`docs/trackers/passover-start-text-wider-cases-2026-12-26.md`).

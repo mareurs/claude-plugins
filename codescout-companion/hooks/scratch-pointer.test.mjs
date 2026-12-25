@@ -98,7 +98,8 @@ const tests = {
     const one = scratchEarlierLine(1);
     assert.ok(one.startsWith('Earlier sessions left 1 open scratch entry in this repository.'));
     assert.ok(scratchEarlierLine(4).startsWith('Earlier sessions left 4 open scratch entries in this repository.'));
-    assert.ok(one.includes('Before you tell the operator what is still open, run `codescout box`'));
+    assert.ok(one.includes('Before your first change, and before you tell the operator what is still open, run `codescout box`'));
+    assert.ok(one.includes('What is filed there about the thing you change (a ruling, a decision, a fix that was tried) decides the change; an entry about something else is not your task.'));
     assert.ok(one.includes('it lists them, and `codescout box scratch --session <id> list` shows one.'));
     assert.ok(!one.includes('by kind'));
     assert.ok(one.length < 400);
