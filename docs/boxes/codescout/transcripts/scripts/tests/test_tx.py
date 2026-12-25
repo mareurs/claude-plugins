@@ -183,6 +183,12 @@ def test_a_broken_line_or_byte_does_not_end_the_file(home):
     assert [r["uuid"] for r in tx.records()] == ["u1", "u2"]
 
 
+def test_half_an_emoji_becomes_a_question_mark_and_a_whole_one_stays(home):
+    home.write("a", "s1", [said("u1", "m1", [use("t1", "Bash", command="x \ud83d")]), result("r1", "t1", "\udca5 \U0001f4a5 é")])
+    call, = tx.tool_calls()
+    assert (call.input["command"], call.result) == ("x ?", "? \U0001f4a5 é")
+
+
 def test_a_command_that_left_the_project_keeps_its_result(home):
     home.write("a", "s1", [said("u1", "m1", [use("t1", "Bash")]), result("u2", "t1", "Exit code 1", True, cwd="/tmp"),
                            said("u3", "m2", [use("t2", "Bash")], cwd="/tmp"), result("u4", "t2", "x", cwd="/w/app")])

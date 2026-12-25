@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-READER_VERSION = 1
+READER_VERSION = 2
 WIDEN = "Read more with --since 30d or --all-projects."  # what a script adds when it found nothing
 
 
@@ -147,6 +147,8 @@ def _read(since=None, project=None, session=None, markers=('"uuid"',)):
                     record = json.loads(line)
                 except ValueError:  # the last line of a session that is being written
                     continue
+                if "\\ud" in line or "\\uD" in line:  # half an emoji is no text that can be printed
+                    record = json.loads(json.dumps(record, ensure_ascii=False).encode("utf-8", "replace"))
                 if not isinstance(record, dict) or not record.get("uuid") or record["uuid"] in seen:
                     continue
                 if session and not _session(record).startswith(session):
