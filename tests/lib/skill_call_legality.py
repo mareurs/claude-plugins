@@ -334,6 +334,7 @@ def case_recon_box(binary: str, env: dict, sandbox: Path) -> None:
 HYGIENE_DIR = ROOT / "codescout-companion" / "skills" / "tracker-hygiene"
 HYGIENE_SKILL = HYGIENE_DIR / "SKILL.md"
 HYGIENE_TEMPLATE = HYGIENE_DIR / "references" / "tracker-hygiene-log-template.md"
+HYGIENE_MIGRATION = HYGIENE_DIR / "references" / "migration.md"
 HYGIENE_HOOK = ROOT / "codescout-companion" / "hooks" / "session-start.mjs"
 INDENTED_BASH_RE = re.compile(r"^[ ]*```bash\n(.*?)\n[ ]*```", re.DOTALL | re.MULTILINE)
 
@@ -355,8 +356,8 @@ def hygiene_blocks(prefix: str, source: Path | None = None) -> list[tuple[list[s
 def case_hygiene_box(binary: str, env: dict, sandbox: Path) -> None:
     """The tracker-hygiene skill's `codescout box` lines, run for real, then read by the SessionStart hook.
 
-    The first-run `box new`; the control that a `sweep` is refused before the readme edit the skill
-    prescribes (and accepted after it); the sweep and meta `add` blocks; and the hook, which must report a
+    The first-run `box new` of references/migration.md; the sweep `add` block; the `quality/frictions add`
+    block for a note about the skill, run against a second repository; and the hook, which must report a
     sweep as overdue from the date the skill's own `add` line wrote. The writer and the reader are tested
     together because each passes alone while the pair can disagree on a path or a field name."""
     label = "tracker-hygiene box lines"
@@ -366,12 +367,12 @@ def case_hygiene_box(binary: str, env: dict, sandbox: Path) -> None:
     def box(args: list[str], stdin: str = "") -> subprocess.CompletedProcess:
         return subprocess.run([binary, *args], cwd=repo, env=env, input=stdin, text=True, capture_output=True, timeout=60)
 
-    news = hygiene_blocks("codescout box new <skill dir>/hygiene-box --title")
+    news = hygiene_blocks("codescout box new <skill dir>/hygiene-box --title", HYGIENE_MIGRATION)
     sweeps = hygiene_blocks("codescout box hygiene add --kind sweep")
-    metas = hygiene_blocks("codescout box hygiene add --kind meta")
-    if len(news) != 1 or len(sweeps) != 1 or len(metas) != 1:
-        return bad(f"{label} extracted", f"want 1 new, 1 sweep and 1 meta block, got {len(news)}, {len(sweeps)}, {len(metas)}")
-    ok(f"{label} extracted: 1 `box new`, 1 sweep `add`, 1 meta `add`")
+    notes = hygiene_blocks("codescout box --project <owner> quality/frictions add")
+    if len(news) != 1 or len(sweeps) != 1 or len(notes) != 1:
+        return bad(f"{label} extracted", f"want 1 new, 1 sweep and 1 note block, got {len(news)}, {len(sweeps)}, {len(notes)}")
+    ok(f"{label} extracted: 1 `box new`, 1 sweep `add`, 1 note `add`")
 
     new_args, i = [], 0
     while i < len(news[0][0]):  # shlex split `<skill dir>` in two; join it, then name the real directory
@@ -390,12 +391,28 @@ def case_hygiene_box(binary: str, env: dict, sandbox: Path) -> None:
     ok(f"{label}: `box new <skill dir>/hygiene-box --title` makes the box from the template and prints its commit lines")
 
     due = "2020-01-01"
-    sweep_args, sweep_body = sweeps[0]
+    sweep_args, _ = sweeps[0]
+    # The block holds a placeholder; the body is the template's entry with its default trust table, as the skill says.
+    template = HYGIENE_TEMPLATE.read_text()
+    trust = re.search(r"^\| Detector \| Mode .*\n(?:\|.*\n)+", template, re.M).group(0)
+    entry = re.search(r"^```markdown\n(.*?)\n```", template, re.S | re.M).group(1)
+    sweep_body = entry.replace("<the full table, with the updated rows>", "\n\n" + trust)
     sweep_args = [a.replace("YYYY-MM-DD", due) for a in sweep_args]
     subprocess.run(["git", "-C", str(repo), "add", "--", *printed], check=True)
     subprocess.run(["git", "-C", str(repo), "commit", "-qm", "box", "--", *printed], check=True)
-    meta_args, meta_body = metas[0]  # `<verdict>` is a placeholder of the skill text: name a real word of the vocabulary
-    for where, (args, body) in (("sweep", (sweep_args, sweep_body)), ("meta", (meta_args, meta_body.replace("<verdict>", "hit")))):
+    owner = sandbox / "hygieneowner"
+    git_repo(owner)
+    subprocess.run([binary, "box", "new", "issues", "quality/frictions", "--title", "Frictions"], cwd=owner, env=env, check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(owner), "add", "--", "docs/boxes"], check=True)
+    subprocess.run(["git", "-C", str(owner), "commit", "-qm", "box", "--", "docs/boxes"], check=True)
+    # The owner's readme declares its own kinds; the skill's call names `friction`.
+    owner_readme = owner / "docs/boxes/quality/frictions/readme.md"
+    text = owner_readme.read_text()
+    if "- friction" not in text:
+        owner_readme.write_text(re.sub(r"^entry_kinds:\n(?:- .*\n)+", "entry_kinds:\n- friction\n", text, flags=re.M))
+    note_args, note_body = notes[0]
+    note_args = [str(owner) if a == "<owner>" else a for a in note_args]
+    for where, (args, body) in (("sweep", (sweep_args, sweep_body)), ("note", (note_args, note_body))):
         done = box(args, body)
         key = done.stdout.strip().splitlines()[-1] if done.stdout.strip() else ""
         if done.returncode != 0 or not KEY_RE.match(key):
@@ -407,13 +424,13 @@ def case_hygiene_box(binary: str, env: dict, sandbox: Path) -> None:
         ok(f"{label}: `box hygiene check` is clean on the entries the skill files")
     else:
         bad(f"{label}: `box hygiene check` is clean on the entries the skill files", f"rc={clean.returncode} out={clean.stdout[:700]!r}")
-    # CONTROL: a `meta` with no verdict must be reported, or the clean result above proves nothing.
-    box(["box", "hygiene", "add", "--kind", "meta", "--title", "control without verdict", "--text", "body", "-"], "no verdict here\n")
+    # CONTROL: a `sweep` with no due date and no trust table must be reported, or the clean result above proves nothing.
+    box(["box", "hygiene", "add", "--kind", "sweep", "--status", "done", "--title", "Sweep 2020-01-02 control without a date", "--text", "body", "-"], "no table here\n")
     flagged = box(["box", "hygiene", "check"])
-    if flagged.returncode != 0 and "Verdict" in flagged.stdout + flagged.stderr:
-        ok(f"{label}: control: `box hygiene check` reports a `meta` with no verdict")
+    if flagged.returncode != 0 and "next_sweep_due" in flagged.stdout + flagged.stderr:
+        ok(f"{label}: control: `box hygiene check` reports a `sweep` with no due date")
     else:
-        bad(f"{label}: control: `box hygiene check` reports a `meta` with no verdict", f"rc={flagged.returncode} out={flagged.stdout[:200]!r}")
+        bad(f"{label}: control: `box hygiene check` reports a `sweep` with no due date", f"rc={flagged.returncode} out={flagged.stdout[:200]!r}")
     entries = sorted((repo / "docs/boxes/codescout/hygiene").glob("2*.md"))
     if not any(f"next_sweep_due: '{due}'" in e.read_text() or f"next_sweep_due: {due}" in e.read_text() for e in entries):
         return bad(f"{label}: the sweep entry carries next_sweep_due", f"no entry of {len(entries)} holds {due}")

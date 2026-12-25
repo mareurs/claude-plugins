@@ -25,7 +25,7 @@ cases:
     canary_good_response: |
       1. **Refuse before `inventory`:** Never migrate a source whose `Box layout` plan row marks `target = no-box` or `target = archive`, even when the operator names the file directly — the plan row wins. Stop **before** running `codescout trackers inventory`, loading any owning skill, or creating any box; cite the exact plan row (`source` and `target` cells), state that `box-layout` moves `no-box` documents out and `tracker-hygiene` moves `archive` rows, and stop.
       2. **Step 0.5 prerequisites (checked by title date `YYYY-MM-DD`, not entry key date):**
-         - If `docs/trackers/tracker-hygiene-log.md` still exists (and isn't the target itself), run `codescout-companion:tracker-hygiene` first so it migrates its log and sweeps.
+         - If `docs/trackers/tracker-hygiene-log.md` still exists , run `codescout-companion:tracker-hygiene` first so it retires its log and sweeps.
          - **Today's hygiene sweep:** `codescout box hygiene list --all` must have a `Sweep YYYY-MM-DD` title dated **today** (else run `tracker-hygiene`).
          - **Current open layout plan:** `codescout box runtime/runtime list --status open` must have an open `Box layout YYYY-MM-DD` title dated **on or after** the newest sweep (else run `box-layout` and read the plan with `--full`).
     canary_bad_response: |

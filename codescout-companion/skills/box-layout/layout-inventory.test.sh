@@ -104,6 +104,8 @@ check $T/no-status.md archive '"idle-no-reader"'
 check $T/no-status.md status null
 check $T/no-status.md shape '"document"'
 check $T/no-status.md records null
+check $T/no-status.md bytes "$(wc -c < "$R/$T/no-status.md" | tr -d ' ')"
+check docs/issues/a.md bytes "$(wc -c < "$R/docs/issues/a.md" | tr -d ' ')"
 check $T/new-untracked.md last_touch '"untracked"'
 check $T/new-untracked.md archive null
 check $T/new-untracked.md days_idle 0
@@ -155,7 +157,7 @@ check docs/superpowers/specs/s.md path MISSING
 check $T/archive/x.md path MISSING
 
 TSV="$(python3 "$X" "$R" --profile-dir "$P" 2>&1)"
-HDR="$(printf 'path\tshape\trecords\tstatuses\tstatus\tlast_touch\tdays_idle\treaders\tarchive')"
+HDR="$(printf 'path\tshape\trecords\tbytes\tstatuses\tstatus\tlast_touch\tdays_idle\treaders\tarchive')"
 [ "$(echo "$TSV" | head -1)" = "$HDR" ] && pass "TSV header" || fail "TSV header" "$(echo "$TSV" | head -1)"
 echo "$TSV" | grep -q "^$T/read-by-code.md	" && pass "TSV has a row" || fail "TSV row" "$TSV"
 

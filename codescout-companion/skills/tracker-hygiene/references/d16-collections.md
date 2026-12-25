@@ -28,7 +28,7 @@ One gate per collection. Show the row (`stale 19 (>14d), oldest 24d`), a stream'
 stale entry: its age, what you checked, the result and the proposed verdict. The operator answers
 per entry: `done` (the work landed, with the commit or path), `dropped` (obsolete or covered, with
 the reason), `promoted` (the lesson lives elsewhere, with the target), or keep. A kept entry gets a
-new `Now` line from its owner, or a `miss` `meta` entry when nobody owns it.
+new `Now` line from its owner, or, when nobody owns it, a line in the sweep entry.
 
 ## Apply
 

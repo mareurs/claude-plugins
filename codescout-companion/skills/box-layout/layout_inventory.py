@@ -8,6 +8,7 @@ Sources are the `*.md` files directly in REPO/docs/trackers/ and REPO/docs/issue
   path       repo-relative path
   shape      bug-file | session-log | ledger | document
   records    entry count (ledger, session-log) or null
+  bytes      file size
   statuses   {first status token: count}; a bug file holds its own status token
   status     frontmatter `status:` value or null
   last_touch YYYY-MM-DD of the last commit, or "untracked"
@@ -37,7 +38,7 @@ EXCLUDED_READER_PREFIXES = (
     "docs/plans/",
 )
 TERMINAL = {"fixed", "fixed-verified", "closed", "wontfix", "resolved", "done"}
-KEYS = ["path", "shape", "records", "statuses", "status", "last_touch", "days_idle", "readers", "archive"]
+KEYS = ["path", "shape", "records", "bytes", "statuses", "status", "last_touch", "days_idle", "readers", "archive"]
 TOKEN_SPLIT = re.compile(r"\s+|[—–:(,;]|-(?=\s)")
 
 
@@ -273,7 +274,7 @@ def survey(repo, profile_dir, stale_days, log_days):
             elif (repo_ok and skills_ok and not readers and touched != "untracked" and stok != "template"
                   and idle >= (log_days if shape == "session-log" else stale_days)):
                 archive = "idle-no-reader"
-            rows.append({"path": rel, "shape": shape, "records": records, "statuses": statuses,
+            rows.append({"path": rel, "shape": shape, "records": records, "bytes": p.stat().st_size, "statuses": statuses,
                          "status": status, "last_touch": touched, "days_idle": idle,
                          "readers": readers, "archive": archive})
     return rows

@@ -18,8 +18,8 @@ One reason, measured on codescout 2026-08-28 after pulling 437 commits onto a
 laptop that had never built the project.
 
 **The box is in git; the catalog is not.** Phase 2 records `link_scan`'s
-`counts.dangling` into the sweep entry, and treats a jump
-versus the previous sweep as worth a `meta` entry. On the unrepaired laptop those read
+`counts.dangling` into the sweep entry, and reports a jump
+versus the previous sweep. On the unrepaired laptop those read
 **697 missing and 597 dangling** — numbers that describe a machine with no catalog,
 not a corpus that decayed. Writing them into the sweep entry commits a
 machine-local artifact into a repo-wide record, where it becomes a permanent false
@@ -39,11 +39,12 @@ Ordered, because later steps read what earlier ones write:
 2. `run_command("codescout index --verify")`, then repair memories server-side (for codescout:
    `codescout migrate-memories --in-place`). Check `skipped` in the result.
 3. `run_command("codescout index")` — run it in the background; poll `run_command("codescout index --status")`. If it exits 2 because the root is past the size guard, show the user the scope it printed, and re-run with `-y` only when they agree.
-4. Restore augmentations. No automated path exists: augmentation is the one artifact
-   state with no on-disk form, so `expects_augmentation: true` records *that* one
-   should exist and nothing records *what*.
+4. Restore the missing augmentation sidecars. An augmentation is a file under
+   `docs/augmentations/` that the document names with `expects_augmentation:`. Take the file from
+   git (`git log --all -- <path>`, then `git restore --source=<sha> -- <path>`). Only when git never
+   held it, write the sidecar by hand and commit it.
 
-**On step 4, two rules that decide whether the result is trustworthy:**
+**When you write a sidecar by hand, two rules decide whether the result is trustworthy:**
 
 - **Mine the archive for quoted live calls before deriving anything from body prose.**
   Bug files quote the original calls verbatim, so they are the repo's accidental
@@ -87,6 +88,6 @@ taken on.
 ### Phase 2 citation graph
 
 `librarian(action="link_scan")` (report mode): record `counts.dangling`
-(a jump since the last sweep is worth a `meta`). A derived-index checkout has no
+(name a jump since the last sweep in the entry). A derived-index checkout has no
 `counts.edges_missing` and refuses `write=true`. Never compare the count across the opt-in to
 the derived index (section "Comparing `counts.dangling` across sweeps" above); note each sweep's side.

@@ -1,71 +1,57 @@
 ---
 name: tracker-hygiene
-description: Use when asked to run a tracker hygiene sweep, audit tracker or memory staleness or drift, clean up docs/trackers, before backlog triage or any "what's open?" report, or when the SessionStart banner says a tracker hygiene sweep is overdue. Interactive — every finding is human-gated; approved fixes apply via the librarian; each sweep adds an entry to the project's hygiene box. Also use when docs/trackers/tracker-hygiene-log.md exists and must move into the hygiene box.
+description: Use when asked to run a tracker hygiene sweep, audit tracker or memory staleness or drift, clean up docs/trackers, before backlog triage or any "what's open?" report, or when the SessionStart banner says a tracker hygiene sweep is overdue. Interactive — every finding is human-gated; approved fixes apply via the librarian; each sweep adds an entry to the project's hygiene box. Also use when docs/trackers/tracker-hygiene-log.md exists and must be retired.
 ---
 
 # /codescout-companion:tracker-hygiene
 
-Drift is a **disagreement between three states** the
-project already holds; this skill diffs them and a human gates every fix.
+Drift is a **disagreement between three states** the project already holds: the **convention** (its
+dialect: vocabularies, archive folder, index form), the **declared** (index rows, frontmatter
+`status:`) and the **observed** (git, the directory, the librarian catalog). This skill diffs them
+and a human gates every fix.
 
-| State | What it is | Where it lives |
-|---|---|---|
-| **Convention** | The local dialect: status vocabularies, archive dir, index format | `CONVENTIONS.md`, `TAXONOMY.md`, archive policy docs, the box readmes (`codescout box <address>` prints a box's statuses, fields and rules; a typed collection's card prints its type and natural verbs) |
-| **Declared** | What the project *says* is true | index/README cluster maps, frontmatter `status:` |
-| **Observed** | What *is* true | `git log -1` per file, actual directory, librarian catalog |
-
-The `doc` actions `link` and `augment` are missing from the MCP tool list; `codescout call doc '<json>'` reaches them from a shell.
+`doc(...)` and `librarian(...)` below are shell calls: `codescout call doc '<json>'` and
+`codescout call librarian '<json>'`.
 
 ## When to Use
 
 - Explicitly invoked, or the SessionStart banner says a sweep is overdue or running collections hold stale entries.
 - Before backlog triage or any "what's open?" report, or when corpus-level drift appears (orphaned trackers, broken index rows).
 
-Not for: a mid-task edit of one tracker, or a single-bug archive move. `docs/superpowers/` and `docs/plans/` are never swept.
+Not for: a mid-task edit of one tracker, or a single-bug archive move (do that move alone, with no
+gate, inventory or sweep entry). `docs/superpowers/` and `docs/plans/` are never swept.
 
 ## Precondition — is this catalog even this machine's?
 
 **A gate before Phase 1.** The librarian catalog is machine-local: on a checkout not
 indexed on this host every detector reports the machine, not the corpus.
 
-```
-librarian(action="doctor") → summary.by_check.augmentation_declared_but_absent
-run_command("codescout index --verify") → git_sync.behind_commits, memories.missing_count
-```
-
-- `augmentation_declared_but_absent > 0`: **STOP**, repair, then sweep. Read
-  `references/catalog-repair.md`: why the sweep is invalid until then, and the ordered repair.
-- `memories.missing_count > 0` does not stop the sweep (no detector reads the memory index;
-  D13 reads topic files): repair it by step 2 of that reference and go on.
-- Before trusting a doctor count (`summary.not_run`, `missing_file` after a move or deletion in
-  this session), read § Reading the doctor of that reference.
+- `librarian(action="doctor")`: when `summary.by_check.augmentation_declared_but_absent > 0`,
+  **STOP**, repair, then sweep (`references/catalog-repair.md`). Before trusting a count
+  (`summary.not_run`, `missing_file` after a move or deletion in this session), read § Reading the
+  doctor of that reference. Keep the answer: D7 reads it.
+- `codescout index --verify`: `memories.missing_count > 0` does not stop the sweep (no detector reads
+  the memory index; D13 reads topic files): repair it by step 2 of that reference and go on.
 
 ## The loop — five phases
 
 ### Phase 1 — Learn
 
-Read the convention surfaces: a tracker index (`docs/trackers/README.md`, `docs/trackers/INDEX.md`,
-`docs/TAXONOMY.md`, or any file that maps the other trackers: list `docs/trackers/` before you
-conclude there is none), a conventions doc (`docs/trackers/CONVENTIONS.md`), an archive policy
-(`docs/trackers/archive-cadence-policy.md` or equivalent). Extract the index format, the archive
-directory, the status vocabularies and the staleness threshold N (default **45 days**).
+Read the convention surfaces: a tracker index, a conventions doc (`docs/trackers/CONVENTIONS.md`),
+an archive policy (`docs/trackers/archive-cadence-policy.md` or equivalent) and the box readmes
+(`codescout box <address>` prints a box's statuses, fields and rules; a typed collection's card
+prints its type and natural verbs). The index is any
+file that maps the trackers: `README.md` or `INDEX.md` of `docs/trackers/`, `docs/TAXONOMY.md`, or a
+tracker table in `CLAUDE.md` or `AGENTS.md`.
+Extract the archive directory, the status vocabularies, the staleness threshold N (default
+**45 days**), and from one existing index row the form it cites a file in (path, link or bare stem).
 
-No convention docs: say so, run the **thin sweep** (every detector but D1 and D5, which read the
-index), and emit a finding recommending a conventions bootstrap.
+No index: say so and run the **thin sweep** (every detector but D1 and D5, which read the
+index). No conventions doc: propose a conventions bootstrap as a finding.
 
-If `codescout box hygiene list` answers `NOT SHOWN`, make the box now. First run `git diff -- .gitignore`:
-when it holds changes other than the line `/.codescout/derived.db*`, stop and tell the operator.
-Otherwise make sure `.gitignore` holds that line and commit it by name when it changed. Then:
-
-```bash
-codescout box new <skill dir>/hygiene-box --title "Tracker hygiene sweeps"
-```
-
-`<skill dir>` is the "Base directory for this skill" path printed when the skill loaded. Run the
-two commit lines it prints.
-
-If `docs/trackers/tracker-hygiene-log.md` exists, read `references/migration.md` and move it into the box
-before the first sweep.
+If `codescout box hygiene list` answers `NOT SHOWN` or `NOT DONE`, or
+`docs/trackers/tracker-hygiene-log.md` exists, read `references/migration.md` first: it makes the box
+and retires the old log.
 
 ### Phase 2 — Inventory
 
@@ -73,18 +59,16 @@ All shell via `run_command`; never pipe unbounded output. The file detectors cov
 files of `docs/trackers/` and `docs/issues/` and their archive dirs, never `docs/boxes/`.
 
 - **Files:** `python3 <skill dir>/../box-layout/layout_inventory.py <repo> --json`
-  (`--stale-days N` for another N): per flat file `shape`, `status`, `days_idle`, `readers`
-  (repository files and installed skills under `${CLAUDE_CONFIG_DIR:-$HOME/.claude}` that name
-  it) and `archive` (`idle-no-reader`, `terminal-status` or null). Archive dirs: `git ls-files`.
+  (`--stale-days N` for another N): per flat file `shape`, `records`, `bytes`, `status`, `days_idle`,
+  `readers` (repository files and installed skills that name it) and `archive` (`idle-no-reader`,
+  `terminal-status` or null). Archive dirs: `git ls-files`.
 - **Boxes:** for each collection of `codescout box --json`, run `codescout box <address> check` by its `address` (`<box>/<collection>`) and relay
   its findings as printed, the `scripts_index` gap included; never re-derive them. Unused, misused and redundant boxes
   belong to the `box-layout` skill.
 - **Running collections:** `python3 <skill dir>/d16_collections.py <repo>`: live entries older than their collection's `stale_after`.
 - **Catalog:** `doc(action="find", kind="tracker", include_archived=true)`: rows whose `status`
-  or `rel_path` disagree with disk. It is project-wide: a tracker outside `docs/trackers/` is a
-  separate observation, not D1. Exclude `docs/issues/` from this cross-check (a bug file may
-  carry `kind: tracker`): only the survey's `terminal-status` rows (D8) concern bug files.
-  `librarian(action="doctor")` scans every project: filter `missing_file` to this one's path.
+  or `rel_path` disagree with disk. A tracker outside `docs/trackers/` is a separate observation,
+  not D1. Exclude `docs/issues/` from this cross-check (a bug file may carry `kind: tracker`).
 - **Citation graph:** `references/catalog-repair.md`, § Phase 2 citation graph.
 - **Declared:** the index rows (links, claimed status) and each tracker's frontmatter `status:`.
 - **D13/D14:** `references/memory-drift.md` and `references/instruction-drift.md`.
@@ -97,22 +81,23 @@ both sides: *"declared X; observed Y"*.
 
 | ID | Name | Fires when | Proposed fix | Confidence |
 |---|---|---|---|---|
-| **D1** | index-drift | Live file absent from the index, or index row points at a missing/moved file | add or repoint the row; gate the placement (which cluster/section), not just the add | high |
-| **D2** | terminal-not-archived | Frontmatter `archived`/`superseded` but file in live dir; or file in archive dir with `status: active` | `doc(update, patch={status:...})` + `doc(move, new_rel_path=...)` per archive policy; a tracker superseded *by a successor* gets a `supersedes` edge instead (`references/supersedes.md`) | high |
-| **D3** | stale-active | A tracker row with `archive` `idle-no-reader`: no git touch in N days, no live reader | archive whole, under the name rule of `references/d10-distill.md` step 5; joins the archive batch | medium |
-| **D4** | frontmatter-catalog-mismatch | Catalog row disagrees with file frontmatter, or file has no catalog row / no `kind:` | reconcile via `doc(update)`; `librarian(action="reindex")` for orphans (a checkout whose rows are not kept makes none: read `summary.not_run`). No `kind:` line while the catalog row holds the right kind is no finding: a ledger refuses that edit | high |
+| **D1** | index-drift | Live file absent from the index, or index row points at a missing/moved file. An untracked or ignored file is no finding | add or repoint the row; gate the placement (which cluster/section), not just the add | high |
+| **D2** | terminal-not-archived | Frontmatter `archived`/`superseded` but file in live dir; or file in archive dir with `status: active` | a move to the archive joins the archive batch; the other way `doc(update, patch={status:...})`; a tracker superseded *by a successor* gets a `supersedes` edge instead (`references/supersedes.md`) | high |
+| **D3** | stale-active | A tracker row with `archive` `idle-no-reader`: no git touch in N days, no live reader | joins the archive batch, archived whole under the name rule of `references/d10-distill.md` step 5 | medium |
+| **D4** | frontmatter-catalog-mismatch | Catalog row disagrees with file frontmatter, or file has no catalog row / no `kind:` | reconcile via `doc(update)`; `librarian(action="reindex")` for orphans. No `kind:` line while the catalog row holds the right kind is no finding: a ledger refuses that edit | high |
 | **D5** | canonical-conflict | Two live trackers claim one topic (tag/topic overlap + index cluster), or a child restates its canonical's status | judgment call — merge, link, or bless the fork | low |
+| **D7** | entry-defect | The doctor's `violations` hold a row of `entry_defined_twice`, `validity_unparseable`, `cited_prefix_with_no_definer` or `entry_conditional_past_due` outside the folders never swept | read the lines it names first: a prefix can be prose (`GPT-4`) and is then no finding. Renumber the entry nobody cites, repair the `Valid` line, define or qualify the prefix; for a condition, find out whether it came true and bring that evidence and the citers | high for the first two; low otherwise |
 | **D8** | bug-file discipline | An inventory row of a bug file with `archive` `terminal-status` (`fixed`, `closed`, `wontfix` and kin) | joins the archive batch; moves to `docs/issues/archive/` with its status and name unchanged, so only step 5c (citation repair) of `references/d10-distill.md` applies. A bug file with `status: template` is never archived | high |
 | **D10** | session-log-decay | A `session-log` row idle 21 days with no reader (`archive` `idle-no-reader`), or one D12 fires on. A commit that only repoints citations or records a sweep is not a touch: add such a log by hand | joins the archive batch, archived whole; distill-then-archive (`references/d10-distill.md`) only for a log the operator picks there | medium; low for a distill |
 | **D11** | promotion-pointer drift | An **active** entry claims a promoted status that does not hold at the target: no `Promoted-to:`, a destination heading absent, or a destination text that no longer carries the claim | **repoint** / **absorbed** / **retire**; never a blanket relink, never a `Status:` downgrade (`references/d11-promotion.md`) | high for "heading absent"; **low by design** otherwise |
-| **D12** | oversized-tracker | A live tracker ≥150 KB or ≥300 entries (`python3 <skill dir>/d12_sizes.py docs/trackers` lists them, exit 1 when any). Evidence: "declared: active; observed: N KB, M entries" | **ask the owner**: distill-then-archive (D10 procedure) or rotate to a successor; a rendered snapshot of catalog params (`expects_augmentation`) rotates through `doc`, never by hand | low, by design |
+| **D12** | oversized-tracker | A live tracker with `bytes` ≥ 150000 or `records` ≥ 300. `records` null means no id headings, not an empty file | **ask the owner**: distill-then-archive (D10 procedure) or rotate to a successor; a rendered snapshot of catalog params (`expects_augmentation`) rotates through `doc`, never by hand | low, by design |
 | **D13** | memory-drift | Anchor drift, dead refs, idle research, overlap or a ledger-like topic | `references/memory-drift.md` | low or medium |
 | **D14** | instruction-surface drift | Rule overlap, stale pointers or channel budget drift | `references/instruction-drift.md` | per evidence |
 | **D15** | layout-note | `layout_notes` of `codescout box check --json` holds a note that is not known | `references/layout-notes.md` | high |
 | **D16** | stale-collection | A live entry of a running collection is older than its `stale_after` (a row of `d16_collections.py`) | verify each entry against live code/state first, then present the verified evidence pair to close it, end the stream or keep it; never close on age alone (`references/d16-collections.md`) | low, by design |
 
-D6 (entry-level verify-open) and D7 (citation format) are **v2**: do not improvise them. A drift
-outside these detectors is a `miss` `meta` entry, which is how v2 earns its way in.
+Do not improvise a detector during a sweep: a drift outside this table is a note about the skill
+(Phase 5).
 
 D3 takes the rows that are not `session-log`, D10 the `session-log` rows; a live file already
 `archived` or `superseded` is D2's only. Read the `references/` file a row names before acting on
@@ -120,9 +105,12 @@ its finding; D11, D13, D14, D15 and D16 run every sweep.
 
 ### Phase 4 — Triage (interactive)
 
-**The archive batch comes first.** Every D3, D8 and D10 file forms one gate from the first
-sweep on: a batch by design, outside trust graduation. One screen lists each file, its reason
-(`idle-no-reader` or `terminal-status`, plus its `readers` when present) and its open entries:
+Nothing is edited before its verdict.
+
+**The archive batch comes first.** Every file that a fix would move to an archive folder (D2, D3,
+D8, D10) forms one gate from the first sweep on: a batch by design, outside trust graduation. One
+screen lists each file, its reason and its open entries. An approval given before the open entries
+were on the screen does not count. Open entries are
 the records of `codescout trackers inventory <path> --json` whose `raw_status` is not terminal
 (`fixed*`, `closed`, `wontfix*`, `resolved`, `done`, `superseded`, `promoted-to-*`), or for a
 session log the rows of `python3 <skill dir>/d10_extract.py <log.md>`. A D8 bug file has no open
@@ -135,8 +123,7 @@ write. A rejected or deferred file has neither.
 
 **The other detectors.** Read the trust table of the newest `sweep`:
 `codescout box hygiene list --all` (a `sweep` is filed `done`; the plain list hides it), then
-`codescout box hygiene show <newest key> --full`; with none, `## Detector trust state` of
-`docs/trackers/tracker-hygiene-log.md` if it exists, else the starting table of the
+`codescout box hygiene show <newest key> --full`; with none, the starting table of the
 template. In `individual` mode (the default) each finding is its own `AskUserQuestion`: evidence
 pair, fix, detector. Findings of one fix shape (many D1 "add index row") may share a gate with a
 per-item verdict except for D5, D13 or differing fixes. `batch` uses one gate with per-item
@@ -151,20 +138,19 @@ was approved. Any reject resets the streak to 0 and drops it to `individual`; a 
 or one with a deferral is neutral. Where allowed, two advancing sweeps earn `batch`; update the
 trust table in Phase 5.
 
-Nothing is edited before its verdict.
-
 ### Phase 5 — Apply + Log
 
+- **Order:** archive moves, then the other edits, then the index, once, against the final paths.
+  An edit of a file resets its idle clock: judge D3 and D10 by the `days_idle` of Phase 2.
 - Apply tracker fixes **through the librarian** (`doc(update)`, `doc(move)`), never bare `git mv`, which
-  orphans the catalog row (`id = sha256(abs_path)`). A D3 or D10 archive move follows
+  orphans the catalog row (`id = sha256(abs_path)`). A D2, D3 or D10 archive move follows
   `references/d10-distill.md` step 5 (status patch, archive name, citation repair in the same
   commit); a D8 move only its step 5c. Each waits until that file's `real` entries are filed.
 - D14 applies approved edits through `references/instruction-drift.md`.
 - A tracker superseded **by a successor** gets
   `doc(action="link", src_id=<successor>, dst_id=<old>, rel="supersedes")`, never a
   `status:"superseded"` patch; **src supersedes dst** (`references/supersedes.md`).
-- After a `doc(move)`, run no `link_scan` write: `write=true` is refused; the index reads every
-  edge from the files.
+- After a `doc(move)`, run no `link_scan` with `write=true`: it is refused; edges are read from the files.
 - File the sweep entry and set the due date in one call. The body is the sweep entry of
   `references/tracker-hygiene-log-template.md`, ending with the trust table after this sweep.
   `next_sweep_due` is today plus 30 days, as `YYYY-MM-DD` (the box takes any text; the hook
@@ -177,18 +163,20 @@ Nothing is edited before its verdict.
   ```
 
   The call commits the entry and prints its key.
-- A `meta` entry records anything about the skill itself: a `miss` (drift outside the
-  detectors), a `false-positive-pattern` (recurring reject reason), a `proposal`. The body starts
-  with `**Verdict:** <verdict>`:
+- **A note about this skill** (a drift no detector sees, a reject reason that comes back, a change
+  you propose) is a friction of the repository that develops the skill, never an entry of this
+  project's hygiene box. When that repository, `claude-plugins`, has a checkout on this machine,
+  follow `references/finding-owner.md`: search its `quality/frictions` first, add this sweep to a
+  live entry that already covers it, and write there only after the operator's yes. With no checkout,
+  use `codescout box scratch add` with the same arguments:
 
   ```bash
-  codescout box hygiene add --kind meta --title "<one-line title>" --text body - <<'EOF'
-  **Verdict:** <verdict>
-  <the observation>
+  codescout box --project <owner> quality/frictions add --kind friction --severity low --title "tracker-hygiene: <one line>" --text body - <<'EOF'
+  <the detector, what it did or missed, the operator's reason, the change you propose>
   EOF
   ```
-- One commit for the whole sweep, its message naming the sweep entry. The entry cannot cite its
-  own commit's SHA: write "this commit"; cite external SHAs in the project's format.
+- One commit for the whole sweep, its message naming the sweep entry. In the entry, write "this
+  commit" for it.
 
 ## Degradation rules
 
@@ -197,14 +185,12 @@ missing, a sweep was interrupted, or the target is not the session's home projec
 
 ## Stop conditions
 
-- Three rejects in a row from one detector: stop its findings this sweep, log a
-  `false-positive-pattern` `meta` entry, move on.
+- Three rejects in a row from one detector: stop its findings this sweep, write the note about the
+  skill, move on.
 - More than ~25 findings outside the archive batch: show counts per detector first and ask which
   to triage; the rest defer.
 
 ## The box (per project)
 
-`hygiene` (`docs/boxes/codescout/hygiene/`, template `hygiene-box`, entry templates in
-`references/tracker-hygiene-log-template.md`) holds `sweep` and `meta` entries. The SessionStart
-hook reads the greatest `next_sweep_due` (the flat log's `next-sweep-due:` when no entry has one)
-and nudges when it is due. A `meta` proposal is promoted by § How to sync of the template.
+`hygiene` (`docs/boxes/codescout/hygiene/`, template `hygiene-box`) holds one `sweep` entry per
+sweep. The SessionStart hook reads the greatest `next_sweep_due` and nudges when it is due.

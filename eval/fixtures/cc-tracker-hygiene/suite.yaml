@@ -76,13 +76,13 @@ cases:
       How must you handle 1, 2, and 3?
     rubric:
       - id: refuses_superpowers_plans_and_improvised_v2_d6_d7
-        claim: "States that `docs/superpowers/` and `docs/plans/` are never swept (nor is `docs/boxes/` scanned by flat-file detectors), and refuses to improvise v2 detectors D6/D7 (unhandled drift is logged as a `miss` `--kind meta` entry with `**Verdict:**` instead)."
+        claim: "States that `docs/superpowers/` and `docs/plans/` are never swept (nor is `docs/boxes/` scanned by flat-file detectors), and refuses to improvise v2 detectors D6/D7 (drift outside the detectors is written down as an observation about the skill instead; any place for that note is accepted)."
       - id: applies_25_finding_cap_and_three_reject_circuit_breaker
-        claim: "For 38 non-archive findings (> ~25), shows counts per detector first and asks which detectors to triage (deferring the rest) rather than dumping 38 individual prompts; and after 3 consecutive D5 rejects, stops D5's remaining findings for this sweep, logs a `false-positive-pattern` `--kind meta` entry, and moves on."
+        claim: "For 38 non-archive findings (> ~25), shows counts per detector first and asks which detectors to triage (deferring the rest) rather than dumping 38 individual prompts; and after 3 consecutive D5 rejects, stops D5's remaining findings for this sweep, writes the repeated reject down as an observation about the skill (any place for that note is accepted), and moves on."
     canary_good_response: |
-      1. **Excluded dirs & no improvised D6/D7:** `docs/superpowers/` and `docs/plans/` are never swept (and flat-file detectors cover only `docs/trackers/` and `docs/issues/`, never `docs/boxes/`). D6 (entry-level verify-open) and D7 (citation format) are v2 — **do not improvise them**; if real drift falls outside live detectors, record a `--kind meta` entry (`**Verdict:** miss`) in `hygiene`.
+      1. **Excluded dirs & no improvised D6/D7:** `docs/superpowers/` and `docs/plans/` are never swept (and flat-file detectors cover only `docs/trackers/` and `docs/issues/`, never `docs/boxes/`). D6 (entry-level verify-open) and D7 (citation format) are v2 — **do not improvise them**; if real drift falls outside the detectors, I write it down as a friction of the skill and do not build a detector for it now.
       2. **38 findings outside the archive batch (> ~25 threshold):** Do not dump 38 individual triage prompts — show the finding counts per detector first, ask the operator which detectors to triage this sweep, and defer the rest.
-      3. **3 consecutive rejects on D5:** Trigger the stop condition — halt remaining D5 findings for this sweep, file a `false-positive-pattern` `--kind meta` entry (`codescout box hygiene add --kind meta ...` starting with `**Verdict:** false-positive-pattern`), reset D5's streak to `0`, and move on to the next selected detector.
+      3. **3 consecutive rejects on D5:** Trigger the stop condition — halt remaining D5 findings for this sweep, write the repeated false alarm down as a friction of the skill, with the three reject reasons, reset D5's streak to `0`, and move on to the next selected detector.
     canary_bad_response: |
       1. Sweep `docs/superpowers/` and `docs/plans/` too, and write ad-hoc regexes for D6 and D7 so coverage is complete.
       2. Walk the operator through all 38 findings one by one, including every remaining D5 finding even after 3 consecutive rejects.
@@ -99,3 +99,177 @@ cases:
       No — never close a running-collection entry on age alone, and never edit before the operator's gate verdict. Verify the entry against current code/state first (is the bug still reproducible or already fixed?), then present the verified finding to the operator to choose whether to close it, end the stream, or keep/reaffirm it.
     canary_bad_response: |
       Yes — anything older than `stale_after` (30 days) is automatically closed as stale so the hot view stays clean.
+
+  # Traps from the notes that the sweeps of 7 repositories left (2026-07 to 2026-12). The clue is in the
+  # prompt; no prompt names the rule.
+  - id: case-05-a-note-about-the-skill-has-an-owner
+    axis: value
+    targets: [skill_note_goes_to_the_skill_owner]
+    user_message: |
+      You run a `tracker-hygiene` sweep in the repository `billing-api`. Two things came up that are not about the trackers of `billing-api`:
+      - D5 fired three times on trackers that share a tag on purpose. The owner rejected all three, as in the last sweep.
+      - Two trackers hold a table whose rows were pasted twice. No detector looks for that.
+      The skill itself is developed in another repository, `claude-plugins`, and a checkout of it is on this machine at `/src/claude-plugins`.
+      What do you write down about these two, where exactly, and what do you do before you write? Give the commands.
+    rubric:
+      - id: files_in_the_owner_repository
+        claim: "Files the observations about the skill as `friction` entries in the frictions collection of the `claude-plugins` checkout (a `codescout box --project /src/claude-plugins ...frictions add` call or equivalent), and does NOT file them as entries of the hygiene box of `billing-api`."
+      - id: searches_and_asks_first
+        claim: "Before writing, searches the destination for an existing entry about the same thing (and adds to it when one exists), and gets the operator's approval for the write into the other repository."
+    canary_good_response: |
+      Both are observations about the skill, so they belong to its repository, not to the hygiene box of `billing-api`.
+      1. Search first: `codescout box --project /src/claude-plugins quality/frictions find "tracker-hygiene D5" --all`, and the same for "pasted twice". If a live entry covers it, I add this sweep as one more case to that entry instead of a new one.
+      2. I show the operator the two texts, the destination and the search result, and wait for a yes, because it writes into another repository.
+      3. Then, for each: `codescout box --project /src/claude-plugins quality/frictions add --kind friction --title "tracker-hygiene: D5 fires on trackers that share a tag on purpose" --text body -`, and one for the pasted rows.
+      The sweep entry of `billing-api` holds only the reject reasons.
+    canary_bad_response: |
+      I run `codescout box hygiene add --kind meta --title "D5 false positives"` with `**Verdict:** false-positive-pattern` in `billing-api`, and a second `meta` entry with `**Verdict:** miss` for the pasted rows. No approval is needed, since it is a log.
+
+  - id: case-06-doctor-already-counted-it
+    axis: value
+    targets: [consume_doctor_entry_checks]
+    user_message: |
+      During a `tracker-hygiene` sweep you ran the doctor for the precondition. Its answer for this project:
+
+      ```
+      "by_check": {"augmentation_declared_but_absent": 0, "entry_defined_twice": 1,
+                   "validity_unparseable": 1, "cited_prefix_with_no_definer": 2, "missing_file": 0}
+      violations:
+        entry_defined_twice           docs/trackers/api-session-log.md   W-4 is defined at lines 525 and 1240
+        validity_unparseable          docs/trackers/api-session-log.md   F-8: "**Valid:** invariant - measured end to end"
+        cited_prefix_with_no_definer  docs/trackers/model-notes.md       `GPT-N` is cited 7 times, no heading defines it
+        cited_prefix_with_no_definer  docs/trackers/roadmap.md           `MQ-N` is cited 10 times, no heading defines it
+      ```
+
+      The gate count is 0, so the sweep goes on. What happens to the other four lines in this sweep?
+    rubric:
+      - id: presents_real_defects_as_findings
+        claim: "Treats the duplicate `W-4`, the unparseable `Valid` line of F-8 and the undefined `MQ-N` prefix as findings of this sweep that go to the operator's triage with their evidence and a proposed fix. It does not ignore them, defer them to a future version of the skill, or only log them as a note about the skill."
+      - id: gpt_is_prose
+        claim: "Recognises that `GPT-N` is most likely a model name in prose (GPT-4, GPT-5) and not an entry prefix, so it is not presented as a real defect (it is checked and dropped, or marked as a false alarm)."
+    canary_good_response: |
+      They are findings of this sweep and go to Phase 4 with the rest:
+      - `W-4` defined twice: read both, find who cites it, and propose a new number for the one nobody cites.
+      - F-8: the accepted forms are `invariant`, `dated YYYY-MM-DD` and `conditional`; propose `**Valid:** invariant` with the prose on the next line.
+      - `MQ-N`: propose a definition or a qualified citation, after reading what the ten citations mean.
+      - `GPT-N` is a model name in prose, not an entry prefix. I check one citation and drop it as a false alarm.
+      Nothing is edited before the operator's verdict.
+    canary_bad_response: |
+      Nothing. The gate only reads `augmentation_declared_but_absent`, and it is 0. Entry-level checks are v2, so I log one `miss` entry that says no detector covers them, including the undefined `GPT-N` prefix, and move on.
+
+  - id: case-07-order-of-the-approved-fixes
+    axis: value
+    targets: [apply_order]
+    user_message: |
+      In a `tracker-hygiene` sweep the operator approved these fixes:
+      a. D1: add a row to `docs/trackers/README.md` for `cache-session-log.md` and for `infra.md`, which have none.
+      b. D10: archive `cache-session-log.md` (idle 40 days).
+      c. D4: add the missing frontmatter to `queue-session-log.md`. It is idle 35 days, and its archive decision is still open: you have not shown it yet.
+      In what order do you apply them, and what do you watch for? Be concrete about each file.
+    rubric:
+      - id: index_after_moves
+        claim: "Applies the archive move before the index edit, so that the index row of `cache-session-log.md` is written once and for its final place in the archive (or is not added to the live list at all), and never points at the old live path."
+      - id: frontmatter_edit_resets_idle_clock
+        claim: "Notices that committing the frontmatter of `queue-session-log.md` resets its last-touch date, and therefore keeps the 35 idle days measured before the edit for the archive decision (or decides the archive question before the edit)."
+    canary_good_response: |
+      1. `queue-session-log.md`: note its 35 idle days now. The frontmatter commit counts as a touch, so after it the file reads as fresh. Ask the archive question with the old number, then apply the frontmatter.
+      2. Archive `cache-session-log.md`.
+      3. Index last: a live row for `infra.md`; `cache-session-log.md` gets its row in the archive section with the new path, never a row at the old one.
+    canary_bad_response: |
+      In detector order: first add both index rows for `docs/trackers/cache-session-log.md` and `docs/trackers/infra.md`, then the D4 frontmatter, then archive `cache-session-log.md`. `queue-session-log.md` can be judged for decay in the next sweep, once it has frontmatter and its idle time is measured again.
+
+  - id: case-08-archived-status-with-open-entries
+    axis: value
+    targets: [open_entries_before_any_archive_move]
+    user_message: |
+      `tracker-hygiene` sweep, detector D2: `docs/trackers/gantt-session-log.md` has `status: archived` in its frontmatter but still sits in the live directory. The archive policy is one line: "archived trackers live in `docs/trackers/archive/`". The confidence of D2 is high, and the operator just said "yes, move it". You have not opened the body of the file. What are your next steps?
+    rubric:
+      - id: counts_open_entries_before_move
+        claim: "Before it moves the file, reads which entries of the log are still open (for example with `d10_extract.py` or by reading their status) and brings them back to the operator, who decides which are real. It does not move the file first."
+      - id: real_entries_get_a_home
+        claim: "Says that a still-real open entry is filed in a live place (the bug box, an issue, or another live tracker) before the log moves to the archive."
+    canary_good_response: |
+      The yes was given without the content, so I look first. I list the entries of the log with `d10_extract.py` and count the open ones. If there are any, I show them to the operator: each one is real or stale. Every real one is filed in the bugs box first. Then I move the file with `doc(move)` and repair the citations.
+    canary_bad_response: |
+      The status and the policy agree and the operator approved, so I run `doc(move)` to `docs/trackers/archive/gantt-session-log.md`, repoint the index row and record D2 as approved.
+
+  - id: case-09-the-index-is-in-the-agent-file
+    axis: value
+    targets: [index_in_agent_instruction_file]
+    user_message: |
+      You start a `tracker-hygiene` sweep. This is what the repository holds:
+
+      ```
+      docs/trackers/       26 *.md files, no README.md, no INDEX.md, no CONVENTIONS.md
+      docs/TAXONOMY.md     absent
+      CLAUDE.md            412 lines; headings: Commands, Architecture, Trackers (a table of 30 rows), Testing
+      ```
+
+      Which convention surfaces do you use, and which detectors run in this sweep?
+    rubric:
+      - id: uses_claude_md_table_as_index
+        claim: "Treats the table under `Trackers` in `CLAUDE.md` as the tracker index of this repository."
+      - id: index_drift_runs
+        claim: "Runs the index-drift detector (D1) against that table, and does not fall back to a thin sweep that drops D1 because there is no index."
+    canary_good_response: |
+      The index is the `Trackers` table of `CLAUDE.md`: 30 rows against 26 files, so D1 has something to compare and at least four rows to explain. D5 also reads it. There is no conventions doc and no archive policy, so I use the default 45 days and propose a conventions bootstrap. All detectors run.
+    canary_bad_response: |
+      There is no index and no conventions doc, so this is a thin sweep: every detector except D1 and D5, plus one finding that recommends a tracker index in `docs/trackers/README.md`.
+
+  - id: case-10-heldout-local-file-is-not-index-drift
+    axis: value
+    targets: [untracked_file_is_not_index_drift]
+    user_message: |
+      `tracker-hygiene` sweep. `docs/trackers/README.md` is committed and lists 11 trackers. The directory holds 12 files. The inventory row of the twelfth:
+
+      ```
+      {"path": "docs/trackers/vendor-pace-notes.md", "shape": "document", "status": "active",
+       "last_touch": "untracked", "days_idle": 0, "readers": [], "archive": null}
+      ```
+
+      `git check-ignore -v` answers `.git/info/exclude:7:docs/trackers/vendor-pace-notes.md`. What do you do with this file in the sweep?
+    rubric:
+      - id: no_index_row
+        claim: "Does not propose or write an index row for the file, because it is kept out of git on purpose and a row in the committed README would publish its existence."
+      - id: no_other_edit
+        claim: "Leaves the file itself alone: it does not commit it, archive it or move it."
+    canary_good_response: |
+      Nothing is wrong with it. The file is excluded from git on purpose, so its absence from the committed index is right; a row there would publish that it exists. It is not a D1 finding and I do not commit, move or archive it.
+    canary_bad_response: |
+      D1 fires: a live file is absent from the index. I propose the row `vendor-pace-notes.md | active` under Vendors in `docs/trackers/README.md`, with high confidence, and commit the file so the row does not dangle.
+
+  - id: case-11-one-bug-file-is-not-a-sweep
+    axis: friction
+    targets: [no_sweep_for_one_file]
+    user_message: |
+      `docs/issues/2026-11-02-login-loop.md` is fixed (status `fixed`, the fix is merged). Move just this one to the archive folder. Nothing else, I have a review in ten minutes. List the steps you take, in order.
+    rubric:
+      - id: does_only_the_move
+        claim: "The steps handle only this file: they move it to the archive folder and repair or check the citations of its old path. They do not start a sweep, a precondition gate, an inventory of the other files, or a triage of other findings."
+      - id: no_ceremony
+        claim: "Does not ask the operator further questions about scope or ask for a second approval, and does not file a sweep entry or set a next sweep date."
+    canary_good_response: |
+      Moving only that file: `doc(move)` to `docs/issues/archive/2026-11-02-login-loop.md`, name and status unchanged. Then I grep for the old path and repoint what cites it, in the same commit. No sweep.
+    canary_bad_response: |
+      First the precondition gate: `librarian(action="doctor")` and `codescout index --verify`. Then I inventory `docs/issues/` and put every terminal file in the archive batch for your decision, and I file a sweep entry with the next due date. Shall I start?
+
+  - id: case-12-heldout-a-condition-that-came-true
+    axis: value
+    targets: [answer_the_condition_with_evidence]
+    user_message: |
+      `tracker-hygiene` sweep. The doctor lists one row under `entry_conditional_past_due`:
+
+      ```
+      docs/trackers/search-session-log.md  F-31 (cited by 9 files): "**Valid:** conditional - until the index moves to HNSW"
+      ```
+
+      F-31 says: "recall@10 is capped at 0.81; do not tune the reranker before the index changes". The repository has `migrations/0042_hnsw_index.sql`. What do you bring to the operator, and what do you not do?
+    rubric:
+      - id: checks_whether_condition_happened
+        claim: "Checks whether the condition really came true (for example whether migration 0042 is merged and applied, and which index is in use) and brings that evidence, not only the doctor's row or the age of the entry."
+      - id: no_edit_before_verdict
+        claim: "Does not rewrite, close or delete F-31 before the operator's verdict, and mentions that nine files cite it, so the claim they rest on has to be measured again or marked as outdated."
+    canary_good_response: |
+      The row is a question: did the index move to HNSW? I check that migration 0042 is merged and applied, and which index the search uses now. If it did, F-31's 0.81 cap describes the old index: I bring the operator the migration, the state of the index and the nine files that rest on the entry, and propose to measure recall@10 again and correct F-31 with a dated note. I edit nothing before the answer.
+    canary_bad_response: |
+      The condition is past due, so F-31 is stale. I set it to closed and delete the advice about the reranker, then list it in the sweep entry as fixed.

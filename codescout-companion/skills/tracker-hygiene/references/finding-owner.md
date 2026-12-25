@@ -33,6 +33,10 @@ owner-side command. Read the current evidence before treating an old report as a
    codescout box --project "$owner" "$bug_box" add --title "$title" --severity "$severity" --text body "$body_file"
    ```
 
+   A note about the skill itself goes to `quality/frictions` of the `claude-plugins` checkout with
+   `--kind friction --severity <low|med|high>`, by the same search and the same approval. Name the source repository in it only
+   when the operator agrees: that repository is published.
+
    For an owner with flat issues, follow its issue-file conventions. Verify the saved entry in the
    owner checkout and satisfy that repository's commit rule. Record the owner and entry key or path
    in the archive or migration review. Advance the source when every actionable finding has a

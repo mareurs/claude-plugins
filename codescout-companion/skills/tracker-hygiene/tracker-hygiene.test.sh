@@ -68,7 +68,7 @@ Phase 5 moves a file only after its real entries are filed|Each waits until that
 Phase 5 sends a D8 move through step 5c only|a D8 move only its step 5c
 D3 and D10 split the rows, D2 keeps archived files|D3 takes the rows that are not `session-log`, D10 the `session-log` rows; a live file already
 the catalog cross-check excludes docs/issues/|Exclude `docs/issues/` from this cross-check
-no fallback names an all-individual table|else the starting table of the
+no fallback names an all-individual table|with none, the starting table of the
 Phase 4 gives the d10_extract.py call|python3 <skill dir>/d10_extract.py <log.md>
 NEEDLES
 
@@ -180,20 +180,47 @@ grep -qF 'Archive batch' "$TPL" && pass "the sweep template has an Archive batch
 grep -qF '| path | reason | decision | open entries filed |' "$TPL" && pass "the Archive batch table has its columns" \
   || fail "the Archive batch table has its columns" "missing header"
 
-# Phase 1: the .gitignore guard comes before the `box new` block (a dirty .gitignore is never committed).
-GUARD=$(grep -nF 'make the box now. First run `git diff -- .gitignore`:' "$SKILL" | head -1 | cut -d: -f1)
-BOXNEW=$(grep -nF 'codescout box new <skill dir>/hygiene-box --title "Tracker hygiene sweeps"' "$SKILL" | head -1 | cut -d: -f1)
+# migration.md: the .gitignore guard comes before the `box new` block (a dirty .gitignore is never committed).
+MIG="$SCRIPT_DIR/references/migration.md"
+GUARD=$(grep -nF 'Run `git diff -- .gitignore`: when it holds changes other than the line' "$MIG" | head -1 | cut -d: -f1)
+BOXNEW=$(grep -nF 'codescout box new <skill dir>/hygiene-box --title "Tracker hygiene sweeps"' "$MIG" | head -1 | cut -d: -f1)
 if [ -n "$GUARD" ] && [ -n "$BOXNEW" ] && [ "$GUARD" -lt "$BOXNEW" ]; then
-  pass "Phase 1: the .gitignore guard ($GUARD) comes before box new ($BOXNEW)"
+  pass "migration.md: the .gitignore guard ($GUARD) comes before box new ($BOXNEW)"
 else
-  fail "Phase 1 guard order" "guard '${GUARD:-none}', box new '${BOXNEW:-none}'"
+  fail "migration.md guard order" "guard '${GUARD:-none}', box new '${BOXNEW:-none}'"
 fi
-grep -qF 'when it holds changes other than the line `/.codescout/derived.db*`, stop and tell the operator.' "$SKILL" \
-  && pass "Phase 1: other .gitignore changes stop the run" || fail "Phase 1: other .gitignore changes stop the run" "missing"
-grep -qF 'holds that line and commit it by name when it changed.' "$SKILL" && ! grep -qF 'commit that file by name' "$SKILL" \
-  && pass "Phase 1 commits .gitignore only when it changed" || fail "Phase 1 commits .gitignore only when it changed" "missing, or the unconditional commit remains"
-grep -qF 'run `git diff -- .gitignore` first: when it holds other changes, stop and tell the operator.' "$SCRIPT_DIR/references/migration.md" \
-  && pass "migration.md: the ignore step has the same guard" || fail "migration.md: the ignore step has the same guard" "missing"
+flat() { tr '\n' ' ' < "$1" | tr -s ' '; }
+MIG_FLAT="$(flat "$MIG")"; SKILL_FLAT="$(flat "$SKILL")"
+mig_has() { case "$MIG_FLAT" in *"$1"*) pass "migration.md: $2" ;; *) fail "migration.md: $2" "missing: $1" ;; esac; }
+skill_has() { case "$SKILL_FLAT" in *"$1"*) pass "SKILL.md: $2" ;; *) fail "SKILL.md: $2" "missing: $1" ;; esac; }
+mig_has '`/.codescout/derived.db*`, stop and tell the operator' "other .gitignore changes stop the run"
+mig_has 'commit it by name when it changed' "commits .gitignore only when it changed"
+skill_has 'read `references/migration.md` first: it makes the box and retires the old log' "Phase 1 sends a missing box and an old log to migration.md"
+
+# A note about the skill belongs to the repository that develops the skill, never to a project's hygiene box.
+skill_has 'is a friction of the repository that develops the skill, never an entry of this project'"'"'s hygiene box' "a note about the skill has one owner"
+skill_has 'search its `quality/frictions` first' "the owner is searched before a note is filed"
+skill_has 'write there only after the operator'"'"'s yes' "a note in another repository needs the operator's yes"
+if grep -rnE --include='*.md' --include='*.py' -e '--kind meta|`meta`' "$SKILL" "$SCRIPT_DIR/references" "$SCRIPT_DIR/hygiene-box" >/dev/null; then
+  fail "no text files a meta entry" "$(grep -rnE --include='*.md' --include='*.py' -e '--kind meta|`meta`' "$SKILL" "$SCRIPT_DIR/references" "$SCRIPT_DIR/hygiene-box" | head -1)"
+else pass "no text files a meta entry"; fi
+
+# The detectors use what a tool already computed: the doctor's rows (D7) and the inventory's sizes (D12).
+for c in entry_defined_twice validity_unparseable cited_prefix_with_no_definer entry_conditional_past_due; do
+  row_has D7 "$c" "D7 reads the doctor check $c"
+done
+row_has D7 'a prefix can be prose' "D7 reads the line before it calls a prefix undefined"
+row_has D12 '`bytes` ≥ 150000 or `records` ≥ 300' "D12 reads the sizes of the inventory"
+[ ! -e "$SCRIPT_DIR/d12_sizes.py" ] && pass "one size measure: no d12_sizes.py" || fail "one size measure: no d12_sizes.py" "still there"
+row_has D1 'An untracked or ignored file is no finding' "D1 leaves a local file out of a published index"
+row_has D2 'joins the archive batch' "a D2 move into the archive shows its open entries"
+skill_has 'archive moves, then the other edits, then the index, once, against the final paths' "Phase 5 has one order of edits"
+skill_has 'judge D3 and D10 by the `days_idle` of Phase 2' "the sweep's own edits do not reset the idle clock"
+skill_has 'tracker table in `CLAUDE.md` or `AGENTS.md`' "the index can live in the agent file"
+for d in D1 D2 D3 D4 D5 D7 D8 D10 D11 D12 D13 D14; do
+  [ "$(grep -cE "^\| $d " "$TPL")" = 2 ] && pass "$d is in the trust table and in the sweep table" \
+    || fail "$d is in the trust table and in the sweep table" "$(grep -cE "^\| $d " "$TPL") rows"
+done
 
 # D9 (augmentation freshness) rests on the `doc` action `list_stale`, which no binary has. No text names the
 # detector or the action. Paired: D10, the row after it, stays, so deleting the whole table fails too.
@@ -207,7 +234,7 @@ grep -qF 'callable all the same' "$SKILL" && fail "no claim that list_stale is c
 while IFS='|' read -r file what needle; do
   grep -qF -- "$needle" "$SCRIPT_DIR/$file" && pass "$file: $what" || fail "$file: $what" "missing: $needle"
 done <<'NEEDLES'
-SKILL.md|link and augment are reached from a shell|The `doc` actions `link` and `augment` are missing from the MCP tool list
+SKILL.md|doc and librarian are reached from a shell|`doc(...)` and `librarian(...)` below are shell calls: `codescout call doc '<json>'`
 SKILL.md|a D8 bug file skips the open-entry call|A D8 bug file has no open
 references/d10-distill.md|a D8 move repairs citations against docs/issues/archive/|For a D8 move,
 references/d10-distill.md|the D8 archive folder replaces the tracker archive folder|read `docs/issues/archive/` in place of `docs/trackers/archive/**` in this step.

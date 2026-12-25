@@ -179,10 +179,10 @@ else fail "Step 0.5 item 3" "line lacks the list command, the title form, newest
 l_intro=$(awk '/^## Step 0\.5/{f=1;next} f&&NF{print;exit}' "$SKILL")
 if echo "$l_intro" | grep -qF 'Run this step for every tracker, before an owning skill is loaded (Step 0.2)' \
    && echo "$l_intro" | grep -qF 'has not run items 2 to 4 of this step' \
-   && echo "$l_intro" | grep -qF 'Skip the whole step only for `docs/trackers/tracker-hygiene-log.md`' \
+   && echo "$l_intro" | grep -qF '`docs/trackers/tracker-hygiene-log.md` never enters the loop' \
    && echo "$l_intro" | grep -qF "Pick's row check"; then
-  pass "Step 0.5 runs for every tracker, also from an owner's part; only the hygiene log skips it"
-else fail "Step 0.5 intro" "lacks the every-tracker rule, 'has not run items 2 to 4', the hygiene-log-only skip or Pick's row check: $l_intro"; fi
+  pass "Step 0.5 runs for every tracker, also from an owner's part; the hygiene log never enters the loop"
+else fail "Step 0.5 intro" "lacks the every-tracker rule, 'has not run items 2 to 4', the hygiene-log rule or Pick's row check: $l_intro"; fi
 grep -qF 'do not run again' "$SKILL" && fail "no false 'do not run again'" "present" || pass "SKILL.md has no 'do not run again' claim"
 l_pick1=$(line_of '**Pick.**' "$SKILL")
 if echo "$l_pick1" | grep -qF 'A source with no row is not migrated in this run: say so and stop.' \
@@ -210,13 +210,13 @@ grep -qF '## A bug folder' "$MAPPING_MD" && grep -qF 'without a trailing slash' 
   && pass "mapping.md: the bug folder section, its path form and its status overrides" || fail "mapping.md bug folder" "absent"
 DESC_BYTES=$(echo "$FM" | sed -n 's/^description: //p' | head -1 | tr -d '\n' | wc -c)
 [ "$DESC_BYTES" -le 300 ] && pass "description is $DESC_BYTES bytes (<= 300)" || fail "description size" "$DESC_BYTES bytes"
-line_of '1. **Old hygiene log.**' "$SKILL" | grep -qF 'and is not the tracker in hand' && pass "Step 0.5 item 1 excludes the log in hand" || fail "Step 0.5 item 1 exclusion" "absent"
+line_of '1. **Old hygiene log.**' "$SKILL" | grep -qF 'When the log was the tracker in hand, stop there.' && pass "Step 0.5 item 1 ends the run for the log in hand" || fail "Step 0.5 item 1 log in hand" "absent"
 l_own=$(line_of '2. **Owning skill.**' "$SKILL")
 if echo "$l_own" | grep -qF 'enters the loop below at Step 2' && echo "$l_own" | grep -qF 'is already loaded: run Step 0.5 for that tracker, do not load it again' \
    && echo "$l_own" | grep -qF 'a box it made stays (never deleted) when the row refuses' && echo "$l_own" | grep -qF 'do not load it yet' \
-   && echo "$l_own" | grep -qF 'has no row to check: load `tracker-hygiene`'; then
-  pass "Step 0.2: no owner load yet, a loaded part runs Step 0.5 and leaves its box alone on a refusal, the hygiene log is the exception"
-else fail "Step 0.2" "line lacks 'do not load it yet', 'enters the loop below at Step 2', the already-loaded rule, 'a box it made stays', or the hygiene-log exception"; fi
+   && ! echo "$l_own" | grep -qF 'tracker-hygiene'; then
+  pass "Step 0.2: no owner load yet, a loaded part runs Step 0.5 and leaves its box alone on a refusal, tracker-hygiene owns no mapping"
+else fail "Step 0.2" "line lacks 'do not load it yet', 'enters the loop below at Step 2', the already-loaded rule, 'a box it made stays', or it names tracker-hygiene"; fi
 # order: Step 0.5 and the row check come before the owner is loaded
 l_before="${l_own%%load the owner only when*}"
 if [ "$l_before" != "$l_own" ] && echo "$l_before" | grep -qF "Run Step 0.5 and Pick's row check for this tracker first" \
@@ -231,9 +231,8 @@ if echo "$l_pick" | grep -qF 'newest open `Box layout` plan' && echo "$l_pick" |
 else fail "Pick" "line lacks the plan, 'whose target is a box', 'smallest first', the refusal sentence or the plan row"; fi
 grep -F 'Never migrate a source that the plan marks `archive` or `no-box`' "$SKILL" | grep -qF 'names the plan row' \
   && pass "Rules forbid migrating an archive or no-box source and name the plan row" || fail "Rules plan refusal" "absent"
-grep -qF 'Never start the loop before Step 0.5 has produced a plan, unless the tracker is `docs/trackers/tracker-hygiene-log.md` (Step 0.5).' "$SKILL" \
-  && pass "Rules: no loop before Step 0.5, except for the hygiene log" || fail "Rules Step 0.5" "absent or without the hygiene-log exception"
-grep -F 'Red flags' "$SKILL" | grep -qF 'the hygiene log has no row to check' && pass "red flag spares the hygiene log" || fail "red flag" "lacks the hygiene-log exception"
+grep -qF 'Never start the loop before Step 0.5 has produced a plan.' "$SKILL" \
+  && pass "Rules: no loop before Step 0.5" || fail "Rules Step 0.5" "absent"
 if echo "$l_pick" | grep -qF 'under `docs/trackers/` or `docs/issues/` that still exists' && echo "$l_pick" | grep -qF '`topic <name>`' \
    && echo "$l_pick" | grep -qF 'belongs to `box-layout`' && echo "$l_pick" | grep -qF 'no code reads and no skill writes first, then smallest first' \
    && echo "$l_pick" | grep -qF 'it must exist: `codescout box` lists it' && echo "$l_pick" | grep -qF 'This skill moves records only into an existing collection' \
@@ -256,10 +255,9 @@ if [ -f "$REMOVAL_MD" ]; then
     'buddy/skills/prompt-hamsa/references/migration.md' 'codescout-companion/skills/reconnaissance/references/migration.md' \
     'codescout-companion/skills/tracker-hygiene/references/migration.md' 'A skill that makes a box also migrates its old tracker' \
     'drops `trackers apply`' 'declares the era over' 'need a `buddy` release' 'Keep the two guard checks' \
-    'with none, ## Detector trust state of docs/trackers/tracker-hygiene-log.md if it exists' \
-    'Also use when docs/trackers/tracker-hygiene-log.md exists and must move into the hygiene box.' \
+    'delete only its section on' 'and retires the old log' \
+    'Also use when docs/trackers/tracker-hygiene-log.md exists and must be retired.' \
     'or when docs/trackers/reconnaissance-patterns.md exists and must move into the recon box.' \
-    "(the flat log's \`next-sweep-due:\` when no entry has one)" \
     'grep -rn migrating-trackers codescout-companion buddy CLAUDE.md tests`: only the files of the two guard checks below may hit.' \
     '; also when docs/trackers/codescout-usage-frictions.md or codescout-usage-hookify.md exists and must move into the pika box' \
     '; also when docs/trackers/prompt-hamsa-audit-log.md exists and must move into the prompt-hamsa box'; do
@@ -275,9 +273,8 @@ fi
 
 # the migration-era clauses that removal.md quotes still exist in the owning skills (the manifest cannot rot silently)
 for pair in \
-  'codescout-companion/skills/tracker-hygiene/SKILL.md|Also use when docs/trackers/tracker-hygiene-log.md exists and must move into the hygiene box.' \
-  'codescout-companion/skills/tracker-hygiene/SKILL.md|with none, `## Detector trust state` of' \
-  "codescout-companion/skills/tracker-hygiene/SKILL.md|(the flat log's \`next-sweep-due:\` when no entry has one)" \
+  'codescout-companion/skills/tracker-hygiene/SKILL.md|Also use when docs/trackers/tracker-hygiene-log.md exists and must be retired.' \
+  'codescout-companion/skills/tracker-hygiene/SKILL.md|and retires the old log' \
   'codescout-companion/skills/reconnaissance/SKILL.md|or when docs/trackers/reconnaissance-patterns.md exists and must move into the recon box.' \
   'buddy/skills/codescout-pika/SKILL.md|; also when docs/trackers/codescout-usage-frictions.md or codescout-usage-hookify.md exists and must move into the pika box' \
   'buddy/skills/prompt-hamsa/SKILL.md|; also when docs/trackers/prompt-hamsa-audit-log.md exists and must move into the prompt-hamsa box'; do
@@ -286,8 +283,8 @@ for pair in \
 done
 
 # each owner's migration part opens with a step 0 that runs Step 0.5 and stops on an archive or no-box row;
-# the hygiene part skips Step 0.5 by name, and every part enters the loop at Step 2
-for f in codescout-companion/skills/tracker-hygiene/references/migration.md codescout-companion/skills/reconnaissance/references/migration.md \
+# and every part enters the loop at Step 2
+for f in codescout-companion/skills/reconnaissance/references/migration.md \
   buddy/skills/codescout-pika/references/migration.md buddy/skills/prompt-hamsa/references/migration.md; do
   P="$ROOT/$f"
   grep -qF -- 'migrating-trackers` from Step 2' "$P" && pass "$f enters the loop at Step 2" || fail "$f loop entry" "no 'from Step 2' after migrating-trackers"
@@ -295,22 +292,16 @@ for f in codescout-companion/skills/tracker-hygiene/references/migration.md code
   L0=$(grep -n -m1 -E '^0\. ' "$P" | cut -d: -f1); L1=$(grep -n -m1 -E '^1\. ' "$P" | cut -d: -f1)
   { [ -n "$L0" ] && [ -n "$L1" ] && [ "$L0" -lt "$L1" ]; } \
     && pass "$f step 0 comes before step 1" || fail "$f step order" "step 0 at line '$L0', step 1 at line '$L1'"
-  case "$f" in
-    codescout-companion/skills/tracker-hygiene/*)
-      echo "$S0" | grep -qF 'skips its Step 0.5 for this tracker; go straight to step 1' \
-        && pass "$f step 0 skips Step 0.5 by name" || fail "$f step 0" "got: $S0" ;;
-    *)
-      { echo "$S0" | grep -qF 'run its Step 0.5' && echo "$S0" | grep -qF '`archive`' && echo "$S0" | grep -qF '`no-box`' \
-        && echo "$S0" | grep -qF 'skip step 3'; } \
-        && pass "$f step 0 runs Step 0.5 and stops on archive or no-box" || fail "$f step 0" "got: $S0" ;;
-  esac
+  { echo "$S0" | grep -qF 'run its Step 0.5' && echo "$S0" | grep -qF '`archive`' && echo "$S0" | grep -qF '`no-box`' \
+    && echo "$S0" | grep -qF 'skip step 3'; } \
+    && pass "$f step 0 runs Step 0.5 and stops on archive or no-box" || fail "$f step 0" "got: $S0"
 done
 H="$ROOT/codescout-companion/skills/tracker-hygiene/references/migration.md"
-for needle in 'NOT DONE … box migrate' 'never make the collection by another route' '] closed = "YYYY-MM-DD"' '`**Promoted to:**` line' 'the planner derives `closed` from the commit date of the record'"'"'s last change' 'has an uncommitted change, and this plan does not write or delete it'; do
-  grep -qF -- "$needle" "$H" && pass "hygiene migration part carries: $needle" || fail "hygiene migration part" "absent: $needle"
+for needle in 'NOT DONE … box migrate' 'archived whole, never converted' 'cites the archive path' 'the repository that can fix it' 'no note waits for a filing' 'step 5c'; do
+  tr '\n' ' ' < "$H" | tr -s ' ' | grep -qF -- "$needle" && pass "hygiene part carries: $needle" || fail "hygiene part" "absent: $needle"
 done
 # the scripts/ snag is conditional on a binary older than d17625de5 and is no longer stated as always true
-for f in codescout-companion/skills/tracker-hygiene/references/migration.md codescout-companion/skills/reconnaissance/references/migration.md; do
+for f in codescout-companion/skills/reconnaissance/references/migration.md; do
   grep -qF -- 'A binary older than codescout `d17625de5` makes `trackers check` block on' "$ROOT/$f" \
     && pass "$f names the binary that needs the scripts/ snag" || fail "$f scripts/ snag" "no 'A binary older than codescout d17625de5' bullet"
   grep -qE '^- `trackers check` blocks on' "$ROOT/$f" \
