@@ -43,7 +43,7 @@ drive the hook by hand from a repo that carries an opt-out. See `guard-hardening
 /plugin install sdd@sdd-misc-plugins
 ```
 
-**The marketplace key is `sdd-misc-plugins`** (the `name` in `.claude-plugin/marketplace.json`). It is what every install record and `release.sh` use, and `/plugin install …@claude-plugins` fails with "not found in marketplace" (verified 2026-11-09 on a clean profile). A `source: directory` registration uses the checkout as its `installLocation`. **Hooks load from the working tree there; skills and commands load from the versioned cache** (see the repo `CLAUDE.md`, § Plugin Install Path).
+**The marketplace key is `sdd-misc-plugins`** (the `name` in `.claude-plugin/marketplace.json`). It is what every install record and `release.sh` use, and `/plugin install …@claude-plugins` fails with "not found in marketplace" (verified 2026-11-09 on a clean profile). A `source: directory` registration uses the checkout as its `installLocation`. **Claude Code loads hooks and skills from the working tree there; Codex and a git-source install read a versioned copy** (see the repo `CLAUDE.md`, § Plugin Install Path).
 
 ## Version Bump (after tests pass)
 

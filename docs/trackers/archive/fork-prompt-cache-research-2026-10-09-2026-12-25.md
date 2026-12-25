@@ -1,7 +1,7 @@
 ---
 id: e3f8b63111387c09
 kind: tracker
-status: draft
+status: archived
 title: Fork and subagent prompt caching — research findings
 owners:
 - marius
@@ -130,11 +130,14 @@ Sample: 47 unique forks in 12 parent sessions (68 files; 21 are profile mirrors)
 
 ## Open questions
 
+Closed as stale on 2026-12-25, except FQ-5, which is answered: no live document reads them and nobody works on them.
+
 - **FQ-1 — TTL controls on a fork.** The docs place forks in the bucket that `CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL` and `subagentPromptCacheTtl` control. No source shows a fork honoring them. Probe: set the variable in one profile, launch a fork, read `cache_creation.ephemeral_1h_input_tokens`. A setting change touches the profiles (OP-4), so decide first.
 - **FQ-2 — fork with a `model` override.** The docs say it is ignored. No transcript has one. Not tested.
 - **FQ-3 — sibling tails.** Are the tails byte-identical across siblings? Compare the launch-result spans, or add a breakpoint there.
 - **FQ-4 — refresh of the parent's entry.** The docs say a read refreshes the TTL. No measurement shows a fork read extending the parent's 1-hour entry.
 - **FQ-5 — SubagentStart hook context on a fork.** `codescout-companion/hooks/subagent-guidance.sh` injects guidance. Unverified whether a fork receives it or inherits it as part of the parent prefix.
+  **Answered 2026-12-25:** a fork receives it. All 9 fork transcripts on this machine (Claude Code 2.1.337 to 2.1.353) hold 3 or 6 `SubagentStart` attachments, 7 to 17 KB in all. The hook is `subagent-guidance.mjs` now.
 - **FQ-6 — transcript completeness.** Sidechain files cannot be proven request-complete. 20 hits after a gap over 6 minutes are unexplained.
 - **FQ-7 — workspace isolation date.** 2026-02-05 comes from a third-party site; the official page has no date.
 

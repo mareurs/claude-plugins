@@ -167,7 +167,7 @@ waiting on a `D-N` allocation that belongs to this file's owner. So this is true
 lands, which is exactly what `conditional` declares.
 
 Note the coupling the *Why* rests on: 90 days was chosen to match `T-35`'s quarterly cadence.
-`T-35` is overdue, so the justification for the number is currently unexercised.
+`T-35` ran on 2026-12-23, so the cadence is in use.
 ### D-7 — 2026-05-15 — Calibration target: strong-panel labels (degraded substitute for human labels)
 
 **Decision.** Substitute the human-label calibration set (originally specified in T-7) with **strong-panel labels**: run a separate, premium-model panel (Opus 4.7 / GPT-5 Pro / Gemini 3.1 Pro Preview) on the same candidate responses and treat the strong panel's majority vote as the gold label. Compute Cohen's κ between the cheap judge panel and the strong panel.
@@ -476,7 +476,7 @@ wontfix-with-data-on-why); no specialist regressed.
 
 | T   | Task | Cadence |
 |----:|------|---------|
-| T-35 | Schedule quarterly hamsa sweep — memory entry + calendar reminder | next: 2026-08-15 |
+| T-35 | Schedule quarterly hamsa sweep — memory entry + calendar reminder | next: 2027-03-23 |
 | T-36 | Schedule annual researcher MCP lit refresh | next: 2027-05-15 |
 | T-37 | Implement stale-detector: warn if any SKILL.md mtime > 90 days AND no eval run in that window | one-off script |
 | T-38 | Document the introspection + plan loop in `buddy/docs/introspection-loop.md` for future maintainers | one-off doc |
@@ -696,25 +696,19 @@ hypothesis.
 
 #### T-35 — Schedule quarterly hamsa sweep
 
-**Deliverable:** memory entry + calendar reminder · **Cadence:** next 2026-08-15 · **Phase:** 4
-**Overdue as of 2026-08-26.** Its scope also needs widening before it runs: the sweep is
-written for ten specialists and the roster is twelve
-(`roster-audit-session-log:F-2`), and it inherits `#20`'s re-opened length finding
-(`roster-audit-session-log:F-1`).
+**Deliverable:** memory entry + calendar reminder · **Cadence:** next 2027-03-23 · **Phase:** 4
 
+**Last run: 2026-12-23**, at the widened scope: all twelve specialists in 13 suites, on four
+models with n=3, frozen in `eval/baselines/2026-12-23/FLEET_SUMMARY.md` (commit `fd4dc305`). It
+rewrote every specialist to 52 to 81 lines, so the length finding of
+`roster-audit-session-log:F-1` went into it. The audit is the entry
+[[2026-12-24-buddy-fleet-2026-12-23-multi-model-modernization-12]] of the box
+`codescout/prompt-hamsa`.
 
-**Valid:** conditional — the widened quarterly hamsa sweep runs
+**Valid:** conditional — the quarterly hamsa sweep due 2027-03-23 runs
 
-Declared `conditional` rather than `dated` deliberately: this entry is a **standing
-commitment**, and it is already past its cadence date (next due 2026-08-15, overdue as of
-2026-08-26). `librarian(action="doctor")` will therefore surface it under
-`entry_conditional_past_due` — which is the correct outcome, not a false positive. An overdue
-commitment belongs on a worklist; that is what the class is for.
-
-The event is the **widened** sweep, not any sweep: running it at its original scope would
-re-measure ten specialists against a roster of twelve and produce another complete-looking
-audit with a stale denominator (`roster-audit-session-log:F-2`), and it still inherits `#20`'s
-re-opened length finding (`roster-audit-session-log:F-1`).
+This entry is a standing commitment. After a run, write its date and evidence here and move the
+cadence by three months.
 #### T-36 — Schedule annual researcher MCP lit refresh
 
 **Cadence:** next 2027-05-15 · **Phase:** 4

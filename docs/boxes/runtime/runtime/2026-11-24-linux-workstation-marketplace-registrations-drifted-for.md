@@ -1,12 +1,14 @@
 ---
 kind: entry
-status: open
+status: done
 title: 'Linux workstation: marketplace registrations drifted for months in two unchecked files'
+closed: 2026-12-25
 created: 2026-11-24
 entry_kind: measurement
 log:
 - '2026-11-24 open created codescout:9b880af2-23db-4b95-9e16-ebb0c6f8d466'
-status_since: 2026-11-24
+- '2026-12-25 open -> done codescout:f89fb351-d513-4860-a36f-08913d1233cd'
+status_since: 2026-12-25
 topics:
 - machine-linux
 ---
@@ -21,3 +23,7 @@ topics:
   three months. **Refresh the local copy, then repoint — never the reverse.**
 
 **Valid:** dated 2026-08-26
+
+## Closed
+
+Fixed 2026-08-26. `scripts/check-profile-parity.sh` checks every marketplace registration (class 7) and its text says to refresh the local copy first, then repoint. Run on the NVIDIA laptop on 2026-12-25: "OK: marketplace registrations".

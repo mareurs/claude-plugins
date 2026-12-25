@@ -17,3 +17,7 @@ status_since: 2026-11-24
 **From:** docs/boxes/quality/bugs/2026-11-24-harness-neutral-session-identity-and-provenance-are-needed.md (closed 2026-11-24).
 
 **Promoted from:** [[2026-11-24-identity-the-stock-codex-adapter-is-merged-but-not-released]]
+
+## Now
+
+2026-12-25, on the NVIDIA laptop: `codescout-companion` 1.27.13 is installed in the Claude Code profiles checked (`~/.claude`, `-sdd`, `-kat`, `-stef`, `-codemode`), each from its own cache, and in `~/.codex`; box entries carry `codex:` identities. Still open: the same check on the AMD desktop, and one dedicated smoke test in Codex.

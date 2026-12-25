@@ -27,6 +27,6 @@
 | Term | Definition |
 |---|---|
 | bodhisattva / specialist | Named expert persona (e.g., debugging-yeti) summoned via `/buddy:summon` |
-| mood | Derived session state (13 moods; priority order in the `derive_mood()` docstring) driving statusline expression |
+| mood | Derived session state (10 moods; priority order in the `derive_mood()` docstring) driving statusline expression |
 | PPID chain | 4-step session resolution: by-ppid index → .current_session_id → lone dir → None |
 | CS heuristics | 5 sync checks in `cs_heuristics.check()` run after every codescout/Bash call (first hit wins); inject corrections inline |

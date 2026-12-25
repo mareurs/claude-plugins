@@ -19,3 +19,9 @@ topics:
 - **The full runbook and the one-pass check** are in the codescout private memory `local-environment`, § "Retrieval stack on this host", at `~/work/claude/codescout/.codescout/private-memories/local-environment.md`.
 
 **Valid:** conditional — the containers are recreated from a compose file, or the unit set of docker.service changes
+
+## Now
+
+**Host:** the AMD desktop (compose profile `amd`, container names `-amd`). The body was not checked again on 2026-12-25.
+
+On the NVIDIA laptop (compose profile `gpu`), measured 2026-12-25: four containers, `codescout-qdrant`, `codescout-dense-gpu` (48081), `codescout-sparse-gpu` (48084) and `codescout-reranker-gpu` (48083), all healthy, restart policy `unless-stopped`, all made from the current `docker-compose.yml` of the codescout checkout. The units `codescout-gate-ram-pool.service` and `mcpo-codescout.service`, and the private memory `local-environment`, do not exist there.

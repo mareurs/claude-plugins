@@ -1,12 +1,14 @@
 ---
 kind: entry
-status: open
+status: dropped
 title: 'Windows work box (another host): Claude Code is uninstalled, the plugins run through Copilot'
+closed: 2026-12-25
 created: 2026-11-24
 entry_kind: measurement
 log:
 - '2026-11-24 open created codescout:9b880af2-23db-4b95-9e16-ebb0c6f8d466'
-status_since: 2026-11-24
+- '2026-12-25 open -> dropped codescout:f89fb351-d513-4860-a36f-08913d1233cd'
+status_since: 2026-12-25
 topics:
 - machine-windows
 ---
@@ -36,3 +38,7 @@ topics:
   any real effect on this box.
 
 **Valid:** dated 2026-08-05
+
+## Closed
+
+Contradicted by [[2026-11-28-windows-work-box-another-host-claude-code-is-allowed-again]] (the operator, 2026-11-28). It described the state of 2026-08-05.

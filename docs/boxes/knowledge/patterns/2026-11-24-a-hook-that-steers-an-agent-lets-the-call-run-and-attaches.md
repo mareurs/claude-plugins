@@ -1,16 +1,17 @@
 ---
 kind: entry
-status: proposed
+status: adopted
 title: A hook that steers an agent lets the call run and attaches the note; it refuses only a call that must not run
+closed: 2026-12-25
 confidence: medium
 created: 2026-11-24
 entry_kind: proposal
 log:
 - '2026-11-24 proposed created codescout:ce0a6936-5650-4ce2-bd20-10d01f955692'
 - '2026-11-24 edited:source codescout:ce0a6936-5650-4ce2-bd20-10d01f955692'
-revisit_by: 2026-12-24
+- '2026-12-25 proposed -> adopted codescout:f89fb351-d513-4860-a36f-08913d1233cd'
 source: operator, 2026-11-24; probe in docs/boxes/knowledge/patterns/scripts/hold-ack-probe/
-status_since: 2026-11-24
+status_since: 2026-12-25
 ---
 
 **Decision:** When a hook only wants to steer the agent (a nudge, a hint, a policy that the agent may decline), it lets the call run and puts the note after the result. It refuses (deny) only a call that must not run: a hazard, a policy that has no safe reading, a state that must change first. A refusal that expects the same call again is the pattern to leave.
@@ -44,3 +45,7 @@ Output tokens come from the `result` event. Bytes: S and M count the `./boxw add
 **Unanchored:** not built. The probe (mod, scripts, prompts, results and the write-up) is in `docs/boxes/knowledge/patterns/scripts/hold-ack-probe/`; its `README.md` lists the files and how to rerun it.
 
 **Revisit-when:** `scribe-nudge.mjs` ships this and a replay of real sessions shows how often the agent forks or edits inline afterwards; or the probe is repeated on Sonnet with a task the agent plans itself.
+
+## Closed
+
+**Adopted as:** [[2026-12-25-a-hook-that-only-steers-lets-the-call-run-and-attaches-the]]

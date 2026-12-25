@@ -23,3 +23,9 @@ profile has a `claude-*` alias in `~/.bashrc`. Measured 2026-08-26 (the first th
   working profile. (The 2026-08-26 counts for the first three were 256, 49 and 18.)
 
 **Valid:** dated 2026-11-12
+
+## Now
+
+**Host:** the AMD desktop. The body was measured there and was not checked again on 2026-12-25.
+
+On the second Linux host, the NVIDIA laptop (GTX 1660 Ti), measured 2026-12-25: six profile directories, the four above plus `~/.claude-albert` and `~/.claude-codemode`. The release roster is `CLAUDE_PROFILES` in the git-ignored `.env` of each checkout, not a list in a script.

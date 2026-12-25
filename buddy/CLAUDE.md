@@ -36,7 +36,7 @@ equals CC's `session_id`), which the codescout-side writers read to resolve `<se
 
 | Marker file | Writer | Statusline effect (`scripts/statusline.py`) |
 |---|---|---|
-| `recon-loaded` | `codescout-companion/hooks/session-start.sh` (every session) | dim `[recon]` — recon skill in scope |
+| `recon-loaded` | `codescout-companion/hooks/session-start.mjs` (every session) | dim `[recon]` — recon skill in scope |
 | `recon-active` | recon `SKILL.md` Phase 1 touch (30-min mtime freshness) | bright `[recon•]` — scout in progress |
 | `recon-counts.json` | `codescout-companion/.../recon_count.py` (Phase 3 bump) | `F<n>/W<n>` suffix inside the badge |
 | `loaded_skills.json` | buddy `scripts/skill_ledger.py` (transcript scan on UserPromptSubmit) | `cs: …` line (slot 6, codescout skills) + `skills: …` line (slot 7, other skills) |
@@ -51,20 +51,11 @@ equals CC's `session_id`), which the codescout-side writers read to resolve `<se
   `tests/test_skill_ledger.py` (ledger scan), `<repo>/tests/test-recon-count.sh` (codescout-side writer).
 ## Plugin Development
 
-Repo is the source for the `buddy` Claude Code plugin. buddy is a **cache-based directory-source plugin** in the `sdd-misc-plugins` marketplace — installed and version-bumped exactly like its siblings (codescout-companion, etc.). It is NOT dev-symlinked, so edits to `buddy/` are not live.
+Repo is the source for the `buddy` Claude Code plugin, in the `sdd-misc-plugins` marketplace. Which copy a session reads (the working tree or a versioned copy) is in the repo-root `CLAUDE.md` § Plugin Install Path.
 
 ### Applying a change
 
-Follow the repo-root `CLAUDE.md` § "When bumping a plugin version":
-
-```bash
-# 1. bump buddy/.claude-plugin/plugin.json + the README version table, then:
-./scripts/check-versions.sh
-# 2. seed the versioned cache in every configured profile that has the plugin:
-./scripts/bump-cache.sh buddy <version>
-# 3. repoint installPath + version in each install record (root CLAUDE.md step 6)
-# 4. cold-restart all four instances
-```
+Release with one command from the repo root, never by hand: `./scripts/release.sh buddy [patch|minor|major|X.Y.Z]` (`NO_PUSH=1` keeps it local). Rules: repo-root `CLAUDE.md` § Version Management.
 
 ### Install (any user)
 
