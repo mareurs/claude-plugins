@@ -471,8 +471,8 @@ fn agy_caller_resolves_by_pid_or_env_and_fails_closed_when_ambiguous() {
     assert_eq!(daemon.caller(&[a_daemon], &env_a).as_deref(), Some(A));
 }
 
-#[test]
-fn agy_hook_normalizes_camel_case_and_delivers_addressed_and_broadcast_notices() {
+#[tokio::test]
+async fn agy_hook_normalizes_camel_case_and_delivers_addressed_and_broadcast_notices() {
     use session_bridge_mcp::{agy_hook, store::Store, tools::post_notice};
     let d = tempfile::tempdir().unwrap();
     let repo = d.path().join("repo");
@@ -521,8 +521,10 @@ fn agy_hook_normalizes_camel_case_and_delivers_addressed_and_broadcast_notices()
             "to": A
         }))
         .unwrap(),
+        &roots,
         &state,
     )
+    .await
     .unwrap();
     assert!(res.contains("Posted notice"));
 
@@ -577,8 +579,10 @@ fn agy_hook_normalizes_camel_case_and_delivers_addressed_and_broadcast_notices()
             "body": "Schema bumped"
         }))
         .unwrap(),
+        &roots,
         &state,
     )
+    .await
     .unwrap();
 
     let spawned = std::cell::RefCell::new(None);

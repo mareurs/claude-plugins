@@ -14,7 +14,7 @@ use crate::{
     cursor::{advance_direct, get_direct},
     endpoints::repo_of,
     paths::is_safe_component,
-    server::post_notice_from,
+    server::{now_ms, post_notice_from},
     sessions::Session,
     store::{Notice, Store},
     tools::{AskArgs, PostNoticeArgs},
@@ -64,6 +64,47 @@ pub fn find_answer<'a>(
     notices
         .iter()
         .find(|n| n.author_session == agy_session && n.title.contains(&title))
+}
+
+/// The mark of an ask that still waits: a file named by the ask id that holds the time (ms) at which
+/// the ask gives up. Its drop removes it, a cancelled call included.
+struct WaitMark(std::path::PathBuf);
+impl WaitMark {
+    fn set(state: &Path, ask_id: &str, until_ms: i64) -> Self {
+        let path = wait_path(state, ask_id);
+        let written = std::fs::create_dir_all(state.join("asks"))
+            .and_then(|()| std::fs::write(&path, until_ms.to_string()));
+        if let Err(err) = written {
+            crate::diag::note(&format!("could not mark ask {ask_id} as waiting: {err}"));
+        }
+        Self(path)
+    }
+}
+impl Drop for WaitMark {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+fn wait_path(state: &Path, ask_id: &str) -> std::path::PathBuf {
+    state.join("asks").join(ask_id)
+}
+
+/// Whether `title` answers an ask that still waits for it. The ask reads the store, so such an
+/// answer must be stored and not go to the asker by another way.
+pub fn answers_waiting_ask(state: &Path, title: &str, now_ms: i64) -> bool {
+    let lead = answer_title("");
+    let Some((_, rest)) = title.split_once(&lead) else {
+        return false;
+    };
+    let id: String = rest
+        .chars()
+        .take_while(char::is_ascii_alphanumeric)
+        .collect();
+    is_safe_component(&id)
+        && std::fs::read_to_string(wait_path(state, &id))
+            .ok()
+            .and_then(|s| s.trim().parse::<i64>().ok())
+            .is_some_and(|until_ms| now_ms < until_ms)
 }
 
 fn new_ask_id(asker_session: &str, question: &str) -> String {
@@ -119,6 +160,9 @@ pub async fn ask_agy(
         "the agy conversation works outside a git repository, so it cannot post its answer notice"
     );
     let ask_id = new_ask_id(asker, question);
+    let timeout = Duration::from_secs(clamp_timeout(args.timeout_s));
+    // Set before the question is posted: the answer can come at once.
+    let _waiting = WaitMark::set(state, &ask_id, now_ms() + timeout.as_millis() as i64);
     let me = caller.storage_id();
     let notice = PostNoticeArgs {
         title: format!("Question from a peer session (ask {ask_id})"),
@@ -135,7 +179,6 @@ pub async fn ask_agy(
         Some(target.session_id.clone()),
     )?;
     let store = Store::open(&state.join("notices.db"))?;
-    let timeout = Duration::from_secs(clamp_timeout(args.timeout_s));
     let started = Instant::now();
     let mut after = question_seq;
     loop {

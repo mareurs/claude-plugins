@@ -417,3 +417,78 @@ async fn an_answer_behind_more_than_one_page_of_notices_is_found() {
     answerer.await.unwrap();
     assert_eq!(out["answer"], "far", "{out}");
 }
+
+/// The asker as `w.asker`, with a messaging socket that a thread reads.
+fn asker_with_socket(w: &World) -> (Session, std::sync::mpsc::Receiver<String>) {
+    let path = w._d.path().join("asker.sock");
+    let listener = std::os::unix::net::UnixListener::bind(&path).unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        for s in listener.incoming() {
+            let mut b = String::new();
+            std::io::Read::read_to_string(&mut s.unwrap(), &mut b).ok();
+            tx.send(b).ok();
+        }
+    });
+    let Session::Claude(mut e) = w.asker.clone() else {
+        unreachable!()
+    };
+    e.socket = Some(path);
+    (Session::Claude(e), rx)
+}
+
+/// The agy conversation answers `ask_id` the way its question tells it to.
+async fn agy_answers(w: &World, asker: &Session, ask_id: &str) -> String {
+    let args = PostNoticeArgs {
+        title: format!("Answer to ask {ask_id}"),
+        body: "forty-two".into(),
+        refs: vec![],
+        to: Some(ASKER.into()),
+    };
+    let agy = Session::Agy(w.agy.clone());
+    session_bridge_mcp::tools::post_notice(
+        &agy,
+        &[agy.clone(), asker.clone()],
+        args,
+        &w.roots,
+        &w.state,
+    )
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn a_waiting_asker_with_a_socket_gets_the_answer_as_the_result_of_its_ask() {
+    let w = world();
+    let (asker, socket) = asker_with_socket(&w);
+    let question = args("Why?", 10);
+    let ask = ask_agy(&asker, &w.agy, &question, &w.state);
+    let answer = async {
+        let id = question_id(&w.state).await;
+        agy_answers(&w, &asker, &id).await
+    };
+    let (out, posted) = tokio::join!(ask, answer);
+    let out = json(&out.unwrap());
+    assert_eq!(out["answer"], "forty-two", "{out}");
+    assert!(posted.starts_with("Posted notice"), "{posted}");
+    assert!(
+        socket.recv_timeout(Duration::from_millis(300)).is_err(),
+        "the answer must not come a second time by the socket"
+    );
+}
+
+#[tokio::test]
+async fn an_answer_after_the_ask_gave_up_goes_to_the_socket() {
+    let w = world();
+    let (asker, socket) = asker_with_socket(&w);
+    let out = json(
+        &ask_agy(&asker, &w.agy, &args("Why?", 1), &w.state)
+            .await
+            .unwrap(),
+    );
+    assert_eq!(out["status"], "pending", "{out}");
+    let posted = agy_answers(&w, &asker, out["ask_id"].as_str().unwrap()).await;
+    assert!(posted.starts_with("Sent to "), "{posted}");
+    let line = socket.recv_timeout(Duration::from_secs(5)).unwrap();
+    assert!(line.contains("forty-two"), "{line}");
+}

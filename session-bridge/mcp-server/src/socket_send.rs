@@ -31,11 +31,9 @@ fn tame(s: &str) -> String {
         .replace(&format!("<{TAG}"), &format!("[{TAG}"))
 }
 
-/// The text of the user message: the wrapper with the sender's name, the notice and the way back.
-/// `sender` names the sending session (it is one line, without a double quote); `reply_to` is the
-/// target string with which the receiver answers by `post_notice`.
-pub fn content(sender: &str, reply_to: &str, title: &str, body: &str, refs: &[String]) -> String {
-    let sender = clean(sender).replace('"', "'");
+/// The notice as the text of a message: title, body, refs, that it is information, and the way back.
+/// `reply_to` is the target string with which the receiver answers by `post_notice`.
+pub fn notice_text(reply_to: &str, title: &str, body: &str, refs: &[String]) -> String {
     let mut parts = vec![tame(title), tame(body)];
     let refs: Vec<String> = refs.iter().map(|r| clean(r)).collect();
     if !refs.is_empty() {
@@ -46,9 +44,16 @@ pub fn content(sender: &str, reply_to: &str, title: &str, body: &str, refs: &[St
         clean(reply_to).replace('"', "'")
     ));
     let parts: Vec<String> = parts.into_iter().filter(|p| !p.is_empty()).collect();
+    parts.join("\n")
+}
+
+/// The text of the user message: `notice_text` in the wrapper with the sender's name. `sender`
+/// names the sending session (it is one line, without a double quote).
+pub fn content(sender: &str, reply_to: &str, title: &str, body: &str, refs: &[String]) -> String {
+    let sender = clean(sender).replace('"', "'");
     format!(
         "<{TAG} from-name=\"{sender}\">\n{}\n</{TAG}>",
-        parts.join("\n")
+        notice_text(reply_to, title, body, refs)
     )
 }
 

@@ -2,9 +2,10 @@
 //! `session-bridge call` CLI that OpenCode sessions use. Each body gets an already
 //! resolved caller; how the caller was identified is the entry point's job.
 
-use crate::agy_ask::ask_agy;
+use crate::agy_ask::{answers_waiting_ask, ask_agy};
 use crate::agy_send::{send_agy, waiting};
 use crate::ask::{ask, clamp_timeout, fork_binary};
+use crate::codex::thread_is_free;
 use crate::codex_process::{ask_codex, locate_codex};
 use crate::diag;
 use crate::endpoints::{repo_of, target_exe, Roots};
@@ -248,10 +249,11 @@ pub async fn send_target(
 
 /// Author identity and repository come from `caller`; for an OpenCode caller that is the
 /// session's storage identity (logical pid 0) and its directory.
-pub fn post_notice(
+pub async fn post_notice(
     caller: &Session,
     sessions: &[Session],
     args: PostNoticeArgs,
+    roots: &Roots,
     state: &Path,
 ) -> Result<String> {
     let cwd = caller
@@ -281,6 +283,17 @@ pub fn post_notice(
     if let Some(t) = target {
         if let Some(sent) = send_by_socket(caller, t, &args, state) {
             return Ok(with_note(sent));
+        }
+        if matches!(t, Session::Codex(_)) {
+            match locate_codex(&|k| std::env::var(k).ok()) {
+                Ok(bin) => {
+                    if let Some(sent) = start_codex_turn(&bin, caller, t, &args, roots, state).await
+                    {
+                        return Ok(with_note(sent));
+                    }
+                }
+                Err(err) => diag::note(&format!("no turn started in {}: {err}", t.key())),
+            }
         }
     }
     let to_session = target.map(|t| t.session_id().to_string());
@@ -322,8 +335,8 @@ fn label_of(t: &Session) -> String {
 /// Deliver an addressed notice by the messaging socket of a Claude Code target, for a caller that
 /// has no native `SendMessage` (agy, Codex): the message wakes an idle session. A Claude caller is
 /// left to the `dm.ts` mod. `None` leaves the notice to the queue: another kind of target, no
-/// socket, a notice over its bounds (the store then refuses it), the wake plafond reached, or a
-/// socket that did not take the line.
+/// socket, a notice over its bounds (the store then refuses it), the answer to an ask that still
+/// waits for it in the store, the wake plafond reached, or a socket that did not take the line.
 fn send_by_socket(
     caller: &Session,
     target: &Session,
@@ -341,18 +354,13 @@ fn send_by_socket(
     let (profile, pid) = target.storage_id();
     let path = endpoint_path(state, &profile, pid);
     let now = now_ms();
-    if !guard_allows(&load_or_default(&path).wake_ms, now) {
+    if answers_waiting_ask(state, &args.title, now)
+        || !guard_allows(&load_or_default(&path).wake_ms, now)
+    {
         return None;
     }
-    // The sender is the harness, the name when it has one, and the first 8 characters of its id: the
-    // key of an agy or Codex session holds a path, which a receiver does not need.
-    let id8: String = caller.session_id().chars().take(8).collect();
-    let sender = match caller.name() {
-        Some(name) => format!("{} {name} ({id8})", caller.harness()),
-        None => format!("{} {id8}", caller.harness()),
-    };
     let content = socket_send::content(
-        &sender,
+        &sender_label(caller),
         caller.session_id(),
         &args.title,
         &args.body,
@@ -363,16 +371,82 @@ fn send_by_socket(
         diag::note(&format!("socket delivery to {}: {err}", target.key()));
         return None;
     }
-    // A send by socket wakes the receiver, so it counts against the plafond like any wake.
-    if let Err(err) = update(&path, |s| {
-        s.wake_ms.retain(|&w| now - w <= HOUR_MS);
-        s.wake_ms.push(now);
-    }) {
-        diag::note(&format!("could not record the wake time: {err}"));
-    }
+    record_wake(&path, now);
     Some(format!(
         "Sent to {} by its messaging socket: it is in that session's inbox and wakes it when idle. \
          The answer comes as a message of its own.",
         label_of(target)
     ))
+}
+
+/// How a delivered message names its sender: the harness, the name when it has one, and the first 8
+/// characters of its id. The key of an agy or Codex session holds a path, which a receiver does not
+/// need.
+fn sender_label(caller: &Session) -> String {
+    let id8: String = caller.session_id().chars().take(8).collect();
+    match caller.name() {
+        Some(name) => format!("{} {name} ({id8})", caller.harness()),
+        None => format!("{} {id8}", caller.harness()),
+    }
+}
+
+/// Count a delivery that wakes the receiver against its plafond.
+fn record_wake(path: &Path, now: i64) {
+    if let Err(err) = update(path, |s| {
+        s.wake_ms.retain(|&w| now - w <= HOUR_MS);
+        s.wake_ms.push(now);
+    }) {
+        diag::note(&format!("could not record the wake time: {err}"));
+    }
+}
+
+/// How long the queue command and the look for the new turn may take, in seconds.
+const CODEX_TURN_S: u64 = 10;
+
+/// Deliver an addressed notice to an idle Codex thread as a message of its queue, which starts a
+/// turn there that its account pays. `None` leaves the notice to the store: another kind of target,
+/// a notice over its bounds (the store then refuses it), a thread in a turn (its hook hands the
+/// notice over inside that turn, where a queued message waits for the end and costs a turn of its
+/// own) or interrupted by its user, the wake plafond reached, or a send that failed before it queued anything. A send that may
+/// have queued the message is never stored as well.
+pub async fn start_codex_turn(
+    bin: &Path,
+    caller: &Session,
+    target: &Session,
+    args: &PostNoticeArgs,
+    roots: &Roots,
+    state: &Path,
+) -> Option<String> {
+    let Session::Codex(e) = target else {
+        return None;
+    };
+    check_bounds(&args.title, &args.body, args.refs.len()).ok()?;
+    let (profile, pid) = target.storage_id();
+    let path = endpoint_path(state, &profile, pid);
+    let now = now_ms();
+    if !guard_allows(&load_or_default(&path).wake_ms, now) || !thread_is_free(&e.transcript_path) {
+        return None;
+    }
+    let text = socket_send::notice_text(caller.session_id(), &args.title, &args.body, &args.refs);
+    let sent = match send_codex(bin, e, &sender_label(caller), &text, CODEX_TURN_S, roots).await {
+        Ok(sent) => sent,
+        Err(err) => {
+            diag::note(&format!("no turn started in {}: {err}", target.key()));
+            return None;
+        }
+    };
+    record_wake(&path, now);
+    let to = label_of(target);
+    Some(match sent.status {
+        "observed" => format!(
+            "Sent to {to}: the thread was idle and a turn started there. The answer comes as a message of its own."
+        ),
+        "queued" => format!(
+            "Sent to {to}: Codex took it into the thread's queue; no turn was seen to start yet. Do not send it again."
+        ),
+        _ => format!(
+            "Sent to {to}, not confirmed ({}). It may still arrive: ask that session before you send it again.",
+            sent.reason
+        ),
+    })
 }

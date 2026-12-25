@@ -36,6 +36,15 @@ native `SendMessage`.
   from a notice, so it stays.
 - No change to the broadcast filter.
 
+**Amended 2026-12-25 by the operator (Codex receiver only).** The first and the third non-goal no longer
+hold for a Codex thread: `post_notice(to=)` starts a turn in an idle one by `codex queue`, at most one
+per 60 s and ten per hour. A thread in a turn still gets the notice by its hook. Why: 31 notices to one
+Codex coordinator, 29 of them while it was idle, waited 18 minutes (median) for its next prompt. Measured
+on codex-cli 0.179.0: a queued message starts a turn in an idle thread in under 1 s; in a busy thread it
+waits for the end of the turn, and three queued messages became three turns, while a notice came in after
+the next tool call at no extra turn. After Esc the queue stands still until the user's next turn has ended,
+so an interrupted thread gets the notice by its hook too. `send_message` stays as it was.
+
 ## Anti-goals
 
 - A second channel next to notices. Addressed notices reuse the store, the hooks and the cursors.

@@ -247,3 +247,28 @@ fn locked_metadata_is_bounded_and_falls_back_to_open_rollout_without_writing() {
     lock.execute_batch("ROLLBACK").unwrap();
     assert_eq!(before, fs::read(db_path).unwrap());
 }
+#[test]
+fn a_tui_that_hosts_its_own_thread_is_listed_and_a_headless_run_is_not() {
+    // `codex -c key=value` and `codex --no-daemon` run the thread in the TUI process: no
+    // `app-server` in its command line (measured on 0.179.0).
+    let f = Fx::new();
+    let h = f.process(20, ".codex");
+    f.rollout(20, &h, A, 3);
+    for (cmdline, listed) in [
+        (&b"codex\0-c\0model_reasoning_effort=low\0"[..], true),
+        (b"/usr/lib/openai-codex/bin/codex\0--no-daemon\0", true),
+        (b"codex\0-m\0some-model\0exec\0do it\0", false),
+        (b"codex\0e\0do it\0", false),
+        (b"codex\0review\0", false),
+        (b"tail\0-f\0codex\0", false),
+    ] {
+        fs::write(f.p("proc/20/cmdline"), cmdline).unwrap();
+        let found = discover_codex(&f.roots());
+        assert_eq!(
+            found.len(),
+            usize::from(listed),
+            "{}",
+            String::from_utf8_lossy(cmdline)
+        );
+    }
+}

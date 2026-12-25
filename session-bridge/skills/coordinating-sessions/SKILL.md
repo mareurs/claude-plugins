@@ -100,14 +100,13 @@ Use `post_notice(title, body, to=<target>)` to send one message to one live sess
 repository or profile. `to` takes a key, a session id, an id prefix of 4 or more characters, or a
 name, as `ask_session` does. It works for Claude Code, Codex and agy.
 
-- Only that session sees it, at its next prompt or tool call. A socket send (next point) wakes an
-  idle Claude Code session at once; else only the file `<config-dir>/session-bridge-wake` in its
-  profile does. Do not wait for an answer in the same turn: the receiver answers in a later one.
+- Only that session sees it, at its next prompt or tool call. An idle Codex thread starts a paid
+  turn on it. A socket send (next point) wakes an idle Claude Code session at once; else only the
+  file `<config-dir>/session-bridge-wake` in its profile does. The answer comes in a later turn.
   The result says `an idle session is woken` when a wake is armed there.
 - A mod (Claude Code) or the bridge (agy, Codex) sends `to` by the target's socket when it has one: at once, waking an idle session. The result reads `Sent to <name> (<profile>:<id8>) by SendMessage` or `by its messaging socket`.
-- No filter runs. A notice that wakes an idle Claude Code session starts a turn that the
-  receiver's profile pays for. The message still takes room in the receiver's
-  context, so write one specific message with the action first.
+- No filter runs. A notice that wakes an idle session starts a turn that its account pays for, and
+  it takes room in its context: write one specific message with the action first.
 - The result says `queued`, not delivered. When it warns that no hook has run there, the receiver
   may never see the message: tell your user.
 - The reply hint is `SendMessage(to="uds:<your socket>")` when you have a socket, else

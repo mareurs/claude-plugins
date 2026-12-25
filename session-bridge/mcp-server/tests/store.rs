@@ -793,8 +793,11 @@ fn addressed_result_names_no_wake_file_for_a_codex_or_agy_receiver() {
         ..EndpointState::default()
     };
     let codex = addressed_result(3, "codex:x:S", &st, 1_000_000, "codex");
-    assert!(codex.contains("does not wake"), "{codex}");
-    assert!(codex.contains("send_message"), "{codex}");
+    assert!(codex.contains("No turn was started"), "{codex}");
+    assert!(
+        codex.contains("one started turn a minute and ten an hour"),
+        "{codex}"
+    );
     assert!(!codex.contains("session-bridge-wake"), "{codex}");
     let agy = addressed_result(3, "agy:x:S", &st, 1_000_000, "agy");
     assert!(agy.contains("does not wake"), "{agy}");

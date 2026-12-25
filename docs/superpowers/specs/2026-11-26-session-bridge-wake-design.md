@@ -58,7 +58,7 @@ No new tool parameter. The sender does not choose to wake: the receiver's opt-in
 | Receiver | Wake path | In this spec |
 | --- | --- | --- |
 | Claude Code | `asyncRewake` hook, exit 2 | new |
-| Codex | `send_message` starts a turn | none; unchanged |
+| Codex | `send_message` starts a turn; since 2026-12-25 `post_notice(to=)` does too when the thread is idle (below) | amended |
 | OpenCode | `send_message` queues a prompt | none; unchanged |
 | VS Code/Copilot | `AgentStop` hold in the companion | out of scope |
 
@@ -101,6 +101,11 @@ Still open: the largest accepted `timeout` (G4). The wake window after the last 
 - Whether `post_notice` can learn that a watcher is live without a race (state file read versus watcher exit).
 
 Decided 2026-11-26 by the operator: opt-in is a marker file (step 5), loop guard is 60 s and 10 per hour (step 7), hook `timeout` 7200 and watcher deadline 7000 s.
+
+Decided 2026-12-25 by the operator: a Codex thread needs no opt-in. `post_notice(to=)` starts a paid turn
+in an idle thread under the same loop guard (60 s, 10 per hour). The opt-in of Claude Code stays. Why the
+two differ: `send_message` already started such turns with no opt-in and no guard, and without the turn the
+operator was the one who asked a Codex coordinator for its messages.
 
 ## Tests required before build
 

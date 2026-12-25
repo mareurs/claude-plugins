@@ -89,6 +89,13 @@ with tempfile.TemporaryDirectory(prefix="bridge-mcp-test-") as tmp:
         assert hook.returncode==0 and "fixture title" in hook.stdout, (hook.stdout,hook.stderr)
         assert json.loads(hook.stdout)["hookSpecificOutput"]["additionalContext"]
 
+        first=text(call("post_notice",{"title":"to B","body":"wake up","to":B}))
+        assert first.startswith("Sent to") and "a turn started there" in first, first
+        assert "wake up" in paths[1].read_text(), "the message is in B's rollout"
+        second=text(call("post_notice",{"title":"to B again","body":"within a minute","to":B}))
+        assert second.startswith("Posted notice") and "limit of one started turn a minute" in second, second
+        assert "within a minute" not in paths[1].read_text(), "the cap holds the second one back"
+
         sent=json.loads(text(call("send_message",{"target":"codex:"+str(home)+":"+B,"message":"literal $(echo BAD)","timeout_s":2})))
         assert sent["status"]=="observed",sent
         self_send=call("send_message",{"target":A,"message":"self"})

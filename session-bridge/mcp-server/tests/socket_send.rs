@@ -5,7 +5,7 @@
 
 use serde_json::Value;
 use session_bridge_mcp::agy::AgyEndpoint;
-use session_bridge_mcp::endpoints::Endpoint;
+use session_bridge_mcp::endpoints::{Endpoint, Roots};
 use session_bridge_mcp::sessions::Session;
 use session_bridge_mcp::state::{endpoint_path, load_or_default};
 use session_bridge_mcp::store::Store;
@@ -72,12 +72,19 @@ impl Fx {
             args[k] = v.clone();
         }
         let args: PostNoticeArgs = serde_json::from_value(args).unwrap();
-        post_notice(
-            caller,
-            &[caller.clone(), target.clone()],
-            args,
-            &self.p("state"),
-        )
+        let roots = Roots {
+            proc_root: self.p("proc"),
+            socks: self.p("socks"),
+        };
+        tokio::runtime::Runtime::new()
+            .unwrap()
+            .block_on(post_notice(
+                caller,
+                &[caller.clone(), target.clone()],
+                args,
+                &roots,
+                &self.p("state"),
+            ))
     }
     fn queued(&self) -> usize {
         let store = Store::open(&self.p("state/notices.db")).unwrap();

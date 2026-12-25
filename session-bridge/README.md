@@ -61,7 +61,7 @@ relative program is never resolved.
 
 ## Codex and Claude Code → Codex
 
-The bridge uses the installed Codex CLI; no Codex source patch is required. Linux discovery covers app-server processes with open JSONL rollouts. Saved-only threads and hosts with a different history layout are outside this listing. An open rollout does not prove that a UI is attached.
+The bridge uses the installed Codex CLI; no Codex source patch is required. Linux discovery covers the Codex processes that hold a JSONL rollout open: the app server, and a TUI that runs its thread itself (`codex -c key=value`, `codex --no-daemon`). A headless `codex exec` or `codex review` is not listed. Saved-only threads and hosts with a different history layout are outside this listing. An open rollout does not prove that a UI is attached.
 
 Build and preview installation into each existing Codex home:
 
@@ -222,9 +222,13 @@ works across repositories and profiles, for Claude Code sessions, Codex threads 
   notice shows at the next prompt or tool call. Without the file nothing wakes. The result of `post_notice` says `an idle session is woken` when a watcher is armed on the
   receiver.
 - An idle agy conversation is woken when its `session-bridge agy-wait` runs (see Antigravity CLI);
-  without it, it reads the notice at its next model call. A Codex thread is not woken: it reads the
-  notice at its next prompt or tool call. `session-bridge watch` needs a Claude Code host and does
-  nothing under Codex or agy. To start a turn on a loaded Codex thread, use `send_message`. The result of `post_notice` names which case applies.
+  without it, it reads the notice at its next model call. `session-bridge watch` needs a Claude Code host and does nothing under Codex or agy.
+- An idle Codex thread starts a turn on it, by `codex queue`, which its account pays: at most one per
+  60 s and ten per hour, with no opt-in. A thread in a turn gets the notice after its next tool call,
+  inside that turn, because a queued message would wait for the end and cost a turn of its own. A thread
+  that its user interrupted holds its queue, so its notice waits for the next prompt. Past the limit
+  the notice also waits for the next tool call or prompt. The result of `post_notice` names
+  which case applies.
 - From an agy or Codex session to a Claude Code session that has a messaging socket, the notice
   does not wait for the file: it goes in by the socket (see Direct message by socket) and wakes an
   idle session at once. The same wake plafond applies; past it, or when the socket refuses, the

@@ -6,7 +6,7 @@ use sha2::{Digest, Sha256};
 use std::{
     collections::{HashMap, HashSet},
     fs,
-    io::{BufRead, BufReader, Read},
+    io::{BufRead, BufReader, Read, Seek, SeekFrom},
     path::{Path, PathBuf},
     time::Duration,
 };
@@ -136,6 +136,60 @@ fn root_of(env: &HashMap<String, String>) -> Option<PathBuf> {
     }
     fs::canonicalize(path).ok()
 }
+/// Whether this command line can host a thread that a person or a daemon keeps open: the app
+/// server, or a `codex` TUI. A TUI started with `-c key=value` or `--no-daemon` runs its thread
+/// itself, with no `app-server` argument. A headless `codex exec` or `codex review` is no peer: it
+/// ends with its one task.
+fn hosts_threads(argv: &[&[u8]]) -> bool {
+    if argv.contains(&b"app-server".as_slice()) {
+        return true;
+    }
+    let codex = argv
+        .first()
+        .and_then(|a| a.rsplit(|b| *b == b'/').next())
+        .is_some_and(|name| name == b"codex");
+    codex
+        && !argv
+            .iter()
+            .any(|a| matches!(*a, b"exec" | b"e" | b"review"))
+}
+/// How much of the end of a rollout is searched for the last turn record.
+const TURN_WINDOW: u64 = 1024 * 1024;
+/// Whether a message queued now starts a turn in the thread of `rollout`: its last turn record says
+/// the turn ended, or it never had one. After an interrupt Codex holds the queue until the user's
+/// next turn has ended (measured on 0.179.0), so an interrupted thread is not free. False also when the file cannot be read or its last `TURN_WINDOW` bytes hold no turn
+/// record: a long turn is the likely reason, and a thread taken as busy costs no turn.
+pub fn thread_is_free(rollout: &Path) -> bool {
+    let tail = || -> std::io::Result<(bool, Vec<u8>)> {
+        let mut file = fs::File::open(rollout)?;
+        let len = file.metadata()?.len();
+        let start = len.saturating_sub(TURN_WINDOW);
+        file.seek(SeekFrom::Start(start))?;
+        let mut bytes = Vec::new();
+        file.take(len - start).read_to_end(&mut bytes)?;
+        Ok((start == 0, bytes))
+    };
+    let Ok((whole, bytes)) = tail() else {
+        return false;
+    };
+    for line in String::from_utf8_lossy(&bytes).lines().rev() {
+        if !line.contains("\"event_msg\"") {
+            continue;
+        }
+        let Ok(record) = serde_json::from_str::<serde_json::Value>(line) else {
+            continue;
+        };
+        if record["type"] != "event_msg" {
+            continue;
+        }
+        match record["payload"]["type"].as_str() {
+            Some("task_started" | "turn_aborted") => return false,
+            Some("task_complete") => return true,
+            _ => {}
+        }
+    }
+    whole
+}
 fn rollout_id(path: &Path) -> Option<String> {
     let name = path.file_name()?.to_str()?;
     let core = name.strip_prefix("rollout-")?.strip_suffix(".jsonl")?;
@@ -229,7 +283,7 @@ pub fn discover_codex(roots: &Roots) -> Vec<CodexEndpoint> {
             continue;
         };
         let argv: Vec<&[u8]> = raw.split(|b| *b == 0).collect();
-        if !argv.contains(&b"app-server".as_slice()) {
+        if !hosts_threads(&argv) {
             continue;
         }
         let Some(env) = proc_env(&path) else {

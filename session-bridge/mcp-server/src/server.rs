@@ -215,7 +215,8 @@ pub fn receiver_label(
 /// the text says so. Otherwise it gives the age of the receiver's last look. When a wake watcher
 /// is armed (`watch_until_ms > now_ms`) it adds that an idle session is woken. When none is armed
 /// it says that an idle session will not wake: a Claude Code receiver gets the file that arms
-/// wake, and an agy receiver wakes when it runs `agy-wait`; a Codex receiver never wakes on a notice.
+/// wake, and an agy receiver wakes when it runs `agy-wait`. A notice for a Codex thread is stored
+/// only when no turn was started for it (`tools::start_codex_turn`), and the text says why.
 pub fn addressed_result(
     seq: i64,
     receiver: &str,
@@ -246,8 +247,8 @@ pub fn addressed_result(
     } else if !target.session_id.is_empty() {
         text.push_str(match harness {
             "codex" => {
-                " A Codex thread does not wake on a notice: it waits for its next prompt or tool call. \
-                 send_message starts a turn on a loaded thread."
+                " No turn was started for it: the thread is in a turn now or was interrupted, it reached the limit of one \
+                 started turn a minute and ten an hour, or `codex queue` failed."
             }
             "agy" => {
                 " No `session-bridge agy-wait` runs there, so an idle conversation does not wake: it reads \
@@ -339,7 +340,7 @@ impl Bridge {
     }
 
     #[tool(
-        description = "Tell other sessions of this repository about a change they may depend on, or, with `to`, send one message to one live Claude Code, Codex or agy session in any repository or profile. An addressed notice is not filtered, and only that session sees it: an idle Claude Code session is woken at once when the sender is an agy or Codex session and the target has a messaging socket, or when its profile has the file `<config-dir>/session-bridge-wake`, else it shows at the next prompt or tool call (and on agy's next SessionStart or PreInvocation; an idle agy conversation wakes when it runs `session-bridge agy-wait`). Claude Code, Codex, OpenCode and agy share the repository channel; author identity and repository come from the exact calling session. Keep the title to 120 characters and the body to 4000: put long detail in a tracker or file and cite it in `refs`."
+        description = "Tell other sessions of this repository about a change they may depend on, or, with `to`, send one message to one live Claude Code, Codex or agy session in any repository or profile. An addressed notice is not filtered, and only that session sees it: an idle Claude Code session is woken at once when the sender is an agy or Codex session and the target has a messaging socket, or when its profile has the file `<config-dir>/session-bridge-wake`; an idle Codex thread starts a turn on it, which its account pays (at most one a minute and ten an hour); else it shows at the next prompt or tool call (and on agy's next SessionStart or PreInvocation; an idle agy conversation wakes when it runs `session-bridge agy-wait`). Claude Code, Codex, OpenCode and agy share the repository channel; author identity and repository come from the exact calling session. Keep the title to 120 characters and the body to 4000: put long detail in a tracker or file and cite it in `refs`."
     )]
     async fn post_notice(
         &self,
@@ -353,7 +354,9 @@ impl Bridge {
             return Err(internal("calling thread cwd is unavailable"));
         }
         let state = state_dir(&|k| std::env::var(k).ok()).map_err(to_error)?;
-        tools::post_notice(&caller, &sessions, args, &state).map_err(internal)
+        tools::post_notice(&caller, &sessions, args, &roots, &state)
+            .await
+            .map_err(internal)
     }
 }
 

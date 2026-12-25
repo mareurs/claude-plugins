@@ -607,7 +607,7 @@ async fn call_output(tool: &str, opencode_caller: &str) -> anyhow::Result<String
             let args = serde_json::from_value(args).context("invalid post_notice arguments")?;
             let caller = caller?;
             let state = state_dir(&env)?;
-            tools::post_notice(caller, &sessions, args, &state)
+            tools::post_notice(caller, &sessions, args, &roots, &state).await
         }
     }
 }
