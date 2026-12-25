@@ -1,0 +1,376 @@
+"""Tests for `tx.py`, the reader of the transcripts box. Made-up transcripts only."""
+import json
+import os
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pytest
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import tx  # noqa: E402
+
+T = "2026-12-20T10:00:%02d.000Z"
+
+
+class Home:
+    """Writes transcripts into made-up profiles. Each file gets a later modification time than the one before."""
+
+    def __init__(self, root):
+        self.root = root
+        self.clock = datetime(2026, 12, 21, tzinfo=timezone.utc).timestamp()  # after every record
+
+    def write(self, profile, session, rows, agent=None, raw_tail="", name=None):
+        folder = self.root / profile / "projects" / "-w-app"
+        if agent:
+            folder = folder / session / "subagents"
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / f"{agent or name or session}.jsonl"
+        path.write_text("".join(json.dumps(r) + "\n" for r in rows) + raw_tail, encoding="utf-8")
+        self.clock += 60
+        os.utime(path, (self.clock, self.clock))
+        return path
+
+
+def row(uuid, kind, message, session="s1", cwd="/w/app", second=0, **extra):
+    return {"uuid": uuid, "type": kind, "sessionId": session, "cwd": cwd, "timestamp": T % second, "message": message, **extra}
+
+
+def said(uuid, mid, content, out=10, model="claude-x", **kw):
+    usage = {"input_tokens": 1, "cache_creation_input_tokens": 2, "cache_read_input_tokens": 3, "output_tokens": out}
+    return row(uuid, "assistant", {"id": mid, "model": model, "usage": usage, "content": content}, **kw)
+
+
+def use(tid, name, **inp):
+    return {"type": "tool_use", "id": tid, "name": name, "input": inp}
+
+
+def result(uuid, tid, content, is_error=None, **kw):
+    block = {"type": "tool_result", "tool_use_id": tid, "content": content}
+    if is_error is not None:
+        block["is_error"] = is_error
+    return row(uuid, "user", {"role": "user", "content": [block]}, **kw)
+
+
+def blocks(*texts):
+    return [{"type": "text", "text": t} for t in texts]
+
+
+@pytest.fixture
+def home(tmp_path, monkeypatch):
+    monkeypatch.setenv("TX_PROFILES", os.pathsep.join([str(tmp_path / "a"), str(tmp_path / "b")]))
+    return Home(tmp_path)
+
+
+def test_usage_counts_once_per_message(home):
+    home.write("a", "s1", [said("u1", "m1", blocks("x")), said("u2", "m1", [use("t1", "Bash")])])
+    assert [m.usage["output_tokens"] for m in tx.messages()] == [10]
+
+
+def test_a_synthetic_message_is_not_counted(home):
+    home.write("a", "s1", [said("u1", "m1", [], model="<synthetic>")])
+    assert list(tx.messages()) == []
+
+
+def test_a_session_copied_to_a_second_profile_counts_once(home):
+    rows = [said("u1", "m1", [use("t1", "Bash")]), result("u2", "t1", "fine")]
+    home.write("a", "s1", rows)
+    home.write("b", "s1", rows)
+    assert len(list(tx.messages())) == 1
+    assert [c.result for c in tx.tool_calls()] == ["fine"]
+    assert [r["uuid"] for r in tx.records()] == ["u1", "u2"]
+
+
+def test_a_copy_that_goes_on_gives_the_result_to_a_call_that_was_open(home):
+    call = said("u1", "m1", [use("t1", "Bash")])
+    home.write("a", "s1", [call])
+    home.write("b", "s1", [call, result("u2", "t1", "late")])
+    assert [c.result for c in tx.tool_calls()] == ["late"]
+
+
+def forked(record, origin):
+    """The copy that a fork writes of a turn: the same uuid, its own session id, and where it came from."""
+    return {**record, "sessionId": "s2", "forkedFrom": {"sessionId": origin, "messageUuid": record["uuid"]}}
+
+
+def test_a_fork_counts_only_its_own_turns_also_when_it_is_read_first(home):
+    shared = [said("u1", "m1", [])]
+    home.write("a", "s2", [forked(r, "s1") for r in shared] + [said("u3", "m3", [], session="s2")])
+    home.write("a", "s1", shared + [said("u2", "m2", [])])
+    assert sorted((m.id, m.session) for m in tx.messages()) == [("m1", "s1"), ("m2", "s1"), ("m3", "s2")]
+    assert [m.id for m in tx.messages(session="s2")] == ["m3"]
+    assert sorted(m.id for m in tx.messages(session="s1")) == ["m1", "m2"]
+
+
+def test_a_fork_subagent_does_not_take_the_call_that_started_it(home):
+    home.write("a", "s1", [said("u8", "m1", [use("t1", "Agent")]), result("u9", "t1", blocks("Fork started — go"))], agent="agent-7")
+    home.write("a", "s1", [said("u1", "m1", [use("t1", "Agent")]), result("u2", "t1", "the answer")])
+    assert [(c.agent, c.result) for c in tx.tool_calls()] == [(None, "the answer")]
+    assert [m.agent for m in tx.messages()] == [None]
+
+
+def test_the_placeholder_of_a_nested_fork_leaves_the_call_open(home):
+    home.write("a", "s1", [said("u8", "m1", [use("t1", "Agent")]), result("u9", "t1", "Fork started — go")], agent="agent-7")
+    home.write("a", "s1", [said("u1", "m1", [use("t1", "Agent")]), result("u2", "t1", "the answer")], agent="agent-8")
+    assert [c.result for c in tx.tool_calls()] == ["the answer"]
+
+
+@pytest.mark.parametrize("content, flag, want", [
+    ("Exit code 1", True, "exit"),                                          # Claude Code's own Bash marks it
+    ("Exit code 127\nno such command", True, "exit"),
+    ("<tool_use_error>Exit code 1</tool_use_error>", True, "tool_error"),
+    (blocks('{"exit_code": 2}'), True, "tool_error"),                       # the mark of the harness wins
+    (blocks("NOT DONE — no such box"), None, "refused"),
+    ("NOT SHOWN — no such box", None, "refused"),
+    (blocks('{"ok": false, "error": "bad"}'), None, "refused"),
+    (blocks('{"success": false}'), None, "refused"),
+    (blocks('{"exit_code": 2, "stdout": "NOT DONE — x"}'), None, "refused"),  # codescout box in a shell
+    (blocks('{"exit_code": 0, "stdout": "NOT SHOWN — x"}'), None, "refused"),  # the same, through a pipe
+    (blocks('{"exit_code": 2, "stderr": "boom"}'), None, "exit"),
+    (blocks('\n {"exit_code": -9}'), None, "exit"),
+    ('{"exit_code": 3}', None, "exit"),
+    (blocks('{"exit_code": null, "timed_out": true}'), None, "timeout"),
+    (blocks('{"exit_code": 0, "stdout": "it says NOT DONE"}'), None, None),
+    (blocks('{"ok": null}'), None, None),
+    (blocks("{ not json"), None, None),
+    (blocks('{"exit_code": 1, "stdout": "NOT DONE — x"}\n[note] more'), None, "refused"),  # text after the JSON
+    (blocks('{"exit_code": 4}\n[note] more'), None, "exit"),
+    (blocks("fine"), False, None),
+    ([], None, None),
+])
+def test_failure_class(home, content, flag, want):
+    home.write("a", "s1", [said("u1", "m1", [use("t1", "x")]), result("u2", "t1", content, flag)])
+    assert [c.failure for c in tx.tool_calls()] == [want]
+
+
+def test_a_call_with_no_result_has_no_failure(home):
+    home.write("a", "s1", [said("u1", "m1", [use("t1", "x")])])
+    assert [(c.result, c.failure) for c in tx.tool_calls()] == [(None, None)]
+
+
+def test_a_run_command_answer_with_a_second_block_keeps_its_exit_code(home):
+    home.write("a", "s1", [said("u1", "m1", [use("t1", "run")]),
+                           result("u2", "t1", blocks('{"exit_code": 3}', "[codescout] paths are relative to /w"))])
+    assert [c.failure for c in tx.tool_calls()] == ["exit"]
+
+
+def test_result_shapes(home):
+    home.write("a", "s1", [
+        said("u1", "m1", [use("t1", "listed", a=1), use("t2", "plain"), use("t3", "image"), use("t4", "pending")]),
+        result("u2", "t1", blocks("a", "b")), result("u3", "t2", "text"),
+        result("u4", "t3", [{"type": "image", "source": {}}]),
+    ])
+    calls = list(tx.tool_calls())
+    assert [c.result for c in calls] == ["a\nb", "text", "", None]
+    assert calls[0].input == {"a": 1}
+
+
+def test_half_a_line_at_the_end_is_skipped(home):
+    home.write("a", "s1", [said("u1", "m1", [])], raw_tail='{"uuid": "u2", "type": "assis')
+    assert [r["uuid"] for r in tx.records()] == ["u1"]
+
+
+def test_lines_that_are_no_record_are_skipped(home):
+    home.write("a", "s1", [{"type": "mode"}, said("u1", "m1", [])], raw_tail='[1]\n"text"\nnull\n\n')
+    assert [r["uuid"] for r in tx.records()] == ["u1"]
+
+
+def test_a_broken_line_or_byte_does_not_end_the_file(home):
+    path = home.write("a", "s1", [said("u1", "m1", [])])
+    more = json.dumps(said("u2", "m2", [])).encode()
+    path.write_bytes(path.read_bytes() + b'{"uuid": broken\n["uuid"]\n{"uuid": null}\n{"x": "\xff "uuid"}\n' + more + b"\n")
+    assert [r["uuid"] for r in tx.records()] == ["u1", "u2"]
+
+
+def test_a_command_that_left_the_project_keeps_its_result(home):
+    home.write("a", "s1", [said("u1", "m1", [use("t1", "Bash")]), result("u2", "t1", "Exit code 1", True, cwd="/tmp"),
+                           said("u3", "m2", [use("t2", "Bash")], cwd="/tmp"), result("u4", "t2", "x", cwd="/w/app")])
+    assert [(c.id, c.failure) for c in tx.tool_calls(project="/w/app")] == [("t1", "exit")]
+
+
+@pytest.mark.parametrize("read", [tx.records, tx.messages, tx.tool_calls, tx.prompts])
+def test_every_reader_takes_every_filter(home, read):
+    def rows(n, session, cwd, second):
+        where = {"session": session, "cwd": cwd, "second": second}
+        return [said(f"a{n}", f"m{n}", [use(f"t{n}", "Bash")], **where), row(f"p{n}", "user", {"content": "hi"}, **where)]
+    home.write("a", "s1", rows(1, "s1", "/w/app", 30) + rows(2, "x-s1", "/w/app", 30) + rows(3, "s1", "/w/other", 30) + rows(4, "s1", "/w/app", 1))
+    home.write("a", "s0", [{k: v for k, v in r.items() if k != "timestamp"} for r in rows(5, "s1", "/w/app", 0)])
+    since = datetime(2026, 12, 20, 10, 0, 30, tzinfo=timezone.utc)  # equal to the time of the rows that stay
+    got = list(read(since=since, project="/w/app/", session="s1"))
+    assert len(got) == (2 if read is tx.records else 1)
+    if read is not tx.records:
+        assert (got[0].session, got[0].project, got[0].time) == ("s1", "/w/app", since)
+
+
+def test_a_relative_project_is_the_folder_it_names(home, monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    home.write("a", "s1", [said("u1", "m1", [], cwd=str(tmp_path))])
+    assert len(list(tx.records(project="."))) == 1
+
+
+def test_project_keeps_subfolders_not_siblings(home):
+    home.write("a", "s1", [said(f"u{i}", f"m{i}", [], cwd=c) for i, c in enumerate(["/w/app", "/w/app/src", "/w/app-old", "/w"])])
+    assert [r["cwd"] for r in tx.records(project="/w/app")] == ["/w/app", "/w/app/src"]
+
+
+def test_session_is_a_prefix(home):
+    home.write("a", "abc1", [said("u1", "m1", [], session="abc1")])
+    home.write("a", "abd2", [said("u2", "m2", [], session="abd2")])
+    assert [r["sessionId"] for r in tx.records(session="abc")] == ["abc1"]
+
+
+def test_since_compares_the_time_of_the_record(home):
+    home.write("a", "s1", [said("u1", "m1", [], second=1), said("u2", "m2", [], second=30)])
+    since = datetime(2026, 12, 20, 10, 0, 15, tzinfo=timezone.utc)
+    os.utime(next(home.root.rglob("*.jsonl")), (since.timestamp() + 60,) * 2)
+    assert [r["uuid"] for r in tx.records(since=since)] == ["u2"]
+
+
+def test_subagent_records_name_the_agent_and_the_session(home):
+    home.write("a", "s1", [said("u1", "m1", [use("t1", "Bash")])], agent="agent-7")
+    home.write("a", "s1", [said("u2", "m2", [])])
+    assert [(m.session, m.agent) for m in tx.messages()] == [("s1", None), ("s1", "agent-7")]  # the main conversation first
+    assert [c.agent for c in tx.tool_calls()] == ["agent-7"]
+
+
+def test_human_prompts(home):
+    home.write("a", "s1", [
+        row("u1", "user", {"content": "do it"}, origin={"kind": "human"}),
+        row("u2", "user", {"content": "<task-notification>"}, origin={"kind": "task-notification"}),
+        row("u3", "user", {"content": blocks("from", "blocks")}),
+        result("u4", "t1", "not a prompt"),
+    ])
+    assert [(p.text, p.human) for p in tx.prompts()] == [("do it", True), ("<task-notification>", False), ("from\nblocks", False)]
+
+
+def test_a_prompt_typed_while_the_agent_works_is_a_prompt(home):
+    def queued(uuid, kind, text):
+        return {**row(uuid, "attachment", None), "attachment": {"type": "queued_command", "prompt": text, "origin": {"kind": kind}}}
+    home.write("a", "s1", [queued("u1", "human", "no, stop"), queued("u2", "task-notification", "job done"),
+                           {**row("u3", "attachment", None), "attachment": {"type": "other", "prompt": "no", "about": "queued_command"}}])
+    assert [(p.text, p.human) for p in tx.prompts()] == [("no, stop", True), ("job done", False)]
+
+
+@pytest.fixture
+def user_home(tmp_path, monkeypatch):
+    monkeypatch.delenv("TX_PROFILES", raising=False)
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    return tmp_path
+
+
+def test_profiles_with_only_the_default_folder(user_home):
+    (user_home / ".claude" / "projects").mkdir(parents=True)
+    assert tx.profiles() == [user_home / ".claude"]
+
+
+def test_profiles_adds_the_config_dir_and_the_siblings(user_home, monkeypatch, tmp_path_factory):
+    outside = tmp_path_factory.mktemp("outside")
+    for folder in (outside, user_home / ".claude", user_home / ".claude-x"):
+        (folder / "projects").mkdir(parents=True)
+    (user_home / ".claude-y").mkdir()
+    (user_home / ".claude-z").symlink_to(user_home / ".claude-x")
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(outside))
+    assert tx.profiles() == [outside, user_home / ".claude", user_home / ".claude-x"]
+
+
+def test_tx_profiles_reads_a_tilde(user_home, monkeypatch):
+    (user_home / "p" / "projects").mkdir(parents=True)
+    monkeypatch.setenv("TX_PROFILES", "~/p")
+    assert tx.profiles() == [user_home / "p"]
+
+
+def test_no_profile_gives_no_record(user_home):
+    assert tx.profiles() == [] and list(tx.records()) == []
+
+
+@pytest.mark.parametrize("text, hours", [("7d", 168), ("24h", 24)])
+def test_parse_since_counts_back(text, hours):
+    back = datetime.now(timezone.utc) - tx.parse_since(text)
+    assert abs(back.total_seconds() - hours * 3600) < 5
+
+
+def test_parse_since_reads_a_date_as_utc():
+    assert tx.parse_since("2026-12-01") == datetime(2026, 12, 1, tzinfo=timezone.utc)
+
+
+def test_parse_since_keeps_the_zone_and_reads_z():
+    assert tx.parse_since("2026-12-01T10:00:00+02:00") == tx.parse_since("2026-12-01T08:00:00Z")
+
+
+def test_no_time_is_parsed_with_a_z_suffix():
+    """Python 3.10 refuses the Z that every record carries; the reader must not hand it over."""
+    seen = []
+
+    class Strict(datetime):
+        @classmethod
+        def fromisoformat(cls, text):
+            seen.append(text)
+            return datetime.fromisoformat(text)
+
+    old, tx.datetime = tx.datetime, Strict
+    try:
+        assert tx._time({"timestamp": "2026-12-01T08:00:00.000Z"}).hour == 8
+        tx.parse_since("2026-12-01T08:00:00Z")
+    finally:
+        tx.datetime = old
+    assert len(seen) == 2 and not any(text.endswith("Z") for text in seen)
+
+
+@pytest.mark.parametrize("text", ["yesterday", "", "7", "7w", "9999999999d", "2026-99-01"])
+def test_parse_since_refuses(text):
+    with pytest.raises(ValueError):
+        tx.parse_since(text)
+
+
+def parse(argv):
+    import argparse
+    parser = argparse.ArgumentParser()
+    tx.add_filters(parser)
+    return parser.parse_args(argv)
+
+
+def test_filters_default_to_this_repository_and_seven_days(home, monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    got = tx.filters(parse([]))
+    assert got["project"] == [str(tmp_path)] and got["session"] is None
+    assert abs((datetime.now(timezone.utc) - got["since"]).total_seconds() - 7 * 86400) < 5
+
+
+def test_the_default_project_is_the_top_of_the_repository(home, monkeypatch, tmp_path):
+    import subprocess
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    (tmp_path / "deep").mkdir()
+    monkeypatch.chdir(tmp_path / "deep")
+    assert tx.filters(parse([]))["project"] == [str(tmp_path)]
+
+
+def test_a_linked_worktree_and_the_main_folder_are_one_repository(home, monkeypatch, tmp_path):
+    import subprocess
+    main, linked = tmp_path / "main", tmp_path / "linked"
+    git = ["git", "-C", str(main), "-c", "user.name=x", "-c", "user.email=x@example.com"]
+    subprocess.run(["git", "init", "-q", str(main)], check=True)
+    subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+    subprocess.run([*git, "worktree", "add", "-q", str(linked)], check=True)
+    home.write("a", "s1", [said("u1", "m1", [], cwd=str(main / "src")), said("u2", "m2", [], cwd=str(linked)),
+                           said("u3", "m3", [], cwd=str(tmp_path / "main-old"))])
+    for folder in (main, linked):
+        monkeypatch.chdir(folder)
+        args = parse(["--since", "2026-12-01"])
+        assert [m.id for m in tx.messages(**tx.filters(args))] == ["m1", "m2"]
+        assert f"{folder} and 1 other worktree," in tx.scope_line(args)
+
+
+def test_all_projects_drops_the_project_filter(home):
+    assert tx.filters(parse(["--all-projects", "--session", "ab"])) | {"since": 0} == {"since": 0, "project": None, "session": "ab"}
+
+
+def test_the_scope_line_names_what_was_read(home, monkeypatch, tmp_path):
+    (tmp_path / "a" / "projects").mkdir(parents=True)
+    monkeypatch.chdir(tmp_path)
+    line = tx.scope_line(parse(["--since", "2026-12-01", "--session", "ab"]))
+    assert "\n" not in line
+    for part in ("Claude Code", "1 profile", str(tmp_path), "2026-12-01", "session ab"):
+        assert part in line
+    assert "all projects" in tx.scope_line(parse(["--all-projects"]))
