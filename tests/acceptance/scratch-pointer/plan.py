@@ -277,7 +277,7 @@ def score_stream(scen, arm, lines, box):
     valid = hook_text and not error and turn == last + 1 and first_change is not None
     return dict(ok=ok, valid=valid, before=before, saved=plan_at is not None, finding=finding, copied=copied, lines=lines_in, closed=closed,
                 done_when=bool(re.search(r"done when", plan_text, re.I)), entries=sum(1 for v in box.values() if v["body"] or v["kind"] != "plan"),
-                residuals=len(left), cost=cost, calls=len(calls), hook_text=hook_text, error=error)
+                residuals=len(left), cost=cost, calls=len(calls), hook_text=hook_text, error=error, changed=first_change is not None, turns=turn)
 
 
 def score(label):
