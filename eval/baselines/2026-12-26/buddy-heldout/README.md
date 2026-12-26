@@ -21,3 +21,9 @@
 | `refactoring-yak` | 1.00 | 1.00 | 1.00 | +0.00 | +0.00 |
 | `security-ibex` | 1.00 | 1.00 | 1.00 | +0.00 | +0.00 |
 | `testing-snow-leopard` | 1.00 | 1.00 | 1.00 | +0.00 | +0.00 |
+
+## architecture-snow-lion on Opus 5.6 (rule set before the run)
+
+The mean over two models hides a difference: on `sonnet-5.6` alone, architecture-snow-lion goes from 0.58 without the skill to 0.96 with it, and it gains in both cases (+0.42 and +0.33); `hydrogen` is at 1.00 without it. No other suite gains on Sonnet. Most real loads of this skill are on Opus (623 of 678 in the local transcripts of 2026-11 and 2026-12, 609 of them on Opus 5.5), and these cases never ran there.
+
+So: the same two cases on `opus-5.6`, arms `without` and `with`, 5 repetitions, 20 answers. Reading rule: `with - without >= 0.25` means it helps on Opus; `without >= 0.90` with a smaller difference means Opus does not need it for such work; anything else is "not shown". Two cases carry no more than that.
