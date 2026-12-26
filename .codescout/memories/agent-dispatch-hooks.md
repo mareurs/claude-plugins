@@ -176,7 +176,7 @@ The full text of the two bullets below sat in the repo `CLAUDE.md` § codescout-
 
 **Caution on the refresh advice above.** `onboarding(action="refresh_prompt")` regenerates from templates. The root `.codescout/system-prompt.md` is hand-curated, so edit it by hand; whether a refresh flattens it is unsettled (`RM-26` in `docs/trackers/repo-remediation-backlog.md`).
 
-## Hot view: one instruction with counts did as well as the list of entries or better, in a third of the bytes (measured 2026-12-26, not shipped)
+## Hot view: one instruction with counts did as well as the list of entries or better, in a third of the bytes (measured and shipped 2026-12-26)
 
 `tests/acceptance/scratch-pointer/hotview.py` (bar fixed in commit f8ad7b2b before the first paid run; 54 runs, 0 invalid, 5.26 USD, sonnet, 6 a cell). A small repository with two real ledgers (8 residuals, 6 decisions). Arms in the same place of the SessionStart payload: `l` the block as it ships (map, then 3 entry lines a collection), `i` the map, counts by collection and one instruction, `z` the map only.
 
