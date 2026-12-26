@@ -13,8 +13,6 @@ Read relevant memories before exploring code:
 | `development-commands` | Test commands, hook testing, statusline testing, checklist before merging |
 | `domain-glossary` | Bodhisattva, form, hatching, mood, signals, specialist, environment strip |
 | `gotchas` | Known pitfalls, silent failures, wiring issues, catalog test sync |
-| `language-patterns` | Python anti-patterns and correct patterns for this codebase |
-| `project-overview` | Purpose, tech stack, runtime requirements, plugin layout |
 
 ## Iron Rules
 

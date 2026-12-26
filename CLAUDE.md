@@ -52,7 +52,7 @@ Read a memory topic with `memory(action="read", topic=…)`.
 | The SessionStart or SubagentStart payload: what it holds and why it is capped | `agent-dispatch-hooks` |
 | Write, resume or archive a passover | `session-passover` |
 | Writing a skill whose mechanics differ by harness or OS | `conventions` |
-| Where to put an instruction an agent must act on (system prompt, not tool output or a hook message) | `where-agents-listen` |
+| Where to put an instruction an agent must act on (system prompt, or the top of a start hook; not tool output) | `where-agents-listen` |
 | A release incident, or how the pre-push parity guard works | `development-commands` |
 | Open leftovers, decisions and questions of this repository | `codescout box` (the root view; ledgers `runtime` and `runtime-residuals`) |
 
@@ -209,7 +209,7 @@ A bug or friction fix, or any change that needs a decision, first searches the d
 
 ## Git Workflow
 
-Commit your own finished work at once; do not ask. Several sessions share this checkout, so staged or uncommitted work is swept into a peer's commit: `git add` explicit paths, never `-A`. A path does not guard against a peer's edit of the same file, so run `git diff <path>` before you commit a file that a peer may touch, and use `git add -p` when it holds hunks you did not write. Push only when asked. `release.sh` pushes at its last step, so run it with `NO_PUSH=1` unless the operator asked for the push.
+Commit your own finished work at once; do not ask. Several sessions share this checkout, so staged or uncommitted work is swept into a peer's commit: `git add` explicit paths, never `-A`. A path does not guard against a peer's edit of the same file, so run `git diff <path>` before you commit a file that a peer may touch, and use `git add -p` when it holds hunks you did not write. Push only when asked, to `origin` `experiments-micurs` and not to `main` (memory `development-commands` § Where to push). `release.sh` pushes at its last step, so run it with `NO_PUSH=1` unless the operator asked for the push.
 
 Write trackers, issues, memories, prompts and every other text of this repository in English, whatever language the conversation uses.
 
@@ -219,19 +219,7 @@ A skill whose mechanics differ by harness or operating system keeps the shared r
 
 ## A skill that makes a box also migrates its old tracker
 
-A skill that makes a box from a bundled template (`codescout box new <skill dir>/<name>-box …`) owns the move of the flat tracker that the box replaces. Its `references/` holds a migration part, and `SKILL.md` points to it in one line: read it only when the old tracker file exists in the repository (`docs/trackers/<name>.md`). A skill with no old tracker needs no part.
-
-The part holds:
-
-- the order: make the box from the template, run `codescout trackers apply`, then `check`, then commit by exact names (skill `codescout-companion:migrating-trackers`);
-- the mapping draft for that tracker, with the one decision it cannot settle alone;
-- the line `/.codescout/derived.db*` in the `.gitignore` of a repository that has not opted in, committed before `box new`.
-
-When the box has no kind for the old records, the part holds no mapping and no `apply`: it files each open record that is still true with its owner, then archives the file whole.
-
-The skill's `description` names the old tracker file (`or when docs/trackers/<name>.md exists`). The description is the only text of a skill that is in the agent's context before it loads the skill, so it is what loads the skill when the file turns up. The skill `codescout-companion:migrating-trackers` tells the agent to load the owning skill before it touches such a tracker, and it does not run the move itself.
-
-Test the part once on an old repository, in a worktree, before the release that ships the skill. A skill that still writes the old tracker by path blocks its migration, so change the skill first.
+A skill that makes a box from a bundled template owns the move of the flat tracker that the box replaces. Before you write or change such a skill, read memory `conventions`, the section of this name.
 
 ## Session Passover
 

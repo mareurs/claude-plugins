@@ -1,6 +1,6 @@
 # Where an agent listens
 
-The best place for an instruction that must change what an agent does is the system prompt: the text it has before its first step. In a codescout project that is `.codescout/system-prompt.md` (the server injects it into the main agent's instructions) or the project's `CLAUDE.md`. Text that reaches the agent later, in tool output or a hook message, is read and not acted on.
+The best place for an instruction that must change what an agent does is the system prompt: the text it has before its first step. In a codescout project that is `.codescout/system-prompt.md` (the server injects it into the main agent's instructions) or the project's `CLAUDE.md`. A SessionStart or SubagentStart hook text does as well when it is an instruction, stands first and is tied to a step of the task. Advice in a tool's output or in a deny message is read and not acted on.
 
 ## Evidence (MEASURED 2026-11-24)
 
@@ -24,7 +24,7 @@ Scenario: a headless `claude -p` session adds three functions and, after the fir
 
 ## How to apply
 
-- To change what an agent does, put the sentence in the system prompt or `CLAUDE.md`. Put it in a hook message or a tool result only if the text is a fact or a refusal.
+- To change what an agent does, put the sentence in the system prompt or `CLAUDE.md`. A start hook can carry it too, as an instruction at the top of its text. Put it in a tool result or a deny message only if the text is a fact or a refusal.
 - In a hook payload, put the instruction FIRST and give it a step number: the same line moved 0 of 17 subagents at the end and 11 of 12 at the start.
 - Write an instruction, not a fact: "run X before you report Y" moved 6 of 6 fresh sessions; "the next session sees Y in X" moved 0 of 6. A hook beats a static `CLAUDE.md` line only by knowing the state: show the line when there is something to act on, with its count.
 - Pointers inside a skill or guide reach only the agents that already load it.

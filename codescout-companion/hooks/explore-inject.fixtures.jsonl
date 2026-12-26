@@ -26,7 +26,7 @@
 {"cwd":"/home/marius/work/claude/codescout","path":"/home/marius/.claude/buddy/skills/codescout-pika/sql/queries.sql","expect":"skip","reason":"~/.claude is not a repo; skill files referenced, work in cwd"}
 {"cwd":"/home/marius/work/claude/claude-plugins","path":"/home/marius/.cargo/registry/src/index.crates.io/rmcp/examples","expect":"skip","reason":"dependency source under ~/.cargo; not a project repo"}
 {"cwd":"/home/marius/work/claude/claude-plugins","path":"/home/u/.claude/projects/x/abc-123.jsonl","expect":"skip","reason":"placeholder / non-existent path; no repo"}
-{"cwd":"/home/marius/work/stefanini/extenda/extenda-buddy-smartstore","path":"/home/marius/.ssh","expect":"skip","reason":"referenced config path; not a repo"}
+{"cwd":"/home/marius/work/app","path":"/home/marius/.ssh","expect":"skip","reason":"referenced config path; not a repo"}
 
 # ---------- EDGE: same repo identity, skip ----------
 {"cwd":"/home/marius/work/claude/claude-plugins","path":"/home/marius/work/claude/claude-plugins/codescout-companion","expect":"skip","reason":"subdir of cwd's OWN repo, not foreign"}

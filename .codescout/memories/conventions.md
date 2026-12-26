@@ -54,3 +54,19 @@ Migration examples: `codescout-companion-scribe-nudge-off` (was `CS_SCRIBE_NUDGE
 ## Skill and prompt work loads prompt-hamsa and skill-creator
 
 When a task designs, reviews or rewrites a prompt or a skill, load `buddy:prompt-hamsa` and `anthropic-skills:skill-creator` as well as the other process skills (brainstorming, architecture-snow-lion). File the hamsa audit in `codescout/prompt-hamsa`; measure the change with skill-creator's eval loop (test prompts against an old-skill baseline), not by inspection. Operator's request, 2026-12-13.
+
+## A skill that makes a box also migrates its old tracker
+
+A skill that makes a box from a bundled template (`codescout box new <skill dir>/<name>-box …`) owns the move of the flat tracker that the box replaces. Its `references/` holds a migration part, and `SKILL.md` points to it in one line: read it only when the old tracker file exists in the repository (`docs/trackers/<name>.md`). A skill with no old tracker needs no part.
+
+The part holds:
+
+- the order: make the box from the template, run `codescout trackers apply`, then `check`, then commit by exact names (skill `codescout-companion:migrating-trackers`);
+- the mapping draft for that tracker, with the one decision it cannot settle alone;
+- the line `/.codescout/derived.db*` in the `.gitignore` of a repository that has not opted in, committed before `box new`.
+
+When the box has no kind for the old records, the part holds no mapping and no `apply`: it files each open record that is still true with its owner, then archives the file whole.
+
+The skill's `description` names the old tracker file (`or when docs/trackers/<name>.md exists`). The description is the only text of a skill that is in the agent's context before it loads the skill, so it is what loads the skill when the file turns up. The skill `codescout-companion:migrating-trackers` tells the agent to load the owning skill before it touches such a tracker, and it does not run the move itself.
+
+Test the part once on an old repository, in a worktree, before the release that ships the skill. A skill that still writes the old tracker by path blocks its migration, so change the skill first.
