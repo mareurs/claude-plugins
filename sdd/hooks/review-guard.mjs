@@ -4,7 +4,8 @@
 // the command is known to run on another feature branch), push whose target is the
 // base branch (or a ref-less push while on it), `gh pr create`, `gh pr merge`.
 // Feature-branch commits pass. A command that runs `mark-reviewed` or writes into the
-// approval-record directory is denied in every mode.
+// approval-record directory is denied in every mode, and so is a `codescout call doc`
+// that sets `status: approved` or `approved:`.
 // The review record counts only while its `head` is the current tip of the plan's
 // `branch:` (commits added after /sdd:approve review need a new review); a plan with
 // no `branch:` is checked for the record's existence only.
@@ -19,8 +20,9 @@ import { join, basename, resolve as resolvePath } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   readInput, denyPreToolUse, contextPreToolUse, normalizedToolName, isCodescoutTool,
-  mainCheckout, currentBranch, loadConfig, activePlans, approvalsDir, featureFromSpecPath, readRef,
+  mainCheckout, currentBranch, loadConfig, activePlans, approvalsDir, featureFromSpecPath, readRef, readFrontmatter,
 } from './lib.mjs';
+import { APPROVE_REASON } from './spec-guard.mjs';
 import { gitIntents, traverse, skipPrefix } from './git-intents.mjs';
 
 const APPROVALS_RE = /sdd[\\/]approvals/;
@@ -53,6 +55,56 @@ export function tampers(command) {
       if (m && (inApprovals || APPROVALS_RE.test(m[1] || raw[i + 1] || ''))) { found = true; return; }
     }
     if (WRITER_CMDS.has(word) && (inApprovals || toks.slice(1).some((a) => APPROVALS_RE.test(a)))) found = true;
+  });
+  return found;
+}
+
+const isApproved = (s) => String(s ?? '').trim().toLowerCase() === 'approved';
+// An approval in the arguments of a doc update or create. The parsed structure is read, so
+// a filter or prose is not taken for a write. `implemented` and `done` pass: they close the
+// gate, and `done` is an ordinary tracker status.
+function argsApprove(v, key = '') {
+  if (key === 'filter' || key === 'entry_filter') return false;
+  if (Array.isArray(v)) return v.some((x) => argsApprove(x, key));
+  if (v && typeof v === 'object') {
+    return Object.entries(v).some(([k, x]) => k === 'approved' || (k === 'status' && isApproved(x)) || argsApprove(x, k));
+  }
+  return typeof v === 'string' && textApproves(v);
+}
+function textApproves(text) {
+  if (!text.startsWith('---')) return false;
+  const fm = readFrontmatter(text);
+  return 'approved' in fm || isApproved(fm.status);
+}
+// The bodies of the heredocs of a command line.
+const heredocs = (command) =>
+  [...command.matchAll(/<<-?[ \t]*(["']?)([A-Za-z_]\w*)\1[^\n]*\n([\s\S]*?)\n[ \t]*\2[ \t]*(?=\n|$)/g)].map((m) => m[3]);
+const APPROVING_RE = /"approved"\s*:|"status"\s*:\s*"approved"/i;
+
+// Runs `codescout call doc` with an update or a create that sets an approval field. The
+// arguments are the inline JSON, `@file` or a heredoc (`-`); a `--text` body is a heredoc or
+// a file. Arguments that do not parse (a shell variable in them) are matched as text.
+export function docCallApproves(command, eff) {
+  let found = false;
+  const read = (dir, f) => { try { return readFileSync(resolvePath(dir, f), 'utf8'); } catch { return ''; } };
+  traverse(command, (raw, st) => {
+    if (found) return;
+    const toks = skipPrefix(raw);
+    if (!toks.length || basename(toks[0]) !== 'codescout' || toks[1] !== 'call' || toks[2] !== 'doc') return;
+    const dir = typeof st.cwd === 'string' ? resolvePath(eff, st.cwd) : eff;
+    const bodies = heredocs(command);
+    const arg = toks[3] ?? '';
+    const texts = arg === '-' ? bodies : [arg.startsWith('@') ? read(dir, arg.slice(1)) : arg];
+    const sources = [];
+    toks.forEach((t, i) => { if (t === '--text' && toks[i + 2]) sources.push(toks[i + 2]); });
+    const text = sources.flatMap((f) => (f === '-' ? bodies : [read(dir, f)]));
+    for (const t of texts) {
+      let args = null;
+      try { args = JSON.parse(t); } catch { /* matched as text */ }
+      if (args === null ? !/"action"\s*:\s*"(update|create)"/.test(t) : !['update', 'create'].includes(args.action)) continue;
+      if (args === null ? APPROVING_RE.test(t) : argsApprove(args)) found = true;
+      if (text.some(textApproves)) found = true;
+    }
   });
   return found;
 }
@@ -166,6 +218,11 @@ function main() {
 
   if (tampers(command)) {
     denyPreToolUse('Review approval is user-only: the agent may not run mark-reviewed or touch the approval-record directory. Ask the user to run /sdd:approve review <feature>.');
+    return;
+  }
+
+  if (docCallApproves(command, eff)) {
+    denyPreToolUse(APPROVE_REASON);
     return;
   }
 

@@ -223,23 +223,6 @@ test('paths with spaces and backslashes', () => {
   denied(run(write(root, ad)), 'backslashed approvals');
 });
 
-test('codescout doc: update/create setting an approval field is denied; find and others pass', () => {
-  const root = repo({ config: { enforcement: 'warn' } });
-  const d = (tool_input) => run({ cwd: root, tool_name: 'mcp__codescout__doc', tool_input });
-  denied(d({ action: 'update', id: 'abc', patch: { status: 'approved' } }), 'patch.status');
-  assert.equal(d({ action: 'update', id: 'abc', patch: { status: 'done' } }), '');
-  assert.equal(d({ action: 'update', id: 'abc', patch: { status: 'implemented' } }), '');
-  denied(d({ action: 'update', id: 'abc', patch: { extra: { approved: '2026-11-05' } } }), 'extra.approved');
-  denied(d({ action: 'create', kind: 'spec', title: 't', rel_path: 'docs/superpowers/specs/x.md', status: 'approved' }), 'create');
-  assert.equal(d({ action: 'update', id: 'abc', patch: { status: 'draft' } }), '');
-  assert.equal(d({ action: 'update', id: 'abc', patch: { body: 'text mentioning status: approved' } }), '');
-  assert.equal(d({ action: 'find', filter: { status: { eq: 'approved' } } }), '');
-  assert.equal(d({ action: 'find', kind: 'spec', status: 'approved' }), '');
-  assert.equal(d({ action: 'get', id: 'abc' }), '');
-  const none = repo({ config: null });
-  assert.equal(run({ cwd: none, tool_name: 'mcp__codescout__doc', tool_input: { action: 'update', id: 'a', patch: { status: 'approved' } } }), '');
-});
-
 test('two-step forge via edit_file insert is caught at step 2', () => {
   const root = repo({ config: { enforcement: 'warn' } });
   const p = join(root, SPEC);

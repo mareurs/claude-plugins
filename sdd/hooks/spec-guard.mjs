@@ -201,28 +201,6 @@ export function touchesApprovalFields(input, absPath) {
   return fallback.some(textApproves);
 }
 
-// codescout `doc` update/create: match parsed structure, never raw strings,
-// so a `find` filter or prose is never mistaken for a write. Only `approved`
-// (status or key) is denied: implemented/done close the gate (fail-closed) and
-// `done` is an ordinary tracker status.
-function docSetsApproval(ti) {
-  const isApproved = (s) => String(s ?? '').trim().toLowerCase() === 'approved';
-  const walk = (v, key) => {
-    if (key === 'filter' || key === 'entry_filter') return false;
-    if (Array.isArray(v)) return v.some((x) => walk(x, key));
-    if (v && typeof v === 'object') {
-      return Object.entries(v).some(([k, x]) =>
-        k === 'approved' || (k === 'status' && isApproved(x)) || walk(x, k));
-    }
-    if (typeof v === 'string' && v.startsWith('---')) {
-      const fm = readFrontmatter(v);
-      return 'approved' in fm || isApproved(fm.status);
-    }
-    return false;
-  };
-  return walk(ti, '');
-}
-
 const WRITE_TOOLS = ['edit_code', 'edit_file', 'create_file'];
 function isWriteCall(input) {
   const name = (input && input.tool_name) || '';
@@ -241,7 +219,7 @@ function workingTreeRoot(dir) {
   }
 }
 
-const APPROVE_REASON = 'Approval fields (status: approved/implemented/done, approved:) are user-only; tools may not set them. Ask the user to approve with /sdd:approve.';
+export const APPROVE_REASON = 'Approval fields (status: approved/implemented/done, approved:) are user-only; tools may not set them. Ask the user to approve with /sdd:approve.';
 
 function main() {
   const input = readInput();
@@ -249,16 +227,8 @@ function main() {
 
   const ti = input.tool_input || {};
   const cwd = input.cwd || process.cwd();
-  const isCs = isCodescoutTool(input, [...WRITE_TOOLS, 'doc']);
+  const isCs = isCodescoutTool(input, WRITE_TOOLS);
   const baseDir = isCs && typeof ti.workspace === 'string' && ti.workspace ? ti.workspace : cwd;
-
-  if (isCodescoutTool(input, ['doc'])) {
-    if (ti.action !== 'update' && ti.action !== 'create') return;
-    const c = mainCheckout(baseDir);
-    if (!c || !loadConfig(c.root)) return;
-    if (docSetsApproval(ti)) denyPreToolUse(APPROVE_REASON);
-    return;
-  }
 
   if (!isWriteCall(input)) return;
   const rawPath = inputPath(input) || ti.notebook_path || '';

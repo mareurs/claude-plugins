@@ -10,8 +10,9 @@ adds a note.
   `.codescout/` and to `*.md`, `*.json`, `*.yaml`, `*.yml`, `*.toml`, `*.ini`, `*.env` are
   exempt.
 - Any tool write that sets `status: approved`, `implemented`, `done` or `approved:` on a
-  spec or plan is denied, in every mode. Ask the user to type the matching
-  `/sdd:approve ...` instead.
+  spec or plan is denied, in every mode. A shell line that runs `codescout call doc` with an
+  update or a create that sets `status: approved` or `approved:` is denied too. Ask the user
+  to type the matching `/sdd:approve ...` instead.
 - A tool write into the approvals directory is denied, except `<feature>.report.json`.
 - After `/sdd:approve done`, the next source write needs a new approved spec and plan.
 

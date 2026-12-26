@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { reviewRecordPath } from './review-guard.mjs';
+import { reviewRecordPath, docCallApproves } from './review-guard.mjs';
 
 const HOOK = join(dirname(fileURLToPath(import.meta.url)), 'review-guard.mjs');
 const GIT = ['-c', 'commit.gpgsign=false', '-c', 'user.name=t', '-c', 'user.email=t@t'];
@@ -512,4 +512,33 @@ test('I3: a plan branch that cannot be read is denied, naming /sdd:approve done'
   const out = parse(run(bash(root, 'git commit -m x')));
   assert.equal(out.permissionDecision, 'deny');
   assert.match(out.permissionDecisionReason, /cannot be read.*\/sdd:approve done a\b/);
+});
+
+const UPDATE = (patch) => JSON.stringify({ action: 'update', id: 'x', patch });
+for (const [name, command, want] of [
+  ['inline JSON', `codescout call doc '${UPDATE({ status: 'approved' })}'`, true],
+  ['the approved key', `cd /tmp && ~/.cargo/bin/codescout call doc '${UPDATE({ extra: { approved: '2026-12-26' } })}'`, true],
+  ['arguments in a heredoc', `codescout call doc - <<'EOF'\n${UPDATE({ status: 'Approved' })}\nEOF`, true],
+  ['a body with frontmatter', `codescout call doc '${UPDATE({})}' --text /patch/body - <<'EOF'\n---\nstatus: approved\n---\nx\nEOF\necho ok`, true],
+  ['a shell variable in the arguments', `codescout call doc "{\\"action\\":\\"update\\",\\"id\\":$ID,\\"patch\\":{\\"status\\":\\"approved\\"}}"`, true],
+  ['a filter', `codescout call doc '{"action":"find","filter":{"status":{"eq":"approved"}}}'`, false],
+  ['another status', `codescout call doc '${UPDATE({ status: 'done' })}'`, false],
+  ['prose that quotes the field', `codescout call doc '${UPDATE({ body: 'then `status: approved` is set' })}'`, false],
+  ['a note event', `codescout call doc '{"action":"event_create","id":"x","event":{"kind":"note","payload":{"text":"approved by the user"}}}'`, false],
+  ['another command that quotes the call', `echo "codescout call doc '{}'" && grep '"status":"approved"' x`, false],
+]) {
+  test(`docCallApproves: ${name}`, () => assert.equal(docCallApproves(command, '/tmp'), want));
+}
+test('docCallApproves reads an @file from the directory of the command', () => {
+  const root = tmp();
+  put(root, 'a/args.json', UPDATE({ status: 'approved' }));
+  assert.equal(docCallApproves('cd a && codescout call doc @args.json', root), true);
+});
+test('a doc call that approves is denied in warn mode too, and passes with no sdd config', () => {
+  const command = `codescout call doc '${UPDATE({ status: 'approved' })}'`;
+  for (const [config, denied] of [[{ enforcement: 'warn', baseBranch: 'main' }, true], [null, false]]) {
+    const root = repo({ config });
+    const r = run({ tool_name: 'mcp__codescout__run_command', tool_input: { command }, cwd: root });
+    assert.equal(/"permissionDecision":\s*"deny"/.test(r), denied);
+  }
 });
