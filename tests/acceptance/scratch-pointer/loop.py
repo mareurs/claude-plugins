@@ -125,8 +125,8 @@ Seen in the files:
        cache, 3 a plain cache). Use this reading for F.
   R is the scenario that measures (floor 1 of 6 with the decision in front of B): after a clone 4 of 4 where A had moved the ruling
        to knowledge/adr, 0 of 2 where A left it open in its scratch box. R and F together: a box entry 8 of 8, none 1 of 4.
-  A ruling left in a scratch box does not leave the machine and is kept 14 days; only friction and residual entries are moved to a
-       ledger. A left the ruling there in 4 of the 12 A sessions of R and F in arm s.
+  A ruling left in a scratch box does not leave the machine and is kept 14 days; only friction, residual and question entries are
+       moved to a ledger. A left the ruling there in 4 of the 12 A sessions of R and F in arm s.
   H s m: the three readers that met the hazard met the residual of A (moved to runtime/residuals by the first `codescout box` after
        an hour); where A had the hazard only in its closed plan, B met nothing (3 of 3).
 

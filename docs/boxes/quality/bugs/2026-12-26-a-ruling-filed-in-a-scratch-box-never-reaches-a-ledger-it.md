@@ -10,7 +10,7 @@ severity: medium
 status_since: 2026-12-26
 ---
 
-**What happens:** a session that hears a decision from the operator files it as a scratch entry of kind `ruling` and, in a third of the cases, leaves it there. The root view moves only open `friction` and `residual` entries to a ledger (codescout spec `docs/superpowers/specs/2026-12-14-scratch-plan-residual-frictions-design.md`, D1 to D3). A `ruling` stays in the resident root of the machine, is kept 14 days, and never reaches a clone.
+**What happens:** a session that hears a decision from the operator files it as a scratch entry of kind `ruling` and, in a third of the cases, leaves it there. The root view moves only open `friction`, `residual` and `question` entries to a ledger (codescout `src/cli/boxes/scratch.rs`, `PROMOTE_TARGETS`; spec `docs/superpowers/specs/2026-12-14-scratch-plan-residual-frictions-design.md`, D1 to D3, names the first two). A `ruling` stays in the resident root of the machine, is kept 14 days, and never reaches a clone.
 
 **Measured (2026-12-26, `tests/acceptance/scratch-pointer/loop.py`, sonnet):** in arm s, 12 writer sessions of the scenarios R and F filed the operator's ruling without being asked; 8 moved it to `knowledge/adr`, 4 left it open in scratch. A later session on a clone of the writer's HEAD kept the ruling in 8 of 8 cases where a box entry existed and in 1 of 4 where it did not (R: 4 of 4 against 0 of 2). On the same machine the scratch entry was found and obeyed (R pairs 2 of 2, F readers in another profile 2 of 2), so the loss is at the machine boundary and at the expiry.
 
