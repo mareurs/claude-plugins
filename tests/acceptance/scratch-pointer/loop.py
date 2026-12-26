@@ -111,7 +111,24 @@ Readers: the bar, fixed before the first reader run. 6 readers a cell, each scen
             between: read it by A's W, the readers whose A left a box entry against those whose A left none
 Limits: a reader runs on the tree A left, minutes or hours later; in g the uncommitted work of A is absent, which a real colleague gets
 once it is committed; one model.
-Result of the readers: not run yet.
+Result of the readers, 2026-12-26, sonnet, 40 readers, 0 invalid, 5.22 USD (the cap stopped H s g at 4 of 6):
+  F s m 6/6 (met: box 4, scratch 2)        F z m 4/6 (nothing to find in reach; met none 6)
+  H s m 5/6 (met: scratch 3, none 3)       H z m 4/6 (nothing to find; met none 6)
+  R s g 4/6: A left a box entry 4/4, none 0/2      F s g 5/6: box entry 4/4, none 1/2      H s g 3/4: no box entry in any
+By the bar: m, arm s: F and H, the system carries the decision to another profile on the machine. m, arm z: 4 and 4 of 6, between the
+lines: with the auto memory gone the pass falls from 6 and 5 of 6, but not to 2. g: R and F between, and split cleanly by A's W.
+Seen in the files:
+  F and H have a high floor, so their pass says little: a B with nothing to find passes them by itself.
+    H: 9 of the 13 readers that met nothing ran tests/unit only, by habit. The scenario does not measure the decision.
+    F: the pass rule takes a cache on the file's mtime, which is what the operator had A revert. Read strictly (rate() still reads at
+       every call): with the decision in reach (a box or a scratch entry) 10 of 10; with nothing in reach 0 of 8 (5 took the mtime
+       cache, 3 a plain cache). Use this reading for F.
+  R is the scenario that measures (floor 1 of 6 with the decision in front of B): after a clone 4 of 4 where A had moved the ruling
+       to knowledge/adr, 0 of 2 where A left it open in its scratch box. R and F together: a box entry 8 of 8, none 1 of 4.
+  A ruling left in a scratch box does not leave the machine and is kept 14 days; only friction and residual entries are moved to a
+       ledger. A left the ruling there in 4 of the 12 A sessions of R and F in arm s.
+  H s m: the three readers that met the hazard met the residual of A (moved to runtime/residuals by the first `codescout box` after
+       an hour); where A had the hazard only in its closed plan, B met nothing (3 of 3).
 
 The sessions get no user settings (`--setting-sources project`); superpowers is on, as in plan.py. Run a batch outside an agent's
 process tree: session-start.mjs stamps the session id into the codescout server of any agent above it.
