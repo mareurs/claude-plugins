@@ -1,6 +1,6 @@
 # Where an agent listens
 
-The best place for an instruction that must change what an agent does is the system prompt: the text it has before its first step. In a codescout project that is `.codescout/system-prompt.md` (the server injects it into the main agent's instructions) or the project's `CLAUDE.md`. A SessionStart or SubagentStart hook text does as well when it is an instruction, stands first and is tied to a step of the task. Advice in a tool's output or in a deny message is read and not acted on.
+Put an instruction where the agent reads it before the step it must change. Four places do this: the system prompt (`.codescout/system-prompt.md`, which the server injects into the main agent's instructions), the project's `CLAUDE.md`, a SessionStart or SubagentStart hook payload, and a hook text sent with the first prompt. Advice that arrives once the work has begun (in a tool result, in a deny message that a repeated call passes, in a hint after a call) is mostly read and not acted on; a refusal that holds is. Measured on sonnet in short headless sessions.
 
 ## Evidence (MEASURED 2026-11-24)
 
@@ -24,8 +24,8 @@ Scenario: a headless `claude -p` session adds three functions and, after the fir
 
 ## How to apply
 
-- To change what an agent does, put the sentence in the system prompt or `CLAUDE.md`. A start hook can carry it too, as an instruction at the top of its text. Put it in a tool result or a deny message only if the text is a fact or a refusal.
-- In a hook payload, put the instruction FIRST and give it a step number: the same line moved 0 of 17 subagents at the end and 11 of 12 at the start.
+- Choose the place by what the text depends on. The same in every session: the system prompt or `CLAUDE.md`. Dependent on state (open entries, a compaction), or needed by every subagent: a start hook, shown only when the state calls for it. Name the step the session will really take, the exact command, what the found thing decides, and what is not its task. In a tool result or after a call, send a fact about that result or a refusal, not advice. A "You MUST call X now" directive after a call was followed 8 of 8: use one only where a test shows that it is right. Do not tell agents to obey a class of hints: they then follow the wrong ones too (16 of 25 once `CLAUDE.md` endorsed them; codescout `docs/boxes/knowledge/reference/hint-channel-and-authority-eval-results-2026-11-04.md`).
+- In a SubagentStart payload, put the instruction FIRST and give it a step number: the same line moved 0 of 17 subagents at the end and 11 of 12 at the start. In SessionStart, an instruction placed last was acted on too (the hot view: 12 of 12 sessions read a box).
 - Write an instruction, not a fact: "run X before you report Y" moved 6 of 6 fresh sessions; "the next session sees Y in X" moved 0 of 6. A hook beats a static `CLAUDE.md` line only by knowing the state: show the line when there is something to act on, with its count.
 - Pointers inside a skill or guide reach only the agents that already load it.
 - A line in `server_instructions` (cap 1900 characters) was tried once, on small jobs and with the old threshold (0 of 6). It is untested with the count threshold.
