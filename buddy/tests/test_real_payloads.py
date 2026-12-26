@@ -16,6 +16,7 @@ def payload(name, ts=1000, **changes):
 
 
 def signals_after(tmp_path, *events):
+    (tmp_path / ".git").mkdir(exist_ok=True)  # the project ends here, also when the temporary folder lies inside one
     path = tmp_path / "state.json"
     save_state(path, default_state())
     for event in events:
