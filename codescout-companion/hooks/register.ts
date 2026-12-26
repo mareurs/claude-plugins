@@ -10,6 +10,8 @@ import { agentHooks, exploreInjectInput } from './core/agent-hooks.mjs'
 // @ts-expect-error TS7016: plain JavaScript
 import { postTool } from './core/post-tool.mjs'
 // @ts-expect-error TS7016: plain JavaScript
+import { reviewRangeContext } from './core/review-range.mjs'
+// @ts-expect-error TS7016: plain JavaScript
 import { readAgentRoot, writeAgentRecord } from './core/agent-records.mjs'
 // @ts-expect-error TS7016: plain JavaScript
 import { detectFacts } from './core/lib-core.mjs'
@@ -876,6 +878,17 @@ export const register: Register = on => {
             : `[codescout-redirect] codescout ${call} exited ${out.exit_code}\n${stdout}${stderr}`,
         }
       }
+      // This answer never reaches the hook that follows a call, so the one check of it that reads a Bash command runs here.
+      let range: string | null = null
+      try {
+        if (e.command.includes('review-package')) {
+          const session_id = String(await $.session.id())
+          const input = { tool_name: 'Bash', tool_input: { command: e.command }, tool_response: { stdout }, session_id, cwd: String(await $.session.cwd()) }
+          range = await reviewRangeContext(input, await callIo($, session_id))
+        }
+      } catch {
+        // no advisory
+      }
       // stdout carries codescout's own reply, so the agent sees what run_command returns.
       // A buffered reply stays whole for the model's own call: its stdout is the head, and the model needs the output_id.
       return {
@@ -885,6 +898,7 @@ export const register: Register = on => {
             (out.output_id
               ? ` Long output is buffered as ${out.output_id}: query it with run_command(command="grep PATTERN ${out.output_id}") or "tail -20 ${out.output_id}".`
               : ` Its output is buffered (@cmd_*) and queryable.`),
+          ...(range ? [range] : []),
         ],
       }
     } catch (err) {
@@ -977,8 +991,8 @@ export const register: Register = on => {
   }).catch(($, e, next) => next(e))
 
   // ---- After the call (the PostToolUse entries): zero-hint, worktree activation, activate-project,
-  // liveness, verified-advice relocation, and what rests on the file of a native Read, Edit or Write
-  // (`codescout box at`). A Read the redirect answers never calls `next`, so it never reaches this hook.
+  // liveness, verified-advice relocation, what rests on the file of a native Read, Edit or Write
+  // (`codescout box at`), and a review package that holds commits of other sessions. A call the redirect answers never calls `next`, so it never reaches this hook.
   // The input is read before the call: EnterWorktree moves the
   // session's working directory, and its hook reads the directory it left.
   on(
