@@ -1,0 +1,21 @@
+{
+ "call": {
+  "file_path": "/probe/repo/note.txt",
+  "content": "hello",
+  "tool": "Write",
+  "tool_use_id": "toolu_4444444444444444"
+ },
+ "result": {
+  "ref": 1,
+  "result": {
+   "type": "create",
+   "filePath": "/probe/repo/note.txt",
+   "content": "hello",
+   "structuredPatch": [],
+   "originalFile": null,
+   "userModified": false
+  },
+  "text": "File created successfully at: /probe/repo/note.txt (file state is current in your context — no need to Read it back)"
+ },
+ "agent": null
+}

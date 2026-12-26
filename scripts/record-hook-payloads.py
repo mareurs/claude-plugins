@@ -10,8 +10,10 @@ only makes the tool calls that the prompt lists: what is recorded is written by 
 Paths, ids and times are replaced; a payload that still holds the home directory, the user name or a mail address is refused.
 After a change of shape run the tests of the hooks: tests/test_hook_payloads.py names a hook that reads a field no recording holds.
 
-Not recorded: PreCompact (a run of this length does not compact), what Claude Code hands to a mod (codescout-companion/hooks/register.ts),
-and the payloads of other hosts.
+mod-<case>.json holds the same call as a mod sees it, mod-host.json the answers of `$` that the companion's mod reads.
+hooks/core/mod-input.test.mjs of the companion holds the two views against each other.
+
+Not recorded: PreCompact (a run of this length does not compact), Grep and Glob (not every build has these tools), other hosts.
 """
 import getpass
 import json
@@ -30,7 +32,7 @@ RECORDINGS = Path(os.environ.get("HOOK_PAYLOADS_DIR") or ROOT / "tests" / "fixtu
 MAX_USD = "0.25"
 STALE_DAYS = 14  # a new version comes out most days: a notice at each one would not be read
 SHELL = "mcp__codescout__run_command"
-# case: (event, tool, a text its command holds, made by a subagent)
+# case: (event, tool, a text its input holds, made by a subagent)
 CASES = {
     "session-start": ("SessionStart", None, "", False),
     "user-prompt-submit": ("UserPromptSubmit", None, "", False),
@@ -40,6 +42,9 @@ CASES = {
     "bash-pass": ("PostToolUse", "Bash", "4 passed", False),
     "bash-fail": ("PostToolUseFailure", "Bash", "1 failed", False),
     "write": ("PostToolUse", "Write", "", False),
+    "read": ("PostToolUse", "Read", "lines.txt", False),
+    "read-range": ("PostToolUse", "Read", '"offset": 2', False),
+    "edit": ("PostToolUse", "Edit", "", False),
     "mcp-buffered": ("PostToolUse", SHELL, "seq 1", False),
     "mcp-test-fail": ("PostToolUse", SHELL, "cargo test", False),
     "mcp-job-start": ("PostToolUse", SHELL, "sleep 1", False),
@@ -50,15 +55,20 @@ CASES = {
     "stop": ("Stop", None, "", False),
     "session-end": ("SessionEnd", None, "", False),
 }
+# Of these calls a mod saw the envelope and the result as well: mod-<case>.json holds {call, result, agent}.
+MOD_CASES = ("bash-pass", "bash-fail", "write", "read", "read-range", "edit", "mcp-buffered", "mcp-test-fail", "mcp-job-start", "mcp-refused", "subagent-bash")
 PROMPT = """This is a recording of tool calls. Make exactly these calls, in this order, one at a time, each once. Some of them fail on purpose: go on with the next one. Explain nothing.
 1. Bash: echo '== 4 passed in 0.10s =='
 2. Bash: echo '== 1 failed, 3 passed in 0.10s =='; exit 1
 3. Write: the file note.txt in the current directory, with the text hello
-4. mcp__codescout__run_command with command: seq 1 4000
-5. mcp__codescout__run_command with command: cargo test
-6. mcp__codescout__run_command with command: sleep 1  and run_in_background: true
-7. mcp__codescout__read_file with path: missing.txt
-8. Agent, subagent_type general-purpose, not in the background, with the prompt: Run this one Bash command and then stop: echo from-the-subagent
+4. Read: the file lines.txt
+5. Read: the file lines.txt, with offset 2 and limit 2
+6. Edit: the file note.txt, replace hello with bye
+7. mcp__codescout__run_command with command: seq 1 4000
+8. mcp__codescout__run_command with command: cargo test
+9. mcp__codescout__run_command with command: sleep 1  and run_in_background: true
+10. mcp__codescout__read_file with path: missing.txt
+11. Agent, subagent_type general-purpose, not in the background, with the prompt: Run this one Bash command and then stop: echo from-the-subagent
 Then answer with the word done."""
 FAKE_CARGO = """#!/bin/sh
 echo 'running 400 tests'
@@ -69,6 +79,48 @@ exit 101
 """
 MACHINE_PATH = r"/(?:home|Users|root|tmp|private|var/folders)/"
 TAP = "import sys\nraw = sys.stdin.read()\nwith open(sys.argv[1], 'a') as f:\n    f.write(raw.strip() + '\\n')\n"
+# The mod that records: each tool call as a mod gets it, and what the nouns of `$` that the companion's mod reads answer. Of an agent and
+# of the session only the fields it reads: the others come and go from one run to the next.
+TAP_MOD = """
+import type { Register } from 'claude-code'
+let n = 0
+const put = async ($: any, kind: string, value: unknown) => $.fs.write('OUT/' + String(++n).padStart(3, '0') + '-' + kind, JSON.stringify(value))
+const brief = (d: any) => ({ ...d, description: String(d.description).slice(0, 40) })
+const agentOf = (a: any) => (a ? { id: a.id, type: a.type, cwd: a.cwd } : null)
+export const register: Register = on => {
+  on('session.start', async ($: any, e: any, next: any) => {
+    const env = await $.process.hookEnv()
+    await put($, 'host', {
+      'session.info': { platform: (await $.session.info()).platform },
+      'process.hookEnv': Object.fromEntries(['CLAUDE_PLUGIN_DATA', 'CLAUDE_PID'].filter(k => typeof env[k] === 'string').map(k => [k, 'set'])),
+      'process.run': await $.process.run(['sh', '-c', 'echo out; echo err >&2; exit 3']),
+      'fs.list': await $.fs.list(await $.session.cwd()),
+    })
+    return next(e)
+  })
+  on('agent.spawn', async ($: any, e: any, next: any) => (await put($, 'host', { 'agent.spawn': e }), next(e)))
+  on('tool.describe', { tool: 'mcp__codescout__run_command' }, async ($: any, e: any, next: any) => {
+    const r = await next(e)
+    await put($, 'host', { 'tool.describe': brief(r) })
+    return r
+  })
+  on('tool.call', async ($: any, e: any, next: any) => {
+    const agent = e.agentId ? agentOf((await $.agent.list()).find((a: any) => a.id === e.agentId)) : null
+    if (e.tool === 'Read' && e.offset === undefined) {
+      const mcp = (tool: string, args: any) => $.mcp.call('codescout', tool, args)
+      await put($, 'host', {
+        'tool.list': (await $.tool.list()).filter((t: any) => ['Bash', 'mcp__codescout__run_command'].includes(t.name)).map(brief),
+        'mcp.call': { run_command: await mcp('run_command', { command: "echo '== 4 passed in 0.10s =='", effect: 'read' }), read_file: await mcp('read_file', { path: e.file_path }),
+          read_file_range: await mcp('read_file', { path: e.file_path, offset: 2, limit: 2 }) },
+      })
+    }
+    const result = await next(e)
+    await put($, 'call', { call: e, result, agent })
+    return result
+  })
+}
+"""
+HOST_NOUNS = sorted(set(re.findall(r"'([a-z]+\.[a-zA-Z]+)': ", TAP_MOD)))
 IDS = {
     "session_id": "11111111-1111-4111-8111-111111111111",
     "prompt_id": "22222222-2222-4222-8222-222222222222",
@@ -95,13 +147,14 @@ class Leak(Exception):
 
 
 def pick(events):
-    """{case: payload}, the first event that fits each case."""
+    """{case: payload}, the first event that fits each case. A call that a mod makes (`$.mcp.call`) sends events too: they are left out."""
+    events = [e for e in events if not str(e.get("tool_use_id", "")).startswith("toolu_plugin_")]
     got = {}
     for name, (event, tool, text, subagent) in CASES.items():
         for e in events:
             made_by_subagent = bool(e.get("agent_id"))
             if (e.get("hook_event_name"), e.get("tool_name")) == (event, tool) and made_by_subagent == subagent \
-                    and text in str((e.get("tool_input") or {}).get("command", "")):
+                    and text in json.dumps(e.get("tool_input") or {}):
                 got[name] = e
                 break
     if missing := [name for name in CASES if name not in got]:
@@ -109,9 +162,21 @@ def pick(events):
     return got
 
 
-def clean(payload, top):
-    """The payload without the paths, ids and times of the run."""
-    swaps = [(payload[key], fixed) for key, fixed in IDS.items() if payload.get(key)] + [(top, "/probe")]
+def pick_mod(picked, mod):
+    """{mod-<case>: what the mod saw of the same call}, and mod-host."""
+    calls = {c["call"].get("tool_use_id"): c for kind, c in mod if kind == "call"}
+    got = {f"mod-{name}": calls[picked[name]["tool_use_id"]] for name in MOD_CASES if picked[name]["tool_use_id"] in calls}
+    host = {k: v for kind, part in mod if kind == "host" for k, v in part.items()}
+    missing = [f"mod-{name}" for name in MOD_CASES if f"mod-{name}" not in got]
+    missing += [f"mod-host {noun}" for noun in HOST_NOUNS if noun not in host]
+    if missing:
+        raise Incomplete(f"the mod did not record: {', '.join(missing)}")
+    return {**got, "mod-host": host}
+
+
+def clean(payload, top, events=None):
+    """The payload without the paths, ids and times of the run; the ids are those of `events`, by default of the payload."""
+    swaps = [*{(e[key], fixed) for e in events or [payload] for key, fixed in IDS.items() if e.get(key)}, (top, "/probe")]
 
     def walk(value, key=""):
         if isinstance(value, dict):
@@ -141,9 +206,11 @@ def clean(payload, top):
 
 
 def shape(value, path=""):
-    """{dotted path: type}. The model writes tool_input, so nothing below it counts."""
+    """{dotted path: type}. The model writes tool_input and a call's description, so they do not count."""
     kind = {dict: "object", list: "array", str: "string", bool: "boolean", int: "number", float: "number", type(None): "null"}[type(value)]
     got = {path: kind} if path else {}
+    if path == "call.description":
+        return {}
     if path == "tool_input":
         return got
     if isinstance(value, dict):
@@ -231,36 +298,42 @@ def installed_version():
 
 
 def session(top):
-    """Run the session. Returns (events, version, cost)."""
-    repo, log, bin_dir = f"{top}/repo", f"{top}/events.jsonl", f"{top}/bin"
-    for folder in (repo, bin_dir):
+    """Run the session. Returns (events, what the mod saw as [(kind, value)], version, cost)."""
+    repo, log, bin_dir, mod = f"{top}/repo", f"{top}/events.jsonl", f"{top}/bin", f"{top}/mod"
+    for folder in (repo, bin_dir, f"{top}/seen", f"{mod}/hooks", f"{mod}/.claude-plugin"):
         os.makedirs(folder)
+    Path(f"{mod}/.claude-plugin/plugin.json").write_text('{"name": "tap", "version": "0.0.1", "description": "records what a mod gets"}')
+    Path(f"{mod}/hooks/hooks.json").write_text('{"modules": ["./register.ts"]}')
+    Path(f"{mod}/hooks/register.ts").write_text(TAP_MOD.replace("OUT", f"{top}/seen"))
     Path(f"{bin_dir}/cargo").write_text(FAKE_CARGO)
     os.chmod(f"{bin_dir}/cargo", 0o755)
     Path(f"{top}/tap.py").write_text(TAP)
     env = {k: v for k, v in os.environ.items() if not re.match(r"CLAUDE_CODE|CLAUDECODE|CODEX_|ANTIGRAVITY|CODESCOUT_", k)}
     env.update(PATH=f"{bin_dir}:{env['PATH']}", XDG_STATE_HOME=f"{top}/state", XDG_CACHE_HOME=f"{top}/cache", CODESCOUT_RESIDENT_ROOT=f"{top}/resident")
     subprocess.run(["git", "init", "-q", "-b", "main", repo], env=env, check=True)
+    Path(f"{repo}/lines.txt").write_text("one\ntwo\n\nfour\nfive\n")
     tap = {"hooks": [{"type": "command", "command": f"{sys.executable} -I {top}/tap.py {log}"}]}
     done = subprocess.run(
         ["claude", "-p", PROMPT, "--model", "haiku", "--max-budget-usd", MAX_USD, "--setting-sources", "project", "--no-session-persistence",
-         "--settings", json.dumps({"hooks": {event: [tap] for event in sorted({c[0] for c in CASES.values()})}}),
+         "--plugin-dir", mod, "--settings", json.dumps({"hooks": {event: [tap] for event in sorted({c[0] for c in CASES.values()})}}),
          "--mcp-config", json.dumps({"mcpServers": {"codescout": {"command": "codescout", "args": ["start"]}}}), "--strict-mcp-config",
-         "--allowedTools", "Bash", "Write", "Agent", "mcp__codescout", "--output-format", "stream-json", "--verbose"],
+         "--allowedTools", "Bash", "Read", "Edit", "Write", "Agent", "mcp__codescout", "--output-format", "stream-json", "--verbose"],
         cwd=repo, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=600)
     lines = [json.loads(line) for line in done.stdout.splitlines() if line.startswith("{")]
     version = next((e["claude_code_version"] for e in lines if e.get("claude_code_version")), "")
     cost = next((e.get("total_cost_usd") or 0.0 for e in reversed(lines) if e.get("type") == "result"), 0.0)
     if not version or not os.path.exists(log):
         raise Incomplete(f"claude did not run: {(done.stderr or done.stdout)[-400:]}")
-    return [json.loads(line) for line in Path(log).read_text().splitlines()], version, cost
+    seen = [(p.name.split("-")[1], json.loads(p.read_text())) for p in sorted(Path(f"{top}/seen").iterdir())]
+    return [json.loads(line) for line in Path(log).read_text().splitlines()], seen, version, cost
 
 
 def record():
     top = os.path.realpath(tempfile.mkdtemp(prefix="hook-payloads-"))
     try:
-        events, version, cost = session(top)
-        new = {name: clean(e, top) for name, e in pick(events).items()}
+        events, seen, version, cost = session(top)
+        picked = pick(events)
+        new = {name: clean(e, top, events) for name, e in {**picked, **pick_mod(picked, seen)}.items()}
     except (Incomplete, Leak, OSError, subprocess.SubprocessError) as e:
         print(f"NOT RECORDED, nothing was written: {e}", file=sys.stderr)
         return 2
@@ -272,11 +345,13 @@ def record():
         path.unlink()
     for name, payload in {**new, "_recorded": {"claude_code": version, "recorded": date.today().isoformat()}}.items():
         (RECORDINGS / f"{name}.json").write_text(json.dumps(payload, indent=1, ensure_ascii=False) + "\n")
+    if "HOOK_PAYLOADS_DIR" not in os.environ:  # the mod's own tests cannot read JSON
+        subprocess.run(["node", ROOT / "scripts" / "gen-companion-mod-fixtures.mjs"], check=True, stdout=subprocess.DEVNULL)
     print(f"recorded {len(new)} payloads of Claude Code {version}, {cost:.3f} USD, in {RECORDINGS}")
     for line in changes:
         print(f"  {line}")
         lost = re.match(r"([\w-]+): (\w+).* (?:is gone|, was .*)$", line)
-        if lost and lost[1] in new:
+        if lost and lost[1] in CASES and lost[1] in new:
             for file, field, on in hook_fields():
                 if field == lost[2] and CASES[lost[1]][0] in on:
                     print(f"      read by {file}")

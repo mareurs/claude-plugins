@@ -1,0 +1,110 @@
+{
+ "session.info": {
+  "platform": "linux"
+ },
+ "process.hookEnv": {
+  "CLAUDE_PLUGIN_DATA": "set",
+  "CLAUDE_PID": "set"
+ },
+ "process.run": {
+  "exitCode": 3,
+  "stdout": "out\n",
+  "stderr": "err\n",
+  "isStdoutTruncated": false,
+  "isStderrTruncated": false
+ },
+ "fs.list": [
+  {
+   "name": ".codescout",
+   "kind": "dir",
+   "size": 0,
+   "mtimeMs": 0,
+   "isLink": false
+  },
+  {
+   "name": ".git",
+   "kind": "dir",
+   "size": 0,
+   "mtimeMs": 0,
+   "isLink": false
+  },
+  {
+   "name": "lines.txt",
+   "kind": "file",
+   "size": 19,
+   "mtimeMs": 1798323961264.83,
+   "isLink": false
+  }
+ ],
+ "tool.describe": {
+  "description": "Run a shell command in the project root.",
+  "isDeferred": true
+ },
+ "tool.list": [
+  {
+   "name": "Bash",
+   "description": "Executes a given bash command and return",
+   "mcp": false
+  },
+  {
+   "name": "mcp__codescout__run_command",
+   "description": "Run a shell command in the project root.",
+   "mcp": true
+  }
+ ],
+ "mcp.call": {
+  "run_command": {
+   "content": [
+    {
+     "type": "text",
+     "text": "{\n  \"exit_code\": 0,\n  \"stdout\": \"== 4 passed in 0.10s ==\\n\",\n  \"_guide_hint\": \"First call this session for topic 'project-activation-bootstrap'. Full guide auto-injected as a separate content block below.\"\n}"
+    },
+    {
+     "type": "text",
+     "text": "\n<!-- auto-injected get_guide('project-activation-bootstrap') — first call this session that triggers the topic. -->\n\n# Project Activation Bootstrap\n\nLoad what the project already knows before you explore or edit.\n\n- Read memories for your task (`codescout box memories list` when present; `show <entry> --full`).\n- Topic store: `memory(action=\"list\")`, then `read` matching topics.\n- Bug or tracking work: `codescout box` lists the boxes. Run `codescout box find \"<words>\"` before\n  you file, and mark a rediscovery KNOWN with its entry key. Open a box (`codescout box <key>`)\n  before you write in it. Before the session ends, file each open item with `codescout box add`.\n- Long task: use `run_in_background=true`, end your turn, and the companion hook wakes you. Do not\n  poll. To wait N minutes, start `sleep <N*60>` that way. Subagents get no wake.\n- Before a plan or a contract change, run reconnaissance\n  (Claude Code: `/codescout-companion:reconnaissance`).\n\n## Verify at the bytes — ALWAYS VERIFY\n\n**Do not hypothesise but ALWAYS VERIFY. Do not state what a doc, a memory, or a prior belief says\nthe code does — open the artifact or run the command, and ALWAYS VERIFY.**\n\n\n<!-- end auto-injected get_guide('project-activation-bootstrap') -->"
+    }
+   ],
+   "isError": false
+  },
+  "read_file": {
+   "content": [
+    {
+     "type": "text",
+     "text": "5 lines\n\none\ntwo\n\nfour\nfive\n"
+    },
+    {
+     "type": "text",
+     "text": "\n[codescout] paths are relative to /probe/repo"
+    },
+    {
+     "type": "text",
+     "text": "\n## Project Status (details)\n- **Memories:** None yet — run `codescout onboard` to create project memories\n- **Semantic index:** Not built — run `codescout index` to enable `search_by_description`\n- **`doc` and `librarian`:** `doc` and `librarian` are not MCP tools, so every `doc(action=...)` or `librarian(action=...)` in a guide or memory is the same fields sent through the shell: `codescout call doc '{\"action\": ..., ...}'` (or `codescout call librarian ...`; inline JSON, `@file`, or `-` with a heredoc; `codescout call doc help [<action>]` lists the actions or one action's fields, `codescout call doc --schema` prints the schema).\n"
+    }
+   ],
+   "isError": false
+  },
+  "read_file_range": {
+   "content": [
+    {
+     "type": "text",
+     "text": "1 line\n\ntwo\n"
+    }
+   ],
+   "isError": false
+  }
+ },
+ "agent.spawn": {
+  "tool_use_id": "toolu_4444444444444444",
+  "prompt": "Run this one Bash command and then stop: echo from-the-subagent",
+  "description": "Run single echo command",
+  "subagentType": "general-purpose",
+  "provider": {
+   "plugin": "engine",
+   "tier": "core"
+  },
+  "parentModel": "claude-haiku-5-5",
+  "permissionMode": "default",
+  "background": false,
+  "fork": false
+ }
+}

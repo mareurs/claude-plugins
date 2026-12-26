@@ -1,0 +1,21 @@
+{
+ "call": {
+  "command": "echo '== 4 passed in 0.10s =='",
+  "description": "Print passing test summary line",
+  "tool": "Bash",
+  "tool_use_id": "toolu_4444444444444444"
+ },
+ "result": {
+  "ref": 1,
+  "result": {
+   "stdout": "== 4 passed in 0.10s ==",
+   "stderr": "",
+   "interrupted": false,
+   "isImage": false,
+   "noOutputExpected": false
+  },
+  "text": "== 4 passed in 0.10s ==",
+  "isReadOnly": true
+ },
+ "agent": null
+}

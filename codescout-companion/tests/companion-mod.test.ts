@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
-import { FIXTURES } from './fixtures.generated'
+import { FIXTURES, RECORDED } from './fixtures.generated'
 import { BOX_BRIEF, TOOL_NAME } from '../hooks/box-tool'
 
 // Nothing sits beneath the plugin: each `on` here stands for codescout (`mcp.call`), for the host
@@ -11,6 +11,7 @@ const HOME = '/home/u'
 const ok = (text: string) => ({ value: { content: [{ type: 'text', text }], isError: false } })
 
 type Opts = {
+  beneath?: any
   cwd?: string
   // the text of .claude/codescout-companion.json; null = file absent
   config?: string | null
@@ -53,16 +54,16 @@ function setup(on: any, o: Opts = {}) {
     if (text === undefined || text === null) throw new Error('ENOENT')
     return { value: text }
   })
-  on('tool.call', () => ({ deny: FALLTHROUGH }))
+  on('tool.call', () => o.beneath ?? { deny: FALLTHROUGH })
   return { runs, inits }
 }
 
-test('Read of any non-exempt file is answered by read_file, header stripped, real total kept', async ($, on) => {
+test('Read of any non-exempt file is answered by read_file, header stripped', async ($, on) => {
   const seen: Array<Record<string, unknown>> = []
   setup(on)
   on('mcp.call', (_, e) => {
     seen.push({ tool: e.tool, ...e.args })
-    return ok('444 lines\n\nalpha\nbeta\ngamma')
+    return ok('3 lines\n\nalpha\nbeta\ngamma')
   })
 
   const r: any = await $.tool.call({ tool: 'Read', file_path: '/x/notes.txt', offset: 1, limit: 3 })
@@ -70,9 +71,101 @@ test('Read of any non-exempt file is answered by read_file, header stripped, rea
   expect(seen).toEqual([{ tool: 'read_file', path: '/x/notes.txt', offset: 1, limit: 3 }])
   expect(r.result.file.content).toBe('alpha\nbeta\ngamma')
   expect(r.result.file.numLines).toBe(3)
-  expect(r.result.file.totalLines).toBe(444)
+  expect(r.result.file.totalLines).toBe(3)
   expect(r.context[0]).toContain('native Read ran as codescout read_file(path="/x/notes.txt", offset=1, limit=3)')
   expect(r.context[0]).toContain('Call it directly')
+})
+
+// The recorded session (scripts/record-hook-payloads.py): the native tools answered, and codescout was asked for the same.
+// {path: type} of a value, a list as [].
+function typesOf(v: any, path = ''): Record<string, string> {
+  if (Array.isArray(v)) return Object.assign({ [path]: 'array' }, ...v.map(x => typesOf(x, `${path}[]`)))
+  if (v && typeof v === 'object') return Object.assign({}, ...Object.entries(v).map(([k, x]) => typesOf(x, `${path}.${k}`)))
+  return { [path]: v === null ? 'null' : typeof v }
+}
+const { tool_use_id: _id, ...wholeRead } = RECORDED['read'].call
+const { tool_use_id: _id2, ...rangeRead } = RECORDED['read-range'].call
+
+test('Read: the whole file is the same record as the native Read gives', async ($, on) => {
+  setup(on)
+  on('mcp.call', () => ({ value: RECORDED['host']['mcp.call'].read_file }))
+
+  const r: any = await $.tool.call(wholeRead)
+
+  expect(r.result).toEqual(RECORDED['read'].result.result)
+})
+
+test('Read: a range is the same record as the native Read gives, but for the length of the file', async ($, on) => {
+  setup(on)
+  on('mcp.call', () => ({ value: RECORDED['host']['mcp.call'].read_file_range }))
+
+  const r: any = await $.tool.call(rangeRead)
+
+  const native = RECORDED['read-range'].result.result
+  expect(r.result).toEqual({ ...native, file: { ...native.file, totalLines: 3 } })
+})
+
+test('Bash, Write and Edit answer with fields of the native result', async ($, on) => {
+  const note = RECORDED['edit'].call.file_path
+  const files: Record<string, string> = {}
+  setup(on, { files })
+  on('mcp.call', (_, e) => (e.tool === 'run_command' ? { value: RECORDED['host']['mcp.call'].run_command } : ok('{"status":"ok"}')))
+  const answer = async (name: string, more = {}) => ((await $.tool.call({ ...RECORDED[name].call, ...more })) as any).result
+
+  const got: Record<string, any> = { 'bash-pass': await answer('bash-pass'), write: await answer('write', { tool_use_id: 'repl_1' }) }
+  files[note] = 'hello'
+  got.edit = await answer('edit', { tool_use_id: 'repl_2' })
+
+  for (const name of Object.keys(got)) expect(typesOf(RECORDED[name].result.result), name).toMatchObject(typesOf(got[name]))
+})
+
+test('Read: a reply that shows part of a file still tells how long the file is', async ($, on) => {
+  setup(on)
+  on('mcp.call', () => ok('444 lines\n\nalpha\nbeta'))
+
+  const r: any = await $.tool.call({ tool: 'Read', file_path: '/x/notes.txt' })
+
+  expect(r.result.file).toMatchObject({ numLines: 2, totalLines: 444 })
+})
+
+test('Read: an empty file has no text; the words of codescout are not its content', async ($, on) => {
+  setup(on)
+  on('mcp.call', () => ok('0 lines'))
+
+  const r: any = await $.tool.call({ tool: 'Read', file_path: '/x/empty.txt' })
+
+  expect(r.result.file.content).toBe('')
+})
+
+// `beneath` stands for the guard and the native Read.
+test('Read: an error that codescout answers without isError is no file content: the reason of codescout is given', async ($, on) => {
+  const raw = '{\n  "ok": false,\n  "error": "line range 50-51 is past end of file (5 lines)"\n}'
+  setup(on)
+  on('mcp.call', () => ok(raw))
+
+  const refused: any = await $.tool.call({ tool: 'Read', file_path: '/x/notes.txt', offset: 50, limit: 2 })
+
+  expect(refused.deny).toBe(raw)
+  expect(refused.result).toBeUndefined()
+})
+
+test('Read: a file that codescout does not read and the native Read does is the native answer', async ($, on) => {
+  const beneath = { result: { type: 'text', file: { filePath: '/x/a.bin2', content: 'native', numLines: 1, startLine: 1, totalLines: 1 } } }
+  setup(on, { beneath })
+  on('mcp.call', () => ok('{"ok": false, "error": "not a text file"}'))
+
+  const r: any = await $.tool.call({ tool: 'Read', file_path: '/x/a.bin2' })
+
+  expect(r.result).toEqual(beneath.result)
+})
+
+test('Read: a JSON file that says ok false is its content', async ($, on) => {
+  setup(on)
+  on('mcp.call', () => ok('1 line\n\n{"ok": false}'))
+
+  const r: any = await $.tool.call({ tool: 'Read', file_path: '/x/a.json' })
+
+  expect(r.result.file.content).toBe('{"ok": false}')
 })
 
 // codescout may add a block after its reply (a guide, on the first call of a session). The block is not the file.
@@ -100,7 +193,7 @@ test('Read of an exempt path goes on: config dir, image, skill payload, harness 
 
 test('block_reads false: the main agent goes on, a subagent is answered', async ($, on) => {
   setup(on, { config: '{"block_reads": false}' })
-  on('mcp.call', () => ok('3 lines\nx'))
+  on('mcp.call', () => ok('3 lines\n\nx'))
 
   const main: any = await $.tool.call({ tool: 'Read', file_path: '/x/a.rs' })
   const sub: any = await $.tool.call({ tool: 'Read', file_path: '/x/a.rs', agentId: 'agent-1' } as any)
@@ -111,7 +204,7 @@ test('block_reads false: the main agent goes on, a subagent is answered', async 
 
 test('block_reads "false" as a string, and the routing file, both opt the main agent out', async ($, on) => {
   setup(on, { config: null, routing: '{"block_reads": "false"}' })
-  on('mcp.call', () => ok('1 lines\n\nx'))
+  on('mcp.call', () => ok('1 line\n\nx'))
 
   const r: any = await $.tool.call({ tool: 'Read', file_path: '/x/a.rs' })
 
@@ -120,7 +213,7 @@ test('block_reads "false" as a string, and the routing file, both opt the main a
 
 test('a config file that is not JSON leaves the redirect on', async ($, on) => {
   setup(on, { config: 'not json' })
-  on('mcp.call', () => ok('1 lines\nx'))
+  on('mcp.call', () => ok('1 line\n\nx'))
 
   const r: any = await $.tool.call({ tool: 'Read', file_path: '/x/a.rs' })
 
@@ -141,7 +234,7 @@ test('when HOME cannot be read the mod does not redirect: the guard decides', as
 
 test('a redirected call starts no process: HOME comes from $.env.get', async ($, on) => {
   const { runs } = setup(on)
-  on('mcp.call', () => ok('1 lines\nx'))
+  on('mcp.call', () => ok('1 line\n\nx'))
 
   const r: any = await $.tool.call({ tool: 'Read', file_path: '/x/a.rs' })
   const again: any = await $.tool.call({ tool: 'Read', file_path: '/x/b.rs' })
@@ -153,7 +246,7 @@ test('a redirected call starts no process: HOME comes from $.env.get', async ($,
 
 test('the home is HOME, else USERPROFILE; CLAUDE_CONFIG_DIR is exempt as a config dir', async ($, on) => {
   setup(on, { vars: { USERPROFILE: 'C:\\Users\\u', CLAUDE_CONFIG_DIR: '/cfgdir' } })
-  on('mcp.call', () => ok('1 lines\nx'))
+  on('mcp.call', () => ok('1 line\n\nx'))
 
   const home: any = await $.tool.call({ tool: 'Read', file_path: 'C:\\Users\\u\\.claude\\settings.json' })
   const cfg: any = await $.tool.call({ tool: 'Read', file_path: '/cfgdir/settings.json' })
@@ -399,6 +492,16 @@ test('Bash: a failed command with a buffered output is an error whose text is th
   const nested: any = await $.tool.call({ tool: 'Bash', command: 'make test', tool_use_id: 'repl_1' } as any)
 
   expect(nested.deny).toBe('Exit code 3\nfirst\nsecond\nboom\n')
+})
+
+test('Bash: a buffered output of one line is read whole', async ($, on) => {
+  const p = pagesOf(['1 line\n\nall of it'])
+  setup(on, { vars: { HOME, OS: 'Windows_NT' } })
+  on('mcp.call', (_, e) => p.answer(e) ?? ok(JSON.stringify({ exit_code: 0, output_id: '@cmd_abc', stdout: 'all', stderr: '' })))
+
+  const nested: any = await $.tool.call({ tool: 'Bash', command: 'cat one', tool_use_id: 'repl_1' } as any)
+
+  expect(nested.result?.stdout).toBe('all of it\n')
 })
 
 // A line wider than the inline budget is cut by read_file, and the cut shows in the page. A script must not read it as
@@ -859,7 +962,7 @@ test('native_tools: a subagent follows the key like the main agent', async ($, o
   const seen: string[] = []
   on('mcp.call', (_, e) => {
     seen.push(e.tool)
-    return ok('1 lines\nx')
+    return ok('1 line\n\nx')
   })
 
   const r: any = await $.tool.call({ tool: 'Read', file_path: '/x/notes.txt', agentId: 'agent-1' } as any)
@@ -907,14 +1010,14 @@ test('native_tools: Grep, Glob and Bash are still redirected', async ($, on) => 
 
 test('native_tools off ("false"): a native Read is still answered by read_file', async ($, on) => {
   setup(on, { config: '{"native_tools": "false"}' })
-  on('mcp.call', () => ok('1 lines\nx'))
+  on('mcp.call', () => ok('1 line\n\nx'))
   const off: any = await $.tool.call({ tool: 'Read', file_path: '/x/notes.txt' })
   expect(off.result.file.content).toBe('x')
 })
 
 test('native_tools: the routing file decides when the config file is absent', async ($, on) => {
   setup(on, { config: null, routing: NATIVE_ON })
-  on('mcp.call', () => ok('1 lines\nx'))
+  on('mcp.call', () => ok('1 line\n\nx'))
 
   const r: any = await $.tool.call({ tool: 'Read', file_path: '/x/notes.txt' })
 
@@ -923,7 +1026,7 @@ test('native_tools: the routing file decides when the config file is absent', as
 
 test('native_tools: the first existing file decides, as for block_reads', async ($, on) => {
   setup(on, { config: '{"block_reads": true}', routing: NATIVE_ON })
-  on('mcp.call', () => ok('1 lines\nx'))
+  on('mcp.call', () => ok('1 line\n\nx'))
 
   const r: any = await $.tool.call({ tool: 'Read', file_path: '/x/notes.txt' })
 
@@ -1491,7 +1594,7 @@ test('pre-tool group: block_reads false lets the main agent read, a subagent (ag
 
 test('order: the redirect answers a native Read before the guard sees it', async ($, on) => {
   const w = world(on, { env: ENV, files: { [`${W}/solo/.git/HEAD`]: 'ref' } })
-  on('mcp.call', () => ok('1 lines\nalpha'))
+  on('mcp.call', () => ok('1 line\n\nalpha'))
 
   const r: any = await $.tool.call({ tool: 'Read', file_path: `${W}/solo/src/a.rs` })
 
@@ -1548,7 +1651,7 @@ test('native_tools: a worktree subagent follows its own folder, not the session\
     },
   })
   on('agent.list', () => ({ value: [{ id: 'a1', type: 'general-purpose', description: 'd', status: 'running', cwd: WT }] }))
-  on('mcp.call', () => ok('1 lines\nalpha'))
+  on('mcp.call', () => ok('1 line\n\nalpha'))
 
   const sub_: any = await $.tool.call({ tool: 'Read', file_path: `${WT}/src/a.rs`, agentId: 'a1' } as any)
   const main: any = await $.tool.call({ tool: 'Read', file_path: `${W}/solo/src/a.rs` })
@@ -1573,7 +1676,7 @@ test('native_tools: a worktree subagent follows its own folder, not the session\
     },
   })
   on('agent.list', () => ({ value: [{ id: 'a1', type: 'general-purpose', description: 'd', status: 'running', cwd: WT }] }))
-  on('mcp.call', () => ok('1 lines\nalpha'))
+  on('mcp.call', () => ok('1 line\n\nalpha'))
 
   const sub_: any = await $.tool.call({ tool: 'Read', file_path: `${WT}/src/a.rs`, agentId: 'a1' } as any)
 
@@ -1701,7 +1804,7 @@ test('a redirect hook that fails lets the guards decide', async ($, on) => {
     return `${W}/solo`
   }
   const w = world(on, { cwd, env: ENV, files: { [`${W}/solo/.git/HEAD`]: 'ref' } })
-  on('mcp.call', () => ok('1 lines\nalpha'))
+  on('mcp.call', () => ok('1 line\n\nalpha'))
 
   const r: any = await $.tool.call({ tool: 'Read', file_path: `${W}/solo/src/a.rs` })
 
@@ -2569,7 +2672,7 @@ for (const [i, [tool, input, calls]] of REDIRECTS.entries()) {
         if (e.tool === 'run_command') {
           return ok(JSON.stringify({ exit_code: 0, stdout: 'x', ...(calls.length === 2 ? { output_id: '@cmd_1' } : {}) }))
         }
-        if (e.tool === 'read_file') return ok('1 lines\n\nx')
+        if (e.tool === 'read_file') return ok('1 line\n\nx')
         return ok('ok')
       })
 
@@ -2856,7 +2959,7 @@ test('a redirected Read does not start the verb', async ($, on) => {
     files: { [`${W}/solo/.git/HEAD`]: 'ref' },
     run: argv => (argv[1] === 'box' ? { exitCode: 0, stdout: '{"blocks":["B1"]}' } : null),
   })
-  on('mcp.call', () => ok('1 lines\nx'))
+  on('mcp.call', () => ok('1 line\n\nx'))
 
   const r: any = await $.tool.call({ tool: 'Read', file_path: `${W}/solo/src/a.rs` })
 

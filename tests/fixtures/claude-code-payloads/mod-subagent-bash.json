@@ -1,0 +1,26 @@
+{
+ "call": {
+  "command": "echo from-the-subagent",
+  "description": "Echo the requested test string",
+  "tool": "Bash",
+  "tool_use_id": "toolu_4444444444444444",
+  "agentId": "a3333333333333333"
+ },
+ "result": {
+  "ref": 1,
+  "result": {
+   "stdout": "from-the-subagent",
+   "stderr": "",
+   "interrupted": false,
+   "isImage": false,
+   "noOutputExpected": false
+  },
+  "text": "from-the-subagent",
+  "isReadOnly": true
+ },
+ "agent": {
+  "id": "a3333333333333333",
+  "type": "general-purpose",
+  "cwd": "/probe/repo"
+ }
+}

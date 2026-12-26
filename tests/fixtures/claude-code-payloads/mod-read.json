@@ -1,0 +1,23 @@
+{
+ "call": {
+  "file_path": "/probe/repo/lines.txt",
+  "tool": "Read",
+  "tool_use_id": "toolu_4444444444444444"
+ },
+ "result": {
+  "ref": 1,
+  "result": {
+   "type": "text",
+   "file": {
+    "filePath": "/probe/repo/lines.txt",
+    "content": "one\ntwo\n\nfour\nfive\n",
+    "numLines": 6,
+    "startLine": 1,
+    "totalLines": 6
+   }
+  },
+  "text": "1\tone\n2\ttwo\n3\t\n4\tfour\n5\tfive\n6\t",
+  "isReadOnly": true
+ },
+ "agent": null
+}

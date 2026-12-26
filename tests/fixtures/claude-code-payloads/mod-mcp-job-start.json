@@ -1,0 +1,19 @@
+{
+ "call": {
+  "command": "sleep 1",
+  "run_in_background": true,
+  "tool": "mcp__codescout__run_command",
+  "tool_use_id": "toolu_4444444444444444"
+ },
+ "result": {
+  "ref": 1,
+  "result": [
+   {
+    "type": "text",
+    "text": "{\n  \"output_id\": \"@bg_00000000\",\n  \"record\": \"/probe/codescout-bg/job.json\",\n  \"hint\": \"Started; outcome not yet observed. If the codescout-companion hook is active, end your turn: a wake message arrives when the job ends. If the job runs past 30 minutes, a \\\"still running\\\" wake ends that watcher: then run one run_command that names @bg_00000000 (for example tail -1), or no end wake arrives. Without a wake, use your harness's timer if available and read the job with run_command(\\\"tail -50 @bg_00000000\\\") for its state. To be woken at a time or on a condition, start `sleep 300` or `timeout 600 sh -c 'until <test>; do sleep 5; done'` the same way (exit 124 means the time ran out); do not loop inside a script. You can also read `state` and `exit_code` in the `record` JSON.\"\n}"
+   }
+  ],
+  "text": "{\n  \"output_id\": \"@bg_00000000\",\n  \"record\": \"/probe/codescout-bg/job.json\",\n  \"hint\": \"Started; outcome not yet observed. If the codescout-companion hook is active, end your turn: a wake message arrives when the job ends. If the job runs past 30 minutes, a \\\"still running\\\" wake ends that watcher: then run one run_command that names @bg_00000000 (for example tail -1), or no end wake arrives. Without a wake, use your harness's timer if available and read the job with run_command(\\\"tail -50 @bg_00000000\\\") for its state. To be woken at a time or on a condition, start `sleep 300` or `timeout 600 sh -c 'until <test>; do sleep 5; done'` the same way (exit 124 means the time ran out); do not loop inside a script. You can also read `state` and `exit_code` in the `record` JSON.\"\n}"
+ },
+ "agent": null
+}

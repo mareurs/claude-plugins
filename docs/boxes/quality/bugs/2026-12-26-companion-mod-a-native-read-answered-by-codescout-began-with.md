@@ -21,3 +21,5 @@ status_since: 2026-12-26
 **Fix:** one pattern for both forms, `N line(s)` and one empty line; the lines are counted as native Read counts them; for a range the total is the last line that is known.
 
 **Tests added:** `companion-mod.test.ts`: the redirect's record equals the native record of the same file, both recorded from one session (`scripts/record-hook-payloads.py`). The invented replies in that file now have codescout's form.
+
+**Two more of the same line of code, found beside it (2026-12-27):** an empty file was shown as the text `0 lines`, and a range past the end as a file that holds codescout's error record. An empty file now has no text (Claude Code then says that the file is empty); on a refusal the native Read answers, and where the guard blocks it, the reason is codescout's.

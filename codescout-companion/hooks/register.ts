@@ -12,6 +12,8 @@ import { postTool } from './core/post-tool.mjs'
 // @ts-expect-error TS7016: plain JavaScript
 import { reviewRangeContext } from './core/review-range.mjs'
 // @ts-expect-error TS7016: plain JavaScript
+import { mcpServerOf, toHookInput, toolResponseOf } from './core/mod-input.mjs'
+// @ts-expect-error TS7016: plain JavaScript
 import { readAgentRoot, writeAgentRecord } from './core/agent-records.mjs'
 // @ts-expect-error TS7016: plain JavaScript
 import { detectFacts } from './core/lib-core.mjs'
@@ -167,7 +169,7 @@ async function pageBuffer($: any, e: any, id: string, maxPages = 60): Promise<st
     const res = await callCs($, e, 'read_file', { path: id, start_line: start, end_line: start + 1999 })
     if (res.isError) return null
     const page = blocksOf(res)[0] ?? ''
-    const head = page.match(/^(\d+) lines\n\n/)
+    const head = page.match(/^(\d+) lines?\n\n/)
     if (!head) return null
     const body = page.slice(head[0].length)
     const foot = body.match(/\n {2}\[(\d+) of \d+ lines shown\]\n {2}Next: read_file\("[^"]+", start_line=(\d+), end_line=\d+\)\s*$/)
@@ -375,9 +377,6 @@ async function monitorRefused($: any, e: { agentId?: string }): Promise<boolean>
 // `next({ ...e, ...updatedInput })`; `context` is added to the result's `context` after the call
 // (kept whole from `next`, so a hook beneath keeps its own).
 
-// The envelope keys that are not the tool's arguments (ToolCallReserved, AgentLoop, ToolRequestMeta).
-const RESERVED = new Set(['tool', 'tool_use_id', 'agentId', 'consent', 'requestMeta'])
-
 type HookInput = {
   hook_event_name: string
   tool_name: string
@@ -393,39 +392,6 @@ type HookInput = {
 type Facts = { HAS_CODESCOUT: string; BLOCK_READS: string; NATIVE_TOOLS?: string; TOOLS_LISTED?: string }
 type Decision = { deny?: string; context?: string; updatedInput?: Record<string, unknown> }
 type Core = (input: HookInput, io: any, facts: () => Promise<Facts>) => Promise<Decision>
-
-// The classic hook input of a call: the tool's arguments are flat on the envelope, `agentId` is set
-// in a subagent's loop only.
-async function toHookInput($: any, e: Record<string, unknown>, event: string): Promise<HookInput> {
-  const toolInput: Record<string, unknown> = {}
-  for (const [k, v] of Object.entries(e)) if (!RESERVED.has(k)) toolInput[k] = v
-  const input: HookInput = {
-    hook_event_name: event,
-    tool_name: String(e.tool),
-    tool_input: toolInput,
-    session_id: String(await $.session.id()),
-    cwd: String(await $.session.cwd()),
-    // The envelope and SessionInfo carry no permission mode. An unknown mode counts as auto, the safe
-    // side: in auto mode any rewrite of a codescout call voids the server's review and the call is
-    // refused with every retry, so principalStampInput stamps nothing here. The mod names the agent
-    // by a record beside the call (writeAgentRecord, below).
-    permission_mode: 'auto',
-  }
-  if (typeof e.agentId === 'string' && e.agentId) {
-    input.agent_id = e.agentId
-    // The envelope names the agent, not its type: `$.agent.list()` joins the two (AgentInfo.id, .type).
-    // A failed lookup leaves the type unset, so no type-based guard fires.
-    try {
-      const info = (await $.agent.list()).find((a: { id: string }) => a.id === e.agentId)
-      if (info && typeof info.type === 'string') input.agent_type = info.type
-      // A worktree-isolated subagent works in its own folder: its calls carry that cwd, not the session's.
-      if (info && typeof info.cwd === 'string' && info.cwd) input.cwd = info.cwd
-    } catch {
-      // no type
-    }
-  }
-  return input
-}
 
 // modIo, with the session variable the CLI sets for a command hook answered from the session at
 // call time (modIo's snapshot reads the environment once).
@@ -466,21 +432,6 @@ async function guard($: any, e: any, next: (e: any) => Promise<any>, core: Core)
   if (d.deny) return { deny: d.deny }
   const r = await next(d.updatedInput ? { ...e, ...d.updatedInput } : e)
   return withContext(r, d.context)
-}
-
-// `mcp__<server>__<tool>`: the server is everything between the first and the last `__`, so a server
-// named `codescout__x` is not read as `codescout`.
-function mcpServerOf(tool: string): string | null {
-  const parts = tool.split('__')
-  return parts.length >= 3 && parts[0] === 'mcp' ? parts.slice(1, -1).join('__') : null
-}
-
-// What a PostToolUse hook reads as `tool_response`: for an MCP tool, its content blocks (core's
-// `result` is that array; else the text it read, as one block); for a built-in tool, its record.
-function toolResponseOf(r: any, isMcp: boolean): unknown {
-  if (!isMcp || Array.isArray(r.result)) return r.result
-  const text = typeof r.result === 'string' ? r.result : typeof r.text === 'string' ? r.text : null
-  return text === null ? r.result : [{ type: 'text', text }]
 }
 
 // After the call: postTool over the classic PostToolUse input. A verified advice moved out of the
@@ -591,14 +542,23 @@ export const register: Register = on => {
       if (res.isError) {
         return next(e)
       }
-      // codescout puts "N lines" (and, on a range read, one blank line) first. N is the file's real length.
+      // codescout puts "N lines" and one blank line first. N counts the lines of the file, or of the range that was asked.
       // Only the first block is the file; a block after it (a guide) is for the agent's context, not the file.
       const [first, ...extra] = blocksOf(res)
       const raw = first ?? ''
       const ranged = e.offset !== undefined || e.limit !== undefined
-      const head = raw.match(ranged ? /^(\d+) lines?\n\n?/ : /^(\d+) lines?\n/)
-      const text = head ? raw.slice(head[0].length) : raw
+      const head = raw.match(/^(\d+) lines?\n\n/)
+      // An empty file is "0 lines" alone. A refusal (a range past the end) is a record with no head, not marked as an error:
+      // the native Read may still answer (a type of file that codescout does not read), and where it may not, codescout says why.
+      if (!head && /^\{\s*"ok": false/.test(raw)) {
+        const native: any = await next(e)
+        return native?.deny ? { ...native, deny: raw } : native
+      }
+      const text = head ? raw.slice(head[0].length) : raw === '0 lines' ? '' : raw
+      // As the native Read counts: the end of a last line starts one more. A range does not say how long the file is, so
+      // the total is the last line that is known.
       const lines = text.split('\n').length
+      const start = e.offset ?? 1
       return {
         result: {
           type: 'text',
@@ -606,8 +566,8 @@ export const register: Register = on => {
             filePath: e.file_path,
             content: text,
             numLines: lines,
-            startLine: e.offset ?? 1,
-            totalLines: head ? Number(head[1]) : lines,
+            startLine: start,
+            totalLines: ranged ? start + lines - 1 : Math.max(lines, Number(head?.[1] ?? 0)),
           },
         },
         context: [
