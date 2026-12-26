@@ -3,8 +3,8 @@
 // how to enter the project, and which tool fits which kind of work.
 // Port of subagent-guidance.sh, reshaped 2026-11-23.
 //
-// WHY A POINTER, NOT A DUMP. Subagents do not get codescout's server_instructions
-// (claude-code#29655), so this hook is the only channel that reaches them BEFORE
+// WHY A POINTER, NOT A DUMP. Codescout's server_instructions reach a subagent only
+// after its first tool call, so this hook is the only channel that reaches them BEFORE
 // their first tool call. It used to push the project system-prompt verbatim plus the
 // full memory-name list: 12.2 KB on the codescout repo. Claude Code replaces a hook
 // payload of about 10 KB or more with a ~2 KB preview and a file path. Measured
