@@ -1,4 +1,4 @@
-"""The PostToolUse handler on payloads captured from Claude Code (fixtures/payloads), not on hand-written shapes."""
+"""The PostToolUse handler on payloads recorded from Claude Code (scripts/record-hook-payloads.py), not on hand-written shapes."""
 import json
 from pathlib import Path
 
@@ -8,7 +8,7 @@ from scripts.buddha import derive_mood
 from scripts.hook_helpers import handle_post_tool_use, read_tool_result
 from scripts.state import default_state, load_state, save_state
 
-PAYLOADS = Path(__file__).parent / "fixtures" / "payloads"
+PAYLOADS = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "claude-code-payloads"
 
 
 def payload(name, ts=1000, **changes):

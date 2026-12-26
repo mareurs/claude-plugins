@@ -234,6 +234,8 @@ fi
 # guards can be silently absent — and absence reads exactly like "nothing to
 # report". Notice only; never affects the exit code.
 bash "$SCRIPT_DIR/../scripts/check-hooks-installed.sh" || true
+# The same for old recordings of what Claude Code sends to a hook. Notice only.
+python3 "$SCRIPT_DIR/../scripts/record-hook-payloads.py" --check || true
 
 if [ "${#FAILED[@]}" -eq 0 ]; then
   echo "✓ All suites passed."

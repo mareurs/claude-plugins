@@ -54,6 +54,7 @@ Read a memory topic with `memory(action="read", topic=…)`.
 | Writing a skill whose mechanics differ by harness or OS | `conventions` |
 | Where to put an instruction an agent must act on, and how to word it (before the step it changes: system prompt, `CLAUDE.md` or a start hook; not advice in tool output or after a call) | `where-agents-listen` |
 | A release incident, or how the pre-push parity guard works | `development-commands` |
+| What Claude Code sends to a hook: read it there, and start a hook's test from it, never from a payload written by hand | `tests/fixtures/claude-code-payloads/`; record again with `scripts/record-hook-payloads.py` |
 | Open leftovers, decisions and questions of this repository | `codescout box` (the root view; ledgers `runtime` and `runtime-residuals`) |
 
 ## Config Dir Resolution

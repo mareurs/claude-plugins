@@ -36,7 +36,7 @@
 
 ### Task 2: Real recordings, and the tests that read them
 
-**Files:** create `tests/fixtures/claude-code-payloads/*.json`; delete `buddy/tests/fixtures/payloads/`; modify `buddy/tests/test_real_payloads.py`, `buddy/tests/test_hooks_post_tool_use.sh`, `buddy/scripts/hook_helpers.py` (the docstring names the folder), `codescout-companion/hooks/wake-on-job-end.test.sh` (`mkinput` starts from `mcp-job-start.json`), `session-bridge/mcp-server/tests/hook_cli.rs`, `tests/test_hook_payloads.py`.
+**Files:** create `tests/fixtures/claude-code-payloads/*.json`; delete `buddy/tests/fixtures/payloads/`; modify `buddy/tests/test_real_payloads.py`, `buddy/tests/test_hooks_post_tool_use.sh`, `buddy/scripts/hook_helpers.py` (the docstring names the folder), `codescout-companion/hooks/wake-on-job-end.test.sh` (`mkinput` starts from `mcp-job-start.json`), `tests/test_hook_payloads.py`. The session-bridge hook reads eight top-level fields through one struct: the field test reads that struct, so its Rust tests stay as they are.
 
 - [ ] Record with the installed version. Read every file.
 - [ ] Point the tests at the recordings; the assertions stay.

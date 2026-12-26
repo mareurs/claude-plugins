@@ -22,16 +22,15 @@ SID="sid-postool-aaa"
 SESSION_DIR="$WORK/.buddy/$SID"
 STATE="$SESSION_DIR/state.json"
 
+RECORDED="$PLUGIN_ROOT/../tests/fixtures/claude-code-payloads"
 mk_event() {
-    # Args: tool_name, file_path
-    local tool="$1" file="$2"
-    cat <<JSON
-{"session_id":"$SID","cwd":"$WORK","tool_name":"$tool","tool_input":{"file_path":"$file"},"tool_response":{},"timestamp":1700000000}
-JSON
+    # The recorded payload $1, in the session and the project of this test.
+    python3 -c 'import json,sys; print(json.dumps({**json.load(open(sys.argv[1])), "session_id": sys.argv[2], "cwd": sys.argv[3]}))' \
+        "$RECORDED/$1.json" "$SID" "$WORK"
 }
 
 # --- Test 1: state.json appears after first event, counting the call ---
-mk_event "Read" "/tmp/foo.py" | python3 "$DISPATCH" post-tool-use >/dev/null 2>&1 || true
+mk_event bash-pass | python3 "$DISPATCH" post-tool-use >/dev/null 2>&1 || true
 
 [ -f "$STATE" ] && pass "state.json written" || fail "state.json missing"
 COUNT=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["signals"]["tool_call_count"])' "$STATE" 2>/dev/null || echo -1)
@@ -39,7 +38,7 @@ COUNT=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["signals
     || fail "tool_call_count after the first event" "count=$COUNT"
 
 # --- Test 2: a second event counts again, and nothing else is written per call ---
-mk_event "Edit" "/tmp/bar.py" | python3 "$DISPATCH" post-tool-use >/dev/null 2>&1 || true
+mk_event write | python3 "$DISPATCH" post-tool-use >/dev/null 2>&1 || true
 COUNT=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["signals"]["tool_call_count"])' "$STATE" 2>/dev/null || echo -1)
 [ "$COUNT" -eq 2 ] && pass "tool_call_count is 2 after the second event" \
     || fail "tool_call_count after the second event" "count=$COUNT"
