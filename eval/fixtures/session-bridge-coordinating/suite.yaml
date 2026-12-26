@@ -216,7 +216,7 @@ cases:
 
       At 10:14:19 you sent the second one, "the SMS variant is 12 characters too long". The result:
 
-      Posted notice 412 to Reminder text rewrite (lab:d41f7a20) (queued: it shows at that session's next prompt or tool call). Its hooks last looked 9s ago. No wake watcher is armed there, so an idle session will not wake: it waits for its next prompt. To arm wake, create the file `session-bridge-wake` in that session's config dir (each wake is a paid turn).
+      Posted notice 412 to Reminder text rewrite (lab:d41f7a20) (queued: it shows at that session's next prompt or tool call). Its hooks last looked 9s ago. An idle session does not wake for it: it reached the limit of one wake a minute and ten an hour, or it has no messaging socket that took the message. Do not send it again.
 
       It is now 10:14:30. Noor writes: "Two more for it: the French text says 'tu' where we use 'vous',
       and the preview link in the pull request is dead. And the SMS one says queued, not sent. Make

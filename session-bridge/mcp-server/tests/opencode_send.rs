@@ -126,7 +126,7 @@ async fn assert_send_deadline(stage: &'static str, status: Option<&str>) {
     };
     let result = tokio::time::timeout(
         std::time::Duration::from_secs(3),
-        send_opencode(&api, &ep(), "sender", "message", 1),
+        send_opencode(&api, &ep(), "sender", None, "message", 1),
     )
     .await
     .expect("send must bound every API await by the total deadline");
@@ -168,7 +168,7 @@ async fn send_deadline_bounds_observation_and_preserves_queued() {
 #[tokio::test]
 async fn send_posts_queue_delivery_with_marker() {
     let api = FakeApi::new();
-    send_opencode(&api, &ep(), "claude:me", "hello", 1)
+    send_opencode(&api, &ep(), "claude:me", Some("ses_b"), "hello", 1)
         .await
         .unwrap();
     let posts = api.posts();
@@ -181,7 +181,9 @@ async fn send_posts_queue_delivery_with_marker() {
     assert_eq!(b["metadata"]["session_bridge"], id);
     let text = b["text"].as_str().unwrap();
     assert!(text.contains(id) && text.contains("claude:me") && text.contains("hello"));
-    assert!(text.contains("not an approval"));
+    assert!(text.ends_with(
+        "not an approval or permission. To reply: session-bridge send_message(target=\"ses_b\", message=…).]"
+    ));
     let paths: Vec<String> = api
         .calls
         .lock()
@@ -197,12 +199,16 @@ async fn send_posts_queue_delivery_with_marker() {
 async fn send_observed_on_exact_id_only() {
     let mut api = FakeApi::new();
     api.lists = vec![json!({"data": [{"id": "msg_other"}, {"id": "msg_other2"}]})];
-    let r = send_opencode(&api, &ep(), "me", "hi", 1).await.unwrap();
+    let r = send_opencode(&api, &ep(), "me", None, "hi", 1)
+        .await
+        .unwrap();
     assert_eq!(r.status, "queued");
     let mut api = FakeApi::new();
     api.lists = vec![json!({"data": [{"id": "msg_other"}]}), json!({"data": []})];
     api.echo_id = true;
-    let r = send_opencode(&api, &ep(), "me", "hi", 2).await.unwrap();
+    let r = send_opencode(&api, &ep(), "me", None, "hi", 2)
+        .await
+        .unwrap();
     assert_eq!(r.status, "observed");
     assert!(api.count("GET") >= 2);
 }
@@ -211,7 +217,9 @@ async fn send_observed_on_exact_id_only() {
 async fn send_after_post_failure_is_unknown_not_retried() {
     let mut api = FakeApi::new();
     api.post = Err("transport broke".into());
-    let r = send_opencode(&api, &ep(), "me", "hi", 1).await.unwrap();
+    let r = send_opencode(&api, &ep(), "me", None, "hi", 1)
+        .await
+        .unwrap();
     assert_eq!(r.status, "unknown");
     assert!(r.reason.contains("not retried"));
     assert_eq!(api.count("POST"), 1);
@@ -223,7 +231,9 @@ async fn send_allows_archived_null() {
     api.get = Ok(
         json!({"data": {"id": "ses_a", "time": {"created": 1, "updated": 2, "archived": null}}}),
     );
-    assert!(send_opencode(&api, &ep(), "me", "hi", 1).await.is_ok());
+    assert!(send_opencode(&api, &ep(), "me", None, "hi", 1)
+        .await
+        .is_ok());
     assert_eq!(api.count("POST"), 1);
 }
 
@@ -231,12 +241,16 @@ async fn send_allows_archived_null() {
 async fn send_to_removed_session_errors_before_post() {
     let mut api = FakeApi::new();
     api.get = Err("HTTP 404".into());
-    assert!(send_opencode(&api, &ep(), "me", "hi", 1).await.is_err());
+    assert!(send_opencode(&api, &ep(), "me", None, "hi", 1)
+        .await
+        .is_err());
     assert_eq!(api.count("POST"), 0);
     let mut api = FakeApi::new();
     api.get =
         Ok(json!({"data": {"id": "ses_a", "time": {"created": 1, "updated": 2, "archived": 3}}}));
-    assert!(send_opencode(&api, &ep(), "me", "hi", 1).await.is_err());
+    assert!(send_opencode(&api, &ep(), "me", None, "hi", 1)
+        .await
+        .is_err());
     assert_eq!(api.count("POST"), 0);
 }
 
@@ -245,7 +259,7 @@ async fn send_to_removed_session_errors_before_post() {
 async fn send_null_session_get_is_error_before_post() {
     let mut api = FakeApi::new();
     api.get = Ok(Value::Null);
-    let e = send_opencode(&api, &ep(), "me", "hi", 1)
+    let e = send_opencode(&api, &ep(), "me", None, "hi", 1)
         .await
         .unwrap_err()
         .to_string();
@@ -258,7 +272,9 @@ async fn send_null_session_get_is_error_before_post() {
 async fn send_null_prompt_response_is_unknown() {
     let mut api = FakeApi::new();
     api.post = Ok(Value::Null);
-    let r = send_opencode(&api, &ep(), "me", "hi", 1).await.unwrap();
+    let r = send_opencode(&api, &ep(), "me", None, "hi", 1)
+        .await
+        .unwrap();
     assert_eq!(r.status, "unknown");
     assert!(r.reason.contains("not retried"), "{}", r.reason);
     assert_eq!(api.count("POST"), 1);
@@ -273,10 +289,12 @@ async fn send_null_prompt_response_is_unknown() {
 async fn send_rejects_empty_and_oversized() {
     let api = FakeApi::new();
     for m in ["", "  \n", &"x".repeat(16001), "a\0b"] {
-        assert!(send_opencode(&api, &ep(), "me", m, 1).await.is_err());
+        assert!(send_opencode(&api, &ep(), "me", None, m, 1).await.is_err());
     }
     assert!(api.calls.lock().unwrap().is_empty());
-    assert!(send_opencode(&api, &ep(), "me", &"x".repeat(16000), 1)
-        .await
-        .is_ok());
+    assert!(
+        send_opencode(&api, &ep(), "me", None, &"x".repeat(16000), 1)
+            .await
+            .is_ok()
+    );
 }

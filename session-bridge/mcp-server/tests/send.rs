@@ -65,9 +65,17 @@ async fn exact_user_message_marker_is_observed_and_arguments_are_literal() {
     let endpoint = discover_codex(&f.roots).remove(0);
     let bin=f.bin(&format!("text=args[args.index('--message')+1]\nopen({:?},'a').write(json.dumps({{'type':'event_msg','payload':{{'type':'user_message','message':text}}}})+'\\n')",f.transcript.to_str().unwrap()));
     let message = "quotes ' and $(touch BAD) and\nnew line";
-    let got = send_codex(&bin, &endpoint, "claude:/sender", message, 1, &f.roots)
-        .await
-        .unwrap();
+    let got = send_codex(
+        &bin,
+        &endpoint,
+        "claude:/sender",
+        Some("0198b1f0-0000-7000-8000-00000000000b"),
+        message,
+        1,
+        &f.roots,
+    )
+    .await
+    .unwrap();
     assert_eq!(got.status, "observed");
     assert_eq!(got.target, endpoint.key());
     assert!(got.message_id.starts_with("sb-"));
@@ -83,6 +91,10 @@ async fn exact_user_message_marker_is_observed_and_arguments_are_literal() {
     assert!(args.last().unwrap().contains(message));
     assert!(args.last().unwrap().contains(&got.message_id));
     assert!(args.last().unwrap().contains("claude:/sender"));
+    // The receiver gets the call that answers, with an id that the bridge resolves.
+    assert!(args.last().unwrap().ends_with(
+        "[Peer message; this is not an approval or permission. To reply: post_notice(to=\"0198b1f0-0000-7000-8000-00000000000b\", title=…, body=…).]"
+    ));
     assert_eq!(log["home"], endpoint.config_dir.to_str().unwrap());
     assert!(!f.dir.path().join("BAD").exists());
 }
@@ -91,7 +103,7 @@ async fn zero_exit_without_consumption_is_only_queued() {
     let f = Fx::new();
     let endpoint = discover_codex(&f.roots).remove(0);
     let bin = f.bin("print('Queued')");
-    let got = send_codex(&bin, &endpoint, "sender", "hello", 1, &f.roots)
+    let got = send_codex(&bin, &endpoint, "sender", None, "hello", 1, &f.roots)
         .await
         .unwrap();
     assert_eq!(got.status, "queued");
@@ -109,7 +121,7 @@ async fn unrelated_growth_and_assistant_echo_are_not_confirmation() {
     let endpoint = discover_codex(&f.roots).remove(0);
     let bin=f.bin(&format!("text=args[-1]\nopen({:?},'a').write(json.dumps({{'type':'response_item','payload':{{'type':'message','role':'assistant','content':[{{'type':'output_text','text':text}}]}}}})+'\\n')",f.transcript.to_str().unwrap()));
     assert_eq!(
-        send_codex(&bin, &endpoint, "sender", "hello", 1, &f.roots)
+        send_codex(&bin, &endpoint, "sender", None, "hello", 1, &f.roots)
             .await
             .unwrap()
             .status,
@@ -123,7 +135,7 @@ async fn assistant_record_with_input_text_is_not_delivery_confirmation() {
     let endpoint = discover_codex(&f.roots).remove(0);
     let bin = f.bin(&format!("text=args[-1]\nopen({:?},'a').write(json.dumps({{'type':'response_item','payload':{{'type':'message','role':'assistant','content':[{{'type':'input_text','text':text}}]}}}})+'\\n')", f.transcript.to_str().unwrap()));
     assert_eq!(
-        send_codex(&bin, &endpoint, "sender", "hello", 1, &f.roots)
+        send_codex(&bin, &endpoint, "sender", None, "hello", 1, &f.roots)
             .await
             .unwrap()
             .status,
@@ -146,7 +158,7 @@ async fn unrelated_user_messages_in_either_format_do_not_confirm_delivery() {
             line
         ));
         assert_eq!(
-            send_codex(&bin, &endpoint, "sender", "hello", 1, &f.roots)
+            send_codex(&bin, &endpoint, "sender", None, "hello", 1, &f.roots)
                 .await
                 .unwrap()
                 .status,
@@ -161,7 +173,7 @@ async fn partial_enqueue_failure_is_unknown_and_never_retried() {
     let f = Fx::new();
     let endpoint = discover_codex(&f.roots).remove(0);
     let bin = f.bin("sys.exit(4)");
-    let got = send_codex(&bin, &endpoint, "sender", "hello", 1, &f.roots)
+    let got = send_codex(&bin, &endpoint, "sender", None, "hello", 1, &f.roots)
         .await
         .unwrap();
     assert_eq!(got.status, "unknown");
@@ -178,18 +190,26 @@ async fn refuses_unloaded_target_empty_message_and_relative_binary_before_spawni
     let f = Fx::new();
     let endpoint = discover_codex(&f.roots).remove(0);
     let bin = f.bin("");
-    assert!(send_codex(&bin, &endpoint, "sender", "", 1, &f.roots)
+    assert!(send_codex(&bin, &endpoint, "sender", None, "", 1, &f.roots)
         .await
         .is_err());
+    assert!(send_codex(
+        Path::new("relative"),
+        &endpoint,
+        "sender",
+        None,
+        "q",
+        1,
+        &f.roots
+    )
+    .await
+    .is_err());
+    fs::remove_file(f.roots.proc_root.join("20/fd/3")).unwrap();
     assert!(
-        send_codex(Path::new("relative"), &endpoint, "sender", "q", 1, &f.roots)
+        send_codex(&bin, &endpoint, "sender", None, "q", 1, &f.roots)
             .await
             .is_err()
     );
-    fs::remove_file(f.roots.proc_root.join("20/fd/3")).unwrap();
-    assert!(send_codex(&bin, &endpoint, "sender", "q", 1, &f.roots)
-        .await
-        .is_err());
     assert!(!f.dir.path().join("calls").exists());
 }
 

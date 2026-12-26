@@ -3,9 +3,16 @@ import { mkdtempSync, writeFileSync, chmodSync, existsSync, readFileSync, rmSync
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
-import { fetchRootView, findHotCollections, hotViewBlock, MAX_BYTES, MAX_ENTRIES } from './hot-view.mjs';
+import { fetchRootView, findHotCollections, hotViewBlock } from './hot-view.mjs';
 
-const HEADER = 'HOT VIEW (codescout hot-view; this hook shows collections whose readme declares hot_cap, except codescout/* and the ledgers read on request):';
+// The two measured lines (COUNTS and INSTRUCTION of tests/acceptance/scratch-pointer/hotview.py), written out here:
+// a change of a word must fail this file, because it needs a new run.
+const COUNTS = 'OPEN ENTRIES (`codescout box <name>` lists one collection):';
+const INSTRUCTION =
+  'Before your first change, run `codescout box find "<the thing you change>"`: what is filed about it (a decision, a ruling, ' +
+  'a fix that was tried) decides the change. Before you report or pick open work, read the collections above. ' +
+  'An entry about something else is not your task.';
+const block = (counts) => `${COUNTS} ${counts}.\n${INSTRUCTION}\n\n`;
 const MAP_HEADER = 'BOXES (what each takes; `codescout box <box>` lists its collections, `codescout box find <text>` searches all):';
 // One item of `boxes` in `codescout box --json`.
 const box = (key, summary) => ({ key, title: key, summary, collections: [key + '/' + key] });
@@ -22,7 +29,8 @@ const col = (key, hot_cap = 5, extra = {}) => ({ key, lifecycle: 'ledger', hot: 
 function boxAnswers(dir, collections) {
   writeFileSync(join(dir, 'box.json'), JSON.stringify({ collections }));
 }
-// A fake `codescout`: logs its arguments and answers by key.
+// A fake `codescout`: logs its arguments and answers the root view. Any other call, `hot-view` too, is refused,
+// and the loop at the end fails a test whose log holds one.
 function fakeBinary(dir) {
   const bin = join(dir, 'fake-codescout');
   writeFileSync(
@@ -37,29 +45,14 @@ if [ "$1" = "box" ]; then
   [ -f "${dir}/box.json" ] || exit 2
   cat "${dir}/box.json"; exit 0
 fi
-# The call shape is part of the contract: hot-view <key> --project <root>. Anything else is a failure.
-if [ "$1" != "hot-view" ] || [ "$3" != "--project" ] || [ "$#" -ne 4 ]; then exit 101; fi
-case "$2" in
-  busy) printf 'hot view: busy (docs/trackers/ledgers/busy): 1 of 1 hot, 1 live. Scope: x.\\n- [[e1]] t: open since 2026-11-01\\n\\n\\n'; exit 0 ;;
-  quality/frictions) printf 'hot view: frictions (docs/boxes/quality/frictions): 1 of 1 hot, 1 live. Scope: x.\\n- [[b1]] t: open since 2026-11-01\\n'; exit 0 ;;
-  own) printf 'hot view: own (d/own): 1 of 1 hot, 1 live. Scope: y.\\n- [[o1]] t: open since 2026-11-01\\n'; exit 0 ;;
-  calm) printf 'hot view: calm (docs/trackers/streams/calm): 0 of 0 hot, 0 live. Scope: x.\\n'; exit 0 ;;
-  calmplus) printf 'hot view: calmplus (docs/trackers/ledgers/calmplus): 0 of 0 hot, 0 live. Scope: x.\\n(2 problems found while reading this folder; an entry file with a problem is not listed. Run the doctor for detail.)\\n'; exit 0 ;;
-  big*) printf 'hot view: %s (d/%s): 12 of 12 hot, 12 live. Scope: x.\\n' "$2" "$2"; for i in 1 2 3 4 5 6 7 8; do printf -- '- [[e%s]] a line that fills the view with bytes: open since 2026-11-01\\n' "$i"; done; exit 0 ;;
-  refused) printf 'NOT SHOWN — broken readme\\n'; exit 2 ;;
-  old) echo "error: unrecognized subcommand 'hot-view'" >&2; exit 2 ;;
-  panic) exit 101 ;;
-  slow) sleep 5; exit 0 ;;
-  empty) exit 0 ;;
-  *) exit 2 ;;
-esac
+exit 101
 `,
   );
   chmodSync(bin, 0o755);
   return bin;
 }
 const calls = (dir) => (existsSync(join(dir, 'calls.log')) ? readFileSync(join(dir, 'calls.log'), 'utf8').trim().split('\n') : []);
-const hotViewCalls = (dir) => calls(dir).filter((l) => l.startsWith('hot-view '));
+const otherCalls = (dir) => calls(dir).filter((l) => l !== `box --project ${dir} --json`);
 
 const tests = {
   a_given_root_view_answer_means_no_root_view_call() {
@@ -67,10 +60,8 @@ const tests = {
     const bin = fakeBinary(root); // box.json is absent: a call for the root view would fail with exit 2
     const answer = { collections: [col('quality/frictions')] };
     assert.deepEqual(findHotCollections(root, bin, 3000, answer), ['quality/frictions']);
-    const block = hotViewBlock({ root, binary: bin, answer });
-    assert.match(block, /hot view: frictions /);
-    assert.deepEqual(calls(root).filter((l) => l.startsWith('box ')), []);
-    assert.equal(hotViewCalls(root).length, 1);
+    assert.equal(hotViewBlock({ root, binary: bin, answer }), block('quality/frictions 1'));
+    assert.deepEqual(calls(root), []);
   },
   a_null_root_view_answer_selects_nothing_and_makes_no_call() {
     const root = mkRoot();
@@ -89,7 +80,6 @@ const tests = {
     const root = mkRoot();
     boxAnswers(root, [col('a', null)]);
     assert.equal(hotViewBlock({ root, binary: fakeBinary(root) }), '');
-    assert.deepEqual(hotViewCalls(root), []);
   },
   selects_collections_with_a_hot_cap() {
     const root = mkRoot();
@@ -122,17 +112,14 @@ const tests = {
     boxAnswers(root, [col('frictions', 5, { box: 'quality', address: 'quality/frictions' })]);
     const bin = fakeBinary(root);
     assert.deepEqual(findHotCollections(root, bin), ['quality/frictions']);
-    const block = hotViewBlock({ root, binary: bin });
-    assert.deepEqual(hotViewCalls(root), [`hot-view quality/frictions --project ${root}`]);
-    assert.match(block, /- \[\[b1\]\] t: open since 2026-11-01/);
+    assert.equal(hotViewBlock({ root, binary: bin }), block('quality/frictions 1'));
   },
-  duplicate_name_is_called_once() {
+  a_duplicate_name_is_counted_once() {
     const root = mkRoot();
-    boxAnswers(root, [col('refused'), col('refused')]);
+    boxAnswers(root, [col('twice', 5, { hot: 3 }), col('twice', 5, { hot: 4 })]);
     const bin = fakeBinary(root);
-    assert.deepEqual(findHotCollections(root, bin), ['refused']);
-    hotViewBlock({ root, binary: bin });
-    assert.equal(hotViewCalls(root).length, 1);
+    assert.deepEqual(findHotCollections(root, bin), ['twice']);
+    assert.equal(hotViewBlock({ root, binary: bin }), block('twice 3'));
   },
   box_json_failures_select_nothing() {
     for (const setup of [
@@ -144,6 +131,7 @@ const tests = {
       const root = mkRoot();
       setup(root);
       assert.deepEqual(findHotCollections(root, fakeBinary(root)), []);
+      assert.equal(hotViewBlock({ root, binary: fakeBinary(root) }), '');
     }
   },
   box_json_timeout_selects_nothing() {
@@ -151,59 +139,54 @@ const tests = {
     boxAnswers(root, [col('busy')]);
     writeFileSync(join(root, 'box-slow'), '');
     const t = Date.now();
-    assert.deepEqual(findHotCollections(root, fakeBinary(root), 300), []);
+    assert.equal(hotViewBlock({ root, binary: fakeBinary(root), timeoutMs: 300 }), '');
     assert.ok(Date.now() - t < 2000, 'returned too late');
   },
-  composes_the_documented_block() {
+  two_collections_give_the_map_and_the_two_measured_lines() {
+    // The fixture of hotview.py: this is the text its instruction arm carried.
     const root = mkRoot();
-    boxAnswers(root, ['busy', 'calm', 'refused', 'old', 'panic', 'empty'].map((k) => col(k)));
-    const block = hotViewBlock({ root, binary: fakeBinary(root) });
-    const expected =
-      HEADER + '\n' +
-      'hot view: busy (docs/trackers/ledgers/busy): 1 of 1 hot, 1 live. Scope: x.\n' +
-      '- [[e1]] t: open since 2026-11-01\n' +
-      'quiet (0 hot): calm\n' +
-      'not shown: empty (hot-view unavailable); old (hot-view unavailable); panic (hot-view unavailable); refused (broken readme)\n\n';
-    assert.equal(block, expected);
-    assert.doesNotMatch(block, /\n\n\n/); // trailing_newlines_are_trimmed
-    for (const line of hotViewCalls(root)) assert.match(line, new RegExp('^hot-view [a-z]+ --project ' + root.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$'), line);
-    // The exact call shape reaches the binary for every key (a wrong shape makes the fake exit 101,
-    // which would turn "busy" into "not shown", so the block above would not match).
-    assert.ok(calls(root).includes(`hot-view busy --project ${root}`));
-  },
-  quiet_view_with_problems_is_shown_verbatim() {
-    const root = mkRoot();
-    boxAnswers(root, [col('calmplus'), col('calm')]);
-    const block = hotViewBlock({ root, binary: fakeBinary(root) });
+    const answer = {
+      boxes: [box('knowledge', 'Takes decisions.'), box('runtime', 'Takes open work.')],
+      collections: [
+        col('adr', 5, { box: 'knowledge', address: 'knowledge/adr', hot: 6 }),
+        col('residuals', 5, { box: 'runtime', address: 'runtime/residuals', hot: 8 }),
+      ],
+    };
+    writeFileSync(join(root, 'box.json'), JSON.stringify(answer));
     assert.equal(
-      block,
-      HEADER + '\n' +
-      'hot view: calmplus (docs/trackers/ledgers/calmplus): 0 of 0 hot, 0 live. Scope: x.\n' +
-      '(2 problems found while reading this folder; an entry file with a problem is not listed. Run the doctor for detail.)\n' +
-      'quiet (0 hot): calm\n\n',
+      hotViewBlock({ root, binary: fakeBinary(root) }),
+      `${MAP_HEADER}\n  knowledge: Takes decisions.\n  runtime: Takes open work.\n\n` +
+      'OPEN ENTRIES (`codescout box <name>` lists one collection): runtime/residuals 8, knowledge/adr 6.\n' +
+      INSTRUCTION + '\n\n',
     );
+    assert.deepEqual(calls(root), [`box --project ${root} --json`], 'one call, for the root view');
   },
-  a_wrong_call_shape_is_not_shown() {
+  a_collection_without_a_positive_hot_count_is_left_out() {
+    const root = mkRoot();
+    const answer = {
+      collections: [
+        col('busy', 5, { hot: 2 }), col('calm', 5, { hot: 0 }), col('none', 5, { hot: null }),
+        col('missing', 5, { hot: undefined }), col('text', 5, { hot: '7' }),
+      ],
+    };
+    assert.equal(hotViewBlock({ root, binary: fakeBinary(root), answer }), block('busy 2'));
+  },
+  no_hot_collection_gives_the_map_alone() {
+    const root = mkRoot();
+    const answer = { boxes: [box('quality', 'Takes.')], collections: [col('calm', 5, { hot: 0 })] };
+    assert.equal(hotViewBlock({ root, binary: fakeBinary(root), answer }), `${MAP_HEADER}\n  quality: Takes.\n\n`);
+    assert.equal(hotViewBlock({ root, binary: fakeBinary(root), answer: { collections: answer.collections } }), '', 'and no boxes gives nothing');
+  },
+  the_fake_refuses_every_call_but_the_root_view() {
     // Guards the fake itself: a binary that is called the wrong way must not look healthy.
     const root = mkRoot();
     const bin = fakeBinary(root);
-    assert.equal(spawnSync(bin, ['hotview', 'busy', '--projekt', root], { encoding: 'utf8' }).status, 101);
+    boxAnswers(root, [col('busy')]);
+    assert.equal(spawnSync(bin, ['box', '--project', root, '--json'], { encoding: 'utf8' }).status, 0);
     assert.equal(spawnSync(bin, ['box', '--json', '--project', root], { encoding: 'utf8' }).status, 101);
-  },
-  timeout_is_not_shown() {
-    const root = mkRoot();
-    boxAnswers(root, [col('slow')]);
-    const t = Date.now();
-    const block = hotViewBlock({ root, binary: fakeBinary(root), timeoutMs: 300 });
-    assert.ok(Date.now() - t < 2000, 'returned too late');
-    assert.match(block, /not shown: slow \(hot-view unavailable\)/);
-  },
-  limit_lists_the_rest_as_not_checked() {
-    const root = mkRoot();
-    boxAnswers(root, Array.from({ length: 10 }, (_, i) => col('c' + i)));
-    const block = hotViewBlock({ root, binary: fakeBinary(root), maxCollections: 8 });
-    assert.equal(hotViewCalls(root).length, 8);
-    assert.ok(block.endsWith('not checked: 2 more collections (limit 8 per session start)\n\n'), block);
+    assert.equal(spawnSync(bin, ['hot-view', 'busy', '--project', root], { encoding: 'utf8' }).status, 101);
+    assert.deepEqual(otherCalls(root), [`box --json --project ${root}`, `hot-view busy --project ${root}`]);
+    rmSync(join(root, 'calls.log')); // made by hand, not by the module
   },
   runtime_then_quality_then_the_rest_by_hot_count() {
     const root = mkRoot();
@@ -222,7 +205,7 @@ const tests = {
       'runtime/big', 'runtime/small', 'quality/frictions', 'knowledge/adr', 'knowledge/laws', 'system/debug',
     ]);
   },
-  the_collections_of_the_box_codescout_are_never_asked() {
+  the_collections_of_the_box_codescout_are_never_named() {
     // Its skills and schedulers keep those collections; the block is for the boxes of the project.
     const root = mkRoot();
     const answer = {
@@ -233,13 +216,12 @@ const tests = {
       ],
     };
     assert.deepEqual(findHotCollections(root, fakeBinary(root), 3000, answer), ['quality/frictions']);
-    hotViewBlock({ root, binary: fakeBinary(root), answer });
-    assert.deepEqual(hotViewCalls(root), [`hot-view quality/frictions --project ${root}`]);
+    assert.equal(hotViewBlock({ root, binary: fakeBinary(root), answer }), block('quality/frictions 1'));
     // A project box that only starts with the same letters stays in.
     const other = { collections: [col('x', 5, { box: 'codescout-notes', address: 'codescout-notes/x' })] };
     assert.deepEqual(findHotCollections(root, fakeBinary(root), 3000, other), ['codescout-notes/x']);
   },
-  the_ledgers_a_session_reads_on_purpose_are_never_asked_but_another_box_may_hold_that_name() {
+  the_ledgers_a_session_reads_on_purpose_are_never_named_but_another_box_may_hold_that_name() {
     // The horizon ledger looks ahead, and a session opens the bug ledger when it files or fixes a bug.
     const root = mkRoot();
     const at = (box, name, hot) => col(name, 5, { box, address: box + '/' + name, hot });
@@ -261,130 +243,75 @@ const tests = {
     const answer = { collections: [col('c_null', 5, { hot: null }), col('b'), col('a_missing', 5, { hot: undefined }), col('z', 5, { hot: 0 })] };
     assert.deepEqual(findHotCollections(root, fakeBinary(root), 3000, answer), ['b', 'a_missing', 'c_null', 'z']);
   },
-  the_limit_keeps_the_best_ranked_collections() {
+  the_counts_line_names_eight_collections_and_counts_the_rest() {
+    // Ten hot collections and one with nothing open: the eight that rank first are named, `c10` is not in the rest.
     const root = mkRoot();
-    const answer = { collections: Array.from({ length: 10 }, (_, i) => col('c' + i, 5, { hot: i })) };
-    const block = hotViewBlock({ root, binary: fakeBinary(root), answer, maxCollections: 8 });
-    assert.deepEqual(hotViewCalls(root), [9, 8, 7, 6, 5, 4, 3, 2].map((i) => `hot-view c${i} --project ${root}`));
-    assert.ok(block.endsWith('not checked: 2 more collections (limit 8 per session start)\n\n'), block);
-  },
-  a_scope_that_two_views_share_is_stated_once() {
-    const root = mkRoot();
-    const answer = { collections: [col('busy'), col('frictions', 5, { box: 'quality', address: 'quality/frictions' })] };
-    const block = hotViewBlock({ root, binary: fakeBinary(root), answer });
+    const answer = { collections: Array.from({ length: 11 }, (_, i) => col('c' + i, 5, { hot: 10 - i })) };
     assert.equal(
-      block,
-      HEADER + '\n' +
-      'Scope of each view below, unless it states its own: x.\n' +
-      'hot view: frictions (docs/boxes/quality/frictions): 1 of 1 hot, 1 live.\n' +
-      '- [[b1]] t: open since 2026-11-01\n' +
-      'hot view: busy (docs/trackers/ledgers/busy): 1 of 1 hot, 1 live.\n' +
-      '- [[e1]] t: open since 2026-11-01\n\n',
+      hotViewBlock({ root, binary: fakeBinary(root), answer }),
+      block('c0 10, c1 9, c2 8, c3 7, c4 6, c5 5, c6 4, c7 3, and 2 more (`codescout box`)'),
     );
   },
-  a_view_with_another_scope_keeps_its_own() {
+  exactly_eight_collections_have_no_rest() {
     const root = mkRoot();
-    const answer = { collections: [col('busy'), col('frictions', 5, { box: 'quality', address: 'quality/frictions' }), col('own')] };
-    const block = hotViewBlock({ root, binary: fakeBinary(root), answer });
-    assert.match(block, /^Scope of each view below, unless it states its own: x\.$/m);
-    assert.match(block, /^hot view: own \(d\/own\): 1 of 1 hot, 1 live\. Scope: y\.$/m);
-    assert.equal(block.split('Scope: ').length - 1, 1, 'only the view with its own scope names one');
+    const answer = { collections: Array.from({ length: 8 }, (_, i) => col('c' + i)) };
+    assert.equal(hotViewBlock({ root, binary: fakeBinary(root), answer }), block('c0 1, c1 1, c2 1, c3 1, c4 1, c5 1, c6 1, c7 1'));
+  },
+  eight_collections_with_long_addresses_stay_under_1500_bytes() {
+    const root = mkRoot();
+    const answer = { collections: Array.from({ length: 30 }, (_, i) => col(`${'long-box-name-'.repeat(3)}/${'collection-'.repeat(4)}${i}`, 5, { hot: 9999 })) };
+    const text = hotViewBlock({ root, binary: fakeBinary(root), answer });
+    assert.equal(text.split(' 9999').length - 1, 8);
+    assert.ok(Buffer.byteLength(text) < 1500, String(Buffer.byteLength(text)));
   },
   the_block_opens_with_a_map_of_every_box_and_what_it_takes() {
     const root = mkRoot();
     const answer = { boxes: [box('quality', 'A defect or a gap.'), box('runtime', null)], collections: [col('busy')] };
-    const block = hotViewBlock({ root, binary: fakeBinary(root), answer });
-    assert.ok(block.startsWith(`${MAP_HEADER}\n  quality: A defect or a gap.\n  runtime\n\n${HEADER}\n`), block);
+    assert.equal(
+      hotViewBlock({ root, binary: fakeBinary(root), answer }),
+      `${MAP_HEADER}\n  quality: A defect or a gap.\n  runtime\n\n${block('busy 1')}`,
+    );
   },
   a_repository_with_boxes_and_no_hot_cap_gets_the_map_alone() {
     const root = mkRoot();
     const answer = { boxes: [box('quality', 'Takes.')], collections: [col('a', null)] };
     assert.equal(hotViewBlock({ root, binary: fakeBinary(root), answer }), `${MAP_HEADER}\n  quality: Takes.\n\n`);
-    assert.deepEqual(hotViewCalls(root), []);
   },
   a_long_summary_is_clipped_in_the_map() {
     const root = mkRoot();
     const answer = { boxes: [box('a', 'x'.repeat(300))], collections: [] };
-    const block = hotViewBlock({ root, binary: fakeBinary(root), answer });
-    assert.equal(block, `${MAP_HEADER}\n  a: ${'x'.repeat(99)}…\n\n`);
+    assert.equal(hotViewBlock({ root, binary: fakeBinary(root), answer }), `${MAP_HEADER}\n  a: ${'x'.repeat(99)}…\n\n`);
   },
   boxes_past_the_map_limit_are_counted() {
     const root = mkRoot();
     const answer = { boxes: Array.from({ length: 20 }, (_, i) => box('b' + i, 's.')), collections: [] };
-    const block = hotViewBlock({ root, binary: fakeBinary(root), answer });
-    assert.equal(block.split('\n').filter((l) => /^  b\d+: s\.$/.test(l)).length, 16);
-    assert.ok(block.endsWith('  and 4 more: `codescout box`\n\n'), block);
-  },
-  a_view_over_the_byte_budget_becomes_a_pointer() {
-    // Sorted: bigA, bigB, busy. The budget holds busy and one big view, not both big views.
-    const root = mkRoot();
-    boxAnswers(root, [col('bigA'), col('bigB'), col('busy')]);
-    const bin = fakeBinary(root);
-    const bigBytes = Buffer.byteLength(spawnSync(bin, ['hot-view', 'bigA', '--project', root], { encoding: 'utf8' }).stdout.trimEnd());
-    const busyBytes = Buffer.byteLength(spawnSync(bin, ['hot-view', 'busy', '--project', root], { encoding: 'utf8' }).stdout.trimEnd());
-    // The three views share one scope, so the block states it once, and that line counts against the budget.
-    const maxBytes = bigBytes + busyBytes + 60;
-    const block = hotViewBlock({ root, binary: bin, maxBytes, maxEntries: 99 });
-    assert.match(block, /hot view: bigA /);
-    assert.doesNotMatch(block, /hot view: bigB /);
-    assert.match(block, /hot view: busy /, 'a later, smaller view still fits after one was left out');
-    assert.ok(
-      block.endsWith(`left out of this block, which holds ${maxBytes} bytes (read one with \`codescout box <name>\`): bigB\n\n`),
-      block,
-    );
-    assert.ok(Buffer.byteLength(block) <= maxBytes + 1000, 'the block stays near the budget');
-  },
-  a_view_at_exactly_the_budget_is_shown() {
-    const root = mkRoot();
-    boxAnswers(root, [col('bigA')]);
-    const bin = fakeBinary(root);
-    const bigBytes = Buffer.byteLength(spawnSync(bin, ['hot-view', 'bigA', '--project', root], { encoding: 'utf8' }).stdout.trimEnd());
-    assert.match(hotViewBlock({ root, binary: bin, maxBytes: bigBytes, maxEntries: 99 }), /hot view: bigA /);
-    assert.doesNotMatch(hotViewBlock({ root, binary: bin, maxBytes: bigBytes - 1, maxEntries: 99 }), /hot view: bigA /);
-  },
-  a_view_keeps_its_first_entries_and_points_at_the_rest() {
-    // `big` prints 8 entry lines under one header: the first MAX_ENTRIES stay, one line counts the others.
-    const root = mkRoot();
-    boxAnswers(root, [col('bigA')]);
-    const block = hotViewBlock({ root, binary: fakeBinary(root) });
-    const entries = block.split('\n').filter((l) => l.startsWith('- [['));
-    assert.equal(entries.length, MAX_ENTRIES);
-    assert.match(entries[0], /^- \[\[e1\]\]/);
-    assert.match(block, new RegExp(`\\(${8 - MAX_ENTRIES} more not listed; read them with \`codescout box bigA\`\\)`));
-    assert.match(block, /^hot view: bigA /m, 'the header stays');
-  },
-  a_view_within_the_entry_limit_is_unchanged() {
-    const root = mkRoot();
-    boxAnswers(root, [col('busy')]);
-    assert.doesNotMatch(hotViewBlock({ root, binary: fakeBinary(root) }), /not listed/);
-  },
-  every_view_over_the_budget_keeps_the_header_and_the_pointer() {
-    const root = mkRoot();
-    boxAnswers(root, [col('bigA'), col('bigB')]);
-    const block = hotViewBlock({ root, binary: fakeBinary(root), maxBytes: 10, maxEntries: 99 });
-    assert.ok(block.startsWith(HEADER + '\n'), block);
-    assert.match(block, /left out of this block, which holds 10 bytes \(read one with `codescout box <name>`\): bigA, bigB\n\n$/);
-    assert.doesNotMatch(block, /Scope of each view/, 'no view is shown, so no scope line');
-  },
-  the_default_budget_leaves_room_for_the_head_under_the_inline_limit() {
-    // Claude Code cuts a hook payload of about 10 KB to a 2 KB preview. The head (bootstrap, rules)
-    // measured 2 KB on 2026-11-27, so the view may not take more than 6 KB.
-    assert.ok(MAX_BYTES <= 6000, String(MAX_BYTES));
-    assert.ok(MAX_BYTES >= 2000, 'a budget below the size of one view of MAX_ENTRIES entries shows nothing');
+    const text = hotViewBlock({ root, binary: fakeBinary(root), answer });
+    assert.equal(text.split('\n').filter((l) => /^  b\d+: s\.$/.test(l)).length, 16);
+    assert.ok(text.endsWith('  and 4 more: `codescout box`\n\n'), text);
   },
   missing_binary_gives_an_empty_block() {
-    // Without the binary nothing says which collections are hot, so the block is empty.
+    // Without the binary nothing says which boxes there are, so there is no map either.
     for (const binary of ['', '/nonexistent/codescout']) {
       const root = mkRoot();
       assert.equal(hotViewBlock({ root, binary }), '');
     }
   },
+  an_answer_of_the_wrong_shape_never_throws() {
+    const root = mkRoot();
+    for (const answer of [[], 'text', 7, { collections: 'x', boxes: 'y' }, { collections: [null, 3, {}], boxes: [null, {}] }]) {
+      assert.equal(hotViewBlock({ root, binary: fakeBinary(root), answer }), '', JSON.stringify(answer));
+    }
+    // A broken item beside a good one does not hide the good one.
+    assert.equal(hotViewBlock({ root, binary: fakeBinary(root), answer: { collections: [null, col('busy')] } }), block('busy 1'));
+  },
 };
 
 let failed = 0;
 for (const [name, fn] of Object.entries(tests)) {
+  const from = roots.length;
   try {
     fn();
+    for (const r of roots.slice(from)) assert.deepEqual(otherCalls(r), [], 'the module made a call other than the root view');
     console.log('PASS: ' + name);
   } catch (e) {
     failed++;

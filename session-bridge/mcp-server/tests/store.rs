@@ -772,7 +772,7 @@ fn addressed_result_says_an_idle_session_is_woken_when_a_watcher_is_armed() {
 }
 
 #[test]
-fn addressed_result_says_an_idle_session_will_not_wake_without_a_watcher() {
+fn addressed_result_says_why_an_idle_session_does_not_wake_without_a_watcher() {
     let st = EndpointState {
         session_id: "S".into(),
         watch_until_ms: 0,
@@ -781,9 +781,12 @@ fn addressed_result_says_an_idle_session_will_not_wake_without_a_watcher() {
     let text = addressed_result(3, "kat:5", &st, 1_000_000, "claude");
     assert!(!text.contains("woken"), "{text}");
     assert!(text.contains("next prompt or tool call"), "{text}");
-    // The sender learns at once that an idle receiver stays asleep, and which file arms wake.
-    assert!(text.contains("will not wake"), "{text}");
-    assert!(text.contains("session-bridge-wake"), "{text}");
+    // The sender learns that an idle receiver stays asleep and why, and gets no errand in the
+    // profile of another session.
+    assert!(text.contains("does not wake"), "{text}");
+    assert!(text.contains("one wake a minute and ten an hour"), "{text}");
+    assert!(text.contains("Do not send it again"), "{text}");
+    assert!(!text.contains("session-bridge-wake"), "{text}");
 }
 
 #[test]

@@ -404,6 +404,7 @@ async fn ask_target_and_send_refuse_an_agy_target() {
     let send = send_target(
         &target,
         "kat:1",
+        None,
         &serde_json::from_value(serde_json::json!({"target": A, "message": "m"})).unwrap(),
         &roots,
     )

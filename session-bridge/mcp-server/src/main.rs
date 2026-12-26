@@ -210,7 +210,7 @@ async fn operator_output(action: OperatorAction) -> anyhow::Result<String> {
                 message: args.text,
                 timeout_s: None,
             };
-            tools::send_target(target, &sender, &request, &roots).await
+            tools::send_target(target, &sender, None, &request, &roots).await
         }
     }
 }

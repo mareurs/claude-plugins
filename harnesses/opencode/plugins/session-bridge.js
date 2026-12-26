@@ -167,8 +167,8 @@ const TOOLS = {
     description: 'Ask another live session a question; it answers from a read-only snapshot and is never modified.',
     properties: {
       target: { type: 'string', description: 'Session id, id prefix, or label from list_sessions.' },
-      question: { type: 'string', description: 'The question for that session.' },
-      model: { type: 'string', description: 'Optional model override for the answering run.' },
+      question: { type: 'string', description: 'The question for that session (to an agy session at most 3500 characters).' },
+      model: { type: 'string', description: 'Optional model for the answering run of a Codex or OpenCode session. Ignored for Claude Code, refused for agy.' },
       timeout_s: { type: 'integer', minimum: 1, maximum: TIMEOUTS.ask_session.max, description: 'Seconds to wait for the answer (default 120, at most 300).' },
     },
     required: ['target', 'question'],
@@ -183,11 +183,12 @@ const TOOLS = {
     required: ['target', 'message'],
   },
   post_notice: {
-    description: 'Post a repository notice that other sessions working in this repository will see.',
+    description: 'Post a repository notice that other sessions working in this repository will see, or, with `to`, send one message to one live Claude Code, Codex or agy session in any repository or profile (to an OpenCode session: send_message). An addressed notice can wake an idle session, whose account pays for the turn. The result says `Sent to` or `queued`.',
     properties: {
-      title: { type: 'string', description: 'Short title.' },
-      body: { type: 'string', description: 'Notice body.' },
-      refs: { type: 'array', items: { type: 'string' }, description: 'Optional references (commits, paths).' },
+      title: { type: 'string', description: 'Short title (at most 120 characters).' },
+      body: { type: 'string', description: 'Notice body (at most 4000 characters).' },
+      refs: { type: 'array', items: { type: 'string' }, description: 'Optional references (commits, paths; at most 20).' },
+      to: { type: 'string', description: 'Optional target: a session id, id prefix, name or key from list_sessions. Without it the notice goes to the repository.' },
     },
     required: ['title', 'body'],
   },

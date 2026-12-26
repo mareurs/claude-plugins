@@ -16,9 +16,9 @@ A channel between the live Claude Code sessions on one machine. It does three th
 
 Linux only: sessions are found through `/proc`, the session registry of each profile
 (`<config dir>/sessions/<pid>.json`) and Claude Code's messaging sockets,
-`/run/user/<uid>/cc-socks/<pid>.sock`. Discovery and every hook's lookup of its Claude process
-need that socket. Without it every hook prints nothing and `list_sessions` is empty. If nothing
-happens, check that the socket exists for your Claude process.
+`/run/user/<uid>/cc-socks/<pid>.sock`. A session without the socket is found by its registry row; a
+message to it is queued and does not wake it. If nothing happens, check that the `session-bridge`
+binary runs and that the registry row of your Claude process exists.
 
 ## Install
 
@@ -214,14 +214,15 @@ works across repositories and profiles, for Claude Code sessions, Codex threads 
 - An addressed notice is not filtered. A notice that wakes an idle Claude Code session starts a turn that the receiver's profile pays for.
 - Only the addressee sees it. No other session lists it, not even one in the same repository.
 - It shows at the receiver's next prompt or tool call, and at its session start.
-- An idle Claude Code session is woken by it when its profile has the file
+- An idle Claude Code session that has a messaging socket is woken by it at once (see Direct message
+  by socket). A notice that was queued instead wakes it when its profile has the file
   `<config-dir>/session-bridge-wake` (see Settings). The plugin's `SessionStart` and `Stop` hooks
   run `session-bridge watch`, which waits for a notice and exits with code 2 and the notice text.
   A session is woken at most once per 60 s and ten times per hour. Over the limit a guard hold
   delays the wake: the notice is not taken, it shows at the next prompt or tool call as usual, and
   the watcher wakes the session once the limit allows. A watcher runs for at most 7000 s after the
   last arm, and the newest arm wins (an older watcher exits within one poll); after the 7000 s, the
-  notice shows at the next prompt or tool call. Without the file nothing wakes. The result of `post_notice` says `an idle session is woken` when a watcher is armed on the
+  notice shows at the next prompt or tool call. Without the file a queued notice wakes nothing. The result of `post_notice` says `an idle session is woken` when a watcher is armed on the
   receiver.
 - An idle agy conversation is woken when its `session-bridge agy-wait` runs (see Antigravity CLI);
   without it, it reads the notice at its next model call. `session-bridge watch` needs a Claude Code host and does nothing under Codex or agy.

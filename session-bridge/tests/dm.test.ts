@@ -124,6 +124,15 @@ test('core: rows, target, text and bounds', () => {
   expect(pickTarget(rows, '4aef')).toBeUndefined() // no such prefix
   expect(pickTarget(rows, '4aee')?.key).toBe('codemode:2222')
   expect(pickTarget(rows, 'codemode:4aeeff76')?.key).toBe('codemode:2222') // the label of notices: profile and id8
+  // The forms that the bridge takes as well: with a profile, a pid, a socket path.
+  for (const to of ['codemode:claude-plugins-b9', 'codemode:4aeeff76-bbbb', '.claude-codemode:2222', '2222', 'uds:/run/user/1000/cc-socks/2222.sock', 'uds=/run/user/1000/cc-socks/2222.sock']) {
+    expect(pickTarget(rows, to)?.key).toBe('codemode:2222')
+  }
+  expect(pickTarget(rows, 'codemode:nobody')).toBeUndefined()
+  expect(pickTarget(rows, '5')).toBeUndefined() // a number names no Codex thread
+  const named = parseRows([PEER, 'main:7 harness=claude session=aaaaaaaa-1 name=2222 status=idle repo=/r'].join('\n'))
+  expect(pickTarget(named, '2222')?.key).toBe('main:7') // an exact name wins over a pid
+  expect(pickTarget(parseRows([PEER, OTHER].join('\n')), 'sdd:claude-plugins-b9')?.key).toBe('sdd:3333') // the profile decides between two of one name
   expect(dmText({ title: 't', body: 'b' }, undefined)).toBe('t\nb\n' + AUTHORITY)
   expect(outOfBounds({ title: 'x'.repeat(144), body: '' })).toBe(false)
   expect(outOfBounds({ title: 'x'.repeat(145), body: '' })).toBe(true)

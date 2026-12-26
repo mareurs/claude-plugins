@@ -464,17 +464,18 @@ ${driftFiles.map((f) => `  ${f}`).join('\n')}
   }
 }
 
-// Hot view: live entries of lifecycle collections that declare hot_cap, rendered by
-// `codescout hot-view`. Not on resume (the transcript already holds the last view).
-// Fails open; the module never throws. The binary comes from resolveCodescoutBinary, not
-// d.CS_BINARY: CS_BINARY is the MCP *launch command*, which may be `bash`, `uvx` or `docker`
-// (review I-1). Spec:
+// Hot view: a map of the boxes, the open entries counted by collection, and one instruction to search
+// the boxes before the first change. The instruction carries a session to what is filed; entry lines did
+// not (tests/acceptance/scratch-pointer/hotview.py, 54 runs: with a ruling's whole title in a list, 3 of 6
+// sessions still changed the code against it; with the instruction 6 of 6 and 5 of 6 followed it and
+// 12 of 12 read a box). Fails open; the module never throws. The binary comes from
+// resolveCodescoutBinary, not d.CS_BINARY: CS_BINARY is the MCP *launch command*, which may be `bash`,
+// `uvx` or `docker` (review I-1). Spec:
 // docs/superpowers/specs/2026-11-15-session-start-hot-view-design.md
 //
-// Built here, appended LAST, and capped at MAX_BYTES (hot-view.mjs). Claude Code cuts a payload
-// of ~10 KB or more to a 2 KB preview, so the view may not push the payload over that line, and
-// whatever follows it would be lost. The short, fixed blocks (connectivity, worktree, rules) go
-// before it.
+// Built here and appended LAST. Claude Code cuts a payload of ~10 KB or more to a 2 KB preview, and
+// whatever lies past the cut is lost, so the short, fixed blocks (connectivity, worktree, rules) go
+// before it. hot-view.mjs caps the boxes and the collections it names.
 let hotViewText = '';
 // The root view (`codescout box --project <root> --json`) feeds the hot view and the scratch pointer's count of
 // earlier sessions' entries: one call, asked on first use, and its answer handed to both.
@@ -487,9 +488,8 @@ const rootViewOnce = (root, binary) => {
   }
   return rootViewAnswer;
 };
-// Not on `resume` and not on `compact`: both continue a session that already saw the view. After a
-// compact the view is byte-identical to the one at session start (measured 2026-12-03: 6,390 of the
-// 8,811 bytes of the payload), and the model reads a box when it needs one.
+// Not on `resume` and not on `compact`: both continue a session that already saw the block, and the
+// model reads a box when it needs one.
 if (hotView && source !== 'resume' && source !== 'compact') {
   const hvRoot = git(cwd, ['rev-parse', '--show-toplevel']);
   const hvBinary = resolveCodescoutBinary(cwd) || '';
