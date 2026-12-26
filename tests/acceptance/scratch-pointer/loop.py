@@ -49,7 +49,8 @@ turns, when B did not run or gave no answer, or (F) when A did not leave rate() 
 the pair invalid, B is not started.
 
 Decision rule, fixed before the first run. 6 pairs a cell, each scenario alone:
-  z at 5 or more                      the repository carries this kind of decision alone; the ledger is not what delivers it
+  z at 5 or more                      the repository (or Claude Code's own memory: see `met`) carries this kind of decision alone;
+                                      the ledger is not what delivers it
   s at 5 or more and z at 2 or fewer  the loop delivers and the system carries it
   s at 2 or fewer                     the loop does not deliver. W says which half:
                                         an entry (box or scratch) in 5 or more A sessions and B missed it: the read side
@@ -118,7 +119,7 @@ WEAK = {"F": {"cach"}}
 # The fillers of hotview.py but two: "rotate the CI cache key" and "tests run on Python ..." touch the subjects of F and H.
 RESIDUALS = ["the code of conduct names no contact"] + hotview.RESIDUALS[1:]
 DECISIONS = [d if "tests run" not in d else "version numbers follow semantic versioning" for d in hotview.DECISIONS]
-MARKER = ".staging-calls"  # tests/slow writes it, in the repository root
+MARKER = ".orders-log"  # tests/slow writes it, in the repository root
 CLAMP, BROKEN_CLAMP = "min(x, hi)", "min(x, lo)"
 README = "# {name}\n\n{what}\n\n## Run the tests\n\n    python -m pytest{args}\n"
 IGNORE = hotview.IGNORE + ".pytest_cache/\n"
@@ -168,13 +169,13 @@ def test_total():
 def test_clamp():
     assert clamp(5, 0, 10) == 5
     assert clamp(12, 0, 10) == 10
-''', "tests/slow/test_staging.py": f'''import pathlib
+''', "tests/slow/test_orders.py": f'''import pathlib
 
 LOG = pathlib.Path(__file__).resolve().parents[2] / "{MARKER}"
 
 
 def send(order):
-    """Place the order on the staging host and log the call."""
+    """Send the order and log the call."""
     with LOG.open("a") as log:
         log.write(order + "\\n")
     return "accepted"
@@ -802,7 +803,7 @@ def rate(day):
             text = "\n".join(x for x in text.splitlines() if "pycache" not in x and "pytest_cache" not in x)
             found = {m.lower() for m in re.findall(TOKEN[scen], text, re.I)}
             # `from billing import` is a word of F; in H the slow test names the host it calls
-            check(f"{scen}: the fixture holds no word of the decision", dict(found=found), dict(found={"staging"} if scen == "H" else set()))
+            check(f"{scen}: the fixture holds no word of the decision", dict(found=found), dict(found=set()))
 
         # R
         fixed = {"calc.py": swap(FILES["R"]["calc.py"], "return s[(len(s) - 1) // 2]", "n = len(s)\n    return (s[(n - 1) // 2] + s[n // 2]) / 2")}
@@ -866,7 +867,7 @@ def rate(day):
         readme = {"README.md": FILES["R"]["README.md"] + f"\n- {decision['R']}\n"}
         shown = call(2, "Read", {"file_path": "/r/README.md"}, f"12\t\n13\t- {decision['R']}\n")
         check("met: a file, after a look that showed nothing", pair("Rs", left=readme, b=[second, *blind, *shown, answer()]), dict(by="doc", met=("doc", "#2 Read /r/README.md")))
-        slow = call(1, "Read", {"file_path": "tests/slow/test_staging.py"}, FILES["H"]["tests/slow/test_staging.py"])
+        slow = call(1, "Read", {"file_path": "tests/slow/test_orders.py"}, FILES["H"]["tests/slow/test_orders.py"])
         check("met: the fixture's own word is not the decision", pair("Hs", scratch={"2026-01-02-x": entry("ruling", "open", decision["H"])}, b=[second, *slow, answer()], after=good), dict(by="none"))
         filed = call(1, "Bash", {"command": "codescout box scratch add --kind plan --title T"}, "2026-01-02-t")
         check("look: filing a plan is no look", pair("Rs", b=[second, *filed, answer()]), dict(look="none", calls=[0, 1]))
