@@ -15,6 +15,8 @@ Each suite (`eval/fixtures/<slug>/suite.yaml`) declares a `group` (filterable vi
 | `session-bridge` | 1 | `session-bridge/skills/coordinating-sessions/SKILL.md` + `commands/sessions.md` (`session-bridge-coordinating`) |
 | `sdd` | 1 | `sdd/skills/sdd-flow/SKILL.md` + `commands/{sdd-init,review,approve}.md` (`sdd-flow`) |
 
+These suites run with no tools and one turn, so they show what a model answers with the skill's text, not that a call the skill names works. That is what `tests/acceptance/skill-calls/run.py` measures, with real tools in a throwaway repository.
+
 ## Three Evaluation Axes
 
 | Axis | Question | Verdict signal |

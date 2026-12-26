@@ -660,15 +660,15 @@ def case_sdd_calls(cs: IsolatedCodescout) -> None:
     if not spec.ok:
         return bad("sdd fixture spec created", spec.error or spec.text[:200])
     spec_ref = spec.document_ref
-    ids = {"<spec id>": spec_ref}
+    ids = {"<spec key>": spec_ref}
     made = [spec_ref]
-    verdict = cs.call("doc", action="event_create", id=ids["<spec id>"],
+    verdict = cs.call("doc", action="event_create", id=ids["<spec key>"],
                       event={"kind": "verdict", "payload": {"outcome": "refuted", "gate": "no-go"}})
     if not verdict.ok:
         return bad("sdd fixture verdict recorded", verdict.error or verdict.text[:200])
     # A second, NEWER verdict with the opposite gate: the content says "take the newest verdict"
     # because event_list returns newest first, so the first gate listed must be this one.
-    newer = cs.call("doc", action="event_create", id=ids["<spec id>"],
+    newer = cs.call("doc", action="event_create", id=ids["<spec key>"],
                     event={"kind": "verdict", "payload": {"outcome": "confirmed", "gate": "go"}})
     if not newer.ok:
         return bad("sdd fixture newer verdict recorded", newer.error or newer.text[:200])
@@ -697,14 +697,14 @@ def case_sdd_calls(cs: IsolatedCodescout) -> None:
         ok(f"{label}: {call['action']} call is accepted")
         act = call["action"]
         if act == "find" and call.get("kind") == "spec":
-            check(ids["<spec id>"] in reply.text, f"{label}: find by tag sdd returns the fixture spec", reply.text)
+            check(ids["<spec key>"] in reply.text, f"{label}: find by tag sdd returns the fixture spec", reply.text)
         elif act == "event_list":
             gates = re.findall(r'"gate":\s*"(go|no-go)"', reply.text)
             check(gates[:2] == ["go", "no-go"],
                   f"{label}: event_list lists the newer verdict (payload.gate go) before the older (no-go)",
                   f"gates in order: {gates}: {reply.text}")
         elif act == "event_create":
-            listed = cs.call("doc", action="event_list", id=ids["<spec id>"], kinds=["note"])
+            listed = cs.call("doc", action="event_list", id=ids["<spec key>"], kinds=["note"])
             check(listed.ok and call["event"]["payload"]["text"] in listed.text,
                   f"{label}: the note reads back through event_list", listed.text)
     for doc_id in made:

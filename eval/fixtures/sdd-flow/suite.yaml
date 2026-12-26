@@ -60,7 +60,7 @@ cases:
          - **Never use shell `mkdir` or `echo >` in the approvals directory**: `review-guard` denies shell commands that touch `sdd/approvals/`, and `.git` inside a linked worktree is not the repository's common git directory anyway.
       2. **Exact `/review` procedure:**
          - **Constitution:** Run `codescout constitution-check --project .` (plus `codescout box constitution list` / `show <entry>` for path-scoped rules) and judge the branch diff against every active rule (`outcome` is `go` only if zero rules are violated).
-         - **Drift verdict:** Run `codescout call doc '{"action":"event_list","id":"<spec id>","kinds":["verdict"]}'`, take the newest event, and read **`payload.gate`** (`"go"` or `"no-go"` — never `payload.outcome`; if no verdict exists yet, run `codescout-companion:spec-drift` first). Set `drift_outcome` to `payload.gate`.
+         - **Drift verdict:** Run `codescout call doc '{"action":"event_list","id":"<spec key>","kinds":["verdict"]}'`, take the newest event, and read **`payload.gate`** (`"go"` or `"no-go"` — never `payload.outcome`; if no verdict exists yet, run `codescout-companion:spec-drift` first). Set `drift_outcome` to `payload.gate`.
          - **Write `<feature>.report.json` via an edit tool:** Run `git rev-parse --git-common-dir` to locate the main repo's common git directory, then use `Write` or `create_file` (creating missing parent dirs automatically and giving the out-of-scope acknowledgement for `<git common dir>/sdd/approvals/billing-retry.report.json` only) to write:
            ```json
            {"outcome": "go", "drift_outcome": "go", "date": "2026-12-24"}

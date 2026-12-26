@@ -30,7 +30,7 @@ command).
 
 ## Catalog calls
 
-Find the feature's spec and plan (step 1):
+Find the feature's spec and plan (step 1). Each row holds a `key`; the calls below take it as `id`:
 
 ```bash
 codescout call doc '{"action":"find","kind":"spec","filter":{"tags":{"contains":"sdd"}}}'
@@ -40,13 +40,13 @@ codescout call doc '{"action":"find","kind":"plan","filter":{"tags":{"contains":
 Record an approval or the merge on the spec (after each approval, and at step 9):
 
 ```bash
-codescout call doc '{"action":"event_create","id":"<spec id>","event":{"kind":"note","payload":{"text":"approved by the user: spec"}}}'
+codescout call doc '{"action":"event_create","id":"<spec key>","event":{"kind":"note","payload":{"text":"approved by the user: spec"}}}'
 ```
 
 Read the drift verdicts on a spec (newest first):
 
 ```bash
-codescout call doc '{"action":"event_list","id":"<spec id>","kinds":["verdict"]}'
+codescout call doc '{"action":"event_list","id":"<spec key>","kinds":["verdict"]}'
 ```
 
 ## The git common directory

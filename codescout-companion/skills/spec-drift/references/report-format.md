@@ -4,7 +4,7 @@ Print this after checking every criterion, before recording the verdict.
 
 ```
 SPEC DRIFT: <spec title or feature slug>
-Spec: <rel_path>  (id <artifact id>)
+Spec: <rel_path>  (key <spec key>)
 Verdict: GO | NO-GO
 Implemented: X/Y   Missing: N   Divergent: M
 

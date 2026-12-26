@@ -13,16 +13,16 @@ Verify at the bytes. A criterion is `implemented` only if you read the code that
 
 ## Step 1 - Resolve the spec
 
-The user gives one of: a catalog id, a file path, or a `feature:` slug.
+The user gives one of: a catalog key, a file path, or a `feature:` slug.
 
-- Id: `doc(action="get", id="<id>", full=true)`.
+- Key: `doc(action="get", id="<key>", full=true)`.
 - Path: `doc(action="find", kind="spec", rel_path="<path or fragment>")`, then `get` the row.
 - Slug: `doc(action="find", kind="spec")`, then `get` each candidate and keep the ones whose `feature:` frontmatter value (shown under `extra`) equals the slug. Do not filter on `feature`: only catalog fields are filterable, and the server refuses it as an unknown field. In an sdd project, `doc(action="find", kind="spec", filter={"tags": {"contains": "sdd"}})` narrows the candidates first.
 - Nothing given: `doc(action="find", kind="spec")` and ask which one.
 
-Superpowers writes specs at `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`; codescout catalogs them as `kind=spec`. Zero or several matches: stop and ask. Never pick one silently. Note the artifact `id`; the verdict is recorded against it.
+Superpowers writes specs at `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`; codescout catalogs them as `kind=spec`. Zero or several matches: stop and ask. Never pick one silently. Note the `key` of its row, which every later call takes as `id`; the verdict is recorded against it.
 
-A spec that is not in the catalog has no id to record against. Say so, print the report anyway, and skip Step 5.
+A spec that is not in the catalog has no key to record against. Say so, print the report anyway, and skip Step 5.
 
 ## Step 2 - Extract the criteria
 
@@ -67,10 +67,10 @@ The server only accepts `outcome` in `confirmed | refuted | partial | abandoned`
 The three counts must add up to the length of `criteria`.
 
 ```python
-doc(action="event_create", id="<spec-artifact-id>", event={"kind": "verdict", "payload": {"outcome": "partial", "gate": "no-go", "implemented": 1, "missing": 1, "divergent": 0, "criteria": [{"text": "Exports a CSV on request", "status": "implemented", "evidence": "src/export.py:42"}, {"text": "Rejects files over 10 MB", "status": "missing", "evidence": "no size check in src/upload.py"}]}})
+doc(action="event_create", id="<spec key>", event={"kind": "verdict", "payload": {"outcome": "partial", "gate": "no-go", "implemented": 1, "missing": 1, "divergent": 0, "criteria": [{"text": "Exports a CSV on request", "status": "implemented", "evidence": "src/export.py:42"}, {"text": "Rejects files over 10 MB", "status": "missing", "evidence": "no size check in src/upload.py"}]}})
 ```
 
-`verdict` requires `payload.outcome`; readers gate on `payload.gate`. Fill the id from Step 1. The call's answer carries `event_id`, which confirms it landed; no read-back is needed (on an opted-in checkout `event_list` reads only events written into the file: the verdict is an event section in the spec file itself, an uncommitted edit to commit with your work; a file that code or a harness reads by content keeps the event as a row only).
+`verdict` requires `payload.outcome`; readers gate on `payload.gate`. Fill the key from Step 1. The call's answer carries `event_id`, which confirms it landed; no read-back is needed (on an opted-in checkout `event_list` reads only events written into the file: the verdict is an event section in the spec file itself, an uncommitted edit to commit with your work; a file that code or a harness reads by content keeps the event as a row only).
 
 Recording is the point of the skill, not a courtesy: a report that is only printed is gone by the next session. Re-run after changes and record a new event; do not edit an old one.
 

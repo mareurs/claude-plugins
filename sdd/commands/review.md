@@ -5,7 +5,7 @@ description: Check the feature against the constitution and the spec-drift verdi
 # /review
 
 Writes the review report for the feature. It does not approve anything: after a GO you ask
-the user to type the approval. To find the spec id and the feature name, see
+the user to type the approval. To find the spec key and the feature name, see
 `${CLAUDE_PLUGIN_ROOT}/skills/sdd-flow/references/artifacts.md` (if `${CLAUDE_PLUGIN_ROOT}` is
 still an unexpanded `${...}` placeholder, use the folder of this plugin that contains `skills/`;
 sdd has no `.codex-plugin/` folder).
@@ -23,7 +23,7 @@ codescout box constitution show <entry>
 ## 2. Read the drift verdict
 
 ```bash
-codescout call doc '{"action":"event_list","id":"<spec id>","kinds":["verdict"]}'
+codescout call doc '{"action":"event_list","id":"<spec key>","kinds":["verdict"]}'
 ```
 
 Take the newest verdict (`event_list` returns events newest first). Its `payload.gate` is `go` or `no-go`. Use `gate`, never `outcome`:
