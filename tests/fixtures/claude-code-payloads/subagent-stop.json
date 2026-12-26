@@ -1,0 +1,22 @@
+{
+ "session_id": "11111111-1111-4111-8111-111111111111",
+ "transcript_path": "/probe/transcript.jsonl",
+ "cwd": "/probe/repo",
+ "prompt_id": "22222222-2222-4222-8222-222222222222",
+ "permission_mode": "default",
+ "agent_id": "a3333333333333333",
+ "agent_type": "general-purpose",
+ "effort": {
+  "level": "medium"
+ },
+ "model": "claude-haiku-5-5",
+ "context_window": {
+  "context_window_size": 1000000
+ },
+ "hook_event_name": "SubagentStop",
+ "stop_hook_active": false,
+ "agent_transcript_path": "/probe/transcript.jsonl",
+ "last_assistant_message": "The command ran and printed `from-the-subagent`. I stopped after that one command, as you asked.",
+ "background_tasks": [],
+ "session_crons": []
+}

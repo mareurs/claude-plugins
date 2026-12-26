@@ -397,7 +397,7 @@ def handle_session_start(event: dict, path: Path) -> None:
 def read_tool_result(event: dict) -> dict:
     """What a finished tool call answered: {"text", "json", "error"}.
 
-    The shapes are those of buddy/tests/fixtures/payloads/ (captured from Claude Code):
+    The shapes are those of tests/fixtures/claude-code-payloads/ (recorded from Claude Code):
       Bash:            tool_response {"stdout", "stderr", ...}
       an MCP tool:     tool_response [{"type": "text", "text": ...}]; Codex wraps the list in {"content": [...]}
       a failed call:   the event PostToolUseFailure, with `error` and no tool_response

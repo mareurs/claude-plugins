@@ -39,23 +39,26 @@ mkrec() {
   ' "$@"
 }
 
-# mkinput KIND RECORD -> hook input JSON on stdout
+# mkinput KIND RECORD -> hook input JSON on stdout: the recording of a job start, with the handle and the record of this test
+RECORDED="$SCRIPT_DIR/../../tests/fixtures/claude-code-payloads/mcp-job-start.json"
 mkinput() {
   node -e '
-    const [kind, rec] = process.argv.slice(1);
+    const [kind, rec, recorded] = process.argv.slice(1);
+    const input = JSON.parse(require("fs").readFileSync(recorded, "utf8"));
     const inner = {
       spawn:   { output_id: "@bg_00000001", record: rec },
       read:    { output_id: "@bg_00000001", record: rec, exit_code: 0 },
       pending: { pending_ack: "@ack_x" },
     }[kind === "ack" || kind === "agent" ? "spawn" : kind === "readbg" ? "read" : kind];
     const cmd = kind === "ack" ? "@ack_x" : kind === "readbg" ? "tail -50 @bg_00000001" : "sleep 1";
-    const input = { tool_name: "mcp__codescout__run_command",
-      tool_input: { command: cmd },
-      tool_response: [{ text: JSON.stringify(inner) }] };
-    if (!process.env.TEST_NO_SID) input.session_id = "sess-1";
+    const [first, ...rest] = input.tool_response;
+    const { output_id, record, ...said } = JSON.parse(first.text);
+    input.tool_input = { command: cmd };
+    input.tool_response = [{ ...first, text: JSON.stringify({ ...said, ...inner }) }, ...rest];
+    if (process.env.TEST_NO_SID) delete input.session_id; else input.session_id = "sess-1";
     if (kind === "agent") input.agent_id = "agent-123";
     process.stdout.write(JSON.stringify(input));
-  ' "$1" "$2"
+  ' "$1" "$2" "$RECORDED"
 }
 
 # run_hook NAME INPUT [env assignments...] -> sets CODE and ERR

@@ -96,8 +96,8 @@ jobs:
         with:
           python-version: '3.13'
 
-      - name: Install PyYAML
-        run: pip install --quiet pyyaml
+      - name: Install PyYAML and pytest
+        run: pip install --quiet pyyaml pytest
 
       - uses: actions/setup-node@v4
         with:
@@ -145,8 +145,8 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Install PyYAML
-        run: pip install --quiet pyyaml
+      - name: Install PyYAML and pytest
+        run: pip install --quiet pyyaml pytest
 
       - uses: actions/setup-node@v4
         with:
