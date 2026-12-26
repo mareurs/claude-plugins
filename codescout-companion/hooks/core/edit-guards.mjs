@@ -98,7 +98,7 @@ codescout is still pointing at the main repo — a write now would silently modi
 Fix: call workspace(action="activate", path="${wtRoot}") then retry this tool.
 If codescout is no longer configured, delete ${wtRoot}/.cs-worktree-pending manually to unblock.
 
-To clean up a finished worktree, from the main repo: git worktree remove ${wtRoot}
+To clean up a finished worktree, delete ${wtRoot}/.cs-worktree-pending (and ${wtRoot}/.codescout if it is a symlink), then from the main repo: git worktree remove ${wtRoot}
 (git worktree prune when its directory is already gone).`;
 }
 
