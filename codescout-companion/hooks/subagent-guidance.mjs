@@ -137,7 +137,7 @@ let msg = `codescout is available in this project: an MCP server for code intell
 
 ${isCodexHost()
   ? `STEP 1 — the tools. Use the mcp__codescout__* tools in your tool list: symbols, references, read_file, grep, search_by_description, run_command, memory, workspace, get_guide${miner ? '.' : `; edit_code, edit_file and create_file to write; run_command("codescout call doc '<json>'") for bugs, specs and trackers.`} If none is in your list, the server is not connected: say so in your report and do not fall back to native calls.`
-  : `STEP 1 — load the tools. If no mcp__codescout__* tool is in your tool list, they are deferred. Load them with ONE ToolSearch call: select:mcp__codescout__symbols,mcp__codescout__references,mcp__codescout__read_file,mcp__codescout__grep,mcp__codescout__search_by_description,mcp__codescout__run_command,mcp__codescout__memory,mcp__codescout__workspace,mcp__codescout__get_guide
+  : `STEP 1 — load the tools. If a codescout tool that you need is not in your tool list, it is deferred. Load them with ONE ToolSearch call: select:mcp__codescout__symbols,mcp__codescout__references,mcp__codescout__read_file,mcp__codescout__grep,mcp__codescout__search_by_description,mcp__codescout__run_command,mcp__codescout__memory,mcp__codescout__workspace,mcp__codescout__get_guide
 ${miner
     ? 'Do this even when the prompt you were sent names only Read and Write.'
     : `Add mcp__codescout__edit_code,mcp__codescout__edit_file,mcp__codescout__create_file if you must write. For bugs, specs and trackers, use run_command("codescout call doc '<json>'"). Do this even when your brief names only Read and Write.`}`}

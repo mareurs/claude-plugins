@@ -259,6 +259,32 @@ test('the stand-down never opens while the host lists codescout tools: five stri
   assert.doesNotMatch(got.deny, /stands down on the next call/);
 });
 
+test('a subagent is told that a retry releases the guard only where that is true', async () => {
+  const root = mkRoot();
+  buildWorld(root, PROJ);
+  const io = worldIo(root, { CS_COMPANION_HOST_ARMED: '1' });
+  const facts = { HAS_CODESCOUT: 'true', BLOCK_READS: 'true' };
+  const ask = (n, more) => preToolGuard(rd(`${root}/v${n}`, { session_id: `s-sub-${n}`, agent_id: 'a1b2c3d4e5f6a7b8c' }), io, { ...facts, ...more });
+  const listed = (await ask(1, { TOOLS_LISTED: 'true' })).deny;
+  assert.doesNotMatch(listed, /stands down|retrying releases/);
+  assert.match(listed, /report .* to the agent that started you/);
+  assert.match((await ask(2, {})).deny, /retrying releases it/);
+});
+
+test('deny texts state what codescout does', async () => {
+  const root = mkRoot();
+  buildWorld(root, PROJ);
+  const io = worldIo(root, { CS_COMPANION_HOST_ARMED: '1' });
+  const facts = { HAS_CODESCOUT: 'true', BLOCK_READS: 'true' };
+  const deny = async (tool_name, tool_input, n) =>
+    (await preToolGuard({ cwd: `${root}/w${n}`, tool_name, tool_input, session_id: `s-text-${n}` }, io, facts)).deny;
+  const write = await deny('Write', { file_path: `${root}/w1/x.js`, content: 'x' }, 1);
+  assert.match(write, /overwrite=true/);
+  assert.doesNotMatch(write, /create or overwrite/);
+  for (const text of [await deny('Grep', { pattern: 'x', path: `${root}/w2` }, 2), await deny('Glob', { pattern: '**/*.js' }, 3)])
+    assert.doesNotMatch(text, /index/i); // grep and tree walk the disk
+});
+
 test('without the host list the stand-down still opens (a host that cannot list tools)', async () => {
   const root = mkRoot();
   buildWorld(root, PROJ);

@@ -9,6 +9,7 @@
 import {
   existsSync, statSync, readFileSync, readdirSync,
   mkdirSync, writeFileSync, unlinkSync, symlinkSync, renameSync,
+  lstatSync,
 } from 'node:fs';
 import { join, dirname, isAbsolute } from 'node:path';
 import { homedir } from 'node:os';
@@ -535,9 +536,15 @@ if (inWorktree) {
     }
     // No `embeddings` link here: see the note in worktree-activate.mjs.
   }
+  // A repository that tracks files under .codescout/ has a real directory in each worktree, so no link was made.
+  let linked = false;
+  try { linked = lstatSync(join(wtRoot, '.codescout')).isSymbolicLink(); } catch { /* no .codescout */ }
+  const memoryHome = linked
+    ? 'Memory writes go to the main checkout (.codescout is a link to it): commit them there.'
+    : "Memory writes go to this worktree's own .codescout: commit them on this branch.";
   msg += `WORKTREE SESSION: You are inside a git worktree at: ${wtRoot}
 → Call workspace(action="activate", path="${wtRoot}") before using any codescout write tools.
-→ Memory writes go directly to the main project via symlink and can be committed there.
+→ ${memoryHome}
 
 `;
 }

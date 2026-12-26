@@ -126,8 +126,7 @@ CC PWD  : ${cwd}
 Worktrees (${wtCount}):
 ${wtList}
 
-Each Bash call starts a fresh shell from CC's PWD — a prior 'cd' does NOT
-carry over. Bare 'git commit/push/reset/rebase/merge/checkout -b' lands on
+A 'cd' from an earlier Bash call may not hold in this one. Bare 'git commit/push/reset/rebase/merge/checkout -b' lands on
 whatever branch CC's PWD points at, not the worktree you think you're in.
 
 Fix one of:
@@ -446,9 +445,10 @@ const ESCAPE_FOOTER_COMMON =
   'the same file with `acknowledge_risk: true`, but only for a tool that is missing. ' +
   'If the tool named above IS in your tool list, call it: do not reach the file ' +
   'through `run_command` with `acknowledge_risk` instead. ';
-// The last sentence depends on who is reading. The main agent can ask the user. A subagent cannot, and the
-// only way out it has is the breaker, so it is told on every strike (not only at strike 3) that a retry
-// releases the guard. docs/boxes/quality/bugs/2026-11-24-the-bash-guard-tells-a-subagent-with-no-codescout-tool-to.md
+// The last sentence depends on who is reading. The main agent can ask the user. A subagent cannot: its way
+// out is the breaker, so it is told on every strike (not only at strike 3) that a retry releases the guard.
+// Where the host lists codescout's tools the guard never stands down (see `listed` in enforce), so there
+// the subagent is told to report. docs/boxes/quality/bugs/2026-11-24-the-bash-guard-tells-a-subagent-with-no-codescout-tool-to.md
 const ESCAPE_FOOTER_MAIN =
   ESCAPE_FOOTER_COMMON +
   'If no codescout tool is present ' +
@@ -458,6 +458,10 @@ const ESCAPE_FOOTER_SUBAGENT =
   ESCAPE_FOOTER_COMMON +
   'If no codescout tool is present at all, you cannot reach the user from here: retry the call. ' +
   `This guard stands down after ${BREAKER_THRESHOLD} unanswered redirects, so retrying releases it.`;
+const ESCAPE_FOOTER_SUBAGENT_LISTED =
+  ESCAPE_FOOTER_COMMON +
+  'If no codescout tool is present at all, a retry gets the same answer: ' +
+  'report the call you could not make to the agent that started you, and go on with what does not need it.';
 // Codex has neither ToolSearch nor /mcp nor a "! <command>" prompt (measured 2026-11-26, Codex
 // 0.171.0). The opening words stay the same contract as above.
 const ESCAPE_FOOTER_CODEX_COMMON =
@@ -726,7 +730,16 @@ export async function preToolGuard(input, io, facts) {
       `This guard stands down after ${BREAKER_THRESHOLD} unanswered redirects, so retrying releases it.`
     : ESCAPE_FOOTER_CODEX_COMMON +
       'If no codescout tool is present at all, the MCP server is not connected: tell the user and stop.';
-  const ESCAPE_FOOTER = CODEX ? ESCAPE_FOOTER_CODEX : input.agent_id ? ESCAPE_FOOTER_SUBAGENT : ESCAPE_FOOTER_MAIN;
+  // The host lists codescout's tools (the Claude Code mod reads its tool list): the server is up, so
+  // no count of unanswered redirects can mean a dead server, and the guard never stands down.
+  const listed = d.TOOLS_LISTED === 'true';
+  const ESCAPE_FOOTER = CODEX
+    ? ESCAPE_FOOTER_CODEX
+    : !input.agent_id
+      ? ESCAPE_FOOTER_MAIN
+      : listed
+        ? ESCAPE_FOOTER_SUBAGENT_LISTED
+        : ESCAPE_FOOTER_SUBAGENT;
 
   async function enforce(reason, probes = []) {
     // `probes`: the tools whose answer proves this redirect reachable — see bumpBreaker.
@@ -755,9 +768,6 @@ export async function preToolGuard(input, io, facts) {
     const firstForStrike = await claimWindow(await marker(`${toolName}\t${cwd}`), io);
     const strikes = firstForStrike ? await bumpBreaker(sessionId, probes, io) : await readBreaker(sessionId, io);
 
-    // The host lists codescout's tools (the Claude Code mod reads its tool list): the server is up, so
-    // no count of unanswered redirects can mean a dead server, and the guard never stands down.
-    const listed = d.TOOLS_LISTED === 'true';
     if (!listed && strikes > BREAKER_THRESHOLD) {
       // Stand down: let the call through normal permissions (this is advisory
       // context, NOT an auto-approval — the user's own Bash/Edit prompt still
@@ -803,8 +813,8 @@ export async function preToolGuard(input, io, facts) {
     const cmd = (input.tool_input && input.tool_input.command) || '';
     let hint;
     if (/^(grep|rg) /.test(cmd)) {
-      hint = `  grep(pattern="PATTERN")              — indexed regex, structured results
-  symbols(name="NAME")                  — locate symbol by name (much faster)
+      hint = `  grep(pattern="PATTERN")              — regex, structured results
+  symbols(name="NAME")                  — locate symbol by name
   search_by_description(query="CONCEPT")       — find code by meaning, not just text`;
     } else if (/^cat .*\.(rs|ts|tsx|js|jsx|py|go|kt|kts|java|cs|rb|swift|cpp|c|h|hpp|sh|bash)/.test(cmd)) {
       const m = cmd.match(/[^ ]+\.(rs|ts|tsx|js|jsx|py|go|kt|kts|java|cs|rb|swift|cpp|c|h|hpp|sh|bash)/);
@@ -812,7 +822,7 @@ export async function preToolGuard(input, io, facts) {
       hint = `  symbols(path="${relSrc}")             — ALL symbols + line numbers in ~50 tokens (DO THIS FIRST)
   symbols(name=NAME, include_body=true)  — read one specific symbol body`;
     } else if (/^find /.test(cmd)) {
-      hint = `  tree(glob="*.pattern")                 — indexed file discovery, instant
+      hint = `  tree(glob="*.pattern")                 — file discovery
   symbols(name="NAME")                  — locate a symbol by name across all files`;
     } else {
       hint = `  run_command(command="${cmd}")          — same command with smart summaries + @ref buffers`;
@@ -845,16 +855,15 @@ use run_command(command="git -C /abs/path <subcommand>") from here — no cd nee
       if (!crateName) crateName = pathVal.split('/').pop();
       cargoHint = `
 NOTE: This path is inside ~/.cargo/registry — for crate '${crateName}'.
-Once the crate is registered, codescout can search it via scope:
+codescout searches it by its absolute path:
 
-  symbols(name="${pattern}", scope="lib:${crateName}")   — search only within this crate
-  symbols(scope="lib:${crateName}")                         — browse crate symbols
+  grep(pattern="${pattern}", path="${crateDir || pathVal}")
 `;
     }
-    return await enforce(`This call is blocked because codescout has a pre-built index for source files.
+    return await enforce(`This call is blocked because codescout has a leaner search for source files.
 ${cargoHint}
 Native Grep scans files line-by-line and dumps raw matches into context.
-codescout uses the index and returns structured, token-efficient results:
+codescout returns structured, token-efficient results:
 
   grep(pattern="${pattern}")              — regex search, returns matching lines with optional context_lines
   symbols(name="${pattern}")             — locate symbol by name (faster than text search)
@@ -866,11 +875,9 @@ codescout uses the index and returns structured, token-efficient results:
     if (exemptReason('Glob', pattern, env)) return {};
     const basename = pattern.split('/').pop();
     const stem = basename.replace(/\.[^.]*$/, '');
-    return await enforce(`This call is blocked because codescout has an indexed file lister.
+    return await enforce(`This call is blocked because codescout has a leaner file lister:
 
-codescout already knows every file in the project. Use the index directly:
-
-  tree(glob="${pattern}")         — glob-style file discovery via codescout index
+  tree(glob="${pattern}")         — glob-style file discovery
   symbols(name="${stem}") — find a symbol by name if you know what you are after`);
   }
 
@@ -906,10 +913,9 @@ read_file works on absolute cross-repo paths too. Native Read of markdown is blo
         if (crateName && crateDir) {
           cargoHint = `
 NOTE: This file is from crate '${crateName}' in ~/.cargo/registry.
-If the crate is registered, codescout symbol tools work via scope:
+codescout searches the whole crate by its absolute path:
 
-  symbols(scope="lib:${crateName}")                       — browse all symbols
-  symbols(name="SYMBOL", scope="lib:${crateName}")      — find a specific symbol
+  grep(pattern="PATTERN", path="${crateDir}")
   symbol_at(path=PATH, line=LINE)                            — jump to definition from usage site
 `;
         }
@@ -973,7 +979,7 @@ File: ${filePath}
 The native Write tool bypasses codescout's safety gates and file tracking.
 codescout alternatives:
 
-  create_file(path=PATH, content=CONTENT)                                            — create or overwrite (tracked by codescout)
+  create_file(path=PATH, content=CONTENT)                                            — a new file; for an existing one add overwrite=true
   edit_code(symbol=NAME, path=PATH, action="replace", body=...)                       — replace an existing symbol body via LSP
   edit_code(symbol=NAME, path=PATH, action="insert", position=..., body=...)          — insert code near a symbol`, ['create_file', 'edit_code']);
   }

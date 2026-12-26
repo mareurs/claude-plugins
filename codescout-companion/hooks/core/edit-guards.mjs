@@ -98,9 +98,8 @@ codescout is still pointing at the main repo — a write now would silently modi
 Fix: call workspace(action="activate", path="${wtRoot}") then retry this tool.
 If codescout is no longer configured, delete ${wtRoot}/.cs-worktree-pending manually to unblock.
 
-To clean up a finished worktree: use git worktree prune (not git worktree remove —
-that requires the directory to still exist). Run prune from the main repo, then
-start a new session from the main repo directory.`;
+To clean up a finished worktree, from the main repo: git worktree remove ${wtRoot}
+(git worktree prune when its directory is already gone).`;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -423,13 +422,11 @@ export async function dirtyCheckContext(input, io) {
       `native \`sed\`/\`tee\`, all leave exactly this trace.\n` +
       `\n` +
       `Why it is worth a line anyway: on a shared checkout \`git commit -- <path>\` commits the\n` +
-      `WORKING TREE there, so if the change IS a peer's, it lands under your message. Such\n` +
-      `captures are recorded in codescout's\n` +
-      `docs/issues/2026-08-31-peer-commit-captures-another-sessions-working-tree.md.\n` +
+      `WORKING TREE there, so if the change IS a peer's, it lands under your message.\n` +
       `\n` +
       `To find out whose — worth doing only if you do not already recognise the change as yours:\n` +
       `\n` +
-      `    ./scripts/file-provenance.py ${rel}    # codescout repo; ~20s, scans transcripts\n` +
+      `    <codescout checkout>/bundled/file-provenance.py ${rel}    # ~20s, scans transcripts\n` +
       `\n` +
       `Then ask the holder if it is theirs and live. Editing is fine once you know — this is\n` +
       `a check, not a refusal. Scope: this working tree's uncommitted state only; a peer in a\n` +

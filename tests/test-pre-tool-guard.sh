@@ -180,7 +180,7 @@ fi
 clear_dedup
 CARGO_PATH="$HOME/.cargo/registry/src/index.crates.io-abc123/serde-1.0.195/src/lib.rs"
 OUT=$(guard_input "Read" "\"file_path\":\"$CARGO_PATH\"" | "$GUARD_HOST" "$HOOK" 2>/dev/null)
-if assert_denied "$OUT" && assert_reason_contains "$OUT" 'scope="lib:serde"' && assert_reason_contains "$OUT" "crate 'serde'"; then
+if assert_denied "$OUT" && assert_reason_contains "$OUT" 'path="'"$HOME"'/.cargo/registry/src/index.crates.io-abc123/serde-1.0.195"' && assert_reason_contains "$OUT" "crate 'serde'"; then
   pass "Read .cargo/registry deep path: deny with correct crate name"
 else
   CRATE=$(echo "$OUT" | jq -r '.hookSpecificOutput.permissionDecisionReason' 2>/dev/null | grep -oE "crate '[^']+'" | head -1)
@@ -191,7 +191,7 @@ fi
 # Clean up dedup file from previous tests so this gets full reason
 clear_dedup
 OUT=$(guard_input "Grep" "\"pattern\":\"Serialize\",\"path\":\"$CARGO_PATH\"" | "$GUARD_HOST" "$HOOK" 2>/dev/null)
-if assert_denied "$OUT" && assert_reason_contains "$OUT" 'scope="lib:serde"' && assert_reason_contains "$OUT" "crate 'serde'"; then
+if assert_denied "$OUT" && assert_reason_contains "$OUT" 'path="'"$HOME"'/.cargo/registry/src/index.crates.io-abc123/serde-1.0.195"' && assert_reason_contains "$OUT" "crate 'serde'"; then
   pass "Grep .cargo/registry deep path: deny with correct crate name"
 else
   CRATE=$(echo "$OUT" | jq -r '.hookSpecificOutput.permissionDecisionReason' 2>/dev/null | grep -oE "crate '[^']+'" | head -1)

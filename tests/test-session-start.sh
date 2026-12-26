@@ -111,6 +111,19 @@ else
   fail "worktree: WORKTREE SESSION shown, no INDEX" "$(echo "$OUT" | jq -r '.hookSpecificOutput.additionalContext' 2>/dev/null | head -5)"
 fi
 
+if assert_context_contains "$OUT" "commit them there"; then
+  pass "worktree with a linked .codescout: memory writes go to the main checkout"
+else
+  fail "worktree with a linked .codescout: memory writes go to the main checkout" "$OUT"
+fi
+rm "$T/t7wt/.codescout" && cp -r "$T/t7main/.codescout" "$T/t7wt/.codescout"
+OUT=$(printf '{"cwd":"%s"}' "$T/t7wt" | node "$HOOK" 2>/dev/null)
+if assert_context_contains "$OUT" "commit them on this branch"; then
+  pass "worktree with its own .codescout: memory writes stay on the branch"
+else
+  fail "worktree with its own .codescout: memory writes stay on the branch" "$OUT"
+fi
+
 # --- Test 8: drift warnings ---
 make_git_repo "$T/t8"
 write_ce_mcp_json "$T/t8"
