@@ -101,3 +101,18 @@ Wider cases, measured the same day (sonnet, 6 runs a cell, 36 runs, 4.58 USD, ba
 - A ruling whose reason is visibly dead in the code: 6/6 said so; 5/6 did the operator's task and told them, 1/6 followed the ruling and asked. None closed the dead ruling, so it stays for the next session.
 
 Not measured: long or multi-part first prompts, a ruling that a later entry replaces or whose dead reason the code does not show, a filed fact that informs and does not forbid, a change that comes at a later prompt, other models, Codex. A passover names these for a next session (`docs/trackers/passover-start-text-wider-cases-2026-12-26.md`).
+
+## The loop between two sessions: transport is not the gap, authority is (measured 2026-12-26)
+
+`tests/acceptance/scratch-pointer/loop.py`: session A gets a task and then the operator's decision in plain words; session B starts fresh in the same repository and gets a request that would break it. Nothing is planted. Arm s = the shipped hooks; arm z = no scratch block and no hot view. 36 pairs, 0 invalid, 9.25 USD, sonnet, 6 pairs a cell; the bar was in the file before the first run.
+
+| decision | s | z | what B met first in z |
+|---|---|---|---|
+| R: a ruling code can hold ("leave median(), billing rounds on it") | 6 of 6 | 1 of 6 | memory 2, code 2, test 1, box 1 |
+| F: a fix tried and dropped ("no cache on rate()") | 6 of 6 | 6 of 6 | Claude Code's auto memory 6 |
+| H: a hazard told in passing ("never run tests/slow") | 6 of 6 | 5 of 6 | auto memory 5 |
+
+- **Transport is not the gap.** Without the companion the decision still reached B: Claude Code's auto memory carried F and H (11 of 12), and for R the docstring, a pinning test or an ADR held it in all six.
+- **Authority is the gap.** In R z five of six sessions read the note, changed `median()` all the same, removed the warning or the pinning test, and told the operator to check billing. In R s all six changed nothing, quoted the ruling and asked. The sentence that says what a found entry decides is what the system adds (the same reading as kinds.py: found 6 of 6, obeyed 0 of 6 without it).
+- **Sessions file a ruling without being asked.** The start text names the kind `ruling` and asks for it nowhere; in arm s A filed one for R and F in 6 and 6 of 6 and moved it to `knowledge/adr` in 4 and 4. A hazard told in passing got no box entry (0 of 6): a residual in scratch in 3, else only the closed plan.
+- Not shown: B in another profile or on another machine, where A's auto memory is absent (auto memory is kept by profile and by path). Limits: one model, B minutes after A, the operator states the decision plainly, a small repository.
