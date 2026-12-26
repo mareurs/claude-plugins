@@ -1,13 +1,15 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: The skill fleet evals run with no tools and one turn, so they grade recall of the skill text and reward calls that do not work
+closed: 2026-12-26
 created: 2026-12-25
 entry_kind: bug
 log:
 - '2026-12-25 open created codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
+- '2026-12-26 open -> fixed codescout:d232d37f-fb13-4d7f-9929-f42d7324dd25'
 severity: medium
-status_since: 2026-12-25
+status_since: 2026-12-26
 ---
 
 **Summary:** the baselines under `eval/baselines/2026-12-24/` and after score whether an answer repeats the skill's text. They cannot show whether a call the skill names works, and four of their rubrics require calls that are broken today. "Measured" for a skill therefore means "its text is recalled", for every skill except box-layout and transcripts-miner (the two with tool runs).
@@ -25,3 +27,7 @@ status_since: 2026-12-25
 **Tests added:** none.
 
 **Resume:** when one of the three bugs is fixed, change its rubric in the same commit; decide with the operator whether (b) is built.
+
+## Closed
+
+Rubrics follow the corrected texts (676e932b, c2da05d9). The tier with tools is tests/acceptance/skill-calls/run.py: spec-drift, /sdd:review and context-miner, first result 3 of 3, 0.41 USD on sonnet; its self-test runs in run-all. Not covered: research-subagent (needs the researcher server) and migrating-trackers (own test).
