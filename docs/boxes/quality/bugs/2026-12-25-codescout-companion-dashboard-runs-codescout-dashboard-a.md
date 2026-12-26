@@ -1,13 +1,15 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: 'codescout-companion: /dashboard runs `codescout dashboard`, a subcommand the default build does not have, and reads config from a hard-coded ~/.claude'
+closed: 2026-12-26
 created: 2026-12-25
 entry_kind: bug
 log:
 - '2026-12-25 open created codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
+- '2026-12-26 open -> fixed codescout:d232d37f-fb13-4d7f-9929-f42d7324dd25'
 severity: medium
-status_since: 2026-12-25
+status_since: 2026-12-26
 ---
 
 **Summary:** the command `codescout-companion/commands/dashboard.md` cannot work with a codescout built with default features, and it names no fix. Every session carries its description.
@@ -27,3 +29,7 @@ status_since: 2026-12-25
 **Known to the checker:** `scripts/check-codescout-surface.py` holds an exemption for this command; it reports the exemption when the text is gone.
 
 **Resume:** ask the operator whether the dashboard is still wanted in the default build.
+
+## Closed
+
+The operator chose removal on 2026-12-26; done in c2da05d9.

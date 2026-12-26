@@ -1,13 +1,15 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: 'sdd: a doc update through the shell sets status approved with no guard, the doc branch of spec-guard cannot fire, and two texts tell the agent to run a user-only command'
+closed: 2026-12-26
 created: 2026-12-25
 entry_kind: bug
 log:
 - '2026-12-25 open created codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
+- '2026-12-26 open -> fixed codescout:d232d37f-fb13-4d7f-9929-f42d7324dd25'
 severity: medium
-status_since: 2026-12-25
+status_since: 2026-12-26
 ---
 
 **Summary:** three defects of the stable plugin `sdd`, found by the sweep of 2026-12-26.
@@ -28,3 +30,7 @@ status_since: 2026-12-25
 **Tests added:** none.
 
 **Resume:** decide whether `sdd` (stable, no active development) gets this fix; if yes, start with the wording of spec-guard.mjs:317-318 (two lines).
+
+## Closed
+
+Fixed in 676e932b (texts) and 0474f0b0: review-guard denies a codescout call doc that sets an approval, inline, from a file, a heredoc or a --text body; the dead branch of spec-guard is gone. Not covered, as for every shell write: codescout py scripts and sed.
