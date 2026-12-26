@@ -15,10 +15,12 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 import routing  # noqa: E402
 
 
-def test_discover_skill_catalog_loads_all_25_live_skills():
+def test_discover_skill_catalog_loads_every_live_skill():
     catalog = routing.discover_skill_catalog(REPO_ROOT)
     names = {c["name"] for c in catalog}
-    assert len(catalog) == 25
+    # The plugins of this repository, not a fixed count: a new skill must not turn this red.
+    on_disk = [p for p in REPO_ROOT.glob("*/skills/*/SKILL.md")]
+    assert len(catalog) == len(on_disk) >= 25
     for expected in (
         "prompt-hamsa",
         "data-leakage-snow-pheasant",

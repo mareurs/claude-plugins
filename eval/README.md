@@ -80,7 +80,7 @@ python3 eval/scripts/matrix.py compare \
   --md-out ~/.cache/buddy-eval/runs-nextgen/DRIFT_REPORT.md \
   --json-out ~/.cache/buddy-eval/runs-nextgen/drift_report.json
 
-# 5. Multi-model skill routing & trigger precision benchmark across all 25 live SKILL.md frontmatters
+# 5. Multi-model skill routing & trigger precision benchmark across all live SKILL.md frontmatters
 python3 eval/scripts/routing.py run eval/routing/suite.yaml \
   --run-dir ~/.cache/buddy-eval/routing-$(date +%Y%m%d) \
   --model-spec gpt-6.2-sol=codex:gpt-6.2-sol@medium \
