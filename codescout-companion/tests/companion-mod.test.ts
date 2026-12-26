@@ -124,6 +124,18 @@ test('Bash, Write and Edit answer with the fields of the native result, but for 
   }
 })
 
+test('Read: an offset alone asks for as many lines as the native Read gives', async ($, on) => {
+  setup(on)
+  const asked: any[] = []
+  on('mcp.call', (_, e) => (asked.push(e.args), { value: RECORDED['host']['mcp.call'].read_file_range }))
+
+  await $.tool.call({ tool: 'Read', file_path: '/x/lines.txt', offset: 2 })
+  await $.tool.call({ tool: 'Read', file_path: '/x/lines.txt', offset: 2, limit: 7 })
+  await $.tool.call({ tool: 'Read', file_path: '/x/lines.txt' })
+
+  expect(asked).toEqual([{ path: '/x/lines.txt', offset: 2, limit: 2000 }, { path: '/x/lines.txt', offset: 2, limit: 7 }, { path: '/x/lines.txt' }])
+})
+
 // hooks/core/read-reply.test.mjs holds the forms of the reply; here: what reaches the agent of one that is cut, and of a refusal.
 test('Read: the head of a long file is its first lines, and the agent is told that it is cut', async ($, on) => {
   setup(on)

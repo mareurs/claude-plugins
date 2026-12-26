@@ -36,6 +36,22 @@ test('a range that was cut: the lines, the length of the file, and the way to th
   assert.match(notes[0], new RegExp(`\\[${numLines} of 3000 lines shown\\]\\n {2}Next: read_file\\("n3000.txt", start_line=${11 + numLines}, `));
 });
 
+test('a line that was cut inside is one line, and what codescout says of it is a note', () => {
+  for (const [name, more] of [['_wide', false], ['_wide_more', true]]) {
+    const { content, notes, ...n } = fileOfReply(reply(name), 'wide.txt', 2);
+    assert.match(content, /^y+…?$/);
+    assert.deepEqual(n, { numLines: 1, totalLines: 4 }, name);
+    assert.match(notes[0], /^…\[truncated: this line is wider/);
+    assert.equal(notes[0].includes('Next: read_file('), more);
+  }
+});
+
+test('an outline with the name of its format', () => {
+  const file = fileOfReply(reply('_json_outline'), 'big.json', 1);
+  assert.match(file.content, /^ {2}… showing 0 of 3002 /);
+  assert.equal(file.totalLines, 3002);
+});
+
 test('a range: the last line that is known', () => {
   assert.deepEqual(fileOfReply(reply('_range'), 'lines.txt', 2), { content: 'two\n', numLines: 2, totalLines: 3, notes: [] });
 });
@@ -48,6 +64,30 @@ test('a refusal is no file', () => {
 test('markdown has no line of codescout in front: its own text stays', () => {
   assert.equal(fileOfReply(reply('_md_range'), 'doc.md', 3).content, '{"ok": false, "error": "no such user"}');
   for (const own of ['3 lines\n\nthe poem\n', '0 lines', 'see "ok": false\n']) assert.equal(fileOfReply(own, 'a.MD', 1).content, own);
+});
+
+test('a file that ends with lines like the footer keeps them', () => {
+  const own = 'text\n  [2 of 9 lines shown]\n  Next: read_file("a", start_line=3, end_line=9)';
+  for (const raw of [`3 lines\n\n${own}`, own]) {
+    const file = fileOfReply(raw, raw === own ? 'a.md' : 'a.txt', 1);
+    assert.deepEqual(file, { content: own, numLines: 3, totalLines: 3, notes: [] });
+  }
+});
+
+test('a cut range of markdown has the length of the file in its footer alone', () => {
+  const foot = reply('_cut').match(/\n\n {2}Buffer: [^]*$/)[0].replace(/\[\d+ of/, '[2 of');
+  assert.equal(fileOfReply(`# T\ntext${foot}`, 'a.md', 1).totalLines, 3000);
+});
+
+test('a file that quotes the mark of a cut line, with more text after it, is whole', () => {
+  const own = 'a\n…[truncated: this line is wider than the inline budget]\n\n  b\nc\n';
+  assert.equal(fileOfReply(`5 lines\n\n${own}`, 'a.txt', 1).content, own);
+});
+
+test('an example of a refusal in markdown is text', () => {
+  const own = '{\n  "ok": false,\n  "error": "not_found"\n}';
+  assert.equal(fileOfReply(own, 'api.md', 4).content, own);
+  assert.equal(fileOfReply(own, 'api.txt', 4), null);
 });
 
 test('a file whose own text has the form of a refusal or of a head', () => {

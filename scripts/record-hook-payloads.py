@@ -117,6 +117,9 @@ export const register: Register = on => {
           read_file_head: await mcp('read_file', { path: 'n300.txt' }),
           read_file_outline: await mcp('read_file', { path: 'n3000.txt' }),
           read_file_cut: await mcp('read_file', { path: 'n3000.txt', offset: 11, limit: 2500 }),
+          read_file_json_outline: await mcp('read_file', { path: 'big.json' }),
+          read_file_wide: await mcp('read_file', { path: 'wide.txt', offset: 2, limit: 1 }),
+          read_file_wide_more: await mcp('read_file', { path: 'wide.txt', offset: 2, limit: 3 }),
           read_file_past: await mcp('read_file', { path: 'n300.txt', offset: 900, limit: 2 }),
           read_file_empty: await mcp('read_file', { path: 'empty.txt' }),
           read_file_md_range: await mcp('read_file', { path: 'doc.md', offset: 3, limit: 1 }),
@@ -324,6 +327,7 @@ def session(top):
     env.update(PATH=f"{bin_dir}:{env['PATH']}", XDG_STATE_HOME=f"{top}/state", XDG_CACHE_HOME=f"{top}/cache", CODESCOUT_RESIDENT_ROOT=f"{top}/resident")
     subprocess.run(["git", "init", "-q", "-b", "main", repo], env=env, check=True)
     for name, text in {"lines.txt": "one\ntwo\n\nfour\nfive\n", "empty.txt": "", "doc.md": '# T\n\n{"ok": false, "error": "no such user"}\n',
+                       "wide.txt": f"1\n{'y' * 30000}\n3\n4\n", "big.json": json.dumps(list(range(3000)), indent=1),
                        "n300.txt": "".join(f"{n}\n" for n in range(1, 301)), "n3000.txt": "".join(f"{n}\n" for n in range(1, 3001))}.items():
         Path(f"{repo}/{name}").write_text(text)
     tap = {"hooks": [{"type": "command", "command": f"{sys.executable} -I {top}/tap.py {log}"}]}

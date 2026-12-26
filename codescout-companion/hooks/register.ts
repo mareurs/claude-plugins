@@ -538,7 +538,9 @@ export const register: Register = on => {
       if (!g || exemptReason('Read', norm(e.file_path), g)) return next(e)
       const args: Record<string, unknown> = { path: e.file_path }
       if (e.offset !== undefined) args.offset = e.offset
-      if (e.limit !== undefined) args.limit = e.limit
+      // codescout answers an offset alone with 50 lines and does not say that more follow; the native Read goes on for 2000.
+      const limit = e.limit ?? (e.offset === undefined ? undefined : 2000)
+      if (limit !== undefined) args.limit = limit
 
       const res = await callCs($, e, 'read_file', args)
       if (res.isError) {

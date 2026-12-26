@@ -27,3 +27,4 @@ status_since: 2026-12-26
 - An empty file was shown as the text `0 lines`. It now has no text, and Claude Code says that the file is empty.
 - A range past the end was shown as a file that holds codescout's error record. On a refusal the native Read now answers, and where the guard blocks it, the reason is codescout's.
 - A file of more than 200 lines began with the note `showing 200 of 300` and an empty line, so its numbers were two too high. An independent review found this one: the first fix made it three, and its test had an invented reply again.
+- An `offset` without a `limit` gave 50 lines, and the record said that the file ends there. codescout documents that window; the redirect now asks for 2000 lines, as the native Read gives, and the reply then names the way to the rest.
