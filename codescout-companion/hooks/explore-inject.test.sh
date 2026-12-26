@@ -143,7 +143,7 @@ if [ -f "$FIX" ]; then
     path=$(printf '%s' "$line" | jq -r '.path')
     exp=$(printf '%s'  "$line" | jq -r '.expect')
     if [ ! -d "$cwd" ]; then SKIP=$((SKIP+1)); continue; fi
-    if [ "$exp" = inject ] && [ ! -e "$path" ]; then SKIP=$((SKIP+1)); continue; fi
+    if [ "$exp" = inject ] && [ ! -d "$(dirname "$path")" ]; then SKIP=$((SKIP+1)); continue; fi
     ok "fixture: ${cwd##*/} :: ${path##*/}" "$(fclass "$cwd" "$path")" "$exp"
   done < "$FIX"
 fi
