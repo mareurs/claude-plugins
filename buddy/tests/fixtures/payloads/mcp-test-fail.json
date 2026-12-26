@@ -1,0 +1,31 @@
+{
+ "session_id": "11111111-1111-4111-8111-111111111111",
+ "transcript_path": "/probe/transcript.jsonl",
+ "cwd": "/probe/project",
+ "prompt_id": "c0ea4f7f-1f6d-4f7c-ac87-fe345785e8cb",
+ "permission_mode": "default",
+ "effort": {
+  "level": "medium"
+ },
+ "model": "claude-haiku-5-5",
+ "context_window": {
+  "context_window_size": 1000000
+ },
+ "hook_event_name": "PostToolUse",
+ "tool_name": "mcp__codescout__run_command",
+ "tool_input": {
+  "command": "cargo test"
+ },
+ "tool_response": [
+  {
+   "type": "text",
+   "text": "{\n  \"type\": \"test\",\n  \"exit_code\": 101,\n  \"output_id\": \"@cmd_afd2c8b8\",\n  \"passed\": 396,\n  \"failed\": 4,\n  \"stderr\": \"--- stderr TAIL: 3 cargo progress line(s) omitted; 1 of 1 line(s) shown. Full stderr: read_file(\\\"@cmd_afd2c8b8.err\\\") ---\\nerror: test failed, to rerun pass `--lib`\",\n  \"failures\": \"failures:\\n\\n---- t::a_test_with_a_long_name_so_the_output_is_buffered_0 stdout ----\\n\\nthread 't::a_test_with_a_long_name_so_the_output_is_buffered_0' (58889) panicked at src/lib.rs:3:68:\\nassertion failed: 0 >= 4\\n\\nfailures:\\n    t::a_test_with_a_long_name_so_the_output_is_buffered_0\\n    t::a_test_with_a_long_name_so_the_output_is_buffered_1\\n    t::a_test_with_a_long_name_so_the_output_is_buffered_2\\n    t::a_test_with_a_long_name_so_the_output_is_buffered_3\"\n}"
+  }
+ ],
+ "tool_use_id": "toolu_013r8ebQFKEnmxMSaqj5HS9j",
+ "duration_ms": 40,
+ "mcp_server": {
+  "name": "codescout",
+  "source": "dynamic"
+ }
+}

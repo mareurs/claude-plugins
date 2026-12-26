@@ -417,6 +417,7 @@ def read_tool_result(event: dict) -> dict:
       a failed call:   the event PostToolUseFailure, with `error` and no tool_response
     A codescout answer is JSON in the first text block; a refusal is {"ok": false, "error"}, a shell command that failed holds
     a non-zero `exit_code`. The OpenCode adapter sends `tool_output`, `tool_error` and the answer already parsed.
+    No error: a call the user interrupted, and exit code 1 with no output (grep without a match, a false test).
     """
     response = event.get("tool_response")
     parsed, text = {}, event.get("tool_output") or ""
@@ -434,13 +435,16 @@ def read_tool_result(event: dict) -> dict:
         parsed = response
     elif isinstance(response, str):
         text = text or response
-    if "stdout" in parsed or "stderr" in parsed:
+    ran_shell = str(event.get("tool_name", "")).endswith("run_command")
+    if "stdout" in parsed or "stderr" in parsed or (ran_shell and "exit_code" in parsed):
         text = f"{parsed.get('stdout') or ''}\n{parsed.get('stderr') or ''}"
     error = event.get("error") or event.get("tool_error")
     if not error and parsed.get("ok") is False:
         error = parsed.get("error") or "refused"
-    if not error and parsed.get("exit_code"):
-        error = f"Exit code {parsed['exit_code']}\n{text}"
+    if not error and parsed.get("exit_code") and ran_shell:
+        error = f"Exit code {parsed['exit_code']}\n{text}"  # another tool can answer a file that holds this key
+    if event.get("is_interrupt") or str(error or "").strip() == "Exit code 1":
+        error = None
     return {"text": text or str(error or ""), "json": parsed, "error": error}
 
 
@@ -453,6 +457,9 @@ def handle_post_tool_use(event: dict, path: Path) -> None:
 
         tool_name = event.get("tool_name", "")
         ts = int(event.get("timestamp") or 0)
+        if tool_name == "Skill":
+            from scripts.skill_ledger import record_skill
+            record_skill(event, ts)
 
         if tool_name in ("Edit", "Write", "NotebookEdit"):
             sig["last_edit_ts"] = ts
@@ -460,10 +467,14 @@ def handle_post_tool_use(event: dict, path: Path) -> None:
         result = read_tool_result(event)
         if tool_name in ("Bash", "mcp__codescout__run_command"):
             command = (event.get("tool_input") or {}).get("command", "")
-            if re.search(r"\bgit\s+commit\b", command):
+            if re.search(r"\bgit\s+commit\b", command) and not result["error"] and not event.get("is_interrupt"):
                 sig["last_commit_ts"] = ts
             if _looks_like_test_run(command):
-                tests = _parse_test_result(result["text"], ts)
+                counted = result["json"]  # a buffered run holds the counts as numbers and no summary line
+                if counted.get("type") == "test" and ("passed" in counted or "failed" in counted):
+                    tests = {"ts": ts, "passed": int(counted.get("passed") or 0), "failed": int(counted.get("failed") or 0)}
+                else:
+                    tests = _parse_test_result(result["text"], ts)
                 if tests:
                     sig["last_test_result"] = tests
 
@@ -527,7 +538,7 @@ def handle_cs_tool_use(
                     import json as _json
                     print(_json.dumps({
                         "hookSpecificOutput": {
-                            "hookEventName": "PostToolUse",
+                            "hookEventName": event.get("hook_event_name") or "PostToolUse",
                             "additionalContext": f"[cs-hint] {correction}",
                         },
                     }))
@@ -563,7 +574,7 @@ def handle_cs_tool_use(
                 import json as _json
                 print(_json.dumps({
                     "hookSpecificOutput": {
-                        "hookEventName": "PostToolUse",
+                        "hookEventName": event.get("hook_event_name") or "PostToolUse",
                         "additionalContext": f"[cs-hint] {correction}",
                     },
                 }))
@@ -631,7 +642,13 @@ def _looks_like_test_run(command: str) -> bool:
 
 
 def _parse_test_result(output: str, ts: int):
-    """Best-effort test-result parse. Adds up every 'N passed' and 'M failed', in any order."""
+    """Best-effort test-result parse. Adds up every 'N passed' and 'M failed', in any order.
+
+    jest and vitest count files and snapshots beside the tests, and cargo prints a line for each binary: where lines
+    that count tests are marked (`Tests:`, `test result:`), only they count.
+    """
+    marked = re.findall(r"^\s*(?:Tests:?\s|test result:).*", output, re.MULTILINE)
+    output = "\n".join(marked) if marked else output
     counts = {
         word: sum(int(n) for n in re.findall(rf"(\d+)\s+{word}\b", output, re.IGNORECASE))
         for word in ("passed", "failed")

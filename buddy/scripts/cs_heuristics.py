@@ -105,7 +105,7 @@ _WORKSPACE_TOOL = "mcp__codescout__workspace"
 
 def is_workspace_activate(tool_name: str, tool_input) -> bool:
     """True for a `workspace(action="activate")` call, the only call that moves
-    codescout's active project. `activate_project` was folded into it; other
+    codescout's active project. The other
     `workspace` actions (`status`, `list_projects`) never change the project."""
     return (
         tool_name == _WORKSPACE_TOOL

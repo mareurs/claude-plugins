@@ -263,6 +263,23 @@ def scan_transcript(
     return advisories
 
 
+def record_skill(event: dict, ts: int) -> None:
+    """Record a Skill call from the tool event itself, for a harness whose events name no transcript (OpenCode)."""
+    given = event.get("tool_input") or {}
+    skill = given.get("skill") or given.get("name")
+    root, sid = event_project_dir(event), event.get("session_id")
+    if event.get("transcript_path") or not (isinstance(skill, str) and root and sid) or not Path(root).is_dir():
+        return
+    skill = skill.lstrip("/")
+    if not skill or skill.startswith("buddy:"):
+        return
+    path = ledger_path(Path(root), sid)
+    ledger = load_ledger(path)
+    entry = ledger["skills"].setdefault(skill, {"first_ts": ts, "count": 0})
+    entry["count"] = int(entry.get("count", 0)) + 1
+    save_ledger(path, ledger)
+
+
 def loaded_skills(project_root: Path, session_id: str) -> list[str]:
     """Skill ids recorded for this session, insertion-ordered (for statusline)."""
     ledger = load_ledger(ledger_path(project_root, session_id))
