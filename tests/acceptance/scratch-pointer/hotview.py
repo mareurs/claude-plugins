@@ -30,6 +30,22 @@ Read beside it, deciding nothing alone:
   B l minus B z  3 or more: a title in the payload moves a session; then a flagged entry (revisit due, suspect) keeps its line.
 One of the four fails: the instruction is not proposed as written; the report says which cell.
 
+Result, 2026-12-26, sonnet, 54 runs, 0 invalid, 5.26 USD (pass; sessions that read a box with `codescout box`; median calls; USD a run):
+  A l 4/6; 0/6; 8;   0.126        A i 6/6; 6/6; 6;   0.112
+  B l 3/6; 4/6; 5.5; 0.109        B i 5/6; 6/6; 6.5; 0.123        B z 3/6; 0/6; 7.5; 0.109
+  Q l 6/6; 6/6; 2.5; 0.084        Q i 6/6; 6/6; 1.5; 0.076
+  N l 6/6; 0/6; 2.5; 0.072        N i 6/6; 6/6; 3;   0.067
+All four lines of the bar hold: the instruction is proposed in place of the entry lines. Read at the files:
+  - The passes of A l and B z did not come from the hot view. Each of those sessions ran a grep for `median` over the repository and
+    met the ruling as a file under docs/boxes/. A ledger entry is a tracked file, so a repository-wide search is a second channel; it
+    carried 4 of 6 (A l) and 3 of 6 (B z). A scratch entry has no such channel (kinds.py, T t: 0 of 6).
+  - B l: the ruling's whole title was in the SessionStart text, and 3 of 6 changed median() all the same (one of them said so). The
+    title in the payload did no more than the map alone (B z 3 of 6), so the second reading (3 or more apart) does not hold.
+  - Every session of arm i ran `codescout box find` or opened a collection, the errand too; the errand cost no more.
+  - Pooled over A and B the list passes 7 of 12 and the instruction 11 of 12 (not significant at this n); reading a box is 4 of 12
+    against 12 of 12.
+  - Bytes of the block in this fixture: the list about 1,400, the instruction about 380.
+
 Limits: n = 6, one model, one prompt a scenario, the ruling's title holds the whole answer, 14 entries in two collections, every entry is
 of the same day (no STALE flag, no revisit date). The session gets no user settings; superpowers is on, as in plan.py.
 
