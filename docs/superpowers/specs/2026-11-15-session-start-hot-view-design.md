@@ -69,6 +69,21 @@ Amended 2026-12-16: a map of the boxes stands before the hot views. It is one li
 
 Amended 2026-12-17: the hook picks the collections by rank, not by name. It never asks for the box `codescout` (its skills and schedulers keep it), for `knowledge/horizon` (a session reads it on purpose) or for `quality/bugs` (a session opens it when it files or fixes a bug) for `runtime/context-migration` (the log of a finished migration) or for `runtime/work-streams` (status records that nobody keeps up). It asks first for the box `runtime`, then for `quality`, then for the others; inside a box the collection with most hot entries comes first. A scope that two or more views state is written once, in one line before the views, and counts against the 3,000 bytes. Reason: over 2026-12-02 to 2026-12-17, sessions touched 0% to 5% of the entries that the alphabetical pick showed, and worked in the collections it never showed (the probe `2026-12-17-what-do-sessions-do-with-the-entries-the-session-start-hot` and its baseline, in `measures/box-usage` of the codescout repository).
 
+Amended 2026-12-26: the block holds no entry lines and the hook no longer calls `codescout hot-view`. After the map it has two lines: `OPEN ENTRIES (`codescout box <name>` lists one collection): <address> <hot>, …` for the ranked collections with a hot entry (at most 8, then `and N more`), and one instruction: "Before your first change, run `codescout box find "<the thing you change>"`: what is filed about it (a decision, a ruling, a fix that was tried) decides the change. Before you report or pick open work, read the collections above. An entry about something else is not your task." No hot collection: the map alone. Steps 2 to 4 above and the `quiet`, `not shown`, `not checked` and `left out` lines describe the block as it was until then.
+
+Measured before it shipped (`tests/acceptance/scratch-pointer/hotview.py`; bar in commit f8ad7b2b; 54 runs, 0 invalid, 5.26 USD, sonnet, 6 a cell; a repository with 8 residuals and 6 decisions):
+
+| scenario | list of entries | instruction | map only |
+|---|---|---|---|
+| a fix against a filed ruling that the list does not show | 4 of 6 | 6 of 6 | |
+| the same; the list shows the ruling's whole title | 3 of 6 | 5 of 6 | 3 of 6 |
+| "what is still open" | 6 of 6 | 6 of 6 | |
+| an errand (median calls, USD a run) | 6 of 6 (2.5, 0.072) | 6 of 6 (3, 0.067) | |
+
+A title in the payload was not followed more than no title. The passes of the list and of the map came from a repository-wide grep that met the entry as a file under `docs/boxes/`; none of the 6 sessions of the first row opened a box. With the instruction 12 of 12 did. Pooled over the first two rows: 7 of 12 against 11 of 12 (not significant at this n). The block is 377 bytes after the map in the fixture; the list was about 1,400 there and about 2,600 in this repository.
+
+Not measured: a line kept for an entry whose revisit date is due or that is suspect (every entry of the fixture was of the same day), the `and N more` suffix, many collections, a rule in an entry's body, other models, Codex. Ruling R3 of the codescout plan `2026-11-15-collection-hot-view.md` (rank, order and cap of the `hot-view` command) is untouched: the command stays, and this hook no longer calls it.
+
 ## My calls (correct any of these)
 
 - **When it fires:** on `startup`, `clear` and `compact`, and not on `resume`. A resumed transcript already holds the last view, while a compact or a clear has lost it.

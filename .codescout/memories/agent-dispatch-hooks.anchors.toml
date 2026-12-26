@@ -6,10 +6,6 @@ path = "docs/issues/archive/2026-08-27-agent-guide-restore-fires-at-launch-not-c
 hash = "f9ebc90adf9fe0ff38dd2e0a58ebb537cbae64b623276bc6e1ac6c86a66a7957"
 
 [[anchors]]
-path = "CLAUDE.md"
-hash = "62a4f22a0d04509498593ff6e03720002ba0e042aa3d947bd6735bd0e774793b"
-
-[[anchors]]
 path = "docs/issues/archive/2026-08-27-guide-ledger-bracket-is-inert-within-its-own-session.md"
 hash = "46fdb384180e2525e57d714eb0a6d3b37da9ef8539ce83cd398237eaefbb888c"
 
@@ -19,4 +15,4 @@ hash = "43321d8b24759b8e59a3890452106ff75f26fd21d87442f42251347782be04d0"
 
 [[anchors]]
 path = "docs/superpowers/specs/2026-11-15-session-start-hot-view-design.md"
-hash = "28a95f3961be87b1f9992e2ce801f63ad198f68328157c7a4ac9afca063ec2cb"
+hash = "372d77a3f3c63f32f67e8f4d504a7a151d6f667da10586d5620a68f304596c9e"

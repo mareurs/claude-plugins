@@ -195,6 +195,6 @@ What it shows:
 - Pooled over A and B: list 7 of 12, instruction 11 of 12 (not significant at this n); reading a box 4 of 12 against 12 of 12. The instruction was never worse and the errand cost no more.
 - Block bytes in the fixture: list about 1,400, instruction about 380. In this repository the list part is about 2,600 of the block's 3,000.
 
-Status: a proposal, not shipped. It changes the block that spec `docs/superpowers/specs/2026-11-15-session-start-hot-view-design.md` decided, so the operator sees it first (CLAUDE.md § Decision Conflicts; an Opus helper proposed the same amendment on 2026-12-25, with "list an entry only when its revisit date is due or it is suspect").
+Status: shipped on main on 2026-12-26 (merge d55c6582, operator's yes of that day), as measured: the map, the counts line and the instruction, with no entry lines, and the hook no longer calls `codescout hot-view`. In this repository the block went from 3,006 to 688 bytes. Not released as a plugin version. The spec `docs/superpowers/specs/2026-11-15-session-start-hot-view-design.md` holds the amendment. A line kept for an entry whose revisit date is due or that is suspect (the Opus proposal of 2026-12-25) is not built, because no arm measured it.
 
 Not measured: an entry with a STALE or revisit flag (every entry here was of the same day), many collections, a ruling whose body holds the rule, other models, Codex, and whether the instruction beside the earlier-sessions line of the scratch block (both say "before your first change") costs anything.
