@@ -140,21 +140,21 @@ else
 fi
 
 # 5. COMMANDS: SAME POPULATION RULE AS CASE 1. Pin a buddy command and a
-#    codescout-companion command, so a find that stops matching one plugin's
+#    sdd command, so a find that stops matching one plugin's
 #    tree cannot turn case 6 vacuously green.
 mapfile -t COMMANDS < <(find "$REPO_ROOT" -path '*/commands/*.md' -not -path '*/.git/*' | sort)
-n_buddy_cmd=0; n_cc_cmd=0
+n_buddy_cmd=0; n_sdd_cmd=0
 for f in "${COMMANDS[@]}"; do
   case "$f" in
     */buddy/commands/*) n_buddy_cmd=$((n_buddy_cmd+1)) ;;
-    */codescout-companion/commands/*) n_cc_cmd=$((n_cc_cmd+1)) ;;
+    */sdd/commands/*) n_sdd_cmd=$((n_sdd_cmd+1)) ;;
   esac
 done
-if [ "$n_buddy_cmd" -gt 0 ] && [ "$n_cc_cmd" -gt 0 ]; then
-  pass "command discovery reaches both plugins (${#COMMANDS[@]} commands: $n_buddy_cmd buddy, $n_cc_cmd codescout-companion)"
+if [ "$n_buddy_cmd" -gt 0 ] && [ "$n_sdd_cmd" -gt 0 ]; then
+  pass "command discovery reaches both plugins (${#COMMANDS[@]} commands: $n_buddy_cmd buddy, $n_sdd_cmd sdd)"
 else
   fail "command discovery reaches both plugins" \
-       "found ${#COMMANDS[@]} total, $n_buddy_cmd buddy, $n_cc_cmd codescout-companion -- the find in $0 matches too little"
+       "found ${#COMMANDS[@]} total, $n_buddy_cmd buddy, $n_sdd_cmd sdd -- the find in $0 matches too little"
 fi
 
 # 6. NO `$`-PLUS-DIGIT IN ANY COMMAND BODY. See COMMANDS ARE SCANNED TOO above.
