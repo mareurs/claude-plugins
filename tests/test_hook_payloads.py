@@ -72,16 +72,19 @@ def test_a_recording_holds_nothing_of_the_machine():
     assert got["tool_response"]["stdout"] == f"in /probe/repo and /probe/state/job of {rec.IDS['session_id']}, @bg_00000000 \"/probe/codescout-bg/job.json\""
 
 
-@pytest.mark.parametrize("text", [f"{Path.home()}/x", "mail someone@example.com"])
+@pytest.mark.parametrize("text", [f"{Path.home()}/x", "mail someone@example.com", "/var/folders/zz/T/x", {"/private/x": 1}])
 def test_a_text_of_the_machine_is_refused(text):
     with pytest.raises(rec.Leak):
         rec.clean(event("Stop", last_assistant_message=text), TOP)
 
 
-def test_the_user_name_is_refused(monkeypatch):
+@pytest.mark.parametrize("text", ["hello Zoltan", "zoltan_work", "on tower-7."])
+def test_the_user_and_the_host_are_refused(monkeypatch, text):
     monkeypatch.setattr(rec.getpass, "getuser", lambda: "zoltan")
+    monkeypatch.setattr(rec.socket, "gethostname", lambda: "tower-7")
+    rec.clean(event("Stop", last_assistant_message="zoltans"), TOP)
     with pytest.raises(rec.Leak):
-        rec.clean(event("Stop", last_assistant_message="hello Zoltan"), TOP)
+        rec.clean(event("Stop", last_assistant_message=text), TOP)
 
 
 def test_the_comparison_names_what_is_gone_changed_and_new():
@@ -92,14 +95,22 @@ def test_the_comparison_names_what_is_gone_changed_and_new():
     assert rec.compare(old, old) == []
 
 
+def old_recordings(folder):
+    folder.mkdir(exist_ok=True)
+    (folder / "_recorded.json").write_text(json.dumps({"claude_code": "2.1.1", "recorded": "2026-01-01"}))
+
+
 def test_the_notice(tmp_path, monkeypatch):
     monkeypatch.setattr(rec, "RECORDINGS", tmp_path)
-    (tmp_path / "_recorded.json").write_text(json.dumps({"claude_code": "2.1.1", "recorded": "2026-01-01"}))
-    assert rec.check("2.1.1", date(2026, 6, 1)) == ""
-    assert rec.check("2.1.2", date(2026, 1, 14)) == ""
-    line = rec.check("2.1.2", date(2026, 1, 15))
+    old_recordings(tmp_path)
+    asked = []
+    monkeypatch.setattr(rec, "installed_version", lambda: asked.append(1) or "2.1.2")
+    assert rec.check(date(2026, 1, 14)) == "" and not asked
+    line = rec.check(date(2026, 1, 15))
     assert "2.1.1" in line and "2.1.2" in line and "scripts/record-hook-payloads.py" in line and "\n" not in line
-    assert rec.check("", date(2026, 6, 1)) == ""
+    for version in ("2.1.1", ""):
+        monkeypatch.setattr(rec, "installed_version", lambda: version)
+        assert rec.check(date(2026, 6, 1)) == ""
 
 
 def run_with_fake_claude(tmp_path, body, *args):
@@ -107,15 +118,20 @@ def run_with_fake_claude(tmp_path, body, *args):
     fake.parent.mkdir()
     fake.write_text(f"#!{sys.executable}\n{body}")
     fake.chmod(0o755)
-    env = {**os.environ, "PATH": f"{fake.parent}:{os.environ['PATH']}", "HOOK_PAYLOADS_DIR": str(tmp_path / "out")}
+    env = {**os.environ, "PATH": f"{fake.parent}:{os.environ['PATH']}", "HOOK_PAYLOADS_DIR": str(tmp_path / "out"),
+           "CLAUDE_CODE_SESSION_ID": "of the caller", "CODESCOUT_SESSION": "of the caller"}
     return subprocess.run([sys.executable, str(SCRIPT), *args], env=env, capture_output=True, text=True)
 
 
 FAKE_RUN = """
-import json, sys
+import json, os, sys
+args = " ".join(sys.argv)
+for flag in ("--max-budget-usd 0.25", "--model haiku", "--setting-sources project", "--strict-mcp-config"):
+    assert flag in args, flag
+assert not [k for k in os.environ if k.startswith(("CLAUDE_CODE", "CODESCOUT_")) and k != "CODESCOUT_RESIDENT_ROOT"]
 settings = json.loads(sys.argv[sys.argv.index("--settings") + 1])
 log = settings["hooks"]["Stop"][0]["hooks"][0]["command"].split()[-1]
-open(log, "w").write("".join(json.dumps(e) + "\\n" for e in %r))
+open(log, "w").write("".join(json.dumps({**e, "cwd": os.getcwd()}) + "\\n" for e in %r))
 print(json.dumps({"type": "system", "subtype": "init", "claude_code_version": "9.9.9"}))
 print(json.dumps({"type": "result", "subtype": "success", "total_cost_usd": 0.05}))
 """
@@ -145,9 +161,22 @@ def test_a_full_run_writes_every_case_and_reports_the_changes(tmp_path):
     assert "read by" not in lines[2]
 
 
-def test_the_check_of_a_strange_claude_is_silent(tmp_path):
-    r = run_with_fake_claude(tmp_path, "print('no version here')", "--check")
-    assert (r.returncode, r.stdout, r.stderr) == (0, "", "")
+@pytest.mark.parametrize("body, said", [
+    ("print('9.9.9 (Claude Code)')", "installed is 9.9.9:"),
+    ("print('no version here')", ""),
+    ("import sys; sys.stdout.buffer.write(bytes([255, 254]))", ""),
+    ("raise SystemExit(3)", ""),
+], ids=["another-version", "no-version", "not-text", "fails"])
+def test_the_check_from_the_shell(tmp_path, body, said):
+    old_recordings(tmp_path / "out")
+    r = run_with_fake_claude(tmp_path, body, "--check")
+    assert (r.returncode, r.stderr) == (0, "")
+    assert said in r.stdout if said else r.stdout == ""
+
+
+def test_the_check_without_claude(monkeypatch):
+    monkeypatch.setenv("PATH", "/no/such/folder")
+    assert rec.installed_version() == ""
 
 
 # (file, field): why a hook reads a field that Claude Code does not send. An entry that no hook reads is a finding.
@@ -159,8 +188,8 @@ NOT_SENT = {
     ("buddy/scripts/hook_helpers.py", "tool_error"): "the OpenCode adapter sends it",
     ("codescout-companion/hooks/wake-on-job-end.mjs", "tool_result"): "VS Code and Copilot",
     ("codescout-companion/hooks/wake-on-job-end.mjs", "toolResult"): "VS Code and Copilot",
-    ("codescout-companion/hooks/wake-missed-jobs.mjs", "agent_id"): "a net: these events carry no agent",
-    ("codescout-companion/hooks/wake-vs-agent-stop.mjs", "agent_id"): "a net: Stop carries no agent",
+    ("codescout-companion/hooks/wake-missed-jobs.mjs", "agent_id"): "a net: only from inside a subagent, and such an event is not recorded",
+    ("codescout-companion/hooks/wake-vs-agent-stop.mjs", "agent_id"): "a net: only from inside a subagent, and such an event is not recorded",
 }
 NOT_RECORDED = {"PreCompact"}
 
@@ -184,21 +213,50 @@ def test_a_field_that_claude_code_stops_sending_is_named_with_its_hook():
                                                ("codescout-companion/hooks/wake-on-job-end.mjs", "tool_response")}
 
 
+def test_a_field_read_in_a_lib_is_seen():
+    without = {name: {k: v for k, v in p.items() if k != "agent_id" or not name.startswith("subagent-st")} for name, p in rec.load().items()}
+    assert unsent(without) - set(NOT_SENT) == {("codescout-companion/hooks/agent-guide-restore.mjs", "agent_id"),
+                                               ("codescout-companion/hooks/agent-guide-snapshot.mjs", "agent_id")}
+
+
+def test_each_way_to_read_a_field_is_seen(tmp_path, monkeypatch):
+    hooks = tmp_path / "p" / "hooks"
+    hooks.mkdir(parents=True)
+    (hooks / "hooks.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": [{"command": "node ${CLAUDE_PLUGIN_ROOT}/hooks/a.mjs"}]}]}}))
+    (hooks / "a.mjs").write_text("input.one; input?.two; input['three']; input?.[\"four\"]; const { five, six: s, seven = 1 } = input;")
+    monkeypatch.setattr(rec, "ROOT", tmp_path)
+    assert [field for _, field, _ in rec.hook_fields()] == sorted(["one", "two", "three", "four", "five", "six", "seven"])
+
+
 def test_every_event_a_hook_is_registered_for_is_recorded():
     registered = {e for _, _, events in rec.hook_fields() for e in events}
     assert registered - {case[0] for case in rec.CASES.values()} == NOT_RECORDED
 
 
-def test_every_hook_file_is_read():
-    """A hook that names its payload otherwise than `input` would pass the test above unread."""
+# A registered command that is no hook file: who answers for the fields it reads.
+OTHER_COMMANDS = {
+    ("buddy", "run.mjs"): "hook_fields reads buddy/scripts",
+    ("session-bridge", "run.sh"): "hook_fields reads mcp-server/src/hook.rs",
+    ("statusline", "session-start.sh"): "it reads nothing of its input",
+}
+
+
+def test_every_registered_command_is_read():
+    """A hook in another language, or one that names its payload otherwise than `input`, would pass the test above unread."""
     files = {file for file, _, _ in rec.hook_fields()}
     assert {"buddy/scripts/hook_helpers.py", "session-bridge/mcp-server/src/hook.rs"} <= files
+    unread = set()
     for registry in rec.ROOT.glob("*/hooks/hooks.json"):
-        for script in set(rec.re.findall(r"/hooks/([\w-]+\.mjs)", registry.read_text())) - {"run.mjs"}:
-            assert f"{registry.parents[1].name}/hooks/{script}" in files
+        plugin = registry.parents[1].name
+        for groups in json.loads(registry.read_text()).get("hooks", {}).values():
+            for command in (h["command"] for g in groups for h in g["hooks"]):
+                script = rec.re.search(r"/hooks/([\w.-]+)", command)[1]
+                if f"{plugin}/hooks/{script}" not in files:
+                    unread.add((plugin, script))
+    assert unread == set(OTHER_COMMANDS)
 
 
 def test_the_recordings_are_whole_and_clean():
     recordings = rec.load()
     assert set(recordings) == set(rec.CASES)
-    assert not rec.re.findall(r"/home/|/Users/|/tmp/|[\w.+-]+@[\w-]+\.\w+", json.dumps(recordings))
+    assert not rec.re.findall(rf"{rec.MACHINE_PATH}|[\w.+-]+@[\w-]+\.\w+", json.dumps(recordings))

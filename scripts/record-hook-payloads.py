@@ -18,6 +18,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -66,6 +67,7 @@ echo 'test result: FAILED. 396 passed; 4 failed; 0 ignored; 0 measured; 0 filter
 echo 'error: test failed, to rerun pass `--lib`' >&2
 exit 101
 """
+MACHINE_PATH = r"/(?:home|Users|root|tmp|private|var/folders)/"
 TAP = "import sys\nraw = sys.stdin.read()\nwith open(sys.argv[1], 'a') as f:\n    f.write(raw.strip() + '\\n')\n"
 IDS = {
     "session_id": "11111111-1111-4111-8111-111111111111",
@@ -73,6 +75,15 @@ IDS = {
     "agent_id": "a3333333333333333",
     "tool_use_id": "toolu_4444444444444444",
 }
+
+
+# (file, field) read in a module that the hook hands its payload to.
+READ_IN_A_LIB = (
+    ("codescout-companion/hooks/agent-guide-snapshot.mjs", "agent_id"),  # lib.mjs, agentIdOrComplain
+    ("codescout-companion/hooks/agent-guide-restore.mjs", "agent_id"),
+    ("codescout-companion/hooks/wake-on-job-end.mjs", "tool_use_id"),  # background-wake/intake.mjs
+    ("sdd/hooks/review-guard.mjs", "tool_name"),  # lib.mjs, normalizedToolName
+)
 
 
 class Incomplete(Exception):
@@ -104,7 +115,7 @@ def clean(payload, top):
 
     def walk(value, key=""):
         if isinstance(value, dict):
-            return {k: walk(v, k) for k, v in value.items()}
+            return {walk(k): walk(v, k) for k, v in value.items()}
         if isinstance(value, list):
             return [walk(v) for v in value]
         if key == "duration_ms":
@@ -120,7 +131,9 @@ def clean(payload, top):
 
     got = walk(payload)
     text = json.dumps(got)
-    for what, pattern in (("the home directory", re.escape(str(Path.home()))), ("the user name", rf"\b{re.escape(getpass.getuser())}\b"),
+    words = [("the user name", getpass.getuser()), ("the host name", socket.gethostname())]
+    for what, pattern in (*((what, rf"(?<![a-z0-9]){re.escape(word)}(?![a-z0-9])") for what, word in words if word),
+                          ("the home directory", re.escape(str(Path.home()))), ("a path of a machine", MACHINE_PATH),
                           ("a mail address", r"[\w.+-]+@[\w-]+\.\w+")):
         if found := re.search(pattern, text, re.IGNORECASE):
             raise Leak(f"{payload.get('hook_event_name')} {payload.get('tool_name', '')}: {what} in ...{text[max(0, found.start() - 60):found.start()]}")
@@ -161,7 +174,11 @@ def compare(old, new):
 
 
 def hook_fields():
-    """[(file, field, events)]: the top-level payload fields that our command hooks read, and the events each file is registered for."""
+    """[(file, field, events)]: the top-level payload fields that our command hooks read, and the events each file is registered for.
+
+    Read from the text: `input.x`, `input['x']` and `{ x } = input` in a hook file, and READ_IN_A_LIB. Buddy and session-bridge have one
+    entry for all their events, so a field that only one of these events loses is seen by the comparison of a new recording, not here.
+    """
     got = set()
     for registry in sorted(ROOT.glob("*/hooks/hooks.json")):
         plugin, every, scripts = registry.parents[1], set(), {}
@@ -170,16 +187,19 @@ def hook_fields():
                 every.add(event)
                 if script := re.search(r"/hooks/([\w-]+\.mjs)", command):
                     scripts.setdefault(plugin / "hooks" / script[1], set()).add(event)
-        sources = {(path, r"\binput\??\.([A-Za-z_]+)"): events for path, events in scripts.items()}
+        sources = {(path, r"""\binput(?:\??\.|(?:\?\.)?\[["'])([A-Za-z_]+)"""): events for path, events in scripts.items()}
         if plugin.name == "buddy":  # one entry for every event, over the modules in scripts/
             sources.update({(p, r"""\bevent(?:\.get\(|\[)["'](\w+)"""): every for p in (plugin / "scripts").glob("*.py")})
         if plugin.name == "session-bridge":
             sources[(plugin / "mcp-server" / "src" / "hook.rs", None)] = every
         for (path, pattern), events in sources.items():
-            text = path.read_text()
+            text, file = path.read_text(), path.relative_to(ROOT).as_posix()
             if pattern is None:
                 text, pattern = re.search(r"pub struct HookInput \{(.*?)\n\}", text, re.S)[1], r"pub (\w+):"
-            got |= {(path.relative_to(ROOT).as_posix(), field, frozenset(events)) for field in re.findall(pattern, text)}
+            fields = re.findall(pattern, text) + [field for f, field in READ_IN_A_LIB if f == file]
+            for names in re.findall(r"\{([^{}]*)\}\s*=\s*input\b", text):
+                fields += re.findall(r"(?:^|,)\s*(\w+)", names)
+            got |= {(file, field, frozenset(events)) for field in fields}
     return sorted(got, key=lambda r: (r[0], r[1]))
 
 
@@ -187,14 +207,15 @@ def load():
     return {p.stem: json.loads(p.read_text()) for p in RECORDINGS.glob("*.json") if not p.stem.startswith("_")}
 
 
-def check(version, today):
-    """The notice, or "" when there is nothing to say."""
+def check(today):
+    """The notice, or "" when there is nothing to say. Claude Code is asked for its version only when the recordings are old."""
     try:
         made = json.loads((RECORDINGS / "_recorded.json").read_text())
         old = (today - date.fromisoformat(made["recorded"])).days >= STALE_DAYS
     except (OSError, ValueError, KeyError):
         return ""
-    if not version or version == made.get("claude_code") or not old:
+    version = installed_version() if old else ""
+    if version in ("", made.get("claude_code")):
         return ""
     return (f"▷ Hook payloads were recorded on Claude Code {made.get('claude_code')}, installed is {version}: "
             f"run scripts/record-hook-payloads.py (one Haiku session, at most {MAX_USD} USD)")
@@ -202,8 +223,8 @@ def check(version, today):
 
 def installed_version():
     try:
-        out = subprocess.run(["claude", "--version"], capture_output=True, text=True, timeout=20).stdout
-    except (OSError, subprocess.SubprocessError):
+        out = subprocess.run(["claude", "--version"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=5).stdout
+    except (OSError, ValueError, subprocess.SubprocessError):
         return ""
     found = re.match(r"\d+(?:\.\d+)+", out)
     return found[0] if found else ""
@@ -264,7 +285,7 @@ def record():
 
 def main(argv):
     if argv == ["--check"]:
-        if line := check(installed_version(), date.today()):
+        if line := check(date.today()):
             print(line)
         return 0
     if argv:
