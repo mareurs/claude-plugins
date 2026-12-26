@@ -82,6 +82,19 @@ def test_only_the_lines_that_count_tests_count(tmp_path, output, passed, failed)
     assert signals_after(tmp_path, event)["last_test_result"] == {"ts": 1000, "passed": passed, "failed": failed}
 
 
+def test_the_hook_hands_the_model_nothing(tmp_path, capsys):
+    calls = {
+        "Edit": {"file_path": "a.py"},
+        "mcp__codescout__edit_file": {"path": "a.py", "old_string": "def f():", "new_string": "def g():"},
+        "Bash": {"command": "cat src/a.py"},
+    }
+    signals = signals_after(
+        tmp_path, *({"tool_name": tool, "tool_input": given, "tool_response": {}, "timestamp": 1000} for tool, given in calls.items())
+    )
+    assert signals["tool_call_count"] == 3
+    assert capsys.readouterr().out == ""
+
+
 def test_a_skill_call_without_a_transcript_reaches_the_ledger(tmp_path):
     from scripts.skill_ledger import loaded_skills
     event = payload("bash-pass", tool_name="Skill", tool_input={"skill": "codescout-companion:reconnaissance"})

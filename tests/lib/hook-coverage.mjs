@@ -35,7 +35,8 @@ const REAL = [
   'mcp__other__workspace', 'mcp__other__symbols', 'mcp__other__librarian', 'mcp__other__zzz',
 ]
 
-function groupsOf(src) {
+function groupsOf(source) {
+  const src = source.replace(/^\s*\/\/.*$/gm, '')
   const re = /on\(\s*'tool\.call',\s*\{\s*tool:\s*(\/(?:\\.|[^/\\])+\/|'[^']*')/g
   const heads = [...src.matchAll(re)]
   const spawn = /on\('agent\.spawn'[\s\S]*?\bexploreInjectInput\(/.test(src) ? [{ id: 'spawn', rx: /^Agent$/ }] : []
@@ -128,6 +129,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     mut('B: the pre-tool-guard group deleted', s => once(s, 'guard($, e, next, preToolGuard)', 'next(e)'))
     mut('C: Edit|Write dropped from the edit-guards group', s => once(s, 'tool: /^(Edit|Write|mcp__codescout__.*)$/', 'tool: /^(mcp__codescout__.*)$/'))
     mut('D: the spawn handler stops calling exploreInjectInput', s => once(s, 'await exploreInjectInput(', 'await noInject('))
+    mut('D2: the exploreInjectInput call commented out', s => s.replace(/^.*await exploreInjectInput\(.*$/m, '// $&'))
     mut('E: the post group stops building PostToolUse input', s => once(s, "toHookInput($, e, 'PostToolUse')", "toHookInput($, e, 'PostTool')"))
     mut('F: the post group loses Bash', s => once(s, 'tool: /^(Bash|Read|Edit|Write|EnterWorktree|', 'tool: /^(Read|Edit|Write|EnterWorktree|'))
     const hookWith = (event, matcher, script) => ({ hooks: { [event]: [{ matcher, hooks: [{ type: 'command', command: `node \${CLAUDE_PLUGIN_ROOT}/hooks/${script}` }] }] } })

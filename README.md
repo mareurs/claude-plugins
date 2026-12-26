@@ -177,7 +177,7 @@ For [OpenCode](https://opencode.ai) v2, the adapter in [`harnesses/opencode/`](.
 | sdd | spec and review guards, approvals, banner, skill and commands |
 | legible | an agent with the Explanatory STE style, its skill |
 | session-bridge | list and ask other OpenCode sessions through a read-only fork |
-| buddy | its hooks (session start, prompt, tool advisories), specialist skills, `/buddy-*` commands, the spirit animal in the sidebar, and `/buddy-status` / `/buddy-legend` dialogs |
+| buddy | its hooks (session start, prompt, tool signals), specialist skills, `/buddy-*` commands, the spirit animal in the sidebar, and `/buddy-status` / `/buddy-legend` dialogs |
 | statusline | one row under the prompt: model, agent, branch, working-tree diff, cache, cost, duration |
 | hint-echo | a toast for each advisory a plugin hands the model after a tool call |
 

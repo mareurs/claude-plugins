@@ -274,7 +274,7 @@ Verified live on 2.1.3, at user level and project level:
 Claude Code's hint-echo mod shows the user each `additionalContext` that a tool hook gives
 the model. On OpenCode the bridges push that text onto `result.content` in the server, and
 the TUI is a different process. So every bridge that appends an advisory (`codescout-
-companion.js`, `sdd.js`, `buddy.js`) also writes it to a JSONL channel through
+companion.js`, `sdd.js`) also writes it to a JSONL channel through
 `lib/host.mjs → echoHint`. `tui/hint-echo/` tails the channel and shows each line as a
 toast: `hook told the model after <tool>: <text>`, cut at 400 characters.
 

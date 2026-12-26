@@ -90,6 +90,10 @@
       {
         "file": "solo/dirty.txt",
         "content": "uncommitted"
+      },
+      {
+        "file": "solo/second.txt",
+        "content": "uncommitted"
       }
     ],
     "expected": {
@@ -107,6 +111,20 @@
           "hook_event_name": "PreToolUse"
         },
         "expected": {}
+      },
+      {
+        "input": {
+          "tool_name": "Edit",
+          "cwd": "{ROOT}/solo",
+          "session_id": "s-dirty",
+          "tool_input": {
+            "path": "second.txt"
+          },
+          "hook_event_name": "PreToolUse"
+        },
+        "expected": {
+          "context": "[cs-hint] `second.txt` has uncommitted changes that no edit through this hook accounts for.\n\nThat is a statement about THIS HOOK'S RECORDS, not about who wrote the file. It sees\nEdit, Write, edit_code, edit_file and create_file, and nothing else. Your own writes via\na librarian `codescout call doc` call, an edit_code rename touching files it did not name, or a\nnative `sed`/`tee`, all leave exactly this trace.\n\nWhy it is worth a line anyway: on a shared checkout `git commit -- <path>` commits the\nWORKING TREE there, so if the change IS a peer's, it lands under your message.\n\nTo find out whose — worth doing only if you do not already recognise the change as yours:\n\n    <codescout checkout>/bundled/file-provenance.py second.txt    # ~20s, scans transcripts\n\nThen ask the holder if it is theirs and live. Editing is fine once you know — this is\na check, not a refusal. Scope: this working tree's uncommitted state only; a peer in a\nlinked worktree, or one who already committed, cannot appear here."
+        }
       }
     ]
   },
