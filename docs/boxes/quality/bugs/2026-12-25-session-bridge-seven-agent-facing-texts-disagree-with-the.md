@@ -1,13 +1,15 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: 'session-bridge: seven agent-facing texts disagree with the handlers (wake rules, reply hint, result word, OpenCode schema, model argument, empty list)'
+closed: 2026-12-26
 created: 2026-12-25
 entry_kind: bug
 log:
 - '2026-12-25 open created codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
+- '2026-12-26 open -> fixed codescout:2883ec2a-3bbf-49e8-af65-5f1551f4196e'
 severity: medium
-status_since: 2026-12-25
+status_since: 2026-12-26
 ---
 
 **Summary:** the wake rules are written in four places (the `post_notice` description, `send_message`, `commands/sessions.md`, the skill) and have drifted; three more texts promise what the code does not do. Found by the sweep of 2026-12-26 by reading the handlers; nothing was run, and no session-bridge tool was called. Another session was changing session-bridge that day: read each file's current text before you act.
@@ -32,3 +34,7 @@ status_since: 2026-12-25
 **Tests added:** none.
 
 **Resume:** the session that works on session-bridge takes 1 and 2 first (they change what an agent does about a paid wake).
+
+## Closed
+
+Fixed in 434c39ef, with tests (tests/store.rs, send.rs, opencode_send.rs, post_notice_discovery.rs, endpoints.rs, tests/dm.test.ts, test-session-bridge.mjs). The OpenCode paths ran against the fake service only: OpenCode is not installed here.
