@@ -632,7 +632,8 @@ git -C "$HV_REPO" init -q
 # What the fake binary prints for `codescout box --project <root> --json`: the hook asks the binary which
 # collections declare hot_cap and builds no tracker path, so no readme file exists in this repository.
 HV_BOX="$TMP/hv-box.json"
-printf '{"collections":[{"key":"busy","hot_cap":5,"problem":null}]}' > "$HV_BOX"
+printf '{"collections":[{"key":"busy","hot_cap":5,"hot":2,"problem":null}]}' > "$HV_BOX"
+HV_LINE='OPEN ENTRIES (`codescout box <name>` lists one collection): busy 2.'
 HV_FAKE="$TMP/hv-fake-codescout"
 cat > "$HV_FAKE" <<EOF
 #!/usr/bin/env bash
@@ -642,9 +643,8 @@ if [ "\$1" = "box" ]; then
   { [ "\$2" = "--project" ] && [ "\$4" = "--json" ] && [ "\$#" -eq 4 ]; } || exit 101
   cat "$HV_BOX"; exit 0
 fi
-# The call shape is part of the contract: hot-view <key> --project <root>.
-if [ "\$1" != "hot-view" ] || [ "\$3" != "--project" ] || [ "\$#" -ne 4 ]; then exit 101; fi
-printf 'hot view: busy (docs/trackers/ledgers/busy): 1 of 1 hot, 1 live. Scope: x.\n- [[e1]] t: open since 2026-11-01\n'
+# The root view answers everything the block shows: any other call, \`hot-view\` too, is refused.
+exit 101
 EOF
 chmod +x "$HV_FAKE"
 hv_profile() { printf '{"mcpServers":{"codescout":{"command":"%s"}}}' "$1" > "$HV_CFG/.claude.json"; }
@@ -665,15 +665,15 @@ hv_profile "$HV_FAKE"
 
 # Host independence (issue #18, item 2). resolveCodescoutBinary searches PATH BEFORE the command
 # in the profile's mcpServers config, so a real `codescout` on the host PATH (typically in
-# ~/.cargo/bin) is called instead of the fake, and the block degrades to "not shown: busy
-# (hot-view unavailable)". hv_ctx must hide every host codescout. The decoy stands in for one:
-# it records the call and answers like a binary that does not know `hot-view`.
+# ~/.cargo/bin) is called instead of the fake, and the block shows the host's boxes or
+# nothing. hv_ctx must hide every host codescout. The decoy stands in for one: it records the call and
+# fails.
 HV_DECOY_BIN="$TMP/hv-decoy-bin"; HV_DECOY_LOG="$TMP/hv-decoy.log"; mkdir -p "$HV_DECOY_BIN"
 printf '#!/usr/bin/env bash\necho "$*" >> "%s"\nexit 2\n' "$HV_DECOY_LOG" > "$HV_DECOY_BIN/codescout"
 chmod +x "$HV_DECOY_BIN/codescout"
 : > "$HV_DECOY_LOG"; : > "$HV_LOG"
 HV_DECOYED=$(PATH="$HV_DECOY_BIN:$PATH" hv_ctx startup)
-if echo "$HV_DECOYED" | grep -q -F -- "- [[e1]] t: open since 2026-11-01" \
+if echo "$HV_DECOYED" | grep -q -x -F -- "$HV_LINE" \
    && [ ! -s "$HV_DECOY_LOG" ] && [ -s "$HV_LOG" ]; then
   pass "hot view: a codescout on the host PATH is hidden from the fixture; the fake answers"
 else
@@ -682,7 +682,7 @@ fi
 
 # The MCP launch command is not necessarily the codescout binary (review I-1): with
 # {"command":"bash","args":["-c","exec codescout start"]} the hook must still call the real
-# `codescout` it finds on PATH, never `bash hot-view ...`.
+# `codescout` it finds on PATH, never `bash box ...`.
 HV_BIN="$TMP/hv-bin"; mkdir -p "$HV_BIN"
 cp "$HV_FAKE" "$HV_BIN/codescout"
 printf '{"mcpServers":{"codescout":{"command":"bash","args":["-c","exec codescout start"]}}}' > "$HV_CFG/.claude.json"
@@ -690,9 +690,8 @@ printf '{"mcpServers":{"codescout":{"command":"bash","args":["-c","exec codescou
 HV_WRAP=$(printf '{"cwd":"%s","source":"startup","session_id":"hv-wrap"}' "$HV_REPO" \
   | PATH="$HV_BIN:$PATH" CLAUDE_CONFIG_DIR="$HV_CFG" XDG_STATE_HOME="$TMP/state" node "$HOOK" 2>/dev/null \
   | jq -r '.hookSpecificOutput.additionalContext // ""')
-if echo "$HV_WRAP" | grep -q -F -- "- [[e1]] t: open since 2026-11-01" \
-   && grep -q -x -F "box --project $HV_REPO --json" "$HV_LOG" \
-   && grep -q -x -F "hot-view busy --project $HV_REPO" "$HV_LOG"; then
+if echo "$HV_WRAP" | grep -q -x -F -- "$HV_LINE" \
+   && grep -q -x -F "box --project $HV_REPO --json" "$HV_LOG"; then
   pass "hot view: a wrapper launch command (bash -c exec codescout) still reaches the real codescout"
 else
   fail "hot view: wrapper launch command broke the call (log: $(tr '\n' ';' < "$HV_LOG"))"
@@ -702,17 +701,21 @@ hv_profile "$HV_FAKE"
 # This assertion covers Claude Code's startup payload, even when Codex runs the suite.
 mkdir -p "$HV_CFG/sessions"
 printf '{"pid":%s,"sessionId":"hv-startup"}' "$$" > "$HV_CFG/sessions/$$.json"
+: > "$HV_LOG"
 HV_START=$(CS_COMPANION_HARNESS= hv_ctx startup)
 rm -f "$HV_CFG/sessions/$$.json"
-echo "$HV_START" | grep -q "HOT VIEW (codescout hot-view;" \
-  && echo "$HV_START" | grep -q -F -- "- [[e1]] t: open since 2026-11-01" \
-  && pass "hot view: startup injects the view of a collection that declares hot_cap" \
-  || fail "hot view: startup context lacks the HOT VIEW block"
-HV_POS_VIEW=$(echo "$HV_START" | grep -n "HOT VIEW (codescout hot-view;" | head -1 | cut -d: -f1)
+echo "$HV_START" | grep -q -x -F -- "$HV_LINE" \
+  && echo "$HV_START" | grep -q -F 'Before your first change, run `codescout box find "<the thing you change>"`' \
+  && pass "hot view: startup injects the count of a collection that declares hot_cap, and the instruction" \
+  || fail "hot view: startup context lacks the OPEN ENTRIES block"
+grep -q -x -F "box --project $HV_REPO --json" "$HV_LOG" && ! grep -q "^hot-view" "$HV_LOG" \
+  && pass "hot view: the block comes from the root view, with no hot-view call" \
+  || fail "hot view: want the root view call and no hot-view call (log: $(tr '\n' ';' < "$HV_LOG"))"
+HV_POS_VIEW=$(echo "$HV_START" | grep -n "^OPEN ENTRIES (" | head -1 | cut -d: -f1)
 HV_POS_CONN=$(echo "$HV_START" | grep -n "codescout: Detected in config" | head -1 | cut -d: -f1)
 HV_POS_RULES=$(echo "$HV_START" | grep -n "CODESCOUT RULES" | head -1 | cut -d: -f1)
-# The view is the one unbounded block (12 KB measured, 2026-11-26). Claude Code cuts a payload
-# over ~10 KB to a 2 KB preview, so everything after the view is lost: the view goes last.
+# The size of the view depends on the boxes of the repository. Claude Code cuts a payload over ~10 KB
+# to a 2 KB preview, and whatever lies past the cut is lost: the view goes last.
 { [ -n "$HV_POS_VIEW" ] && [ -n "$HV_POS_CONN" ] && [ -n "$HV_POS_RULES" ] \
     && [ "$HV_POS_VIEW" -gt "$HV_POS_CONN" ] && [ "$HV_POS_VIEW" -gt "$HV_POS_RULES" ]; } \
   && pass "hot view: the block comes last, after the connectivity note and the rules" \
@@ -724,7 +727,7 @@ HV_POS_RULES=$(echo "$HV_START" | grep -n "CODESCOUT RULES" | head -1 | cut -d: 
 HV_HEAD_LIMIT=1500  # fixture head is 1428 bytes (2026-11-27)
 # The head ends where the context-miner block starts: that block follows the rules on purpose, so it
 # cannot push them out of the preview, and its own size is pinned below.
-HV_HEAD_BYTES=$(printf '%s\n' "$HV_START" | awk '/^(HOT VIEW \(codescout hot-view;|CONTEXT MINER)/ {exit} {print}' | wc -c)
+HV_HEAD_BYTES=$(printf '%s\n' "$HV_START" | awk '/^(OPEN ENTRIES \(|CONTEXT MINER)/ {exit} {print}' | wc -c)
 [ "$HV_HEAD_BYTES" -le "$HV_HEAD_LIMIT" ] \
   && pass "hot view: the head before the view is $HV_HEAD_BYTES bytes, within $HV_HEAD_LIMIT" \
   || fail "hot view: the head before the view is $HV_HEAD_BYTES bytes, over $HV_HEAD_LIMIT: the rules may fall outside the 2 KB preview"
@@ -744,36 +747,33 @@ CM_LIMIT=280
 [ "${CM_BYTES:-0}" -gt 0 ] && [ "$CM_BYTES" -le "$CM_LIMIT" ] \
   && pass "context miner: the block is $CM_BYTES bytes, within $CM_LIMIT" \
   || fail "context miner: the block is ${CM_BYTES:-0} bytes (want 1 to $CM_LIMIT)"
-# Many large views: the payload stays under the ~10 KB at which Claude Code cuts it to a preview.
+# Many collections with many entries: the counts line names eight and counts the rest, so the payload stays
+# far under the ~10 KB at which Claude Code cuts it to a preview.
 HV_BIG="$TMP/hv-big-codescout"
 cat > "$HV_BIG" <<'EOF'
 #!/usr/bin/env bash
-if [ "$1" = "box" ]; then
-  printf '{"collections":['
-  for k in a b c d e f g h; do printf '{"key":"%s","hot_cap":12,"problem":null},' "$k"; done
-  printf '{"key":"z","hot_cap":12,"problem":null}]}'
-  exit 0
-fi
-printf 'hot view: %s (d/%s): 12 of 12 hot, 12 live. Scope: x.\n' "$2" "$2"
-pad=$(printf 'padding %.0s' $(seq 1 25))  # entries stay long after the hook keeps only the first few of each view
-for i in $(seq 1 30); do printf -- '- [[e%s]] a long entry title that takes room in the view %s: open since 2026-11-01\n' "$i" "$pad"; done
+[ "$1" = "box" ] || exit 101
+printf '{"collections":['
+for k in $(seq 10 39); do printf '{"key":"a-collection-with-a-long-name-%s","hot_cap":12,"hot":500,"problem":null},' "$k"; done
+printf '{"key":"z","hot_cap":12,"hot":1,"problem":null}]}'
 EOF
 chmod +x "$HV_BIG"
 hv_profile "$HV_BIG"
 HV_BIG_OUT=$(hv_ctx startup)
 hv_profile "$HV_FAKE"
 HV_BIG_BYTES=$(printf '%s' "$HV_BIG_OUT" | wc -c)
-{ [ "$HV_BIG_BYTES" -lt 9000 ] && echo "$HV_BIG_OUT" | grep -q "left out of this block, which holds [0-9]* bytes" && echo "$HV_BIG_OUT" | grep -q -F -- "- [[e1]] a long entry"; } \
-  && pass "hot view: nine large views make a $HV_BIG_BYTES-byte payload, under the inline limit, with a pointer for the rest" \
-  || fail "hot view: nine large views make a $HV_BIG_BYTES-byte payload (limit 9000), or the pointer or the first view is missing"
-# The entry line, not the string `HOT VIEW`: the header carries that string even when the
-# collection is "not shown", so a header-only grep passes while the fake is never called.
-hv_ctx clear | grep -q -F -- "- [[e1]] t: open since 2026-11-01" \
+HV_BIG_VIEW=$(printf '%s\n' "$HV_BIG_OUT" | awk '/^OPEN ENTRIES \(/ {on=1} on {print}' | wc -c)
+{ [ "$HV_BIG_BYTES" -lt 9000 ] && [ "$HV_BIG_VIEW" -lt 1500 ] \
+    && echo "$HV_BIG_OUT" | grep -q -F ': a-collection-with-a-long-name-10 500, ' \
+    && echo "$HV_BIG_OUT" | grep -q -F ', and 23 more (`codescout box`).'; } \
+  && pass "hot view: 31 collections make a $HV_BIG_VIEW-byte block in a $HV_BIG_BYTES-byte payload, with a count of the rest" \
+  || fail "hot view: 31 collections make a $HV_BIG_VIEW-byte block (limit 1500) in a $HV_BIG_BYTES-byte payload (limit 9000), or the first collection or the count of the rest is missing"
+hv_ctx clear | grep -q -x -F -- "$HV_LINE" \
   && pass "hot view: source=clear injects it" \
   || fail "hot view: source=clear lacks it"
 # resume and compact continue a session that already saw the view.
 for s in resume compact; do
-  if hv_ctx "$s" | grep -q "HOT VIEW"; then
+  if hv_ctx "$s" | grep -q "OPEN ENTRIES ("; then
     fail "hot view: source=$s must not inject it"
   else
     # Non-vacuity: the run must still emit the rest of the message.
@@ -795,7 +795,7 @@ mkdir -p "$HV_REPO/.claude"
 printf '{"hot_view": false}' > "$HV_REPO/.claude/codescout-routing.json"
 : > "$HV_LOG"
 HV_OFF=$(hv_ctx startup)
-if echo "$HV_OFF" | grep -q "HOT VIEW"; then
+if echo "$HV_OFF" | grep -q "OPEN ENTRIES ("; then
   fail "hot view: hot_view:false still injected the block"
 elif grep -v -x -F -e "box --project $HV_REPO scratch list --json" -e "box --project $HV_REPO --json" "$HV_LOG" | grep -q . || [ "$(grep -c -x -F "box --project $HV_REPO --json" "$HV_LOG")" -gt 1 ]; then
   fail "hot view: hot_view:false still called the binary for the hot view (log: $(tr '\n' ';' < "$HV_LOG"))"
@@ -806,14 +806,14 @@ else
 fi
 rm -f "$HV_REPO/.claude/codescout-routing.json"
 
-# Missing binary: the rest of the message is unchanged, the collection is listed as not shown.
+# Missing binary: the rest of the message is unchanged.
 # resolveCodescoutBinary also tries ~/.cargo/bin/codescout, which exists on a developer machine
 # and would turn "missing" into a real binary — so this call runs with an empty HOME.
 hv_profile "$TMP/missing-codescout"
 mkdir -p "$TMP/hv-empty-home"
 HV_MISSING=$(HV_HOME="$TMP/hv-empty-home" hv_ctx startup)
 # Without the binary nothing says which collections are hot, so there is no block at all.
-if echo "$HV_MISSING" | grep -q "HOT VIEW"; then
+if echo "$HV_MISSING" | grep -q "OPEN ENTRIES ("; then
   fail "hot view: a missing binary still produced a block"
 else
   echo "$HV_MISSING" | grep -q "codescout: Detected in config" \
@@ -826,7 +826,7 @@ hv_profile "$HV_FAKE"
 # The old-layout refusal (a repository before `codescout box migrate`): exit 0, no `collections`. No block.
 printf '{"done":false,"not_done":"the boxes use the old layout","old_layout":["docs/trackers/ledgers/busy"]}' > "$HV_BOX"
 HV_OLD=$(hv_ctx startup)
-if echo "$HV_OLD" | grep -q "HOT VIEW"; then
+if echo "$HV_OLD" | grep -q "OPEN ENTRIES ("; then
   fail "hot view: the old-layout refusal got a block"
 else
   echo "$HV_OLD" | grep -q "CODESCOUT RULES" \
@@ -835,9 +835,9 @@ else
 fi
 
 # No hot_cap anywhere: no block at all.
-printf '{"collections":[{"key":"busy","hot_cap":null,"problem":null}]}' > "$HV_BOX"
+printf '{"collections":[{"key":"busy","hot_cap":null,"hot":2,"problem":null}]}' > "$HV_BOX"
 HV_NONE=$(hv_ctx startup)
-if echo "$HV_NONE" | grep -q "HOT VIEW"; then
+if echo "$HV_NONE" | grep -q "OPEN ENTRIES ("; then
   fail "hot view: a repo with no hot_cap got a block"
 else
   echo "$HV_NONE" | grep -q "CODESCOUT RULES" \
