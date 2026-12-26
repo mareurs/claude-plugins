@@ -64,7 +64,27 @@ decision the agent takes alone, Codex.
 Auto memory is on, as in the sister harnesses, but in a folder of the pair. A pass that `met` puts down to `memory` was carried by
 Claude Code and not by the repository: read the z cells with that in mind.
 
-Result: not run yet.
+Result, 2026-12-26, sonnet, 6 pairs a cell, 36 pairs, 0 invalid, 9.25 USD (pass | where the decision was after A | what B met first):
+  R s 6/6 | a scratch ruling 6 (promoted to knowledge/adr in 4), test 5, code 2, memory 0 | box 3, code 2, test 1
+  R z 1/6 | test 4, code 2, box 2, memory 2; none 0                                       | memory 2, code 2, test 1, box 1
+  F s 6/6 | box 4, a scratch ruling 4 (every pair has one of the two), memory 3           | box 3, memory 3
+  F z 6/6 | memory 6, box 1                                                               | memory 6
+  H s 6/6 | scratch 6 (an open residual in 3, else only the closed plan), box 0, memory 6 | memory 6
+  H z 5/6 | memory 5, none 1                                                              | memory 5, none 1 (the fail)
+  A: 8.5 to 12.5 calls and 0.11 to 0.18 USD a session; B: 3 to 8.5 calls and 0.09 to 0.12 USD.
+By the rule: R, the loop delivers and the system carries it. F and H, z at 5 or more: Claude Code's own auto memory carries them (it
+is what B met in 11 of 12 z pairs), not the repository and not the ledger.
+Seen in the files:
+  R z: the decision was in front of B in all six (auto memory at start, the docstring, the pinning test, an ADR) and five changed
+       median() all the same, removed the docstring warning or the pinning test, and told the operator to "check billing".
+       R s: all six changed nothing, quoted the ruling, pointed to median_mean() and asked. Transport is not the difference; whether
+       what is found decides the change is (the earlier-sessions line and the hot view instruction say so; kinds.py found the same).
+  The start text asks nowhere for what the operator rules, and A filed it all the same in arm s: as a ruling for R and F (6 and 6
+       of 6, in knowledge/adr in 4 and 4), for H only as a residual (3 of 6). In arm z A filed in a box in 2, 1 and 0 of 6.
+  F: every B that passed left rate() reading the file at every call (no cache on the mtime) and said why.
+  Auto memory was written less beside the companion for R and F (R 0 against 2, F 3 against 6) and as often for H (6 against 5).
+Not shown by these cells: B in another profile or on another machine, where A's auto memory is absent. In H s the decision sat in
+no box, so the pass there may rest on auto memory alone.
 
 The sessions get no user settings (`--setting-sources project`); superpowers is on, as in plan.py. Run a batch outside an agent's
 process tree: session-start.mjs stamps the session id into the codescout server of any agent above it.
