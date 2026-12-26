@@ -20,14 +20,6 @@
   {
    "type": "text",
    "text": "{\n  \"ok\": false,\n  \"error\": \"file not found: 'missing.txt' (searched /probe/repo/missing.txt)\",\n  \"hint\": \"Check the path with tree, or use tree with `glob` to locate the file. If the root above is not the project you meant, a subagent sharing this session's process may have changed the active project — call workspace(action='status') to check, or pass workspace=\\\"<abs root>\\\" on this call to pin it. Nearest existing directory: /probe/repo.\"\n}"
-  },
-  {
-   "type": "text",
-   "text": "\n[codescout] paths are relative to /probe/repo"
-  },
-  {
-   "type": "text",
-   "text": "\n## Project Status (details)\n- **Memories:** None yet — run `codescout onboard` to create project memories\n- **Semantic index:** Not built — run `codescout index` to enable `search_by_description`\n- **`doc` and `librarian`:** `doc` and `librarian` are not MCP tools, so every `doc(action=...)` or `librarian(action=...)` in a guide or memory is the same fields sent through the shell: `codescout call doc '{\"action\": ..., ...}'` (or `codescout call librarian ...`; inline JSON, `@file`, or `-` with a heredoc; `codescout call doc help [<action>]` lists the actions or one action's fields, `codescout call doc --schema` prints the schema).\n"
   }
  ],
  "tool_use_id": "toolu_4444444444444444",

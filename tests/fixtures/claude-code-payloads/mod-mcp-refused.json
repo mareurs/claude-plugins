@@ -1,0 +1,19 @@
+{
+ "call": {
+  "path": "missing.txt",
+  "tool": "mcp__codescout__read_file",
+  "tool_use_id": "toolu_4444444444444444"
+ },
+ "result": {
+  "ref": 1,
+  "result": [
+   {
+    "type": "text",
+    "text": "{\n  \"ok\": false,\n  \"error\": \"file not found: 'missing.txt' (searched /probe/repo/missing.txt)\",\n  \"hint\": \"Check the path with tree, or use tree with `glob` to locate the file. If the root above is not the project you meant, a subagent sharing this session's process may have changed the active project — call workspace(action='status') to check, or pass workspace=\\\"<abs root>\\\" on this call to pin it. Nearest existing directory: /probe/repo.\"\n}"
+   }
+  ],
+  "text": "{\n  \"ok\": false,\n  \"error\": \"file not found: 'missing.txt' (searched /probe/repo/missing.txt)\",\n  \"hint\": \"Check the path with tree, or use tree with `glob` to locate the file. If the root above is not the project you meant, a subagent sharing this session's process may have changed the active project — call workspace(action='status') to check, or pass workspace=\\\"<abs root>\\\" on this call to pin it. Nearest existing directory: /probe/repo.\"\n}",
+  "isReadOnly": true
+ },
+ "agent": null
+}

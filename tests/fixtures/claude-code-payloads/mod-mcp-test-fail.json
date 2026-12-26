@@ -1,0 +1,18 @@
+{
+ "call": {
+  "command": "cargo test",
+  "tool": "mcp__codescout__run_command",
+  "tool_use_id": "toolu_4444444444444444"
+ },
+ "result": {
+  "ref": 1,
+  "result": [
+   {
+    "type": "text",
+    "text": "{\n  \"exit_code\": 101,\n  \"stdout\": \"running 400 tests\\ntest t1 ... FAILED\\ntest t2 ... FAILED\\ntest t3 ... FAILED\\ntest t4 ... FAILED\\ntest result: FAILED. 396 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s\\n\",\n  \"stderr\": \"error: test failed, to rerun pass `--lib`\\n\"\n}"
+   }
+  ],
+  "text": "{\n  \"exit_code\": 101,\n  \"stdout\": \"running 400 tests\\ntest t1 ... FAILED\\ntest t2 ... FAILED\\ntest t3 ... FAILED\\ntest t4 ... FAILED\\ntest result: FAILED. 396 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s\\n\",\n  \"stderr\": \"error: test failed, to rerun pass `--lib`\\n\"\n}"
+ },
+ "agent": null
+}

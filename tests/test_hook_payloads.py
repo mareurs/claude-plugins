@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 from datetime import date
@@ -29,6 +30,23 @@ def shell(command, **more):
 
 
 def full_run():
+    """The events of a run; each tool call has its own id."""
+    events = _events()
+    for n, e in enumerate(events):
+        if "tool_name" in e:
+            e.setdefault("tool_use_id", f"id-{n}")
+    return events
+
+
+HOST = {noun: "said" for noun in rec.HOST_NOUNS}
+
+
+def seen_by_the_mod(events=None):
+    calls = [e for e in events or full_run() if e["hook_event_name"].startswith("PostToolUse")]
+    return [("host", HOST), *(("call", {"call": {"tool": e["tool_name"], "tool_use_id": e["tool_use_id"], **({"agentId": e["agent_id"]} if "agent_id" in e else {})}, "result": {}, "agent": None}) for e in calls)]
+
+
+def _events():
     return [
         event("SessionStart", source="startup"),
         event("UserPromptSubmit", prompt="p"),
@@ -37,6 +55,9 @@ def full_run():
         event("PostToolUseFailure", "Bash", {"command": "echo '== 1 failed, 3 passed in 0.10s =='; exit 1"}, error="Exit code 1"),
         event("PreToolUse", "Write", {"file_path": "note.txt"}),
         event("PostToolUse", "Write", {"file_path": "note.txt"}, tool_response={}),
+        event("PostToolUse", "Read", {"file_path": "lines.txt"}, tool_response={}),
+        event("PostToolUse", "Read", {"file_path": "lines.txt", "offset": 2, "limit": 2}, tool_response={}),
+        event("PostToolUse", "Edit", {"file_path": "note.txt"}, tool_response={}),
         event("PreToolUse", "mcp__codescout__run_command", {"command": "seq 1 4000"}),
         shell("seq 1 4000"),
         shell("cargo test"),
@@ -61,6 +82,44 @@ def test_each_case_is_picked_from_a_run():
 def test_a_missing_case_is_named():
     with pytest.raises(rec.Incomplete, match="bash-fail"):
         rec.pick([e for e in full_run() if e["hook_event_name"] != "PostToolUseFailure"])
+
+
+def test_a_call_that_a_mod_makes_is_no_case():
+    by_a_mod = event("PostToolUse", "mcp__codescout__read_file", {"path": "x"}, tool_use_id="toolu_plugin_77")
+    assert rec.pick([by_a_mod, *full_run()])["mcp-refused"]["tool_input"] == {"path": "missing.txt"}
+
+
+def test_the_view_of_the_mod_is_joined_by_the_id_of_the_call():
+    picked = rec.pick(full_run())
+    got = rec.pick_mod(picked, seen_by_the_mod())
+    assert set(got) == {"mod-host", *(f"mod-{name}" for name in rec.MOD_CASES)}
+    for name in rec.MOD_CASES:
+        assert got[f"mod-{name}"]["call"]["tool_use_id"] == picked[name]["tool_use_id"]
+
+
+def test_what_the_mod_did_not_see_is_named():
+    picked = rec.pick(full_run())
+    with pytest.raises(rec.Incomplete, match="mod-edit"):
+        rec.pick_mod(picked, [s for s in seen_by_the_mod() if s[1].get("call", {}).get("tool") != "Edit"])
+    without = {k: v for k, v in HOST.items() if k != "agent.spawn"}
+    with pytest.raises(rec.Incomplete, match="agent.spawn"):
+        rec.pick_mod(picked, [("host", without), *seen_by_the_mod()[1:]])
+
+
+def test_the_ids_of_a_run_are_replaced_in_what_the_mod_saw():
+    got = rec.clean({"call": {"agentId": "abc123", "tool_use_id": "toolu_9"}}, TOP, [{"agent_id": "abc123"}, {"tool_use_id": "toolu_9"}])
+    assert got["call"] == {"agentId": rec.IDS["agent_id"], "tool_use_id": rec.IDS["tool_use_id"]}
+
+
+def test_an_id_that_is_in_the_name_of_the_folder_does_not_damage_the_path():
+    top = "/tmp/hook-payloads-xa1bcdef"
+    assert rec.clean({"agent_id": "a1", "cwd": f"{top}/repo", "mtimeMs": 1798323961264.8}, top) == {
+        "agent_id": rec.IDS["agent_id"], "cwd": "/probe/repo", "mtimeMs": 1}
+
+
+def test_the_keys_of_the_envelope_are_those_of_the_mod():
+    text = (rec.ROOT / "codescout-companion/hooks/core/mod-input.mjs").read_text()
+    assert tuple(re.findall(r"'(\w+)'", re.search(r"RESERVED = new Set\(\[(.*?)\]", text)[1])) == rec.ENVELOPE
 
 
 def test_a_recording_holds_nothing_of_the_machine():
@@ -94,6 +153,8 @@ def test_the_comparison_names_what_is_gone_changed_and_new():
     assert rec.compare(old, new) == ["a: x is array, was object", "a: x.n is gone", "a: x.stdout is gone", "a: x[] is new", "a: x[].text is new",
                                      "b: the case is gone", "c: the case is new"]
     assert rec.compare(old, old) == []
+    assert rec.compare({"m": {"call": {"tool": "t", "command": "c", "description": "d"}}}, {"m": {"call": {"tool": "t"}}}) == []
+    assert rec.compare({"m": {"call": {"tool": "t", "agentId": "a"}}}, {"m": {"call": {"tool": "t"}}}) == ["m: call.agentId is gone"]
 
 
 def old_recordings(folder):
@@ -135,6 +196,10 @@ for flag in ("--max-budget-usd 0.25", "--model haiku", "--setting-sources projec
 assert not [k for k in os.environ if k.startswith(("CLAUDE_CODE", "CODESCOUT_")) and k != "CODESCOUT_RESIDENT_ROOT"]
 settings = json.loads(sys.argv[sys.argv.index("--settings") + 1])
 log = settings["hooks"]["Stop"][0]["hooks"][0]["command"].split()[-1]
+seen = os.path.join(os.path.dirname(log), "seen")
+assert seen in open(os.path.join(sys.argv[sys.argv.index("--plugin-dir") + 1], "hooks", "register.ts")).read()
+for n, (kind, value) in enumerate(%r):
+    json.dump(value, open(os.path.join(seen, f"{n:03}-{kind}"), "w"))
 open(log, "w").write("".join(json.dumps({**e, "cwd": os.getcwd()}) + "\\n" for e in %r))
 print(json.dumps({"type": "system", "subtype": "init", "claude_code_version": "9.9.9"}))
 print(json.dumps({"type": "result", "subtype": "success", "total_cost_usd": 0.05}))
@@ -145,7 +210,7 @@ def test_a_run_that_skips_a_step_writes_nothing(tmp_path):
     out = tmp_path / "out"
     out.mkdir()
     (out / "bash-pass.json").write_text("{}")
-    r = run_with_fake_claude(tmp_path, FAKE_RUN % full_run()[:4])
+    r = run_with_fake_claude(tmp_path, FAKE_RUN % (seen_by_the_mod(), full_run()[:4]))
     assert r.returncode == 2 and "bash-fail" in r.stderr
     assert [p.name for p in out.iterdir()] == ["bash-pass.json"] and (out / "bash-pass.json").read_text() == "{}"
 
@@ -155,10 +220,11 @@ def test_a_full_run_writes_every_case_and_reports_the_changes(tmp_path):
     out.mkdir()
     (out / "stop.json").write_text(json.dumps({"agent_id": "x"}))
     (out / "a-case-of-the-past.json").write_text("{}")
-    r = run_with_fake_claude(tmp_path, FAKE_RUN % full_run())
+    r = run_with_fake_claude(tmp_path, FAKE_RUN % (seen_by_the_mod(), full_run()))
     assert r.returncode == 1, r.stderr
-    assert {p.stem for p in out.iterdir()} == {*rec.CASES, "_recorded"}
+    assert {p.stem for p in out.iterdir()} == {*rec.CASES, *(f"mod-{name}" for name in (*rec.MOD_CASES, "host")), "_recorded"}
     assert json.loads((out / "_recorded.json").read_text())["claude_code"] == "9.9.9"
+    assert json.loads((out / "mod-subagent-bash.json").read_text())["call"]["agentId"] == rec.IDS["agent_id"]
     assert "a-case-of-the-past: the case is gone" in r.stdout
     lines = r.stdout.split("stop: agent_id is gone\n")[1].splitlines()  # and the hooks on Stop that read it
     assert lines[:2] == ["      read by codescout-companion/hooks/wake-vs-agent-stop.mjs", "      read by session-bridge/mcp-server/src/hook.rs"]
@@ -201,8 +267,8 @@ NOT_RECORDED = {"PreCompact"}
 def unsent(recordings):
     """{(file, field)} a hook reads and no recording of an event it is registered for holds."""
     sent = {}
-    for name, payload in recordings.items():
-        sent.setdefault(rec.CASES[name][0], set()).update(payload)
+    for name in rec.CASES:
+        sent.setdefault(rec.CASES[name][0], set()).update(recordings[name])
     return {(file, field) for file, field, events in rec.hook_fields()
             if events - NOT_RECORDED and not any(field in sent.get(e, ()) for e in events)}
 
@@ -262,5 +328,5 @@ def test_every_registered_command_is_read():
 
 def test_the_recordings_are_whole_and_clean():
     recordings = rec.load()
-    assert set(recordings) == set(rec.CASES)
+    assert set(recordings) == {*rec.CASES, *(f"mod-{name}" for name in (*rec.MOD_CASES, "host"))}
     assert not rec.re.findall(rf"{rec.MACHINE_PATH}|[\w.+-]+@[\w-]+\.\w+", json.dumps(recordings))

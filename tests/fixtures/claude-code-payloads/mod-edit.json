@@ -1,0 +1,37 @@
+{
+ "call": {
+  "replace_all": false,
+  "file_path": "/probe/repo/note.txt",
+  "old_string": "hello",
+  "new_string": "bye",
+  "tool": "Edit",
+  "tool_use_id": "toolu_4444444444444444"
+ },
+ "result": {
+  "ref": 1,
+  "result": {
+   "filePath": "/probe/repo/note.txt",
+   "oldString": "hello",
+   "newString": "bye",
+   "originalFile": "hello",
+   "structuredPatch": [
+    {
+     "oldStart": 1,
+     "oldLines": 1,
+     "newStart": 1,
+     "newLines": 1,
+     "lines": [
+      "-hello",
+      "\\ No newline at end of file",
+      "+bye",
+      "\\ No newline at end of file"
+     ]
+    }
+   ],
+   "userModified": false,
+   "replaceAll": false
+  },
+  "text": "The file /probe/repo/note.txt has been updated successfully. (file state is current in your context — no need to Read it back)"
+ },
+ "agent": null
+}

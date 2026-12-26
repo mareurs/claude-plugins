@@ -22,9 +22,9 @@ for F in register.ts box-tool.ts; do
   else ok "$F has no node: import, import() or require("; fi
 done
 
-# The fixtures the mod's tests replay are generated from the shared core fixtures.
+# The fixtures the mod's tests replay are generated from the shared core fixtures and the recordings.
 if node "$ROOT/scripts/gen-companion-mod-fixtures.mjs" --check >/dev/null 2>&1; then
-  ok "tests/fixtures.generated.ts matches hooks/core/fixtures/*.json"
+  ok "tests/fixtures.generated.ts matches hooks/core/fixtures/*.json and the recordings"
 else bad "tests/fixtures.generated.ts drifted" "run node scripts/gen-companion-mod-fixtures.mjs"; fi
 
 # The box tool's self-bin lookup (FIND_BIN, a shell string exported by hooks/box-tool.ts) is run for real:

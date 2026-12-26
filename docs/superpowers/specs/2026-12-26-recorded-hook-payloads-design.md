@@ -13,6 +13,8 @@ An update of Claude Code must not stop a hook in silence. Buddy's mood signals n
 3. **A notice**, printed by `tests/run-all.sh`: recorded on X, installed is Y, run this. It never fails the run. *(call)* It prints only when the recordings are also at least 14 days old: Claude Code went from 2.1.318 to 2.1.358 in 51 days, and a line that is always there is not read.
 4. **A comparison at each recording**: the fields that are gone, changed in type, or new. *(call)* Which hook reads a lost field is the answer of the test in 2, so the recorder runs the same function and names the hooks.
 
+5. **What a mod sees** (added 2026-12-27). The guards of the companion's mod (`hooks/register.ts`) get objects, not a hook payload. A second plugin of the same session, a mod, records each call and result, and the answers of `$` that the companion's mod reads. `hooks/core/mod-input.test.mjs` holds the two views against each other: from the mod's view of a call, `hooks/core/mod-input.mjs` must build what the command hook got. The mod's own tests compare the redirect's answer for Read with the recorded native record, and for Write, Edit and Bash the fields and their types. The forms of a `read_file` reply (whole, head, outline, cut range, refusal, markdown) are recorded as well, and `hooks/core/read-reply.mjs` takes the file out of them. *(call)* Of an agent and of the session only the fields that the mod reads are kept: the others come and go between two runs.
+
 ## Approaches
 
 - **Payloads recorded by a paid run on demand** (picked): the real host writes them; measured 0.007 to 0.010 USD and 16 seconds.
@@ -22,7 +24,7 @@ An update of Claude Code must not stop a hook in silence. Buddy's mood signals n
 ## Not covered
 
 - Codex, OpenCode and the other hosts.
-- The guards of the companion's mod (`hooks/register.ts`): Claude Code hands them objects, not a hook payload. They need a recording from inside a mod.
 - A false sentence in a text. `scripts/check-codescout-surface.py` finds calls that do not exist; a wrong claim about behaviour needs a test that runs the claim.
+- Grep and Glob of the mod's redirect: the recorded build offers neither tool, so their answers are still held against records written by hand.
 - PreCompact: a headless run of this length does not compact.
 - The texts inside a codescout answer: they are codescout's contract, not Claude Code's.
