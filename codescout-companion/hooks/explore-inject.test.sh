@@ -7,7 +7,7 @@
 #  2. E2E output-shape tests driving the whole hook with synthetic Agent payloads
 #     (CS_EXPLORE_INJECT_FORCE=1 bypasses the codescout gate).
 #  3. Replay of the real-world eval corpus (explore-inject.fixtures.jsonl),
-#     guarded — rows whose cwd isn't present on this machine are skipped.
+#     guarded — rows whose cwd, or whose repo to inject, isn't present on this machine are skipped.
 
 set -uo pipefail
 
@@ -143,6 +143,7 @@ if [ -f "$FIX" ]; then
     path=$(printf '%s' "$line" | jq -r '.path')
     exp=$(printf '%s'  "$line" | jq -r '.expect')
     if [ ! -d "$cwd" ]; then SKIP=$((SKIP+1)); continue; fi
+    if [ "$exp" = inject ] && [ ! -e "$path" ]; then SKIP=$((SKIP+1)); continue; fi
     ok "fixture: ${cwd##*/} :: ${path##*/}" "$(fclass "$cwd" "$path")" "$exp"
   done < "$FIX"
 fi
