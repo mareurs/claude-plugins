@@ -10,6 +10,7 @@
 //   cs-liveness           codescout     proof of life: clear the redirect breaker, stamp the slot
 //   cs-verified-relocate  codescout     move a verified advice from the result to hook context
 //   native-delivery       Read|Edit|Write what rests on the file (`codescout box at`), as context
+//   review-range          Bash, run_command  a review package that holds commits of other sessions
 //
 // No `node:` import here: the cores run in a Node command hook and in a Claude Code mod.
 import { readAgentRoot, recordAgentRoot } from './agent-records.mjs';
@@ -17,6 +18,7 @@ import { join, dirname, basename, isAbsolute } from './io.mjs';
 import { breakerFile, refreshLivenessStamp, resolveProjectRoot, repoLayout } from './lib-core.mjs';
 import { relocateVerifiedAdvice } from './verified-relocate.mjs';
 import { nativeDeliveryContext } from './native-delivery.mjs';
+import { reviewRangeContext } from './review-range.mjs';
 
 /** The user's home as the hooks resolve it: HOME, then USERPROFILE, then the port's home. */
 const homeOf = (io) => io.env('HOME') || io.env('USERPROFILE') || io.home;
@@ -484,6 +486,11 @@ export async function postTool(input, io, facts) {
   // A native Read, Edit or Write: what rests on the file. The core gates on the tool and never throws.
   try {
     say(await nativeDeliveryContext(input, io));
+  } catch {
+    // skipped
+  }
+  try {
+    say(await reviewRangeContext(input, io));
   } catch {
     // skipped
   }

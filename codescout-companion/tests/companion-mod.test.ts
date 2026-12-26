@@ -252,6 +252,29 @@ test('Bash: a simple read-only command shows codescout run_command and its own r
   expect(a.context[0]).toContain('Bash is not used here')
 })
 
+// The redirect answers Bash without the hook that follows a call, so it runs this check itself.
+test('Bash: a review package that holds commits of another session is named on the redirected call', async ($, on) => {
+  const commit = (sha: string, subject: string, session: string) =>
+    `commit ${sha.repeat(40)}\nAuthor: T <t@example.com>\nDate:   now\n\n    ${subject}\n    \n    Session-Id: ${session}\n\n`
+  const pkg = (peer: string) =>
+    `# Review package: x..y\n\n## Commits\n${commit('a', 'peer work', peer)}${commit('b', 'my work', 'sess-1')}\n## Files changed\n`
+  setup(on, { files: { '/r/mixed.diff': pkg('sess-2'), '/r/own.diff': pkg('sess-1') } })
+  // modIo starts from session.info; setup does not answer it
+  on('session.info', () => ({ value: { platform: 'linux', transcriptPath: '' } }))
+  on('mcp.call', (_, e) =>
+    ok(JSON.stringify({ exit_code: 0, stdout: `wrote /r/${String(e.args.command).split(' ').pop()}.diff: 2 commit(s), 9 bytes\n`, stderr: '' })),
+  )
+
+  const mixed: any = await $.tool.call({ tool: 'Bash', command: 'bash review-package p a b mixed' })
+  const own: any = await $.tool.call({ tool: 'Bash', command: 'bash review-package p a b own' })
+
+  expect(mixed.context.length).toBe(2)
+  expect(mixed.context[0]).toContain('native Bash ran as codescout run_command')
+  expect(mixed.context[1]).toContain('[cs-hint] This review package holds commits of other sessions, 1 of 2:')
+  expect(mixed.context[1]).toContain('aaaaaaaaa peer work (session sess-2)')
+  expect(own.context.length).toBe(1)
+})
+
 // Any other command (chaining, pipes, jq, make) is answered by run_command too; effect is telemetry only.
 for (const command of ['echo a && echo b', 'echo a; uname -sr', 'jq -r .version package.json', 'ls | wc -l', 'make']) {
   test(`Bash: ${command} is answered by run_command with effect write`, async ($, on) => {

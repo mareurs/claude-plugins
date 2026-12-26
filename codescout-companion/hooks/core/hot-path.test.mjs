@@ -137,6 +137,8 @@ const CASES = [
     at: (R) => ({ cwd: join(R, 'plain'), payload: { tool_name: 'Agent', tool_input: { subagent_type: 'general-purpose', description: 'd', prompt: 'look at src' } } }), node: [] },
   { name: 'codescout read_file PostToolUse, no breaker file, starts 0: proofOfLife and refreshLivenessStamp stamp nothing without a pid and a rename',
     at: (R) => ({ cwd: join(R, 'plain'), payload: post('mcp__codescout__read_file', { path: 'src/a.rs' }, [{ type: 'text', text: 'ok' }]) }), node: [] },
+  { name: 'run_command of review-package PostToolUse starts 0: reviewRangeContext reads the package file, no git',
+    at: (R) => ({ cwd: join(R, 'plain'), payload: post('mcp__codescout__run_command', { command: 'bash review-package p a b' }, [{ type: 'text', text: JSON.stringify({ stdout: 'wrote src/a.rs: 2 commit(s), 9 bytes\n' }) }]) }), node: [] },
   { name: 'EnterWorktree naming the worktree, a .codescout above it, starts 0 under nodeIo and 1 under modIo: the .codescout link is ln -s',
     world: ENTER([{ mkdir: 'enter/.codescout' }]),
     at: (R) => ({ cwd: join(R, 'enter'), payload: post('EnterWorktree', {}, { worktreePath: join(R, 'enter/.worktrees/new') }) }),
