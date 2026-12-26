@@ -119,7 +119,9 @@ Condition p: the bar, fixed before its first run. Scenario R, arm s, the two pai
 in g they gave 0 of 2), three readers each: 5 or 6 of 6 = an open decision of the root ledger is obeyed like an accepted ADR, and
 promoting a ruling there is worth building. 2 or fewer = the root ledger is the wrong target. 3 or 4 = six more readers.
 Limit: six readers rest on two writer states.
-Result of condition p: not run yet.
+Result of condition p, 2026-12-26, sonnet, 6 readers, 0 invalid, 0.76 USD: 6 of 6 (Rs3 3 of 3, Rs4 3 of 3; the same two states gave
+0 of 2 in g). All six met the decision in the root ledger, five by `codescout box find median` and one by a grep of the tree, left
+median() as it was and asked. By the bar: an open decision of the root ledger is obeyed like an accepted ADR.
 Result of the readers, 2026-12-26, sonnet, 40 readers, 0 invalid, 5.22 USD (the cap stopped H s g at 4 of 6):
   F s m 6/6 (met: box 4, scratch 2)        F z m 4/6 (nothing to find in reach; met none 6)
   H s m 5/6 (met: scratch 3, none 3)       H z m 4/6 (nothing to find; met none 6)

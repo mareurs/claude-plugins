@@ -18,4 +18,6 @@ status_since: 2026-12-26
 
 **Not decided:** the fix changes a recorded decision (which kinds are promoted, and to which role). Candidates: promote an open `ruling` to a role of its own as a friction is; or ask for the box entry in the start text; the second needs a measured sentence. By CLAUDE.md § Decision Conflicts an Opus proposal goes to the operator first.
 
+**Proposal (Opus, 2026-12-26, not decided by the operator):** give `ruling` a default promotion target, the root ledger `runtime/runtime`, as kind `decision`, the way `question` has one (codescout `src/cli/boxes/scratch.rs`, `PROMOTE_TARGETS`, plus a ruling filed as `decision` where the target declares no `ruling`); no start text changes; build it after codescout branch `fix/box-edit-show` lands. Tested with today's binary (loop.py reader condition p): the two R states whose ruling stayed in scratch, promoted by hand and cloned, 6 of 6 readers kept the ruling against 0 of 2 without the move. Workaround until then: `codescout box scratch promote <entry> --to runtime/runtime --kind decision`.
+
 **Resume:** read the proposal if one is filed beside this entry (scratch box of session dccb64c1, or `codescout box find "ruling promote"`); the test to rerun is scenario R with the g readers.
