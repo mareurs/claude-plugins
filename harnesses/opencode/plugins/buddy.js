@@ -100,9 +100,8 @@ export function errorText(event) {
 }
 
 // Claude Code hands a hook an MCP tool's answer as structured data, and buddy reads it that
-// way: `isinstance(tool_response, dict) and "output_id" in tool_response` marks a run_command
-// buffer (the ignored-buffer [cs-hint] keys on it), and tool_response["project_root"] is the
-// home root a workspace(activate) records. OpenCode gives the answer as text, so a codescout
+// way (`read_tool_result` in buddy/scripts/hook_helpers.py): "ok", "error" and "exit_code" tell a
+// failed call. OpenCode gives the answer as text, so a codescout
 // answer that is a JSON object is passed parsed. Only the FIRST text part is parsed: another
 // bridge may already have appended its own advisory to result.content.
 export function toolResponse(event, toolName = ccToolName(event?.tool)) {

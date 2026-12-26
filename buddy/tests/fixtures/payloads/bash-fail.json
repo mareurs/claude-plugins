@@ -1,0 +1,24 @@
+{
+ "session_id": "11111111-1111-4111-8111-111111111111",
+ "transcript_path": "/probe/transcript.jsonl",
+ "cwd": "/probe/project",
+ "prompt_id": "c0ea4f7f-1f6d-4f7c-ac87-fe345785e8cb",
+ "permission_mode": "default",
+ "effort": {
+  "level": "medium"
+ },
+ "model": "claude-haiku-5-5",
+ "context_window": {
+  "context_window_size": 1000000
+ },
+ "hook_event_name": "PostToolUseFailure",
+ "tool_name": "Bash",
+ "tool_input": {
+  "command": "echo '== 1 failed, 3 passed in 0.10s =='; exit 1",
+  "description": "Print failing test summary line and exit 1"
+ },
+ "tool_use_id": "toolu_01R2a8SdpNAYAh4QYFdDH4Eo",
+ "error": "Exit code 1\n== 1 failed, 3 passed in 0.10s ==",
+ "is_interrupt": false,
+ "duration_ms": 27
+}

@@ -225,6 +225,7 @@ cat > "$RECON_WORK/.buddy/$RECON_SID/state.json" <<EOF
 {"version":1,"current_session_id":"$RECON_SID","signals":{"context_pct":0,"last_edit_ts":0,"last_commit_ts":0,"session_start_ts":1700000000,"prompt_count":0,"tool_call_count":0,"last_test_result":null,"recent_errors":[],"idle_ts":0,"cs_active_project":null,"root_cwd":null},"derived_mood":"flow","suggested_specialist":null,"last_mood_transition_ts":0,"active_specialists":[],"parent_sid":""}
 EOF
 echo "$RECON_SID" > "$RECON_WORK/.buddy/.current_session_id"
+echo '{"version":1,"transcript_offset":0,"skills":{"codescout-companion:reconnaissance":{"count":1,"last_ts":1}}}' > "$RECON_WORK/.buddy/$RECON_SID/loaded_skills.json"
 
 # Stage a sibling-plugin recon SKILL.md so the reload block can find it.
 # Mirror real cache layout: <fake-claude>/plugins/cache/sdd-misc-plugins/{buddy,codescout-companion}/<ver>
@@ -248,6 +249,12 @@ RECON_OUT=$(python3 "$FAKE_BUDDY_ROOT/hooks/hook_dispatch.py" session-start <<< 
 echo "$RECON_OUT" | grep -q "reconnaissance" \
   && pass "codescout detected: reconnaissance included in reload" \
   || fail "codescout detect not honored — output: $(echo "$RECON_OUT" | head -c 400)"
+
+rm "$RECON_WORK/.buddy/$RECON_SID/loaded_skills.json"
+NEVER_OUT=$(python3 "$FAKE_BUDDY_ROOT/hooks/hook_dispatch.py" session-start <<< "$RECON_EVENT")
+[ -z "$(grep -i "reconnaissance" <<< "$NEVER_OUT")" ] \
+  && pass "a session that never loaded reconnaissance is not told that it was reloaded" \
+  || fail "reconnaissance announced without having been loaded — output: $(echo "$NEVER_OUT" | head -c 400)"
 
 echo "$RECON_OUT" | grep -q "Reconnaissance test stub" \
   && pass "codescout detected: SKILL.md body inlined via sister-scope" \

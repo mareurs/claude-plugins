@@ -455,9 +455,9 @@ def test_render_reload_block_spilled_form_keeps_the_arrival_instruction(tmp_path
     assert "prompt-hamsa" in block
     assert "buddy:reloaded" in block
     assert "sid-2" in block and "prev" in block and "compact" in block
-    # and it tells the model to use native Read, not read_markdown
+    # and it tells the model to use native Read, not read_file
     assert "`Read`" in block
-    assert "read_markdown" in block
+    assert "not `read_file`" in block
 
 
 def test_render_reload_block_spilled_pointer_reads_only_when_the_body_is_missing(tmp_path):
@@ -487,7 +487,7 @@ def test_render_reload_block_spilled_pointer_reads_only_when_the_body_is_missing
     assert "already in your context" in block
     assert "do not read" in block.lower()
     # the guard-exempt `Read` advice survives
-    assert "`Read`" in block and "read_markdown" in block
+    assert "`Read`" in block and "not `read_file`" in block
 
 
 
@@ -644,6 +644,10 @@ def test_session_start_total_stdout_stays_under_the_cap(tmp_path, capsys):
     (proj / ".codescout").mkdir(parents=True)
     (proj / ".codescout" / "project.toml").write_text('[project]\nname="probe"\n')
     (proj / ".git").mkdir()
+    (proj / ".buddy" / "sid-total").mkdir(parents=True)
+    (proj / ".buddy" / "sid-total" / "loaded_skills.json").write_text(
+        '{"skills": {"codescout-companion:reconnaissance": {"count": 1, "last_ts": 1}}}'
+    )
 
     hook_helpers.handle_session_start(
         {

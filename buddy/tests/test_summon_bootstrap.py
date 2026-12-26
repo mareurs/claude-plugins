@@ -83,6 +83,15 @@ def test_payload_assembly_order_and_frontmatter_strip(plugin):
     assert body_at < protocol_at < gates_at
     # binding files absent in project → Live State soft-skipped entirely
     assert "## Live State" not in payload
+def test_the_payload_names_the_directory_a_skill_calls_skill_dir(plugin):
+    plug, project = plugin
+    skill = plug / "skills" / "foo-bar"
+    (skill / "SKILL.md").write_text(SKILL_WITH_FM + "\nRun `<skill dir>/sql/x.sql`.\n")
+    sb.bootstrap(_event(project, "/buddy:summon foo-bar"))
+    payload = (project / ".buddy" / "sid-1" / "summon-payload-foo-bar.md").read_text()
+    assert f"Run `{skill}/sql/x.sql`" in payload
+
+
 def test_large_payload_spilled_not_inlined(plugin):
     plug, project = plugin
     out = sb.bootstrap(_event(project, "/buddy:summon foo-bar", sid="sid-7"))

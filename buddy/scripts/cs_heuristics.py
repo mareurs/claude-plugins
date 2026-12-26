@@ -33,7 +33,6 @@ def check(event: dict, session_log: list[dict], root_cwd: str = "") -> str | Non
         checks = [
             _check_structural_edit,
             lambda e, l: _check_forgot_restore(e, l, root_cwd),
-            _check_ignored_buffer_ref,
             _check_native_bash_on_source,
             _check_grep_for_concept,
         ]
@@ -134,6 +133,8 @@ def _check_forgot_restore(event: dict, session_log: list[dict], root_cwd: str = 
     tool_input = event.get("tool_input") or {}
     if not is_workspace_activate(event.get("tool_name", ""), tool_input):
         return None
+    if event.get("agent_id"):
+        return None  # a subagent's activate moves only that subagent: it has no home to restore
 
     path = tool_input.get("path", "")
 
@@ -157,40 +158,6 @@ def _check_forgot_restore(event: dict, session_log: list[dict], root_cwd: str = 
 
     # No prior activation in this session — first foreign activation, silent.
     return None
-
-
-def _check_ignored_buffer_ref(event: dict, session_log: list[dict]) -> str | None:
-    """Detect when a run_command output buffer is ignored by the next call."""
-    if len(session_log) < 2:
-        return None
-
-    prev = session_log[-2]
-
-    # Previous call must be run_command whose output contained a buffer ref
-    if prev.get("tool") != "mcp__codescout__run_command":
-        return None
-
-    # Only fire when the previous call actually produced a buffer (outcome="buffered").
-    # Checking args for "@cmd_" caused false positives when grep patterns or command
-    # strings contained that substring literally.
-    if prev.get("outcome") != "buffered":
-        return None
-
-    # Current call should reference the buffer — check tool_input for @cmd_
-    tool_input = event.get("tool_input") or {}
-    input_str = str(tool_input)
-    if "@cmd_" in input_str:
-        return None  # good — they're using the buffer
-
-    # Only fire if current call is a codescout tool (not a random Edit/Bash)
-    tool = event.get("tool_name", "")
-    if not tool.startswith("mcp__codescout__"):
-        return None
-
-    return (
-        "Large output was buffered as `@cmd_*`. Query it with "
-        "`run_command('grep PATTERN @cmd_id')` instead of ignoring."
-    )
 
 
 def _check_native_bash_on_source(event: dict, session_log: list[dict]) -> str | None:

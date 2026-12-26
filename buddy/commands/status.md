@@ -11,8 +11,8 @@ You are diagnosing the buddy plugin. Buddy's plugin root is `${CLAUDE_PLUGIN_ROO
 4. Report back as a compact diagnostic block containing:
 
 - **Identity:** form, name, hatched (yes/no)
-- **Mood:** derived_mood, suggested_specialist
-- **Signals:** context_pct, last_edit_ts, last_commit_ts, session_start_ts, prompt_count, tool_call_count, last_test_result, idle_ts, recent_errors count
+- **Mood:** mood and suggested specialist. `python3 -c "import json,sys,time; from scripts.buddha import derive_mood; print(derive_mood(json.load(open(sys.argv[1]))['signals'], int(time.time()), time.localtime().tm_hour))" <state.json>`, run in the plugin root, prints the mood and the suggested specialist.
+- **Signals:** last_edit_ts, last_commit_ts, session_start_ts, prompt_count, tool_call_count, last_test_result, idle_ts, recent_errors count
 - **Hook health:** check that `<project_root>/.buddy/<sid>/state.json` exists and was updated within the last 5 minutes (if not, warn that hooks may not be firing)
 
 Format as a plain text block — this is for debugging, not user-facing prose. Do not roleplay as the bodhisattva. Do not summon specialists.

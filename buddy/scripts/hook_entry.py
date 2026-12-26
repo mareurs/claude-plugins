@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import os
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 
@@ -122,6 +123,11 @@ def run_session_start(event: dict, plugin_root: Path, ppid: int) -> int:
                         f"→ memory: auto-trigger enabled — most-overdue: {r}\t{target}. "
                         "Run /buddy:consolidate to start the dry-run."
                     )
+                    from scripts.memory import read_channel_meta, write_channel_meta
+                    write_channel_meta(r, {
+                        **read_channel_meta(r),
+                        "last_auto_dry_run_attempt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                    })
                     break
         except Exception:
             pass

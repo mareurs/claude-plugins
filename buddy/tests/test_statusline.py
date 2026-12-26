@@ -95,7 +95,7 @@ def test_render_never_raises_on_unknown_form():
 
 
 def test_render_derives_mood_when_only_signals_set():
-    """statusline must compute mood from signals, not just echo derived_mood."""
+    """statusline must compute mood from signals, not from a stored field."""
     identity = {
         "version": 1,
         "form": "owl-of-clear-seeing",
@@ -378,7 +378,6 @@ def test_statusline_reads_session_scoped_state(tmp_path, monkeypatch, capsys):
     # Seed session-scoped state with a distinctive value
     sid = "sid-test-xyz"
     state = default_state()
-    state["derived_mood"] = "stuck"
     state["active_specialists"] = ["debugging-yeti"]
     save_state(session_state_path(tmp_path, sid), state)
 

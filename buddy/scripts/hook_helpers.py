@@ -4,6 +4,7 @@ Each handler is called by the hook dispatcher (hooks/hook_dispatch.py), which
 passes the Claude Code hook event JSON. All handlers are silent on failure.
 """
 import fnmatch
+import json
 import os
 import re
 from pathlib import Path
@@ -285,14 +286,22 @@ def handle_session_start(event: dict, path: Path) -> None:
             else:
                 carried_specialists = list(state.get("active_specialists", []) or [])
 
-            # Reconnaissance is re-injected (the sole auto-reload) when
-            # codescout-companion is the backend. Detect via the onboarding
+            # Reconnaissance is re-injected (the sole auto-reload) when this session
+            # loaded it and codescout-companion is the backend. Detect via the onboarding
             # convention (.codescout/project.toml), matching detect.py's
             # _find_project_dir resolution. (We avoid the .buddy/$SID/recon-loaded
             # marker because hook ordering is alphabetical: buddy runs before
             # codescout-companion, so the marker isn't present yet.)
             cs_project_dir = project_root / ".codescout"
-            recon_reload = (cs_project_dir / "project.toml").is_file()
+            from scripts.skill_ledger import loaded_skills, scan_from_event
+            scan_from_event(event)  # the ledger is otherwise a prompt behind
+            recon_reload = (cs_project_dir / "project.toml").is_file() and (
+                "reconnaissance" in carried_specialists
+                or any(
+                    skill.split(":")[-1] == "reconnaissance"
+                    for skill in loaded_skills(project_root, prev_sid or incoming_sid)
+                )
+            )
 
             if source == "compact":
                 # Released = everything summoned except recon (recon is
@@ -348,7 +357,7 @@ def handle_session_start(event: dict, path: Path) -> None:
         # Specialists are never auto-reloaded: on resume their bodies are already
         # in the restored transcript; on compact they are released with a dismissal
         # notice and re-summoned manually. Reconnaissance is the one exception —
-        # re-injected on compact when codescout is the backend.
+        # re-injected on compact when the session had loaded it.
         if source == "compact":
             try:
                 import sys as _sys
@@ -399,6 +408,42 @@ def handle_session_start(event: dict, path: Path) -> None:
         pass
 
 
+def read_tool_result(event: dict) -> dict:
+    """What a finished tool call answered: {"text", "json", "error"}.
+
+    The shapes are those of buddy/tests/fixtures/payloads/ (captured from Claude Code):
+      Bash:            tool_response {"stdout", "stderr", ...}
+      an MCP tool:     tool_response [{"type": "text", "text": ...}]; Codex wraps the list in {"content": [...]}
+      a failed call:   the event PostToolUseFailure, with `error` and no tool_response
+    A codescout answer is JSON in the first text block; a refusal is {"ok": false, "error"}, a shell command that failed holds
+    a non-zero `exit_code`. The OpenCode adapter sends `tool_output`, `tool_error` and the answer already parsed.
+    """
+    response = event.get("tool_response")
+    parsed, text = {}, event.get("tool_output") or ""
+    if isinstance(response, dict) and isinstance(response.get("content"), list):
+        response = response["content"]
+    if isinstance(response, list):
+        blocks = [b.get("text", "") for b in response if isinstance(b, dict) and b.get("type") == "text"]
+        text = blocks[0] if blocks else ""
+        if text.lstrip().startswith("{"):
+            try:
+                parsed = json.loads(text)
+            except ValueError:
+                parsed = {}
+    elif isinstance(response, dict):
+        parsed = response
+    elif isinstance(response, str):
+        text = text or response
+    if "stdout" in parsed or "stderr" in parsed:
+        text = f"{parsed.get('stdout') or ''}\n{parsed.get('stderr') or ''}"
+    error = event.get("error") or event.get("tool_error")
+    if not error and parsed.get("ok") is False:
+        error = parsed.get("error") or "refused"
+    if not error and parsed.get("exit_code"):
+        error = f"Exit code {parsed['exit_code']}\n{text}"
+    return {"text": text or str(error or ""), "json": parsed, "error": error}
+
+
 def handle_post_tool_use(event: dict, path: Path) -> None:
     try:
         state = load_state(path)
@@ -412,16 +457,17 @@ def handle_post_tool_use(event: dict, path: Path) -> None:
         if tool_name in ("Edit", "Write", "NotebookEdit"):
             sig["last_edit_ts"] = ts
 
-        if tool_name == "Bash":
+        result = read_tool_result(event)
+        if tool_name in ("Bash", "mcp__codescout__run_command"):
             command = (event.get("tool_input") or {}).get("command", "")
             if re.search(r"\bgit\s+commit\b", command):
                 sig["last_commit_ts"] = ts
             if _looks_like_test_run(command):
-                result = _parse_test_result(event.get("tool_output", ""), ts)
-                if result:
-                    sig["last_test_result"] = result
+                tests = _parse_test_result(result["text"], ts)
+                if tests:
+                    sig["last_test_result"] = tests
 
-        error = event.get("tool_error")
+        error = result["error"]
         if error:
             sig["recent_errors"].append(
                 {"ts": ts, "tool": tool_name, "error": str(error)[:200]}
@@ -491,16 +537,8 @@ def handle_cs_tool_use(
         from scripts.cs_tool_log import append_entry as cs_append, summarize_args
 
         tool_input = event.get("tool_input") or {}
-        # "buffered" when run_command returned an output_id handle — used by
-        # _check_ignored_buffer_ref to avoid false positives from commands
-        # whose *input* text happens to contain "@cmd_" (e.g. grep patterns).
-        _response = event.get("tool_response") or {}
-        if event.get("tool_error"):
-            outcome = "error"
-        elif isinstance(_response, dict) and "output_id" in _response:
-            outcome = "buffered"
-        else:
-            outcome = "ok"
+        result = read_tool_result(event)
+        outcome = "error" if result["error"] else "ok"
 
         # 1. Append to cs tool log (returns full log for heuristic look-back)
         cs_log_path = session_dir / "cs_tool_log.jsonl"
@@ -531,15 +569,15 @@ def handle_cs_tool_use(
                 }))
 
         # 3. Track cs_active_project.
-        #    The authoritative project root comes from tool_response["project_root"],
+        #    The authoritative project root comes from the answer ("activated <name> at <root> · moved: …"),
         #    not event["cwd"] (which is the CC process CWD, often != project root).
+        #    A subagent's activate moves only that subagent.
         #    On the first workspace(action="activate") call, capture and store root_cwd.
-        if is_workspace_activate(tool_name, tool_input):
+        if is_workspace_activate(tool_name, tool_input) and not event.get("agent_id"):
             import os as _os
             path_arg = tool_input.get("path", "")
-            resp_root = ""
-            if isinstance(_response, dict):
-                resp_root = _response.get("project_root", "")
+            found = re.match(r"activated .*? at (/.*?) · moved:", result["text"])
+            resp_root = result["json"].get("project_root") or (found[1] if found else "")
 
             # Capture home project root from the workspace(activate) response.
             # Two triggers:
@@ -593,14 +631,12 @@ def _looks_like_test_run(command: str) -> bool:
 
 
 def _parse_test_result(output: str, ts: int):
-    """Best-effort test-result parse. Looks for 'N passed, M failed' style lines."""
-    m = re.search(r"(\d+)\s+passed.*?(\d+)\s+failed", output, re.IGNORECASE)
-    if m:
-        return {"ts": ts, "passed": int(m.group(1)), "failed": int(m.group(2))}
-    m = re.search(r"(\d+)\s+failed", output, re.IGNORECASE)
-    if m:
-        return {"ts": ts, "passed": 0, "failed": int(m.group(1))}
-    return None
+    """Best-effort test-result parse. Adds up every 'N passed' and 'M failed', in any order."""
+    counts = {
+        word: sum(int(n) for n in re.findall(rf"(\d+)\s+{word}\b", output, re.IGNORECASE))
+        for word in ("passed", "failed")
+    }
+    return {"ts": ts, **counts} if any(counts.values()) else None
 
 
 def track_active_plan(event: dict, session_dir: Path, project_root: Path) -> None:

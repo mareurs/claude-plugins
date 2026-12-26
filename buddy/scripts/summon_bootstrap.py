@@ -245,7 +245,7 @@ def collect_memories(directory: str, project_root: Path) -> str:
 def collect_bindings(meta: dict, project_root: Path) -> str:
     """Layer D: frontmatter `inject_trackers` (project-relative files) +
     `inject_memory_topics` (.codescout/memories/<topic>.md). Flat inline-array
-    keys — writable via edit_markdown's frontmatter tooling. Soft-skip
+    keys — writable by a frontmatter edit. Soft-skip
     anything missing: bindings cost zero in projects that lack the files."""
     blocks: list[str] = []
     trackers = meta.get("inject_trackers") or []
@@ -258,7 +258,7 @@ def collect_bindings(meta: dict, project_root: Path) -> str:
         if len(lines) > BINDING_LINE_CAP:
             text = "\n".join(lines[:BINDING_LINE_CAP]) + (
                 f"\n… (truncated at {BINDING_LINE_CAP} lines — "
-                f"read the rest via read_markdown(path=\"{rel}\"))"
+                f"read the rest via read_file(path=\"{rel}\"))"
             )
         blocks.append(f"### Tracker: {rel}\n\n{text.strip()}")
     for topic in (topics if isinstance(topics, list) else []):
@@ -282,7 +282,7 @@ def build_payload(
     if raw is None:
         return None
     meta = parse_frontmatter(raw)
-    body = strip_frontmatter(raw).strip()
+    body = strip_frontmatter(raw).strip().replace("<skill dir>", str(skill_dir))
 
     lens_clause = f" lens={lens}" if lens else ""
     parts = [

@@ -462,17 +462,17 @@ if (!havePython) {
       assert.match(added, /\[cs-hint\]/, 'expected buddy\'s native-bash-on-source advisory');
     });
 
-    await ok('real launcher: a codescout run_command buffer is logged as "buffered" (tool_response is an object)', async () => {
+    await ok('real launcher: a codescout command that failed is logged as "error" (tool_response is an object)', async () => {
       const ev = {
         sessionID: sid,
         tool: 'codescout_run_command',
         input: { command: 'cargo test' },
-        result: { content: [{ type: 'text', text: JSON.stringify({ output_id: '@cmd_ab12cd34', summary: 'ok' }) }] },
+        result: { content: [{ type: 'text', text: JSON.stringify({ output_id: '@cmd_ab12cd34', exit_code: 101 }) }] },
       };
       await b.onToolAfter(ev);
       const log = readFileSync(join(proj, '.buddy', sid, 'cs_tool_log.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
       assert.equal(log.at(-1).tool, 'mcp__codescout__run_command');
-      assert.equal(log.at(-1).outcome, 'buffered');
+      assert.equal(log.at(-1).outcome, 'error');
     });
 
     await ok('real launcher: /buddy-summon\'s message triggers the summon fast path', async () => {

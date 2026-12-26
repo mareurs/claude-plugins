@@ -17,8 +17,6 @@ def test_default_state_shape():
     s = default_state()
     assert s["version"] == STATE_VERSION
     assert "signals" in s
-    assert s["derived_mood"] == "flow"
-    assert s["suggested_specialist"] is None
 
 
 def test_load_state_returns_default_when_corrupt(tmp_path):
@@ -31,12 +29,12 @@ def test_load_state_returns_default_when_corrupt(tmp_path):
 def test_save_state_round_trip(tmp_path):
     path = tmp_path / "state.json"
     s = default_state()
-    s["derived_mood"] = "stuck"
+    s["active_specialists"] = ["debugging-yeti"]
     s["signals"]["context_pct"] = 42
     save_state(path, s)
 
     reloaded = load_state(path)
-    assert reloaded["derived_mood"] == "stuck"
+    assert reloaded["active_specialists"] == ["debugging-yeti"]
     assert reloaded["signals"]["context_pct"] == 42
 
 

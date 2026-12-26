@@ -42,9 +42,6 @@ def default_state() -> dict:
             "cs_active_project": None,
             "root_cwd": None,
         },
-        "derived_mood": "flow",
-        "suggested_specialist": None,
-        "last_mood_transition_ts": 0,
         "active_specialists": [],
         "parent_sid": "",
     }

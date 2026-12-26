@@ -146,6 +146,13 @@ def test_forgot_restore_ignores_workspace_calls_that_are_not_activations():
     assert check(_activate_event("/new"), log) is None
 
 
+def test_a_subagent_has_no_home_to_restore():
+    """codescout moves only the subagent that activates, so the hint is false there."""
+    log = [_activate_entry("/other"), _activate_entry("/new")]
+    assert check(_activate_event("/new"), log) is not None
+    assert check({**_activate_event("/new"), "agent_id": "a1b2c3"}, log) is None
+
+
 def test_workspace_status_is_not_an_activation():
     """The check keys on action="activate": other workspace actions never fire it."""
     log = [_activate_entry("/other"), _activate_entry("/another")]
@@ -178,53 +185,6 @@ def test_restore_by_absolute_path_in_log_ok():
     home = "/home/me/project"
     log = [_activate_entry("/foreign"), _activate_entry(home), _activate_entry("/another")]
     assert check(_activate_event("/another", cwd=home), log) is None
-
-
-# --- ignored buffer ref ---
-
-def test_ignored_buffer_ref_detected():
-    log = [
-        _make_log_entry(tool="mcp__codescout__run_command", args="cargo test", outcome="buffered"),
-        _make_log_entry(tool="mcp__codescout__list_symbols", args="path=src/"),
-    ]
-    event = _make_event(
-        tool_name="mcp__codescout__list_symbols",
-        tool_input={"path": "src/"},
-    )
-    result = check(event, log)
-    assert result is not None
-    assert "@cmd_" in result
-
-
-def test_buffer_ref_used_ok():
-    log = [
-        _make_log_entry(tool="mcp__codescout__run_command", args="cargo test", outcome="buffered"),
-        _make_log_entry(tool="mcp__codescout__run_command", args="grep FAILED @cmd_abc"),
-    ]
-    event = _make_event(
-        tool_name="mcp__codescout__run_command",
-        tool_input={"command": "grep FAILED @cmd_abc"},
-    )
-    result = check(event, log)
-    assert result is None
-
-
-def test_buffer_ref_grep_pattern_not_false_positive():
-    """Grep command with @cmd_ in the *pattern* (not outcome) must not trigger."""
-    log = [
-        _make_log_entry(
-            tool="mcp__codescout__run_command",
-            args='grep -n "output_id\\|@cmd_" scripts/foo.py',
-            outcome="ok",
-        ),
-        _make_log_entry(tool="mcp__codescout__run_command", args="ls scripts/"),
-    ]
-    event = _make_event(
-        tool_name="mcp__codescout__run_command",
-        tool_input={"command": "ls scripts/"},
-    )
-    result = check(event, log)
-    assert result is None, "grep pattern containing @cmd_ must not trigger buffer-ref hint"
 
 
 # --- native bash on source ---
@@ -483,12 +443,6 @@ _TRIGGERS = {
     "forgot_restore": (
         _activate_event("/another"),
         [_activate_entry("/other"), _activate_entry("/another")],
-    ),
-    "ignored_buffer_ref": (
-        _make_event(tool_name="mcp__codescout__symbols", tool_input={"path": "src/"}),
-        [_make_log_entry(tool="mcp__codescout__run_command", args="cargo test",
-                         outcome="buffered"),
-         _make_log_entry(tool="mcp__codescout__symbols", args="path=src/")],
     ),
     "native_bash_on_source": (
         _make_event(tool_name="Bash", tool_input={"command": "cat src/main.rs"}),

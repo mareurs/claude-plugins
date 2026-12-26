@@ -1,0 +1,36 @@
+{
+ "session_id": "11111111-1111-4111-8111-111111111111",
+ "transcript_path": "/probe/transcript.jsonl",
+ "cwd": "/probe/project",
+ "prompt_id": "c0ea4f7f-1f6d-4f7c-ac87-fe345785e8cb",
+ "permission_mode": "default",
+ "effort": {
+  "level": "medium"
+ },
+ "model": "claude-haiku-5-5",
+ "context_window": {
+  "context_window_size": 1000000
+ },
+ "hook_event_name": "PostToolUse",
+ "tool_name": "mcp__codescout__run_command",
+ "tool_input": {
+  "command": "seq 1 4000",
+  "effect": "read"
+ },
+ "tool_response": [
+  {
+   "type": "text",
+   "text": "{\n  \"type\": \"generic\",\n  \"exit_code\": 0,\n  \"output_id\": \"@cmd_afbfb181\",\n  \"hint\": \"Read text with read_file(\\\"@cmd_afbfb181\\\", start_line=1, end_line=20). Filter complete JSON stdout with run_command(\\\"jq '<filter>' @cmd_afbfb181\\\").\",\n  \"stdout\": \"1\\n2\\n3\\n4\\n5\\n6\\n7\\n8\\n9\\n10\\n11\\n12\\n13\\n14\\n15\\n16\\n17\\n18\\n19\\n20\\n--- 3970 lines omitted ---\\n3991\\n3992\\n3993\\n3994\\n3995\\n3996\\n3997\\n3998\\n3999\\n4000\",\n  \"_guide_hint\": \"First call this session for topic 'project-activation-bootstrap'. Full guide auto-injected as a separate content block below.\"\n}"
+  },
+  {
+   "type": "text",
+   "text": "\n<!-- auto-injected get_guide('project-activation-bootstrap') \u2014 first call this session that triggers the topic. -->\n\n# Project Activation Bootstrap\n\nLoad what the project already knows before you explore or edit.\n\n- Read memories for your task (`codescout box memories list` when present; `show <entry> --full`).\n- Topic store: `memory(action=\"list\")`, then `read` matching topics.\n- Bug or tracking work: `codescout box` lists the boxes. Run `codescout box find \"<words>\"` before\n  you file, and mark a rediscovery KNOWN with its entry key. Open a box (`codescout box <key>`)\n  before you write in it. Before the session ends, file each open item with `codescout box add`.\n- Long task: use `run_in_background=true`, end your turn, and the companion hook wakes you. Do not\n  poll. To wait N minutes, start `sleep <N*60>` that way. Subagents get no wake.\n- Before a plan or a contract change, run reconnaissance\n  (Claude Code: `/codescout-companion:reconnaissance`).\n\n## Verify at the bytes \u2014 ALWAYS VERIFY\n\n**Do not hypothesise but ALWAYS VERIFY. Do not state what a doc, a memory, or a prior belief says\nthe code does \u2014 open the artifact or run the command, and ALWAYS VERIFY.**\n\n\n<!-- end auto-injected get_guide('project-activation-bootstrap') -->"
+  }
+ ],
+ "tool_use_id": "toolu_013r8ebQFKEnmxMSaqj5HS9j",
+ "duration_ms": 40,
+ "mcp_server": {
+  "name": "codescout",
+  "source": "dynamic"
+ }
+}

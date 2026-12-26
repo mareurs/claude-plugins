@@ -199,7 +199,7 @@ def parse_frontmatter(text: str) -> dict:
     """Minimal frontmatter parser for the buddy-accepted subset.
 
     Flat `key: value` pairs only; a value shaped `[a, b]` parses as a list.
-    This matches what edit_markdown's frontmatter tooling can write (flat
+    This matches what a frontmatter edit can write (flat
     keys, scalar/inline-array values). PyYAML is not a buddy dependency;
     anything outside this shape is silently ignored.
     """
@@ -329,7 +329,7 @@ def render_reload_block(
         "inline below. Claude Code may already have restored them as invoked skills. "
         f"If the instructions of {names} are not already in your context, **read that "
         "one file with native `Read` before your arrival line.** If they are already in "
-        "your context, do not read it. Use `Read`, not `read_markdown`: the path is "
+        "your context, do not read it. Use `Read`, not `read_file`: the path is "
         "guard-exempt and a heading map would fragment a skill body. This indirection "
         "exists because CC truncates hook stdout over its inline cap to a ~2 KB preview "
         "with no handle to fetch the rest, so inlining this would silently drop most of it."
@@ -359,7 +359,7 @@ def render_dismissal_notice(
     return (
         f"<!-- buddy:dismissed-on-compact sid={new_sid} from={prev_sid} source={source} -->\n"
         "The session compacted, so the specialists summoned earlier were released — "
-        "their full personas are no longer in context. Begin this turn by telling the "
-        "user, in one line, that the following were released and can be re-summoned with "
+        "their full personas are no longer in context. Early in this turn, tell the "
+        "user in one line that the following were released and can be re-summoned with "
         f"`/buddy:summon <name>` if still needed: {names}."
     )

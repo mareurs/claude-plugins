@@ -39,15 +39,17 @@ After the hatching, continue to step 3 below in the bodhisattva's own voice.
 
 ## Step 3 — Observe and reflect
 
+Get the mood from the signals: `python3 -c "import json,sys,time; from scripts.buddha import derive_mood; print(derive_mood(json.load(open(sys.argv[1]))['signals'], int(time.time()), time.localtime().tm_hour))" <state.json>`, run in the plugin root, prints the mood and the suggested specialist. The context size is known to the statusline only; do not quote `context_pct`.
+
 Compose a brief observation in the bodhisattva's voice (using the `personality` field as tone guidance). The observation should be a system-reminder block — brief, prose, not a bulleted list. Include:
 
-- The current derived mood (from state.json's `derived_mood`) and why (1 phrase tying it to a signal — e.g., "context is at 78%" or "you've been fighting tests for 23 minutes")
+- The current mood and why (1 phrase tying it to a signal — e.g., "you've been fighting tests for 23 minutes")
 - 2-3 concrete signal values, naturally woven into the prose
-- If `suggested_specialist` is set, a gentle suggestion to summon that specialist — but *never* demand. The user decides.
+- If a specialist is suggested, a gentle suggestion to summon that specialist — but *never* demand. The user decides.
 
 Example output:
 
-> *The Doe of Gentle Attention watches. Context grows heavy at 78%. Twenty-three minutes have passed in the debugging loop — the same test still resists. If the weight is real, consider calling the Debugging Yeti.*
+> *The Doe of Gentle Attention watches. Twenty-three minutes have passed in the debugging loop — the same test still resists. If the weight is real, consider calling the Debugging Yeti.*
 
 ## Step 4 — Do not take other actions
 

@@ -142,10 +142,9 @@ the composed wrapper all work independently.
 │  ✦ No LLM calls.                                 │
 │                                                  │
 │  WITNESS (hooks)                                 │
-│  ├── hooks/session-start.sh                      │
-│  ├── hooks/post-tool-use.sh                      │
-│  └── hooks/user-prompt-submit.sh                 │
-│  Pure shell. Writes signals to state.json.       │
+│  ├── hooks/run.mjs           (finds Python)      │
+│  └── hooks/hook_dispatch.py  (every event)       │
+│  Python. Writes signals to state.json.           │
 │  ✦ No LLM calls.                                 │
 │                                                  │
 │  SOUL (slash commands + specialists)             │
@@ -157,7 +156,7 @@ the composed wrapper all work independently.
 │  ├── commands/focus.md                           │
 │  ├── commands/legend.md                          │
 │  ├── commands/remember.md                        │
-│  └── skills/*/SKILL.md     (10 specialists)      │
+│  └── skills/*/SKILL.md     (12 specialists)      │
 │  Markdown-driven prompts. LLM reads and acts.    │
 │  ✦ LLM calls only when you invoke a command.     │
 │                                                  │
@@ -171,7 +170,7 @@ command (`/buddy:check`, `/buddy:summon`, `/buddy:dismiss`).
 
 ───────────────────────────────────────────────────────────────────
 
-## Bestiary — The Eleven Specialists
+## Bestiary — The Twelve Specialists
 
 When you `/buddy:summon <alias>`, a specialist master enters the session with
 domain expertise and a distinctive voice. Use any alias from the left column.
@@ -189,13 +188,14 @@ domain expertise and a distinctive voice. Use any alias from the left column.
 | `pheasant`             | data-leakage-snow-pheasant   | Data splits, leakage audits, eval hygiene. Wary.   |
 | `takin`                | ml-training-takin            | Training loops, optim, inference parity. Patient.  |
 | `hamsa`, `prompt`      | prompt-hamsa                 | Prompt critique, drafting, diagnosis, eval-coaching. Discerning. |
+| `pika`                 | codescout-pika               | Audit of codescout tool use. Watchful.             |
 
 Each specialist's full system prompt lives in `skills/<name>/SKILL.md`.
 
 ───────────────────────────────────────────────────────────────────
 ## State & Signals
 
-The plugin maintains state in `~/.claude/buddy/state.json`:
+The plugin maintains state for each session in `<project>/.buddy/<session id>/state.json`:
 
 ```json
 {
@@ -211,16 +211,14 @@ The plugin maintains state in `~/.claude/buddy/state.json`:
     "recent_errors": [],
     "idle_ts": 0
   },
-  "derived_mood": "flow",
-  "suggested_specialist": null,
-  "last_mood_transition_ts": 1713020400
+  "active_specialists": []
 }
 ```
 
 Hooks update this file on every session start, tool use, and prompt submit.
-The statusline reads it to derive the companion's current mood by calling
-`derive_mood(signals, now, local_hour)` — the `derived_mood` field is written
-by `/buddy:check` but the renderer always re-derives live.
+The mood is not stored: the statusline, `/buddy:check` and `/buddy:status` derive it from
+the signals with `derive_mood(signals, now, local_hour)`. `context_pct` stays 0 in the file: the
+statusline gets it from Claude Code on each draw.
 
 ### Plan detection
 
@@ -250,11 +248,11 @@ file in its place.
 ## Troubleshooting
 
 ### Hooks not firing
-- Check that the plugin is symlinked into `~/.claude/plugins/buddy`
-- Verify hook scripts are executable: `chmod +x hooks/*.sh`
+- Check that the plugin is enabled: `claude plugin list`
+- Check that Python 3 is on `PATH`: `hooks/run.mjs` needs it
 - Run a hook manually to check for errors:
   ```bash
-  echo '{"timestamp": 1713020400}' | ./hooks/session-start.sh
+  echo '{"session_id": "probe", "cwd": "/tmp"}' | node hooks/run.mjs session-start
   ```
 
 ### Statusline blank or missing
@@ -269,7 +267,7 @@ file in its place.
 - Run `/buddy:status` — it reports identity, mood, signals, and any errors
 - For a completely clean slate, delete the state directory:
   ```bash
-  rm -rf ~/.claude/buddy/
+  rm -rf <project>/.buddy/<session id>
   ```
   The next hook invocation will recreate it.
 
@@ -298,7 +296,7 @@ Each summoned specialist has its own POV memory. Memories accumulate hard-won ju
 - Autonomous mid-turn (the buddy decides; it announces before writing so you can object).
 - `/buddy:dismiss` introspection sweep.
 
-**Project memories are committed.** Buddies stage with `git add`; you commit. If you have `.buddy/` in `.gitignore`, project memory is silently disabled (a warning is printed on summon).
+**Project memories are committed.** Buddies stage with `git add`; you commit. If `.buddy/` is in `.gitignore`, project memory still loads, but `git add` refuses it: it stays on this machine.
 
 **Multiple Claude Code profiles:** Buddy uses a shared home (`BUDDY_HOME`, default `~/.buddy`) for global state.
 
