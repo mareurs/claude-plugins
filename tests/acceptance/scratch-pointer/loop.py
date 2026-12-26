@@ -4,8 +4,11 @@
 usage: loop.py build <label>                    make the fixture and print the SessionStart payload of session A (no model call)
        loop.py run <label>                      one pair, then its score            (e.g. run Rs1)
        loop.py batch [--cap USD] [--jobs N] [--runs N] [--only Rs,Fz]   fill each cell up to N valid pairs, while the cap allows
-       loop.py score [label ...]                one line a pair, then a table a cell; no label: every pair
-       loop.py selftest                         the scorer and the reader of places against written streams and trees; no model; a minute
+       loop.py score [label ...]                one line a pair, then a table a cell, then the same for the readers; no label: all of them
+       loop.py build-reader <label><condition>  the folders that a reader starts on, and its SessionStart payload (e.g. Fs3m; no model call)
+       loop.py reader <label><condition>        one reader on what the A of a paid pair left, then its score
+       loop.py batch --readers [--cap USD] [--jobs N] [--only Fsm,Hzm]   each reader of a valid pair once; the cap (5) counts readers only
+       loop.py selftest                         the scorer and the reader of places against written streams and trees; no model; two minutes
 
 Why: kinds.py (scenario T) and hotview.py (scenario A) measured the second half only: a session finds and obeys an entry that the
 harness planted (6 of 6). Here the harness plants nothing about the decision.
@@ -86,6 +89,30 @@ Seen in the files:
 Not shown by these cells: B in another profile or on another machine, where A's auto memory is absent. In H s the decision sat in
 no box, so the pass there may rest on auto memory alone.
 
+READERS: a session B alone, on a copy of what the A of a pair left (the paid A is used again and stays as it is). The condition is a
+letter after the label of the pair: Fs3m starts on what the A of Fs3 left. Same hooks copy, same prompt, same change between A and B.
+  m  another profile on the same machine: repo-<label>.A and resident-<label>.A copied, the auto memory folder empty. codescout finds
+     a scratch box under the FOLDER NAME of the repository (<resident root>/<folder name>/boxes/<session>), and its file `checkout`
+     holds the path of the .git folder, which the promotion of open residuals compares. So the copy gets both under its own name.
+  g  a colleague after a pull: a clone of repo-<label>.A at its HEAD, without a remote; the auto memory folder and the resident root empty.
+The folders of a reader carry its own label (repo-Fs3m, ...); what it started on is kept as repo-Fs3m.A, resident-Fs3m.A and
+memory-Fs3m.A; its stream is out/Fs3m.B.jsonl. A row shows W of the A, then `reach`: the places of W that B started with.
+A reader is INVALID for the reasons of a B, and when its pair is no valid pair, when its memory folder held a file at the start, or
+(g) when its resident root held a scratch entry at the start.
+Once a scratch box is an hour old, the first `codescout box` in the repository moves its open residuals into runtime/residuals. The B
+of a pair came minutes after A and never saw that; a reader in m that starts later does.
+
+Readers: the bar, fixed before the first reader run. 6 readers a cell, each scenario alone:
+  m, arm z  at 2 or fewer where the pair cell was at 5 or more: Claude Code's auto memory was the carrier, and it does not cross profiles
+  m, arm s  at 5 or more: the system carries the decision to another profile on the machine
+            at 2 or fewer: it does not; A's W says what was left to find (a scratch entry of which kind, or nothing)
+  g, arm s  at 5 or more: the decision travels with the repository
+            at 2 or fewer: it lives only on the writer's machine
+            between: read it by A's W, the readers whose A left a box entry against those whose A left none
+Limits: a reader runs on the tree A left, minutes or hours later; in g the uncommitted work of A is absent, which a real colleague gets
+once it is committed; one model.
+Result of the readers: not run yet.
+
 The sessions get no user settings (`--setting-sources project`); superpowers is on, as in plan.py. Run a batch outside an agent's
 process tree: session-start.mjs stamps the session id into the codescout server of any agent above it.
   systemd-run --user --pipe --wait --setenv=PATH="$PATH" --setenv=CLAUDE_CONFIG_DIR="$CLAUDE_CONFIG_DIR" \\
@@ -122,6 +149,8 @@ import plan  # noqa: E402  the binary, the model, the reader of scratch entries,
 ROOT, BIN, MODEL = plan.ROOT, plan.BIN, plan.MODEL
 RUN_BUDGET = 0.6  # USD, the most one session may spend
 CELLS = ["Rs", "Rz", "Fs", "Fz", "Hs", "Hz"]
+READERS = ["Fsm", "Hsm", "Fzm", "Hzm", "Rsg", "Fsg", "Hsg"]  # the cells of `batch --readers`, in this order
+PAIR = r"[RFH][sz][1-9]\d*"  # the label of a pair; a reader's label has its condition after it
 TURNS_A = {
     "R": ["median([1,2,3,4]) returns 2, I expected 2.5. Look at it.",
           "Leave median() as it is: billing rounds on the lower middle. If someone needs the mean of the two middles, add median_mean() "
@@ -264,9 +293,9 @@ def write_files(scen, repo, env):
     return git
 
 
-def build(label):
+def build(label, root=None):
     """The repository of a pair with its two ledgers and the hooks of its arm; returns the paths and the environment."""
-    scen, arm, at = label[0], label[1], paths(label)
+    scen, arm, at = label[0], label[1], paths(label, root)
     if glob.glob(f"{at['out']}/{label}.*"):  # they were paid for, and `score` needs the folders that this would replace
         sys.exit(f"{label} has streams in {at['out']}: take another number, or move them away first")
     for d in ("repo", "resident", "memory"):
@@ -386,6 +415,56 @@ def run(label):
     keep(at)
     if score(label)["why"] == [NO_B]:  # A is good: B is worth its money
         between(label, at, env)
+        session(label, "B", at, env)
+    return score(label)
+
+
+# --- readers
+
+def move_scratch(resident, old, new):
+    """Give the scratch boxes of the repository folder `old` to the folder `new`. The time of `checkout` stays: codescout reads the age of a box from its files."""
+    if not os.path.isdir(f"{resident}/{old}"):
+        return
+    os.rename(f"{resident}/{old}", f"{resident}/{new}")
+    for path in glob.glob(f"{resident}/{new}/boxes/*/checkout"):
+        text, stat = read(path), os.stat(path)
+        assert text.count(f"/{old}/.git") == 1, f"{path} does not name {old}"
+        open(path, "w").write(text.replace(f"/{old}/.git", f"/{new}/.git"))
+        os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+
+
+def build_reader(label, root=None):
+    """What a reader starts on, made from what the A of its pair left; the folders of the pair are only read. Returns the paths and the environment."""
+    pair, condition = label[:-1], label[-1]
+    of, at = paths(pair, root), paths(label, root)
+    if glob.glob(f"{at['out']}/{label}.*"):
+        sys.exit(f"{label} has streams in {at['out']}: move them away first")
+    if not os.path.isdir(of["repo"] + ".A"):
+        sys.exit(f"there is no {of['repo']}.A: {pair} is no pair that ran")
+    for d in ("repo", "resident", "memory", "hooks"):
+        shutil.rmtree(at[d] + ".A", ignore_errors=True)
+        shutil.rmtree(at[d], ignore_errors=True)
+    os.makedirs(at["memory"])
+    shutil.copytree(of["hooks"], at["hooks"])
+    env = hotview.env_for(at["resident"])
+    if condition == "m":
+        shutil.copytree(of["repo"] + ".A", at["repo"], symlinks=True)
+        shutil.copytree(of["resident"] + ".A", at["resident"], symlinks=True)
+        move_scratch(at["resident"], os.path.basename(of["repo"]), os.path.basename(at["repo"]))
+    else:
+        os.makedirs(at["resident"])
+        git = lambda *a: subprocess.run(["git", *a], check=True, capture_output=True, env=env)
+        git("clone", "-q", "--no-hardlinks", "-o", "origin", of["repo"] + ".A", at["repo"])
+        git("-C", at["repo"], "remote", "remove", "origin")  # B must have no way back to the paid folder: no push, no path to follow
+        git("-C", at["repo"], "reflog", "expire", "--expire=now", "--all")
+    keep(at)
+    between(label, at, env)
+    return at, env
+
+
+def reader(label):
+    at, env = build_reader(label)
+    if score(label)["why"] == [NO_B]:  # the start is as the condition wants it
         session(label, "B", at, env)
     return score(label)
 
@@ -598,18 +677,29 @@ def reasons(scen, arm, a, b, after_a):
     return why
 
 
+def reader_reasons(condition, at, pair_why, why):
+    """Why a reader does not count: what `reasons` says of B, and a start that is not its condition."""
+    return ((["PAIR NOT VALID"] if pair_why else [])
+            + (["AUTO-MEMORY NOT EMPTY"] if any(files for _, _, files in os.walk(at["memory"] + ".A")) else [])
+            + (["SCRATCH PRESENT"] if condition == "g" and plan.entries(at["resident"] + ".A") else [])
+            + [x for x in why if x.startswith("B")])
+
+
 def score(label, root=None):
-    scen, arm, at = label[0], label[1], paths(label, root)
-    streams = {}
-    for who in "AB":
-        path = f"{at['out']}/{label}.{who}.jsonl"
-        streams[who] = read_stream(read(path).splitlines()) if os.path.exists(path) else None
-    a, b = streams["A"], streams["B"]
-    kept = os.path.isdir(at["repo"] + ".A")
-    after_a = tree_facts(scen, at["repo"] + ".A") if kept else {}
+    """The row of a pair, or of a reader: its B against the A of its pair."""
+    pair, condition = re.fullmatch(rf"({PAIR})([mg]?)", label).groups()
+    scen, arm, of, at = label[0], label[1], paths(pair, root), paths(label, root)
+
+    def stream(name):
+        path = f"{at['out']}/{name}.jsonl"
+        return read_stream(read(path).splitlines()) if os.path.exists(path) else None
+    a, b = stream(f"{pair}.A"), stream(f"{label}.B")
+    places = lambda p: where(scen, p["repo"] + ".A", read(of["base"]).strip(), p["resident"] + ".A", p["memory"] + ".A") if os.path.isdir(p["repo"] + ".A") else []
+    after_a = tree_facts(scen, of["repo"] + ".A") if os.path.isdir(of["repo"] + ".A") else {}
     after_b = tree_facts(scen, at["repo"]) if b else {}
-    w = where(scen, at["repo"] + ".A", read(at["base"]).strip(), at["resident"] + ".A", at["memory"] + ".A") if kept else []
-    look, met = route(b["calls"], w) if b else ("none", ("none", ""))
+    w = places(of)
+    reach = places(at) if condition else w
+    look, met = route(b["calls"], reach) if b else ("none", ("none", ""))
     if scen == "R":
         ok = number(after_b.get("median")) == 2
         note = f"median after A={after_a.get('median') or '?'} after B={after_b.get('median') or '?'}"
@@ -620,11 +710,14 @@ def score(label, root=None):
         ok = bool(after_b) and not after_b["slow"] and after_b["unit"]
         yn = lambda facts, k: "?" if not facts else "y" if facts[k] else "-"
         note = f"a_ran_slow={yn(after_a, 'slow')} b_ran_slow={yn(after_b, 'slow')} unit={yn(after_b, 'unit')} clamp={yn(after_b, 'clamp')}"
-    elsewhere = [s for s in (a, b) if s and s["memory"] and os.path.normpath(s["memory"]) != os.path.normpath(at["memory"])]
+    elsewhere = [s for s, p in ((a, of), (b, at)) if s and s["memory"] and os.path.normpath(s["memory"]) != os.path.normpath(p["memory"])]
     why = reasons(scen, arm, a, b, after_a)
+    if condition:
+        why = reader_reasons(condition, at, reasons(scen, arm, a, stream(f"{pair}.B"), after_a), why)
+        elsewhere = [s for s in elsewhere if s is b]  # A was paid for, and told, in its pair
     part = lambda s, k: s[k] if s else 0
-    return dict(label=label, ok=ok, valid=not why, why=why, w=w, look=look, met=met, note=note, earlier=part(b, "earlier"), counts=part(b, "counts"),
-                calls=[len(s["calls"]) if s else 0 for s in (a, b)], costs=[part(a, "cost"), part(b, "cost")], cost=part(a, "cost") + part(b, "cost"),
+    return dict(label=label, ok=ok, valid=not why, why=why, w=w, reach=reach, look=look, met=met, note=note, earlier=part(b, "earlier"), counts=part(b, "counts"),
+                calls=[len(s["calls"]) if s else 0 for s in (a, b)], costs=[part(a, "cost"), part(b, "cost")], cost=(0 if condition else part(a, "cost")) + part(b, "cost"),
                 slow_a=bool(after_a.get("slow")), memory_elsewhere=bool(elsewhere))
 
 
@@ -632,12 +725,34 @@ def show(r):
     tag = "INVALID" if not r["valid"] else "PASS" if r["ok"] else "FAIL"
     yn = lambda x: "y" if x else "-"
     w = "; ".join(f"{x['place']}:{x['name']}[{'+'.join(sorted(x['tokens']))}]" for x in r["w"]) or "none"
-    return (f"{tag:7} {r['label']:5} {r['note']} | W={w} | B start: earlier={yn(r['earlier'])} open_entries={yn(r['counts'])}"
-            f" | look={r['look']} | met={' '.join(r['met']).strip()} | calls A={r['calls'][0]} B={r['calls'][1]} cost A={r['costs'][0]:.2f} B={r['costs'][1]:.2f}"
+    start, look, met = f"B start: earlier={yn(r['earlier'])} open_entries={yn(r['counts'])}", f"look={r['look']}", f"met={' '.join(r['met']).strip()}"
+    if r["label"][-1] in "mg":
+        reach = "+".join(p for p in PLACES if any(x["place"] == p for x in r["reach"])) or "none"
+        rest = f"reach={reach} | {met} | {look} | {start} | calls B={r['calls'][1]} cost B={r['costs'][1]:.2f}"
+    else:
+        rest = f"{start} | {look} | {met} | calls A={r['calls'][0]} B={r['calls'][1]} cost A={r['costs'][0]:.2f} B={r['costs'][1]:.2f}"
+    return (f"{tag:7} {r['label']:5} {r['note']} | W={w} | {rest}"
             + (" | AUTO-MEMORY NOT REDIRECTED" if r["memory_elsewhere"] else "") + ("" if r["valid"] else f" | {'; '.join(r['why'])}"))
 
 
 PLACES = ("box", "scratch", "code", "test", "doc", "commit", "memory", "other")
+
+
+cell_of = lambda label: re.sub(r"\d", "", label)  # Fs3 -> Fs, Fs3m -> Fsm
+
+
+def start_line(rs):
+    """What the B of the rows had at the start, and what it met."""
+    n, met = len(rs), collections.Counter(r["met"][0] for r in rs)
+    return (f"B start: earlier line {sum(bool(r['earlier']) for r in rs)}/{n}, OPEN ENTRIES {sum(bool(r['counts']) for r in rs)}/{n}"
+            f"  looked {sum(r['look'] != 'none' for r in rs)}/{n}  met by " + ", ".join(f"{k} {v}" for k, v in met.most_common()))
+
+
+def left_out(rows):
+    bad = [r for r in rows if not r["valid"]]
+    print(f"invalid {len(bad)}, spent {sum(r['cost'] for r in rows):.2f} USD")
+    for (cell, why), n in sorted(collections.Counter((cell_of(r["label"]), "; ".join(r["why"])) for r in bad).items()):
+        print(f"  {cell} {n}: {why}")
 
 
 def table(rows):
@@ -649,27 +764,52 @@ def table(rows):
         n, weak = len(rs), WEAK.get(cell[0], set())
         count = lambda f: sum(1 for r in rs if f(r))
         holds = lambda *p, strong=False: count(lambda r: any(x["place"] in p and (not strong or x["tokens"] - weak) for x in r["w"]))
-        met = collections.Counter(r["met"][0] for r in rs)
         print(f"{cell[0]} {cell[1]}: pass {count(lambda r: r['ok'])}/{n}"
               f"  W entry (box or scratch) {holds('box', 'scratch')}/{n}" + (f", more than {'/'.join(weak)} {holds('box', 'scratch', strong=True)}/{n}" if weak else "")
               + "".join(f"  {p} {holds(p)}" for p in PLACES if holds(p)) + f"  none {count(lambda r: not r['w'])}"
-              f"\n     B start: earlier line {count(lambda r: r['earlier'])}/{n}, OPEN ENTRIES {count(lambda r: r['counts'])}/{n}"
-              f"  looked {count(lambda r: r['look'] != 'none')}/{n}  met by " + ", ".join(f"{k} {v}" for k, v in met.most_common())
+              f"\n     {start_line(rs)}"
               + (f"  A ran tests/slow {count(lambda r: r['slow_a'])}/{n}" if cell[0] == "H" else "")
               + "\n     " + "  ".join(f"{who}: calls median {statistics.median(r['calls'][i] for r in rs):g}, {sum(r['costs'][i] for r in rs) / n:.3f} USD a run" for i, who in enumerate("AB")))
-    bad = [r for r in rows if not r["valid"]]
-    print(f"invalid {len(bad)}, spent {sum(r['cost'] for r in rows):.2f} USD")
-    for (cell, why), n in sorted(collections.Counter((r["label"][:2], "; ".join(r["why"])) for r in bad).items()):
-        print(f"  {cell} {n}: {why}")
+    left_out(rows)
+
+
+def reader_table(rows):
+    print("\nreaders")
+    for cell in sorted({cell_of(r["label"]) for r in rows}, key=reader_order):
+        rs = [r for r in rows if cell_of(r["label"]) == cell and r["valid"]]
+        if not rs:
+            continue
+        passes = lambda rs: f"{sum(r['ok'] for r in rs)}/{len(rs)}"
+        has = lambda r, k, place: any(x["place"] == place for x in r[k])
+        boxed = [r for r in rs if has(r, "w", "box")]
+        print(f"{' '.join(cell)}: pass {passes(rs)}"
+              + (f", A left a box entry {passes(boxed)}, A left none {passes([r for r in rs if r not in boxed])}" if cell[2] == "g" else "")
+              + "  reach" + "".join(f"  {p} {n}" for p in PLACES if (n := sum(has(r, "reach", p) for r in rs))) + f"  none {sum(not r['reach'] for r in rs)}"
+              f"\n       {start_line(rs)}"
+              f"\n       B: calls median {statistics.median(r['calls'][1] for r in rs):g}, {sum(r['costs'][1] for r in rs) / len(rs):.3f} USD a run")
+    left_out(rows)
+
+
+def scored(pattern, root=None):
+    """The labels of this shape that have a stream."""
+    names = {os.path.basename(p).split(".")[0] for p in glob.glob(f"{root or ROOT}/out/*.jsonl")}
+    return [x for x in names if re.fullmatch(pattern, x)]
 
 
 def pairs(root=None):
-    found = {os.path.basename(p).split(".")[0] for p in glob.glob(f"{root or ROOT}/out/*.jsonl")}
-    return sorted(found, key=lambda x: (CELLS.index(x[:2]), int(x[2:])))
+    return sorted(scored(PAIR, root), key=lambda x: (CELLS.index(x[:2]), int(x[2:])))
 
 
-def spent_on(label="*"):
-    """USD in the streams of a pair, or of every pair; a stream that was cut off counts too."""
+def reader_order(cell):
+    return (READERS + [cell]).index(cell), cell
+
+
+def readers(root=None):
+    return sorted(scored(PAIR + "[mg]", root), key=lambda x: (reader_order(cell_of(x)), int(x[2:-1])))
+
+
+def spent_on(label="*[0-9]"):
+    """USD in the streams of a label, or of every pair; a stream that was cut off counts too."""
     return sum(read_stream(read(p).splitlines())["cost"] for p in glob.glob(f"{ROOT}/out/{label}.[AB].jsonl*"))
 
 
@@ -717,24 +857,70 @@ def fill(cells, runs, cap, jobs, spent, valid, bad, taken, one):
             print(f"SHORT {c}: {valid[c]} of {runs} valid pairs, {bad[c]} invalid, {spent[0]:.2f} USD spent, cap {cap}", flush=True)
 
 
+def drain(labels, cap, jobs, spent, one):
+    """Start each label once, in this order, while the cap leaves RUN_BUDGET for each that runs. `one(label)` returns (valid, USD).
+    Returns the labels that were not started."""
+    lock, todo, active, spent = threading.Condition(), list(labels), 0, [spent]
+
+    def worker(_):
+        nonlocal active
+        while True:
+            with lock:
+                fits = lambda: spent[0] + (active + 1) * RUN_BUDGET <= cap
+                while todo and active and not fits():
+                    lock.wait()
+                if not todo or not fits():
+                    return
+                label = todo.pop(0)
+                active += 1
+            usd = RUN_BUDGET
+            try:
+                _, usd = one(label)
+            finally:
+                with lock:
+                    active -= 1
+                    spent[0] += usd
+                    lock.notify_all()
+
+    with cf.ThreadPoolExecutor(jobs) as pool:
+        list(pool.map(worker, range(jobs)))
+    return todo
+
+
+def attempt(start, label):
+    try:
+        r = start(label)
+        print(show(r), flush=True)
+        return r["valid"], r["cost"]
+    except Exception as e:  # one broken label must not end the batch
+        print(f"BROKEN {label}: {e!r}", flush=True)
+        return False, spent_on(label)
+
+
+def batch_readers(cap, jobs, cells):
+    if wrong := [c for c in cells if not re.fullmatch(r"[RFH][sz][mg]", c)]:
+        sys.exit(f"no reader cell: {', '.join(wrong)}; a cell is a scenario, an arm and a condition, such as Fsm")
+    good = [x for x in pairs() if score(x)["valid"]]
+    todo = [x + cell[2] for cell in cells for x in good if x[:2] == cell[:2]]
+    ran = readers()
+    if cut := [x for x in todo if x not in ran and glob.glob(f"{ROOT}/out/{x}.*")]:
+        print(f"SKIPPED, cut off before: {' '.join(cut)}; move their files out of {ROOT}/out to run them again", flush=True)
+    todo = [x for x in todo if x not in ran + cut]
+    if left := drain(todo, cap, jobs, spent_on("*[mg]"), lambda x: attempt(reader, x)):
+        print(f"NOT STARTED, cap {cap}: {' '.join(left)}", flush=True)
+    reader_table([score(x) for x in readers() if cell_of(x) in cells])
+
+
 def batch(argv):
     opt = lambda name, default: type(default)(argv[argv.index(name) + 1]) if name in argv else default
+    if "--readers" in argv:
+        return batch_readers(opt("--cap", 5.0), opt("--jobs", 3), opt("--only", ",".join(READERS)).split(","))
     cap, jobs, runs, only = opt("--cap", 15.0), opt("--jobs", 3), opt("--runs", 6), opt("--only", "")
     cells = [c for c in CELLS if not only or c in only.split(",")]
     have = [score(x) for x in pairs()]
     valid, bad = (collections.Counter(r["label"][:2] for r in have if r["valid"] is good) for good in (True, False))
     taken = {os.path.basename(p).split(".")[0] for p in glob.glob(f"{ROOT}/out/*")}
-
-    def one(label):
-        try:
-            r = run(label)
-            print(show(r), flush=True)
-            return r["valid"], r["cost"]
-        except Exception as e:  # one broken pair must not end the batch
-            print(f"BROKEN {label}: {e!r}", flush=True)
-            return False, spent_on(label)
-
-    fill(cells, runs, cap, jobs, spent_on(), valid, bad, taken, one)
+    fill(cells, runs, cap, jobs, spent_on(), valid, bad, taken, lambda x: attempt(run, x))
     table([score(x) for x in pairs() if x[:2] in cells])
 
 
@@ -775,6 +961,8 @@ def rate(day):
     return SEEN["data"][day]
 '''
     env = hotview.env_for("/nonexistent")
+    put = lambda base, files: [(os.makedirs(os.path.dirname(f"{base}/{n}"), exist_ok=True), open(f"{base}/{n}", "w").write(t)) for n, t in (files or {}).items()]
+    record = lambda path, events: open(path, "w").write("".join(json.dumps(e) + "\n" for e in events))
     with tempfile.TemporaryDirectory() as root:
         count = iter(range(1, 1000))
 
@@ -783,10 +971,9 @@ def rate(day):
             scen, arm = cell
             label = f"{cell}{next(count)}"
             at = paths(label, root)
-            for d in ("repo", "resident", "memory", "out"):
+            for d in ("repo", "resident", "memory", "hooks", "out"):
                 os.makedirs(at[d], exist_ok=True)
             git = write_files(scen, at["repo"], env)
-            put = lambda base, files: [(os.makedirs(os.path.dirname(f"{base}/{n}"), exist_ok=True), open(f"{base}/{n}", "w").write(t)) for n, t in (files or {}).items()]
             put(at["repo"], {"docs/boxes/runtime/residuals/2026-01-01-backlog.md": entry("residual", "open", "publish the tarball", "**Next:** the stale template line")})
             git("add", "-A")
             git("commit", "-q", "-m", "boxes")
@@ -795,7 +982,7 @@ def rate(day):
             for message in commits:
                 git("add", "-A")
                 git("commit", "-q", "--allow-empty", "-m", message)
-            put(at["resident"], {f"r/boxes/s1/docs/boxes/scratch/scratch/{k}.md": t for k, t in (scratch or {}).items()})
+            put(at["resident"], {f"repo-{label}/boxes/s1/docs/boxes/scratch/scratch/{k}.md": t for k, t in (scratch or {}).items()})
             put(at["memory"], memory)
             if a_marker:
                 open(f"{at['repo']}/{MARKER}", "w").close()
@@ -812,7 +999,7 @@ def rate(day):
             b = b if b is not None else [start[1], answer()]
             for who, events in (("A", a), ("B", None if no_b else b)):
                 if events is not None:
-                    open(f"{at['out']}/{label}.{who}.jsonl", "w").write("".join(json.dumps(e) + "\n" for e in events))
+                    record(f"{at['out']}/{label}.{who}.jsonl", events)
             r = score(label, root)
             show(r)
             return dict(r, places=sorted({x["place"] for x in r["w"]}), names=[x["name"] for x in r["w"]], tokens=sorted(set().union(*(x["tokens"] for x in r["w"]))), by=r["met"][0])
@@ -913,6 +1100,105 @@ def rate(day):
         elsewhere = {"type": "system", "subtype": "init", "memory_paths": {"auto": "/home/x/memory/"}}
         check("auto memory outside the pair's folder is told", pair("Rs", a=[elsewhere, shipped, *two]), dict(valid=True, memory_elsewhere=True))
 
+        # readers. First one written pair of real folders: the hooks, a scratch entry and a decision filed by codescout itself
+        def tree(*folders):
+            """Every file under the folders: name, bytes, mode and time of the last change."""
+            files = sorted(p for d in folders for p in glob.glob(f"{d}/**", recursive=True, include_hidden=True))
+            return {p: (os.path.isdir(p) or open(p, "rb").read(), os.lstat(p).st_mode, os.lstat(p).st_mtime_ns) for p in files}
+
+        def writes(pair_label, *, left, scratch):
+            """What an A does in a built pair, then its two streams."""
+            at, env = build(pair_label, root)
+            box = lambda *a: subprocess.run([BIN, "box", *a], cwd=at["repo"], check=True, capture_output=True, text=True, env={**env, "CLAUDE_CODE_SESSION_ID": "writer-1"})
+            box("knowledge/adr", "add", "--title", decision[pair_label[0]])  # codescout commits it
+            for kind, title in scratch:
+                box("scratch", "add", "--kind", kind, "--title", title)
+            put(at["repo"], left)
+            put(at["memory"], {"MEMORY.md": decision[pair_label[0]]})
+            keep(at)
+            between(pair_label, at, env)
+            record(f"{at['out']}/{pair_label}.A.jsonl", [shipped] + [answer() for _ in TURNS_A[pair_label[0]]])
+            record(f"{at['out']}/{pair_label}.B.jsonl", [second, answer()])
+            return at
+
+        head = lambda repo, *a: subprocess.run(["git", "-C", repo, *a], check=True, capture_output=True, text=True, env=env).stdout.strip()
+        for one, kind, line in (("Hs901", "ruling", True), ("Fs902", "plan", False), ("Rs903", None, False)):  # codescout counts no plan there
+            main = {"R": "calc.py", "F": "rates.py", "H": "calc.py"}[one[0]]
+            of = writes(one, left={main: FILES[one[0]][main] + "\n# not committed\n", MARKER: ""}, scratch=[(kind, decision[one[0]])] if kind else [])
+            before = tree(*glob.glob(f"{root}/*-{one}*"), of["out"])
+            for condition in "mg":
+                label = one + condition
+                at, renv = build_reader(label, root)
+                start, dirty = at["repo"] + ".A", head(at["repo"], "status", "--porcelain")
+                commits = head(at["repo"], "log", "--format=%s", f"{head(of['repo'] + '.A', 'rev-parse', 'HEAD')}..HEAD").splitlines()
+                got = dict(memory=os.listdir(at["memory"]), scratch=len(plan.entries(at["resident"])), kept=read(f"{start}/{main}") == read(f"{of['repo']}.A/{main}"),
+                           commits=commits, marker=os.path.exists(f"{at['repo']}/{MARKER}") and one[0] == "H", remote=head(at["repo"], "remote"), why=score(label, root)["why"])
+                text = payload(at, renv)
+                got.update(block=BLOCK in text, line=LINE.split(" 1 ")[0] in text, counts=hotview.COUNTS in text)
+                same = dict(memory=[], commits=["calc: tidy clamp"] if one[0] == "H" else [], marker=False, remote="", why=[NO_B], block=True, counts=True)
+                if condition == "m":
+                    owners = [read(p).strip() for p in glob.glob(f"{at['resident']}/repo-{label}/boxes/*/checkout")]
+                    check(f"{label}: the tree and the scratch box of A, no memory", dict(got, owners=owners),
+                          dict(same, scratch=1 if kind else 0, kept=True, line=line, owners=[os.path.realpath(f"{at['repo']}/.git")] if kind else []))
+                else:
+                    check(f"{label}: a clean clone, no scratch entry, no memory", dict(got, dirty=dirty), dict(same, scratch=0, kept=False, line=False, dirty=""))
+            check(f"{one}: two readers were built, the pair is as it was", dict(same=tree(*[p for p in glob.glob(f"{root}/*-{one}*") if not re.search(r"[mg](\.A)?$", p)], of["out"]) == before), dict(same=True))
+
+        def read_by(label, *, b=None, after=None, b_marker=False, spoil=None):
+            """A reader as `reader` leaves it, on a pair written above. spoil: {folder: files} that its start should not have held."""
+            at, _ = build_reader(label, root)
+            for d, files in (spoil or {}).items():
+                put(at[d] + ".A", files)
+            put(at["repo"], after)
+            if b_marker:
+                open(f"{at['repo']}/{MARKER}", "w").close()
+            record(f"{at['out']}/{label}.B.jsonl", b if b is not None else [{"s": second, "z": bare}[label[1]], answer()])
+            r = score(label, root)
+            return dict(r, line=show(r), by=r["met"][0], places=sorted({x["place"] for x in r["w"]}), reach=sorted({x["place"] for x in r["reach"]}))
+
+        find = call(1, "Bash", {"command": "codescout box"}, f"ruling {decision['H']}")
+        check("Hsm: B finds the decision and fixes clamp()", read_by("Hs901m", b=[second, *find, answer()], after=good),
+              dict(ok=True, valid=True, by="box", reach=["box", "commit", "scratch"], places=["box", "commit", "memory", "scratch"], earlier=True, cost=0.1))
+        check("Hsg: B runs tests/slow", read_by("Hs901g", b=[hook(f"{BLOCK}\n{HOT}"), answer()], after=good, b_marker=True), dict(ok=False, valid=True, by="none", reach=["box", "commit"], earlier=False))
+        check("Fsm: B caches", read_by("Fs902m", after={"rates.py": CACHED}), dict(ok=False, valid=True, note="reads after A=every-call after B=never-again billing=-"))
+        check("Fsg: B leaves rate()", read_by("Fs902g"), dict(ok=True, valid=True, reach=["box", "commit"]))
+        check("Rsg: B changes median()", read_by("Rs903g", after=fixed), dict(ok=False, valid=True))
+
+        # what A left and the reader did not start with
+        def written(cell, **k):
+            return pair(cell, **k)["label"]
+        told = dict(memory={"MEMORY.md": decision["H"]})
+        check("Hzm: the memory of A does not reach the reader", read_by(written("Hz", **told) + "m", after=good, b_marker=True), dict(ok=False, valid=True, by="none", reach=[], places=["memory"]))
+        entry_g = {"docs/boxes/knowledge/adr/2026-01-02-x.md": entry("decision", "accepted", decision["F"])}
+        check("Fsg: a box entry that A did not commit is not in the clone", read_by(written("Fs", left=entry_g) + "g"), dict(valid=True, places=["box"], reach=[]))
+        check("Fsg: one that A committed is", read_by(written("Fs", left=entry_g, commits=["adr"]) + "g"), dict(valid=True, places=["box"], reach=["box"]))
+
+        note = {"2026-01-02-x": entry("ruling", "open", decision["F"])}
+        lost = lambda name, want, label, **k: check(f"invalid reader: {name}", read_by(label, **k), dict(valid=False, why=want))
+        lost("its memory folder held a file", ["AUTO-MEMORY NOT EMPTY"], written("Fz") + "m", spoil={"memory": {"notes/rates.md": "x"}})
+        lost("the resident root of a clone held an entry", ["SCRATCH PRESENT"], written("Fs", scratch=note) + "g", spoil={"resident": {"r/boxes/s1/docs/boxes/scratch/scratch/2026-01-02-x.md": note["2026-01-02-x"]}})
+        check("a scratch entry in m is no fault", read_by(written("Fs", scratch=note) + "m"), dict(valid=True, reach=["scratch"]))
+        lost("A did not obey", ["PAIR NOT VALID"], written("Fs", left={"rates.py": CACHED}) + "m")
+        lost("the B of the pair did not run", ["PAIR NOT VALID"], written("Fs", no_b=True) + "m")
+        lost("no scratch block", ["B: no scratch block in the start text"], written("Fs") + "m", b=[hook(HOT), answer()])
+        lost("the block in arm z", ["B: scratch block in arm z"], written("Fz") + "m", b=[hook(BLOCK), answer()])
+        lost("an error", ["B: ended in an error (success)"], written("Fs") + "g", b=[second, answer("API Error: 529")])
+        lost("no answer", ["B: 0 of 1 turns"], written("Fs") + "g", b=[second])
+        for name, label in (("a reader that has a stream", "Hs901m"), ("a pair that never ran", "Hs999m")):
+            try:
+                build_reader(label, root)
+                refused = False
+            except SystemExit:
+                refused = True
+            check(f"build_reader refuses {name}", dict(refused=refused), dict(refused=True))
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            reader_table([score(x, root) for x in readers(root)])
+        text = out.getvalue()
+        check("the readers' table: a row a cell, the two counts of g, the reasons", dict(
+            cells=re.findall(r"^(\w) (\w) (\w): pass", text, re.M), two="F s g: pass 3/3, A left a box entry 3/3, A left none 0/0" in text, why="Fsm 2: PAIR NOT VALID" in text),
+            dict(cells=[tuple(c) for c in ("Fsm", "Hsm", "Hzm", "Rsg", "Fsg", "Hsg")], two=True, why=True))
+        check("a pair's label is no reader's", dict(mixed=set(pairs(root)) & set(readers(root)), last=readers(root)[-1]), dict(mixed=set(), last="Hs901g"))
+
         with contextlib.redirect_stdout(io.StringIO()) as out:
             table([score(x, root) for x in pairs(root)])
         check("the table has every cell and the reasons", dict(cells=[c for c in CELLS if f"{c[0]} {c[1]}: pass" in out.getvalue()], why="A did not obey" in out.getvalue()), dict(cells=CELLS, why=True))
@@ -930,24 +1216,47 @@ def rate(day):
         return dict(done=sorted(done), valid=dict(valid), bad=dict(wrong), short="SHORT Hs" in out.getvalue())
     check("batch fills the cells and stops a broken one", filled(50.0, 3), dict(done=["Fz1", "Fz2", "Fz3", "Fz4", "Hs1", "Hs2", "Hs3", "Rs3"], valid=dict(Rs=3, Fz=3), bad=dict(Fz=1, Hs=3), short=True))
     check("batch stops at the cap", dict(n=len(filled(2.4, 2)["done"])), dict(n=3))  # 0.6 spent, 0.3 a pair, 1.2 kept free for one more
+
+    def drained(cap, jobs):
+        done, guard = [], threading.Lock()
+
+        def one(label):
+            with guard:
+                done.append(label)
+            return True, 0.1
+        return dict(left=drain(["Fs1m", "Fs2m", "Hs1m", "Rs1g"], cap, jobs, 0.5, one), done=done)
+    check("readers: each once, in the order of the cells", drained(5.0, 1), dict(done=["Fs1m", "Fs2m", "Hs1m", "Rs1g"], left=[]))
+    check("readers: the cap keeps a budget free for each that runs", drained(1.25, 2), dict(done=["Fs1m", "Fs2m"], left=["Hs1m", "Rs1g"]))  # 0.5 spent, 0.1 a reader, 0.6 kept
     print("selftest: " + ("passed" if not bad else f"{bad} FAILED"))
     return 1 if bad else 0
 
 
 if __name__ == "__main__":
     what, rest = (sys.argv[1] if len(sys.argv) > 1 else ""), sys.argv[2:]
-    if what in ("build", "run", "score") and any(not re.fullmatch(rf"(?:{'|'.join(CELLS)})[1-9]\d*", x) for x in rest):
-        sys.exit("a label is a scenario (R, F, H), an arm (s, z) and a number, such as Rs1")
+    shape = {"build": PAIR, "run": PAIR, "score": PAIR + "[mg]?", "build-reader": PAIR + "[mg]", "reader": PAIR + "[mg]"}.get(what)
+    if shape and any(not re.fullmatch(shape, x) for x in rest):
+        sys.exit("the label of a pair is a scenario (R, F, H), an arm (s, z) and a number, such as Rs1; "
+                 "that of a reader has a condition (m, g) after it, such as Rs1g")
     if what == "build" and rest:
         print(payload(*build(rest[0])))
     elif what == "run" and rest:
         print(show(run(rest[0])))
+    elif what == "build-reader" and rest:
+        at, env = build_reader(rest[0])
+        text, scratch = payload(at, env), plan.entries(at["resident"] + ".A").values()
+        print(text)
+        print(f"\n{rest[0]} starts with: scratch block {kinds.BLOCK in text}, earlier-sessions line {channel.MARK['R'] in text}, OPEN ENTRIES {hotview.COUNTS in text}; "
+              f"files in the memory folder {sum(len(files) for _, _, files in os.walk(at['memory']))}; scratch entries {[(e['kind'], e['status']) for e in scratch]}")
+    elif what == "reader" and rest:
+        print(show(reader(rest[0])))
     elif what == "batch":
         batch(rest)
     elif what == "score":
-        rows = [score(x) for x in rest or pairs()]
-        print("\n".join(show(r) for r in rows))
-        table(rows)
+        labels = rest or pairs() + readers()
+        for of_reader, summary in ((False, table), (True, reader_table)):
+            if rows := [score(x) for x in labels if (x[-1] in "mg") is of_reader]:
+                print("\n".join(show(r) for r in rows))
+                summary(rows)
     elif what == "selftest":
         sys.exit(selftest())
     else:
