@@ -25,7 +25,7 @@ One list of what waits for the operator from session dccb64c1, checked against t
 2. Unused injections: the hot view is replaced by the measured block (merge `d55c6582`); the hints wait for the operator (`runtime/residuals/2026-12-26-operator-decides-keep-only-the-hook-hints-that-report-state`); the buffer guide that rides on a background-job start is a friction in `quality/frictions`.
 3. The native-tool wall: deferred with 1.
 4. See decision 3 above.
-5. Buddy: a held-out baseline ran (commit `33762357`: no harm, no gain shown; `runtime/residuals/2026-12-26-buddy-specialists-no-gain-shown-on-held-out-cases-which-are`). The ablation of about 35 USD is not approved.
+5. Buddy: a held-out baseline ran (commit `33762357`: no harm, no gain shown; `runtime/residuals/2026-12-26-buddy-specialists-no-gain-shown-on-held-out-cases-which-are`). The operator decided on 2026-12-26 not to run the ablation of about 35 USD; that entry is closed.
 6. Client label on `box` door calls: DONE before the review. codescout commit `6d6b06ddd` (2026-12-24) labels them; `.codescout/usage.db` shows `door:claude-code`, `door:hook` and the name of a private tool from 2026-12-24 on, and one bare `door` row a day. The review's 66,360 of 80,524 was a 30-day window, mostly before that commit.
 7. Settled; the bug is fixed.
 
