@@ -9,6 +9,8 @@ A spec says what was promised. After implementation nothing in the normal flow c
 
 Verify at the bytes. A criterion is `implemented` only if you read the code that satisfies it and can cite `file:line`. A grep hit, a function name, or a commit message is not evidence.
 
+`doc(...)` below is a shell call: `codescout call doc '<json>'`, the same fields as one JSON object.
+
 ## Step 1 - Resolve the spec
 
 The user gives one of: a catalog id, a file path, or a `feature:` slug.

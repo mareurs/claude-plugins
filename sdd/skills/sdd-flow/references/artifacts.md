@@ -32,21 +32,21 @@ command).
 
 Find the feature's spec and plan (step 1):
 
-```python
-doc(action="find", kind="spec", filter={"tags": {"contains": "sdd"}})
-doc(action="find", kind="plan", filter={"tags": {"contains": "sdd"}})
+```bash
+codescout call doc '{"action":"find","kind":"spec","filter":{"tags":{"contains":"sdd"}}}'
+codescout call doc '{"action":"find","kind":"plan","filter":{"tags":{"contains":"sdd"}}}'
 ```
 
 Record an approval or the merge on the spec (after each approval, and at step 9):
 
-```python
-doc(action="event_create", id="<spec id>", event={"kind": "note", "payload": {"text": "approved by the user: spec"}})
+```bash
+codescout call doc '{"action":"event_create","id":"<spec id>","event":{"kind":"note","payload":{"text":"approved by the user: spec"}}}'
 ```
 
 Read the drift verdicts on a spec (newest first):
 
-```python
-doc(action="event_list", id="<spec id>", kinds=["verdict"])
+```bash
+codescout call doc '{"action":"event_list","id":"<spec id>","kinds":["verdict"]}'
 ```
 
 ## The git common directory

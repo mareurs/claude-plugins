@@ -75,7 +75,7 @@ path = "docs/issues"
 kind = "files"
 
 [target]
-box = "bugs"
+box = "quality"
 collection = "bugs"
 lifetime = "ledger"
 existing = true

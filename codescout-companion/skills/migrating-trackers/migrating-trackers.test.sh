@@ -490,7 +490,7 @@ else
   printf -- '---\nstatus: fixed\nopened: 2026-05-22\nclosed: 2026-05-23\nkind: bug\n---\n\n# BUG: dropdown locked\n\ntext\n' > "$B/docs/issues/2026-05-22-gantt-dropdown-locked.md"
   printf -- '---\nstatus: open\nopened: 2026-06-01\nkind: bug\n---\n\n# BUG: still open\n\ntext\n' > "$B/docs/issues/2026-06-01-still-open.md"
   printf -- '---\nstatus: fixed\n---\n\n# BUG: archived\n' > "$B/docs/issues/archive/2026-01-01-old.md"
-  made=$(cd "$B" && "$P3BIN" box new issues bugs/bugs --title Bugs 2>&1)
+  made=$(cd "$B" && "$P3BIN" box new issues --title Bugs 2>&1)
   (cd "$B" && git add docs && git commit -qm fixture) >/dev/null 2>&1
   BM="$P4/bugs.toml"
   awk '/<!-- bug-folder-mapping:start -->/{s=1;next} /<!-- bug-folder-mapping:end -->/{s=0} s' "$MAPPING_MD" \
@@ -503,7 +503,7 @@ else
   echo "$INV" | jq -c "$FMQ" 2>/dev/null | grep -qF '{"key":"status","value":"fixed"}' \
     && pass "the dropped_frontmatter query of mapping.md shows each file's status" || fail "dropped_frontmatter query" "$FMQ"
   AO=$("$P3BIN" trackers apply "$BM" --project "$B" --json 2>/dev/null); arc=$?
-  E="$B/docs/boxes/bugs/bugs/2026-05-22-gantt-dropdown-locked.md"
+  E="$B/docs/boxes/quality/bugs/2026-05-22-gantt-dropdown-locked.md"
   if [ "$arc" -eq 0 ] && grep -qx 'status: fixed' "$E" 2>/dev/null && grep -qx 'closed: 2026-05-23' "$E" && grep -qx 'created: 2026-05-22' "$E" \
      && [ ! -e "$B/docs/issues/2026-06-01-still-open.md" ] && [ -e "$B/docs/issues/archive/2026-01-01-old.md" ]; then
     pass "apply moves the bug files with the override's status and dates, archive/ stays"

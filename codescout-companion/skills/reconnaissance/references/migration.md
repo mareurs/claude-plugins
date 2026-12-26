@@ -22,7 +22,7 @@ path = "docs/trackers/reconnaissance-patterns.md"
 kind = "file"
 
 [target]
-box = "recon"
+box = "codescout"
 collection = "recon"
 lifetime = "stream"
 existing = true

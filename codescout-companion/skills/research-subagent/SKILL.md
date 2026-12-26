@@ -14,7 +14,7 @@ Select the model explicitly on every dispatch, including fan-out workers:
 
 | Harness | Dispatch |
 |---|---|
-| Claude Code | `Agent(subagent_type="general-purpose", model="claude-haiku-5-5", prompt=...)` |
+| Claude Code | `Agent(subagent_type="general-purpose", model="haiku", prompt=...)` |
 | Codex | `spawn_agent(task_name=..., model="gpt-6-luna", reasoning_effort="low", fork_turns="none", message=...)` |
 
 These are the research worker models, independent of researcher MCP's internal models.

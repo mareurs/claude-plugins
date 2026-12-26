@@ -314,8 +314,8 @@ function main() {
   if (ok) return;
 
   const reason = branchPlans.length
-    ? `Plan for branch ${branch} is not approved yet. Source writes need an approved spec and plan: run /sdd:approve.`
-    : 'No active plan: source writes need an approved spec and an approved plan. Write them, then run /sdd:approve.';
+    ? `Plan for branch ${branch} is not approved yet. Source writes need an approved spec and plan: ask the user to run /sdd:approve.`
+    : 'No active plan: source writes need an approved spec and an approved plan. Write them, then ask the user to run /sdd:approve.';
   if (strict) denyPreToolUse(reason);
   else contextPreToolUse(reason);
 }

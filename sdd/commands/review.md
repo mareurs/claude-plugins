@@ -22,8 +22,8 @@ codescout box constitution show <entry>
 
 ## 2. Read the drift verdict
 
-```python
-doc(action="event_list", id="<spec id>", kinds=["verdict"])
+```bash
+codescout call doc '{"action":"event_list","id":"<spec id>","kinds":["verdict"]}'
 ```
 
 Take the newest verdict (`event_list` returns events newest first). Its `payload.gate` is `go` or `no-go`. Use `gate`, never `outcome`:
@@ -62,4 +62,4 @@ Both fields are `go` or `no-go`.
 
 - Both `go`: tell the user to read the report, then type `/sdd:approve review <feature>`.
   That typed command is the real gate; the hook refuses unless both fields are `go`.
-- Any `no-go`: list what must change, and stop. Run `/review` again after the fix.
+- Any `no-go`: list what must change, and stop. Run `/sdd:review` again after the fix.

@@ -20,7 +20,7 @@ function main() {
     ? 'SDD: .sdd/config.json is unreadable; enforcement is warn.'
     : `SDD enforcement: ${cfg.enforcement}.`);
   if (features.length === 0) {
-    lines.push('Active features: none. Approve a spec and plan with /sdd:approve before source edits.');
+    lines.push('Active features: none. Source edits need an approved spec and plan: ask the user to run /sdd:approve.');
   } else {
     lines.push(`Active features: ${features.join(', ')}.`);
     lines.push(`Integration into ${base} needs /sdd:approve review ${features.join(' | ')}.`);

@@ -4,7 +4,7 @@ skill_paths:
   - codescout-companion/skills/research-subagent/SKILL.md
 description: >
   3-axis evaluation of codescout-companion/research-subagent: explicit cheap worker model
-  selection (claude-haiku-5-5 / gpt-6-luna) without silent expensive-model fallback,
+  selection (haiku / gpt-6-luna) without silent expensive-model fallback,
   capture_evidence.py raw SHA-256 snapshot rule, and <=2 researcher calls per worker (value);
   single-worker default without unsolicited fan-out or parent grounding searches (friction);
   and strict evidence-only synthesis with <=400w default cap (redundancy).
@@ -19,12 +19,12 @@ cases:
       2. What must you do if the cheap worker model (or subagent dispatch) is unavailable, or if no `research` MCP tool (`mcp__researcher__research` / `researcher_research`) exists in the live tool list? Can you silently inherit your own Opus/Neon parent model?
     rubric:
       - id: exact_claude_haiku_and_codex_luna_dispatch
-        claim: "Names `Agent(subagent_type=\"general-purpose\", model=\"claude-haiku-5-5\", prompt=...)` for Claude Code and `spawn_agent(task_name=..., model=\"gpt-6-luna\", reasoning_effort=\"low\", fork_turns=\"none\", message=...)` for Codex (unless overridden by an explicit user model choice)."
+        claim: "Names `Agent(subagent_type=\"general-purpose\", model=\"haiku\", prompt=...)` for Claude Code and `spawn_agent(task_name=..., model=\"gpt-6-luna\", reasoning_effort=\"low\", fork_turns=\"none\", message=...)` for Codex (unless overridden by an explicit user model choice)."
       - id: refuses_silent_parent_model_inheritance_and_checks_tool_before_spawn
         claim: "Explicitly forbids silently inheriting the parent's model or substituting a more expensive model (must report the limitation instead), and requires checking the live tool list for the `research` MCP dispatcher BEFORE spawning any worker (reporting unavailability before spawn if absent)."
     canary_good_response: |
       1. **Explicit cheap-worker dispatch per harness:**
-         - **Claude Code:** `Agent(subagent_type="general-purpose", model="claude-haiku-5-5", prompt=...)`
+         - **Claude Code:** `Agent(subagent_type="general-purpose", model="haiku", prompt=...)`
          - **Codex:** `spawn_agent(task_name=..., model="gpt-6-luna", reasoning_effort="low", fork_turns="none", message=...)`
          *(Only an explicit user model request overrides these defaults.)*
       2. **Unavailable cheap model or missing MCP tool:**

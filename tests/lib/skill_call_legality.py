@@ -13,6 +13,9 @@ passes, so each runtime case first runs the same call with one known-bad part (a
 lacks, an unknown event kind) and it must be REFUSED — if it is accepted, the instrument is broken
 and the PASS below it means nothing.
 
+`cs.call` sends doc and librarian through `codescout call`, whatever form the text gives them: a PASS here does not say that an agent can
+make the call as the text writes it. scripts/check-codescout-surface.py checks that.
+
 Shell lines are not `doc(...)` calls. The `codescout box ...` command lines of the reconnaissance
 skill are run against the real binary by case_recon_box, in a throwaway git repo of the test's own
 sandbox, after a control (an undeclared `--kind`) that must be refused with exit 2.
@@ -632,12 +635,11 @@ def case_spec_drift_finds(cs: IsolatedCodescout) -> None:
 
 
 SDD_FILES = sorted([*(ROOT / "sdd" / "commands").glob("*.md"), *(ROOT / "sdd" / "skills").rglob("*.md")])
-SDD_ACTIONS = ("find", "get", "create", "event_create", "event_list")
-SDD_CALL_RE = re.compile(r'doc\(\s*action\s*=\s*"(%s)"' % "|".join(SDD_ACTIONS))
+SDD_CALL_RE = re.compile(r"codescout call doc '(\{.*\})'")
 
 
 def case_sdd_calls(cs: IsolatedCodescout) -> None:
-    """Every doc(...) call that sdd's commands and skill spell out is accepted, with the <placeholder>
+    """Every `codescout call doc '<json>'` that sdd's commands and skill spell out is accepted, with the <placeholder>
     ids filled, and does what the text says: a note and a verdict event read back through event_list."""
     calls: list[tuple[str, dict]] = []
     for path in SDD_FILES:
@@ -645,9 +647,8 @@ def case_sdd_calls(cs: IsolatedCodescout) -> None:
         for m in SDD_CALL_RE.finditer(text):
             label = f"{path.relative_to(ROOT)}:{text.count(chr(10), 0, m.start()) + 1}"
             try:
-                node = ast.parse(text[m.start():call_end(text, m.start() + 3)], mode="eval").body
-                calls.append((label, {kw.arg: ast.literal_eval(kw.value) for kw in node.keywords}))
-            except (SyntaxError, ValueError) as exc:
+                calls.append((label, json.loads(m[1])))
+            except ValueError as exc:
                 bad(f"{label}: doc call parses", str(exc))
     if not calls:
         return bad("sdd content prescribes doc calls", "found none under sdd/commands and sdd/skills")
