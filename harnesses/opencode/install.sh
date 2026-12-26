@@ -109,7 +109,6 @@ tui_of() { if [ -f "$HARNESS/tui/$1/tui.js" ]; then echo "$HARNESS/tui/$1"; fi; 
 # "<source>|<installed name>|render|link"
 commands_of() {
   case "$1" in
-    codescout-companion) echo "$REPO_DIR/codescout-companion/commands/dashboard.md|codescout-dashboard.md|link" ;;
     sdd) echo "$HARNESS/commands/sdd-approve.md|sdd-approve.md|link"
          echo "$REPO_DIR/sdd/commands/review.md|sdd-review.md|render"
          echo "$REPO_DIR/sdd/commands/sdd-init.md|sdd-init.md|render" ;;

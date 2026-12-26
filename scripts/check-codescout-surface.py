@@ -48,8 +48,6 @@ EXEMPT = {
     **{("harnesses/opencode/plugins/session-bridge.js", name): OLDER for name in ("read_markdown", "semantic_search")},
     **{("codescout-display/" + f, name): "draws the calls of a server that is older than the plugin"
        for f in ("README.md", "hooks/cards.ts") for name in ("semantic_search", "call_graph")},
-    ("codescout-companion/commands/dashboard.md", "codescout dashboard"):
-        "the operator decides whether the command stays: quality/bugs 2026-12-25-codescout-companion-dashboard-runs-codescout-dashboard-a",
     ("harnesses/opencode/README.md", "read_markdown"): "a dated record of a live run",
 }
 

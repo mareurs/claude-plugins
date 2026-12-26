@@ -9,7 +9,7 @@
 # SKIPS a command, silently, when its frontmatter has no `description`, when
 # its body uses `$ARGUMENTS`, a `$`-plus-digit, `{{...}}`, a `!`-backtick exec
 # or an `@token`, or when the rendered skill is over 4,000 bytes. Measured
-# 2026-10-13: Codex converted codescout-companion's dashboard and none of
+# 2026-10-13: Codex converted one codescout-companion command and none of
 # buddy's 12 commands. status, check and legend take no argument, so they are
 # the buddy commands Codex CAN carry -- and one stray `$ARGUMENTS` or a few
 # hundred extra bytes drops them from Codex with no error anywhere.
@@ -22,8 +22,8 @@
 # ModuleNotFoundError. A Python `os.environ` read is never substituted, so it
 # is always wrong; write the `${CLAUDE_PLUGIN_ROOT}` text instead.
 #
-# The replica below mirrors the Rust rules. A positive control (dashboard,
-# which Codex did convert) and a negative control (remember, which uses
+# The replica below mirrors the Rust rules. A positive control (the text of
+# a command that Codex did convert) and a negative control (remember, which uses
 # `$ARGUMENTS`) keep it from passing vacuously.
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -116,7 +116,7 @@ verdict() { python3 -I "$TMP/replica.py" "$1" 2>&1; }
 
 TARGETS=(buddy/commands/status.md buddy/commands/check.md buddy/commands/legend.md
          sdd/commands/review.md sdd/commands/sdd-init.md sdd/commands/approve.md)
-CONTROL_OK=codescout-companion/commands/dashboard.md
+CONTROL_OK=tests/fixtures/codex-converted-command.md
 CONTROL_BAD=buddy/commands/remember.md
 
 # 1. POPULATION. A missing target would make case 4 skip it silently.
@@ -130,14 +130,14 @@ else
   fail "targets and controls exist" "missing:$missing"
 fi
 
-# 2. POSITIVE CONTROL. Codex converted dashboard on 2026-10-13
+# 2. POSITIVE CONTROL. Codex converted this text on 2026-10-13
 #    (~/.codex/.../codescout-companion/1.20.17/.codex-plugin/migrated-command-skills/
 #    source-command-dashboard), so a replica that rejects it is wrong.
 v=$(verdict "$REPO_ROOT/$CONTROL_OK")
 if [ "$v" = "OK" ]; then
-  pass "replica converts dashboard, as Codex did"
+  pass "replica converts the control, as Codex did"
 else
-  fail "replica converts dashboard, as Codex did" "$v"
+  fail "replica converts the control, as Codex did" "$v"
 fi
 
 # 3. NEGATIVE CONTROL. remember takes its argument as `$ARGUMENTS`, which Codex

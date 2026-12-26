@@ -10,7 +10,7 @@ Each suite (`eval/fixtures/<slug>/suite.yaml`) declares a `group` (filterable vi
 |---|---:|---|
 | `buddy` | 13 | All 12 builtin specialists under `buddy/skills/*` (`data-leakage-snow-pheasant` tested across both `classic` and `llm` lenses) |
 | `buddy-surfaces` | 4 | Authoring, runtime, and secondary command/protocol bundles (`buddy-create-template`, `buddy-consolidate`, `buddy-runtime-protocols`, `buddy-secondary-commands`) |
-| `codescout-companion` | 12 | All 10 skills under `codescout-companion/skills/*` + `agents/context-miner.md` & `commands/dashboard.md` (`cc-context-miner`); `cc-reconnaissance-seams` tests `SKILL.md` with `references/seam-classes.md`, one trap per law plus held-out cases |
+| `codescout-companion` | 12 | All 11 skills under `codescout-companion/skills/*` + `agents/context-miner.md` (`cc-context-miner`); `cc-reconnaissance-seams` tests `SKILL.md` with `references/seam-classes.md`, one trap per law plus held-out cases |
 | `legible` | 1 | `legible/skills/explain/SKILL.md` (`legible-explain`: `ste` and `page` forms) |
 | `session-bridge` | 1 | `session-bridge/skills/coordinating-sessions/SKILL.md` + `commands/sessions.md` (`session-bridge-coordinating`) |
 | `sdd` | 1 | `sdd/skills/sdd-flow/SKILL.md` + `commands/{sdd-init,review,approve}.md` (`sdd-flow`) |
