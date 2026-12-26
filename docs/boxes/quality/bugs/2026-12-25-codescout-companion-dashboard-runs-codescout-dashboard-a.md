@@ -24,4 +24,6 @@ status_since: 2026-12-25
 
 **Tests added:** none.
 
+**Known to the checker:** `scripts/check-codescout-surface.py` holds an exemption for this command; it reports the exemption when the text is gone.
+
 **Resume:** ask the operator whether the dashboard is still wanted in the default build.

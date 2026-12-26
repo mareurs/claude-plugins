@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: 'codescout-companion hooks: nine deny and advice texts say something false (a stand-down that never comes, a symlink that is not made, a moved script, create_file overwrites)'
+closed: 2026-12-26
 created: 2026-12-26
 entry_kind: bug
 log:
 - '2026-12-26 open created codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
+- '2026-12-26 open -> fixed codescout:d232d37f-fb13-4d7f-9929-f42d7324dd25'
 severity: medium
 status_since: 2026-12-26
 ---
@@ -34,3 +36,7 @@ status_since: 2026-12-26
 **Tests added:** none.
 
 **Resume:** fix 4, then 3, then 1 with `pre-tool-guard.test.sh`; run `./tests/run-all.sh`.
+
+## Closed
+
+Fixed in 77fa5d4d. All nine texts corrected; the subagent text is new and has a test, and the pinned fixtures hold the new texts. scripts/check-codescout-surface.py (f509d406) finds a call that does not exist from now on; it does not find a false sentence.

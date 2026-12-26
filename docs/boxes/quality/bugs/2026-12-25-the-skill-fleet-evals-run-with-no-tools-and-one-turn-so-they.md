@@ -20,7 +20,7 @@ status_since: 2026-12-25
 
 **Evidence:** three bugs filed the same day name the broken calls: the `doc(action=…)` entry, the dashboard entry and the five-texts entry of quality/bugs, 2026-12-25/26.
 
-**Fix:** not made. Two parts: (a) rubrics follow the text when a call is corrected; (b) a small tier with tools for the skills whose value is a call that must work (the pattern of `tests/acceptance/scratch-pointer/kinds.py`: a throwaway repository, hooks from a copy, the result read at the files).
+**Fix:** (a) done for the texts corrected in 676e932b; the dashboard rubric (cc-context-miner case-03) follows the decision on that command. (b) waits for the operator. Two parts: (a) rubrics follow the text when a call is corrected; (b) a small tier with tools for the skills whose value is a call that must work (the pattern of `tests/acceptance/scratch-pointer/kinds.py`: a throwaway repository, hooks from a copy, the result read at the files).
 
 **Tests added:** none.
 

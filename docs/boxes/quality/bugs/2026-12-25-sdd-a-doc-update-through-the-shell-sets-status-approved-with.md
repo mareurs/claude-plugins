@@ -23,7 +23,7 @@ status_since: 2026-12-25
 
 **Evidence:** hooks.json:26 and :35 (the two matchers); approve.md:3.
 
-**Fix:** not made. Match the approval fields in the `Bash|mcp__codescout__run_command` guard for a `codescout call doc` payload, remove the dead branch, and word both texts as review-guard does.
+**Fix:** 3 is fixed in 676e932b (both hooks ask the user; review.md names /sdd:review). 1 and 2 wait for the operator. Match the approval fields in the `Bash|mcp__codescout__run_command` guard for a `codescout call doc` payload, remove the dead branch, and word both texts as review-guard does.
 
 **Tests added:** none.
 

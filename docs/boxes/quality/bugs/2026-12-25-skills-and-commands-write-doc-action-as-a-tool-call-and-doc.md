@@ -1,13 +1,15 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: 'Skills and commands write doc(action=...) as a tool call, and doc is not an MCP tool: sdd, spec-drift, migrating-trackers, box-layout'
+closed: 2026-12-26
 created: 2026-12-25
 entry_kind: bug
 log:
 - '2026-12-25 open created codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
+- '2026-12-26 open -> fixed codescout:d232d37f-fb13-4d7f-9929-f42d7324dd25'
 severity: medium
-status_since: 2026-12-25
+status_since: 2026-12-26
 ---
 
 **Summary:** four agent-facing texts tell the agent to call `doc(action=…)`. The codescout server registers no `doc` tool; the route is the shell call `codescout call doc '<json>'`. An agent that follows the text gets "unknown tool" and must find the route alone. In `sdd` steps 1, 7, 8 and 9 of the flow depend on these calls.
@@ -25,3 +27,7 @@ status_since: 2026-12-25
 **Tests added:** none. `tests/test-skill-call-legality.sh` is the suite that should catch it; it is in the optional tier.
 
 **Resume:** change spec-drift first (5 lines), run `bash tests/test-skill-call-legality.sh`, then sdd.
+
+## Closed
+
+Fixed in 676e932b: every doc(...) text names the route codescout call doc, or is the shell line itself. scripts/check-codescout-surface.py (f509d406) judges the form that the text writes, which tests/test-skill-call-legality.sh cannot, because its harness reroutes the call.

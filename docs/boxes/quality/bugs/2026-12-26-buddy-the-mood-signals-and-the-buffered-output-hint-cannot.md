@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: 'buddy: the mood signals and the buffered-output hint cannot fire in Claude Code, the compact reload announces a skill that was never loaded, and seven texts are stale'
+closed: 2026-12-26
 created: 2026-12-26
 entry_kind: bug
 log:
 - '2026-12-26 open created codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
+- '2026-12-26 open -> fixed codescout:d232d37f-fb13-4d7f-9929-f42d7324dd25'
 severity: medium
 status_since: 2026-12-26
 ---
@@ -35,3 +37,7 @@ status_since: 2026-12-26
 **Tests added:** none. The existing tests pass on hand-written shapes: a fixture taken from a real Claude Code payload is the missing piece.
 
 **Resume:** capture one real PostToolUse payload of an MCP call and of a Bash test run, make them fixtures, then decide 1 and 2.
+
+## Closed
+
+Fixed in f93f9f1a. 1: the hint is removed, because codescout's own reply holds it. 2: the reading is fixed on payloads captured from Claude Code 2026-12-26 (buddy/tests/fixtures/payloads), PostToolUseFailure is registered, and a test run through codescout counts. 3: silent for a subagent. 4: only a session that loaded reconnaissance is told of a reload. 5, 7, 8: texts. 6: the summon payload names the directory. 9: the dead citation is gone. 10: the nudge writes its time.
