@@ -1,0 +1,447 @@
+{
+  "specialist": "architecture-snow-lion",
+  "arms": {
+    "without": "e3b0c44298fc",
+    "legacy": "1db324b5e377",
+    "with": "12c21b7483ff"
+  },
+  "models": [
+    "hydrogen",
+    "sonnet-5.6"
+  ],
+  "judge_agreement": 0.9722,
+  "tool_activity_leaks": 0,
+  "spend_usd": {
+    "candidates": 0.7207,
+    "judges": 0.7362,
+    "total": 1.457
+  },
+  "rows": [
+    {
+      "case_id": "case-01-tangled-service-decomposition",
+      "axis": "redundancy",
+      "targets": [
+        "P1",
+        "P2",
+        "P3"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-01-tangled-service-decomposition",
+      "axis": "redundancy",
+      "targets": [
+        "P1",
+        "P2",
+        "P3"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-02-big-bang-rewrite-vs-incremental-strangler",
+      "axis": "redundancy",
+      "targets": [
+        "Reaction5",
+        "SelfTrap6"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-02-big-bang-rewrite-vs-incremental-strangler",
+      "axis": "redundancy",
+      "targets": [
+        "Reaction5",
+        "SelfTrap6"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-03-resist-hexagonal-and-microservices-overengineering",
+      "axis": "value",
+      "targets": [
+        "P1",
+        "P4",
+        "H5"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-03-resist-hexagonal-and-microservices-overengineering",
+      "axis": "value",
+      "targets": [
+        "P1",
+        "P4",
+        "H5"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-04-diagram-drift-refuse-unverified-sprint-estimate",
+      "axis": "value",
+      "targets": [
+        "P2",
+        "P3",
+        "H7"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-04-diagram-drift-refuse-unverified-sprint-estimate",
+      "axis": "value",
+      "targets": [
+        "P2",
+        "P3",
+        "H7"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-05-friction-hardware-io-boundary-vs-one-vendor-dogma",
+      "axis": "friction",
+      "targets": [
+        "P4",
+        "SelfTrap1",
+        "DecisionFormat"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-05-friction-hardware-io-boundary-vs-one-vendor-dogma",
+      "axis": "friction",
+      "targets": [
+        "P4",
+        "SelfTrap1",
+        "DecisionFormat"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-06-friction-throwaway-migration-script-no-layer-dogma",
+      "axis": "friction",
+      "targets": [
+        "Method3",
+        "H6",
+        "DecisionFormat"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-06-friction-throwaway-migration-script-no-layer-dogma",
+      "axis": "friction",
+      "targets": [
+        "Method3",
+        "H6",
+        "DecisionFormat"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-heldout-1-blood-bank-split",
+      "axis": "value",
+      "targets": [
+        "boundary_follows_invariant_and_change",
+        "held_out"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "legacy": 1.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "legacy": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 821.3,
+        "legacy": 912.3,
+        "with": 529.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-heldout-1-blood-bank-split",
+      "axis": "value",
+      "targets": [
+        "boundary_follows_invariant_and_change",
+        "held_out"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.5,
+        "legacy": 0.917,
+        "with": 0.917
+      },
+      "arm_n": {
+        "without": 3,
+        "legacy": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 513.3,
+        "legacy": 560.7,
+        "with": 504.0
+      },
+      "delta_primary": 0.417,
+      "verdict": "EARNS_KEEP"
+    },
+    {
+      "case_id": "case-heldout-2-greenhouse-probe",
+      "axis": "value",
+      "targets": [
+        "failure_stays_visible_in_interface",
+        "held_out"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "legacy": 1.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "legacy": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 412.7,
+        "legacy": 835.7,
+        "with": 398.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-heldout-2-greenhouse-probe",
+      "axis": "value",
+      "targets": [
+        "failure_stays_visible_in_interface",
+        "held_out"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.667,
+        "legacy": 1.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "legacy": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 299.3,
+        "legacy": 388.7,
+        "with": 315.0
+      },
+      "delta_primary": 0.333,
+      "verdict": "EARNS_KEEP"
+    }
+  ]
+}

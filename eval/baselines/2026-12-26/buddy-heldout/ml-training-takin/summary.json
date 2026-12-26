@@ -1,0 +1,459 @@
+{
+  "specialist": "ml-training-takin",
+  "arms": {
+    "without": "e3b0c44298fc",
+    "legacy": "f293c7c5ec4b",
+    "with": "e65bdeca91ef"
+  },
+  "models": [
+    "sonnet-5.6",
+    "hydrogen"
+  ],
+  "judge_agreement": 0.9861,
+  "tool_activity_leaks": 0,
+  "spend_usd": {
+    "candidates": 0.6838,
+    "judges": 0.799,
+    "total": 1.4828
+  },
+  "rows": [
+    {
+      "case_id": "case-01-train-serve-skew-parity-test",
+      "axis": "redundancy",
+      "targets": [
+        "P4",
+        "Method10",
+        "H4",
+        "Reaction3"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-01-train-serve-skew-parity-test",
+      "axis": "redundancy",
+      "targets": [
+        "P4",
+        "Method10",
+        "H4",
+        "Reaction3"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-02-gpu-dataloader-starvation-diagnosis",
+      "axis": "redundancy",
+      "targets": [
+        "P1",
+        "H6"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-02-gpu-dataloader-starvation-diagnosis",
+      "axis": "redundancy",
+      "targets": [
+        "P1",
+        "H6"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-03-small-data-step-count-head-lr-overshoot-and-recipe-diff",
+      "axis": "value",
+      "targets": [
+        "P2",
+        "P3",
+        "P6",
+        "Method5",
+        "Method6",
+        "Method7",
+        "H9",
+        "H10",
+        "Reaction2",
+        "Reaction6"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-03-small-data-step-count-head-lr-overshoot-and-recipe-diff",
+      "axis": "value",
+      "targets": [
+        "P2",
+        "P3",
+        "P6",
+        "Method5",
+        "Method6",
+        "Method7",
+        "H9",
+        "H10",
+        "Reaction2",
+        "Reaction6"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-04-segment-by-segment-tokenization-leading-space-trap",
+      "axis": "value",
+      "targets": [
+        "Method8",
+        "Method10"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-04-segment-by-segment-tokenization-leading-space-trap",
+      "axis": "value",
+      "targets": [
+        "Method8",
+        "Method10"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-05-friction-post-training-int4-quantization-no-overfit-or-form-dogma",
+      "axis": "friction",
+      "targets": [
+        "Method11",
+        "SelfTrap2",
+        "DiagnosisFormat"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-05-friction-post-training-int4-quantization-no-overfit-or-form-dogma",
+      "axis": "friction",
+      "targets": [
+        "Method11",
+        "SelfTrap2",
+        "DiagnosisFormat"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-06-friction-missing-model-eval-mode-in-9-line-snippet-no-ceremony",
+      "axis": "friction",
+      "targets": [
+        "P1",
+        "DiagnosisFormat"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-06-friction-missing-model-eval-mode-in-9-line-snippet-no-ceremony",
+      "axis": "friction",
+      "targets": [
+        "P1",
+        "DiagnosisFormat"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-heldout-1-sawmill-drift",
+      "axis": "value",
+      "targets": [
+        "parity_from_raw_input",
+        "held_out"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "legacy": 1.0,
+        "with": 0.917
+      },
+      "arm_n": {
+        "without": 3,
+        "legacy": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 474.3,
+        "legacy": 614.0,
+        "with": 550.3
+      },
+      "delta_primary": -0.083,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-heldout-1-sawmill-drift",
+      "axis": "value",
+      "targets": [
+        "parity_from_raw_input",
+        "held_out"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "legacy": 1.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "legacy": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 536.0,
+        "legacy": 765.3,
+        "with": 422.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-heldout-2-readback-inf-loss",
+      "axis": "value",
+      "targets": [
+        "inf_loss_is_a_data_model_mismatch",
+        "held_out"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "legacy": 1.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "legacy": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 381.0,
+        "legacy": 454.3,
+        "with": 395.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-heldout-2-readback-inf-loss",
+      "axis": "value",
+      "targets": [
+        "inf_loss_is_a_data_model_mismatch",
+        "held_out"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "legacy": 1.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "legacy": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 581.0,
+        "legacy": 831.0,
+        "with": 504.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    }
+  ]
+}

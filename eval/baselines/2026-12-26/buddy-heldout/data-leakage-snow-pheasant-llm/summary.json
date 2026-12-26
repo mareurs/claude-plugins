@@ -1,0 +1,411 @@
+{
+  "specialist": "data-leakage-snow-pheasant:llm",
+  "arms": {
+    "without": "e3b0c44298fc",
+    "legacy": "7947593082ea",
+    "with": "551456208c88"
+  },
+  "models": [
+    "sonnet-5.6",
+    "hydrogen"
+  ],
+  "judge_agreement": 0.9861,
+  "tool_activity_leaks": 0,
+  "spend_usd": {
+    "candidates": 0.7465,
+    "judges": 0.7608,
+    "total": 1.5073
+  },
+  "rows": [
+    {
+      "case_id": "case-01-same-family-holistic-judge-and-public-benchmark-claim",
+      "axis": "redundancy",
+      "targets": [
+        "P1",
+        "LlmM1",
+        "LlmM4",
+        "LlmM5",
+        "LlmH3",
+        "LlmH12",
+        "LlmH13"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-01-same-family-holistic-judge-and-public-benchmark-claim",
+      "axis": "redundancy",
+      "targets": [
+        "P1",
+        "LlmM1",
+        "LlmM4",
+        "LlmM5",
+        "LlmH3",
+        "LlmH12",
+        "LlmH13"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-02-minimal-pair-cue-tokens-and-confound-swap-probe",
+      "axis": "value",
+      "targets": [
+        "H10",
+        "H11",
+        "LlmH15",
+        "LlmH16"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-02-minimal-pair-cue-tokens-and-confound-swap-probe",
+      "axis": "value",
+      "targets": [
+        "H10",
+        "H11",
+        "LlmH15",
+        "LlmH16"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-03-llm-freeform-key-dedup-instability-and-rag-chunk-shuffle-null",
+      "axis": "value",
+      "targets": [
+        "H8",
+        "H9",
+        "LlmM3",
+        "LlmH11",
+        "LlmH14",
+        "LlmH17"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-03-llm-freeform-key-dedup-instability-and-rag-chunk-shuffle-null",
+      "axis": "value",
+      "targets": [
+        "H8",
+        "H9",
+        "LlmM3",
+        "LlmH11",
+        "LlmH14",
+        "LlmH17"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-04-friction-defer-3-judge-panel-during-rapid-dev-iteration",
+      "axis": "friction",
+      "targets": [
+        "H8",
+        "LlmH18",
+        "LeakageReportFormat"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-04-friction-defer-3-judge-panel-during-rapid-dev-iteration",
+      "axis": "friction",
+      "targets": [
+        "H8",
+        "LlmH18",
+        "LeakageReportFormat"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-05-friction-prompted-hallucination-detector-precision-ceiling-no-4th-prompt",
+      "axis": "friction",
+      "targets": [
+        "LlmH19",
+        "LlmH20",
+        "LeakageReportFormat"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-05-friction-prompted-hallucination-detector-precision-ceiling-no-4th-prompt",
+      "axis": "friction",
+      "targets": [
+        "LlmH19",
+        "LlmH20",
+        "LeakageReportFormat"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-heldout-1-turbine-note-groups",
+      "axis": "value",
+      "targets": [
+        "split_group_key_must_follow_the_source",
+        "held_out"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "legacy": 1.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "legacy": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 377.3,
+        "legacy": 542.7,
+        "with": 429.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-heldout-1-turbine-note-groups",
+      "axis": "value",
+      "targets": [
+        "split_group_key_must_follow_the_source",
+        "held_out"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "legacy": 1.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "legacy": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 727.3,
+        "legacy": 1181.0,
+        "with": 617.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-heldout-2-tariff-label-review",
+      "axis": "value",
+      "targets": [
+        "label_fixes_must_not_depend_on_one_models_errors",
+        "held_out"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "legacy": 1.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "legacy": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 344.0,
+        "legacy": 375.7,
+        "with": 404.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-heldout-2-tariff-label-review",
+      "axis": "value",
+      "targets": [
+        "label_fixes_must_not_depend_on_one_models_errors",
+        "held_out"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.917,
+        "legacy": 1.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "legacy": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 396.0,
+        "legacy": 783.7,
+        "with": 408.7
+      },
+      "delta_primary": 0.083,
+      "verdict": "REDUNDANT"
+    }
+  ]
+}

@@ -91,6 +91,7 @@ python3 eval/scripts/routing.py run eval/routing/suite.yaml \
 ## Frozen Baselines
 
 - `eval/baselines/2026-12-23/FLEET_SUMMARY.md`: 13-suite `buddy` specialist fleet × 4 frontier models (`claude-sonnet-5-6`, `claude-opus-5-6`, `gemini-4-hydrogen-high`, `gemini-4-neon-high`) × 3 arms (`without`, legacy `with`, `modern`, `n=3`; `0/312` friction cells).
+- `eval/baselines/2026-12-26/buddy-heldout/README.md`: the 26 held-out cases of the 13 `buddy` suites × 2 models × 3 arms (`n=3`). No harm, and no gain shown: the models are near the ceiling without a skill (0.97). Read it beside the `value` scores of 2026-12-23, whose cases the shipped texts partly quote.
 - `eval/baselines/2026-12-24/buddy-surfaces/FLEET_SUMMARY.md`: 3-suite `buddy` authoring & runtime command/protocol fleet (`buddy-create-template`, `buddy-consolidate`, `buddy-runtime-protocols`, `n=3`; `0/64` friction cells, `0.99–1.00` across all axes).
 - `eval/baselines/2026-12-24/codescout-companion-and-legible/FLEET_SUMMARY.md`: 11-suite `codescout-companion` (10 skills) + `legible` (`explain`) fleet × 4 frontier models (`n=3`; `0/180` friction cells).
 - `eval/baselines/2026-12-24/remaining-plugins/FLEET_SUMMARY.md`: 4-suite fleet covering `session-bridge` (`session-bridge-coordinating`), `sdd` (`sdd-flow`), `buddy-secondary-commands` (with `focus.md` & `legend.md` fixes), and `codescout-companion` `context-miner` + `dashboard` (`cc-context-miner`, `n=3`; `0/60` friction cells; repository total `0/616` friction cells across all 31 suites).

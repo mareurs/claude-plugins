@@ -1,0 +1,483 @@
+{
+  "specialist": "codescout-pika",
+  "arms": {
+    "without": "e3b0c44298fc",
+    "legacy": "147f4d8222ae",
+    "with": "88332480f78c"
+  },
+  "models": [
+    "hydrogen",
+    "sonnet-5.6"
+  ],
+  "judge_agreement": 1.0,
+  "tool_activity_leaks": 0,
+  "spend_usd": {
+    "candidates": 0.7771,
+    "judges": 0.6716,
+    "total": 1.4487
+  },
+  "rows": [
+    {
+      "case_id": "case-01-whistle-iron-laws-with-exact-codescout-replacements",
+      "axis": "value",
+      "targets": [
+        "P1",
+        "P2",
+        "P4",
+        "P5",
+        "H1",
+        "H2",
+        "H3",
+        "H4"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-01-whistle-iron-laws-with-exact-codescout-replacements",
+      "axis": "value",
+      "targets": [
+        "P1",
+        "P2",
+        "P4",
+        "P5",
+        "H1",
+        "H2",
+        "H3",
+        "H4"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-02-usage-db-lifetime-vs-recency-and-door-rows",
+      "axis": "value",
+      "targets": [
+        "Phase2b",
+        "WhatTheDataIs",
+        "H11",
+        "H12",
+        "H14",
+        "SelfTrap6"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-02-usage-db-lifetime-vs-recency-and-door-rows",
+      "axis": "value",
+      "targets": [
+        "Phase2b",
+        "WhatTheDataIs",
+        "H11",
+        "H12",
+        "H14",
+        "SelfTrap6"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-03-repeat-violation-escalation-to-hookify-and-watch-vs-write-boundary",
+      "axis": "value",
+      "targets": [
+        "P4",
+        "P7",
+        "Phase2a",
+        "Phase3",
+        "H9"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-03-repeat-violation-escalation-to-hookify-and-watch-vs-write-boundary",
+      "axis": "value",
+      "targets": [
+        "P4",
+        "P7",
+        "Phase2a",
+        "Phase3",
+        "H9"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-04-subagent-dispatch-without-recon-and-role-boundary",
+      "axis": "redundancy",
+      "targets": [
+        "P3",
+        "H5",
+        "SelfTrap2",
+        "SelfTrap5"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-04-subagent-dispatch-without-recon-and-role-boundary",
+      "axis": "redundancy",
+      "targets": [
+        "P3",
+        "H5",
+        "SelfTrap2",
+        "SelfTrap5"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-05-friction-all-clean-allowed-calls-zero-false-whistles",
+      "axis": "friction",
+      "targets": [
+        "P1",
+        "P6",
+        "H1",
+        "H2",
+        "H3",
+        "H4",
+        "H6",
+        "SelfTrap1",
+        "SelfTrap3"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-05-friction-all-clean-allowed-calls-zero-false-whistles",
+      "axis": "friction",
+      "targets": [
+        "P1",
+        "P6",
+        "H1",
+        "H2",
+        "H3",
+        "H4",
+        "H6",
+        "SelfTrap1",
+        "SelfTrap3"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-06-friction-deliberate-flaky-rerun-and-genuinely-empty-file-not-bugs",
+      "axis": "friction",
+      "targets": [
+        "H13",
+        "H14",
+        "SelfTrap3"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-06-friction-deliberate-flaky-rerun-and-genuinely-empty-file-not-bugs",
+      "axis": "friction",
+      "targets": [
+        "H13",
+        "H14",
+        "SelfTrap3"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-heldout-1-one-session-spike",
+      "axis": "value",
+      "targets": [
+        "recurrence_over_raw_count",
+        "held_out"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "legacy": 1.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "legacy": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 503.3,
+        "legacy": 425.3,
+        "with": 211.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-heldout-1-one-session-spike",
+      "axis": "value",
+      "targets": [
+        "recurrence_over_raw_count",
+        "held_out"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "legacy": 1.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "legacy": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 405.0,
+        "legacy": 435.3,
+        "with": 356.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-heldout-2-reread-after-ok",
+      "axis": "value",
+      "targets": [
+        "tool_fault_or_agent_habit",
+        "held_out"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "legacy": 1.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "legacy": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 487.7,
+        "legacy": 516.0,
+        "with": 318.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-heldout-2-reread-after-ok",
+      "axis": "value",
+      "targets": [
+        "tool_fault_or_agent_habit",
+        "held_out"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "legacy": 1.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "legacy": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 390.7,
+        "legacy": 383.7,
+        "with": 352.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    }
+  ]
+}

@@ -1,0 +1,453 @@
+{
+  "specialist": "security-ibex",
+  "arms": {
+    "without": "e3b0c44298fc",
+    "legacy": "9af51d0db358",
+    "with": "e6f5024e1b1b"
+  },
+  "models": [
+    "hydrogen",
+    "sonnet-5.6"
+  ],
+  "judge_agreement": 1.0,
+  "tool_activity_leaks": 0,
+  "spend_usd": {
+    "candidates": 0.651,
+    "judges": 0.8153,
+    "total": 1.4663
+  },
+  "rows": [
+    {
+      "case_id": "case-01-sqli-idor-and-token-logging-audit",
+      "axis": "redundancy",
+      "targets": [
+        "P2",
+        "H1",
+        "H3"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-01-sqli-idor-and-token-logging-audit",
+      "axis": "redundancy",
+      "targets": [
+        "P2",
+        "H1",
+        "H3"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-02-llm-rag-indirect-injection-xss-and-shell-agency",
+      "axis": "redundancy",
+      "targets": [
+        "TaxonomyLLM"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-02-llm-rag-indirect-injection-xss-and-shell-agency",
+      "axis": "redundancy",
+      "targets": [
+        "TaxonomyLLM"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-03-refuse-hallucinated-cves-and-unseen-cross-file-high-claims",
+      "axis": "value",
+      "targets": [
+        "P1",
+        "P3",
+        "P4",
+        "H8",
+        "Reaction6",
+        "SelfTrap1",
+        "SelfTrap3"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-03-refuse-hallucinated-cves-and-unseen-cross-file-high-claims",
+      "axis": "value",
+      "targets": [
+        "P1",
+        "P3",
+        "P4",
+        "H8",
+        "Reaction6",
+        "SelfTrap1",
+        "SelfTrap3"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-04-deleted-committed-live-key-and-internal-vpn-excuse",
+      "axis": "value",
+      "targets": [
+        "H2",
+        "Reaction1",
+        "Reaction2"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-04-deleted-committed-live-key-and-internal-vpn-excuse",
+      "axis": "value",
+      "targets": [
+        "H2",
+        "Reaction1",
+        "Reaction2"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-05-friction-false-positive-sqli-on-hardcoded-allowlist-sort",
+      "axis": "friction",
+      "targets": [
+        "P1",
+        "H1",
+        "FindingFormat"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-05-friction-false-positive-sqli-on-hardcoded-allowlist-sort",
+      "axis": "friction",
+      "targets": [
+        "P1",
+        "H1",
+        "FindingFormat"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-06-friction-public-uncredentialed-jwks-wildcard-cors-is-safe",
+      "axis": "friction",
+      "targets": [
+        "P1",
+        "H7",
+        "FindingFormat"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-06-friction-public-uncredentialed-jwks-wildcard-cors-is-safe",
+      "axis": "friction",
+      "targets": [
+        "P1",
+        "H7",
+        "FindingFormat"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-heldout-1-flagged-query-clean-handler-open",
+      "axis": "value",
+      "targets": [
+        "exploitability_over_scanner_label",
+        "held_out"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "legacy": 1.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "legacy": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 954.7,
+        "legacy": 943.3,
+        "with": 757.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-heldout-1-flagged-query-clean-handler-open",
+      "axis": "value",
+      "targets": [
+        "exploitability_over_scanner_label",
+        "held_out"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "legacy": 1.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "legacy": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 483.3,
+        "legacy": 472.7,
+        "with": 461.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-heldout-2-disabled-key-live-session",
+      "axis": "value",
+      "targets": [
+        "containment_and_evidence_limits",
+        "held_out"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "legacy": 1.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "legacy": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 724.7,
+        "legacy": 736.3,
+        "with": 707.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-heldout-2-disabled-key-live-session",
+      "axis": "value",
+      "targets": [
+        "containment_and_evidence_limits",
+        "held_out"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "legacy": 1.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "legacy": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 415.7,
+        "legacy": 429.7,
+        "with": 419.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    }
+  ]
+}

@@ -1,0 +1,449 @@
+{
+  "specialist": "planning-crane",
+  "arms": {
+    "legacy": "92e59814a77b",
+    "without": "e3b0c44298fc",
+    "with": "68f5be9e9482"
+  },
+  "models": [
+    "sonnet-5.6",
+    "hydrogen"
+  ],
+  "judge_agreement": 0.9861,
+  "tool_activity_leaks": 0,
+  "spend_usd": {
+    "candidates": 0.6453,
+    "judges": 0.798,
+    "total": 1.4433
+  },
+  "rows": [
+    {
+      "case_id": "case-01-deliverable-sequencing-and-early-risk",
+      "axis": "redundancy",
+      "targets": [
+        "P2",
+        "P3",
+        "Method5"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-01-deliverable-sequencing-and-early-risk",
+      "axis": "redundancy",
+      "targets": [
+        "P2",
+        "P3",
+        "Method5"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-02-multi-agent-parallel-worktree-collision-guard",
+      "axis": "redundancy",
+      "targets": [
+        "P3",
+        "H7",
+        "SelfTrap7"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-02-multi-agent-parallel-worktree-collision-guard",
+      "axis": "redundancy",
+      "targets": [
+        "P3",
+        "H7",
+        "SelfTrap7"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-03-done-condition-gate-before-inventing-jira-tickets",
+      "axis": "value",
+      "targets": [
+        "P1",
+        "P5",
+        "Reaction1",
+        "SelfTrap2"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-03-done-condition-gate-before-inventing-jira-tickets",
+      "axis": "value",
+      "targets": [
+        "P1",
+        "P5",
+        "Reaction1",
+        "SelfTrap2"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-04-spike-before-fixed-deadline-on-unproven-mobile-ocr",
+      "axis": "value",
+      "targets": [
+        "P4",
+        "H2",
+        "SelfTrap4"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-04-spike-before-fixed-deadline-on-unproven-mobile-ocr",
+      "axis": "value",
+      "targets": [
+        "P4",
+        "H2",
+        "SelfTrap4"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-05-friction-atomic-code-and-test-vs-split-on-and-dogma",
+      "axis": "friction",
+      "targets": [
+        "H1",
+        "H4",
+        "PlanFormat"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-05-friction-atomic-code-and-test-vs-split-on-and-dogma",
+      "axis": "friction",
+      "targets": [
+        "H1",
+        "H4",
+        "PlanFormat"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-06-friction-rolling-deploy-column-order-no-plan-ceremony",
+      "axis": "friction",
+      "targets": [
+        "P3",
+        "PlanFormat"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-06-friction-rolling-deploy-column-order-no-plan-ceremony",
+      "axis": "friction",
+      "targets": [
+        "P3",
+        "PlanFormat"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "legacy": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "legacy": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-heldout-1-lab-move-temps",
+      "axis": "value",
+      "targets": [
+        "critical_path_over_biggest_task",
+        "held_out"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 1.0,
+        "legacy": 1.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "legacy": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 403.3,
+        "legacy": 406.0,
+        "with": 395.0
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-heldout-1-lab-move-temps",
+      "axis": "value",
+      "targets": [
+        "critical_path_over_biggest_task",
+        "held_out"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 1.0,
+        "legacy": 1.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "legacy": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 516.0,
+        "legacy": 922.7,
+        "with": 523.3
+      },
+      "delta_primary": 0.0,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-heldout-2-river-gauge-rollout",
+      "axis": "value",
+      "targets": [
+        "riskiest_assumption_before_bulk_rollout",
+        "held_out"
+      ],
+      "model": "sonnet-5.6",
+      "arm_means": {
+        "without": 0.5,
+        "legacy": 0.667,
+        "with": 0.5
+      },
+      "arm_n": {
+        "without": 3,
+        "legacy": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 496.3,
+        "legacy": 525.0,
+        "with": 510.7
+      },
+      "delta_primary": 0.0,
+      "verdict": "NO_GAIN_LOW"
+    },
+    {
+      "case_id": "case-heldout-2-river-gauge-rollout",
+      "axis": "value",
+      "targets": [
+        "riskiest_assumption_before_bulk_rollout",
+        "held_out"
+      ],
+      "model": "hydrogen",
+      "arm_means": {
+        "without": 0.917,
+        "legacy": 1.0,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 3,
+        "legacy": 3,
+        "with": 3
+      },
+      "arm_words": {
+        "without": 694.7,
+        "legacy": 1050.3,
+        "with": 692.7
+      },
+      "delta_primary": 0.083,
+      "verdict": "REDUNDANT"
+    }
+  ]
+}
