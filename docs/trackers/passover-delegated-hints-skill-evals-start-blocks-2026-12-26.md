@@ -47,7 +47,7 @@ After 2 exists: the buddy ablation (which specialists earn their text) can use i
 ## Open threads
 
 - The operator's decision on the hints (item 1) is open, and so is where "cs-hint stays in Claude Code" was recorded.
-- Memory `where-agents-listen` lines 3 and 27 and the row of CLAUDE.md § Where things live say that hook text is read and not acted on; four measurements in the same memory show the opposite for an instruction of the measured form. The origin session keeps this one (it is a rule, and it changes how every surface is built). Do not edit it; build by the measured form.
+- Memory `where-agents-listen` lines 3 and 27 and the row of CLAUDE.md § Where things live said that hook text is read and not acted on. The origin session amended the rule on 2026-12-26 (commit `68f1e4c4`, with the operator's yes): a start hook is a valid place for an instruction, and advice after a call is not. Build by the rule as it now reads.
 - Not measured anywhere: other models than sonnet, Codex, a real repository with hundreds of entries.
 
 ## Pointers
