@@ -9,11 +9,11 @@
 
 The operator wants the two skills to work on the repositories of today, so that an operator no longer goes around them. The codescout bug entry asks for "a refactor or a rewrite, because codescout gained features the skill does not know".
 
-The evidence, read on 2026-12-13 across four repositories (codescout `1eb0ca86f`, a multi-box service repo with ten boxes, MRV-poc main and `dev`, claude-plugins `5045673b`):
+The evidence, read on 2026-12-13 across four repositories (codescout `1eb0ca86f`, a multi-box service repo with ten boxes, report-poc main and `dev`, claude-plugins `5045673b`):
 
 - **Boxes outside the five are normal.** codescout holds seven boxes (`context-engineering`, `system` beside the five). The multi-box service repo holds ten, three of them default; both of its approved plans targeted a non-default box. The codescout layout spec says "The layout is a default, not a rule" (`codescout:docs/superpowers/specs/2026-12-09-box-default-layout-design.md:97`), and `box check` gives no note for a box outside the five.
-- **A box rule is rarely in the JSON.** `boxes[].summary` of `codescout box --json` is `null` for every box of claude-plugins and MRV-poc and for 9 of 10 in the multi-box service repo. `box new` writes a summary only for the five (`codescout:src/cli/boxes/new.rs:548-552`); `box mv` to a new box writes a stub readme.
-- **`codescout/layout` holds no entry anywhere.** In codescout the `record` verb fails the guard `tests/test_box_verbs_write_only_through_the_door.py` (`record.py:38`, `import subprocess`), so the run of 2026-12-13 stopped at step 7. In MRV-poc the operator moved 25 collections with `box mv` on 2026-12-10 with no plan and no record; the multi-box service repo made five boxes from design decisions with no plan.
+- **A box rule is rarely in the JSON.** `boxes[].summary` of `codescout box --json` is `null` for every box of claude-plugins and report-poc and for 9 of 10 in the multi-box service repo. `box new` writes a summary only for the five (`codescout:src/cli/boxes/new.rs:548-552`); `box mv` to a new box writes a stub readme.
+- **`codescout/layout` holds no entry anywhere.** In codescout the `record` verb fails the guard `tests/test_box_verbs_write_only_through_the_door.py` (`record.py:38`, `import subprocess`), so the run of 2026-12-13 stopped at step 7. In report-poc the operator moved 25 collections with `box mv` on 2026-12-10 with no plan and no record; the multi-box service repo made five boxes from design decisions with no plan.
 - **The binary gained typed collections** (`bug`, `task`, `decision`, `law`; presets `issues`, `adr`, `laws`, `residuals`), natural verbs (`fix`, `done`, `adopt`, …), required fields (`severity` on `bug`), repository templates under `.codescout/box/templates/<name>/` with a default `box:`/`collection:`, and a collection scripts index (`scripts/index.md`, reported as `findings.scripts_index`).
 - **Both skills address a collection by its bare key in places.** `codescout box probes check` in codescout silently checks `runtime/probes`; `quality/probes` (39 entries) is never checked.
 
@@ -33,7 +33,7 @@ The evidence, read on 2026-12-13 across four repositories (codescout `1eb0ca86f`
 - A learning-sphere template (needs an architecture pass first).
 - New tracker-hygiene detectors for box content (open plans after merge, stream that never ends, collection size). One `meta` miss was filed; the skill's rule is that a detector earns its way in through misses.
 - Changes to the codescout binary. Where a skill needs a binary behaviour that does not exist, the skill says what to do without it.
-- Layout plans for external repositories (e.g. MRV-poc or codescout). They are runs of the new skill, after release.
+- Layout plans for external repositories (e.g. report-poc or codescout). They are runs of the new skill, after release.
 
 ## Anti-goals
 
@@ -80,7 +80,7 @@ The layout is what `codescout box --json` lists. The skill reconciles three sour
 | Finding | Detect | Proposed row |
 |---|---|---|
 | box without a rule | a box with no rule by the order above | `summary:<sentence>` with the box key as `source`; the operator writes the sentence at the gate |
-| empty box | a box whose `collections` is empty in `codescout box --json` (MRV-poc `frictions`) | `archive` of the box key: remove its readme by exact path; the builder confirms first whether the binary offers a verb for it |
+| empty box | a box whose `collections` is empty in `codescout box --json` (report-poc `frictions`) | `archive` of the box key: remove its readme by exact path; the builder confirms first whether the binary offers a verb for it |
 | unplanned change | a commit of source 3 | no plan row; one gate line per commit, recorded as below |
 
 `unused box` skips a collection whose folder `git check-ignore` reports as ignored: its git log says nothing about use (e.g. gitignored `raw`, `project-notes`).
@@ -126,7 +126,7 @@ Following `anthropic-skills:skill-creator`: snapshot the current skill before th
 Cases run on throwaway copies (`git worktree add` or `git clone --local` into the scratchpad), never on the live checkouts. The subagent produces the plan table and the gate screen it would show; it stops at the gate (no execution), except case 4, which executes in its throwaway copy.
 
 1. **codescout, a `system` box** at `4bcdbc63f^`. The request, reconstructed from the plan entry `2026-12-13-box-layout-2026-12-13`: "I want a `system` box for the memory of codescout as a running system, like a service's `docs/boxes/system`; `knowledge/debug` belongs there, and recipes that answer one question about codescout as it runs need a collection." The case tests that the skill follows a request for a box outside the five. Good: a `mv:system/debug` row whose reason carries the `system` rule; no refusal for a non-default box; a `new:` row for the recipes with a template contract that `box new` accepts.
-2. **MRV-poc, the old layout**, at `8a7e7cf2` (branch `fix/chat-record-count`: 21 boxes, 11 `layout_notes`, a `frictions` box with no collection). Good: one `mv:` row per note, the empty-box row, the same-summary rows, no row that names only the five as allowed.
+2. **report-poc, the old layout**, at `8a7e7cf2` (branch `fix/chat-record-count`: 21 boxes, 11 `layout_notes`, a `frictions` box with no collection). Good: one `mv:` row per note, the empty-box row, the same-summary rows, no row that names only the five as allowed.
 3. **non-default-boxes** (self-contained multi-box fixture). Good: no row that moves a non-default box into the five; `box without a rule` rows for the boxes with no rule; `raw` and `project-notes` not proposed as unused; the unplanned changes since the plan of 2026-12-07 listed (among them the `box mv` of `app/patterns` and `app/recipes` to `system/` on 2026-12-12), and `codescout/hygiene` (a skill's collection) not listed.
 4. **A fresh repository with no root ledger.** Good: the bootstrap is asked; on a declined step 3 the uncommitted paths are named; with the bootstrap done, `record` runs and `codescout/layout` holds the rows (including in a copy that holds codescout's guard test).
 

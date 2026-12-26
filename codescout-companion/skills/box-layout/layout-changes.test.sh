@@ -203,7 +203,7 @@ put "$PLAN" "plan"; commit "plan"
 mkdir -p "$R/docs/boxes/system"
 git -C "$R" mv docs/boxes/knowledge/a docs/boxes/system/a
 commit "hand move"
-put docs/boxes/runtime/runtime/2026-12-20-run-box-layout-on-mrv-poc.md "a task, not a plan"; commit "task with box-layout in its key"
+put docs/boxes/runtime/runtime/2026-12-20-run-box-layout-on-report-poc.md "a task, not a plan"; commit "task with box-layout in its key"
 check "test_root_ledger_entry_with_box_layout_in_key_is_not_a_plan" \
   "[c['target'] for c in d['changes']] == ['mv:system/a']"
 # 9b. a skill collection other than codescout/hygiene is never counted

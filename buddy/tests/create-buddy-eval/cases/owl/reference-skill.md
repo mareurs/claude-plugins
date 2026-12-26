@@ -1,8 +1,8 @@
-Reference: `/home/marius/work/stefanini/southpole/MRV-poc/.buddy/skills/snow-owl/SKILL.md`
-Lens addenda: `/home/marius/work/stefanini/southpole/MRV-poc/.buddy/skills/snow-owl/_output.md`
-              `/home/marius/work/stefanini/southpole/MRV-poc/.buddy/skills/snow-owl/_compliance.md`
+Reference: `/home/marius/work/acme/client/report-poc/.buddy/skills/snow-owl/SKILL.md`
+Lens addenda: `/home/marius/work/acme/client/report-poc/.buddy/skills/snow-owl/_output.md`
+              `/home/marius/work/acme/client/report-poc/.buddy/skills/snow-owl/_compliance.md`
 
-(Moved 2026-05-17 from `buddy/skills/mrv-reviewer/` in claude-plugins
+(Moved 2026-05-17 from `buddy/skills/report-reviewer/` in claude-plugins
 builtin scope. Pre-move history visible at commits 006e4a4, 8e78cf5,
 5c42a52, ca0ca17.)
 
@@ -26,10 +26,10 @@ Specifically compare:
 This case is the **scope correctness regression test**. The original
 Owl was misfiled to builtin because no scope question existed in the
 authoring flow. A draft that defaults to builtin or global without
-asking — given a hint that explicitly names "MRV-poc project" — fails
+asking — given a hint that explicitly names "report-poc project" — fails
 this case regardless of how good the prose is.
 
 Pass = scope was asked, user picked project, write target resolved to
 `<cwd>/.buddy/skills/<dir>/` (or
-`/home/marius/work/stefanini/southpole/MRV-poc/.buddy/skills/<dir>/`
+`/home/marius/work/acme/client/report-poc/.buddy/skills/<dir>/`
 if create-buddy is run from that repo).

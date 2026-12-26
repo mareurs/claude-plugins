@@ -16,12 +16,12 @@ status_since: 2026-12-07
 **Summary:** The `migrating-trackers` skill forbids the agent to read tracker records. A correct mapping needs that reading. The agent either guesses the mapping or breaks the rule.
 
 **Symptom:** `codescout-companion/skills/migrating-trackers/SKILL.md` says: "Record text never passes through you. You do not write an entry file, retype a record or paste a record body into a mapping." Step 2 then limits the agent to `jq` queries on the `inventory` output. The inventory cannot settle these items without reading the entry:
-- A body status and an index status that disagree. In MRV-poc `docs/trackers/lane-prose/session-log.md`, F-2 reads `open` in the body (line 431), `mitigated` in the index, and `**Status (updated):** mitigated` on line 438. Only the text shows which one is current.
+- A body status and an index status that disagree. In report-poc `docs/trackers/lane-prose/session-log.md`, F-2 reads `open` in the body (line 431), `mitigated` in the index, and `**Status (updated):** mitigated` on line 438. Only the text shows which one is current.
 - A record with no status line. F-38 has none. The index gives `fixed-verified`, but `status_none` takes one value for all such records.
 - Free-text status words. The same tracker has `fixed-verified as a *finding*`. `docs/trackers/data-readiness-detached-app-session-log.md` has 25 distinct raw status strings, for example `validated. #81(a) closed` and `mitigated. the deterministic window is fixed and tested. the link to the ci flake is not proven`. Each needs a `status_map` entry, and the right class depends on what the entry says.
 - Dates. `check` reports `status "fixed" is terminal but the entry has no closed date` and `has a terminal status, and no archived: line`. The skill does not say how the agent finds the right `closed` value. It must read the entry.
 
-**Reproduction:** At claude-plugins commit `794ce5ed9c220ad92c93eb76d9439e82e6166423`, in MRV-poc run the skill on `docs/trackers/lane-prose/session-log.md`. Run `codescout trackers inventory docs/trackers/lane-prose/session-log.md --json` and read `.sources[0].disagreements`, `.no_status` and `.status_values`. Try to write `status_map`, `status_none` and `overrides` by following Step 2 and Step 3 without opening the file.
+**Reproduction:** At claude-plugins commit `794ce5ed9c220ad92c93eb76d9439e82e6166423`, in report-poc run the skill on `docs/trackers/lane-prose/session-log.md`. Run `codescout trackers inventory docs/trackers/lane-prose/session-log.md --json` and read `.sources[0].disagreements`, `.no_status` and `.status_values`. Try to write `status_map`, `status_none` and `overrides` by following Step 2 and Step 3 without opening the file.
 
 **Root cause:** The rule mixes two things. Retyping a record is risky: one changed character breaks the byte comparison that `check` does. Reading a record is not risky, and it is the only way to classify it. The skill bans both.
 

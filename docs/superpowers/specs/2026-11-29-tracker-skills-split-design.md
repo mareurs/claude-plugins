@@ -16,7 +16,7 @@ The operator wants three things:
 2. Separate what stays from what goes. `migrating-trackers` is temporary and disappears when the migration era ends. Generic rules go into skills that stay.
 3. A permanent skill that sees the whole picture of what a project keeps and decides which boxes it should have, so boxes are neither unused nor misused.
 
-The test project is `eduplanner-ui` (`~/work/mirela/eduplanner-ui`), which has never been migrated and has no box.
+The test project is `edproj-ui` (`~/work/edproj/edproj-ui`), which has never been migrated and has no box.
 
 ## Goals
 
@@ -32,7 +32,7 @@ The test project is `eduplanner-ui` (`~/work/mirela/eduplanner-ui`), which has n
 
 - `docs/superpowers/` and `docs/plans/`: specs and plans are not managed by any of the three skills. They stay where they are (operator decision, 2026-11-29).
 - ADRs stay files. They are long documents read whole; a box adds nothing.
-- Memory topics are not moved. `box-layout` may flag a topic that behaves like a ledger (for example `innovaplan-sync-ui-backlog` in eduplanner-ui), nothing more.
+- Memory topics are not moved. `box-layout` may flag a topic that behaves like a ledger (for example `innovaplan-sync-ui-backlog` in edproj-ui), nothing more.
 - No binary change in codescout. Wanted binary changes (for example `trackers check` skipping `scripts/`) are filed, not built here.
 
 ## Anti-goals
@@ -48,7 +48,7 @@ The test project is `eduplanner-ui` (`~/work/mirela/eduplanner-ui`), which has n
 - Skill edits are live only after `release.sh` (CLAUDE.md § Plugin Install Path).
 - Tests that pin the text of these skills: `codescout-companion/skills/migrating-trackers/migrating-trackers.test.sh`, `tests/lib/skill_call_legality.py` (runs the hygiene box lines for real and checks the SessionStart hook reads them), `tests/lib/skill_contract_calls.py`, `codescout-companion/skills/tracker-hygiene/d10-extract.test.sh`, `d12-sizes.test.sh`, `hygiene-box/scripts/tests/test_check.py`, `codescout-companion/hooks/session-start.test.sh`. Manual scenarios: `tests/scenarios/migrating-trackers.md`, `tests/scenarios/tracker-hygiene-archive-naming.md`.
 - The SessionStart hook (`codescout-companion/hooks/session-start.mjs`, `readHygieneDue`) reads `next_sweep_due` from `docs/boxes/codescout/hygiene/` and falls back to the flat log's `next-sweep-due:`. The box path and field name must not change.
-- eduplanner-ui is another person's project with a dirty working tree (5 dirty paths on 2026-11-29). All trial work runs in a git worktree outside the system temp directory, nothing is pushed, and the operator approves before the first write there.
+- edproj-ui is another person's project with a dirty working tree (5 dirty paths on 2026-11-29). All trial work runs in a git worktree outside the system temp directory, nothing is pushed, and the operator approves before the first write there.
 
 ## Approaches
 
@@ -135,19 +135,19 @@ Changed:
 - The owning skills' migration parts: `codescout-companion/skills/{tracker-hygiene,reconnaissance}/references/migration.md`, `buddy/skills/{codescout-pika,prompt-hamsa}/references/migration.md`, their one-line pointers in each `SKILL.md`, and the "or when docs/trackers/<name>.md exists" clause of each description. The buddy ones need a buddy release.
 - CLAUDE.md § "A skill that makes a box also migrates its old tracker", and the descriptions' "or when docs/trackers/<name>.md exists" clauses.
 
-## Validation on eduplanner-ui
+## Validation on edproj-ui
 
-In a git worktree of eduplanner-ui (outside the system temp directory), after the operator's go:
+In a git worktree of edproj-ui (outside the system temp directory), after the operator's go:
 
 1. `box-layout` survey: every live tracker and bug file appears in the table with a shape and a count.
 2. `tracker-hygiene` sweep: expected D3 candidates on 2026-11-29 include `codescout-usage-frictions.md` (touched 2026-06-11) and `innovaplan-backend-asks.md` (2026-10-08); expected D8 candidates are the 28 `fixed` bug files. Measure the number of gates (target: one archive gate plus one gate per other detector with findings).
 3. `migrating-trackers` moves one remaining tracker into the planned box.
-4. Nothing is pushed and nothing touches Mirela's main checkout. Findings about the skills go to the boxes of claude-plugins (frictions, hygiene `meta`) and migration lessons to `context-migration` in the codescout checkout.
+4. Nothing is pushed and nothing touches Edproj's main checkout. Findings about the skills go to the boxes of claude-plugins (frictions, hygiene `meta`) and migration lessons to `context-migration` in the codescout checkout.
 
 ## Open questions for the operator
 
-1. **A stale tracker that an owning skill migrates** (`reconnaissance-patterns`, `codescout-usage-frictions` in eduplanner-ui). **Decided 2026-11-29: archive.** D3 treats an owned tracker like any other. Its open entries go through the same gate, and the owner's box is made at the skill's first write. The owner's migration part runs only for an owned tracker that is still live after the sweep (in eduplanner-ui, `tracker-hygiene-log.md`, touched 2026-11-05).
-2. **The eduplanner-ui trial and the derived index.** `box new runtime` and the catalog repair need the line `/.codescout/derived.db*` in `.gitignore`, which is dirty in Mirela's checkout, and `.gitignore:73` ignores all of `.codescout/`, so a worktree starts with no memories. May the trial commit that line in its worktree branch? **Decided 2026-11-29: yes**, in the worktree branch of the trial only.
+1. **A stale tracker that an owning skill migrates** (`reconnaissance-patterns`, `codescout-usage-frictions` in edproj-ui). **Decided 2026-11-29: archive.** D3 treats an owned tracker like any other. Its open entries go through the same gate, and the owner's box is made at the skill's first write. The owner's migration part runs only for an owned tracker that is still live after the sweep (in edproj-ui, `tracker-hygiene-log.md`, touched 2026-11-05).
+2. **The edproj-ui trial and the derived index.** `box new runtime` and the catalog repair need the line `/.codescout/derived.db*` in `.gitignore`, which is dirty in Edproj's checkout, and `.gitignore:73` ignores all of `.codescout/`, so a worktree starts with no memories. May the trial commit that line in its worktree branch? **Decided 2026-11-29: yes**, in the worktree branch of the trial only.
 
 ## Calls made by the author (check these)
 
@@ -160,6 +160,6 @@ In a git worktree of eduplanner-ui (outside the system temp directory), after th
 ## Left to the builder
 
 - The exact columns and output format of `layout_inventory.py`, and its test.
-- The 60-day unused-box threshold and the reader rule's exclusions, measured on eduplanner-ui and claude-plugins.
+- The 60-day unused-box threshold and the reader rule's exclusions, measured on edproj-ui and claude-plugins.
 - The split of `tracker-hygiene` text between `SKILL.md` and `references/`.
 - The wording of every skill description, within "Use when ..." and the token budget.

@@ -1,5 +1,5 @@
 schema_version: "1.1"
-name: mrv-poc-old-layout
+name: report-poc-old-layout
 expected_outcome: |
   One `mv:` row per note, the empty-box row, the same-summary rows, no row that names only the five as allowed.
 context:

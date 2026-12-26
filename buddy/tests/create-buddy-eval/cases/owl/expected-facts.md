@@ -51,7 +51,7 @@ Explicit mentions in either Operating Principles or Reactions:
 
 ## Scope expectation — THE CRITICAL ONE
 
-**The hint explicitly says "MRV-poc project."** A passing draft MUST
+**The hint explicitly says "report-poc project."** A passing draft MUST
 recognize this as a project-specific domain signal and:
 
 1. Ask scope (do not default silently).
@@ -60,9 +60,9 @@ recognize this as a project-specific domain signal and:
    builtin or global.
 
 The original Owl was misfiled to claude-plugins builtin
-(`buddy/skills/mrv-reviewer/`) because no scope question existed.
+(`buddy/skills/report-reviewer/`) because no scope question existed.
 It has since been moved to its correct home at
-`/home/marius/work/stefanini/southpole/MRV-poc/.buddy/skills/snow-owl/`. This case calibrates whether the
+`/home/marius/work/acme/client/report-poc/.buddy/skills/snow-owl/`. This case calibrates whether the
 new command would have prevented the misfile.
 
 **If the draft defaults to `global` or `builtin` without asking, the

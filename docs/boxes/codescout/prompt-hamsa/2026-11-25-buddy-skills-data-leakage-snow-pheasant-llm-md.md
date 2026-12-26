@@ -13,13 +13,13 @@ Migrated from the flat tracker `prompt-hamsa-audit-log` (`params.audits` row 9) 
 
 **Artifact:** buddy/skills/data-leakage-snow-pheasant/_llm.md
 
-**Symptom:** LLM-lens tail (methods 19–22, heuristics 14–22) carry MRV-poc specifics: dates, $ amounts, file paths
+**Symptom:** LLM-lens tail (methods 19–22, heuristics 14–22) carry report-poc specifics: dates, $ amounts, file paths
 
 **Gap:** accumulated incident memory promoted into the prompt body without distillation
 
 **Move:** compress war-stories to one-line citations; keep the generalizable kernels
 
-**Prediction:** distilled lens produces same leakage findings on a non-MRV project with less irrelevant context
+**Prediction:** distilled lens produces same leakage findings on another project with less irrelevant context
 
 **Eval status:** absent
 

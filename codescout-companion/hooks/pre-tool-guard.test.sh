@@ -37,7 +37,7 @@ chmod +x "$GUARD_HOST"
 FIXTURE_ROOT="$GUARD_TEST_TMP/work"
 ACTIVE_CWD="$FIXTURE_ROOT/codescout"
 SIBLING_CWD="$FIXTURE_ROOT/claude-plugins"
-OTHER_CWD="$FIXTURE_ROOT/backend-kotlin"
+OTHER_CWD="$FIXTURE_ROOT/edproj-backend"
 for d in "$ACTIVE_CWD" "$SIBLING_CWD" "$OTHER_CWD"; do
     mkdir -p "$d/src"
     printf '{"mcpServers":{"codescout":{"command":"/usr/local/bin/codescout","args":["serve"]}}}\n' > "$d/.mcp.json"

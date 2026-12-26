@@ -23,12 +23,12 @@
 - The three fenced blocks that `tests/lib/skill_call_legality.py` `case_hygiene_box` extracts stay in `tracker-hygiene/SKILL.md`, verbatim prefix: `codescout box new <skill dir>/hygiene-box hygiene`, `codescout box hygiene add --kind sweep`, `codescout box hygiene add --kind meta`.
 - Config paths: `${CLAUDE_CONFIG_DIR:-$HOME/.claude}`, never bare `$HOME/.claude`.
 - Commit by explicit paths, never `git add -A`. Push only when the operator asks; release with `NO_PUSH=1`.
-- The eduplanner-ui trial runs in a git worktree of `~/work/mirela/eduplanner-ui` outside the system temp directory. It may commit the line `/.codescout/derived.db*` in `.gitignore` on the worktree branch only. Nothing touches Mirela's main checkout; nothing is pushed.
+- The edproj-ui trial runs in a git worktree of `~/work/edproj/edproj-ui` outside the system temp directory. It may commit the line `/.codescout/derived.db*` in `.gitignore` on the worktree branch only. Nothing touches Edproj's main checkout; nothing is pushed.
 
 ## Review Focus
 
-1. A tracker with no frontmatter `status:` (eduplanner `codescout-usage-frictions.md`) must still be judged on idle days and readers, and be proposed for archive when stale.
-2. An untracked or uncommitted tracker (eduplanner `availability-initial-save-notification.md`) has no git date: it is never stale.
+1. A tracker with no frontmatter `status:` (edproj `codescout-usage-frictions.md`) must still be judged on idle days and readers, and be proposed for archive when stale.
+2. An untracked or uncommitted tracker (edproj `availability-initial-save-notification.md`) has no git date: it is never stale.
 3. A file that names a tracker only from `docs/trackers/archive/`, `docs/issues/archive/`, the tracker's own folder (index files), an owning skill's `references/migration.md` or a skill's frontmatter `description:` line is not a live reader. A profile skill that names it anywhere else is.
 4. Bug-file status words vary in case and suffix (`Fixed`, `fixed-verified`, `fixed — see …`): the first token, lower-cased, decides. `status: template` is never archived.
 5. The `migrating-trackers` loop must refuse a source that the layout plan marks `archive` or `no-box`, even when the operator names it directly.
@@ -71,7 +71,7 @@ Each line has its test in Task 1 (lines 1–4) or Task 5 (line 5).
 
 - [ ] **Step 4: Run the test to make sure it passes.** Run: `bash codescout-companion/skills/box-layout/layout-inventory.test.sh`. Expected: last line `N passed, 0 failed`.
 
-- [ ] **Step 5: Run it read-only on eduplanner-ui as a smoke check.** Run: `python3 codescout-companion/skills/box-layout/layout_inventory.py ~/work/mirela/eduplanner-ui`. Expected: `innovaplan-backend-asks.md` and `codescout-usage-frictions.md` have `archive` set unless a reader shows; `availability-initial-save-notification.md` shows `untracked`; 28 bug files show `terminal-status`. Write any surprise into the task report, not into code.
+- [ ] **Step 5: Run it read-only on edproj-ui as a smoke check.** Run: `python3 codescout-companion/skills/box-layout/layout_inventory.py ~/work/edproj/edproj-ui`. Expected: `innovaplan-backend-asks.md` and `codescout-usage-frictions.md` have `archive` set unless a reader shows; `availability-initial-save-notification.md` shows `untracked`; 28 bug files show `terminal-status`. Write any surprise into the task report, not into code.
 
 - [ ] **Step 6: Commit.**
 ```bash
@@ -177,11 +177,11 @@ git commit -m "feat(box-layout): layout_inventory.py, one survey row per flat tr
 - [ ] **Step 2:** `NO_PUSH=1 ./scripts/release.sh codescout-companion minor`. Expected: exit 0, the profiles in `.env` repointed.
 - [ ] **Step 3:** `./scripts/check-profile-parity.sh`. Expected: clean. Tell the operator to run `/reload-plugins` or restart.
 
-### Task 8: trial on eduplanner-ui
+### Task 8: trial on edproj-ui
 
 Runs after the operator reloads the plugin. Interactive: every gate goes to the operator.
 
-- [ ] **Step 1:** `git -C ~/work/mirela/eduplanner-ui worktree add ~/work/mirela/eduplanner-ui-trial -b trial/tracker-skills main`. Commit `/.codescout/derived.db*` in that worktree's `.gitignore` alone.
+- [ ] **Step 1:** `git -C ~/work/edproj/edproj-ui worktree add ~/work/edproj/edproj-ui-trial -b trial/tracker-skills main`. Commit `/.codescout/derived.db*` in that worktree's `.gitignore` alone.
 - [ ] **Step 2:** Run `codescout-companion:migrating-trackers` there. Record: the number of gates, files archived, entries filed as real, the plan rows, the one tracker moved.
-- [ ] **Step 3:** Check success against the spec § Validation: every live tracker and bug file appears in the survey; `codescout-usage-frictions.md` and `innovaplan-backend-asks.md` are proposed for archive; one archive gate; nothing pushed; `git -C ~/work/mirela/eduplanner-ui status` unchanged from the start.
+- [ ] **Step 3:** Check success against the spec § Validation: every live tracker and bug file appears in the survey; `codescout-usage-frictions.md` and `innovaplan-backend-asks.md` are proposed for archive; one archive gate; nothing pushed; `git -C ~/work/edproj/edproj-ui status` unchanged from the start.
 - [ ] **Step 4:** File what the trial teaches: skill frictions in this repository's `frictions` box, hygiene observations as `meta` entries in this repository's `hygiene` box, migration lessons in `context-migration` from the codescout checkout. Leave the worktree for the operator to inspect.

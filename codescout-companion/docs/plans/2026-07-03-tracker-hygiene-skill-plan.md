@@ -539,13 +539,13 @@ truth. **Do not run these from a subagent** — Phase 4 is interactive gating
 with the human. This task is executed in a main session with the user.
 
 **Files:**
-- Create (via skill bootstrap): `/home/marius/work/mirela/backend-kotlin/docs/trackers/tracker-hygiene-log.md`
+- Create (via skill bootstrap): `/home/marius/work/edproj/edproj-backend/docs/trackers/tracker-hygiene-log.md`
 - Create (via skill bootstrap): `/home/marius/work/claude/codescout/docs/trackers/tracker-hygiene-log.md`
 
 **Interfaces:**
 - Consumes: everything from Tasks 1–4, plugin reloaded (`/plugin` or session restart) so the new skill is loadable.
 
-- [ ] **Step 1: Sweep backend-kotlin.** Invoke `Skill('codescout-companion:tracker-hygiene')` in a session at `/home/marius/work/mirela/backend-kotlin`.
+- [ ] **Step 1: Sweep edproj-backend.** Invoke `Skill('codescout-companion:tracker-hygiene')` in a session at `/home/marius/work/edproj/edproj-backend`.
 
 Ground truth the sweep MUST find (D1), from the 2026-07-03 design recon: `chat-eval-session-log.md`, `iel-prod-solver-config.md`, `innovaplan-reconciliation-session-log.md`, `personalizzazione-subject-teacher-remodel.md`, `solver-trace-persistence-session-log.md`, `bulk-delete-lessons-session-log.md` — all live in `docs/trackers/` but absent from `docs/trackers/README.md`'s cluster map. If any drifted (fixed or new files added) since, the *current* declared-vs-observed diff is the ground truth — but zero D1 findings while the README still misses files is a **failed acceptance**.
 

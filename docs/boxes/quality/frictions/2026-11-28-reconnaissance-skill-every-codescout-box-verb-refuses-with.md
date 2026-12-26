@@ -14,7 +14,7 @@ status_since: 2026-12-06
 tool: codescout box
 ---
 
-**What happened (2026-11-28):** In MRV-poc, `codescout box` prints `NOT DONE — the verbs use the old place (.codescout/box/scripts/); run codescout box migrate (a dry run) first`, with `found 2 file(s) at the old place, the first .codescout/box/scripts/agent-migration/agent-migration/sweep.py`. Every box verb refuses, not only the one that touches the old place. The user decided not to apply `box migrate` in this session.
+**What happened (2026-11-28):** In report-poc, `codescout box` prints `NOT DONE — the verbs use the old place (.codescout/box/scripts/); run codescout box migrate (a dry run) first`, with `found 2 file(s) at the old place, the first .codescout/box/scripts/agent-migration/agent-migration/sweep.py`. Every box verb refuses, not only the one that touches the old place. The user decided not to apply `box migrate` in this session.
 
 **What the skill says:** `SKILL.md` Phase 1 says "Run `codescout box recon lessons` … A repository with no recon box prints nothing; go on." Phase 3 builds the box with `codescout box new` and files with `codescout box recon add`. `references/migration.md` Order step 3 says "If `codescout box` does not list `recon`, make it". In this repository the output is a refusal, not an empty list and not a list that names `recon`. The recon box exists (`docs/boxes/recon/recon/`, template `worklog`), but the skill cannot see it.
 

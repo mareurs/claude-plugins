@@ -497,9 +497,9 @@ does not *state* the params status — never that the entry is wrong.
 
 **Valid:** dated 2026-09-01
 
-## RM-19 — eduplanner-ui: params/body status drift in the open-bugs worklist
+## RM-19 — edproj-ui: params/body status drift in the open-bugs worklist
 
-`mirela/eduplanner-ui/docs/trackers/open-bugs-worklist.md` — one of seven `tasks` entries
+`edproj/edproj-ui/docs/trackers/open-bugs-worklist.md` — one of seven `tasks` entries
 has `params: done` while its body status region states no enum value at all. Same remedy
 and same heuristic caveat as `RM-18`.
 

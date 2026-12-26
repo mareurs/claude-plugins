@@ -581,7 +581,7 @@ the same gap `#21` carries, and the reason its row reads `fixed` with `Eval: non
 
 The diagnosis held, in two parts the entry did not separate:
 
-1. **Genuine duplication.** `_llm.md` Method 8 (variance floor) restated base Phase 3 and base Reaction 5. `_llm.md` Heuristic 15 restated base Heuristic 7 **using the same MRV-poc LoRA α=0.06 example**. Method 9 (triangulate across two fixtures) was base Heuristic 7's remedy. Deleted; the two-fixtures requirement folded into base H-7.
+1. **Genuine duplication.** `_llm.md` Method 8 (variance floor) restated base Phase 3 and base Reaction 5. `_llm.md` Heuristic 15 restated base Heuristic 7 **using the same report-poc LoRA α=0.06 example**. Method 9 (triangulate across two fixtures) was base Heuristic 7's remedy. Deleted; the two-fixtures requirement folded into base H-7.
 2. **Three lens-agnostic laws stranded in the LLM addendum** — promoted to universal Heuristics 8/9/10: *the audit metric must match the production topology*, *an audit's failure mode must be distinguishable from a valid zero*, and *if the rule's signal and the content's signal agree you proved correlation, not dominance — swap the confound*. None is about LLMs. `:classic` summons were missing all three.
 
 `_classic.md` needed nothing — all 59 lines are sklearn/temporal-split specific. That asymmetry is real.

@@ -14,7 +14,7 @@ Migrated from `docs/issues/2026-09-27-native-task-tool-absent-from-claude-kat-se
 
 ## Summary
 
-In a `~/.claude-kat` session on MRV-poc (2026-09-27, session `82063589-65a8-4b59-b0a5-f1c1bfd1232b`, model Opus 5.5 1M), Claude Code's native task tools were **absent from the model's tool list**. The user expected Claude Code's native task-creation tool (called "CreateTask" in the session).
+In a `~/.claude-kat` session on report-poc (2026-09-27, session `82063589-65a8-4b59-b0a5-f1c1bfd1232b`, model Opus 5.5 1M), Claude Code's native task tools were **absent from the model's tool list**. The user expected Claude Code's native task-creation tool (called "CreateTask" in the session).
 
 Checked twice, including after `/reload-plugins` ("Reloaded: 5 plugins · 58 skills · 6 agents · 26 hooks · 1 plugin MCP server"):
 - **Absent:** `TaskCreate` / `TodoWrite` / any task-list tool. There is also no `ToolSearch`, so no deferred tool could be loaded.
@@ -26,12 +26,12 @@ Checked twice, including after `/reload-plugins` ("Reloaded: 5 plugins · 58 ski
 - **`Bash`, `Write` and `Edit` are explained and not part of this bug.** `~/.claude-kat/settings.json` → `permissions.deny: ["Bash", "Write", "Edit"]`. They are denied on purpose, so codescout's tools are used instead.
 - **Nothing denies the task tools at settings level.**
   - `~/.claude-kat/settings.json`'s `deny` has only those three.
-  - MRV-poc's `.claude/settings.json` and `.claude/settings.local.json` contain no `deny`/`disallow` entry. Their only `task` hits are `mcp__southpole__*tasks*` allows.
+  - report-poc's `.claude/settings.json` and `.claude/settings.local.json` contain no `deny`/`disallow` entry. Their only `task` hits are `mcp__client__*tasks*` allows.
 - **No plugin manifest mentions them.** `grep -rl -E "TaskCreate|TodoWrite|ToolSearch|disallowedTools" --include=*.json` over this repo finds only `buddy/.buddy/*/verdicts.json` session artifacts.
 - **Enabled plugins:** `superpowers@superpowers-marketplace`, `codescout-companion@sdd-misc-plugins`, `buddy@sdd-misc-plugins`.
 - **Tools that were present:**
   - native: `Agent`, `AskUserQuestion`, `Read`, `Glob`, `Grep`, `Monitor`, `TaskStop`, `SendMessage`, `ListAgents`, `Skill`, `ScheduleWakeup`, `PushNotification`, `WebFetch`, `WebSearch`, `EnterPlanMode`/`ExitPlanMode`
-  - MCP servers: codescout, southpole, chrome-devtools, researcher, claude.ai connectors
+  - MCP servers: codescout, client, chrome-devtools, researcher, claude.ai connectors
 
 ## Hypotheses (unverified)
 
@@ -48,7 +48,7 @@ Checked twice, including after `/reload-plugins` ("Reloaded: 5 plugins · 58 ski
 
 ## Impact
 
-The model cannot keep a native task list, so plans fall back to ledgers, trackers or Jira. In the MRV session that meant a round trip to explain the tool was absent.
+The model cannot keep a native task list, so plans fall back to ledgers, trackers or Jira. In that session this meant a round trip to explain the tool was absent.
 
 ## Resolution — not a bug (2026-10-04)
 

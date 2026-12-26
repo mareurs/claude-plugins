@@ -61,8 +61,8 @@ fence = "`" * 3
 text1 = "\n".join([
     "**What happened:** reported by jane.doe@example.org, owners tester-kx, reviewed by Jane Q Tester.",
     "Session codescout:0f1e2d3c-4b5a-4968-8777-665544332211 hit it.",
-    f"Repo file {repo}/src/guard.mjs and /home/tester-kx/notes.txt and /home/tester-kx/work/mirela/src/x.py.",
-    "Also ~/work/mirela/src/y.py and /opt/acme-internal/app/main.py and the dir /opt/acme-internal/ too.",
+    f"Repo file {repo}/src/guard.mjs and /home/tester-kx/notes.txt and /home/tester-kx/work/edproj/src/x.py.",
+    "Also ~/work/edproj/src/y.py and /opt/acme-internal/app/main.py and the dir /opt/acme-internal/ too.",
     r"Windows C:\Users\jdoe\proj\a.txt and C:/Users/jdoe/proj/b.txt and WSL /mnt/c/Users/jdoe/proj/c.txt.",
     "Config ~/.claude-kat/settings.json and /home/tester-kx/.codex/config.toml but /home/tester-kx/work/.git/config.",
     "Transcript ~/.claude/projects/-home-tester-kx-work-acme-repo/abc.jsonl and branch fix/tester-kx-login.",
@@ -125,7 +125,7 @@ lacks  "$ON" "$REPO" "repository path redacted"
 has    "$ON" "<repo>/src/guard.mjs" "repository path becomes <repo>"
 has    "$ON" "<path>/notes.txt" "a path outside the repo keeps only its file name"
 lacks  "$ON" "/home/tester-kx" "no home path of the person remains"
-for leak in "jane.doe@example.org" "0f1e2d3c-4b5a-4968-8777-665544332211" "tester-kx" "Jane Q Tester" "mirela" \
+for leak in "jane.doe@example.org" "0f1e2d3c-4b5a-4968-8777-665544332211" "tester-kx" "Jane Q Tester" "edproj" \
             "acme-internal" 'C:\Users\jdoe' "jdoe" "SECRET_CODE_MARKER" "UNCLOSED_MARKER" \
             "eyJhbGciOiJIUzI1NiJ9" "hunter2hunter2" "abcd1234efgh5678" "sk-abcdefghijklmnop1234" \
             "abcdefghijklmnop12345678" "10.20.30.40" "db.internal.acme.corp" "s3cr3tpass" "deploy:"; do

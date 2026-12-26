@@ -8,7 +8,7 @@
 
 Tracker corpora drift, and the drift survives even formal consolidation efforts:
 
-- **backend-kotlin** ran a full tracker consolidation on 2026-05-21 (cluster-map
+- **edproj-backend** ran a full tracker consolidation on 2026-05-21 (cluster-map
   README, CONVENTIONS.md, archive/ flow). Six weeks later, 6 tracker files created
   since the consolidation are absent from the README cluster map
   (`chat-eval-session-log`, `iel-prod-solver-config`,
@@ -191,7 +191,7 @@ explicit invocation.
 ## Validation
 
 - **Acceptance = the first two live sweeps, with known ground truth:**
-  1. **backend-kotlin** — must catch at minimum the 6 unmapped trackers (D1)
+  1. **edproj-backend** — must catch at minimum the 6 unmapped trackers (D1)
      and exercise D2/D3 against the 22-file live dir.
   2. **codescout** — the overdue Q2 archive pass (D2/D3) and augmented
      artifacts (D9).

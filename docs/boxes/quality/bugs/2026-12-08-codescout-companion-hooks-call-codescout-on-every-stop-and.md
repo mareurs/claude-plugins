@@ -12,15 +12,15 @@ severity: medium
 status_since: 2026-12-15
 ---
 
-**Summary:** Two companion hook paths call codescout on every event, whatever the state of the repository. Measured in the `usage.db` of codescout and MRV-poc, 2026-12-05 21:00 to 2026-12-08 21:00 UTC (rows `call:doc` and `call:box`).
+**Summary:** Two companion hook paths call codescout on every event, whatever the state of the repository. Measured in the `usage.db` of codescout and report-poc, 2026-12-05 21:00 to 2026-12-08 21:00 UTC (rows `call:doc` and `call:box`).
 
 **Symptom:**
 1. `codescout-companion/hooks/goal-stop-hook.mjs:67` runs `codescout doc find --kind tracker --tag goal --status active --limit 5 --json` on every Stop. Both repositories have 0 active goal trackers (the same command, run by hand on 2026-12-08, returns `"count": 0`), so every call finds nothing.
    - codescout: 731 calls, 312 s in total, 427 ms on average.
-   - MRV-poc: 910 calls, 195 s in total, 215 ms on average.
+   - report-poc: 910 calls, 195 s in total, 215 ms on average.
 2. Session-start box calls (rows whose input carries `"caller":"hook"`; the hook sends `box --project <root> scratch list --json` and `box --project <root> --json`, see `codescout-companion/hooks/session-start.test.sh:750`):
    - codescout: 654 calls (329 `list scratch`, 325 `open`), 143 s; 34% of all `call:box` rows.
-   - MRV-poc: 756 calls (379 `list scratch`, 288 `open bugs`, 89 `open`), 77 s; 45% of all `call:box` rows.
+   - report-poc: 756 calls (379 `list scratch`, 288 `open bugs`, 89 `open`), 77 s; 45% of all `call:box` rows.
    Not checked: which of these outputs reach the agent's context, and how many bytes.
 
 **Why now (Box v2):** codescout is redesigning boxes (decision `codescout:4effa5104`, refined in `codescout:8460db11a`; design doc to come at `docs/superpowers/specs/2026-12-08-box-v2-types-and-roles-design.md` in codescout). Box v2 splits collections into typed ledgers and staging collections (scratch, inbox, sprint, session logs), and default retrieval reads ledgers only. The operator reports noise in what agents receive; these hooks are the automatic half of it. The search half stays in the codescout design.
@@ -36,7 +36,7 @@ status_since: 2026-12-15
 A prefilter that skips `codescout doc find` when no file can carry the `goal` tag was built and tested. It is saved on branch `wip/goal-stop-prefilter` (commit `d80875f3`, +196 lines in `goal-stop-hook.mjs` and `goal-stop-hook.matrix.test.sh`). It is provably safe (differential run over 42 repositories, seven mutations each killed by a test) but it does not pay:
 
 - The candidate set must follow git (`git ls-files --cached --others --exclude-standard`, about 20-35 ms), then each `*.md` frontmatter is read. Reading dominates the cost.
-- End to end, 5 runs each: claude-plugins (930 md) 118-125 ms before, 88-94 ms after; MRV-poc (2156 md) 155-160 ms before, 113-120 ms after; the codescout repo (5649 md) 196-209 ms before, **306-326 ms after** (slower).
+- End to end, 5 runs each: claude-plugins (930 md) 118-125 ms before, 88-94 ms after; report-poc (2156 md) 155-160 ms before, 113-120 ms after; the codescout repo (5649 md) 196-209 ms before, **306-326 ms after** (slower).
 - The codescout repo falls through anyway: `docs/superpowers/plans/2026-03-01-show-the-data-impl.md` opens with `---` and holds `**Goal:**` body lines before a later `---`, so the prefilter cannot prove "no tags" and pays scan plus spawn. That repo has the most Stop calls (731).
 - Warm `codescout doc find` alone measures 105 ms (claude-plugins) and 165-185 ms (codescout repo), below the logged 215-427 ms averages; the logged figures probably include machine load.
 

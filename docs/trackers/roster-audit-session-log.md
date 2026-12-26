@@ -140,7 +140,7 @@ either way. Record one of:
 
 Run this when the work stream wraps, **and** whenever a criterion fires
 mid-stream — an audit that only happens at archive time is one that happens
-after the lesson was needed. Prior art: `eduplanner-ui`
+after the lesson was needed. Prior art: `edproj-ui`
 `docs/trackers/archive/calendar-insight-panel-session-log-2026-08-18.md`, whose
 audit correctly caught its own `W-4` as fired-and-unapplied and named the exact
 text to promote.
@@ -643,7 +643,7 @@ Verified against a synthetic profile tree reproducing all four classes — each 
 
 0.4 points on the headline, and `:classic` got *worse* as a ratio — because the base grew, which is the fix working.
 
-**Probable cause:** the ratio was adopted as a *quality* measure when it is a *concentration* measure. It answers "what share of the total does this lens load?", not "is anything in this addendum lens-agnostic?" The second question is answered by reading, and reading is what actually found the defects: 6 lines of genuine duplication (including the same MRV-poc LoRA α=0.06 example in both files) and three lens-agnostic laws stranded in the LLM addendum.
+**Probable cause:** the ratio was adopted as a *quality* measure when it is a *concentration* measure. It answers "what share of the total does this lens load?", not "is anything in this addendum lens-agnostic?" The second question is answered by reading, and reading is what actually found the defects: 6 lines of genuine duplication (including the same report-poc LoRA α=0.06 example in both files) and three lens-agnostic laws stranded in the LLM addendum.
 
 **Workaround:** measure **absolute lines per summon**. `:llm` 265 → 259; `:classic` 195 → 200, paying 5 lines to gain three laws it was missing. Net roster saving: 6 lines.
 

@@ -149,15 +149,15 @@ else
   fail "empty input: silent exit" "$OUT"
 fi
 
-# === REGRESSION: MRV-poc exact failure mode ===
+# === REGRESSION: report-poc exact failure mode ===
 # Subagent in main repo PWD (after "plugin reload reset shell") issues bare git commit.
 # Main repo has the worktree branch checked out elsewhere. Must deny.
 
-OUT=$(guard_input "Bash" "$MAIN" "git commit -m 'feat: scaffold mrv.gcp subpackage'" | node "$HOOK" 2>/dev/null)
+OUT=$(guard_input "Bash" "$MAIN" "git commit -m 'feat: scaffold report.gcp subpackage'" | node "$HOOK" 2>/dev/null)
 if assert_denied "$OUT" && assert_reason_contains "$OUT" "git -C"; then
-  pass "regression: MRV-poc commit-on-wrong-branch denied"
+  pass "regression: report-poc commit-on-wrong-branch denied"
 else
-  fail "regression: MRV-poc commit-on-wrong-branch denied" "$OUT"
+  fail "regression: report-poc commit-on-wrong-branch denied" "$OUT"
 fi
 
 # === SEGMENTATION: a heredoc body is DATA, not command text ===

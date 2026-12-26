@@ -64,7 +64,7 @@ Replace this block:
 ```bash
 # --- Cross-repo cd: should pass through ---
 assert "cd-sibling-abs"      "cd $SIBLING_CWD && git status"                        "allow"
-assert "cd-sibling-quoted"   "cd \"/home/marius/work/mirela/backend-kotlin\" && git status" "allow"
+assert "cd-sibling-quoted"   "cd \"/home/marius/work/edproj/edproj-backend\" && git status" "allow"
 assert "cd-sibling-tilde"    "cd ~/work/claude/claude-plugins && git log -1"        "allow"
 assert "cd-sibling-relative" "cd ../claude-plugins && git status"                   "allow"
 assert "cd-tmp"              "cd /tmp && ls"                                        "allow"
@@ -75,7 +75,7 @@ with:
 ```bash
 # --- Cross-repo cd: hardened — no longer an escape (all Bash → run_command) ---
 assert "cd-sibling-abs"      "cd $SIBLING_CWD && git status"                        "deny"
-assert "cd-sibling-quoted"   "cd \"/home/marius/work/mirela/backend-kotlin\" && git status" "deny"
+assert "cd-sibling-quoted"   "cd \"/home/marius/work/edproj/edproj-backend\" && git status" "deny"
 assert "cd-sibling-tilde"    "cd ~/work/claude/claude-plugins && git log -1"        "deny"
 assert "cd-sibling-relative" "cd ../claude-plugins && git status"                   "deny"
 assert "cd-tmp"              "cd /tmp && ls"                                        "deny"

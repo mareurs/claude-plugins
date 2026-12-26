@@ -1,7 +1,7 @@
 ---
 kind: entry
 status: open
-title: 'frontend-design loads twice in southpole/MRV-poc under ~/.claude-stef: Anthropic Directory local-scope copy plus the user-scope one'
+title: 'frontend-design loads twice in client/report-poc under ~/.claude-stef: Anthropic Directory local-scope copy plus the user-scope one'
 created: 2026-12-23
 entry_kind: residual
 log:
@@ -12,7 +12,7 @@ topics:
 - plugins
 ---
 
-**What is open:** after `claude plugin install frontend-design@claude-plugins-official --scope user` in `~/.claude-stef` (2026-12-23), the installer said that `frontend-design` is also installed from Anthropic Directory with local scope in `/home/marius/work/stefanini/southpole/MRV-poc`, so both load there.
+**What is open:** after `claude plugin install frontend-design@claude-plugins-official --scope user` in `~/.claude-stef` (2026-12-23), the installer said that `frontend-design` is also installed from Anthropic Directory with local scope in `/home/marius/work/acme/client/report-poc`, so both load there.
 
 **Done when:** one copy loads in that project. The installer names the command, to run in that project with this profile: `claude plugin install frontend-design@claude-plugins-official --replace --scope local`.
 

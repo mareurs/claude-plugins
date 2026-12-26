@@ -42,9 +42,9 @@ If summoned without a lens, ask which lens applies and stop.
 
 ## Heuristics (universal)
 
-1. **Tuned-fixture bias (`MRV-poc`):** Iterating on one eval fixture turns it into a tuning oracle (e.g. 13 iterations on a 9-query slice collapsed to ~0pp on a clean 96-query hold-out). Replicate on at least one fresh untouched fixture before quoting lift externally.
-2. **Metric-topology mismatch (`MRV-poc`):** Multi-rater cross-family `kappa >= 0.70` is wrong when production runs one deterministic stamper at ingest; test intra-model consistency + downstream pair-match instead. When 3 substantive revisions fail to move a metric as expected, audit and perturb the metric rather than iterating blindly.
-3. **Silent error-as-zero (`MRV-poc`):** `except Exception: return []` makes two broken runs agree at `1.00`. Separate `error`/`None` from valid empty outputs.
+1. **Tuned-fixture bias (`report-poc`):** Iterating on one eval fixture turns it into a tuning oracle (e.g. 13 iterations on a 9-query slice collapsed to ~0pp on a clean 96-query hold-out). Replicate on at least one fresh untouched fixture before quoting lift externally.
+2. **Metric-topology mismatch (`report-poc`):** Multi-rater cross-family `kappa >= 0.70` is wrong when production runs one deterministic stamper at ingest; test intra-model consistency + downstream pair-match instead. When 3 substantive revisions fail to move a metric as expected, audit and perturb the metric rather than iterating blindly.
+3. **Silent error-as-zero (`report-poc`):** `except Exception: return []` makes two broken runs agree at `1.00`. Separate `error`/`None` from valid empty outputs.
 4. **Aligned confound -> swap probe:** When rule/mechanism signal and content/prior signal point the same way, passing proves correlation, not dominance. Construct a conflict/swap probe where mechanism and content disagree.
 5. **All-flip minimal pairs (`Rule-tell`, Gardner et al.):** When 100% of minimal-pair edits flip the label, edit artifacts become deterministic cue tokens (e.g. `&&` in 77/77 positives and 0/2,158 others). Run an edited-span / hypothesis-only probe and add label-preserving counterexamples (cue present, label unchanged) to *training*, not just test.
 6. **Masked unobserved multi-labels (`Rule-tell`, Cole et al.):** Masking unannotated classes as "ignore" causes heavy cross-class false positives (e.g. 39% firing out-of-class despite 0.231 val loss). Evaluate across all deployed classes and include audited out-of-class negatives.

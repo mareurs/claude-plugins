@@ -14,7 +14,7 @@ topics:
 - mods
 ---
 
-**What:** In the profile `~/.claude-codemode` (account of organization "Stefanini - EMEA", a team organization) the built-in plugin `cc-plugin-sec-default` answers a `user`-tier mod `{ deny }` for `classic.*` hooks and for `prompt.attachment`. `tool.call`, `ui.render`, `session.start` and `turn.complete` of the same mod run. So `hint-echo` and `session-toast`, which hook `classic.*`, do nothing there; a hook that returns `systemMessage` from a settings (command) hook still reaches the user.
+**What:** In the profile `~/.claude-codemode` (account of organization "Acme - EMEA", a team organization) the built-in plugin `cc-plugin-sec-default` answers a `user`-tier mod `{ deny }` for `classic.*` hooks and for `prompt.attachment`. `tool.call`, `ui.render`, `session.start` and `turn.complete` of the same mod run. So `hint-echo` and `session-toast`, which hook `classic.*`, do nothing there; a hook that returns `systemMessage` from a settings (command) hook still reaches the user.
 
 **Checked by:** probes in this session on build 2.1.332. A mod that hooked each event and logged its calls received a deny for the first two and ran for the other four. The `prompt.attachment` probe is in the bug entry; the debug-log line `bypassed by … (tier …)` is the engine's own record of such a layer (`reference.md`, "The types are the reference"). `session-bridge` 0.5.0 uses the `systemMessage` route: a notice addressed to a session shows its title and body on screen, confirmed by the user on screen.
 

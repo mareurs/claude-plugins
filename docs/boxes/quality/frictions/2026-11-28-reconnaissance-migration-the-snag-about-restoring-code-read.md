@@ -14,7 +14,7 @@ status_since: 2026-12-06
 tool: codescout trackers apply
 ---
 
-**What happened (2026-11-28):** `references/migration.md` § Known snags says: after `cutover export`, restore every changed file outside `docs/` that code reads (`edited_code_read`). In MRV-poc that was `CLAUDE.md` (named by the memory anchors at `.codescout/memories/architecture.anchors.toml:109` and 41 more places). I restored it. Then `apply` of the mapping rewrote `[[reconnaissance-patterns:R-N]]` to `[[recon-recon:R-N]]` in `CLAUDE.md` again, and in 44 other files: 45 files, 90 changed lines, plus the 97 new entries. The `apply` output lists them as `written` next to the entries.
+**What happened (2026-11-28):** `references/migration.md` § Known snags says: after `cutover export`, restore every changed file outside `docs/` that code reads (`edited_code_read`). In report-poc that was `CLAUDE.md` (named by the memory anchors at `.codescout/memories/architecture.anchors.toml:109` and 41 more places). I restored it. Then `apply` of the mapping rewrote `[[reconnaissance-patterns:R-N]]` to `[[recon-recon:R-N]]` in `CLAUDE.md` again, and in 44 other files: 45 files, 90 changed lines, plus the 97 new entries. The `apply` output lists them as `written` next to the entries.
 
 **Why it is a friction:** The snag names only `cutover export`. The proposal screen of `mapping.md` has no part for "files the apply rewrites for citations", so the user approved the screen without seeing 45 edited files, one of them code-read. I saw them only in a scratch-worktree dry run (`git status` there) and counted them for the review.
 

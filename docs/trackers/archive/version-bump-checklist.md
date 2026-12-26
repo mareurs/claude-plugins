@@ -2507,7 +2507,7 @@ now carries an `all entries` column.
 plugins carry project-scope entries at the identical timestamp `2026-08-24T14:06:57.809Z`
 with `projectPath=/home/marius`: `superpowers` 6.3.0, `codescout-companion` 1.16.16,
 `buddy` 0.9.1. One `/plugin install` run with cwd=`~`. Every *other* project-scope entry
-across all three profiles names a real project dir (`work/mirela/backend-kotlin`, …), and
+across all three profiles names a real project dir (`work/edproj/edproj-backend`, …), and
 `/home/marius` as a "project" matches essentially everything beneath it.
 
 **Predictable recurrence:** `buddy` in `~/.claude-kat` also has two entries, both `0.9.1`
@@ -2927,7 +2927,7 @@ Added codescout-active marker convention: three codescout-companion hooks (cs-ac
 
 ### 2026-05-18 — codescout-companion 1.9.8 → 1.9.9, claude-statusline 1.1.0 → 1.1.2
 
-Added `git-worktree-guard.sh` (codescout-companion) and multi-worktree warning suffix (claude-statusline). Both target the worktree-ambiguous-PWD failure class that caused the 2026-05-18 MRV-poc wrong-branch commit. 1.1.2 shortened the warning to `·Nwt`.
+Added `git-worktree-guard.sh` (codescout-companion) and multi-worktree warning suffix (claude-statusline). Both target the worktree-ambiguous-PWD failure class that caused the 2026-05-18 report-poc wrong-branch commit. 1.1.2 shortened the warning to `·Nwt`.
 
 ### 2026-05-18 — buddy 0.7.4 → 0.7.5
 

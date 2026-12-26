@@ -333,7 +333,7 @@ renaming it to state what it actually does. Not in this work stream's scope.
 
 **Expected:** The skill's conditional guard ("If a foreign-project bootstrap directive was not already prepended above this line") implies the two compose cleanly: the hook supplies the bootstrap, the skill's copy no-ops.
 
-**Got (verified by running the hook on the skill's own template, `CS_EXPLORE_INJECT_FORCE=1`, cwd=claude-plugins, foreign path=backend-kotlin):** the hook injects. Its idempotency guard (`explore-inject.mjs:101`) trips only on `[[cs-explore-bootstrap]]` or `workspace(action="activate"`, and the skill template contains neither — so the subagent receives hook directive **+** skill template. Counts in the composed prompt:
+**Got (verified by running the hook on the skill's own template, `CS_EXPLORE_INJECT_FORCE=1`, cwd=claude-plugins, foreign path=edproj-backend):** the hook injects. Its idempotency guard (`explore-inject.mjs:101`) trips only on `[[cs-explore-bootstrap]]` or `workspace(action="activate"`, and the skill template contains neither — so the subagent receives hook directive **+** skill template. Counts in the composed prompt:
 
 | instruction | occurrences |
 |---|---|

@@ -14,7 +14,7 @@ status_since: 2026-11-29
 tool: codescout trackers apply
 ---
 
-**What happened (2026-11-28):** The mapping draft of `skills/tracker-hygiene/references/migration.md` has `status_source = "body_label"`, `status_none = "open"` and a `[status_map]` described as "`open` and `proposal filed below` → `open`". The inventory of `docs/trackers/tracker-hygiene-log.md` in MRV-poc had two other raw words: `fixed-verified` and `fixed-verified for sp-platform-feedback.md. ingestion-defects.md params rebuild is`. The box `hygiene` has the statuses `open`, `done`, `promoted`, `dropped`, so `fixed-verified` needs a target and the page does not give one.
+**What happened (2026-11-28):** The mapping draft of `skills/tracker-hygiene/references/migration.md` has `status_source = "body_label"`, `status_none = "open"` and a `[status_map]` described as "`open` and `proposal filed below` → `open`". The inventory of `docs/trackers/tracker-hygiene-log.md` in report-poc had two other raw words: `fixed-verified` and `fixed-verified for sp-platform-feedback.md. ingestion-defects.md params rebuild is`. The box `hygiene` has the statuses `open`, `done`, `promoted`, `dropped`, so `fixed-verified` needs a target and the page does not give one.
 
 **Second gap, same page:** The planner sets `closed` from a date in the text, and the text of HY-5 and HY-6 (`fixed-verified`) states none. A first `check` of the trial showed `closed: 2026-11-28`, the day of the migration. A closed date that equals the migration day is not a fact about the entry. The page does not say that a `done` entry needs `overrides.<token>.closed`.
 

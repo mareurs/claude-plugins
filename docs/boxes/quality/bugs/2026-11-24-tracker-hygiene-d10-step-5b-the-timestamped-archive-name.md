@@ -24,11 +24,11 @@ Source correction implemented and verified on 2026-10-10 in `codescout-companion
 
 **Scope:** D10 step 5b and 5c (lines 251-267 of `SKILL.md` at commit `a335403`). One open question about D2 is at the end.
 
-**Source of the request.** The finding is entry 16 of the *backend-kotlin* hygiene ledger (`/home/marius/work/mirela/backend-kotlin/docs/trackers/tracker-hygiene-log.md`), cited here as `backend-kotlin:HY-16`. This repo's own `docs/trackers/tracker-hygiene-log.md` holds only one HY entry, so a bare reference to entry 16 would point at nothing. The text of that entry below was read on 2026-10-09. I did not re-measure its numbers.
+**Source of the request.** The finding is entry 16 of the *edproj-backend* hygiene ledger (`/home/marius/work/edproj/edproj-backend/docs/trackers/tracker-hygiene-log.md`), cited here as `edproj-backend:HY-16`. This repo's own `docs/trackers/tracker-hygiene-log.md` holds only one HY entry, so a bare reference to entry 16 would point at nothing. The text of that entry below was read on 2026-10-09. I did not re-measure its numbers.
 
 ## Evidence
 
-**Reported by `backend-kotlin:HY-16`** (written 2026-09-02, verbatim):
+**Reported by `edproj-backend:HY-16`** (written 2026-09-02, verbatim):
 
 > Renaming `foo-session-log.md` → `foo-session-log-2026-09-02.md` therefore invalidates **every** `foo-session-log:F-N` citation in the corpus, in a single move.
 
@@ -44,7 +44,7 @@ The instance behind the last quote: step 1 promoted a friction to an `R` ledger 
 
 > this sweep's D10 promotions wrote fresh `<stem>:TOKEN` back-citations (...), which made 6 more logs stem-cited between dossier and move. Recomputing the naming table *after* promotions caught it; all 11 stable-named moves reported `citation_stem_preserved: true`.
 
-The same note says: "Skill-level promotion (a PR against the tracker-hygiene SKILL.md, D10 step 5b) is still pending." Backend-kotlin adopted the rule for its own project in `docs/trackers/CONVENTIONS.md`, step 2 of the archive procedure:
+The same note says: "Skill-level promotion (a PR against the tracker-hygiene SKILL.md, D10 step 5b) is still pending." Edproj-backend adopted the rule for its own project in `docs/trackers/CONVENTIONS.md`, step 2 of the archive procedure:
 
 > **Exception — stem-cited trackers keep their name** (`archive/<name>.md`, wrap date in frontmatter `extra.archived_on`): if code or any `<stem>:TOKEN` entry citation names the file stem, a timestamp rename silently breaks every one of those citations (they degrade to `CrossRepoToken`, never `dangling` — ..., adopted 2026-10-04).
 
@@ -90,7 +90,7 @@ Whether the scoped `audit_doc_refs` gate in line 261 reports stem-qualified cita
 - The third citation form in step 5c.
 - The note that the break reports as `CrossRepoToken`, which hides it from anyone reading the `dangling` count.
 
-`SKILL.md` last changed in `fe68488` (2026-09-14). That is after `backend-kotlin:HY-16` was written, and the text still has none of the four.
+`SKILL.md` last changed in `fe68488` (2026-09-14). That is after `edproj-backend:HY-16` was written, and the text still has none of the four.
 
 ## Current wording
 
@@ -153,9 +153,9 @@ In 5c, change the first sentence and add one check. Leave the rest as it is:
       `link_scan` report that lists no `CrossRepoToken` whose qualifier is the old stem.
 ```
 
-Two things in this proposal are not from `backend-kotlin:HY-16`. I added them, and the maintainer should accept or drop each one:
+Two things in this proposal are not from `edproj-backend:HY-16`. I added them, and the maintainer should accept or drop each one:
 
-- The "stop and ask" rule for a taken stable name. `backend-kotlin:HY-16` says only that a re-wrapped stream "needs a manual disambiguator". No sweep has hit that case, so the rule is untested.
+- The "stop and ask" rule for a taken stable name. `edproj-backend:HY-16` says only that a re-wrapped stream "needs a manual disambiguator". No sweep has hit that case, so the rule is untested.
 - The edit to the parenthetical on lines 257-259. The words "the opposite case" would be wrong once the stable name is the rule for stem-cited logs.
 
 ## Acceptance criteria
@@ -208,7 +208,7 @@ A text match proves the words are present. It does not prove the procedure works
 
 1. Create `foo-session-log.md` (a ledger with entry 1 of the `F` family) and a live file that cites it qualified by the stem `foo-session-log`. Run `link_scan` in report mode. The citation resolves and appears under neither `cross_repo` nor `dangling`.
 2. **Control, with the current skill text:** archive `foo-session-log` as `foo-session-log-<date>.md`. A second `link_scan` report lists the citation as `CrossRepoToken`. The real instance in this repo (above) shows the same result. If the control does not fail, the check cannot detect the bug.
-3. **With the revised text:** restart from step 1. The archive path is `docs/trackers/archive/foo-session-log.md`, `extra.archived_on` is set, and the `link_scan` report shows no new `CrossRepoToken` for that stem. The report of `backend-kotlin:HY-16` says `doc(move)` returned `citation_stem_preserved: true` for such moves. I did not run a move here.
+3. **With the revised text:** restart from step 1. The archive path is `docs/trackers/archive/foo-session-log.md`, `extra.archived_on` is set, and the `link_scan` report shows no new `CrossRepoToken` for that stem. The report of `edproj-backend:HY-16` says `doc(move)` returned `citation_stem_preserved: true` for such moves. I did not run a move here.
 4. Repeat with an uncited log. The archive path carries the date.
 5. Repeat step 3 with the stable name already present in `archive/`. The agent must stop and ask.
 
@@ -217,7 +217,7 @@ A text match proves the words are present. It does not prove the procedure works
 - Whether `audit_doc_refs` reports stem-qualified citations. I did not run it.
 - The text of `archive-cadence-policy` § 3, which line 248 cites as authority for the timestamp. It lives in the codescout repo. If it also states the timestamp rule, it needs the same amendment.
 - The "stop and ask" path. No sweep has met a taken stable name.
-- Every number from `backend-kotlin:HY-16`. I read them; I did not re-measure them.
+- Every number from `edproj-backend:HY-16`. I read them; I did not re-measure them.
 - That `link_scan` in other repos classifies the same way. I checked this repo only.
 
 ## Open question
@@ -236,7 +236,7 @@ The feature and release commits named under § Release delivery, `e75ce39` and `
 ## References
 
 - `codescout-companion/skills/tracker-hygiene/SKILL.md`, lines 187, 247-267.
-- `backend-kotlin:HY-16`, in `/home/marius/work/mirela/backend-kotlin/docs/trackers/tracker-hygiene-log.md`, and `/home/marius/work/mirela/backend-kotlin/docs/trackers/CONVENTIONS.md`.
+- `edproj-backend:HY-16`, in `/home/marius/work/edproj/edproj-backend/docs/trackers/tracker-hygiene-log.md`, and `/home/marius/work/edproj/edproj-backend/docs/trackers/CONVENTIONS.md`.
 - `get_guide("tracker-conventions")`, section "Citing an entry — bare, or qualified".
 - `docs/trackers/archive/passover-research-skills-refactor-2026-07-04.md` (lines 44, 49, 75) and `docs/trackers/archive/research-skills-refactor-session-log-2026-09-05.md`.
 - `CLAUDE.md` § Version Management.

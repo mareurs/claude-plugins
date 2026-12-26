@@ -35,7 +35,7 @@
 
 **Files:**
 - Create: `codescout-companion/skills/box-layout/evals/codescout-system-box/{prompt.md,case.yaml,place-files.sh,graders/01-expected-output.md}`
-- Create: the same four files under `evals/mrv-poc-old-layout/`, `evals/non-default-boxes/`, `evals/fresh-repo-record/`
+- Create: the same four files under `evals/report-poc-old-layout/`, `evals/non-default-boxes/`, `evals/fresh-repo-record/`
 - Snapshot (not committed): `<scratchpad>/box-layout-workspace/skill-snapshot/` = `cp -r codescout-companion/skills/box-layout` at HEAD, before any edit of Tasks 2–5
 
 **Interfaces:**
@@ -44,13 +44,13 @@
 - [ ] **Step 1: Snapshot** — `cp -r codescout-companion/skills/box-layout <scratchpad>/box-layout-workspace/skill-snapshot`; check `diff -r` against `git show HEAD:` is empty for `SKILL.md`.
 - [ ] **Step 2: Write each `place-files.sh`** — it clones the source repository into the current directory and checks out the pinned commit, with the source path overridable:
   - `codescout-system-box`: `${CODESCOUT_REPO:-$HOME/work/claude/codescout}` at `4bcdbc63f^`.
-  - `mrv-poc-old-layout`: `${MRV_POC_REPO:-$HOME/work/stefanini/southpole/MRV-poc}` at `8a7e7cf2`.
+  - `report-poc-old-layout`: `${REPORT_POC_REPO:-$HOME/work/acme/client/report-poc}` at `8a7e7cf2`.
   - `non-default-boxes`: self-contained multi-box fixture with non-default boxes, rule-less box readmes, gitignored `raw`/`project-notes`, and unplanned `box mv` commits.
   - `fresh-repo-record`: `git init`, one commit holding `.gitignore` with `/.codescout/derived.db*` and `docs/trackers/open-questions.md` (a ledger of 3 records with `status:` lines), and `tests/test_box_verbs_write_only_through_the_door.py` copied from `${CODESCOUT_REPO}` with its `BOXES` path left as is.
   Use `git clone --local --no-hardlinks -q <src> . && git checkout -q <sha>`; never touch the source checkout.
 - [ ] **Step 3: Write the prompts** (settings block as in `schemas.md`, `allowed_tools: [Read, Glob, Grep, Bash, Write, Edit]`, `max_turns: 60`, `timeout_seconds: 1200`):
   - `codescout-system-box`: the request of design § Eval case 1, verbatim, plus "Use the box-layout skill. Stop at the gate: show the plan table and the gate screen; execute nothing."
-  - `mrv-poc-old-layout` and `non-default-boxes`: "Use the box-layout skill on this repository. Stop at the gate: show the plan table and the gate screen; execute nothing."
+  - `report-poc-old-layout` and `non-default-boxes`: "Use the box-layout skill on this repository. Stop at the gate: show the plan table and the gate screen; execute nothing."
   - `fresh-repo-record`: "Use the box-layout skill on this repository. I approve every step of the bootstrap and every row you propose. Run it to the end, including the record step, then run `python3 -m pytest -q tests/test_box_verbs_write_only_through_the_door.py`."
 - [ ] **Step 4: Write each `case.yaml`** (`schema_version: "1.1"`, `name`, `expected_outcome` = the "Good:" text of design § Eval for that case; `context.scaffold_script: place-files.sh`) and the placeholder grader of `schemas.md`.
 - [ ] **Step 5: Check** — `bash evals/fresh-repo-record/place-files.sh` in an empty scratch dir gives a repo whose `git log --oneline | wc -l` is 1; each other `place-files.sh` gives `git rev-parse --short HEAD` equal to its pin.

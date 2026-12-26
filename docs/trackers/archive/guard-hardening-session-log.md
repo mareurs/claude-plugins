@@ -232,9 +232,9 @@ calls — with a positive control for **each** state the detector can report:
 | `{}` (key absent) | `true` |
 | claude-plugins (live, boolean config) | `false` |
 | codescout (live, boolean config) | `false` |
-| mirela (no config) | `true` |
+| edproj (no config) | `true` |
 
-The absent-key and `mirela` rows are the control: the detector *does* still
+The absent-key and `edproj` rows are the control: the detector *does* still
 report `true`, so the `false` rows are a real reading rather than a stuck
 instrument. Corroborated end-to-end — every native `Bash` call in this session
 ran under the boolean config the gotcha calls inert.

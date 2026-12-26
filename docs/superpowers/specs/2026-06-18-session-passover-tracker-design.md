@@ -12,7 +12,7 @@ Work spans sessions. Compaction tears down a session's working context, and para
 work on one repo produces 2–3 live threads at once. Today there is no first-class way to
 hand a thread to a fresh session — only memory (wrong system) or ad-hoc notes.
 
-The pattern already exists, manually, in `mirela/backend-kotlin`: dated "handoff" docs
+The pattern already exists, manually, in `edproj/edproj-backend`: dated "handoff" docs
 (`docs/trackers/archive/routing-layer-refactor-2026-04-19.md`) whose payload is a numbered
 *what-to-do-next* script, an *uncommitted-files* reconstruction, and an *anti-goals* list.
 It works because it is **deliberately authored** and consumed via a literal `1. Read this doc`.
@@ -40,7 +40,7 @@ This design does two things:
 
 **Non-goals (and why)**
 
-- **No SessionStart auto-surface hook.** Deferred. The only proven precedent (mirela) works
+- **No SessionStart auto-surface hook.** Deferred. The only proven precedent (edproj) works
   via deliberate authorship + pull, not push. *Revisit-when:* ≥2 observed sessions where an
   incoming agent missed an active passover (captured as F-N/W-N).
 - **No automatic write trigger (Stop hook).** Selective authorship is the explicit
@@ -103,7 +103,7 @@ the thing you eyeball (see §6). `branch` is both a disambiguator and a working-
                            .buddy/<origin_session_id>/ and the session transcript
 ```
 
-**Load-bearing (proven by the mirela handoff that worked):** `Next actions`,
+**Load-bearing (proven by the edproj handoff that worked):** `Next actions`,
 `Working state (uncommitted)`, `Anti-goals`. **Escape hatch** (the W-3 lesson): the
 verify-before-trust gate is baked into `Next actions` step 1. `State` + `Pointers` are
 cheap orientation; `Open threads` is droppable when empty. The contract is deliberately at

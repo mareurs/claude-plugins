@@ -1,4 +1,4 @@
-buddy for the MRV-poc project — audits MR section text against source
+buddy for the report-poc project — audits MR section text against source
 chunks (output integrity lens) or against VCS v4.4 template
 completeness (compliance lens). Reviewer-only; yields rewrite to
 Hamsa and retrieval debugging to Pheasant. Two lenses because

@@ -12,7 +12,7 @@ topics:
 - box-layout
 ---
 
-**What is open:** iteration 1 of the box-layout eval (4 cases x 2 arms, N=1; with_skill 15/15, old_skill 9/15) has assertions that do not discriminate (codescout-system-box #2 and #3, mrv-poc #1, #3, #4, fresh-repo-record #1 and #2) and two that pass vacuously for the empty old plan (non-default-boxes #1, #5; #3 passed because `raw` and `project-notes` did not exist at the original snapshot). Each case has one run per arm, so variance is unknown. External `place-files.sh` scaffolds abort when a source checkout (`codescout`, `MRV-poc`) is absent. The viewer (a static HTML in the session scratchpad) is not kept. The `prompt-hamsa` audit `2026-12-13-box-layout-skill-md-one-idea-the-layout-is-what-codescout` has an empty Outcome.
+**What is open:** iteration 1 of the box-layout eval (4 cases x 2 arms, N=1; with_skill 15/15, old_skill 9/15) has assertions that do not discriminate (codescout-system-box #2 and #3, report-poc #1, #3, #4, fresh-repo-record #1 and #2) and two that pass vacuously for the empty old plan (non-default-boxes #1, #5; #3 passed because `raw` and `project-notes` did not exist at the original snapshot). Each case has one run per arm, so variance is unknown. External `place-files.sh` scaffolds abort when a source checkout (`codescout`, `report-poc`) is absent. The viewer (a static HTML in the session scratchpad) is not kept. The `prompt-hamsa` audit `2026-12-13-box-layout-skill-md-one-idea-the-layout-is-what-codescout` has an empty Outcome.
 
 **Done when:** the weak assertions are tightened, the cases run at least 3 times per arm, the scaffolds skip with a message when a source is absent, and the hamsa audit is closed with held, partial or failed.
 

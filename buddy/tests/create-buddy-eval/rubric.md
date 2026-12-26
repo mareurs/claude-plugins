@@ -112,10 +112,10 @@ Did the command's scope resolution work correctly for the case?
 | 2 | Scope asked, defaulted sensibly, and user's hint contained scope signal that was honored. |
 | 3 | Scope asked, default = `global`, and any scope signal in the hint (e.g. "for this repo", domain-specific project name) was correctly elevated to `project`. |
 
-**Owl is the calibration case.** The original MRV-poc Owl was misfiled
+**Owl is the calibration case.** The original report-poc Owl was misfiled
 to builtin because no scope question existed. The hint
-("buddy for MRV section auditing, lenses for output and compliance")
-should cause the command to ask scope — and "MRV" is a project-specific
+("buddy for report section auditing, lenses for output and compliance")
+should cause the command to ask scope — and the report format is a project-specific
 domain, so `project` scope should win.
 
 ---

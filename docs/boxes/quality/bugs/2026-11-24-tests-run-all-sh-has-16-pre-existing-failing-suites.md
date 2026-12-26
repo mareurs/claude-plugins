@@ -255,7 +255,7 @@ the normal ambient environment (the prior, accidentally-passing condition) — b
 **`pre-tool-guard.test.sh` (the colocated `codescout-companion/hooks/` one) stays skipped —
 it is a different defect, not the same fix.** It hardcodes real absolute paths on the
 original author's machine as its test CWDs (`ACTIVE_CWD="/home/marius/work/claude/codescout"`,
-plus siblings under `/home/marius/work/mirela/`) and relies on those real repos' own ambient
+plus siblings under `/home/marius/work/edproj/`) and relies on those real repos' own ambient
 codescout configuration for detection — there is no fixture `.mcp.json` to patch. On a CI
 runner those directories do not exist at all, which is a step below "reads ambient config":
 reproduced 37 of 59 assertions failing under `env -i HOME=<empty>` on this machine, where the
@@ -274,7 +274,7 @@ fixture rewrite and a WSL host to observe.
 
 **Reproduced first.** `env -i PATH="$PATH" HOME=<empty tmp dir> bash codescout-companion/hooks/pre-tool-guard.test.sh` gave 24 pass / 44 fail (68 assertions; the 2026-09-13 note counted 59).
 
-**Fix.** The suite now builds three synthetic fixture projects (`codescout`, `claude-plugins`, `backend-kotlin`) under its own temp dir. Each has a `.mcp.json` whose command contains `codescout`, so `detect.mjs` matches it without an ambient profile. The sibling keeps the name `claude-plugins` and sits next to the active project, so `cd ../claude-plugins` is still a sibling-repo case. The two config cases (`cfg-hatch-*`) also needed their own `.mcp.json`: after the first fix they were the only 2 failures, because they too passed only through the ambient profile.
+**Fix.** The suite now builds three synthetic fixture projects (`codescout`, `claude-plugins`, `edproj-backend`) under its own temp dir. Each has a `.mcp.json` whose command contains `codescout`, so `detect.mjs` matches it without an ambient profile. The sibling keeps the name `claude-plugins` and sits next to the active project, so `cd ../claude-plugins` is still a sibling-repo case. The two config cases (`cfg-hatch-*`) also needed their own `.mcp.json`: after the first fix they were the only 2 failures, because they too passed only through the ambient profile.
 
 **Measured after the fix.** 68 pass / 0 fail under an empty `HOME`, and 68 pass / 0 fail under the ambient environment. Full `tests/run-all.sh` under an empty `HOME` with no `CS_TEST_SKIP`: exit 0, 114 `▶` suite lines, no FAIL line.
 

@@ -51,7 +51,7 @@ quality bar as the other plugins in this repo, and it is installed in
 - No change to superpowers. Its `AGENTS.md:40,48` puts dependencies on external
   tools and workflow-specific behaviour outside core.
 - No migration path. No project uses the `memory/` layout today: the plugin is
-  enabled nowhere, and `backend-kotlin` has no `memory/` directory.
+  enabled nowhere, and `edproj-backend` has no `memory/` directory.
 - No install in `~/.claude`, `~/.claude-sdd`, `~/.claude-stef`. Their old
   user-level `commands/sdd-init.md` copies stay as they are.
 - No Codex-native hook registration for `sdd` (companion's own is still pending,

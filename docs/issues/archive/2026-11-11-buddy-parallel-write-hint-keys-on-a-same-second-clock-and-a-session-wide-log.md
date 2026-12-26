@@ -61,7 +61,7 @@ Of the 154, 100 wrote the same path twice and 54 wrote different paths. Same-pat
 | Client | Overlaps | Who ran the two calls |
 |---|---|---|
 | Visual Studio Code (`claude-code-rust`) | 7 (4 clusters) | one client; calls 2-7 ms apart. This client DOES dispatch writes in parallel |
-| Claude Code (`eduplanner-ui`, `garaj`) | 3 | always TWO DIFFERENT agents: principals `…/ad9b55…` vs `…/ade3cf…`, `…/a0ba0d…` vs `…/aabfe8…` (gaps 0.229, 0.101, 0.022 s) |
+| Claude Code (`edproj-ui`, `garaj`) | 3 | always TWO DIFFERENT agents: principals `…/ad9b55…` vs `…/ade3cf…`, `…/a0ba0d…` vs `…/aabfe8…` (gaps 0.229, 0.101, 0.022 s) |
 
 No Claude Code log shows two overlapping calls from the same principal. So, for Claude Code, the harness serializes one agent's own writes. Real overlap exists only between parallel subagents.
 

@@ -79,7 +79,7 @@ Short-circuit: skip the git calls entirely when no abs path lies outside cwd.
 Ran the proposed classifier against all **2,501** real dispatches:
 
 - **199 (7%) would inject.** Every INJECT sample is genuine cross-repo work
-  (`backend-kotlin↔eduplanner-ui`, `backend-kotlin→deployment`,
+  (`edproj-backend↔edproj-ui`, `edproj-backend→deployment`,
   `claude-plugins→codescout`, …).
 - Every false-positive *class* is correctly rejected: `/usr/bin/env` shebangs,
   `/tmp/*`, `~/.claude/sessions/*`, `~/.cargo/registry/*` (deps), `/home/u/...`

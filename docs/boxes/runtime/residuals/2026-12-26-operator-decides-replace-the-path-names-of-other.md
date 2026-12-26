@@ -13,7 +13,7 @@ status_since: 2026-12-26
 
 **Where:**
 - `buddy/tests/create-buddy-eval/` and `codescout-companion/hooks/explore-inject.fixtures.jsonl` (line 24): the files are on `origin/main` already (checked 2026-12-26 by path; not checked line by line there).
-- `codescout-companion/skills/box-layout/evals/mrv-poc-old-layout/place-files.sh`: on `origin/experiments-micurs`, not on `origin/main`.
+- `codescout-companion/skills/box-layout/evals/report-poc-old-layout/place-files.sh`: on `origin/experiments-micurs`, not on `origin/main`.
 - The generated copies under `harnesses/agy/` were reported too; not listed file by file.
 
 **Counted 2026-12-26 by content, case ignored:** 58 files of `main` name one of these projects, most of them under `docs/`, against 32 of `origin/main`; the list above is not complete.

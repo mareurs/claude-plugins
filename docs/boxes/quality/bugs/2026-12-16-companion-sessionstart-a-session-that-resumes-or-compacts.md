@@ -14,7 +14,7 @@ status_since: 2026-12-16
 
 **Summary.** `scratchSeedDue` (`codescout-companion/hooks/scratch-pointer.mjs`) seeds the box only when it is empty AND the source is `startup` or `clear`. A session whose only `startup` was before the seed existed gets resumes and compacts for days and no box.
 
-**Seen (2026-12-16).** da85ba6f (profile `~/.claude-kat`, MRV-poc) had no scratch box at about 16:15 UTC; `box scratch --session ... list` said so. Its first entry came at 16:16:54, when a peer asked it to write one.
+**Seen (2026-12-16).** da85ba6f (profile `~/.claude-kat`, report-poc) had no scratch box at about 16:15 UTC; `box scratch --session ... list` said so. Its first entry came at 16:16:54, when a peer asked it to write one.
 
 **Evidence, from its transcript.**
 - `SessionStart:startup` once, 2026-12-12T05:38Z; then one `resume` and four `compact`. No `clear`.

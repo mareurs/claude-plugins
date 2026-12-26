@@ -25,7 +25,7 @@ check_skip() {
 }
 
 check_skip codescout-system-box CODESCOUT_REPO
-check_skip mrv-poc-old-layout MRV_POC_REPO
+check_skip report-poc-old-layout REPORT_POC_REPO
 check_skip fresh-repo-record CODESCOUT_REPO
 
 # The fresh scenario also builds with an available dependency and a caller that normally signs commits.
