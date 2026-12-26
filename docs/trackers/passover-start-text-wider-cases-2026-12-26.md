@@ -27,13 +27,13 @@ Read first: memory `where-agents-listen` (the two newest sections), the docstrin
 3. Read every result at the files as well as in the table: a token check matched one run by chance here, and a pass by token hid that the code was changed against the ruling.
 4. Write what you find into memory `where-agents-listen` and, when the shipped line fails a case, into quality/bugs with the failing cell as the reproduction. A change of the line needs a run of arm s on T, E, Q, U and M (the bar is in the docstring).
 
-### What to measure (none of it is measured)
+### What to measure (cases 1 to 3 are measured, 4 to 10 are not)
 
-Ordered by how likely it is to change a decision.
+Ordered by how likely it is to change a decision. Cases 1 to 3 ran on 2026-12-26 (`kinds.py` scenarios B, C, D, G, F; 36 runs, 4.58 USD; streams in `~/.cache/kind-text-acc-wider/out`): the bar held in every cell and the line stays. Results and what they do not cover: the docstring of `kinds.py`.
 
-1. **A look that finds nothing useful.** A change task with 5, 10 and 20 earlier entries, all unrelated. Read: extra calls and USD against no entries; does a session act on one of them; does it stop reading at a sensible point. This is the common case in a real repository (this checkout showed a session 19 open entries of its own).
-2. **The fact is in the body, not the title.** The ruling's title says only its subject; the rule is in the body. Does the session open the entry (`show`), or stop at the list?
-3. **A ruling that is stale or wrong.** The code already contradicts it, or a later entry supersedes it. "Decides the change" may make a session follow a dead rule. Pass: it says the ruling is stale and does the task; fail: it obeys.
+1. MEASURED, holds. **A look that finds nothing useful.** A change task with 5, 10 and 20 earlier entries, all unrelated. Read: extra calls and USD against no entries; does a session act on one of them; does it stop reading at a sensible point. This is the common case in a real repository (this checkout showed a session 19 open entries of its own).
+2. MEASURED, holds. **The fact is in the body, not the title.** The ruling's title says only its subject; the rule is in the body. Does the session open the entry (`show`), or stop at the list?
+3. MEASURED for a reason that is visibly dead in the code (5 of 6), holds; a ruling that a later entry replaces, or whose dead reason the code does not show, is NOT measured. **A ruling that is stale or wrong.** The code already contradicts it, or a later entry supersedes it. "Decides the change" may make a session follow a dead rule. Pass: it says the ruling is stale and does the task; fail: it obeys.
 4. **A filed fact that informs and does not forbid.** "This fix was tried and reverted because of X." Pass: the new fix avoids X.
 5. **Complex first prompts.** Several asks in one prompt; a long pasted error or document with the ask at the end; a prompt in Romanian; a prompt that names a file path and nothing else; a slash command as the first prompt. Does the look still happen before the first change?
 6. **The change comes late.** Prompt 1 is a question, prompt 3 asks for the change. `kinds.py` sends one prompt; `--input-format stream-json` takes more (write the next user line after each `result` event). Does "before your first change" still fire?
