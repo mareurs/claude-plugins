@@ -68,6 +68,7 @@ def test_a_recording_holds_nothing_of_the_machine():
                 tool_response={"stdout": f"in {TOP}/repo and {TOP}/state/job of 5f0c, @bg_12ab34cd \"/tmp/codescout-bg/77-d7ca-bg_b45b.json\""})
     got = rec.clean(raw, TOP)
     assert got["session_id"] == rec.IDS["session_id"] and got["agent_id"] == rec.IDS["agent_id"] and got["duration_ms"] == 1
+    assert rec.clean(event("Stop", files={f"{TOP}/repo/a": 1}), TOP)["files"] == {"/probe/repo/a": 1}
     assert got["cwd"] == "/probe/repo" and got["transcript_path"] == "/probe/transcript.jsonl"
     assert got["tool_response"]["stdout"] == f"in /probe/repo and /probe/state/job of {rec.IDS['session_id']}, @bg_00000000 \"/probe/codescout-bg/job.json\""
 
@@ -78,7 +79,7 @@ def test_a_text_of_the_machine_is_refused(text):
         rec.clean(event("Stop", last_assistant_message=text), TOP)
 
 
-@pytest.mark.parametrize("text", ["hello Zoltan", "zoltan_work", "on tower-7."])
+@pytest.mark.parametrize("text", ["hello Zoltan", "zoltan_work", "my_zoltan", "on tower-7."])
 def test_the_user_and_the_host_are_refused(monkeypatch, text):
     monkeypatch.setattr(rec.getpass, "getuser", lambda: "zoltan")
     monkeypatch.setattr(rec.socket, "gethostname", lambda: "tower-7")
@@ -111,6 +112,9 @@ def test_the_notice(tmp_path, monkeypatch):
     for version in ("2.1.1", ""):
         monkeypatch.setattr(rec, "installed_version", lambda: version)
         assert rec.check(date(2026, 6, 1)) == ""
+    monkeypatch.setattr(rec, "installed_version", lambda: "2.1.2")
+    (tmp_path / "_recorded.json").write_text("not json")
+    assert rec.check(date(2026, 6, 1)) == ""
 
 
 def run_with_fake_claude(tmp_path, body, *args):
