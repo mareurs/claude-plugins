@@ -12,7 +12,7 @@ status_since: 2026-12-26
 **Left:** what the sweep found and cannot settle by an edit. Rates are from Claude Code transcripts of the last 21 days (513 main sessions with a SessionStart payload, 3,278 subagents since 2026-12-08); forks may count twice.
 
 Not measured, and built like the texts this repository measured as weak (a fact where an action is wanted, or an advice that arrives after the call):
-- `core/edit-guards.mjs:546`: "Before this shape-changing edit (edit_code): … call Skill('codescout-companion:reconnaissance') first". It is attached to the RESULT of the edit. 13 of 148 transcripts that got it called the skill later. The twin on Agent calls (`pre-task-hint`) is known.
+- (settled) the pointers to reconnaissance on `edit_code` and on Agent calls are deleted: [[2026-12-26-keep-only-the-hook-hints-that-report-state]].
 - `subagent-guidance.mjs`, STEP 4: "Rules of this project: read_file(path=\".codescout/system-prompt.md\")". 122 of 3,278 subagents (3.7%) named the file in a call. Last in the payload, no consequence stated.
 - `session-start.mjs`, POST-COMPACT: true, and acted on (`workspace(post_compact=true)` after 608 of 862 compactions; `box changes` after 173 of 409); no acceptance test.
 

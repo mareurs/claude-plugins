@@ -2,15 +2,18 @@
 kind: entry
 status: open
 title: Keep only the hook hints that report state
-created: 2026-12-26
-entry_kind: decision
-log:
-- '2026-12-26 open created codescout:d232d37f-fb13-4d7f-9929-f42d7324dd25'
-status_since: 2026-12-26
 anchors:
 - codescout-companion/hooks/core/post-tool.mjs sha256:7a691a6ab3920114a65ca88b1bea42791c6470c20d9b0530c149fa8aaaf88ad7
 - codescout-companion/hooks/core/edit-guards.mjs sha256:0118ea655d869ec83eb042b89c85a80a72848b4ff07d8d0abc8adad81ffd32f0
 - codescout-companion/hooks/core/review-range.mjs sha256:4c9783dbceef2a586b8c6bc0aa9b5e0602df2bac9c0ba0dc67588543b93ab292
+created: 2026-12-26
+entry_kind: decision
+log:
+- '2026-12-26 open created codescout:d232d37f-fb13-4d7f-9929-f42d7324dd25'
+- '2026-12-26 edited:topics codescout:d232d37f-fb13-4d7f-9929-f42d7324dd25'
+status_since: 2026-12-26
+topics:
+- hooks
 ---
 
 Accepted by the operator on 2026-12-26 (session d232d37f). It rests on the proposal in `runtime/residuals/2026-12-26-operator-decides-keep-only-the-hook-hints-that-report-state`, which holds the count per hint.
@@ -21,7 +24,7 @@ Accepted by the operator on 2026-12-26 (session d232d37f). It rests on the propo
 
 **Deleted (98ed623b):** buddy's codescout heuristics and their call log; the reconnaissance pointers on the first Agent dispatch and the first `edit_code`; the "Switch immediately to the suggested tool" section of `buddy/data/gates.md`. Codex and OpenCode lose the same hints.
 
-**Context:** the deleted hints show no effect in the local transcripts (no control arm): after a structural-edit hint the next edit was `edit_code` in 14%, against 13% without one; the concept-search hint was followed in 0 of 193, the two companion pointers in 0 of 313 and 0 of 251. After the kept ones the agent acted: another search in 13 of 15, a look at git in 72 of 136.
+**Context:** the deleted hints show no effect in the local transcripts (no control arm): after a structural-edit hint the next edit was `edit_code` in 14%, against 13% without one; the concept-search hint was followed in 0 of 193, the two companion pointers in 0 of 313 (within 3 calls) and 0 of 251 (another count: 13 of 148 transcripts with the `edit_code` pointer called the skill at some later point). After the kept ones the agent acted: another search in 13 of 15, a look at git in 72 of 136.
 
 **Alternatives considered:** change nothing (about 2,000 deliveries with no visible effect, one with a false reason); reword (after a call, advice was followed 1 of 11 and 3 of 10); no hints at all (loses the ones that report state).
 

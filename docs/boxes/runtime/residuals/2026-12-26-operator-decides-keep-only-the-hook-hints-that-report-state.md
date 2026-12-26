@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: done
 title: 'Operator decides: keep only the hook hints that report state, delete the ones that advise a tool'
+closed: 2026-12-26
 created: 2026-12-26
 entry_kind: residual
 log:
 - '2026-12-26 open created codescout:d232d37f-fb13-4d7f-9929-f42d7324dd25'
+- '2026-12-26 open -> done codescout:d232d37f-fb13-4d7f-9929-f42d7324dd25'
 status_since: 2026-12-26
 ---
 
@@ -40,3 +42,7 @@ Counts are a pass over the local transcripts, with no control arm.
 **Confidence.** High: pre-task, pre-edit, grep, gates. Medium-high: structural, Bash. Medium: forgot restore, the matcher.
 
 **Not checked.** Codex and OpenCode deliveries; other models separately; whether the two kept hints caused the next call; the matcher in a live session.
+
+## Closed
+
+The operator accepted the proposal on 2026-12-26. Decision: `runtime/runtime/2026-12-26-keep-only-the-hook-hints-that-report-state`. Code: `98ed623b`, tests `52bcaefb` and `8937c524`; the full suite passed on `8937c524`. Not pushed, no plugin release yet. The matcher of buddy's PostToolUse hook (process per call) is not decided; it stays in `2026-12-26-sweep-2026-12-26-buddy-texts-that-are-not-measured-or-cost`.

@@ -22,7 +22,7 @@ One list of what waits for the operator from session dccb64c1, checked against t
 ## The seven recommendations of the review, as they stand
 
 1. A/B of the tools: deferred by the operator (`runtime/runtime/2026-12-26-operator-2026-12-26-the-a-b-of-the-tools-and-the-restore-of`).
-2. Unused injections: the hot view is replaced by the measured block (merge `d55c6582`); the hints wait for the operator (`runtime/residuals/2026-12-26-operator-decides-keep-only-the-hook-hints-that-report-state`); the buffer guide that rides on a background-job start is a friction in `quality/frictions`.
+2. Unused injections: the hot view is replaced by the measured block (merge `d55c6582`); the hints that only advise are deleted ([[2026-12-26-keep-only-the-hook-hints-that-report-state]]); the buffer guide that rides on a background-job start is a friction in `quality/frictions`.
 3. The native-tool wall: deferred with 1.
 4. See decision 3 above.
 5. Buddy: a held-out baseline ran (commit `33762357`: no harm, no gain shown; `runtime/residuals/2026-12-26-buddy-specialists-no-gain-shown-on-held-out-cases-which-are`). The operator decided on 2026-12-26 not to run the ablation of about 35 USD; that entry is closed.
