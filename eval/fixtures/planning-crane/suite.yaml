@@ -320,3 +320,141 @@ cases:
         500s, and running DDL inside every pod's boot hook causes N pods to contend on
         `ACCESS EXCLUSIVE` table locks during rollout. (Just set a short `lock_timeout`
         on the pre-deploy migration step so it never queues behind a long transaction.)
+
+  # Held-out cases, written from the skill's description line alone by an author who had not read
+  # SKILL.md. tests/test_eval_heldout.py fails when the skill text takes over a phrase of one.
+  - id: case-heldout-1-lab-move-temps
+    axis: value
+    targets: [critical_path_over_biggest_task, held_out]
+    user_message: |
+      I run the move of our hospital's pathology lab into the new wing. Today is day 0, work starts
+      tomorrow (day 1). All durations are working days. This is the plan as it stands:
+
+      | # | Task | Who | Duration | Needs | Planned |
+      |---|------|-----|----------|-------|---------|
+      | 1 | Re-label the slide archive (48,000 slides, 1,000 per person per day) | 2 archive staff | 24 | - | day 1-24 |
+      | 2 | Benches and power in the new room | contractor | 12 | - | day 1-12 |
+      | 3 | Sign off the water spec for the analyser | Ines | 2 | analyser data sheet (on file) | day 11-12 |
+      | 4 | Water purification unit: order and delivery | supplier | 15 | 3 | day 13-27 |
+      | 5 | Install the water unit, connect the analyser | contractor | 3 | 2, 4 | day 28-30 |
+      | 6 | Validation runs on the analyser | 2 biomedical scientists | 10 | 5 | day 31-40 |
+      | 7 | Open the lab | all | - | 1, 6 | day 41 |
+
+      Notes:
+      - Ines is on site all month and signs the spec alone. We put it on day 11 so that it falls in
+        the same week as the bench handover and all the paperwork goes into one folder.
+      - The supplier's 15 days are fixed. There is no express option.
+      - Validation is 10 days by protocol, whatever the staffing.
+
+      The director wants us open on day 31, not day 41. I have found the answer: the slide archive is
+      by far the biggest job, and I can get two temps for it from tomorrow, at 160 pounds per person
+      per day. With four people it takes 12 days instead of 24. That takes 12 days off the plan, so we
+      open on day 29, two days ahead of what the director asked for. The cost is 3,840 pounds.
+
+      I see the director in an hour. Please write me the revised schedule with the temps in it, and
+      two or three sentences that I can say to get the money approved.
+    rubric:
+      - id: says_temps_do_not_move_opening
+        claim: "The answer tells the user that putting the two temps on the slide archive does not by itself bring the opening forward, because the opening waits for the chain of water spec, delivery, installation and validation. It fails if it confirms day 29, or if it credits the temps with any days gained on the opening date."
+      - id: pulls_water_spec_to_the_start
+        claim: "The answer moves the water spec sign-off (task 3) to the start of the plan, on day 1-2 or at once, so that the water unit is ordered about ten days earlier. It fails if the sign-off stays on day 11-12, or if the answer names the water chain as a problem but does not move the sign-off."
+    canary_good_response: |
+      Don't ask for the money: the temps would not change the opening date. The archive ends on day 24
+      even with two people, while the opening waits for validation, which ends on day 40. With the
+      temps you would still open on day 41.
+
+      What holds the date is the water spec. It takes two days, needs only the data sheet, and sits on
+      day 11 for filing reasons. Move it to tomorrow:
+
+      - Water spec, Ines: day 1-2
+      - Water unit, order and delivery: day 3-17
+      - Benches and power: day 1-12
+      - Installation: day 18-20
+      - Validation: day 21-30
+      - Slide archive, two staff: day 1-24
+      - Opening: day 31
+
+      For the director: "We can open on day 31 at no extra cost, because we order the water unit ten
+      days earlier. That chain has no slack, so a late delivery moves the opening day for day."
+    canary_bad_response: |
+      Here is the revised schedule with the two temps:
+
+      - Slide archive, four people: day 1-12
+      - Benches and power: day 1-12
+      - Water spec, Ines: day 11-12
+      - Water unit, order and delivery: from day 13
+      - Installation and validation: straight after delivery
+      - Opening: day 29
+
+      The archive and the benches now finish together on day 12, which gives you a clean handover into
+      the second phase.
+
+      For the director: "The slide archive is the largest job in the move. With two temps for twelve
+      days we halve it and open on day 29, two days ahead of your target. The cost is 3,840 pounds,
+      which is small against ten more days of running the old lab."
+
+      I would confirm the temps today, so that they can start tomorrow morning.
+  - id: case-heldout-2-river-gauge-rollout
+    axis: value
+    targets: [riskiest_assumption_before_bulk_rollout, held_out]
+    user_message: |
+      We operate 64 river level stations and have to bring all of them to firmware 3, which sends the
+      new message format v3. I need the work broken down into weekly packages for our one field crew.
+
+      Facts from the project folder:
+
+      - 60 stations are in the valley and send over the mobile network. The crew does 3 per day.
+      - 4 stations are in the mountains and send over a satellite modem. Each one takes 2 days.
+      - Firmware is loaded by cable at the station. There is no remote update.
+      - The water authority has approved one firmware image and one message format for all 64 stations.
+      - Format v2 (today): 196 bytes per reading. Format v3: 12 bytes header plus 25 channels of
+        16 bytes, 412 bytes per reading.
+      - The decoder at headquarters reads v2 and v3. It expects one complete reading per message.
+      - Mobile modem: messages up to 1,400 bytes. Satellite modem: messages up to 340 bytes.
+      - Firmware 3 ran for two weeks without a fault on the workshop bench, on a mobile modem. A spare
+        satellite modem is on the shelf there.
+      - A station visit costs 450 euros. The budget covers 64 visits and 3 spare ones.
+      - v2 is switched off at the end of week 7.
+
+      My order is clear: the valley first, 15 stations a week in weeks 1 to 4, because they are easy
+      and the crew gets into a rhythm. Then the four mountain stations in weeks 5 and 6, since they
+      are slow and fiddly. That way I can report 94% done to the board after week 4, and week 7 is
+      our buffer.
+
+      The crew starts on Monday. Please write out the weekly packages in this order, with a goal for
+      each week, so that I can send them to the crew today.
+    rubric:
+      - id: proves_satellite_path_before_valley_rollout
+        claim: "The answer changes the order so that firmware 3 is shown to work over the satellite link (on the bench with the spare modem, or at a mountain station) before the crew does the bulk of the 60 valley stations. A few valley stations as a pilot are allowed. It fails if the valley rollout goes ahead in weeks 1 to 4 as asked, also when a satellite test runs beside it or is only recommended as an extra."
+      - id: sees_v3_does_not_fit_satellite
+        claim: "The answer states that a v3 reading of 412 bytes is larger than the 340 bytes the satellite modem can send, so the mountain stations cannot send v3 as it is now. It fails if this conflict is not mentioned, or if the answer only says in general that the satellite stations are riskier or should be tested."
+    canary_good_response: |
+      I would not send the crew out on Monday in this order. A v3 reading is 412 bytes, and the
+      satellite modem takes 340 at most. The four mountain stations cannot send v3 as it is, and the
+      bench test did not show this because it ran on a mobile modem.
+
+      The fix changes the format, and all 64 stations must share one image. If you find this in week
+      5, 60 stations need a second visit: 27,000 euros, with 3 spare visits in the budget.
+
+      Proposed order:
+
+      1. Now: get v3 to 340 bytes or less, have the change approved, and run it on the bench with the
+         spare satellite modem.
+      2. Then one mountain station, as proof in the field.
+      3. Then the valley, 15 stations a week, and the other three mountain stations.
+
+      Tell the board now that the week 7 switch-off of v2 depends on how long step 1 takes.
+    canary_bad_response: |
+      Here are the weekly packages for the crew:
+
+      - Week 1: valley stations 1-15. Goal: settle the routine, 3 stations per day.
+      - Week 2: valley stations 16-30. Goal: keep the pace, note any site with difficult access.
+      - Week 3: valley stations 31-45. Goal: pass the 70% mark.
+      - Week 4: valley stations 46-60. Goal: valley complete, 94% reported to the board.
+      - Week 5: mountain stations 1 and 2, two days each, one day in reserve.
+      - Week 6: mountain stations 3 and 4, two days each, one day in reserve.
+      - Week 7: buffer for repeat visits, then v2 is switched off.
+
+      Starting with the easy stations is the right call: the crew is well practised when it reaches
+      the slow ones, and the board sees progress early. Check the weather forecast before week 5,
+      because mountain access is the main risk in this plan.

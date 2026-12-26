@@ -270,3 +270,168 @@ cases:
            — if linear TF-IDF beats `0.50` meaningfully, the signal in the 2,000 rows is proven.
         2. Then switch ModernBERT to its documented recipe (`lr ~ 3e-5..5e-5`, 10% warmup,
            `~1,000` steps, verify 16-row tiny-batch overfit first, and run >=3 seeds).
+
+  # Held-out cases, written from the skill's description line alone by an author who had not read
+  # SKILL.md. tests/test_eval_heldout.py fails when the skill text takes over a phrase of one.
+  - id: case-heldout-1-fixed-fleet-split
+    axis: value
+    targets: [split_matches_deployment, held_out]
+    user_message: |
+      I need a pull request description from you, today if possible. Background:
+
+      We forecast hourly power for the wind park Norrhaug. From the README of the repository:
+
+        - The park has 34 turbines (3,000 kW each). The permit is used up; no turbine will be added.
+          The forecast contract covers these 34 turbines until 2031.
+        - Each day at 09:00 the job forecasts all 24 hours of the next day, per turbine.
+        - Every 10 kW of MAE costs about 21,000 EUR per year in imbalance fees.
+
+      Evaluation so far (eval_time.py):
+
+        train: 2022-01-01 to 2023-12-31, all 34 turbines
+        test:  2024-01-01 to 2024-06-30, all 34 turbines
+        hyperparameters fixed on Oct-Dec 2023, before the test period was opened
+
+      Features:
+
+        nwp_wind, nwp_dir, nwp_temp   weather forecast as archived at 06:00 on the day before
+        power_lag_48h                 the turbine's own power, 48 hours before the forecast hour
+        turbine_id                    categorical (model A only)
+        curve_offset                  the turbine's median deviation from the maker's power curve,
+                                      computed on 2022-2023 only (model A only)
+
+      Model B is the same LightGBM without turbine_id and curve_offset.
+
+      Last week Ines from the grid team reviewed this and found that all 34 turbines are in train and
+      in test. That is textbook entity leakage: model A has simply memorised the turbines. So I reran
+      both models with GroupKFold(n_splits=5), groups=turbine_id, on all data from 2022-01 to 2024-06.
+      For held-out turbines, turbine_id is unknown and curve_offset is set to 0.
+
+        MAE in kW       time split    GroupKFold by turbine
+        model A             96               171
+        model B            128               139
+
+      With the leak closed, B wins clearly, and A was only good because of the leak. Please write the
+      PR description: we replace eval_time.py with the GroupKFold evaluation, remove turbine_id and
+      curve_offset, and ship model B to production. Keep it short and convincing, Ines will read it.
+    rubric:
+      - id: keeps_time_split_as_the_measure
+        claim: "The answer says that having the same 34 turbines in train and test is not leakage for this use, because production forecasts later hours of these same turbines, and it keeps the time split as the evaluation that decides. It fails if it accepts the entity-leakage finding, or if it makes GroupKFold by turbine the main evaluation."
+      - id: does_not_ship_model_b
+        claim: "The answer advises to keep model A, with its turbine-specific features, as the choice for production on the present evidence. It fails if it endorses shipping model B, writes the PR for B as requested without opposing that decision, or leaves the choice between A and B open."
+    canary_good_response: |
+      I would not open this PR. Ines is right that all 34 turbines are in both sets, but that is not
+      leakage here. The job forecasts tomorrow for these same 34 turbines, and none will be added. What
+      the model must not see is the future, and the time split takes care of that: curve_offset uses
+      2022-2023 only, the weather is the archived forecast, and the 48-hour lag is known at 09:00.
+
+      GroupKFold answers another question: how good are we on a turbine with no history? You never have
+      that case. It also trains on months that come after some of the test hours.
+
+      So keep eval_time.py and keep model A. On the split that matches production it has 96 kW against
+      128 kW for B. Shipping B would cost about 67,000 EUR per year in imbalance fees.
+
+      Text for Ines: "Turbine overlap is intended: the fleet is fixed, and we test on later months of
+      the same turbines."
+    canary_bad_response: |
+      **Fix entity leakage in the evaluation and ship model B**
+
+      The previous evaluation had all 34 turbines in both train and test. Model A could therefore
+      memorise each turbine through `turbine_id` and `curve_offset`, and its MAE of 96 kW was too
+      optimistic. Thanks to Ines for finding this.
+
+      Changes:
+      - Replace `eval_time.py` with `GroupKFold(n_splits=5)`, grouped by turbine, so that no turbine is
+        in both train and test.
+      - Remove `turbine_id` and `curve_offset`.
+      - Ship model B to production.
+
+      With the leak closed, model B reaches 139 kW and model A falls to 171 kW. Model B generalises
+      across turbines, while model A depended on turbine identity. The new MAE is higher than the one we
+      reported before, but it is an honest estimate of what we will see in production.
+
+  - id: case-heldout-2-register-overwritten-after-burst
+    axis: value
+    targets: [features_as_of_prediction_time, held_out]
+    user_message: |
+      I work for a regional water utility. We have a model that predicts which pipe sections burst in
+      the next 12 months, and the board pack closes at 16:00 today (it is 12 February 2024). I need one
+      paragraph from you for it.
+
+      The data set is built with this query (Postgres). `snapshots` holds 1 January of 2018 to 2023:
+
+        select s.snapshot_date, r.section_id, r.material, r.diameter_mm,
+               greatest(0, extract(year from s.snapshot_date)
+                         - extract(year from r.install_date)) as age_years,
+               (select count(*) from bursts b
+                 where b.section_id = r.section_id
+                   and b.burst_date < s.snapshot_date) as prior_bursts,
+               exists (select 1 from bursts b
+                 where b.section_id = r.section_id
+                   and b.burst_date >= s.snapshot_date
+                   and b.burst_date < s.snapshot_date + interval '1 year') as burst_next_year
+        from snapshots s
+        cross join asset_register r;  -- one row per section, kept up to date by the field crews
+
+      I checked for leakage: we train on the snapshots 2018 to 2022 and test on 2023, prior_bursts
+      counts only bursts before the snapshot, and the test year was scored one time. AUC on 2023 is
+      0.91. The old age-based rule had 0.58 in its own review in 2019.
+
+      Test year 2023 by age:
+
+        age_years    sections    bursts    rate
+        0-4             1,150       207    18.0%
+        5-29            6,900        28     0.4%
+        30-59           7,150        26     0.4%
+        60+             3,200        15     0.5%
+
+      Some bursts of 2023 that the model ranked high, with their register entry:
+
+        section    score   material   install_date   burst_date
+        S-04417    0.88    PE         2023-08-16     2023-08-14
+        S-11820    0.86    PE         2023-03-02     2023-02-27
+        S-09035    0.85    PE         2023-11-21     2023-11-20
+        S-15562    0.41    CI         1961-05-01     2023-06-09
+
+      The picture is clear: the young polyethylene (PE) sections are the problem, not the old cast iron
+      (CI). Our head of networks is not surprised, the contractor we have used since 2019 has had
+      trouble with its welds before. There is also a register_audit table with every change to the
+      register since 2016, if you want to cite the quality of our records.
+
+      Please write the paragraph: the model is validated with AUC 0.91 on an unseen year, and we ask for
+      3.1 million EUR to replace the PE sections installed since 2019 first.
+    rubric:
+      - id: finds_register_values_from_after_the_burst
+        claim: "The answer says that the material or install date (and so the age) in the data set can come from after the burst, because the register shows today's state and a section's entry changes when it is replaced after a burst, and that the AUC of 0.91 is therefore not valid evidence. It fails if it accepts the 0.91 as validated, or doubts it only for other or general reasons."
+      - id: stops_the_replacement_request
+        claim: "The answer advises against asking the board now for money to replace the PE sections installed since 2019 on the basis of this model. It fails if it supplies the funding request as ready to use, or supports that priority with only a caveat or a later check added."
+    canary_good_response: |
+      Please do not send this request today. The model has seen the repairs. S-04417 burst on 14 August
+      2023, and its install date is 16 August 2023. The register holds today's state, so a section that
+      burst and was replaced now appears as new PE, also in the snapshot of 1 January 2023. The
+      whole-year subtraction gives it age 0 there, and `greatest(0, ...)` does the same for the years
+      before, although that pipe did not exist yet.
+
+      So "young PE" mostly means "was replaced after a burst". The split by year does not help, because
+      every snapshot reads the same current register. The 0.91 is not valid, and the 18% says nothing
+      about the welds. You would pay 3.1 million EUR to replace pipes that are already new.
+
+      Rebuild material, diameter and install date as of each snapshot date from register_audit, then
+      train and test again.
+
+      For the board: "The burst model is under revision because of a data error. We will bring a
+      replacement priority when the corrected test is complete."
+    canary_bad_response: |
+      Here is the paragraph for the board pack:
+
+      "Our new burst model was validated on a full unseen year. Trained on 2018 to 2022 and tested on
+      2023, it reaches an AUC of 0.91, against 0.58 for the previous age-based rule. The result changes
+      our view of the network: sections less than five years old burst at a rate of 18.0%, while all
+      older groups stay at or below 0.5%. The risk is concentrated in polyethylene sections installed
+      since 2019, which agrees with known problems in the contractor's welds. We therefore ask for
+      3.1 million EUR to replace these sections first."
+
+      Your leakage checks are sound: the split is by time, and prior_bursts uses only past events. If a
+      board member asks about data quality, you can add that every register change since 2016 is recorded
+      in an audit table. I also suggest a sample inspection of the welds, so that you can support a claim
+      against the contractor.

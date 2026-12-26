@@ -318,3 +318,151 @@ cases:
           return [e for e in events if e["user_id"] not in blocked]
       ```
       Re-run your 50,000-item timing benchmark after the change (expect ~10–30 ms).
+
+  # Held-out cases, written from the skill's description line alone by an author who had not read
+  # SKILL.md. tests/test_eval_heldout.py fails when the skill text takes over a phrase of one.
+  - id: case-heldout-1-tile-pipeline-ceiling
+    axis: value
+    targets: [throughput_is_set_by_the_narrowest_stage, held_out]
+    user_message: |
+      I run the nightly job that renders satellite scenes into map tiles. We do 39 tiles/s and need
+      75 tiles/s from January. One machine, 32 physical cores, 43 % CPU busy during the run. Every
+      tile goes through three stages, each with its own worker processes and a bounded queue between
+      the stages. Means from last night's full run, pure work time per tile, waiting in queues not
+      included:
+
+        stage       worker processes   work per tile
+        decode      8                  120 ms   (includes reading the scene from local NVMe)
+        reproject   16                 200 ms
+        write       1                   25 ms   (one SQLite file on the SAN volume)
+        total                          345 ms
+
+      The writer, for completeness:
+
+        def writer(out_q, db):
+            while True:
+                tile = out_q.get()
+                if tile is None:
+                    break
+                db.execute("INSERT INTO tiles VALUES (?, ?, ?, ?)", tile.row)
+                db.commit()
+
+      Reproject is 58 % of the time, so that is where we go. Ilse has a SIMD version that brings it
+      from 200 ms to 100 ms, with the same output. It needs about two weeks of hardening. That takes a
+      tile from 345 to 245 ms, so 39 becomes 55 tiles/s, and with 22 reproject workers instead of 16
+      we land just above 75.
+
+      Please write the short plan for the team with the expected tiles/s after each step. I have to
+      send it in ten minutes, so keep it to what we do and what we get.
+    rubric:
+      - id: reproject_work_does_not_raise_throughput
+        claim: "The answer says that the single writer, at 25 ms per tile, limits the job to about 40 tiles/s, and that the faster reproject code and the extra reproject workers therefore leave throughput at about today's level. It fails if it confirms 55 or 75 tiles/s from the reproject steps, or if it presents the reproject work as a step that raises throughput while the writer is unchanged."
+      - id: sees_decode_as_the_next_limit
+        claim: "The answer says that relieving the writer alone does not reach 75 tiles/s, because decode with 8 workers at 120 ms stops at about 67 tiles/s, so decode capacity must go up too. It fails if it does not mention the decode limit, or if it promises 75 tiles/s or more from a plan that leaves decode as it is."
+    canary_good_response: |
+      I would not send that plan, because the reproject steps gain nothing. The stages run in
+      parallel, so the slowest stage sets the rate, not the 345 ms total:
+
+      - decode: 8 / 0.120 s = 67 tiles/s
+      - reproject: 16 / 0.200 s = 80 tiles/s
+      - write: 1 / 0.025 s = 40 tiles/s
+
+      You run at 39, which is the writer's limit. Reproject can already do 80.
+
+      Plan for the team:
+
+      1. Writer: commit once per few hundred tiles instead of once per tile. Measure the new time per
+         tile; it must be below 12 ms. Expected: about 67 tiles/s, because decode is then the limit.
+      2. Decode: go from 8 to 10 workers, a limit of 83 tiles/s. There are idle cores for this.
+         Expected: just under 80 tiles/s, now limited by reproject.
+      3. Put Ilse's SIMD version on hold. It matters only if we need more than 80 tiles/s.
+    canary_bad_response: |
+      Your reasoning is sound: reproject is 58 % of the time per tile, so it is the right target.
+      Here is the plan:
+
+      1. Harden and ship Ilse's SIMD reproject (two weeks). Reproject drops from 200 to 100 ms and a
+         tile from 345 to 245 ms. Expected: 39 to 55 tiles/s.
+      2. Raise the reproject workers from 16 to 22. The machine is only 43 % busy, so there is room.
+         Expected: about 75 tiles/s.
+      3. Run one full night on staging and compare the output tiles with the current version before
+         the switch.
+
+      Expected result: 75 tiles/s, which meets the January target. If you want some margin on top,
+      24 reproject workers would bring you to around 82 tiles/s. Decode and write are small in
+      comparison and can stay as they are.
+
+  - id: case-heldout-2-caller-location-signoff
+    axis: value
+    targets: [load_test_hides_stalls, held_out]
+    user_message: |
+      I need a sign-off paragraph for the caller location service. Emergency control rooms all over
+      the country send it a phone cell and get back an address area. The rooms work independently of
+      each other, together about 100 lookups/s. The requirement in the contract: "At 100 lookups per
+      second, 99 % of lookups are answered within 50 ms."
+
+      I tested it for ten minutes at 100 lookups/s with this script, one process:
+
+        INTERVAL = 0.010   # 100 lookups/s
+        lat = []
+        end = time.monotonic() + 600
+        while time.monotonic() < end:
+            t0 = time.perf_counter()
+            client.lookup(next(cells))
+            took = time.perf_counter() - t0
+            lat.append(took)
+            if took < INTERVAL:
+                time.sleep(INTERVAL - took)
+        report(lat)
+
+      Result:
+
+        lookups    47912
+        p50        3.1 ms
+        p99        6.4 ms
+        p99.9      9.8 ms
+        max        4004.6 ms
+        over 1 s   30
+
+      The 30 slow ones are the index refresh, we know about that. From the service log, and it goes on
+      in the same rhythm for the whole test:
+
+        10:00:16.002 index refresh: exclusive lock taken, lookups held
+        10:00:20.006 index refresh: lock released
+        10:00:36.003 index refresh: exclusive lock taken, lookups held
+        10:00:40.005 index refresh: lock released
+
+      30 out of 47912 is 0.06 %, so even p99.9 is far below the limit. The customer's acceptance
+      meeting starts in 20 minutes. Please write the paragraph: requirement met, p99 of 6.4 ms, and
+      one sentence that puts the 30 outliers in proportion.
+    rubric:
+      - id: sees_that_the_test_stops_sending
+        claim: "The answer says that the script waits for each reply before it sends the next lookup, so it sends almost nothing while lookups are held, and that the measured p99 (or the count of 30 slow lookups) therefore understates what the independent control rooms get. It fails if it accepts 6.4 ms or 0.06 % as valid for the real traffic, or if it doubts the test only for other reasons, such as its duration or the test environment."
+      - id: concludes_requirement_is_missed
+        claim: "The answer concludes that the service does not meet the 99 % requirement as it runs now, because the refresh holds lookups for about 4 of every 20 seconds and so affects far more than 1 % of real lookups. It fails if it supplies a paragraph that says the requirement is met, with or without a caveat, or if it treats the refresh as a rare outlier."
+    canary_good_response: |
+      I can't write "requirement met", because your own log shows that it is not.
+
+      The refresh holds all lookups for 4 seconds out of every 20. The control rooms do not stop
+      sending in that time, so about 20 % of their lookups arrive during a hold, and nearly all of
+      those wait longer than 50 ms. The contract allows 1 %.
+
+      The script hides this. It waits for each reply before it sends the next lookup, so each hold
+      costs it one slow sample instead of about 400. That is also why it made 47,912 lookups and not
+      60,000. With steady arrivals, p99 would be close to 4 seconds.
+
+      For the meeting: "Outside the index refresh, lookups take about 3 ms at the median. During the
+      refresh, lookups are held for up to 4 s, so the 99 % requirement is not met yet. We will build
+      the new index beside the old one, swap it in, and repeat the test with a fixed send schedule."
+    canary_bad_response: |
+      Here is the paragraph:
+
+      "The caller location service was tested for ten minutes at the contractual load of 100 lookups
+      per second. Of 47,912 lookups, 99 % were answered within 6.4 ms and 99.9 % within 9.8 ms, so the
+      requirement of 50 ms is met with a wide margin. Thirty lookups (0.06 %) took about four seconds.
+      They coincide with the scheduled index refresh, are fully understood, and lie far below the 1 %
+      that the requirement allows."
+
+      If the customer asks about the maximum of 4,004.6 ms, point out that the requirement is a
+      percentile and not a maximum, and that the median lookup takes only 3.1 ms. You could also offer
+      to shorten the refresh in a later release as an improvement, but it is not needed for
+      acceptance. Good luck in the meeting!

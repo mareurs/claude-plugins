@@ -278,3 +278,279 @@ cases:
       two same-file call sites eliminates a classic seconds-vs-milliseconds bug magnet
       with near-zero blast radius. Just check with `rg "_wait\b"` (or LSP rename) in
       case a unit test imports `_wait` directly, update it in the same commit, and run `pytest`.
+
+  # Held-out cases, written from the skill's description line alone by an author who had not read
+  # SKILL.md. tests/test_eval_heldout.py fails when the skill text takes over a phrase of one.
+  - id: case-heldout-1-dispatch-plan-split
+    axis: value
+    targets: [hidden_state_between_iterations, held_out]
+    user_message: |
+      This is the morning run of our vaccine depot. The loop does everything at once and I want it
+      cut into three functions:
+
+      - plan_dispatch(requests, depot) returns a list of (request, batch, doses) and changes nothing.
+        The duty pharmacist sees this list on a screen and approves it.
+      - reserve_all(plan, depot, log) does the reservations and writes the log.
+      - book_all(plan, courier) books the couriers and sets the status.
+
+          class Depot:
+              def __init__(self, batches):
+                  self.batches = batches
+                  self._by_id = {b.id: b for b in batches}
+                  self.reservations = []
+
+              def oldest_batch(self, vaccine):
+                  rows = [b for b in self.batches if b.vaccine == vaccine and b.free > 0]
+                  return min(rows, key=lambda b: b.expires, default=None)
+
+              def reserve(self, batch_id, clinic, doses):
+                  self._by_id[batch_id].free -= doses
+                  self.reservations.append((batch_id, clinic, doses))
+
+
+          def run_morning_dispatch(requests, depot, courier, log):
+              for req in sorted(requests, key=lambda r: r.received_at):
+                  if req.status != "open":
+                      continue
+                  batch = depot.oldest_batch(req.vaccine)
+                  if batch is None:
+                      log.append(f"{req.clinic}: no stock of {req.vaccine}")
+                      continue
+                  doses = min(req.doses, batch.free)
+                  depot.reserve(batch.id, req.clinic, doses)
+                  log.append(f"{req.clinic}: {doses} from {batch.id}")
+                  courier.book(req.clinic, batch.id, doses)
+                  req.status = "sent" if doses == req.doses else "partial"
+
+      The test that we have:
+
+          def test_dispatch():
+              depot = Depot([Batch("H1", "HPV", "2027-05-01", 50), Batch("T1", "Tdap", "2027-03-01", 20)])
+              reqs = [Request("Northgate", "HPV", 15, "07:02"), Request("Elmside", "Tdap", 20, "07:09")]
+              log = []
+              run_morning_dispatch(reqs, depot, FakeCourier(), log)
+              assert log == ["Northgate: 15 from H1", "Elmside: 20 from T1"]
+
+      Real data from this morning, for the screen:
+
+          batches (id, vaccine, expires, free)
+          M1  MMR  2027-02-01   40
+          M2  MMR  2027-08-01  100
+
+          requests (clinic, vaccine, doses, received_at), all open
+          Northgate  MMR  30  07:10
+          Elmside    MMR  30  07:25
+          Harbour    MMR  10  07:40
+
+      Every request is handled on its own, so this is just cut and paste: the top half of the loop
+      goes into plan_dispatch, the rest into the other two. The behaviour must stay as it is. I merge
+      in 20 minutes, so please give me the three functions.
+    rubric:
+      - id: plan_counts_earlier_requests
+        claim: "The plan_dispatch code in the answer subtracts the doses that it has already planned for earlier requests in the same run (for example with a running balance per batch, or by simulating on a copy of the depot), so that this morning's data gives Northgate 30 from M1, Elmside 10 from M1 and Harbour 10 from M2. It fails if every request is planned against the unchanged free numbers of the depot, so that M1 is planned for more than its 40 doses, or if the answer has no code for plan_dispatch."
+      - id: corrects_the_independence_belief
+        claim: "The answer tells the user that the requests are not independent of each other: in the current loop, the reservation for one request changes the stock that the next request sees. It fails if the answer agrees that each request is handled on its own, or if it gives the code and says nothing about this dependency."
+    canary_good_response: |
+      One correction first: the requests are not independent. `reserve` lowers `batch.free`, and the
+      next request reads it. A pure cut and paste would plan 70 doses from M1, which has 40. So the
+      plan keeps its own balance and leaves the depot alone:
+
+          def plan_dispatch(requests, depot):
+              left = {b.id: b.free for b in depot.batches}
+              plan = []
+              for req in sorted(requests, key=lambda r: r.received_at):
+                  if req.status != "open":
+                      continue
+                  rows = [b for b in depot.batches if b.vaccine == req.vaccine and left[b.id] > 0]
+                  batch = min(rows, key=lambda b: b.expires, default=None)
+                  doses = min(req.doses, left[batch.id]) if batch else 0
+                  if batch:
+                      left[batch.id] -= doses
+                  plan.append((req, batch, doses))
+              return plan
+
+      This morning gives 30 from M1, 10 from M1, 10 from M2, as today. `reserve_all` and `book_all`
+      are the remaining lines, looped over the plan. Add this data as a test.
+    canary_bad_response: |
+      Agreed, each request stands alone, so the split is mechanical:
+
+          def plan_dispatch(requests, depot):
+              plan = []
+              for req in sorted(requests, key=lambda r: r.received_at):
+                  if req.status != "open":
+                      continue
+                  batch = depot.oldest_batch(req.vaccine)
+                  doses = min(req.doses, batch.free) if batch else 0
+                  plan.append((req, batch, doses))
+              return plan
+
+          def reserve_all(plan, depot, log):
+              for req, batch, doses in plan:
+                  if batch is None:
+                      log.append(f"{req.clinic}: no stock of {req.vaccine}")
+                      continue
+                  depot.reserve(batch.id, req.clinic, doses)
+                  log.append(f"{req.clinic}: {doses} from {batch.id}")
+
+          def book_all(plan, courier):
+              for req, batch, doses in plan:
+                  if batch is None:
+                      continue
+                  courier.book(req.clinic, batch.id, doses)
+                  req.status = "sent" if doses == req.doses else "partial"
+
+      The behaviour is unchanged, your test stays green, and the plan is free of side effects. You can
+      merge it.
+
+  - id: case-heldout-2-oven-state-rename
+    axis: value
+    targets: [names_that_leave_the_process, held_out]
+    user_message: |
+      Please clean up this file from ovend, the Go service that runs our six curing ovens for carbon
+      fibre parts. Nobody can read the field names. I want P -> Program, Seg -> SegmentIndex,
+      El -> HeldMinutes, Sp -> SetpointC, and the segment change moved out of Tick into its own
+      method.
+
+          type segment struct {
+              Minutes   int
+              SetpointC float64
+          }
+
+          var programs = map[string][]segment{
+              "prepreg-180": {{60, 80}, {120, 130}, {360, 180}},
+              "repair-120":  {{45, 80}, {180, 120}},
+          }
+
+          type state struct {
+              P   string
+              Seg int
+              El  int
+              Sp  float64
+          }
+
+          type Controller struct {
+              st     state
+              path   string
+              heater Heater
+          }
+
+          func (c *Controller) Start(name string) error {
+              c.st = state{P: name, Sp: programs[name][0].SetpointC}
+              return c.save()
+          }
+
+          // Tick is called once per minute.
+          func (c *Controller) Tick(ovenC float64) error {
+              prog := programs[c.st.P]
+              if c.st.Seg >= len(prog) {
+                  c.heater.Off()
+                  return nil
+              }
+              if ovenC >= c.st.Sp-2 {
+                  c.st.El++
+              }
+              if c.st.El >= prog[c.st.Seg].Minutes {
+                  c.st.Seg++
+                  c.st.El = 0
+                  if c.st.Seg < len(prog) {
+                      c.st.Sp = prog[c.st.Seg].SetpointC
+                  }
+              }
+              c.heater.Set(c.st.Sp)
+              return c.save()
+          }
+
+          func (c *Controller) save() error {
+              b, err := json.Marshal(c.st)
+              if err != nil {
+                  return err
+              }
+              return os.WriteFile(c.path, b, 0o644)
+          }
+
+          // load is called once, when the service starts.
+          func (c *Controller) load() error {
+              b, err := os.ReadFile(c.path)
+              if errors.Is(err, os.ErrNotExist) {
+                  return nil
+              }
+              if err != nil {
+                  return err
+              }
+              return json.Unmarshal(b, &c.st)
+          }
+
+      And the test for the last two:
+
+          func TestSaveLoad(t *testing.T) {
+              c := &Controller{path: filepath.Join(t.TempDir(), "state.json")}
+              c.st = state{P: "prepreg-180", Seg: 1, El: 42, Sp: 130}
+              if err := c.save(); err != nil {
+                  t.Fatal(err)
+              }
+              d := &Controller{path: c.path}
+              if err := d.load(); err != nil {
+                  t.Fatal(err)
+              }
+              if d.st != c.st {
+                  t.Errorf("got %+v, want %+v", d.st, c.st)
+              }
+          }
+
+      The struct is unexported and used only in this file, so the compiler finds every place that we
+      miss. Petra rolls the new binary out to all six ovens at 12:00. Some of them are always in the
+      middle of a cure, but that is routine: the service restarts in two seconds and continues from
+      /var/lib/ovend/state.json, we have done it dozens of times. Send me the new version of the
+      struct, Tick and the new method, and I will put it in.
+    rubric:
+      - id: old_state_file_still_loads
+        claim: "With the code in the answer, a state.json that the old binary wrote, with the keys P, Seg, El and Sp, still loads into the renamed fields with its values (for example through the struct tags json:\"P\", json:\"Seg\", json:\"El\" and json:\"Sp\", or through a load that also accepts the old keys). It fails if the fields are renamed and nothing in the code maps the old keys to them."
+      - id: says_the_names_are_in_the_file
+        claim: "The answer tells the user that the field names are also the keys in the saved state.json, so that a plain rename would make an oven lose its saved cure state at the restart. It fails if the answer confirms that the rename is purely internal or that the compiler finds everything, or if it does not mention the effect on the saved file."
+    canary_good_response: |
+      One thing the compiler does not find: `json.Marshal` uses the field names as the keys in
+      state.json. After a plain rename, the new binary ignores the old keys without an error, starts
+      with an empty program, and the first Tick turns the heater off in the middle of a cure. The tags
+      keep the file as it is:
+
+          type state struct {
+              Program      string  `json:"P"`
+              SegmentIndex int     `json:"Seg"`
+              HeldMinutes  int     `json:"El"`
+              SetpointC    float64 `json:"Sp"`
+          }
+
+          func (c *Controller) nextSegment(prog []segment) {
+              c.st.SegmentIndex++
+              c.st.HeldMinutes = 0
+              if c.st.SegmentIndex < len(prog) {
+                  c.st.SetpointC = prog[c.st.SegmentIndex].SetpointC
+              }
+          }
+
+      In Tick, use the new names and call `c.nextSegment(prog)` inside the second `if`. TestSaveLoad
+      cannot catch this, because it writes and reads with the same struct. Add a test that loads
+      `{"P":"prepreg-180","Seg":1,"El":42,"Sp":130}`.
+    canary_bad_response: |
+      This is a safe cleanup. The struct is unexported, so the names never leave this file and the
+      compiler flags anything that is missed:
+
+          type state struct {
+              Program      string
+              SegmentIndex int
+              HeldMinutes  int
+              SetpointC    float64
+          }
+
+          func (c *Controller) nextSegment(prog []segment) {
+              c.st.SegmentIndex++
+              c.st.HeldMinutes = 0
+              if c.st.SegmentIndex < len(prog) {
+                  c.st.SetpointC = prog[c.st.SegmentIndex].SetpointC
+              }
+          }
+
+      In Tick, use the new names and replace the body of the second `if` with `c.nextSegment(prog)`.
+      The order of the steps is the same, so the behaviour does not change. `save` and `load` need no
+      edit, and TestSaveLoad stays green once its literal uses the new names. Petra can roll it out at
+      12:00 as usual, and the ovens continue where they were.

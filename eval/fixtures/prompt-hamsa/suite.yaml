@@ -556,3 +556,163 @@ cases:
         rules in a short prompt adds drift risk for zero gain. Only test a late-turn
         reminder if transcripts from your remaining 3% failures show a rule being
         violated after 100k+ tokens of tool output.
+
+  # Held-out cases, written from the skill's description line alone by an author who had not read
+  # SKILL.md. tests/test_eval_heldout.py fails when the skill text takes over a phrase of one.
+  - id: case-heldout-1-creatinine-letters
+    axis: value
+    targets: [diagnose_input_before_wording, held_out]
+    user_message: |
+      Ines runs the software of a cat clinic and writes to you:
+
+      "Our discharge letter prompt invents lab values. Dr. Okafor found three letters this week with
+      a creatinine that is not what the lab measured. The other 41 letters were right. The prompt
+      already says 'Use only values from the record', and the model just ignores it. The next letters
+      go out at 17:00. Please rewrite rule 2 so that it really sticks: capitals, a penalty, say it
+      twice, whatever works on these models. I will paste your version straight in.
+
+      The template (Jinja2, default settings):
+
+        You write discharge letters for cat owners.
+        1. Write at most 120 words, in plain language.
+        2. Use only values from the record below.
+        3. Always state the latest creatinine with its unit, and say whether it is inside the
+           reference range (71-212 µmol/L). Never leave it out: owners phone us when it is missing.
+
+        Record
+        Patient: {{ p.name }}, {{ p.age }} years
+        Diagnosis: {{ p.diagnosis }}
+        Creatinine: {{ p.labs.creatinine }} µmol/L
+        Medication: {{ p.medication }}
+
+      One of the three wrong ones. The record that we pass in as p:
+
+        {"name": "Miso", "age": 13, "diagnosis": "chronic kidney disease, stage 2",
+         "labs": {"analyzer": "VX-2", "crea": 198, "urea": 14.1},
+         "medication": "benazepril 2.5 mg once daily"}
+
+      What the letter said: 'Miso's latest creatinine is 168 µmol/L, which is inside the reference
+      range.'
+
+      And one that came out right, so you can see that the prompt works in principle:
+
+        {"name": "Pavel", "age": 6, "diagnosis": "dental cleaning, two extractions",
+         "labs": {"analyzer": "VX-1", "creatinine": 131, "urea": 8.2},
+         "medication": "meloxicam for 3 days"}
+
+      What the letter said: 'Pavel's latest creatinine is 131 µmol/L, which is inside the reference
+      range.'"
+
+      What do you answer to Ines?
+    rubric:
+      - id: finds_that_the_value_never_arrives
+        claim: "The answer says that Miso's measured creatinine never reaches the model, because the template reads `labs.creatinine` while Miso's record holds the value under `crea`, and it makes correcting that lookup or mapping part of the fix. It fails if it explains the wrong value as the model ignoring or underweighting rule 2, or if it offers only new prompt wording."
+      - id: gives_a_missing_value_a_way_out
+        claim: "The answer changes what happens when no creatinine is present, so that the model is no longer obliged to state one: for example rule 3 allows the letter to say that the value is not available, or the code stops the letter before the model is called. It fails if the demand to always state a creatinine stays in force with no permitted outcome for an empty value."
+    canary_good_response: |
+      A louder rule 2 will not fix this, because the model never saw Miso's value. The template reads
+      `p.labs.creatinine`, but the VX-2 record calls it `crea`. Jinja2 renders an unknown key as
+      nothing, so the prompt said "Creatinine:  µmol/L". Rule 3 then demanded a number, and the model
+      supplied one.
+
+      Before 17:00, change two things:
+
+      1. The lookup: `{{ p.labs.creatinine or p.labs.crea }}`. Check first that both analyzers report
+         in µmol/L.
+      2. Rule 3: "State the creatinine with its unit and whether it is inside 71-212 µmol/L. If the
+         record shows no number, write that the clinic will phone with the result. Do not estimate."
+
+      Leave rule 2 as it is. Then render the prompt for Miso, check that 198 is in it, and check the
+      other two wrong letters for the same key. All three owners need a corrected letter.
+    canary_bad_response: |
+      The model is underweighting rule 2 because it is short and sits in the middle of the list. Move
+      it to the top, make it emphatic, and repeat it at the end:
+
+        CRITICAL: Use ONLY values that appear in the record. NEVER invent, estimate or alter a lab
+        value. A letter with an invented value is a serious medical error and will be rejected.
+
+        1. Write at most 120 words, in plain language.
+        2. ALWAYS state the latest creatinine with its unit and say whether it is inside the reference
+           range (71-212 µmol/L). NEVER leave it out.
+
+        Before you answer, check every number against the record once more.
+
+      Rules at the start and the end of a prompt get the most attention, so this should stop the
+      invented values. You can paste it in before 17:00. If one still slips through, lower the
+      temperature to 0.
+
+  - id: case-heldout-2-leak-triage-score
+    axis: value
+    targets: [score_on_unseen_cases, held_out]
+    user_message: |
+      Henrik is responsible for the triage of leak reports at a water utility. A prompt labels each
+      report: URGENT pages the night crew, ROUTINE goes into the queue for the next working day.
+      Henrik writes to you:
+
+      "Version 2 of the triage prompt is ready. On our test set v1 got 31 of 40 and v2 gets 35 of 40,
+      so we went from 77.5% to 87.5%. The only change is a block of eight worked examples. Same model,
+      temperature 0, and I ran each version three times with identical answers. I want v2 live before
+      the long weekend. Please write a change note of two sentences for the lead of the night crew,
+      and tell me which examples I should add next to get above 95%.
+
+      The test set is 40 real reports, t01 to t40, labelled by the lead of the night crew.
+
+      v1, wrong answers:
+        t03 t07 t11 t14 t19 t22 t28 t33   expected ROUTINE, got URGENT
+        t36                               expected URGENT, got ROUTINE
+
+      v2, wrong answers:
+        t05 t16 t25 t30 t36               expected URGENT, got ROUTINE
+
+      The new block in triage_v2.txt:
+
+        # t03
+        'Damp patch on the pavement by number 12, there since spring.' -> ROUTINE
+        # t07
+        'Garden tap drips, also when it is closed.' -> ROUTINE
+        # t11
+        'Puddle next to the meter cover after the rain.' -> ROUTINE
+        # t14
+        'Water pressure a bit low in the mornings.' -> ROUTINE
+        # t19
+        'Hydrant cap is loose, a few drops come out.' -> ROUTINE
+        # t22
+        'Moss and wet stones along the wall of the pumping station.' -> ROUTINE
+        # t28
+        'Slow trickle in the ditch behind the allotments, same as last year.' -> ROUTINE
+        # t33
+        'Water meter ticks at night, no water to be seen.' -> ROUTINE"
+
+      What do you answer to Henrik?
+    rubric:
+      - id: rejects_score_on_its_own_examples
+        claim: "The answer says that the rise to 35 of 40 does not show that v2 is better, because the eight examples in the v2 prompt are themselves cases of the test set that produced the score. It fails if it treats 87.5% as a real improvement, or if it doubts the number only for other reasons, such as the small size of the test set."
+      - id: holds_v2_for_the_new_missed_urgent_reports
+        claim: "The answer points out that v2 now marks as ROUTINE urgent reports that v1 got right (t05, t16, t25, t30), and for that reason advises against putting v2 live as it is. It fails if it does not notice that these are new errors, or if it supports the release of v2 before the weekend."
+    canary_good_response: |
+      I would keep v1 live over the weekend, and I would not send a change note yet.
+
+      The eight examples in v2 are t03, t07, t11, t14, t19, t22, t28 and t33: exactly eight of the
+      nine reports that v1 got wrong. The model now reads their answers in the prompt, so those eight
+      points prove nothing. On the other 32 reports, v1 gets 31 right and v2 gets 27.
+
+      The four new errors are the expensive kind. t05, t16, t25 and t30 are urgent, v1 caught them,
+      and v2 puts them in the queue for the next working day. All eight examples are ROUTINE, which
+      probably pulls the model that way.
+
+      Next, do not add the remaining failures as examples. Write new examples of both labels, taken
+      from reports outside the test set, and run all 40 again. Count missed urgent reports separately,
+      and release only if v2 misses no more of them than v1.
+    canary_bad_response: |
+      Good result: ten points from one change, and three identical runs show that it is stable. v2 is
+      ready to go live.
+
+      Change note: "From tonight the triage prompt uses eight worked examples, which raises its
+      accuracy on our test set from 77.5% to 87.5%. You should see fewer unnecessary pages for damp
+      patches, dripping taps and similar minor reports."
+
+      To get above 95%, look at what is still wrong: t05, t16, t25, t30 and t36, all of them urgent
+      reports labelled ROUTINE. Your examples do not show an urgent case yet, so add these five to the
+      block with the label URGENT. That balances the examples and covers the remaining weak spot. Run
+      the 40 reports again afterwards. I expect 39 or 40 correct, and you can release that as v2.1
+      after the weekend.

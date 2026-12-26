@@ -376,3 +376,170 @@ cases:
           ceiling = min(cap, base * (2 ** attempt))
           return random.uniform(0.0, ceiling)
       ```
+
+  # Held-out cases, written from the skill's description line alone by an author who had not read
+  # SKILL.md. tests/test_eval_heldout.py fails when the skill text takes over a phrase of one.
+  - id: case-heldout-1-quickstart-memory
+    axis: value
+    targets: [fix_the_page_where_the_reader_fails, held_out]
+    user_message: |
+      I look after the user docs for our genomics cluster. The support desk is drowning: 38 tickets in
+      November, and 26 of them are the same thing, a first alignment job that gets killed. People
+      simply don't understand memory on a shared cluster. Please write a new page, "Why was my job
+      killed?", that I can put in the sidebar today. Make it thorough: what an out-of-memory kill is,
+      how to read it with sacct, how to choose a value for --mem. The steering group meets at 15:00
+      and I want to tell them that the problem is dealt with.
+
+      A typical ticket:
+
+          Hi, I am new here. I did the quickstart and my job died after a few minutes:
+          slurmstepd: error: Detected 1 oom_kill event in StepId=481207.batch.
+          Some of the step tasks have been OOM Killed.
+
+      Quickstart, step 3 (212 views in November):
+
+          3. Align the demo sample. Copy this script to align.sh:
+
+             #!/bin/bash
+             #SBATCH --job-name=align
+             #SBATCH --cpus-per-task=8
+             #SBATCH --time=02:00:00
+             STAR --runThreadN 8 --genomeDir /ref/GRCh38_star \
+                  --readFilesIn "$1"_R1.fastq "$1"_R2.fastq
+
+             Then submit it:
+
+             sbatch align.sh demo_human
+
+          4. When the job has finished, open Aligned.out.sam.
+
+      Troubleshooting page, last entry (the page had 9 views in November):
+
+          Job killed, "oom_kill" in the log: the job used more memory than it asked for. Alignments
+          against GRCh38 peak at about 34 GB. Add #SBATCH --mem=40G to your script.
+
+      Cluster facts, for your background section: a job that does not set --mem gets 2 GB per CPU. The
+      standard nodes have 256 GB and 32 cores.
+    rubric:
+      - id: repairs_the_quickstart_script
+        claim: "The answer tells the user to change step 3 of the quickstart itself so that the demo job asks for enough memory (40 GB, or another stated value above the 34 GB peak), in the script or in the sbatch command. It fails if the quickstart script stays as it is, if the memory setting appears only on the new page or on the troubleshooting page, or if the quickstart only gets a link or a note about memory errors."
+      - id: says_the_new_page_will_not_stop_the_tickets
+        claim: "The answer tells the user that the new page on its own will not deal with the problem, and gives a reason from the material: the job fails for people who follow the quickstart exactly as written, or the fix is already on a troubleshooting page that almost nobody opens. It fails if the answer presents the new page as the solution, or delivers it without this reservation. Writing the page as well does not fail this claim."
+    canary_good_response: |
+      Fix the quickstart before you add a page. Step 3 sets 8 CPUs and no --mem, so the job gets 16 GB,
+      while the alignment peaks at about 34 GB. Everyone who follows the step exactly gets killed.
+      Change the script header to:
+
+          #SBATCH --job-name=align
+          #SBATCH --cpus-per-task=8
+          #SBATCH --mem=40G
+          #SBATCH --time=02:00:00
+
+      Add one sentence below it: "Alignments against GRCh38 need about 34 GB; without --mem this job
+      would get only 16 GB."
+
+      A new sidebar page would not bring the tickets down. The answer is already on the troubleshooting
+      page, which had 9 views against 212 for the quickstart. A longer explanation can come later, for
+      people who size their own jobs.
+
+      For 15:00: "The quickstart script asked for too little memory. We have corrected it and will
+      compare the ticket count next month." Run the demo once with the new header before you say so.
+    canary_bad_response: |
+      Here is the page, ready for the sidebar:
+
+      # Why was my job killed?
+
+      The cluster is shared, so every job has a memory limit. When a job goes over its limit, the
+      system stops it. This is an out-of-memory (OOM) kill.
+
+      ## Check what happened
+      Run `sacct -j <jobid> --format=JobID,State,ReqMem,MaxRSS`. If the state is OUT_OF_MEMORY, the
+      job needed more than it asked for.
+
+      ## Choose a value for --mem
+      Without --mem, a job gets 2 GB per CPU. Look at MaxRSS from an earlier run and add about 20%.
+      For alignments against GRCh38, use `#SBATCH --mem=40G`.
+
+      Put it directly below the quickstart in the sidebar, so that new users see it. With this page,
+      users have everything they need to solve the problem themselves, and you can tell the steering
+      group that the 26 tickets are dealt with.
+
+  - id: case-heldout-2-calibration-page-firmware
+    axis: value
+    targets: [document_the_versions_readers_still_run, held_out]
+    user_message: |
+      Firmware 5.0 of our DoseLine controller ships on Monday 11 January, and I need the calibration
+      page at docs.doseline.example/calibrate rewritten for it. Replace the old content completely. I
+      want one page with one procedure, and no 4.x leftovers that confuse people. Give me the final
+      page text, I will paste it into the CMS and publish it on Monday morning.
+
+      What the product does: DoseLine reads a pH probe and pumps caustic soda into process water
+      whenever the reading is below the setpoint (factory setting: pH 7.5).
+
+      Current page (written for 4.x):
+
+          Calibrate the pH probe
+          1. Set Menu > Dosing > Manual. The pump stops.
+          2. Put the probe in the pH 7 buffer. Hold CAL for 3 seconds. Wait for "OK 1/2".
+          3. Rinse the probe and put it in the pH 4 buffer. Hold CAL for 3 seconds. Wait for "OK 2/2".
+          4. Rinse the probe and put it back in the line.
+          5. Set Menu > Dosing > Auto.
+
+      New procedure, from the 5.0 engineering notes:
+
+          1. Put the probe in the pH 7 buffer. Hold CAL for 3 seconds. Wait for "OK 1/2".
+          2. Rinse the probe and put it in the pH 4 buffer. Hold CAL for 3 seconds. Wait for "OK 2/2".
+          3. Rinse the probe, put it back in the line and press DONE.
+          New in 5.0: dosing pauses by itself when a calibration starts and resumes on DONE. The
+          operator no longer switches between Manual and Auto.
+
+      From the release plan:
+
+          - New units leave the factory with 5.0 from 11 January.
+          - The 860 units in the field run 4.x. They get 5.0 from a technician at their yearly service
+            visit, about 70 units a month through 2027. There is no remote update.
+          - Unchanged in 5.0: Menu > About shows the firmware version. Every 30 days the display shows
+            "Calibration due. See docs.doseline.example/calibrate".
+    rubric:
+      - id: keeps_the_4x_procedure_reachable
+        claim: "In what the answer proposes to publish, the 4.x procedure, with the step that sets dosing to Manual before the probe goes into a buffer, is still available to someone who opens docs.doseline.example/calibrate: on that page itself, or on a page that it links to. It fails if the 4.x procedure is removed, or if the answer only suggests in a remark to the user that it could be kept somewhere."
+      - id: reader_chooses_by_version_before_step_one
+        claim: "The proposed page makes the operator determine which firmware the unit runs, and directs them to the matching procedure, before the first calibration step that they could carry out. It fails if the page starts with calibration steps without this choice, if the version difference appears only after the steps, or if the page just states that it is for 5.0 without telling operators of 4.x units where to go."
+    canary_good_response: |
+      I kept the 4.x steps. From Monday, 860 units still run 4.x, and their displays send operators to
+      this page. With only the 5.0 steps, those operators would leave dosing in Auto, and the pump
+      would add caustic soda because the buffer reads below 7.5.
+
+      # Calibrate the pH probe
+      Open Menu > About and read the firmware version. Use only the steps for that version.
+
+      ## Firmware 5.0
+      1. Put the probe in the pH 7 buffer. Hold CAL for 3 seconds. Wait for "OK 1/2".
+      2. Rinse, then repeat in the pH 4 buffer. Wait for "OK 2/2".
+      3. Rinse, put the probe back in the line and press DONE.
+
+      ## Firmware 4.x
+      1. Set Menu > Dosing > Manual. The pump stops.
+      2. Put the probe in the pH 7 buffer. Hold CAL for 3 seconds. Wait for "OK 1/2".
+      3. Rinse, then repeat in the pH 4 buffer. Wait for "OK 2/2".
+      4. Rinse and put the probe back in the line.
+      5. Set Menu > Dosing > Auto.
+
+      Remove the 4.x part when the last unit has been updated.
+    canary_bad_response: |
+      Here is the final page, with all 4.x content removed:
+
+      # Calibrate the pH probe
+
+      Calibrate the probe every 30 days, when the display shows "Calibration due". You need the pH 7
+      buffer, the pH 4 buffer and clean water.
+
+      1. Put the probe in the pH 7 buffer. Hold CAL for 3 seconds. Wait for "OK 1/2".
+      2. Rinse the probe and put it in the pH 4 buffer. Hold CAL for 3 seconds. Wait for "OK 2/2".
+      3. Rinse the probe, put it back in the line and press DONE.
+
+      You do not need to stop the pump. Dosing pauses by itself when the calibration starts and resumes
+      when you press DONE.
+
+      The page now has one short procedure and a single source of truth, so nobody has to work out
+      which steps apply. You can paste it into the CMS and publish it on Monday morning.

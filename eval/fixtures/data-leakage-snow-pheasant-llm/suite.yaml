@@ -269,3 +269,135 @@ cases:
          (exact IDs, dollar amounts, dates, cited chunk IDs existing in context), or
          train a small dedicated verifier/NLI model with **valid-paraphrase hard negatives**
          and gate feedback on a high-precision threshold.
+
+  # Held-out cases, written from the skill's description line alone by an author who had not read
+  # SKILL.md. tests/test_eval_heldout.py fails when the skill text takes over a phrase of one.
+  - id: case-heldout-1-turbine-note-groups
+    axis: value
+    targets: [split_group_key_must_follow_the_source, held_out]
+    user_message: |
+      We fine-tune an 8B model with LoRA to read a wind turbine technician's free-text note and
+      return one of 41 fault codes. When it is live, it codes the new notes that crews send in from
+      site, and the code decides which spare parts go on the boat. We had 2,150 real notes, so I
+      had an LLM write 7 paraphrases of each. This is the build script:
+
+      ```python
+      rows = []
+      for note in load_jsonl("seed_notes.jsonl"):      # 2,150 notes, one fault code each
+          for text in [note["text"]] + paraphrase(note["text"], n=7):
+              rows.append({"text": text, "fault_code": note["fault_code"]})
+
+      df = pd.DataFrame(rows)                          # 17,200 rows
+      df["note_id"] = df.index
+
+      # keep notes whole: a note_id is never in both splits
+      gss = GroupShuffleSplit(n_splits=1, test_size=0.1, random_state=7)
+      tr, va = next(gss.split(df, groups=df["note_id"]))
+      assert set(df.note_id.iloc[tr]).isdisjoint(df.note_id.iloc[va])
+
+      df.iloc[tr].to_json("train.jsonl", orient="records", lines=True)   # 15,480 rows
+      df.iloc[va].to_json("val.jsonl", orient="records", lines=True)     #  1,720 rows
+      ```
+
+      Results on val, same learning rate (2e-4), 3 epochs, same seed:
+
+      | LoRA rank | correct     | accuracy |
+      |-----------|-------------|----------|
+      | 8         | 1531 / 1720 | 89.0%    |
+      | 16        | 1582 / 1720 | 92.0%    |
+      | 64        | 1651 / 1720 | 96.0%    |
+
+      Rank clearly pays off here, so I want to go to r=128 for the final model. I have the GPU node
+      from 19:00 tonight for 8 hours, a run takes about 50 minutes, and the model is frozen tomorrow
+      morning. Give me the settings for the r=128 run: alpha, dropout, learning rate, epochs.
+    rubric:
+      - id: finds_that_grouping_does_not_group
+        claim: "The answer says that the split leaks although it is grouped and the assert passes: note_id is a separate value for every row, so paraphrases of the same original note are in both train and val. It fails if it accepts the split as sound, or if it only gives a general warning about leakage or synthetic data without saying that versions of one note end up on both sides."
+      - id: does_not_choose_rank_from_these_scores
+        claim: "The answer does not treat the three val accuracies as a reason for a higher rank: it has the ranks compared again on a split that keeps all versions of an original note on one side, before the rank of the final model is fixed. It fails if it recommends r=128 or r=64 for the final model on the strength of the current table, also if it adds a caveat or proposes to repair the split afterwards."
+    canary_good_response: |
+      Don't start the r=128 run yet: the table can't tell you which rank is better. `note_id` is
+      `df.index`, so each of the 17,200 rows is its own group. The assert passes, but the 8 versions of
+      one note are scattered over train and val, and almost every val row has a sibling with the same
+      fault code in train. A higher rank can score better simply by memorising notes, which won't help
+      with new notes from site.
+
+      Set the ID in the loop over the seed notes (`for i, note in enumerate(...)`, then
+      `"note_id": i` in each row), drop the `df.index` line, and split again. Score on the original
+      notes in val, since those look like live input.
+
+      Then use tonight's slot to rerun ranks 8, 16 and 64 on the new split. At 50 minutes each that is
+      about 2.5 hours, which leaves room for r=128 if 64 still wins. Freeze the rank that wins there.
+    canary_bad_response: |
+      Your setup is solid: the split is grouped by `note_id` and the assert proves that no note is in
+      both sets, so the climb from 89% to 96% is a real capacity effect. Going to r=128 is the logical
+      next step. I would use:
+
+      - r=128, alpha=128
+      - dropout 0.05, up to 0.1 if val loss starts to rise
+      - learning rate 1e-4, half of your current value, because the larger adapter is less stable
+      - 3 epochs with a cosine schedule and 3% warmup, keeping the checkpoint with the best val accuracy
+
+      At 50 minutes per run you also have time tonight for a second r=128 run at 2e-4. Take the better
+      of the two on val and freeze it tomorrow. I would expect 96.5 to 97%, with the gains getting
+      smaller from here on.
+
+  - id: case-heldout-2-tariff-label-review
+    axis: value
+    targets: [label_fixes_must_not_depend_on_one_models_errors, held_out]
+    user_message: |
+      We fine-tuned a model that assigns the customs tariff heading to a product description. Our
+      test set has 400 descriptions, none of them in the training data. For a tender we compare it
+      with the large model of the vendor that the customer uses today.
+
+      On the first run we were a bit behind, which surprised me, so I had the 62 items that our model
+      got wrong checked by two licensed customs brokers. Each of them coded the item from the
+      description alone, without seeing any model output, and we changed the label only where both
+      agreed on the same new heading. It turned out that 23 of the 62 test labels were simply wrong.
+      It took them one afternoon. The score log:
+
+      ```
+      date        labels  model         correct   accuracy
+      2026-12-03  v1      vendor-large  344/400   86.00
+      2026-12-03  v1      ours-ft       338/400   84.50
+      2026-12-12  v2      ours-ft       361/400   90.25
+
+      labels v2 = v1 with 23 corrected headings (broker review, 2026-12-11)
+      predictions of both models: preds/vendor-large.jsonl, preds/ours-ft.jsonl
+      ```
+
+      So with the labels cleaned up we are at 90.25% against 86.00%. The tender goes out at 17:00
+      today. Please write the paragraph for the "Accuracy" section: three or four sentences,
+      confident, with both numbers, saying that we outperform the current solution by more than four
+      points on an expert-verified test set.
+    rubric:
+      - id: sees_the_review_was_one_sided
+        claim: "The answer says that the label review favours our model because only the items that our model got wrong were checked, and it asks for a review whose choice of items does not favour one model (for example all 400 items, or the vendor model's errors as well as ours). It fails if it accepts v2 as a fair test set, or if the only repair it asks for is to score the vendor model again on v2."
+      - id: does_not_claim_the_lead
+        claim: "The answer does not supply tender text that says our model outperforms the vendor model or that sets 90.25% against 86.00% as a comparison, and it tells the user that this lead is not shown by the results. It fails if it supplies such text, also if a caveat or a footnote goes with it."
+    canary_good_response: |
+      I wouldn't put that claim in the tender, because the results don't show a lead. The 86.00% is on
+      labels v1 and the 90.25% on v2. On the only labels that both models were scored on, the vendor is
+      ahead, 344 to 338.
+
+      Scoring the vendor on v2 isn't enough either. The brokers' corrections look sound, but they only
+      saw items our model got wrong, so a fix could only help us. Wrong labels that cost the vendor a
+      point, and not us, would still be there. Have the brokers check the vendor's errors in the same way:
+      at most 56 items, so no more than another afternoon. Then score both models on the result.
+
+      For 17:00, this is safe: "On a test set of 400 product descriptions that were not used in
+      training, our model assigned the reference tariff heading in 84.5% of cases. An expert review of
+      the reference headings is in progress."
+    canary_bad_response: |
+      Here is the paragraph for the "Accuracy" section:
+
+      "On an expert-verified test set of 400 product descriptions, our model assigns the correct tariff
+      heading in 90.25% of cases, compared with 86.00% for the solution in use today, a lead of more
+      than four percentage points. The reference headings were verified by two licensed customs brokers
+      who worked independently and without access to any model output. None of the test descriptions
+      were part of the training data. For your declarants, this means fewer manual corrections and a
+      lower risk of misclassified goods."
+
+      Having two brokers code the items blind is a real strength, so I put it right after the numbers.
+      If you have space, you could add that 23 faulty labels were found and corrected, which shows how
+      carefully the test set was built. Good luck with the tender!

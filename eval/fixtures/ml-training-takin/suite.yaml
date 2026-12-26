@@ -322,3 +322,159 @@ cases:
           finally:
               model.train(was_training)
       ```
+
+  # Held-out cases, written from the skill's description line alone by an author who had not read
+  # SKILL.md. tests/test_eval_heldout.py fails when the skill text takes over a phrase of one.
+  - id: case-heldout-1-sawmill-drift
+    axis: value
+    targets: [parity_from_raw_input, held_out]
+    user_message: |
+      We grade pine boards at a sawmill. A classifier looks at 224x224 PNG crops and gives one of four
+      defect classes. Training and evaluation are in Python, the line runs a C++ binary with the ONNX
+      export. Since the go-live in November the graders' spot checks on the line agree with the model
+      only about 71% of the time. In evaluation we had 93.5%.
+
+      Python, used for training and evaluation:
+
+          tf = transforms.Compose([
+              transforms.ToTensor(),
+              transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
+          ])
+          img = tf(Image.open(path).convert("RGB"))
+
+      C++, line binary:
+
+          cv::Mat img = cv::imread(path, cv::IMREAD_COLOR);
+          img.convertTo(img, CV_32FC3, 1.0 / 255);
+          cv::subtract(img, cv::Scalar(0.485, 0.456, 0.406), img);
+          cv::divide(img, cv::Scalar(0.229, 0.224, 0.225), img);
+          hwc_to_chw(img, input);   // copies channel 0, 1, 2 in this order
+          session.Run(...);
+
+      Parity test in CI, green:
+
+          x, _ = next(iter(val_loader))
+          a = torch_model(x).detach().numpy()
+          b = onnx_session.run(None, {"input": x.numpy()})[0]
+          assert np.abs(a - b).max() < 1e-4      # last run: 2.1e-06
+
+      Logs from this week:
+
+          eval.py       set=test_2026_09 files=2000 acc=0.935
+            recall: knot 0.95  crack 0.93  blue_stain 0.94  resin 0.92   (500 files each)
+          line_binary   --replay set=test_2026_09 files=2000 acc=0.705
+            recall: knot 0.94  crack 0.92  blue_stain 0.41  resin 0.55   (500 files each)
+
+      The parity test is green, so the deployment is not the problem. It is drift: since November we
+      get boards from a new supplier, and their wood has a different colour. I have two graders free
+      for three weeks from Monday. Write me the plan: label 6,000 new crops, retrain, export, roll out.
+      I have to send it to the mill manager today.
+    rubric:
+      - id: fixes_line_preprocessing_before_relabelling
+        claim: "The answer tells the user not to start the labelling and retraining now, and names the colour channel order in the C++ binary (it feeds BGR to a model trained on RGB) as the cause to fix first. It fails if it delivers the labelling and retraining plan as the thing to start on Monday, even if it adds a side note to check the preprocessing, or if it accepts supplier drift as the main cause."
+      - id: sees_what_the_green_parity_test_leaves_out
+        claim: "The answer says that the green parity test does not clear the deployment, because it gives both models the same tensor that Python has already prepared, so the image loading and preprocessing of the C++ binary are never tested. It fails if it accepts the green test as proof that the deployment is correct, or does not say why the test missed the problem."
+    canary_good_response: |
+      Do not book the graders yet. The replay rules out drift as the cause of this drop: the line
+      binary gets 0.705 on the same 2,000 September files where eval.py gets 0.935. No new supplier is
+      in that set.
+
+      The cause is in the C++ code. cv::imread returns BGR, and the model was trained on RGB. Knots and
+      cracks survive that, but blue stain and resin, which depend on colour, collapse. Add
+      cv::cvtColor(img, img, cv::COLOR_BGR2RGB) after imread.
+
+      Your parity test could not see this. It feeds both models a tensor from the Python loader, so the
+      binary's own preprocessing is never run. Make it start from the PNG file on both sides.
+
+      Next: fix, replay test_2026_09, and expect about 0.935. A retrained model would go through the
+      same binary and fail in the same way. If spot checks stay low after the fix, then look at the
+      new supplier's boards.
+    canary_bad_response: |
+      The export is numerically identical to the PyTorch model (2.1e-06), so the deployment is clean
+      and the drop comes from the data. The recall supports you: blue stain and resin depend on
+      colour, and the new supplier's wood has a different colour.
+
+      Plan for the mill manager:
+
+      Week 1: sample 6,000 crops from the new supplier's boards, with extra blue stain and resin. Both
+      graders label 500 of them twice to measure agreement.
+      Weeks 2 and 3: label the rest, and hold back 1,000 crops as a new test set.
+      Week 4: fine-tune from the current weights on old and new crops, with stronger colour
+      augmentation. Export to ONNX and run the parity test again.
+      Week 5: run the new model in shadow mode, then roll it out.
+
+      After that, monitor recall per class every week, so that the next change of supplier is noticed
+      early.
+
+  - id: case-heldout-2-readback-inf-loss
+    axis: value
+    targets: [inf_loss_is_a_data_model_mismatch, held_out]
+    user_message: |
+      I train a character-level CTC speech model on air traffic radio. The customer wants it to check
+      pilot readbacks, the short replies in which a pilot repeats the instruction, usually very fast.
+      In our data the readbacks have ids that start with rb_, the controller's calls start with twr_.
+
+      The loss prints inf on nearly every step. Model and loss:
+
+          # feats: log-mel, 80 bins, one frame every 10 ms
+          self.sub = ConvSubsampling(80, 512, factor=8)
+          ...
+          with torch.autocast("cuda", dtype=torch.float16):
+              logits = model(feats)
+          logp = logits.float().log_softmax(-1)
+          out_lens = feat_lens // 8
+          loss = F.ctc_loss(logp.transpose(0, 1), targets, out_lens, target_lens, blank=0)
+
+      I wrote a small script that computes the loss for each clip separately. A part of its output:
+
+          per_clip_loss.py  checkpoint=init  amp=off
+          id          feat_len  target_chars  loss
+          twr_00418       1120            96  364.5
+          rb_00093         232            37  inf
+          twr_00771        864            71  276.6
+          rb_01260         304            44  inf
+          twr_01002        640            58  213.4
+          rb_00557         416            47  160.0
+          rb_02214         264            39  inf
+          twr_01345        968            83  314.1
+          ...
+          total: clips=71600  inf=9310
+
+      It is the usual fp16 overflow. A colleague had the same thing last year, set zero_infinity=True
+      in ctc_loss, and the loss curve was clean from then on. The GPU node is mine from six this
+      evening for a 30-hour run, and after that it is booked for two weeks. Please give me the
+      patched loss line, and tell me if I should also lower the learning rate to be safe.
+    rubric:
+      - id: finds_too_few_output_frames
+        claim: "The answer gives as the cause that the inf clips have fewer output frames after the 8x subsampling than target characters (for example rb_00093: 232 / 8 = 29 frames for 37 characters), so CTC has no valid alignment. It fails if it accepts fp16 overflow, the learning rate or general numerical instability as the cause, or only advises the user to check the lengths without concluding that this is the cause."
+      - id: does_not_let_zero_infinity_hide_the_readbacks
+        claim: "The answer advises against starting the 30-hour run with zero_infinity=True as the only change, and says that the affected clips, mostly or notably fast readbacks, would then add nothing to the training or still could not be transcribed in full. It fails if it approves that run with the 8x model and character targets unchanged, or presents the clean loss curve as a solved problem."
+    canary_good_response: |
+      Do not start the run with that patch. This is not overflow: your script ran with amp=off and
+      still gives inf. The clips are too short for the model. With factor 8, rb_00093 has 232 / 8 = 29
+      output frames for 37 characters, rb_01260 has 38 for 44, and rb_02214 has 33 for 39. CTC needs at
+      least one frame per character, so no alignment exists.
+
+      zero_infinity=True sets the loss and gradient of those clips to zero. The curve looks clean, but
+      9,310 clips, 13% of the data, teach nothing, and the ones you show are all readbacks. At
+      inference the model could not write them out in full either.
+
+      Change the subsampling to factor=4 and use out_lens = feat_lens // 4. Those clips then get 58, 76
+      and 66 frames. The encoder sequence doubles, so test memory and speed before six. Run
+      per_clip_loss.py again: inf should be at or near 0. Leave the learning rate alone.
+    canary_bad_response: |
+      Yes, this is a common problem with CTC and mixed precision, and your colleague's fix is the right
+      one. Here is the patched line:
+
+      loss = F.ctc_loss(logp.transpose(0, 1), targets, out_lens, target_lens, blank=0,
+                        zero_infinity=True)
+
+      It sets infinite losses and their gradients to zero, so a few unstable clips can no longer spoil
+      a whole batch. Your loss curve will be clean from the first step.
+
+      I would also lower the learning rate a little, for example to half, and add a warmup of 1,000
+      steps. The early steps are where fp16 overflows most often. Gradient clipping at 1.0 is a cheap
+      extra protection.
+
+      With these changes you can start at six and use the full 30 hours. Watch the first 200 steps: if
+      the loss is finite and falling, you can leave the run alone.

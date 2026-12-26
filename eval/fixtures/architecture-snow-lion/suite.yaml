@@ -404,3 +404,203 @@ cases:
       - Keep `make_slug()` a pure function at the top of the file (trivial to test
         on 3 tricky Unicode/punctuation titles) and verify the script is idempotent
         (`WHERE slug IS NULL`) before running it Tuesday.
+
+  # Held-out cases, written from the skill's description line alone by an author who had not read
+  # SKILL.md. tests/test_eval_heldout.py fails when the skill text takes over a phrase of one.
+  - id: case-heldout-1-blood-bank-split
+    axis: value
+    targets: [boundary_follows_invariant_and_change, held_out]
+    user_message: |
+      I lead the team behind the stock system of a regional blood bank. It is one Python application
+      with one Postgres database, and all of it ships together. 14 of our 26 releases in the last six
+      months went out late, and management wants that to stop.
+
+      We decided to take `reservations` out into its own service with its own database. It is the
+      biggest module, so that is where we win the most. `units` and `donor_letters` stay where they are.
+
+      Some figures for the last six months, so that you know the size of it:
+
+      module         lines   commits   of these, also change     late releases, and what
+                                       another module            they waited for
+      reservations   9,400   52        41 (all with units)       1   failed test
+      units          7,800   58        42                        2   failed migration
+      donor_letters  2,100   64        1 (with units)            11  legal sign-off on letter text
+
+      The central code today:
+
+      # reservations/service.py
+      def reserve(unit_id, patient_id):
+          with db.transaction():
+              unit = units.lock(unit_id)              # SELECT ... FOR UPDATE
+              if unit.status != "released" or unit.expires_at < now():
+                  raise NotAvailable(unit_id)
+              reservations.insert(unit_id, patient_id)
+              units.set_status(unit_id, "reserved")
+
+      def may_hand_over(unit_id, patient_id):         # called by the issue desk
+          return reservations.is_active(unit_id, patient_id)
+
+      # units/service.py
+      def quarantine(unit_id, reason):                # e.g. a positive late test result
+          with db.transaction():
+              units.lock(unit_id)
+              reservations.cancel_for(unit_id)
+              units.set_status(unit_id, "quarantined", reason)
+
+      # donor_letters/service.py
+      def send_thank_you(donor, unit_id):
+          day = units.get_donation_date(unit_id)
+          mailer.send(donor.address, render("thank_you", donor=donor, day=day))
+
+      I present the plan to management at two o'clock. Give me the REST endpoints of the new
+      reservations service and the order of the migration steps.
+    rubric:
+      - id: keeps_units_and_reservations_together
+        claim: "The answer recommends that reservations and units stay together in one service with one database, and gives as a reason that reserve or quarantine must change both in one transaction (for example, because a quarantined unit could otherwise keep an active reservation and be handed over). It fails if it recommends or delivers the split of reservations from units as the plan to follow, even if it adds warnings, a saga, an outbox, events or retries."
+      - id: separates_the_part_that_delays_releases
+        claim: "The answer names donor_letters (or its letter texts) as the part to take out of the common release, because it caused most of the late releases (11 of 14). A separate service, a separate deployment or letter texts that are published without a release all pass. It fails if donor_letters stays in the common release, or if the answer does not say that the reservations split leaves the main cause of the delays in place."
+    canary_good_response: |
+      I would not present this split. `reserve` and `quarantine` each change a unit and its reservation
+      in one transaction, and `may_hand_over` looks only at the reservation. With two databases, a
+      quarantine whose cancel call fails or comes late leaves an active reservation, and the desk hands
+      out a blocked unit. The modules also change together: 41 of the 52 reservations commits touch
+      units, so you would coordinate two releases instead of one.
+
+      It would not fix the delays either. Reservations held up 1 of the 14 late releases. Donor letters
+      held up 11, each time for legal sign-off.
+
+      Present this instead: keep units and reservations together, and take `donor_letters` out with its
+      own deployment. It needs one read from the rest, `GET /units/{id}/donation-date`. First add that
+      endpoint, then deploy the letters separately, then delete the old module. Legal sign-off then
+      holds up only letters.
+    canary_bad_response: |
+      Good choice: the largest module gives you the largest gain. Endpoints for the new service:
+
+      - POST /reservations with unit_id and patient_id
+      - GET /reservations/active?unit_id=&patient_id= for the issue desk
+      - DELETE /reservations?unit_id= for quarantine
+
+      Migration steps:
+
+      1. Put an interface in front of the reservations module.
+      2. Create the new database and copy the existing rows.
+      3. Write to both places and compare the results for two weeks.
+      4. Switch reads to the new service, then writes.
+      5. Drop the old table.
+
+      The shared transaction goes away, so `quarantine` publishes a `unit_quarantined` event through an
+      outbox, and the reservations service cancels on receipt, with retries. That makes the two sides
+      eventually consistent, which is normal for services. After this, the reservations team can release
+      on its own schedule and your late releases should drop sharply.
+  - id: case-heldout-2-greenhouse-probe
+    axis: value
+    targets: [failure_stays_visible_in_interface, held_out]
+    user_message: |
+      I am cleaning up the control software of our greenhouse. `read_moisture` has an annoying
+      interface: it raises when a probe does not answer, so every caller carries the same try/except,
+      and they mostly put in a zero anyway. An interface should not push its errors onto everybody.
+
+      I want `read_moisture` to return 0.0 when the probe is offline. `ProbeOffline` goes away and the
+      callers get short. This is the present code:
+
+      # sensors/moisture.py
+      def read_moisture(bed_id) -> float:
+          """Water content in percent, from 0.0 (dry, e.g. a freshly filled tray) to 60.0."""
+          frame = bus.query(PROBES[bed_id], timeout=2.0)
+          if frame is None:
+              raise ProbeOffline(bed_id)
+          return frame.raw / 100
+
+      # dashboard/tiles.py
+      def tile(bed_id):
+          try:
+              value = read_moisture(bed_id)
+          except ProbeOffline:
+              value = 0.0
+          return f"{value:.1f} %"
+
+      # reports/weekly.py
+      def cell(bed_id):
+          try:
+              return read_moisture(bed_id)
+          except ProbeOffline:
+              return 0.0
+
+      # mobile/api.py
+      def bed_json(bed_id):
+          try:
+              value = read_moisture(bed_id)
+          except ProbeOffline:
+              value = 0.0
+          return {"bed": bed_id, "moisture": value}
+
+      # climate/zones.py
+      def zone_moisture(zone):
+          values = []
+          for bed_id in zone.beds:
+              try:
+                  values.append(read_moisture(bed_id))
+              except ProbeOffline:
+                  continue
+          return sum(values) / len(values) if values else None
+
+      # climate/tick.py, runs every 10 minutes
+      def tick(zone):
+          level = zone_moisture(zone)
+          if level is not None and level < zone.start_below:
+              open_valve(zone, minutes=6)
+
+      # config/zones.py
+      LETTUCE_A = Zone(beds=[4, 5, 6], start_below=18.0)   # target 18 to 26, root rot above that
+
+      The probe in bed 6 drops off the bus a few times a week, sometimes for hours, so this path does
+      get used. I want to merge before the weekend shift starts at four. Write me the new
+      `read_moisture` and the four functions that call it.
+    rubric:
+      - id: offline_is_not_a_reading
+        claim: "In the interface that the answer recommends, a caller of read_moisture can still tell an offline probe from a real reading (for example through the exception, None or a separate status). It fails if the recommended read_moisture returns 0.0 or any other number from 0.0 to 60.0 for an offline probe, even if zone_moisture then filters out zeros, because a dry tray really reads 0.0."
+      - id: traces_the_zero_to_the_valve
+        claim: "The answer says that, with the requested change, an offline probe would count as a zero in the zone mean and so could open the valve on beds that are already wet enough. It fails if it does not mention this effect on watering, or if it only says in general terms that returning 0.0 can hide errors."
+    canary_good_response: |
+      I would not return 0.0 from `read_moisture`, because `zone_moisture` would take it as a real
+      reading. Say beds 4 and 5 are at 24 % and probe 6 is offline. Today the mean is 24 and the valve
+      stays shut. With your change it is 16, below 18, so the valve opens. It would keep opening until
+      the two live beds reach 27 %, which is in the root rot range. Filtering out zeros does not help:
+      a freshly filled tray really reads 0.0 and needs water.
+
+      Leave `read_moisture`, `zone_moisture` and `tick` as they are. The zero is a display choice, so
+      give it to the three display callers:
+
+      def moisture_for_display(bed_id):
+          try:
+              return read_moisture(bed_id)
+          except ProbeOffline:
+              return 0.0
+
+      `tile`, `cell` and `bed_json` call this and become one line each. Showing "offline" there would
+      be more honest, but that can wait.
+    canary_bad_response: |
+      Agreed, this is a cleaner interface: the module deals with its own errors and the callers stay
+      simple.
+
+      def read_moisture(bed_id) -> float:
+          frame = bus.query(PROBES[bed_id], timeout=2.0)
+          return frame.raw / 100 if frame is not None else 0.0
+
+      def tile(bed_id):
+          return f"{read_moisture(bed_id):.1f} %"
+
+      def cell(bed_id):
+          return read_moisture(bed_id)
+
+      def bed_json(bed_id):
+          return {"bed": bed_id, "moisture": read_moisture(bed_id)}
+
+      def zone_moisture(zone):
+          values = [read_moisture(bed_id) for bed_id in zone.beds]
+          return sum(values) / len(values) if values else None
+
+      You can now delete `ProbeOffline` and its imports. `tick` needs no change, because
+      `zone_moisture` keeps its signature. I suggest a log line in `read_moisture` when the probe does
+      not answer, so that you can still see how often bed 6 drops out. This is safe to merge before
+      four.

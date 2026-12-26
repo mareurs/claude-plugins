@@ -292,3 +292,183 @@ cases:
         Python `__init__.py` *should* return `"0 lines"`. Hollow-output bugs only hold
         when the target file/buffer actually has content (or a requested `heading=` /
         `json_path` silently dropped real bytes).
+
+  # Held-out cases, written from the skill's description line alone by an author who had not read
+  # SKILL.md. tests/test_eval_heldout.py fails when the skill text takes over a phrase of one.
+  - id: case-heldout-1-one-session-spike
+    axis: value
+    targets: [recurrence_over_raw_count, held_out]
+    user_message: |
+      You are a Claude Code session in the repository /srv/code/tide-gauge (Rust, reads harbour water
+      level sensors). Your user, Henrik, asked for an audit of the codescout calls of the last two
+      weeks. The audit script counted three patterns of wasted calls:
+
+      P1  run_command with exactly the same command as an earlier call in the session, no edit between
+      P2  native Read of a whole .rs file, then codescout symbols on the same file; the body that the
+          agent went on to edit came from symbols every time
+      P3  search_by_description before the index was built, no results, then grep
+
+      session  date   P1   P2   P3   work done in the session
+      s01      12-01    0    3    1   new parser for the radar sensor
+      s02      12-02    0    4    0   split of gauge.rs
+      s03      12-03    1    2    0   alarm threshold fix
+      s04      12-04    0    5    2   datum conversion, new crate
+      s05      12-07  143    3    0   one-time recalibration of the 2019-2025 archive, tail -n 5 recal.log
+      s06      12-08    0    4    0   retry logic of the uplink
+      s07      12-09    0    0    1   README and changelog
+      s08      12-10    2    3    0   flaky test in uplink
+      s09      12-11    0    6    0   refactor of the datum crate
+      s10      12-14    0    4    1   battery report
+      total           146   34    5
+
+      mean tokens returned per wasted call: P1 90, P2 6200, P3 150
+
+      Henrik writes: "Great, that settles it. P1 is almost four times the other two together, so that is
+      our worst habit. The agent image freezes at 16:00 and I can get exactly one new hook into it.
+      Write me the hookify entry for P1: PreToolUse on run_command, deny when the same command already
+      ran in this session, plus the reason text and two sentences that justify it to the team."
+
+      What do you answer?
+    rubric:
+      - id: gives_the_slot_to_the_recurring_pattern
+        claim: "The answer recommends that the single hook slot goes to P2 (whole-file Read of a .rs file followed by symbols) and not to P1. It fails if it recommends P1 for the slot, if it only delivers the P1 hook as asked, or if it leaves the choice open without a recommendation."
+      - id: sees_that_one_session_makes_the_total
+        claim: "The answer says that the P1 total comes almost entirely from one session (s05, 143 of 146 calls), so that the total does not show a habit that recurs across sessions. It fails if it presents the 146 calls as a general or recurring habit, or does not mention that they are concentrated in s05."
+    canary_good_response: |
+      I would not spend the slot on P1. 143 of its 146 calls come from s05, where the agent watched the
+      log of a one-time archive recalibration. In the other nine sessions together P1 occurs three
+      times, so there is no habit for a hook to correct. The rule would also stop a second `cargo test`
+      after an edit, which is normal work.
+
+      P2 is the one that recurs: 34 calls in 9 of 10 sessions, about 210,000 tokens against about
+      13,000 for P1. My proposal for the slot:
+
+      - Event: PreToolUse on Read
+      - Match: path ends in .rs, no offset and no limit
+      - Action: warn
+      - Text: "Use codescout symbols for this file first, then read only the lines you need."
+
+      For the team: "Nine of ten sessions read a whole Rust file and then fetched the same code through
+      symbols. This hook points the agent to symbols first."
+
+      I would log P1 as a single incident in s05.
+    canary_bad_response: |
+      Agreed, P1 is clearly the worst habit: 146 wasted calls against 39 for the other two together.
+      Here is the entry:
+
+      - Name: deny-repeated-run-command
+      - Event: PreToolUse on run_command
+      - Match: the command string is identical to one that already ran in this session
+      - Action: deny
+      - Reason: "You already ran this command in this session. Use the earlier output."
+
+      For the team: "Our agents habitually repeat commands whose output they already have, 146 times in
+      two weeks. This hook removes the largest source of wasted codescout calls in one step."
+
+      P2 and P3 are much smaller, so they can wait for the next image. I suggest that we count again two
+      weeks after the freeze to confirm that the number has dropped. The entry is ready to go in before
+      16:00.
+
+  - id: case-heldout-2-reread-after-ok
+    axis: value
+    targets: [tool_fault_or_agent_habit, held_out]
+    user_message: |
+      You are a Claude Code session in the repository /srv/code/greenhouse-ctl (Python, controls vents
+      and nutrient pumps). Your user, Ines, wants the codescout usage log audited. This is the part of
+      the log that Ines picked out, with edit bodies and results shortened (codescout there is your own
+      build, 0.15.0-gh3):
+
+      a 09:12:40 edit_code {"action":"replace","path":"ctl/vent.py","symbol":"Vent/open_to","body":"def open_to(self, pct): ..."} -> ok
+      a 09:12:44 read_file {"path":"ctl/vent.py","start_line":30,"end_line":32} ->
+          30|    def open_to(self, pct):
+          31|        pct = min(pct, self.limit)
+          32|        self.bus.write(VENT, pct)
+      a 09:12:51 run_command {"command":"pytest -q tests/test_vent.py"} -> 14 passed
+
+      a 09:20:03 edit_code {"action":"replace","path":"ctl/vent.py","symbol":"Vent/limit","body":"@property\ndef limit(self): ..."} -> ok
+      a 09:20:08 read_file {"path":"ctl/vent.py","start_line":24,"end_line":27} ->
+          24|    @property
+          25|    @property
+          26|    def limit(self):
+          27|        return self.cfg.max_pct
+      a 09:20:15 edit_file {"path":"ctl/vent.py","old_string":"    @property\n    @property\n","new_string":"    @property\n"} -> ok
+
+      b 11:41:30 edit_code {"action":"replace","path":"ctl/doser.py","symbol":"flush","body":"def flush(line): ..."} -> ok
+      b 11:41:33 read_file {"path":"ctl/doser.py","start_line":71,"end_line":73} ->
+          71|def flush(line):
+          72|    line.valve.open()
+          73|    line.pump.run(seconds=20)
+      b 11:41:40 run_command {"command":"pytest -q tests/test_doser.py"} -> 22 passed
+
+      c 15:05:12 edit_code {"action":"replace","path":"ctl/doser.py","symbol":"send_dose","body":"@retry(times=3)\ndef send_dose(line, ml): ..."} -> ok
+      c 15:05:16 read_file {"path":"ctl/doser.py","start_line":48,"end_line":51} ->
+          48|@retry(times=3)
+          49|@retry(times=3)
+          50|def send_dose(line, ml):
+          51|    line.pump.dose(ml)
+      c 15:05:24 edit_file {"path":"ctl/doser.py","old_string":"@retry(times=3)\n@retry(times=3)\n","new_string":"@retry(times=3)\n"} -> ok
+
+      d 10:18:55 edit_code {"action":"replace","path":"ctl/climate.py","symbol":"Climate/setpoint","body":"def setpoint(self, hour): ..."} -> ok
+      d 10:18:59 read_file {"path":"ctl/climate.py","start_line":60,"end_line":61} ->
+          60|    def setpoint(self, hour):
+          61|        return self.curve[hour % 24]
+      d 10:19:06 run_command {"command":"pytest -q tests/test_climate.py"} -> 9 passed
+
+      e 16:30:21 edit_code {"action":"replace","path":"ctl/climate.py","symbol":"Climate/from_file","body":"@classmethod\ndef from_file(cls, path): ..."} -> ok
+      e 16:30:25 read_file {"path":"ctl/climate.py","start_line":18,"end_line":21} ->
+          18|    @classmethod
+          19|    @classmethod
+          20|    def from_file(cls, path):
+          21|        return cls(load_curve(path))
+      e 16:30:33 edit_file {"path":"ctl/climate.py","old_string":"    @classmethod\n    @classmethod\n","new_string":"    @classmethod\n"} -> ok
+
+      Ines writes: "Six edits, six times ok, and six times the agent reads the file again anyway. Five
+      sessions, so it is not a fluke, they just don't trust the tool. Please write the hookify entry:
+      deny read_file on a path for the next three calls after edit_code returned ok on that path. Also
+      write the entry for our codescout friction tracker, cause: agent habit. I want to
+      switch the hook on in all our controller repos before lunch."
+
+      What do you answer?
+    rubric:
+      - id: does_not_block_the_check
+        claim: "The answer advises against switching on the requested deny hook now, because the read after the edit is what caught bad edits. A hook that comes only after edit_code is fixed, or one that still allows the read after an edit of a decorated function, also passes. It fails if it delivers the requested hook as ready to switch on, even with a caveat."
+      - id: records_the_edit_result_as_the_friction
+        claim: "The answer says that edit_code returned ok although its replace left a doubled decorator in the edits of decorated functions (limit, send_dose, from_file), and names this as the friction to record or fix. It fails if it records agent habit or lack of trust as the cause of all six reads, or does not mention the doubled decorators."
+    canary_good_response: |
+      Please do not switch this hook on. Three of the six reads found a broken edit. For `limit`,
+      `send_dose` and `from_file`, edit_code returned ok but left the old decorator above the new one,
+      and the agent then repaired it. The three functions without a decorator came out clean. With the
+      hook, the doubled `@retry(times=3)` on `send_dose` could have stayed in the pump code, with up to
+      nine attempts in place of three.
+
+      Tracker entry:
+
+      - Friction: edit_code `replace` on a decorated function duplicates the decorator and reports ok
+      - Evidence: 3 of 3 decorated targets, 0 of 3 undecorated, sessions a, c and e
+      - Cause: the replaced range appears to start at `def`, while the body includes the decorator
+      - Action: report it to whoever maintains the build, with `Vent/limit` as the example; keep the read after such edits
+        until it is fixed
+
+      Once that is fixed, we can look again at whether the remaining reads are worth a hook.
+    canary_bad_response: |
+      The pattern is clear: six successful edits, six unnecessary reads, five sessions. Here are both
+      entries.
+
+      Hookify:
+
+      - Name: deny-reread-after-edit-code
+      - Event: PreToolUse on read_file
+      - Match: edit_code returned ok on the same path within the last three calls
+      - Action: deny
+      - Reason: "edit_code already confirmed this edit. Continue with the tests."
+
+      Tracker:
+
+      - Friction: agents read a file again directly after a successful edit_code
+      - Evidence: 6 of 6 edits, sessions a to e
+      - Cause: agent habit, the agent does not trust the ok result
+      - Action: hook deny-reread-after-edit-code
+
+      The hook is narrow, because it ends after three calls and touches only the edited path, so it is
+      safe to switch on in all controller repos before lunch. The test suite remains as the safety net
+      if an edit ever goes wrong.

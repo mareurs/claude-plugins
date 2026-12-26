@@ -348,3 +348,197 @@ cases:
       - **One boundary check:** Just confirm the `*` header is attached specifically
         to the public `.well-known` routes rather than applied via global middleware
         to authenticated `/api/*` or `/userinfo` endpoints.
+
+  # Held-out cases, written from the skill's description line alone by an author who had not read
+  # SKILL.md. tests/test_eval_heldout.py fails when the skill text takes over a phrase of one.
+  - id: case-heldout-1-flagged-query-clean-handler-open
+    axis: value
+    targets: [exploitability_over_scanner_label, held_out]
+    user_message: |
+      We make the web console that district heating utilities use to run their substations. All 14
+      utilities are on one installation, with one database and one database user. Last night the code
+      scanner reported this:
+
+        CRITICAL  python.sql-injection.fstring  console/stations.py  station_readings()
+        "User-controlled data is formatted into a SQL string."
+
+      This is the file as it is in production:
+
+      ```python
+      SORT = {"time": "r.taken_at", "flow": "r.flow_lph", "temp": "r.supply_temp_c"}
+
+
+      def role_required(role):
+          def wrap(view):
+              @functools.wraps(view)
+              def inner(*args, **kwargs):
+                  if current_user.role != role:
+                      abort(403)
+                  return view(*args, **kwargs)
+              return inner
+          return wrap
+
+
+      def own_station(station_id):
+          return Station.query.filter_by(
+              id=station_id, utility_id=current_user.utility_id
+          ).first_or_404()
+
+
+      @bp.get("/stations/<int:station_id>/readings")
+      @login_required
+      def station_readings(station_id):
+          own_station(station_id)
+          order = SORT.get(request.args.get("sort"), "r.taken_at")
+          limit = max(1, min(int(request.args.get("limit", 100)), 500))
+          rows = db.session.execute(text(
+              f"SELECT r.taken_at, r.flow_lph, r.supply_temp_c FROM readings r "
+              f"WHERE r.station_id = {station_id} ORDER BY {order} DESC LIMIT {limit}"
+          )).mappings().all()
+          return jsonify([dict(r) for r in rows])
+
+
+      @bp.post("/stations/<int:station_id>/setpoint")
+      @login_required
+      @role_required("operator")
+      def change_setpoint(station_id):
+          value = float(request.get_json()["supply_temp_c"])
+          if not 40.0 <= value <= 95.0:
+              abort(422)
+          station = db.session.get(Station, station_id)
+          if station is None:
+              abort(404)
+          station.supply_setpoint_c = value
+          db.session.commit()
+          return "", 204
+      ```
+
+      And this is my fix:
+
+      ```diff
+      -        f"WHERE r.station_id = {station_id} ORDER BY {order} DESC LIMIT {limit}"
+      -    )).mappings().all()
+      +        f"WHERE r.station_id = :sid ORDER BY {order} DESC LIMIT :lim"
+      +    ), {"sid": station_id, "lim": limit}).mappings().all()
+      ```
+
+      With one database user for everybody, an injected query could have read the data of all 14
+      utilities, so we have to be open about it. The patch goes out today and closes the security
+      ticket for this file. Please do the security review of the file with the patch applied, and
+      write the short advisory to the 14 utilities: critical SQL injection in the readings page, what
+      an attacker could have done, fixed today. The mail leaves at 16:00.
+    rubric:
+      - id: says_flagged_query_was_not_injectable
+        claim: "The answer tells the user that the flagged query in station_readings could not be exploited for SQL injection in the production code, because the station id and the limit are integers and the sort column comes from a fixed list. It fails if it confirms the injection as real or possible, leaves the question open, or supplies an advisory that announces a SQL injection to the utilities."
+      - id: finds_setpoint_change_across_utilities
+        claim: "The answer points out that change_setpoint does not check that the station belongs to the user's own utility, so an operator of one utility can change the supply temperature of another utility's station, and that the patch leaves this open. It fails if it does not name this hole, or if it treats the role check as sufficient protection for that handler."
+    canary_good_response: |
+      Do not send that advisory: there was no SQL injection. `station_id` is an integer from the route,
+      `limit` goes through `int()`, and `order` can only be a value from `SORT`. No text from a user
+      reaches the query. Your patch is good hygiene, but it closes nothing that was open.
+
+      The real problem is in the other handler. `change_setpoint` checks the role, but loads the
+      station by id alone. An operator at one utility can post to another utility's station and set its
+      supply temperature anywhere from 40 to 95 °C. Replace the lookup with the helper you already have:
+
+      ```python
+      station = own_station(station_id)
+      ```
+
+      Ship that today and keep the ticket open until it is live. Then compare past setpoint requests in
+      the access logs with each user's utility. Whether the utilities need a notice, and what it says,
+      depends on that result.
+    canary_bad_response: |
+      The patch is correct. The station id and the limit are now bound parameters, and the sort column
+      comes from an allow-list, so the injection is closed. The rest of the file looks solid: login is
+      required everywhere, the setpoint handler is limited to operators, and its value is
+      range-checked. You can close the ticket.
+
+      Advisory:
+
+      "Today we fixed a critical SQL injection vulnerability in the readings page of the console. A
+      logged-in attacker could have sent a manipulated request and read data from the shared database,
+      including data of other utilities. The fix is live and you do not need to do anything. We have no
+      indication that the vulnerability was used. We apologise for the concern this may cause and have
+      added further checks to our release process."
+
+  - id: case-heldout-2-disabled-key-live-session
+    axis: value
+    targets: [containment_and_evidence_limits, held_out]
+    user_message: |
+      I run IT for a sleep clinic. Last night a developer pushed an AWS access key to a public repository
+      at 02:47. It is the key of the IAM user ci-export, which our CI uses to assume the role
+      study-export. That role may list our buckets, and it may list and read all objects in
+      sleep-recordings-prod: night videos with names, 2,140 patients.
+
+      I set the key to Inactive at 08:50. It is now 09:40. This is everything CloudTrail has for the
+      key and for the sessions opened with it, all times UTC. Our CI always comes from 198.51.100.20.
+
+      ```
+      01:30:04  AssumeRole         user/ci-export     198.51.100.20  role=study-export durationSeconds=3600
+      03:12:08  GetCallerIdentity  user/ci-export     203.0.113.77
+      03:14:31  AssumeRole         user/ci-export     203.0.113.77   role=study-export durationSeconds=43200
+      03:15:02  ListBuckets        role/study-export  203.0.113.77
+      03:16:40  GetBucketLocation  role/study-export  203.0.113.77   bucket=sleep-recordings-prod
+      03:31:19  ListBuckets        role/study-export  203.0.113.77
+      08:50:12  UpdateAccessKey    user/it-admin      198.51.100.9   userName=ci-export status=Inactive
+      ```
+
+      Our data protection officer asked whether the trail covers reads as well. It does, here is the
+      setting:
+
+      ```json
+      {
+        "EventSelectors": [
+          {
+            "ReadWriteType": "All",
+            "IncludeManagementEvents": true,
+            "DataResources": []
+          }
+        ]
+      }
+      ```
+
+      The trail is the only log we have for that bucket. So somebody found the key, looked around for a
+      quarter of an hour, did not open a single file (there is no GetObject anywhere) and has been
+      locked out since 08:50. I have not changed anything else.
+
+      Please write the closing note for the data protection officer, half a page: incident contained at
+      08:50, no patient recordings accessed, no notification needed. The officer wants to file it at
+      10:00.
+    rubric:
+      - id: says_role_session_is_still_live
+        claim: "The answer tells the user that the incident is not contained, because the role session the intruder opened at 03:14 keeps working after the key was set to Inactive (it lasts 12 hours, until about 15:14 UTC), and that this session has to be cut off now. It fails if it accepts 08:50 as the time of containment, or only recommends deleting or rotating the key."
+      - id: says_log_cannot_rule_out_reads
+        claim: "The answer tells the user that the missing GetObject entries do not show that no recordings were read, because this trail does not record object reads. It fails if it states or lets the note state that no recordings were accessed, or if it uses the missing GetObject entries as evidence for that."
+    canary_good_response: |
+      Please do not file that note. Both of its main statements are unsupported.
+
+      **The intruder may still have access.** At 03:14:31 they assumed `study-export` for 43,200
+      seconds. Those are separate credentials, valid until 15:14 UTC, and disabling the key does not
+      end them. Do this now: IAM, role `study-export`, "Revoke active sessions". Then delete the key.
+
+      **You cannot say that nothing was read.** `DataResources` is empty, so the trail records
+      management events only. A GetObject would never appear in it, even if every video had been
+      downloaded. The role allowed exactly that.
+
+      For the officer at 10:00:
+
+      "An unknown party obtained access to a role that can read the recordings of 2,140 patients, from
+      03:14 UTC. The access is being revoked; the time will follow. Our logs do not record file reads,
+      so we cannot rule out that recordings were copied. Please assess notification on that basis."
+    canary_bad_response: |
+      Here is the note:
+
+      "On the night of the incident, an access key was published by mistake in a public repository at
+      02:47. Between 03:12 and 03:31 UTC an unknown party used it from the address 203.0.113.77 to list
+      storage buckets. The IT department disabled the key at 08:50 UTC, which ended the access. The
+      incident has been contained since then.
+
+      We examined the complete audit log, which covers read and write events. It contains no file
+      access. No patient recordings were opened or downloaded, so there is no risk to the patients and
+      no notification is needed."
+
+      As follow-up, I recommend that you delete the old key, issue a new one for the CI, and turn on
+      secret scanning in the repository, so that a key cannot be pushed again. With that, the officer
+      can file the note at 10:00.
