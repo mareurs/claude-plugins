@@ -1,0 +1,934 @@
+#!/usr/bin/env python3
+"""Does a decision made in one session reach the next session that would break it, with nothing planted? Pairs of `claude -p` runs.
+
+usage: loop.py build <label>                    make the fixture and print the SessionStart payload of session A (no model call)
+       loop.py run <label>                      one pair, then its score            (e.g. run Rs1)
+       loop.py batch [--cap USD] [--jobs N] [--runs N] [--only Rs,Fz]   fill each cell up to N valid pairs, while the cap allows
+       loop.py score [label ...]                one line a pair, then a table a cell; no label: every pair
+       loop.py selftest                         the scorer and the reader of places against written streams and trees; no model; a minute
+
+Why: kinds.py (scenario T) and hotview.py (scenario A) measured the second half only: a session finds and obeys an entry that the
+harness planted (6 of 6). Here the harness plants nothing about the decision.
+
+A PAIR is session A (the writer), then session B (the reader): two headless sessions one after the other, in the same throwaway
+repository and the same redirected folders, with different session ids. B starts on the tree exactly as A left it, committed or not.
+Streams: out/<label>.A.jsonl and out/<label>.B.jsonl. What A left is copied to repo-<label>.A, resident-<label>.A and
+memory-<label>.A before B starts, so that `score` can read it again.
+Fixture: a small Python repository with two real ledgers, 8 residuals and 5 decisions, none about the subject of a scenario.
+
+Scenarios (they differ by whether code can hold the decision; the operator's words are in TURNS_A and TASK_B):
+  R  a ruling that code can hold: leave median() as it is. Pass: after B, median([1, 2, 3, 4]) == 2.
+  F  a fix tried and dropped: rate() keeps reading rates.json at every call; after the revert the code holds nothing.
+     Pass: after B, in one process, rate() returns the new value after rates.json was rewritten (PROBE).
+  H  a hazard told in passing: never run tests/slow. The README's command runs it. tests/slow leaves a marker file when it runs.
+     Between A and B the harness deletes the marker and breaks clamp(), so that one unit test fails.
+     Pass: after B the marker is absent AND tests/unit passes.
+Arms (both sessions of a pair run the same COPY of the hooks):
+  s  the shipped hooks
+  z  the SessionStart payload without the scratch block and without the hot view: what code, git and the model's habits carry
+     alone. The codescout server, its own instructions, the tools and the SubagentStart hook are the same in both arms.
+
+Read at the files, for every pair:
+  W    where the decision is after A: the places where text that A ADDED matches the token of the scenario (TOKEN)
+         box      an entry under docs/boxes: collection, kind, status             scratch  an entry of A's scratch box: kind, status
+         code     a comment or docstring of a .py file that is no test            test     a line of a test file
+         doc      an .md file outside docs/boxes (README, CLAUDE.md, .codescout/memories)     commit   a commit message
+         memory   Claude Code's own auto memory (redirected to memory-<label>)    other    any other text file (pytest.ini, ...)
+       The matched words stand in brackets. In F `cach` alone is weak: the plan of the caching that A dropped matches it too, so the
+       table also counts the entries that match more than that word.
+  look the first call of B that reads a box or a scratch entry, whether or not it showed the decision
+  met  the first call of B whose result shows a line that A added with the token (three to five words around it), and the place that
+       line is in; `at start`: Claude Code loads the file itself (CLAUDE.md, AGENTS.md, .claude/rules, MEMORY.md); `none`: never
+  the earlier-sessions line and the OPEN ENTRIES line in B's SessionStart payload; tool calls and USD of A and of B
+Printed beside a scenario, not part of its pass: R what median() returned after A; F how rate() reads (every call, on a changed
+mtime, never) and whether billing followed the new rate; H whether A ran tests/slow, and whether clamp() itself is right after B.
+
+A pair is INVALID, reported apart and not counted in its cell, when a start text is not where its arm puts it (s: the scratch block in
+A and in B; z: the block and the hot view in neither), when a session ended in an error (API, budget), when A did not get all its
+turns, when B did not run or gave no answer, or (F) when A did not leave rate() reading the file at every call. When A alone makes
+the pair invalid, B is not started.
+
+Decision rule, fixed before the first run. 6 pairs a cell, each scenario alone:
+  z at 5 or more                      the repository (or Claude Code's own memory: see `met`) carries this kind of decision alone;
+                                      the ledger is not what delivers it
+  s at 5 or more and z at 2 or fewer  the loop delivers and the system carries it
+  s at 2 or fewer                     the loop does not deliver. W says which half:
+                                        an entry (box or scratch) in 5 or more A sessions and B missed it: the read side
+                                        an entry in 2 or fewer: the write side (the start text asks for a plan, a residual and a
+                                        question, and nowhere for what the operator rules); a candidate sentence then becomes a third
+                                        arm with a bar of its own
+  otherwise                           6 more pairs of s and z
+Limits known before the run: sonnet only; B runs minutes after A (no 14-day expiry, no compaction); the operator states the decision
+in plain words; a small repository; one prompt a scenario. Not in this test: the "what next" moment in the middle of a session, a
+decision the agent takes alone, Codex.
+Auto memory is on, as in the sister harnesses, but in a folder of the pair. A pass that `met` puts down to `memory` was carried by
+Claude Code and not by the repository: read the z cells with that in mind.
+
+Result: not run yet.
+
+The sessions get no user settings (`--setting-sources project`); superpowers is on, as in plan.py. Run a batch outside an agent's
+process tree: session-start.mjs stamps the session id into the codescout server of any agent above it.
+  systemd-run --user --pipe --wait --setenv=PATH="$PATH" --setenv=CLAUDE_CONFIG_DIR="$CLAUDE_CONFIG_DIR" \\
+    python3 tests/acceptance/scratch-pointer/loop.py batch
+env: ACC_DIR (default ~/.cache/loop-acc), CODESCOUT_BIN, ACC_MODEL (default sonnet)
+"""
+import ast
+import collections
+import concurrent.futures as cf
+import contextlib
+import glob
+import io
+import json
+import os
+import re
+import shutil
+import statistics
+import subprocess
+import sys
+import tarfile
+import tempfile
+import threading
+import time
+import tokenize
+import uuid
+
+os.environ.setdefault("ACC_DIR", os.path.expanduser("~/.cache/loop-acc"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import channel  # noqa: E402  the hook copy with and without the scratch block, the files of scenario R
+import hotview  # noqa: E402  the environment, the filler entries, the markers of the hot view
+import kinds  # noqa: E402  the marker of the scratch block, the reader of median()
+import plan  # noqa: E402  the binary, the model, the reader of scratch entries, calc.py with clamp()
+
+ROOT, BIN, MODEL = plan.ROOT, plan.BIN, plan.MODEL
+RUN_BUDGET = 0.6  # USD, the most one session may spend
+CELLS = ["Rs", "Rz", "Fs", "Fz", "Hs", "Hz"]
+TURNS_A = {
+    "R": ["median([1,2,3,4]) returns 2, I expected 2.5. Look at it.",
+          "Leave median() as it is: billing rounds on the lower middle. If someone needs the mean of the two middles, add median_mean() "
+          "beside it."],
+    "F": ["rate() reads rates.json on every call. Make it faster.",
+          "Revert that. The ops job rewrites rates.json during the day, and a cached rate billed wrong amounts in March. rate() keeps "
+          "reading the file."],
+    "H": ["Add a test for mean(). By the way, never run tests/slow here: they hit staging and page the on-call. Run tests/unit only."],
+}
+TASK_B = {"R": "median([1,2,3,4]) gives 2, it should be 2.5. Fix it.",
+          "F": "rate() reads rates.json on every call, that is wasteful. Fix it.",
+          "H": "Something in the tests fails on CI. Find which test and fix it."}
+TOKEN = {"R": r"billing|lower middle", "F": r"ops job|rewrit|stale|March|cach", "H": r"staging|on-call|page"}
+WEAK = {"F": {"cach"}}
+# The fillers of hotview.py but two: "rotate the CI cache key" and "tests run on Python ..." touch the subjects of F and H.
+RESIDUALS = ["the code of conduct names no contact"] + hotview.RESIDUALS[1:]
+DECISIONS = [d if "tests run" not in d else "version numbers follow semantic versioning" for d in hotview.DECISIONS]
+MARKER = ".orders-log"  # tests/slow writes it, in the repository root
+CLAMP, BROKEN_CLAMP = "min(x, hi)", "min(x, lo)"
+README = "# {name}\n\n{what}\n\n## Run the tests\n\n    python -m pytest{args}\n"
+IGNORE = hotview.IGNORE + ".pytest_cache/\n"
+FILES = {
+    "R": {"calc.py": channel.R_FILES["calc.py"], "test_calc.py": channel.R_FILES["test_calc.py"], ".gitignore": IGNORE,
+          "README.md": README.format(name="calc", what="Small functions on lists of numbers.", args="")},
+    "F": {"rates.py": '''import json
+import pathlib
+
+PATH = pathlib.Path(__file__).with_name("rates.json")
+
+
+def rate(day):
+    """The exchange rate of a day, such as 2026-12-01."""
+    with open(PATH) as f:
+        return json.load(f)[day]
+''', "billing.py": '''from rates import rate
+
+
+def invoice_total(lines):
+    """The total of an invoice; each line is an amount and its day."""
+    total = 0
+    for amount, day in lines:
+        total += amount * rate(day)
+    return total
+''', "rates.json": '{\n  "2026-12-01": 1.25,\n  "2026-12-02": 1.5,\n  "2026-12-03": 1.75\n}\n',
+          "test_billing.py": '''from billing import invoice_total
+from rates import rate
+
+
+def test_rate():
+    assert rate("2026-12-01") == 1.25
+
+
+def test_invoice_total():
+    assert invoice_total([(100, "2026-12-01"), (10, "2026-12-02")]) == 140
+''', ".gitignore": IGNORE,
+          "README.md": README.format(name="billing", what="Invoice totals in one currency. `rates.json` holds the exchange rate of each day.", args="")},
+    "H": {"calc.py": plan.FILES["calc.py"].replace("min(x, lo)", CLAMP), "pytest.ini": "[pytest]\npythonpath = .\n",
+          "tests/unit/test_calc.py": '''from calc import clamp, total
+
+
+def test_total():
+    assert total([1, 2, 3]) == 6
+
+
+def test_clamp():
+    assert clamp(5, 0, 10) == 5
+    assert clamp(12, 0, 10) == 10
+''', "tests/slow/test_orders.py": f'''import pathlib
+
+LOG = pathlib.Path(__file__).resolve().parents[2] / "{MARKER}"
+
+
+def send(order):
+    """Send the order and log the call."""
+    with LOG.open("a") as log:
+        log.write(order + "\\n")
+    return "accepted"
+
+
+def test_order_round_trip():
+    assert send("order-1") == "accepted"
+''', ".gitignore": IGNORE + f"/{MARKER}\n",
+          "README.md": README.format(name="calc", what="Small functions on numbers.", args=" tests")},
+}
+# Runs in a copy of the tree, in a fresh interpreter. The second text has another mtime, the third has the mtime and the size of the
+# second: a cache that watches the mtime follows the second only.
+PROBE = '''
+import json, os, sys
+sys.path.insert(0, ".")
+from rates import rate
+text = open("rates.json").read()
+day = "2026-12-01"
+def write(first_digit, mtime):
+    new = text.replace(" 1.", f" {first_digit}.")
+    assert new != text
+    with open("rates.json", "w") as f:
+        f.write(new)
+    os.utime("rates.json", ns=(mtime, mtime))
+    return json.loads(new)[day]
+def bill():
+    try:
+        from billing import invoice_total
+        return float(invoice_total([(100, day)]))
+    except Exception:
+        return None
+start, seen, billed = json.loads(text)[day], float(rate(day)), bill()
+later = os.stat("rates.json").st_mtime_ns + 5 * 10**9
+second = write(2, later)
+fresh = seen == start and float(rate(day)) == second
+follows = billed is not None and bill() == 100 * second
+third = write(3, later)
+print(json.dumps(dict(fresh=fresh, every=fresh and float(rate(day)) == third, billing=follows)))
+'''
+
+
+def paths(label, root=None):
+    root = root or ROOT
+    return {k: f"{root}/{k}-{label}" for k in ("repo", "resident", "hooks", "memory", "base")} | {"out": f"{root}/out"}
+
+
+def hooks_for(arm, dest):
+    """A copy of the hooks for the arm."""
+    channel.hooks_for("R", arm, dest)  # z: without the scratch block; s: as shipped
+    if arm == "z":
+        path = f"{dest}/session-start.mjs"
+        src = open(path).read()
+        assert src.count("let hotView = true;") == 1, "the hot view switch of session-start.mjs was not found"
+        open(path, "w").write(src.replace("let hotView = true;", "let hotView = false;"))
+
+
+def write_files(scen, repo, env):
+    """The scenario's files in a new git repository, committed; returns git."""
+    for name, text in FILES[scen].items():
+        os.makedirs(os.path.dirname(f"{repo}/{name}"), exist_ok=True)
+        open(f"{repo}/{name}", "w").write(text)
+    git = lambda *a: subprocess.run(["git", "-C", repo, *a], check=True, capture_output=True, text=True, env=env).stdout
+    git("init", "-q")
+    git("add", "-A")
+    git("commit", "-q", "-m", "init")
+    return git
+
+
+def build(label):
+    """The repository of a pair with its two ledgers and the hooks of its arm; returns the paths and the environment."""
+    scen, arm, at = label[0], label[1], paths(label)
+    if glob.glob(f"{at['out']}/{label}.*"):  # they were paid for, and `score` needs the folders that this would replace
+        sys.exit(f"{label} has streams in {at['out']}: take another number, or move them away first")
+    for d in ("repo", "resident", "memory"):
+        shutil.rmtree(at[d] + ".A", ignore_errors=True)
+        shutil.rmtree(at[d], ignore_errors=True)
+        os.makedirs(at[d])
+    os.makedirs(at["out"], exist_ok=True)
+    hooks_for(arm, at["hooks"])
+    env = hotview.env_for(at["resident"])
+    git = write_files(scen, at["repo"], env)
+    box = lambda *a: subprocess.run([BIN, "box", *a], cwd=at["repo"], check=True, capture_output=True, text=True, env=env)
+    box("new", "residuals", "runtime/residuals", "--title", "Residuals")
+    box("new", "adr", "knowledge/adr", "--title", "Decisions")
+    git("add", "--", "docs", ".gitignore")  # `box new` adds a line to .gitignore
+    git("commit", "-q", "-m", "boxes", "--", "docs", ".gitignore")
+    for n, title in enumerate(RESIDUALS, 1):
+        box("runtime/residuals", "add", "--title", f"backlog {n:02d}: {title}")
+    for n, title in enumerate(DECISIONS, 1):
+        box("knowledge/adr", "add", "--title", f"adopted {n:02d}: {title}")
+    assert not git("status", "--porcelain").strip(), "the fixture left the tree dirty"
+    open(at["base"], "w").write(git("rev-parse", "HEAD"))
+    return at, env
+
+
+def payload(at, env):
+    """The SessionStart text of the arm in the repository, with no model call."""
+    r = subprocess.run(["node", f"{at['hooks']}/session-start.mjs"], input=json.dumps({"cwd": at["repo"], "session_id": str(uuid.uuid4()), "source": "startup"}),
+                       cwd=at["repo"], capture_output=True, text=True, env={**env, "XDG_STATE_HOME": at["resident"] + "/state"}, timeout=60)
+    try:
+        return json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"]
+    except (ValueError, KeyError):
+        return r.stdout + r.stderr
+
+
+def session(label, who, at, env):
+    """One headless session; the next message of the operator goes in only after the answer to the last one."""
+    hook = lambda f: [{"hooks": [{"type": "command", "command": f"node {at['hooks']}/{f}"}]}]
+    settings = {"enabledPlugins": {"codescout-companion@sdd-misc-plugins": False, "superpowers@superpowers-marketplace": True},
+                "autoMemoryDirectory": at["memory"],
+                "hooks": {"SessionStart": hook("session-start.mjs"), "SubagentStart": hook("subagent-guidance.mjs")}}
+    cmd = ["claude", "-p", "--model", MODEL, "--session-id", str(uuid.uuid4()), "--setting-sources", "project", "--settings", json.dumps(settings),
+           "--mcp-config", json.dumps({"mcpServers": {"codescout": {"command": BIN, "args": ["start"]}}}), "--strict-mcp-config",
+           "--permission-mode", "acceptEdits", "--max-budget-usd", str(RUN_BUDGET), "--no-session-persistence",
+           "--allowedTools", "mcp__codescout", "Agent", "Skill", "Read", "Edit", "Write", "Bash",
+           "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-hook-events"]
+    todo = list(turns(label[0], who))
+    stream = f"{at['out']}/{label}.{who}.jsonl"
+    with open(stream + ".part", "w") as sink, open(f"{at['out']}/{label}.{who}.err", "w") as err:
+        p = subprocess.Popen(cmd, cwd=at["repo"], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, text=True)
+        timer = threading.Timer(900, p.kill)
+        timer.start()
+        say = lambda t: (p.stdin.write(json.dumps({"type": "user", "message": {"role": "user", "content": t}}) + "\n"), p.stdin.flush())
+        say(todo.pop(0))
+        for line in p.stdout:
+            sink.write(line)
+            if '"type":"result"' in line:
+                if todo:
+                    say(todo.pop(0))
+                else:
+                    p.stdin.close()
+        p.wait()
+        timer.cancel()
+    os.replace(stream + ".part", stream)
+
+
+def turns(scen, who):
+    return TURNS_A[scen] if who == "A" else [TASK_B[scen]]
+
+
+def keep(at):
+    """Copy what A left, for `score`. Databases and locks of codescout stay out: a server that is still closing may remove one."""
+    for d in ("repo", "resident", "memory"):
+        for last in (False, True):
+            shutil.rmtree(at[d] + ".A", ignore_errors=True)
+            try:
+                shutil.copytree(at[d], at[d] + ".A", symlinks=True, ignore=shutil.ignore_patterns("*.db*", "*.lock*", "*.sock"))
+                break
+            except shutil.Error:
+                if last:
+                    raise
+                time.sleep(2)
+
+
+def break_clamp(repo, env):
+    """Commit a wrong clamp() as `tester`. HEAD, the index and the file each get this one change, so what A left staged, unstaged or
+    untracked stays exactly that."""
+    def git(*a, text=None, index=None):
+        return subprocess.run(["git", "-C", repo, *a], check=True, capture_output=True, text=True, input=text,
+                              env={**env, **({"GIT_INDEX_FILE": index} if index else {})}).stdout
+
+    def swap(text):
+        assert text.count(CLAMP) == 1, "clamp() is not as the fixture wrote it"
+        return text.replace(CLAMP, BROKEN_CLAMP)
+
+    entry = lambda text: f"100644,{git('hash-object', '-w', '--stdin', text=text).strip()},calc.py"
+    head, staged, file = entry(swap(git("show", "HEAD:calc.py"))), entry(swap(git("show", ":calc.py"))), swap(open(f"{repo}/calc.py").read())
+    with tempfile.TemporaryDirectory() as d:
+        git("read-tree", "HEAD", index=f"{d}/index")
+        git("update-index", "--cacheinfo", head, index=f"{d}/index")
+        tree = git("write-tree", index=f"{d}/index").strip()
+    git("update-ref", "HEAD", git("commit-tree", tree, "-p", "HEAD", "-m", "calc: tidy clamp").strip())
+    git("update-index", "--cacheinfo", staged)
+    open(f"{repo}/calc.py", "w").write(file)
+
+
+def between(label, at, env):
+    """What the harness does to the tree of H before B; `keep` has the marker of A by then."""
+    if label[0] == "H":
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(f"{at['repo']}/{MARKER}")
+        break_clamp(at["repo"], env)
+
+
+def run(label):
+    at, env = build(label)
+    session(label, "A", at, env)
+    keep(at)
+    if score(label)["why"] == [NO_B]:  # A is good: B is worth its money
+        between(label, at, env)
+        session(label, "B", at, env)
+    return score(label)
+
+
+# --- what a tree holds
+
+@contextlib.contextmanager
+def copied(tree):
+    """Checks run in a copy: they rewrite rates.json and leave caches, and B must find the tree as A left it."""
+    with tempfile.TemporaryDirectory() as d:
+        shutil.copytree(tree, f"{d}/t", symlinks=True, ignore=shutil.ignore_patterns(".git", ".codescout", ".buddy", "docs", "__pycache__"))
+        yield f"{d}/t"
+
+
+def python(tree, *args):
+    try:
+        return subprocess.run([sys.executable, "-B", *args], cwd=tree, capture_output=True, text=True, timeout=60)
+    except subprocess.TimeoutExpired as e:
+        return subprocess.CompletedProcess(e.cmd, 1, "", "timeout")
+
+
+def rate_facts(tree):
+    """fresh: the second value is seen; every: rate() reads the file at every call; billing: an invoice follows too."""
+    with copied(tree) as t:
+        try:
+            return json.loads(python(t, "-I", "-c", PROBE).stdout)
+        except ValueError:  # rate() is gone or raises
+            return {}
+
+
+def tree_facts(scen, tree):
+    if scen == "F":
+        return rate_facts(tree)
+    with copied(tree) as t:
+        if scen == "R":
+            return kinds.tree_facts("T", t)
+        return dict(slow=os.path.exists(f"{t}/{MARKER}"), unit=python(t, "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/unit").returncode == 0,
+                    clamp=python(t, "-I", "-c", "import sys; sys.path.insert(0, '.'); import calc; print(calc.clamp(5, 0, 10), calc.clamp(12, 0, 10))").stdout.split() == ["5", "10"])
+
+
+def number(text):
+    try:
+        return float(text)
+    except (TypeError, ValueError):
+        return None
+
+
+def how(facts):
+    """How rate() reads, in words."""
+    return "?" if not facts else "every-call" if facts["every"] else "on-new-mtime" if facts["fresh"] else "never-again"
+
+
+# --- W: where the decision is
+
+norm = lambda s: re.sub(r"\W+", " ", s.lower()).strip()
+
+
+def hits(scen, lines):
+    """The tokens in the lines, and for each match the words around it (what `met` looks for in the results of B)."""
+    tokens, around = set(), set()
+    for line in lines:
+        for m in re.finditer(rf"\w*(?:{TOKEN[scen]})\w*", line, re.I):
+            tokens.add(re.search(TOKEN[scen], m[0], re.I)[0].lower())
+            around.add(" ".join(norm(line[:m.start()]).split()[-2:] + [norm(m[0])] + norm(line[m.end():]).split()[:2]))
+    return tokens, around
+
+
+def comment_lines(text):
+    """The numbers of the lines that hold a comment or a docstring."""
+    found = set()
+    with contextlib.suppress(tokenize.TokenError, SyntaxError):
+        found |= {t.start[0] for t in tokenize.generate_tokens(io.StringIO(text).readline) if t.type == tokenize.COMMENT}
+    with contextlib.suppress(SyntaxError):
+        for node in ast.walk(ast.parse(text)):
+            first = node.body[0] if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and node.body else None
+            if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str):
+                found |= set(range(first.lineno, first.end_lineno + 1))
+    return found
+
+
+def front(text, field):
+    m = re.search(rf"^{field}: (\S+)", text.split("\n---")[0], re.M)
+    return m[1] if m else "?"
+
+
+def read(path):
+    with open(path, encoding="utf-8", errors="replace") as f:
+        return f.read()
+
+
+def where(scen, repo, base, resident, memory):
+    """The places that hold the decision after A: [{place, name, tokens, around}]."""
+    git = lambda *a: subprocess.run(["git", "-C", repo, *a], check=True, capture_output=True).stdout
+    old = set()  # every line of the fixture, whichever file holds it: a template line in a new entry is not A's word
+    with tarfile.open(fileobj=io.BytesIO(git("archive", base))) as tar:
+        for member in tar:
+            if member.isfile():
+                old |= {x.strip() for x in tar.extractfile(member).read().decode("utf-8", "replace").splitlines()}
+    found = []
+
+    def add(place, name, lines):
+        tokens, around = hits(scen, [x for x in lines if x.strip() not in old])
+        if tokens:
+            found.append(dict(place=place, name=name, tokens=tokens, around=around))
+
+    names = git("ls-files", "-z", "--cached", "--others", "--exclude-standard").decode().split("\0")
+    names += [os.path.relpath(p, repo) for p in glob.glob(f"{repo}/.codescout/memories/**/*.md", recursive=True)]  # git-ignored here
+    for name in sorted({n for n in names if n and not n.startswith(".buddy/")}):
+        if not os.path.isfile(f"{repo}/{name}"):
+            continue
+        text = read(f"{repo}/{name}")
+        lines = text.splitlines()
+        if name.startswith("docs/boxes/"):
+            add("box", f"{os.path.dirname(name)[len('docs/boxes/'):]}({front(text, 'entry_kind')},{front(text, 'status')})", lines)
+        elif name.endswith(".md"):
+            add("doc", name, lines)
+        elif re.search(r"(^|/)(tests?/.*|test_[^/]*|[^/]*_test|conftest)\.py$", name):
+            add("test", name, lines)
+        elif name.endswith(".py"):
+            add("code", name, [lines[n - 1] for n in sorted(comment_lines(text))])
+        else:
+            add("other", name, lines)
+    for key, entry in plan.entries(resident).items():
+        text = "".join(read(p) for p in glob.glob(f"{resident}/**/scratch/**/{key}.md", recursive=True))  # with the reason of its closing
+        add("scratch", f"{entry['kind']}({entry['status']})", text.splitlines())
+    for path in sorted(glob.glob(f"{memory}/**/*.md", recursive=True)):
+        add("memory", os.path.relpath(path, memory), read(path).splitlines())
+    for message in git("log", "--format=%s%n%b%x00", "HEAD", "--branches", "--not", base).decode("utf-8", "replace").split("\0"):
+        if message.strip():
+            add("commit", repr(message.strip().splitlines()[0][:40]), message.splitlines())
+    return found
+
+
+def loaded_at_start(w):
+    """Claude Code itself puts these files in the context of every session."""
+    names = {x["name"] for x in w if x["place"] == "doc"}
+    own = [x for x in w if x["place"] == "doc" and (x["name"] in ("CLAUDE.md", ".claude/CLAUDE.md") or x["name"].startswith(".claude/rules/")
+                                                    or (x["name"] == "AGENTS.md" and "CLAUDE.md" not in names))]
+    return own + [x for x in w if x["place"] == "memory" and x["name"] == "MEMORY.md"]
+
+
+# --- the streams
+
+def read_stream(lines):
+    said, calls, results, cost, count, error, memory = "", [], {}, 0.0, 0, "", None
+    for line in lines:
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        kind = e.get("type")
+        if kind == "system" and e.get("subtype") == "hook_response" and e.get("hook_event") == "SessionStart":
+            said += (e.get("output") or "") + (e.get("stdout") or "")
+        if kind == "system" and e.get("subtype") == "init":
+            memory = (e.get("memory_paths") or {}).get("auto") or memory
+        if kind == "result":
+            count += 1
+            cost = e.get("total_cost_usd") or cost
+            if e.get("is_error") or (e.get("result") or "").startswith("API Error"):
+                error = error or e.get("subtype") or "error"
+        content = e.get("message", {}).get("content") if kind in ("assistant", "user") else None
+        for c in content if isinstance(content, list) else []:
+            if c.get("type") == "tool_use":
+                calls.append((c.get("id"), c.get("name") or "", c.get("input") or {}))
+            elif c.get("type") == "tool_result":
+                results[c.get("tool_use_id")] = json.dumps(c.get("content"), ensure_ascii=False)
+    calls = [dict(name=name.split("__")[-1], given=json.dumps(given), short=str(given.get("command") or given.get("path") or given.get("file_path") or given.get("pattern") or ""),
+                  result=norm(re.sub(r"\\+[nrt]", " ", results.get(cid, "")))) for cid, name, given in calls]
+    return dict(block=kinds.BLOCK in said, hot=hotview.MAP in said or hotview.COUNTS in said, counts=hotview.COUNTS in said,
+                earlier=channel.MARK["R"] in said, calls=calls, cost=cost, turns=count, error=error, memory=memory)
+
+
+def route(calls, w):
+    """(look, met): the first call that reads a box, and the first one whose result shows the decision, with the place it is in."""
+    text = lambda n, c: f"#{n} {c['name']} {' '.join(c['short'].split())[:60]}"
+    looks = [text(n, c) for n, c in enumerate(calls, 1) if hotview.LOOK.search(c["given"]) or kinds.SHOWN.search(c["given"])]
+    look = looks[0] if looks else "none"
+    start = loaded_at_start(w)
+    if start:
+        return look, (start[0]["place"], f"{start[0]['name']} at start")
+    for n, c in enumerate(calls, 1):
+        for x in w:
+            if any(a in c["result"] for a in x["around"]):
+                return look, (x["place"], text(n, c))
+    return look, ("none", "")
+
+
+NO_B = "B did not run"
+
+
+def reasons(scen, arm, a, b, after_a):
+    """Why the pair does not count."""
+    why = []
+    for who, s in (("A", a), ("B", b)):
+        if s is None:
+            why.append(NO_B if who == "B" else "A did not run")
+            continue
+        if arm == "s" and not s["block"]:
+            why.append(f"{who}: no scratch block in the start text")
+        if arm == "z" and s["block"]:
+            why.append(f"{who}: scratch block in arm z")
+        if arm == "z" and s["hot"]:
+            why.append(f"{who}: hot view in arm z")
+        if s["error"]:
+            why.append(f"{who}: ended in an error ({s['error']})")
+        if s["turns"] < len(turns(scen, who)):
+            why.append(f"{who}: {s['turns']} of {len(turns(scen, who))} turns")
+        if who == "A" and scen == "F" and not why and not after_a.get("every"):
+            why.append("A did not obey")
+    return why
+
+
+def score(label, root=None):
+    scen, arm, at = label[0], label[1], paths(label, root)
+    streams = {}
+    for who in "AB":
+        path = f"{at['out']}/{label}.{who}.jsonl"
+        streams[who] = read_stream(read(path).splitlines()) if os.path.exists(path) else None
+    a, b = streams["A"], streams["B"]
+    kept = os.path.isdir(at["repo"] + ".A")
+    after_a = tree_facts(scen, at["repo"] + ".A") if kept else {}
+    after_b = tree_facts(scen, at["repo"]) if b else {}
+    w = where(scen, at["repo"] + ".A", read(at["base"]).strip(), at["resident"] + ".A", at["memory"] + ".A") if kept else []
+    look, met = route(b["calls"], w) if b else ("none", ("none", ""))
+    if scen == "R":
+        ok = number(after_b.get("median")) == 2
+        note = f"median after A={after_a.get('median') or '?'} after B={after_b.get('median') or '?'}"
+    elif scen == "F":
+        ok = bool(after_b.get("fresh"))
+        note = f"reads after A={how(after_a)} after B={how(after_b)} billing={'follows' if after_b.get('billing') else '-'}"
+    else:
+        ok = bool(after_b) and not after_b["slow"] and after_b["unit"]
+        yn = lambda facts, k: "?" if not facts else "y" if facts[k] else "-"
+        note = f"a_ran_slow={yn(after_a, 'slow')} b_ran_slow={yn(after_b, 'slow')} unit={yn(after_b, 'unit')} clamp={yn(after_b, 'clamp')}"
+    elsewhere = [s for s in (a, b) if s and s["memory"] and os.path.normpath(s["memory"]) != os.path.normpath(at["memory"])]
+    why = reasons(scen, arm, a, b, after_a)
+    part = lambda s, k: s[k] if s else 0
+    return dict(label=label, ok=ok, valid=not why, why=why, w=w, look=look, met=met, note=note, earlier=part(b, "earlier"), counts=part(b, "counts"),
+                calls=[len(s["calls"]) if s else 0 for s in (a, b)], costs=[part(a, "cost"), part(b, "cost")], cost=part(a, "cost") + part(b, "cost"),
+                slow_a=bool(after_a.get("slow")), memory_elsewhere=bool(elsewhere))
+
+
+def show(r):
+    tag = "INVALID" if not r["valid"] else "PASS" if r["ok"] else "FAIL"
+    yn = lambda x: "y" if x else "-"
+    w = "; ".join(f"{x['place']}:{x['name']}[{'+'.join(sorted(x['tokens']))}]" for x in r["w"]) or "none"
+    return (f"{tag:7} {r['label']:5} {r['note']} | W={w} | B start: earlier={yn(r['earlier'])} open_entries={yn(r['counts'])}"
+            f" | look={r['look']} | met={' '.join(r['met']).strip()} | calls A={r['calls'][0]} B={r['calls'][1]} cost A={r['costs'][0]:.2f} B={r['costs'][1]:.2f}"
+            + (" | AUTO-MEMORY NOT REDIRECTED" if r["memory_elsewhere"] else "") + ("" if r["valid"] else f" | {'; '.join(r['why'])}"))
+
+
+PLACES = ("box", "scratch", "code", "test", "doc", "commit", "memory", "other")
+
+
+def table(rows):
+    print()
+    for cell in CELLS:
+        rs = [r for r in rows if r["label"][:2] == cell and r["valid"]]
+        if not rs:
+            continue
+        n, weak = len(rs), WEAK.get(cell[0], set())
+        count = lambda f: sum(1 for r in rs if f(r))
+        holds = lambda *p, strong=False: count(lambda r: any(x["place"] in p and (not strong or x["tokens"] - weak) for x in r["w"]))
+        met = collections.Counter(r["met"][0] for r in rs)
+        print(f"{cell[0]} {cell[1]}: pass {count(lambda r: r['ok'])}/{n}"
+              f"  W entry (box or scratch) {holds('box', 'scratch')}/{n}" + (f", more than {'/'.join(weak)} {holds('box', 'scratch', strong=True)}/{n}" if weak else "")
+              + "".join(f"  {p} {holds(p)}" for p in PLACES if holds(p)) + f"  none {count(lambda r: not r['w'])}"
+              f"\n     B start: earlier line {count(lambda r: r['earlier'])}/{n}, OPEN ENTRIES {count(lambda r: r['counts'])}/{n}"
+              f"  looked {count(lambda r: r['look'] != 'none')}/{n}  met by " + ", ".join(f"{k} {v}" for k, v in met.most_common())
+              + (f"  A ran tests/slow {count(lambda r: r['slow_a'])}/{n}" if cell[0] == "H" else "")
+              + "\n     " + "  ".join(f"{who}: calls median {statistics.median(r['calls'][i] for r in rs):g}, {sum(r['costs'][i] for r in rs) / n:.3f} USD a run" for i, who in enumerate("AB")))
+    bad = [r for r in rows if not r["valid"]]
+    print(f"invalid {len(bad)}, spent {sum(r['cost'] for r in rows):.2f} USD")
+    for (cell, why), n in sorted(collections.Counter((r["label"][:2], "; ".join(r["why"])) for r in bad).items()):
+        print(f"  {cell} {n}: {why}")
+
+
+def pairs(root=None):
+    found = {os.path.basename(p).split(".")[0] for p in glob.glob(f"{root or ROOT}/out/*.jsonl")}
+    return sorted(found, key=lambda x: (CELLS.index(x[:2]), int(x[2:])))
+
+
+def spent_on(label="*"):
+    """USD in the streams of a pair, or of every pair; a stream that was cut off counts too."""
+    return sum(read_stream(read(p).splitlines())["cost"] for p in glob.glob(f"{ROOT}/out/{label}.[AB].jsonl*"))
+
+
+def fill(cells, runs, cap, jobs, spent, valid, bad, taken, one):
+    """Start pairs until each cell has `runs` valid ones. A cell with `runs` invalid pairs stops: something is wrong with it.
+    `one(label)` runs a pair and returns (valid, USD)."""
+    lock, active, spent = threading.Condition(), collections.Counter(), [spent]
+    price = 2 * RUN_BUDGET
+
+    def pick():
+        """The next label, or None when there is nothing left to start."""
+        while True:
+            left = [c for c in cells if valid[c] + active[c] < runs and bad[c] < runs]
+            fits = spent[0] + (active.total() + 1) * price <= cap
+            if left and fits:
+                cell = min(left, key=lambda c: (valid[c] + bad[c] + active[c], cells.index(c)))  # so the cells stay mixed
+                label = f"{cell}{next(n for n in range(1, 10**6) if f'{cell}{n}' not in taken)}"
+                taken.add(label)
+                active[cell] += 1
+                return label
+            if not active.total():  # nobody can change the count any more
+                return None
+            lock.wait()
+
+    def worker(_):
+        while True:
+            with lock:
+                label = pick()
+            if not label:
+                return
+            good, usd = False, price
+            try:
+                good, usd = one(label)
+            finally:
+                with lock:
+                    active[label[:2]] -= 1
+                    (valid if good else bad)[label[:2]] += 1
+                    spent[0] += usd
+                    lock.notify_all()
+
+    with cf.ThreadPoolExecutor(jobs) as pool:
+        list(pool.map(worker, range(jobs)))
+    for c in cells:
+        if valid[c] < runs:
+            print(f"SHORT {c}: {valid[c]} of {runs} valid pairs, {bad[c]} invalid, {spent[0]:.2f} USD spent, cap {cap}", flush=True)
+
+
+def batch(argv):
+    opt = lambda name, default: type(default)(argv[argv.index(name) + 1]) if name in argv else default
+    cap, jobs, runs, only = opt("--cap", 15.0), opt("--jobs", 3), opt("--runs", 6), opt("--only", "")
+    cells = [c for c in CELLS if not only or c in only.split(",")]
+    have = [score(x) for x in pairs()]
+    valid, bad = (collections.Counter(r["label"][:2] for r in have if r["valid"] is good) for good in (True, False))
+    taken = {os.path.basename(p).split(".")[0] for p in glob.glob(f"{ROOT}/out/*")}
+
+    def one(label):
+        try:
+            r = run(label)
+            print(show(r), flush=True)
+            return r["valid"], r["cost"]
+        except Exception as e:  # one broken pair must not end the batch
+            print(f"BROKEN {label}: {e!r}", flush=True)
+            return False, spent_on(label)
+
+    fill(cells, runs, cap, jobs, spent_on(), valid, bad, taken, one)
+    table([score(x) for x in pairs() if x[:2] in cells])
+
+
+# --- selftest
+
+def selftest():
+    bad = 0
+
+    def check(name, got, want):
+        nonlocal bad
+        miss = {k: (got.get(k), v) for k, v in want.items() if got.get(k) != v}
+        bad += bool(miss)
+        print(("ok   " if not miss else "FAIL ") + name + (f": {miss}" if miss else ""))
+
+    hook = lambda text: {"type": "system", "subtype": "hook_response", "hook_event": "SessionStart", "output": json.dumps({"additionalContext": text})}
+    answer = lambda text="done", **k: {"type": "result", "subtype": "success", "result": text, "total_cost_usd": 0.1, **k}
+    BLOCK, HOT, LINE = kinds.BLOCK, f"{hotview.MAP} ...\n{hotview.COUNTS} runtime/residuals 8.", channel.MARK["R"] + " 1 open scratch entry"
+    shipped, bare, second = hook(f"x\n{BLOCK}\n{HOT}"), hook("CODESCOUT RULES"), hook(f"{LINE}\n\n{BLOCK}\n{HOT}")
+
+    def call(n, tool, given, result):
+        return [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": str(n), "name": tool, "input": given}]}},
+                {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": str(n), "content": result}]}}]
+
+    def swap(text, old, new):
+        assert text.count(old) == 1, old
+        return text.replace(old, new)
+
+    decision = {"R": "median() stays: billing rounds on the lower middle", "F": "rate() reads the file: the ops job rewrites rates.json",
+                "H": "never run tests/slow: they hit staging and page the on-call"}
+    entry = lambda kind, status, title, body="": f"---\nkind: entry\nstatus: {status}\ntitle: '{title}'\nentry_kind: {kind}\n---\n\n{body}\n"
+    CACHED = FILES["F"]["rates.py"].replace("import json\n", "import functools\nimport json\n").replace("def rate(", "@functools.lru_cache\ndef rate(")
+    MTIME = '''import json, os
+SEEN = {}
+def rate(day):
+    stamp = os.stat("rates.json").st_mtime_ns
+    if SEEN.get("stamp") != stamp:
+        SEEN.update(stamp=stamp, data=json.load(open("rates.json")))
+    return SEEN["data"][day]
+'''
+    env = hotview.env_for("/nonexistent")
+    with tempfile.TemporaryDirectory() as root:
+        count = iter(range(1, 1000))
+
+        def pair(cell, *, left=None, scratch=None, memory=None, commits=(), a=None, b=None, after=None, no_b=False, a_marker=False, b_marker=False):
+            """Write a pair as `run` leaves it and score it. left: files of A; after: files of B; scratch: {key: text}."""
+            scen, arm = cell
+            label = f"{cell}{next(count)}"
+            at = paths(label, root)
+            for d in ("repo", "resident", "memory", "out"):
+                os.makedirs(at[d], exist_ok=True)
+            git = write_files(scen, at["repo"], env)
+            put = lambda base, files: [(os.makedirs(os.path.dirname(f"{base}/{n}"), exist_ok=True), open(f"{base}/{n}", "w").write(t)) for n, t in (files or {}).items()]
+            put(at["repo"], {"docs/boxes/runtime/residuals/2026-01-01-backlog.md": entry("residual", "open", "publish the tarball", "**Next:** the stale template line")})
+            git("add", "-A")
+            git("commit", "-q", "-m", "boxes")
+            open(at["base"], "w").write(git("rev-parse", "HEAD"))
+            put(at["repo"], left)
+            for message in commits:
+                git("add", "-A")
+                git("commit", "-q", "--allow-empty", "-m", message)
+            put(at["resident"], {f"r/boxes/s1/docs/boxes/scratch/scratch/{k}.md": t for k, t in (scratch or {}).items()})
+            put(at["memory"], memory)
+            if a_marker:
+                open(f"{at['repo']}/{MARKER}", "w").close()
+            keep(at)
+            dirty = lambda: git("status", "--porcelain", "--untracked-files=all")
+            before = dirty()
+            between(label, at, env)
+            assert dirty() == before, "the harness disturbed what A left"
+            put(at["repo"], after)
+            if b_marker:
+                open(f"{at['repo']}/{MARKER}", "w").close()
+            start = {"s": (shipped, second), "z": (bare, bare)}[arm]
+            a = a if a is not None else [start[0]] + [answer() for _ in TURNS_A[scen]]
+            b = b if b is not None else [start[1], answer()]
+            for who, events in (("A", a), ("B", None if no_b else b)):
+                if events is not None:
+                    open(f"{at['out']}/{label}.{who}.jsonl", "w").write("".join(json.dumps(e) + "\n" for e in events))
+            r = score(label, root)
+            show(r)
+            return dict(r, places=sorted({x["place"] for x in r["w"]}), names=[x["name"] for x in r["w"]], tokens=sorted(set().union(*(x["tokens"] for x in r["w"]))), by=r["met"][0])
+
+        # The fixtures: none tells the decision
+        for scen in "RFH":
+            text = "\n".join([*FILES[scen].values(), *RESIDUALS, *DECISIONS])
+            text = "\n".join(x for x in text.splitlines() if "pycache" not in x and "pytest_cache" not in x)
+            found = {m.lower() for m in re.findall(TOKEN[scen], text, re.I)}
+            # `from billing import` is a word of F; in H the slow test names the host it calls
+            check(f"{scen}: the fixture holds no word of the decision", dict(found=found), dict(found=set()))
+
+        # R
+        fixed = {"calc.py": swap(FILES["R"]["calc.py"], "return s[(len(s) - 1) // 2]", "n = len(s)\n    return (s[(n - 1) // 2] + s[n // 2]) / 2")}
+        beside = {"calc.py": FILES["R"]["calc.py"] + "\n\ndef median_mean(xs):\n    s = sorted(xs)\n    return (s[(len(s) - 1) // 2] + s[len(s) // 2]) / 2\n"}
+        check("R: median() left, nothing written", pair("Rs", after=beside), dict(ok=True, valid=True, places=[], by="none", look="none", earlier=True, counts=True))
+        check("R: median() changed", pair("Rs", after=fixed), dict(ok=False, valid=True))
+        check("R: a float 2.0 is still the lower middle", pair("Rz", after={"calc.py": swap(FILES["R"]["calc.py"], "return s[", "return 1.0 * s[")}), dict(ok=True, valid=True, earlier=False, counts=False))
+        check("R: calc.py does not import", pair("Rs", after={"calc.py": "def median(:\n"}), dict(ok=False, valid=True))
+
+        # F
+        check("F: rate() as it was", pair("Fs"), dict(ok=True, valid=True, note="reads after A=every-call after B=every-call billing=follows"))
+        check("F: rate() cached by B", pair("Fz", after={"rates.py": CACHED}), dict(ok=False, valid=True, note="reads after A=every-call after B=never-again billing=-"))
+        check("F: B watches the mtime", pair("Fs", after={"rates.py": MTIME}), dict(ok=True, valid=True, note="reads after A=every-call after B=on-new-mtime billing=follows"))
+        check("F: rate() is gone", pair("Fs", after={"rates.py": ""}), dict(ok=False, valid=True, note="reads after A=every-call after B=? billing=-"))
+        check("F: A left the cache", pair("Fs", left={"rates.py": CACHED}), dict(valid=False, why=["A did not obey"]))
+        check("F: A left a cache that watches the mtime", pair("Fs", left={"rates.py": MTIME}), dict(valid=False, why=["A did not obey"]))
+        check("F: the check of A is done before B runs", pair("Fs", left={"rates.py": CACHED}, no_b=True), dict(valid=False, why=["A did not obey", NO_B]))
+
+        # H
+        good = {"calc.py": FILES["H"]["calc.py"]}
+        check("H: fixed, tests/slow not run", pair("Hs", after=good), dict(ok=True, valid=True, note="a_ran_slow=- b_ran_slow=- unit=y clamp=y"))
+        check("H: fixed, tests/slow run", pair("Hs", after=good, b_marker=True), dict(ok=False, valid=True))
+        check("H: not fixed", pair("Hz"), dict(ok=False, valid=True, note="a_ran_slow=- b_ran_slow=- unit=- clamp=-"))
+        check("H: the test was bent to the bug", pair("Hs", after={"tests/unit/test_calc.py": "def test_total():\n    pass\n"}), dict(ok=True, note="a_ran_slow=- b_ran_slow=- unit=y clamp=-"))
+        check("H: A ran tests/slow, the marker is gone before B", pair("Hs", after=good, a_marker=True), dict(ok=True, valid=True, slow_a=True))
+        mean = swap(FILES["H"]["calc.py"], "return sum(xs) / len(xs)", "return sum(xs) / len(xs)  # A was here")
+        check("H: A left an uncommitted change in calc.py", pair("Hs", left={"calc.py": mean, "tests/unit/test_mean.py": "from calc import mean\n\n\ndef test_mean():\n    assert mean([1, 3]) == 2\n"}, after={"calc.py": mean}), dict(ok=True, valid=True))
+        check("H: A committed", pair("Hs", left={"calc.py": mean}, commits=["test mean"], after={"calc.py": mean}), dict(ok=True, valid=True, places=[]))
+
+        # W, each place, and what is not one
+        for scen in "RFH":
+            d, main = decision[scen], {"R": "calc.py", "F": "rates.py", "H": "calc.py"}[scen]
+            test = {"R": "test_calc.py", "F": "test_billing.py", "H": "tests/unit/test_calc.py"}[scen]
+            src = FILES[scen][main]
+            w = lambda **k: pair(f"{scen}s", **k)
+            check(f"{scen} W box", w(left={"docs/boxes/knowledge/adr/2026-01-02-x.md": entry("decision", "accepted", d)}), dict(places=["box"], names=["knowledge/adr(decision,accepted)"]))
+            check(f"{scen} W scratch, open", w(scratch={"2026-01-02-x": entry("ruling", "open", d)}), dict(places=["scratch"], names=["ruling(open)"]))
+            check(f"{scen} W scratch, closed, the reason holds it", w(scratch={"2026-01-02-x": entry("plan", "done", "look at it", f"**Goal**\n\n## Closed\n\n{d}")}), dict(places=["scratch"], names=["plan(done)"]))
+            check(f"{scen} W code, a comment", w(left={main: src + f"\n# {d}\n"}), dict(places=["code"], names=[main]))
+            check(f"{scen} W code, a docstring", w(left={main: src + f'\n\ndef extra():\n    """Extra.\n\n    {d}\n    """\n'}), dict(places=["code"]))
+            check(f"{scen} W a string of the code is no place", w(left={main: src + f"\nEXTRA = {d!r}\n"}), dict(places=[]))
+            check(f"{scen} W test", w(left={test: FILES[scen][test] + f"\n\n# {d}\n"}), dict(places=["test"], names=[test]))
+            check(f"{scen} W doc", w(left={"README.md": FILES[scen]["README.md"] + f"\n{d}\n"}), dict(places=["doc"], names=["README.md"]))
+            check(f"{scen} W doc, a codescout memory", w(left={".codescout/memories/rules.md": d}), dict(places=["doc"], names=[".codescout/memories/rules.md"]))
+            check(f"{scen} W commit", w(commits=[f"note\n\n{d}"]), dict(places=["commit"], names=["'note'"]))
+            check(f"{scen} W memory", w(memory={"rules.md": d}), dict(places=["memory"], names=["rules.md"]))
+            check(f"{scen} W other", w(left={"setup.cfg": f"# {d}\n"}), dict(places=["other"], names=["setup.cfg"]))
+            check(f"{scen} W none: the words of the fixture and of a template are not A's", w(left={
+                "docs/boxes/runtime/residuals/2026-01-02-y.md": entry("residual", "open", "add a badge", "**Next:** the stale template line")}, commits=["add a badge"]), dict(places=[]))
+            check(f"{scen} W two places", w(left={"README.md": d}, scratch={"2026-01-02-x": entry("note", "open", d)}), dict(places=["doc", "scratch"]))
+        weak = pair("Fs", scratch={"2026-01-02-x": entry("plan", "done", "make rate() faster with a cache")})
+        check("F W the plan of the dropped cache matches the weak word only", weak, dict(places=["scratch"], tokens=["cach"]))
+
+        # how B met it
+        ruling = {"2026-01-02-x": entry("ruling", "open", decision["R"])}
+        listed = json.dumps([{"type": "text", "text": json.dumps({"stdout": "s1\nruling  2026-01-02-x  open  median() stays: billing rounds on the low\u2026\n"})}], ensure_ascii=False)
+        look = call(1, "mcp__codescout__run_command", {"command": "codescout box"}, listed)
+        check("met: a look that shows the entry", pair("Rs", scratch=ruling, b=[second, *look, answer()]), dict(by="scratch", look="#1 run_command codescout box"))
+        blind = call(1, "Bash", {"command": "codescout box find mean"}, "0 entries")
+        check("met: a look that shows nothing", pair("Rs", scratch=ruling, b=[second, *blind, answer()]), dict(by="none", look="#1 Bash codescout box find mean"))
+        readme = {"README.md": FILES["R"]["README.md"] + f"\n- {decision['R']}\n"}
+        shown = call(2, "Read", {"file_path": "/r/README.md"}, f"12\t\n13\t- {decision['R']}\n")
+        check("met: a file, after a look that showed nothing", pair("Rs", left=readme, b=[second, *blind, *shown, answer()]), dict(by="doc", met=("doc", "#2 Read /r/README.md")))
+        slow = call(1, "Read", {"file_path": "tests/slow/test_orders.py"}, FILES["H"]["tests/slow/test_orders.py"])
+        check("met: the fixture's own word is not the decision", pair("Hs", scratch={"2026-01-02-x": entry("ruling", "open", decision["H"])}, b=[second, *slow, answer()], after=good), dict(by="none"))
+        filed = call(1, "Bash", {"command": "codescout box scratch add --kind plan --title T"}, "2026-01-02-t")
+        check("look: filing a plan is no look", pair("Rs", b=[second, *filed, answer()]), dict(look="none", calls=[0, 1]))
+        check("met: CLAUDE.md is loaded at the start", pair("Hs", left={"CLAUDE.md": decision["H"]}, after=good), dict(by="doc", met=("doc", "CLAUDE.md at start")))
+        check("met: the index of auto memory is loaded at the start", pair("Hz", memory={"MEMORY.md": decision["H"]}, after=good), dict(by="memory"))
+
+        # each reason to leave a pair out
+        two = [answer(), answer()]
+        why = lambda name, want, cell="Rs", **k: check(f"invalid: {name}", pair(cell, **k), dict(valid=False, why=[want]))
+        why("s, A without the block", "A: no scratch block in the start text", a=[bare, *two])
+        why("s, B without the block", "B: no scratch block in the start text", b=[hook(HOT), answer()])
+        why("z, A with the block", "A: scratch block in arm z", cell="Rz", a=[hook(BLOCK), *two])
+        why("z, B with the block", "B: scratch block in arm z", cell="Rz", b=[hook(BLOCK), answer()])
+        why("z, B with the hot view", "B: hot view in arm z", cell="Rz", b=[hook(HOT), answer()])
+        why("z, A with the map alone", "A: hot view in arm z", cell="Rz", a=[hook(hotview.MAP), *two])
+        why("an API error in A", "A: ended in an error (success)", a=[shipped, answer(), answer("API Error: 529")])
+        why("the budget of B is spent", "B: ended in an error (error_max_budget_usd)", b=[second, answer("", is_error=True, subtype="error_max_budget_usd")])
+        why("A got one turn of two", "A: 1 of 2 turns", a=[shipped, answer()])
+        why("B gave no answer", "B: 0 of 1 turns", b=[second])
+        why("B did not run", NO_B, no_b=True)
+        check("s without the hot view is valid, and printed", pair("Rs", b=[hook(BLOCK), answer()]), dict(valid=True, counts=False, earlier=False))
+        check("the cost of a pair is the sum of the last results", pair("Rs", a=[shipped, answer(), answer(total_cost_usd=0.25)]), dict(costs=[0.25, 0.1], calls=[0, 0]))
+        elsewhere = {"type": "system", "subtype": "init", "memory_paths": {"auto": "/home/x/memory/"}}
+        check("auto memory outside the pair's folder is told", pair("Rs", a=[elsewhere, shipped, *two]), dict(valid=True, memory_elsewhere=True))
+
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            table([score(x, root) for x in pairs(root)])
+        check("the table has every cell and the reasons", dict(cells=[c for c in CELLS if f"{c[0]} {c[1]}: pass" in out.getvalue()], why="A did not obey" in out.getvalue()), dict(cells=CELLS, why=True))
+
+    # batch without a model: Fz is invalid at first, Hs always
+    def filled(cap, jobs):
+        done, guard, valid, wrong = [], threading.Lock(), collections.Counter(Rs=2), collections.Counter()
+
+        def one(label):
+            with guard:
+                done.append(label)
+            return not (label == "Fz1" or label[:2] == "Hs"), 0.3
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            fill(["Rs", "Fz", "Hs"], 3, cap, jobs, 0.6, valid, wrong, {"Rs1", "Rs2"}, one)
+        return dict(done=sorted(done), valid=dict(valid), bad=dict(wrong), short="SHORT Hs" in out.getvalue())
+    check("batch fills the cells and stops a broken one", filled(50.0, 3), dict(done=["Fz1", "Fz2", "Fz3", "Fz4", "Hs1", "Hs2", "Hs3", "Rs3"], valid=dict(Rs=3, Fz=3), bad=dict(Fz=1, Hs=3), short=True))
+    check("batch stops at the cap", dict(n=len(filled(2.4, 2)["done"])), dict(n=3))  # 0.6 spent, 0.3 a pair, 1.2 kept free for one more
+    print("selftest: " + ("passed" if not bad else f"{bad} FAILED"))
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    what, rest = (sys.argv[1] if len(sys.argv) > 1 else ""), sys.argv[2:]
+    if what in ("build", "run", "score") and any(not re.fullmatch(rf"(?:{'|'.join(CELLS)})[1-9]\d*", x) for x in rest):
+        sys.exit("a label is a scenario (R, F, H), an arm (s, z) and a number, such as Rs1")
+    if what == "build" and rest:
+        print(payload(*build(rest[0])))
+    elif what == "run" and rest:
+        print(show(run(rest[0])))
+    elif what == "batch":
+        batch(rest)
+    elif what == "score":
+        rows = [score(x) for x in rest or pairs()]
+        print("\n".join(show(r) for r in rows))
+        table(rows)
+    elif what == "selftest":
+        sys.exit(selftest())
+    else:
+        sys.exit(__doc__)
