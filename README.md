@@ -91,7 +91,7 @@ Or open `/plugin`, choose **Marketplaces**, select `sdd-misc-plugins` and turn a
 ## Requirements
 
 - [Claude Code](https://claude.com/claude-code) CLI
-- [jq](https://jqlang.github.io/jq/) -- used by hook scripts for JSON parsing
+- [jq](https://jqlang.github.io/jq/) -- used by the status line, the install scripts and the release scripts
 
 ### Per-plugin requirements
 
@@ -205,13 +205,18 @@ See [sdd/README.md](./sdd/) for full documentation.
 Companion plugin for [codescout](https://github.com/mareurs/codescout) MCP server. Routes Claude to use codescout's symbol-aware tools instead of Read/Grep/Glob. Auto-detects codescout from `.mcp.json`, `~/.claude/.claude.json`, `~/.claude/settings.json`, or `~/.claude.json`.
 
 **Hooks:**
-- **session-start** -- Tool guidance, memory hints, onboarding nudge, auto-reindex + drift warnings
-- **subagent-guidance** -- Injects codescout guidance into all subagents (MCP server_instructions only reach the main agent)
-- **post-tool-guidance** -- PostToolUse soft warnings when Read/Grep/Glob are used on source files, suggests codescout alternatives
-- **worktree-activate** -- PostToolUse: creates write-guard marker + injects activate_project guidance after EnterWorktree
-- **worktree-write-guard** -- PreToolUse: hard-blocks codescout write tools in worktrees until activate_project is called
+- **session-start** -- Tool guidance, memory hints, onboarding nudge, scratch box, auto-reindex
+- **subagent-guidance** -- Tells each subagent how to load and choose codescout tools (MCP server_instructions only reach the main agent)
+- **pre-tool-guard** -- PreToolUse: refuses native Read/Grep/Glob/Bash/Edit/Write on source files and names the codescout call
+- **pre-edit-guards** -- PreToolUse: constitution rules, a warning for uncommitted changes of someone else, and the two worktree guards below
+- **worktree-activate** -- PostToolUse: creates write-guard marker + names the project to activate after EnterWorktree
+- **worktree-write-guard** -- PreToolUse: hard-blocks codescout write tools in a new worktree until the project is activated
 - **relative-write-guard** -- PreToolUse (in the same core): refuses a relative-path codescout write from a linked worktree when the session's active project is another checkout of the same repository; the answer names `workspace=<worktree>` and the absolute path
-- **ce-activate-project** -- PostToolUse: clears write-guard marker after activate_project fires
+- **cs-activate-project** -- PostToolUse: clears the write-guard marker after `workspace(action="activate")`
+- **wake-on-job-end** -- Wakes the session when a background `run_command` ends
+- **goal-stop-hook**, **box-flush-stop** -- Stop: check the goal, commit the box entries this session left
+
+The full list is `codescout-companion/hooks/hooks.json` and the mod `hooks/register.ts`; Codex uses `hooks/codex-hooks.json`.
 
 See [codescout-companion/README.md](./codescout-companion/) for details and configuration.
 

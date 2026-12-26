@@ -22,7 +22,7 @@
     {
       "name": "codescout-companion",
       "source": "./codescout-companion",
-      "description": "Companion for codescout MCP server: injects tool guidance + GitHub context into main and subagents, blocks Read/Grep/Glob/Bash/Edit/Write on source files with structured alternatives, worktree state machine (symlinks, write-guard, activate_project), auto-reindex + drift warnings",
+      "description": "Companion for codescout MCP server: injects tool guidance into main and subagents, blocks Read/Grep/Glob/Bash/Edit/Write on source files with structured alternatives, worktree state machine (symlinks, write-guard), auto-reindex",
       "author": {
         "name": "Marius"
       },
@@ -44,7 +44,7 @@
     {
       "name": "buddy",
       "source": "./buddy",
-      "description": "A Himalayan-aesthetic bodhisattva companion for Claude Code, with 9 specialist masters on demand. Standalone or composable with statusline.",
+      "description": "A Himalayan-aesthetic bodhisattva companion for Claude Code, with 12 specialist masters on demand. Standalone or composable with statusline.",
       "author": {
         "name": "Marius"
       },

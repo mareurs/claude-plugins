@@ -5,7 +5,7 @@ Native `agy` plugin bundles for this repository.
 ## Available plugins
 
 - `session-bridge/` — MCP server (`session-bridge serve`), hooks (`SessionStart`, `PreInvocation` and `Stop` via `session-bridge hook <event> --harness agy`), and the shared `coordinating-sessions` skill.
-- `codescout-companion/` — all 10 `codescout-companion` skills, plus `SessionStart` (memory pointers, auto-reindex, drift warnings), `PreInvocation` (global constitution rules, and one reminder after each compaction), and `PreToolUse` (write-time guards for `call_mcp_tool` on `codescout`; native `agy` tool calls are never blocked).
+- `codescout-companion/` — all 11 `codescout-companion` skills, plus `SessionStart` (memory pointers, auto-reindex, drift warnings), `PreInvocation` (global constitution rules, and one reminder after each compaction), and `PreToolUse` (write-time guards for `call_mcp_tool` on `codescout`; native `agy` tool calls are never blocked).
 - `buddy/` — all 12 specialist skills (`architecture-snow-lion`, `codescout-pika`, `data-leakage-snow-pheasant`, `debugging-yeti`, `docs-lotus-frog`, `ml-training-takin`, `performance-lammergeier`, `planning-crane`, `prompt-hamsa`, `refactoring-yak`, `security-ibex`, `testing-snow-leopard`).
 - `legible/` — the `explain` skill (STE rewrite / self-contained HTML diagram page).
 

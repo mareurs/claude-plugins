@@ -6,6 +6,8 @@ Hand a live work thread to a fresh session (e.g. after compaction, or one of sev
 parallel threads on this repo). **Manual and selective** — write one only when a session is
 worth resuming; a finished session needs none.
 
+`doc(...)` below is a shell call: `codescout call doc '<json>'`, the same fields as one JSON object.
+
 **Author (outgoing session):** create it as a catalog artifact so the discovery query finds it —
 `doc(action="create", kind="tracker", tags=["passover"], topic="<thread>", time_scope="dated:YYYY-MM-DD", extra={"origin_session_id":"<id>","branch":"<branch>"}, title=…, rel_path="docs/trackers/passover-<topic>-YYYY-MM-DD.md", body=…)`,
 filling State / Next actions / Working state / Anti-goals from the `docs/templates/passover-template.md`

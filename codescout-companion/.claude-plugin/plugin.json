@@ -1,6 +1,6 @@
 {
   "name": "codescout-companion",
-  "description": "Companion plugin for codescout MCP server. Injects the project system-prompt into subagents, warns on Read/Grep/Glob misuse, auto-reindexes stale projects, and surfaces drift warnings.",
+  "description": "Companion plugin for codescout MCP server. Tells subagents how to use codescout, blocks Read/Grep/Glob/Edit/Write on source files, and auto-reindexes stale projects.",
   "version": "1.28.1",
   "author": {
     "name": "Marius"

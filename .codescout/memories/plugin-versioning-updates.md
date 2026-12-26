@@ -19,10 +19,10 @@ Sources: https://code.claude.com/docs/en/plugins/loading.md ("Versions and updat
 Two marketplaces with different top-level names, entries pointing at different refs of the same plugin ("ref": "stable" / "latest"); different plugin.json versions, or no version so the SHA tells them apart. A user can add one at a ref: `owner/repo#stable`.
 
 ## Local directory source
-The docs say relative-path plugins of a local-path marketplace are read in place (edits show at the next session start or /reload-plugins). Our own measurement differs for skills and commands (they came from the cache copy): see `plugin-load-channels`.
+The docs say relative-path plugins of a local-path marketplace are read in place (edits show at the next session start or /reload-plugins). Our measurement agrees (skills reach a session that starts afterwards): see `plugin-load-channels`.
 
 ## Not known
 Whether the SHA is of the whole repository or of the plugin folder, so whether a docs-only commit changes a plugin's version. The docs do not say. A local check was inconclusive (the official marketplace is a GCS snapshot; in anthropic-agent-skills HEAD and the folder's last commit coincide). `marketplace add` refuses file:// and git:// sources and treats a local path as a directory source, so a throwaway test needs a smart-HTTP git server (git http-backend behind a CGI) or a real GitHub repository.
 
-## Decision pending
-Everyone gets the latest without a manual release: keep explicit versions and bump them from CI on merge (needed for the session-bridge Rust build), and set `autoUpdate: true` in the README's extraKnownMarketplaces snippet. Versionless is possible for a plugin with no Codex approval and no build, once the churn question above is answered. Box entry: codemode, "How Claude Code versions and auto-updates a git-hosted marketplace plugin".
+## In use
+`auto-bump.yml` bumps explicit versions on a merge to `main`, and the README snippet sets `autoUpdate: true`. Versionless is possible for a plugin with no Codex approval and no build, once the question above is answered.

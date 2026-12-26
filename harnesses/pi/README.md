@@ -103,7 +103,7 @@ Create or edit `~/.pi/agent/mcp.json`. This file is personal — keep it out of 
         "symbols",
         "symbol_at",
         "tree",
-        "semantic_search",
+        "search_by_description",
         "references",
         "read_file",
         "edit_code",
@@ -129,7 +129,7 @@ Create or edit `~/.pi/agent/mcp.json`. This file is personal — keep it out of 
       "args": ["start"],
       "lifecycle": "lazy",
       "directTools": [
-        "symbols", "symbol_at", "tree", "semantic_search", "references",
+        "symbols", "symbol_at", "tree", "search_by_description", "references",
         "read_file", "edit_code", "edit_file", "grep"
       ],
       "env": {

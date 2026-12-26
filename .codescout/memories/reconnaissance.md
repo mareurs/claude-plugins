@@ -11,7 +11,7 @@ sessions per the reconnaissance skill's routing). Cap ~10 rules; consolidate pas
   version bump, `dev-install`, or symlink change updates the record but not the running
   process. To learn which file a hook actually executes, emit `CLAUDE_PLUGIN_ROOT` /
   `BASH_SOURCE` from a hook that fires (e.g. a one-line breadcrumb at the top of
-  `post-tool-use.sh`, which runs on every tool call) and read it back — never infer from
+  `hook_dispatch.py`, which runs on every buddy event) and read it back — never infer from
   the record. Confirm that boundary value before forming hypotheses.
   (Origin: 2026-06-13 summon-path debug — the frozen root was the repo via a `0.1.0` dev
   symlink while the record named a cache copy. That symlink has since been removed: buddy
