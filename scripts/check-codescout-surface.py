@@ -32,8 +32,10 @@ KNOWN = set("""
 read_file tree grep create_file edit_file run_command symbols references symbol_at edit_code memory search_by_description workspace get_guide
 doc librarian artifact artifact_event artifact_augment artifact_refresh read_markdown edit_markdown approve_write index onboarding call_graph
 semantic_search replace_symbol insert_code remove_symbol edit_lines create_or_update_file
+find_symbol list_symbols activate_project find_references search_pattern list_dir goto_definition hover
 """.split())
 SHELL_TOOLS = ("doc", "librarian")  # served by `codescout call`, not by MCP
+NOUNS = {"binary", "repo", "repository", "project", "server", "serves", "tool", "tools", "version"}  # "codescout binary" is prose
 # (file, retired name): why the file must still hold it. An entry that matches nothing is a finding.
 OLDER = "reads the calls of a server that is older than the plugin"
 EXEMPT = {
@@ -41,7 +43,7 @@ EXEMPT = {
         "contracts/operation-observation-v1.schema.json": ("semantic_search", "call_graph"),
         "hooks/observation-contract.mjs": ("semantic_search", "call_graph"),
         "hooks/codex-hooks.json": ("semantic_search",),
-        "hooks/core/post-tool.mjs": ("semantic_search",),
+        "hooks/core/post-tool.mjs": ("semantic_search", "activate_project"),
         "hooks/register.ts": ("semantic_search",),
     }.items() for name in names},
     **{("buddy/scripts/hook_helpers.py", name): OLDER for name in ("read_markdown", "edit_markdown")},
@@ -54,7 +56,7 @@ EXEMPT = {
 SKIP = re.compile(r"^docs/|/docs/|(^|/)(tests?|evals?|fixtures|baselines|spikes|node_modules)/|\.test\.|CHANGELOG|^\.codescout/memories/research/"
                   r"|^scripts/check-codescout-surface\.py$")
 HISTORY = re.compile(r"changelog|history|release notes|version log", re.I)
-CALL = re.compile(r"(?<![\w./-])([a-z_]+)\(((?:[^()\"']|\"(?:\\.|[^\"\\])*\"|'[^']*'|\([^()]*\))*)")
+CALL = re.compile(r"(?<![\w./-])(?<!function )(?<!def )([a-z_]+)\(((?:[^()\"']|\"(?:\\.|[^\"\\\n])*\"|'[^'\n]*'|\([^()\n]*\))*)")
 KEYWORD = re.compile(r"(?:^|[,\s{])([a-z_]+)\s*=(?![=>])")
 
 
@@ -117,8 +119,46 @@ def check(path, text, surface, route_text=""):
         if action and spec["actions"] and action not in spec["actions"]:
             out.append((n, f"{form}: `{tool}` has no action `{action}`"))
 
-    script = re.search(r"\.(mjs|js|ts)$", path)  # a plain backtick there opens a template literal, an escaped one is in the text
-    for n, line, fenced in lines_of(path, text):
+    script = re.search(r"\.(mjs|js|tsx?)$", path)  # a plain backtick there opens a template literal, an escaped one is in the text
+    kept = list(lines_of(path, text))
+    # The calls are read over the whole text, since a call may span lines. A line that no agent reads is an empty line there.
+    whole = [""] * (len(text.splitlines()) + 1)
+    for n, line, _ in kept:
+        line = line.replace('\\\\"', '"').replace('\\"', '"')
+        line = line if path.endswith(".md") else line.replace("\\n", "  ")
+        whole[n] = re.sub(r"(?:mcp__codescout__|\bcodescout_)(?=[a-z_]+\()", "", line)
+    whole = "\n".join(whole)
+    line_of = lambda m: whole.count("\n", 0, m.start())
+
+    for m in CALL.finditer(whole):
+        n, tool, args = line_of(m), m[1], m[2]
+        if whole[m.end():m.end() + 1] != ")":
+            args = args.split("\n")[0]  # not closed: only its own line can belong to it
+        bare = re.sub(r'"(?:\\.|[^"\\])*"|\'[^\']*\'|\{.*\}|\[.*\]', '""', args)
+        keys = KEYWORD.findall(bare)
+        action = re.search(r"\baction\s*=\s*[\"']([a-z_]+)", args)
+        action = action and action[1]
+        first = re.match(r"\s*([a-z_]*)\s*(,|$)?", args)  # doc(move), doc(update, patch=...)
+        if tool in SHELL_TOOLS and (keys or first[1] in surface.tools[tool]["actions"]):
+            if tool not in routed and tool not in surface.served:
+                out.append((n, f"{tool}(…): no MCP tool, and the text does not say `codescout call {tool}`"))
+            judge(n, tool, keys, action, f"{tool}(…)")
+        elif tool in surface.served:
+            spec = surface.tools[tool]
+            if first[1] and first[2] is not None and spec["actions"] and first[1] not in spec["params"]:
+                action = action or first[1]
+            judge(n, tool, keys, action, f"{tool}(…)")
+        elif tool in retired and "_" not in tool and keys:  # with an underscore the bare name is a finding already
+            out.append((n, f"{tool}(…): codescout does not serve this tool"))
+    for m in re.finditer(r"codescout call ([a-z_]+) '(\{[^']*\})'", whole):
+        try:
+            args = json.loads(m[2])
+        except ValueError:
+            continue  # an illustration with a gap
+        if m[1] in surface.tools:
+            judge(line_of(m), m[1], args, args.get("action"), f"codescout call {m[1]}")
+
+    for n, line, fenced in kept:
         for m in re.finditer(r"mcp__codescout__(?:\(([a-z_|]+)\)|([a-z][a-z_]*))", line):
             for name in (m[1] or m[2]).split("|"):
                 if name.strip("_") and name not in surface.served and name not in KNOWN:
@@ -128,33 +168,15 @@ def check(path, text, surface, route_text=""):
         for m in re.finditer(rf"(?<![\w])({words})(?![\w])", line) if words else ():
             if not re.search(r"mcp__codescout__(\([a-z_|]*)?$", line[:m.start()]):
                 out.append((n, f"{m[1]}: codescout does not serve this tool"))
-        for m in CALL.finditer(line.replace('\\\\"', '"').replace('\\"', '"')):
-            tool, args = m[1], m[2]
-            bare = re.sub(r'"(?:\\.|[^"\\])*"|\'[^\']*\'|\{.*\}|\[.*\]', '""', args)
-            keys = KEYWORD.findall(bare)
-            action = re.search(r"\baction\s*=\s*[\"']([a-z_]+)", args)
-            action = action and action[1]
-            first = re.match(r"\s*([a-z_]*)", args)[1]  # doc(move), doc(update, patch=...)
-            if tool in SHELL_TOOLS and (keys or first in surface.tools[tool]["actions"]):
-                if tool not in routed and tool not in surface.served:
-                    out.append((n, f"{tool}(…): no MCP tool, and the text does not say `codescout call {tool}`"))
-                judge(n, tool, keys, action, f"{tool}(…)")
-            elif tool in surface.served and keys:
-                judge(n, tool, keys, action, f"{tool}(…)")
-            elif tool in ("artifact", "index", "onboarding") and tool in retired and "action" in keys:
-                out.append((n, f"{tool}(…): codescout does not serve this tool"))
         spans = [line] if fenced else re.findall(r"\\`([^`]+?)\\`" if script else r"`([^`]+?)`", line)
         for span in spans:
-            for m in re.finditer(r"(?:^|[;|(]|&&|<binary>)\s*(?:codescout |(?<=<binary>) ?)([a-z][a-z-]*)(?=\s|$|\\)", span):
-                if m[1] not in surface.subcommands:
+            span = span.replace('\\"', '"')
+            for m in re.finditer(r"(?:^|[;|(\"']|&&|<binary>)\s*(?:codescout |(?<=<binary>) ?)([a-z][a-z-]*)(?=[\s\\\"')]|$)", span):
+                if m[1] not in surface.subcommands | NOUNS:
                     out.append((n, f"codescout {m[1]}: no such subcommand"))
-            for m in re.finditer(r"codescout call ([a-z_]+) '(\{.*\})'", span):
-                try:
-                    args = json.loads(m[2])
-                except ValueError:
-                    continue  # an illustration with a gap
-                if m[1] in surface.tools:
-                    judge(n, m[1], args, args.get("action"), f"codescout call {m[1]}")
+            for m in re.finditer(r"codescout call ([a-z_]+)(?=\s|$)", span):
+                if m[1] not in surface.tools and m[1] != "help":
+                    out.append((n, f"codescout call {m[1]}: no such tool"))
     return sorted(set(out))
 
 
@@ -174,7 +196,7 @@ def main(argv):
         return 3
     surface = Surface.read(binary)
     files = subprocess.run(["git", "-C", str(ROOT), "ls-files"], capture_output=True, text=True, check=True).stdout.splitlines()
-    files = [f for f in files if re.search(r"\.(md|mjs|js|ts|py|sh|json)$", f) and not SKIP.search(f) and (ROOT / f).is_file()]
+    files = [f for f in files if re.search(r"\.(md|mjs|js|tsx?|py|sh|json)$", f) and not SKIP.search(f) and (ROOT / f).is_file()]
     findings, used = [], set()
     for name in sorted(surface.served - KNOWN):
         findings.append(f"scripts/check-codescout-surface.py: codescout serves `{name}`; add it to KNOWN")

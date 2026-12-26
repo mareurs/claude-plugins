@@ -23,12 +23,16 @@ Run it outside an agent's process tree (`systemd-run --user --pipe --wait ...`):
 codescout server of any agent above it.
 
 First result, 2026-12-26, sonnet, one run each: D PASS 0.204 USD, V PASS 0.141, M PASS 0.066; no codescout call refused.
+The same runs with the skill texts of 3f16b6ae, which wrote doc(...) as a tool call (ACC_PLUGINS): D, V and M pass as well, 0.350 USD.
+codescout's own instructions show the agent the shell form, so a pass does not prove that a skill's text is right. That is the
+work of scripts/check-codescout-surface.py; this tier shows that the way from the skill to the state on disk is open.
 """
 import json, os, re, shutil, subprocess, sys, tempfile, threading, uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(f"{HERE}/../../..")
 BIN = os.environ.get("CODESCOUT_BIN") or shutil.which("codescout") or "codescout"
+PLUGINS = os.environ.get("ACC_PLUGINS") or REPO  # another checkout, to run the texts of another commit
 MODEL = os.environ.get("ACC_MODEL", "sonnet")
 OUT = os.environ.get("ACC_OUT") or os.path.join(tempfile.gettempdir(), "skill-calls")
 RUN_BUDGET = 1.5
@@ -217,7 +221,7 @@ def run(scen, n):
     os.makedirs(top)
     repo, env = seed(scen, top)
     cmd = ["claude", "-p", TASK[scen], "--model", MODEL, "--session-id", str(uuid.uuid4()), "--setting-sources", "project",
-           "--plugin-dir", f"{REPO}/codescout-companion", "--plugin-dir", f"{REPO}/sdd",
+           "--plugin-dir", f"{PLUGINS}/codescout-companion", "--plugin-dir", f"{PLUGINS}/sdd",
            "--mcp-config", json.dumps({"mcpServers": {"codescout": {"command": BIN, "args": ["start"]}}}), "--strict-mcp-config",
            "--permission-mode", "acceptEdits", "--max-budget-usd", str(RUN_BUDGET), "--no-session-persistence",
            "--allowedTools", "mcp__codescout", "Agent", "Skill", "Read", "Edit", "Write", "Bash",
