@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, rmSync, readFileSync, existsSync, symlinkSync }
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import DEF, { READER, CHILD_ENV, readerPermissions, registerReader, bridgeBin, makeToolExecute } from '../plugins/session-bridge.js';
+import DEF, { READER, CHILD_ENV, readerPermissions, registerReader, bridgeBin, makeToolExecute, runBridge } from '../plugins/session-bridge.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FAKE_DIR = join(HERE, 'fixtures', 'fake-bridge');
@@ -264,9 +264,14 @@ await ok('hard_bound: a bridge that ignores SIGTERM cannot hang a tool call', as
 await ok('a SIGTERMed bridge gets more than 3 s to remove its ask fork before SIGKILL', async () => {
   const log = join(SANDBOX, 'term.json');
   await withEnv(fake({ FAKE_SB_LOG: log, FAKE_SB_TERM_MS: '3500' }), async () => {
-    const exec = makeToolExecute('ask_session', { timeoutMs: 200 });
-    await assert.rejects(exec({ target: 't', question: 'q' }, { sessionID: 'ses_x' }), /timed out/);
-    await new Promise((r) => setTimeout(r, 4200));
+    // Abort only after the fake has written `.ready`: its SIGTERM handler is installed by then. A
+    // fixed short timeout can signal a node process that still boots, which then dies at once.
+    const abort = new AbortController();
+    const run = runBridge({ args: ['call', 'ask_session'], stdin: '{}', timeoutMs: 60_000, signal: abort.signal });
+    for (let i = 0; i < 600 && !existsSync(`${log}.ready`); i++) await new Promise((r) => setTimeout(r, 50));
+    assert.equal(existsSync(`${log}.ready`), true, 'the fake bridge did not start in 30 s');
+    abort.abort();
+    await assert.rejects(run, /cancelled/); // settles when the bridge exits, by itself or by SIGKILL
     assert.equal(existsSync(`${log}.term`), true, 'the bridge was killed before its cleanup finished');
   });
 });

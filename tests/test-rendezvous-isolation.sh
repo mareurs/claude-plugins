@@ -23,13 +23,22 @@ REAL_STATE="$HOME/.local/state"
 REAL_RV="$REAL_STATE/codescout/servers"
 FIXTURE_SID="sid-isolation-probe-$$"
 
-# Session value of every real rendezvous slot, order-independent. Compared
+# Session value of each real rendezvous slot that the hook could stamp from here:
+# the slots whose ppid is an ancestor of this script. The slots of other live
+# sessions change while the test runs, so they are left out. Compared
 # before/after, this detects a stamp landing in the user's real state dir.
+ANCESTORS=" "
+p=$$
+while [ "${p:-0}" -gt 1 ]; do
+  ANCESTORS="$ANCESTORS$p "
+  p=$(ps -o ppid= -p "$p" 2>/dev/null | tr -d ' ')
+done
 rv_fingerprint() {
-  [ -d "$REAL_RV" ] || { echo "ABSENT"; return; }
-  local f
-  for f in "$REAL_RV"/*.json; do
+  local f slot_ppid
+  for f in "${1:-$REAL_RV}"/*.json; do
     [ -e "$f" ] || continue
+    slot_ppid=$(jq -r '.ppid // ""' "$f" 2>/dev/null)
+    case "$ANCESTORS" in *" $slot_ppid "*) ;; *) continue ;; esac
     echo "$(basename "$f") $(jq -r '.session // ""' "$f" 2>/dev/null)"
   done | sort | md5sum | cut -d' ' -f1
 }
@@ -58,6 +67,7 @@ fi
 ISO="$T/iso-state"
 mkdir -p "$ISO/codescout/servers"
 printf '{"pid":999999,"ppid":%s,"cwd":"%s"}' "$$" "$T" > "$ISO/codescout/servers/999999.json"
+ISO_BEFORE=$(rv_fingerprint "$ISO/codescout/servers")
 make_git_repo "$T/p"
 # write_mcp_json fixture uses fake-ce which doesn't match detect.mjs's
 # /codescout/ regex; write directly with a matching command so HAS_CODESCOUT
@@ -74,6 +84,16 @@ if [ "$STAMPED" = "$FIXTURE_SID" ]; then
 else
   fail "session-start.mjs stamps rendezvous slots under XDG_STATE_HOME" \
     "slot session='$STAMPED', expected '$FIXTURE_SID'"
+fi
+
+# --- The fingerprint of Test 3 sees that stamp, and no slot of another session. ---
+ISO_AFTER=$(rv_fingerprint "$ISO/codescout/servers")
+printf '{"pid":999998,"ppid":999997,"session":"another-session"}' > "$ISO/codescout/servers/999998.json"
+if [ "$ISO_BEFORE" != "$ISO_AFTER" ] && [ "$(rv_fingerprint "$ISO/codescout/servers")" = "$ISO_AFTER" ]; then
+  pass "the fingerprint sees a stamp in our own slot and ignores another session's slot"
+else
+  fail "the fingerprint sees a stamp in our own slot and ignores another session's slot" \
+    "before $ISO_BEFORE, stamped $ISO_AFTER"
 fi
 
 # --- The leak probe: one hook invocation under the suite's AMBIENT env. ---
