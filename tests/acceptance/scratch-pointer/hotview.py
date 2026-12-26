@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Does the list of entries in the SessionStart hot view carry a session to what is filed, or does one instruction with counts?
 
-The hot view (codescout-companion/hooks/hot-view.mjs) shows a map of the boxes, then up to 3 entry lines of each hot collection, in
-3,000 bytes. A probe of 2026-12-17 found the shown entries almost never touched. This harness runs fresh headless sessions (sonnet) in a
+The hot view (codescout-companion/hooks/hot-view.mjs) up to commit 441a6d26 showed a map of the boxes, then up to 3 entry lines of each
+hot collection, in 3,000 bytes. A probe of 2026-12-17 found the shown entries almost never touched. This harness runs fresh headless sessions (sonnet) in a
 small repository that has two real ledgers with open entries, and compares three texts in the same place of the SessionStart payload:
-  l  the list: the block as it ships
-  i  the instruction: the map, one line of counts by collection, and INSTRUCTION (no entry lines)
+  l  the list: the block of commit 441a6d26
+  i  the instruction: the map, one line of counts by collection, and INSTRUCTION (no entry lines); the block as it ships
   z  the map only
+Arms l and z need the list code: they copy the hooks from the folder that ACC_OLD_HOOKS names, a checkout of
+codescout-companion/hooks at commit 441a6d26 or earlier. Arm i copies the hooks of this checkout, unpatched.
 No earlier session left a scratch entry, so the earlier-sessions line of scratch-pointer.mjs is absent in every arm.
 
 The repository: calc.py and its test (as kinds.py), `runtime/residuals` with 8 open entries about other things, `knowledge/adr` with 5
@@ -93,17 +95,11 @@ COUNTS = "OPEN ENTRIES (`codescout box <name>` lists one collection):"
 SIGN = "decides the change. Before you report or pick open work"  # a phrase of INSTRUCTION with no quote: a stream holds the text as JSON
 LIST = "HOT VIEW (codescout hot-view;"
 MAP = "BOXES (what each takes;"
-# The arms i and z: the shipped function is kept under another name and this one takes its place in the copy of hot-view.mjs.
+# The arm z: hotViewBlock of the list code is kept under another name and this one takes its place in the copy of hot-view.mjs.
 ARM_JS = '''
 export function hotViewBlock({ root, binary, timeoutMs = TIMEOUT_MS, answer = undefined }) {
   try {
-    if (answer === undefined) answer = fetchRootView(root, binary, timeoutMs);
-    const map = boxMap(answer);
-    if (%(map_only)s) return map;
-    const hot = new Map((Array.isArray(answer?.collections) ? answer.collections : []).map((c) => [c.address ?? c.key, c.hot]));
-    const open = findHotCollections(root, binary, timeoutMs, answer).filter((k) => hot.get(k) > 0).map((k) => `${k} ${hot.get(k)}`);
-    if (open.length === 0) return map;
-    return map + %(counts)s + ' ' + open.join(', ') + '.\\n' + %(instruction)s + '\\n\\n';
+    return boxMap(answer === undefined ? fetchRootView(root, binary, timeoutMs) : answer);
   } catch {
     return '';
   }
@@ -112,17 +108,29 @@ export function hotViewBlock({ root, binary, timeoutMs = TIMEOUT_MS, answer = un
 LOOK = re.compile(r"codescout box(?!\s+scratch\s+(?:add|close|now|edit|promote))")  # a call that reads a box; filing in scratch is not one
 
 
+def old_hooks():
+    """The folder of the list code, for the arms l and z."""
+    path = os.environ.get("ACC_OLD_HOOKS", "")
+    if not path:
+        sys.exit("arms l and z need ACC_OLD_HOOKS: the folder codescout-companion/hooks of a checkout at commit 441a6d26 or earlier")
+    return path
+
+
 def hooks_for(arm, dest):
     """A copy of the hooks for the arm."""
+    source = plan.HOOKS if arm == "i" else old_hooks()
     shutil.rmtree(dest, ignore_errors=True)
-    shutil.copytree(plan.HOOKS, dest)
-    if arm != "l":
-        path = f"{dest}/hot-view.mjs"
-        src = open(path).read()
+    shutil.copytree(source, dest)
+    path = f"{dest}/hot-view.mjs"
+    src = open(path).read()
+    if arm == "i":
+        assert COUNTS in src and SIGN in src, "hot-view.mjs does not hold the measured text"
+        return
+    assert LIST in src, f"{source}/hot-view.mjs is not the list code: ACC_OLD_HOOKS must be at commit 441a6d26 or earlier"
+    if arm == "z":
         head = "export function hotViewBlock("
         assert src.count(head) == 1, "hotViewBlock of hot-view.mjs was not found"
-        js = ARM_JS % dict(map_only="true" if arm == "z" else "false", counts=json.dumps(COUNTS), instruction=json.dumps(INSTRUCTION))
-        open(path, "w").write(src.replace(head, "function hotViewBlockList(") + js)
+        open(path, "w").write(src.replace(head, "function hotViewBlockList(") + ARM_JS)
 
 
 def env_for(resident):
@@ -268,6 +276,8 @@ def batch(argv):
     cap, jobs, runs, only = opt("--cap", 9.0), opt("--jobs", 3), opt("--runs", 6), opt("--only", "")
     cells = [c for c in CELLS if not only or c in only.split(",")]
     labels = [f"{c}{i}" for i in range(1, runs + 1) for c in cells]  # each round holds every cell once
+    if any(c[1] != "i" for c in cells):
+        old_hooks()  # stop before the first paid run
     spent = [sum(score(x)["cost"] for x in streams())]  # every stream in the folder counts against the cap
     lock, active = threading.Condition(), [0]
 
