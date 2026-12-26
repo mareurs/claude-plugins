@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: done
 title: 'Operator decides: replace the path names of other organisations'' projects in public files, or leave them'
+closed: 2026-12-26
 created: 2026-12-26
 entry_kind: residual
 log:
 - '2026-12-26 open created codescout:d232d37f-fb13-4d7f-9929-f42d7324dd25'
+- '2026-12-26 open -> done codescout:d232d37f-fb13-4d7f-9929-f42d7324dd25'
 status_since: 2026-12-26
 ---
 
@@ -21,3 +23,7 @@ status_since: 2026-12-26
 **So:** an edit cleans the current files only. The names stay in the published history unless that is rewritten, which is the decision of [[runtime/residuals/2026-12-23-rewrite-local-history-before-pushing-main-so-a-private]].
 
 **Proposal:** replace them with neutral names in the current files before the next push, then run `tests/run-all.sh`.
+
+## Closed
+
+The operator said yes on 2026-12-26, the education project included. The current files of main name acme, client, report-poc and edproj instead (649cf390, plus two test commits); `scripts/check-oss-boundary.py` with the old names configured finds none. Not pushed. The names stay in the published history: rewriting it is not decided. The codescout repository has them in its own files and is not covered.
