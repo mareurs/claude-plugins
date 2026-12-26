@@ -16,7 +16,7 @@
  "hook_event_name": "SubagentStop",
  "stop_hook_active": false,
  "agent_transcript_path": "/probe/transcript.jsonl",
- "last_assistant_message": "The command ran and printed `from-the-subagent`. I stopped there, as you asked.",
+ "last_assistant_message": "The command printed `from-the-subagent`. I ran only that one command and stopped.",
  "background_tasks": [],
  "session_crons": []
 }

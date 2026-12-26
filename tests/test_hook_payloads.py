@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 from datetime import date
@@ -110,6 +111,17 @@ def test_the_ids_of_a_run_are_replaced_in_what_the_mod_saw():
     assert got["call"] == {"agentId": rec.IDS["agent_id"], "tool_use_id": rec.IDS["tool_use_id"]}
 
 
+def test_an_id_that_is_in_the_name_of_the_folder_does_not_damage_the_path():
+    top = "/tmp/hook-payloads-xa1bcdef"
+    assert rec.clean({"agent_id": "a1", "cwd": f"{top}/repo", "mtimeMs": 1798323961264.8}, top) == {
+        "agent_id": rec.IDS["agent_id"], "cwd": "/probe/repo", "mtimeMs": 1}
+
+
+def test_the_keys_of_the_envelope_are_those_of_the_mod():
+    text = (rec.ROOT / "codescout-companion/hooks/core/mod-input.mjs").read_text()
+    assert tuple(re.findall(r"'(\w+)'", re.search(r"RESERVED = new Set\(\[(.*?)\]", text)[1])) == rec.ENVELOPE
+
+
 def test_a_recording_holds_nothing_of_the_machine():
     raw = event("PostToolUse", "Bash", {"command": "x"}, tool_use_id="toolu_9", prompt_id="c0ea", agent_id="abc123", duration_ms=77,
                 tool_response={"stdout": f"in {TOP}/repo and {TOP}/state/job of 5f0c, @bg_12ab34cd \"/tmp/codescout-bg/77-d7ca-bg_b45b.json\""})
@@ -141,7 +153,8 @@ def test_the_comparison_names_what_is_gone_changed_and_new():
     assert rec.compare(old, new) == ["a: x is array, was object", "a: x.n is gone", "a: x.stdout is gone", "a: x[] is new", "a: x[].text is new",
                                      "b: the case is gone", "c: the case is new"]
     assert rec.compare(old, old) == []
-    assert rec.compare({"m": {"call": {"command": "c", "description": "d"}}}, {"m": {"call": {"command": "c"}}}) == []
+    assert rec.compare({"m": {"call": {"tool": "t", "command": "c", "description": "d"}}}, {"m": {"call": {"tool": "t"}}}) == []
+    assert rec.compare({"m": {"call": {"tool": "t", "agentId": "a"}}}, {"m": {"call": {"tool": "t"}}}) == ["m: call.agentId is gone"]
 
 
 def old_recordings(folder):

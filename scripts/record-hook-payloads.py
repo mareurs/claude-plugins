@@ -110,8 +110,18 @@ export const register: Register = on => {
       const mcp = (tool: string, args: any) => $.mcp.call('codescout', tool, args)
       await put($, 'host', {
         'tool.list': (await $.tool.list()).filter((t: any) => ['Bash', 'mcp__codescout__run_command'].includes(t.name)).map(brief),
-        'mcp.call': { run_command: await mcp('run_command', { command: "echo '== 4 passed in 0.10s =='", effect: 'read' }), read_file: await mcp('read_file', { path: e.file_path }),
-          read_file_range: await mcp('read_file', { path: e.file_path, offset: 2, limit: 2 }) },
+        'mcp.call': {
+          run_command: await mcp('run_command', { command: "echo '== 4 passed in 0.10s =='", effect: 'read' }),
+          read_file: await mcp('read_file', { path: e.file_path }),
+          read_file_range: await mcp('read_file', { path: e.file_path, offset: 2, limit: 2 }),
+          read_file_head: await mcp('read_file', { path: 'n300.txt' }),
+          read_file_outline: await mcp('read_file', { path: 'n3000.txt' }),
+          read_file_cut: await mcp('read_file', { path: 'n3000.txt', offset: 11, limit: 2500 }),
+          read_file_past: await mcp('read_file', { path: 'n300.txt', offset: 900, limit: 2 }),
+          read_file_empty: await mcp('read_file', { path: 'empty.txt' }),
+          read_file_md_range: await mcp('read_file', { path: 'doc.md', offset: 3, limit: 1 }),
+          read_file_md_past: await mcp('read_file', { path: 'doc.md', offset: 90, limit: 1 }),
+        },
       })
     }
     const result = await next(e)
@@ -121,6 +131,7 @@ export const register: Register = on => {
 }
 """
 HOST_NOUNS = sorted(set(re.findall(r"'([a-z]+\.[a-zA-Z]+)': ", TAP_MOD)))
+ENVELOPE = ("tool", "tool_use_id", "agentId", "consent", "requestMeta")  # RESERVED of the companion's hooks/core/mod-input.mjs
 IDS = {
     "session_id": "11111111-1111-4111-8111-111111111111",
     "prompt_id": "22222222-2222-4222-8222-222222222222",
@@ -176,14 +187,15 @@ def pick_mod(picked, mod):
 
 def clean(payload, top, events=None):
     """The payload without the paths, ids and times of the run; the ids are those of `events`, by default of the payload."""
-    swaps = [*{(e[key], fixed) for e in events or [payload] for key, fixed in IDS.items() if e.get(key)}, (top, "/probe")]
+    ids = {(e[key], fixed) for e in events or [payload] for key, fixed in IDS.items() if e.get(key)}
+    swaps = [(top, "/probe"), *sorted(ids, key=lambda swap: -len(swap[0]))]
 
     def walk(value, key=""):
         if isinstance(value, dict):
             return {walk(k): walk(v, k) for k, v in value.items()}
         if isinstance(value, list):
             return [walk(v) for v in value]
-        if key == "duration_ms":
+        if key in ("duration_ms", "mtimeMs"):
             return 1
         if not isinstance(value, str):
             return value
@@ -206,10 +218,10 @@ def clean(payload, top, events=None):
 
 
 def shape(value, path=""):
-    """{dotted path: type}. The model writes tool_input and a call's description, so they do not count."""
+    """{dotted path: type}. What the model writes does not count: tool_input, and in the view of a mod the keys of a call that are not the envelope's."""
     kind = {dict: "object", list: "array", str: "string", bool: "boolean", int: "number", float: "number", type(None): "null"}[type(value)]
     got = {path: kind} if path else {}
-    if path == "call.description":
+    if path == "agent.spawn.description" or path.startswith("call.") and path.split(".")[1] not in ENVELOPE:
         return {}
     if path == "tool_input":
         return got
@@ -311,7 +323,9 @@ def session(top):
     env = {k: v for k, v in os.environ.items() if not re.match(r"CLAUDE_CODE|CLAUDECODE|CODEX_|ANTIGRAVITY|CODESCOUT_", k)}
     env.update(PATH=f"{bin_dir}:{env['PATH']}", XDG_STATE_HOME=f"{top}/state", XDG_CACHE_HOME=f"{top}/cache", CODESCOUT_RESIDENT_ROOT=f"{top}/resident")
     subprocess.run(["git", "init", "-q", "-b", "main", repo], env=env, check=True)
-    Path(f"{repo}/lines.txt").write_text("one\ntwo\n\nfour\nfive\n")
+    for name, text in {"lines.txt": "one\ntwo\n\nfour\nfive\n", "empty.txt": "", "doc.md": '# T\n\n{"ok": false, "error": "no such user"}\n',
+                       "n300.txt": "".join(f"{n}\n" for n in range(1, 301)), "n3000.txt": "".join(f"{n}\n" for n in range(1, 3001))}.items():
+        Path(f"{repo}/{name}").write_text(text)
     tap = {"hooks": [{"type": "command", "command": f"{sys.executable} -I {top}/tap.py {log}"}]}
     done = subprocess.run(
         ["claude", "-p", PROMPT, "--model", "haiku", "--max-budget-usd", MAX_USD, "--setting-sources", "project", "--no-session-persistence",

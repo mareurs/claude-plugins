@@ -46,6 +46,11 @@ test('an isolated subagent works in its own folder; a list that fails leaves the
   assert.deepEqual([input.agent_id, input.agent_type, input.cwd], [call.agentId, undefined, classic.cwd]);
 });
 
+test('no key of the envelope is an argument of the tool', async () => {
+  const e = { tool: 'Bash', tool_use_id: 't', agentId: '', consent: 'x', requestMeta: {}, command: 'ls' };
+  assert.deepEqual((await toHookInput(host(load('bash-pass')), e, 'PreToolUse')).tool_input, { command: 'ls' });
+});
+
 test('a text result of an MCP tool is read as one block', () => {
   assert.deepEqual(toolResponseOf({ result: 'a' }, true), [{ type: 'text', text: 'a' }]);
   assert.deepEqual(toolResponseOf({ result: { x: 1 }, text: 'b' }, true), [{ type: 'text', text: 'b' }]);

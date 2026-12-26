@@ -18,8 +18,12 @@ status_since: 2026-12-26
 
 **Root cause:** the mod's tests answered `mcp.call` with invented replies (`1 lines\nx`), and the pattern was written to fit them.
 
-**Fix:** one pattern for both forms, `N line(s)` and one empty line; the lines are counted as native Read counts them; for a range the total is the last line that is known.
+**Fix:** `hooks/core/read-reply.mjs` takes the file out of each form of the reply; the lines are counted as native Read counts them. What codescout says about the reply (`showing 200 of 300`, `Next: read_file(...)`) goes to the agent beside the file, not into it. `totalLines` is the length of the file where the reply tells it; a range that was not cut does not, and there it is the last line of the range.
 
-**Tests added:** `companion-mod.test.ts`: the redirect's record equals the native record of the same file, both recorded from one session (`scripts/record-hook-payloads.py`). The invented replies in that file now have codescout's form.
+**Tests added:** `companion-mod.test.ts`: the redirect's record equals the native record of the same file, both recorded from one session (`scripts/record-hook-payloads.py`). `hooks/core/read-reply.test.mjs`: each form of the reply, recorded.
 
-**Two more of the same line of code, found beside it (2026-12-27):** an empty file was shown as the text `0 lines`, and a range past the end as a file that holds codescout's error record. An empty file now has no text (Claude Code then says that the file is empty); on a refusal the native Read answers, and where the guard blocks it, the reason is codescout's.
+**More of the same lines of code (2026-12-27):**
+
+- An empty file was shown as the text `0 lines`. It now has no text, and Claude Code says that the file is empty.
+- A range past the end was shown as a file that holds codescout's error record. On a refusal the native Read now answers, and where the guard blocks it, the reason is codescout's.
+- A file of more than 200 lines began with the note `showing 200 of 300` and an empty line, so its numbers were two too high. An independent review found this one: the first fix made it three, and its test had an invented reply again.

@@ -14,6 +14,8 @@ import { reviewRangeContext } from './core/review-range.mjs'
 // @ts-expect-error TS7016: plain JavaScript
 import { mcpServerOf, toHookInput, toolResponseOf } from './core/mod-input.mjs'
 // @ts-expect-error TS7016: plain JavaScript
+import { fileOfReply } from './core/read-reply.mjs'
+// @ts-expect-error TS7016: plain JavaScript
 import { readAgentRoot, writeAgentRecord } from './core/agent-records.mjs'
 // @ts-expect-error TS7016: plain JavaScript
 import { detectFacts } from './core/lib-core.mjs'
@@ -542,38 +544,28 @@ export const register: Register = on => {
       if (res.isError) {
         return next(e)
       }
-      // codescout puts "N lines" and one blank line first. N counts the lines of the file, or of the range that was asked.
       // Only the first block is the file; a block after it (a guide) is for the agent's context, not the file.
       const [first, ...extra] = blocksOf(res)
       const raw = first ?? ''
-      const ranged = e.offset !== undefined || e.limit !== undefined
-      const head = raw.match(/^(\d+) lines?\n\n/)
-      // An empty file is "0 lines" alone. A refusal (a range past the end) is a record with no head, not marked as an error:
-      // the native Read may still answer (a type of file that codescout does not read), and where it may not, codescout says why.
-      if (!head && /^\{\s*"ok": false/.test(raw)) {
-        const native: any = await next(e)
-        return native?.deny ? { ...native, deny: raw } : native
-      }
-      const text = head ? raw.slice(head[0].length) : raw === '0 lines' ? '' : raw
-      // As the native Read counts: the end of a last line starts one more. A range does not say how long the file is, so
-      // the total is the last line that is known.
-      const lines = text.split('\n').length
       const start = e.offset ?? 1
+      const file = fileOfReply(raw, e.file_path, start)
+      if (!file) {
+        // The native Read may still answer (a type of file that codescout does not read); where it may not, codescout says why.
+        const native: any = await next(e)
+        const context = [...(native?.context ?? []), ...extra.filter(b => b !== '')]
+        return { ...native, ...(native?.deny ? { deny: raw } : {}), ...(context.length ? { context } : {}) }
+      }
+      const { notes, ...text } = file
       return {
         result: {
           type: 'text',
-          file: {
-            filePath: e.file_path,
-            content: text,
-            numLines: lines,
-            startLine: start,
-            totalLines: ranged ? start + lines - 1 : Math.max(lines, Number(head?.[1] ?? 0)),
-          },
+          file: { filePath: e.file_path, startLine: start, ...text },
         },
         context: [
           note('Read', fmtCall('read_file', args)) +
             ` An "@file_*" buffer reads only through read_file(path="@file_*", start_line, end_line).` +
             ` Use symbols(path) for an overview, symbols(name, include_body=true) for one body.`,
+          ...notes,
           ...extra.filter(b => b !== ''),
         ],
       }
@@ -691,6 +683,7 @@ export const register: Register = on => {
           content: e.content,
           structuredPatch: [],
           originalFile: original,
+          userModified: false,
         },
         context: [`${note('Write', fmtCall('create_file', args))} Reply: ${text.slice(0, 200)}`],
       }

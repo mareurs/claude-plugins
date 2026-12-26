@@ -17,7 +17,7 @@
  "tool_name": "Bash",
  "tool_input": {
   "command": "echo from-the-subagent",
-  "description": "Echo the requested test string"
+  "description": "Echo the requested string"
  },
  "tool_response": {
   "stdout": "from-the-subagent",

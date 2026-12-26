@@ -105,7 +105,7 @@ test('Read: a range is the same record as the native Read gives, but for the len
   expect(r.result).toEqual({ ...native, file: { ...native.file, totalLines: 3 } })
 })
 
-test('Bash, Write and Edit answer with fields of the native result', async ($, on) => {
+test('Bash, Write and Edit answer with the fields of the native result, but for those named here', async ($, on) => {
   const note = RECORDED['edit'].call.file_path
   const files: Record<string, string> = {}
   setup(on, { files })
@@ -116,56 +116,48 @@ test('Bash, Write and Edit answer with fields of the native result', async ($, o
   files[note] = 'hello'
   got.edit = await answer('edit', { tool_use_id: 'repl_2' })
 
-  for (const name of Object.keys(got)) expect(typesOf(RECORDED[name].result.result), name).toMatchObject(typesOf(got[name]))
+  const left: Record<string, string[]> = { 'bash-pass': ['.isImage', '.noOutputExpected'], write: [], edit: [] }
+  for (const name of Object.keys(got)) {
+    const native = typesOf(RECORDED[name].result.result)
+    expect(native, name).toMatchObject(typesOf(got[name]))
+    expect(Object.keys(native).filter(k => !(k in typesOf(got[name]))), name).toEqual(left[name])
+  }
 })
 
-test('Read: a reply that shows part of a file still tells how long the file is', async ($, on) => {
+// hooks/core/read-reply.test.mjs holds the forms of the reply; here: what reaches the agent of one that is cut, and of a refusal.
+test('Read: the head of a long file is its first lines, and the agent is told that it is cut', async ($, on) => {
   setup(on)
-  on('mcp.call', () => ok('444 lines\n\nalpha\nbeta'))
+  on('mcp.call', () => ({ value: RECORDED['host']['mcp.call'].read_file_head }))
 
-  const r: any = await $.tool.call({ tool: 'Read', file_path: '/x/notes.txt' })
+  const r: any = await $.tool.call({ tool: 'Read', file_path: '/x/n300.txt' })
 
-  expect(r.result.file).toMatchObject({ numLines: 2, totalLines: 444 })
-})
-
-test('Read: an empty file has no text; the words of codescout are not its content', async ($, on) => {
-  setup(on)
-  on('mcp.call', () => ok('0 lines'))
-
-  const r: any = await $.tool.call({ tool: 'Read', file_path: '/x/empty.txt' })
-
-  expect(r.result.file.content).toBe('')
+  expect(r.result.file).toMatchObject({ numLines: 200, startLine: 1, totalLines: 300 })
+  expect(r.result.file.content.startsWith('1\n2\n')).toBe(true)
+  expect(r.context.join('\n')).toContain('showing 200 of 300')
 })
 
 // `beneath` stands for the guard and the native Read.
-test('Read: an error that codescout answers without isError is no file content: the reason of codescout is given', async ($, on) => {
-  const raw = '{\n  "ok": false,\n  "error": "line range 50-51 is past end of file (5 lines)"\n}'
-  setup(on)
-  on('mcp.call', () => ok(raw))
+test('Read: a refusal of codescout is no file content: the reason of codescout is given, with what came beside it', async ($, on) => {
+  const [{ text: raw }] = RECORDED['host']['mcp.call'].read_file_past.content
+  setup(on, { beneath: { deny: FALLTHROUGH, context: ['of the guard'] } })
+  on('mcp.call', () => ({ value: { content: [{ type: 'text', text: raw }, { type: 'text', text: 'a guide' }], isError: false } }))
 
-  const refused: any = await $.tool.call({ tool: 'Read', file_path: '/x/notes.txt', offset: 50, limit: 2 })
+  const refused: any = await $.tool.call({ tool: 'Read', file_path: '/x/n300.txt', offset: 900, limit: 2 })
 
   expect(refused.deny).toBe(raw)
   expect(refused.result).toBeUndefined()
+  expect(refused.context).toEqual(['of the guard', 'a guide'])
 })
 
 test('Read: a file that codescout does not read and the native Read does is the native answer', async ($, on) => {
   const beneath = { result: { type: 'text', file: { filePath: '/x/a.bin2', content: 'native', numLines: 1, startLine: 1, totalLines: 1 } } }
   setup(on, { beneath })
-  on('mcp.call', () => ok('{"ok": false, "error": "not a text file"}'))
+  on('mcp.call', () => ({ value: RECORDED['host']['mcp.call'].read_file_past }))
 
   const r: any = await $.tool.call({ tool: 'Read', file_path: '/x/a.bin2' })
 
   expect(r.result).toEqual(beneath.result)
-})
-
-test('Read: a JSON file that says ok false is its content', async ($, on) => {
-  setup(on)
-  on('mcp.call', () => ok('1 line\n\n{"ok": false}'))
-
-  const r: any = await $.tool.call({ tool: 'Read', file_path: '/x/a.json' })
-
-  expect(r.result.file.content).toBe('{"ok": false}')
+  expect(r.deny).toBeUndefined()
 })
 
 // codescout may add a block after its reply (a guide, on the first call of a session). The block is not the file.
