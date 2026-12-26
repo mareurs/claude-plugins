@@ -66,18 +66,11 @@ CC sets `CLAUDE_CONFIG_DIR` per profile. Plugin code must resolve config paths v
 
 Same shape works for both. Hardcoding `$HOME/.claude` writes to the wrong profile for multi-profile users; the fallback pattern costs nothing.
 
-For `.claude.json` (the file): single-profile users have it at `~/.claude.json`; multi-profile users have it inside the profile dir as `<profile>/.claude.json`. When code needs to read it, try `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/.claude.json` first, fall back to `$HOME/.claude.json`. See `codescout-companion/scripts/detect.py` for the canonical implementation.
-
-## Active Development Focus
-
-**When "the plugin" is mentioned without qualification, it refers to `codescout-companion`.**
-
-- `codescout-companion` — **actively developed**, primary focus of all plugin work
-- `sdd` — **stable**, no active development expected
+`.claude.json` (the file) is the exception: Claude Code reads `${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json`. With the variable unset it is beside `~/.claude`, not inside it, and a stray `~/.claude/.claude.json` is ignored (measured 2026-12-27).
 
 ## codescout-companion
 
-**Companion plugin for the codescout MCP server.**
+**Companion plugin for the codescout MCP server.** "The plugin" without a name means this one; `sdd` is stable.
 
 Intentionally tightly coupled to codescout — calls its CLI
 binary, and references its internal schema (project.toml, the root view of `codescout box --json`).
@@ -99,10 +92,7 @@ Update this plugin whenever codescout adds features that affect exploration work
 
 Lives at `buddy/` in this repo. Provides mood-reactive statusline, 12 specialist personas (bodhisattvas), and a structured memory system shared across Claude Code instances.
 
-**What it does:**
-- SessionStart: mood reset, PPID index, memory consolidation nudges; on **compact** releases summoned specialists with a re-summon notice (reconnaissance kept). Specialists are **not** auto-reloaded on resume — they're already in the restored transcript.
-- PostToolUse: signal tracking, plan-focus detection (no output to the model)
-- Statusline: mood-reactive ASCII spirit animal with specialist eye expressions
+Its own rules: `buddy/CLAUDE.md`. On compact, SessionStart releases the summoned specialists with a re-summon notice (reconnaissance stays); on resume it reloads none, because the restored transcript still holds them.
 
 **Dependencies:** `jq`, `python3` (3.13+), `PyYAML` (`consolidate.py` imports it at module level;
 `hook_entry.run_session_start` guards that import, so a missing `yaml` costs the consolidation nudges
@@ -185,15 +175,7 @@ cd buddy && pytest
 
 `run-all.sh` leaves out an optional tier of slow suites and prints each one it skipped, with the change that calls for it. When your change matches a printed reason, run that suite (`bash <path>`) before you call the work done. `CS_TEST_ALL=1` runs everything; `release.sh` and CI set it.
 
-**Write tests when you find issues.** If a design review, code review, or debugging session
-reveals a bug or edge case — write a test for it before or alongside the fix. Don't rely on
-manual verification for behavior that can be captured as an automated test.
-
-**Test isolation: always clean up mutated state.** Each test that writes config, files, or
-env vars must remove them before the next test runs — otherwise subsequent tests run in a
-corrupted environment and produce false results. The pattern is: write config → test →
-remove config. If test N establishes this pattern, make sure test N+1 doesn't silently
-inherit leftover state.
+A bug found in a review or while debugging gets a test together with its fix.
 
 ## File on notice
 
@@ -247,19 +229,4 @@ A directory-source marketplace loads in place: Claude Code reads hooks and skill
 
 ## Installing
 
-The install commands are in `README.md`. The marketplace key is `sdd-misc-plugins`; `@claude-plugins` fails with "not found in marketplace" (verified 2026-11-09 on a clean profile).
-
-For project-level setup, add to `.claude/settings.json`:
-
-```json
-{
-  "extraKnownMarketplaces": {
-    "sdd-misc-plugins": {
-      "source": { "source": "github", "repo": "mareurs/claude-plugins" }
-    }
-  },
-  "enabledPlugins": {
-    "codescout-companion@sdd-misc-plugins": true
-  }
-}
-```
+The install commands and the project-level `settings.json` are in `README.md`. The marketplace key is `sdd-misc-plugins`, not `claude-plugins`.
