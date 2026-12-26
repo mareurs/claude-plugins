@@ -1,7 +1,7 @@
 {
  "cases": [
   {
-   "name": "agent: foreign repo, first dispatch (hint and rewrite)",
+   "name": "agent: foreign repo, the prompt is rewritten",
    "event": "PreToolUse",
    "setup": [
     {
@@ -65,24 +65,15 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"First Agent dispatch this session. Reconnaissance recommended before subagent work — call Skill('codescout-companion:reconnaissance') for the full method unless this seam has already been scouted. Brief rule: name codescout tools (symbols, read_file, grep, run_command, create_file, edit_file) in every brief. A brief that allows only 'Read and Write' sends the subagent into native calls that may be blocked in this project, and native Write, Edit and Bash may be denied in your profile.\"}}"
-      },
       {
        "hook": "explore-inject",
        "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"updatedInput\":{\"subagent_type\":\"general-purpose\",\"description\":\"d\",\"prompt\":\"[[cs-explore-bootstrap]] This task targets a FOREIGN project at {ROOT}/repoB (a different git repo than the session cwd). Before the task below, load its context: read_file(\\\"{ROOT}/repoB/CLAUDE.md\\\") if present, and memory(action=\\\"list\\\", workspace=\\\"{ROOT}/repoB\\\") then read the relevant topics. Pin every codescout call to it with workspace=\\\"{ROOT}/repoB\\\". Use codescout tools (symbols/search_by_description/grep/read_file/edit_code) — not native Read/Grep/Bash on source.\\n\\n--- original task ---\\nImplement the feature in {ROOT}/repoB per the spec.\"}}}"
       }
      ],
-     "files": {
-      "repoA/.buddy": "<dir>",
-      "repoA/.buddy/s1": "<dir>",
-      "repoA/.buddy/s1/hint-emitted-recon": ""
-     }
+     "files": {}
     },
     {
      "input": {
@@ -96,14 +87,9 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{}"
-      },
       {
        "hook": "explore-inject",
        "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"updatedInput\":{\"subagent_type\":\"general-purpose\",\"description\":\"d\",\"prompt\":\"[[cs-explore-bootstrap]] This task targets a FOREIGN project at {ROOT}/repoB (a different git repo than the session cwd). Before the task below, load its context: read_file(\\\"{ROOT}/repoB/CLAUDE.md\\\") if present, and memory(action=\\\"list\\\", workspace=\\\"{ROOT}/repoB\\\") then read the relevant topics. Pin every codescout call to it with workspace=\\\"{ROOT}/repoB\\\". Use codescout tools (symbols/search_by_description/grep/read_file/edit_code) — not native Read/Grep/Bash on source.\\n\\n--- original task ---\\nImplement the feature in {ROOT}/repoB per the spec.\"}}}"
@@ -123,23 +109,15 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"First Agent dispatch this session. Reconnaissance recommended before subagent work — call Skill('codescout-companion:reconnaissance') for the full method unless this seam has already been scouted. Brief rule: name codescout tools (symbols, read_file, grep, run_command, create_file, edit_file) in every brief. A brief that allows only 'Read and Write' sends the subagent into native calls that may be blocked in this project, and native Write, Edit and Bash may be denied in your profile.\"}}"
-      },
       {
        "hook": "explore-inject",
        "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"updatedInput\":{\"subagent_type\":\"general-purpose\",\"description\":\"d\",\"prompt\":\"[[cs-explore-bootstrap]] This task targets a FOREIGN project at {ROOT}/repoB (a different git repo than the session cwd). Before the task below, load its context: read_file(\\\"{ROOT}/repoB/CLAUDE.md\\\") if present, and memory(action=\\\"list\\\", workspace=\\\"{ROOT}/repoB\\\") then read the relevant topics. Pin every codescout call to it with workspace=\\\"{ROOT}/repoB\\\". Use codescout tools (symbols/search_by_description/grep/read_file/edit_code) — not native Read/Grep/Bash on source.\\n\\n--- original task ---\\nImplement the feature in {ROOT}/repoB per the spec.\"}}}"
       }
      ],
-     "files": {
-      "repoA/.buddy/s2": "<dir>",
-      "repoA/.buddy/s2/hint-emitted-recon": ""
-     }
+     "files": {}
     },
     {
      "input": {
@@ -153,14 +131,9 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{}"
-      },
       {
        "hook": "explore-inject",
        "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"updatedInput\":{\"subagent_type\":\"Explore\",\"description\":\"d\",\"prompt\":\"[[cs-explore-bootstrap]] This task targets a FOREIGN project at {ROOT}/repoB (a different git repo than the session cwd). Before the task below, load its context: read_file(\\\"{ROOT}/repoB/CLAUDE.md\\\") if present, and memory(action=\\\"list\\\", workspace=\\\"{ROOT}/repoB\\\") then read the relevant topics. Pin every codescout call to it with workspace=\\\"{ROOT}/repoB\\\". Use codescout tools (symbols/search_by_description/grep/read_file/tree) — not native Read/Grep/Bash on source. READ-ONLY task: do not write or modify any file in that project.\\n\\n--- original task ---\\nWork in {ROOT}/repoB on the task.\"}}}"
@@ -180,14 +153,9 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{}"
-      },
       {
        "hook": "explore-inject",
        "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"updatedInput\":{\"subagent_type\":\"Plan\",\"description\":\"d\",\"prompt\":\"[[cs-explore-bootstrap]] This task targets a FOREIGN project at {ROOT}/repoB (a different git repo than the session cwd). Before the task below, load its context: read_file(\\\"{ROOT}/repoB/CLAUDE.md\\\") if present, and memory(action=\\\"list\\\", workspace=\\\"{ROOT}/repoB\\\") then read the relevant topics. Pin every codescout call to it with workspace=\\\"{ROOT}/repoB\\\". Use codescout tools (symbols/search_by_description/grep/read_file/tree) — not native Read/Grep/Bash on source. READ-ONLY task: do not write or modify any file in that project.\\n\\n--- original task ---\\nWork in {ROOT}/repoB on the task.\"}}}"
@@ -207,14 +175,9 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{}"
-      },
       {
        "hook": "explore-inject",
        "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"updatedInput\":{\"subagent_type\":\"claude\",\"description\":\"d\",\"prompt\":\"[[cs-explore-bootstrap]] This task targets a FOREIGN project at {ROOT}/repoB (a different git repo than the session cwd). Before the task below, load its context: read_file(\\\"{ROOT}/repoB/CLAUDE.md\\\") if present, and memory(action=\\\"list\\\", workspace=\\\"{ROOT}/repoB\\\") then read the relevant topics. Pin every codescout call to it with workspace=\\\"{ROOT}/repoB\\\". Use codescout tools (symbols/search_by_description/grep/read_file/edit_code) — not native Read/Grep/Bash on source.\\n\\n--- original task ---\\nWork in {ROOT}/repoB on the task.\"}}}"
@@ -233,14 +196,9 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{}"
-      },
       {
        "hook": "explore-inject",
        "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"updatedInput\":{\"description\":\"d\",\"prompt\":\"[[cs-explore-bootstrap]] This task targets a FOREIGN project at {ROOT}/repoB (a different git repo than the session cwd). Before the task below, load its context: read_file(\\\"{ROOT}/repoB/CLAUDE.md\\\") if present, and memory(action=\\\"list\\\", workspace=\\\"{ROOT}/repoB\\\") then read the relevant topics. Pin every codescout call to it with workspace=\\\"{ROOT}/repoB\\\". Use codescout tools (symbols/search_by_description/grep/read_file/edit_code) — not native Read/Grep/Bash on source.\\n\\n--- original task ---\\nWork in {ROOT}/repoB on the task.\"}}}"
@@ -315,24 +273,15 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"First Agent dispatch this session. Reconnaissance recommended before subagent work — call Skill('codescout-companion:reconnaissance') for the full method unless this seam has already been scouted. Brief rule: name codescout tools (symbols, read_file, grep, run_command, create_file, edit_file) in every brief. A brief that allows only 'Read and Write' sends the subagent into native calls that may be blocked in this project, and native Write, Edit and Bash may be denied in your profile.\"}}"
-      },
       {
        "hook": "explore-inject",
        "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"updatedInput\":{\"subagent_type\":\"general-purpose\",\"description\":\"d\",\"prompt\":\"[[cs-explore-bootstrap]] This task targets a FOREIGN project at {ROOT}/repoB (a different git repo than the session cwd). Before the task below, load its context: read_file(\\\"{ROOT}/repoB/CLAUDE.md\\\") if present, and memory(action=\\\"list\\\", workspace=\\\"{ROOT}/repoB\\\") then read the relevant topics. Pin every codescout call to it with workspace=\\\"{ROOT}/repoB\\\". Use codescout tools (symbols/search_by_description/grep/read_file/edit_code) — not native Read/Grep/Bash on source.\\n\\n--- original task ---\\nInvestigate the failure in {ROOT}/repoB.\"}}}"
       }
      ],
-     "files": {
-      "repoA/.buddy": "<dir>",
-      "repoA/.buddy/s1": "<dir>",
-      "repoA/.buddy/s1/hint-emitted-recon": ""
-     }
+     "files": {}
     },
     {
      "input": {
@@ -345,14 +294,9 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{}"
-      },
       {
        "hook": "explore-inject",
        "stdout": ""
@@ -371,14 +315,9 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{}"
-      },
       {
        "hook": "explore-inject",
        "stdout": ""
@@ -398,14 +337,9 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{}"
-      },
       {
        "hook": "explore-inject",
        "stdout": ""
@@ -424,14 +358,9 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{}"
-      },
       {
        "hook": "explore-inject",
        "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"updatedInput\":{\"description\":\"d\",\"prompt\":\"[[cs-explore-bootstrap]] This task targets a FOREIGN project at {ROOT}/repoB (a different git repo than the session cwd). Before the task below, load its context: read_file(\\\"{ROOT}/repoB/CLAUDE.md\\\") if present, and memory(action=\\\"list\\\", workspace=\\\"{ROOT}/repoB\\\") then read the relevant topics. Pin every codescout call to it with workspace=\\\"{ROOT}/repoB\\\". Use codescout tools (symbols/search_by_description/grep/read_file/edit_code) — not native Read/Grep/Bash on source.\\n\\n--- original task ---\\nLook at {ROOT}/repoB/x/y.txt please\"}}}"
@@ -450,14 +379,9 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{}"
-      },
       {
        "hook": "explore-inject",
        "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"updatedInput\":{\"description\":\"d\",\"prompt\":\"[[cs-explore-bootstrap]] This task targets a FOREIGN project at {ROOT}/wtB (a different git repo than the session cwd). Before the task below, load its context: read_file(\\\"{ROOT}/wtB/CLAUDE.md\\\") if present, and memory(action=\\\"list\\\", workspace=\\\"{ROOT}/wtB\\\") then read the relevant topics. Pin every codescout call to it with workspace=\\\"{ROOT}/wtB\\\". Use codescout tools (symbols/search_by_description/grep/read_file/edit_code) — not native Read/Grep/Bash on source.\\n\\n--- original task ---\\nLook at {ROOT}/wtB/sub please\"}}}"
@@ -476,14 +400,9 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{}"
-      },
       {
        "hook": "explore-inject",
        "stdout": ""
@@ -502,14 +421,9 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{}"
-      },
       {
        "hook": "explore-inject",
        "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"updatedInput\":{\"description\":\"d\",\"prompt\":\"[[cs-explore-bootstrap]] This task targets a FOREIGN project at {ROOT}/repoB (a different git repo than the session cwd). Before the task below, load its context: read_file(\\\"{ROOT}/repoB/CLAUDE.md\\\") if present, and memory(action=\\\"list\\\", workspace=\\\"{ROOT}/repoB\\\") then read the relevant topics. Pin every codescout call to it with workspace=\\\"{ROOT}/repoB\\\". Use codescout tools (symbols/search_by_description/grep/read_file/edit_code) — not native Read/Grep/Bash on source.\\n\\n--- original task ---\\nLook at {ROOT}/repoC and {ROOT}/repoB/x please\"}}}"
@@ -528,14 +442,9 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{}"
-      },
       {
        "hook": "explore-inject",
        "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"updatedInput\":{\"description\":\"d\",\"prompt\":\"[[cs-explore-bootstrap]] This task targets a FOREIGN project at {ROOT}/home/repoH (a different git repo than the session cwd). Before the task below, load its context: read_file(\\\"{ROOT}/home/repoH/CLAUDE.md\\\") if present, and memory(action=\\\"list\\\", workspace=\\\"{ROOT}/home/repoH\\\") then read the relevant topics. Pin every codescout call to it with workspace=\\\"{ROOT}/home/repoH\\\". Use codescout tools (symbols/search_by_description/grep/read_file/edit_code) — not native Read/Grep/Bash on source.\\n\\n--- original task ---\\nLook at ~/repoH please\"}}}"
@@ -554,14 +463,9 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{}"
-      },
       {
        "hook": "explore-inject",
        "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"updatedInput\":{\"description\":\"d\",\"prompt\":\"[[cs-explore-bootstrap]] This task targets a FOREIGN project at {ROOT}/home/repoH (a different git repo than the session cwd). Before the task below, load its context: read_file(\\\"{ROOT}/home/repoH/CLAUDE.md\\\") if present, and memory(action=\\\"list\\\", workspace=\\\"{ROOT}/home/repoH\\\") then read the relevant topics. Pin every codescout call to it with workspace=\\\"{ROOT}/home/repoH\\\". Use codescout tools (symbols/search_by_description/grep/read_file/edit_code) — not native Read/Grep/Bash on source.\\n\\n--- original task ---\\nLook at ~/repoH/ please\"}}}"
@@ -580,14 +484,9 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{}"
-      },
       {
        "hook": "explore-inject",
        "stdout": ""
@@ -606,14 +505,9 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{}"
-      },
       {
        "hook": "explore-inject",
        "stdout": ""
@@ -632,14 +526,9 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{}"
-      },
       {
        "hook": "explore-inject",
        "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"updatedInput\":{\"description\":\"d\",\"prompt\":\"[[cs-explore-bootstrap]] This task targets a FOREIGN project at {ROOT}/repoB (a different git repo than the session cwd). Before the task below, load its context: read_file(\\\"{ROOT}/repoB/CLAUDE.md\\\") if present, and memory(action=\\\"list\\\", workspace=\\\"{ROOT}/repoB\\\") then read the relevant topics. Pin every codescout call to it with workspace=\\\"{ROOT}/repoB\\\". Use codescout tools (symbols/search_by_description/grep/read_file/edit_code) — not native Read/Grep/Bash on source.\\n\\n--- original task ---\\nLook at /etc/hostname and {ROOT}/repoB please\"}}}"
@@ -658,14 +547,9 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{}"
-      },
       {
        "hook": "explore-inject",
        "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"updatedInput\":{\"description\":\"d\",\"prompt\":\"[[cs-explore-bootstrap]] This task targets a FOREIGN project at {ROOT}/repoB (a different git repo than the session cwd). Before the task below, load its context: read_file(\\\"{ROOT}/repoB/CLAUDE.md\\\") if present, and memory(action=\\\"list\\\", workspace=\\\"{ROOT}/repoB\\\") then read the relevant topics. Pin every codescout call to it with workspace=\\\"{ROOT}/repoB\\\". Use codescout tools (symbols/search_by_description/grep/read_file/edit_code) — not native Read/Grep/Bash on source.\\n\\n--- original task ---\\nLook at {ROOT}/repoB/ and {ROOT}/repoC/ please\"}}}"
@@ -739,24 +623,15 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"First Agent dispatch this session. Reconnaissance recommended before subagent work — call Skill('codescout-companion:reconnaissance') for the full method unless this seam has already been scouted. Brief rule: name codescout tools (symbols, read_file, grep, run_command, create_file, edit_file) in every brief. A brief that allows only 'Read and Write' sends the subagent into native calls that may be blocked in this project, and native Write, Edit and Bash may be denied in your profile.\"}}"
-      },
       {
        "hook": "explore-inject",
        "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"updatedInput\":{\"description\":\"d\",\"prompt\":\"[[cs-explore-bootstrap]] This task targets a FOREIGN project at {ROOT}/repoB (a different git repo than the session cwd). Before the task below, load its context: read_file(\\\"{ROOT}/repoB/CLAUDE.md\\\") if present, and memory(action=\\\"list\\\", workspace=\\\"{ROOT}/repoB\\\") then read the relevant topics. Pin every codescout call to it with workspace=\\\"{ROOT}/repoB\\\". Use codescout tools (symbols/search_by_description/grep/read_file/edit_code) — not native Read/Grep/Bash on source.\\n\\n--- original task ---\\nWork in {ROOT}/repoB please\"}}}"
       }
      ],
-     "files": {
-      "wtA/.buddy": "<dir>",
-      "wtA/.buddy/s1": "<dir>",
-      "wtA/.buddy/s1/hint-emitted-recon": ""
-     }
+     "files": {}
     },
     {
      "input": {
@@ -769,14 +644,9 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{}"
-      },
       {
        "hook": "explore-inject",
        "stdout": ""
@@ -795,24 +665,15 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"First Agent dispatch this session. Reconnaissance recommended before subagent work — call Skill('codescout-companion:reconnaissance') for the full method unless this seam has already been scouted. Brief rule: name codescout tools (symbols, read_file, grep, run_command, create_file, edit_file) in every brief. A brief that allows only 'Read and Write' sends the subagent into native calls that may be blocked in this project, and native Write, Edit and Bash may be denied in your profile.\"}}"
-      },
       {
        "hook": "explore-inject",
        "stdout": ""
       }
      ],
-     "files": {
-      "repoA/.buddy": "<dir>",
-      "repoA/.buddy/s1": "<dir>",
-      "repoA/.buddy/s1/hint-emitted-recon": ""
-     }
+     "files": {}
     },
     {
      "input": {
@@ -825,14 +686,9 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{}"
-      },
       {
        "hook": "explore-inject",
        "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"updatedInput\":{\"description\":\"d\",\"prompt\":\"[[cs-explore-bootstrap]] This task targets a FOREIGN project at {ROOT}/repoB (a different git repo than the session cwd). Before the task below, load its context: read_file(\\\"{ROOT}/repoB/CLAUDE.md\\\") if present, and memory(action=\\\"list\\\", workspace=\\\"{ROOT}/repoB\\\") then read the relevant topics. Pin every codescout call to it with workspace=\\\"{ROOT}/repoB\\\". Use codescout tools (symbols/search_by_description/grep/read_file/edit_code) — not native Read/Grep/Bash on source.\\n\\n--- original task ---\\nWork in {ROOT}/repoB please\"}}}"
@@ -851,14 +707,9 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{}"
-      },
       {
        "hook": "explore-inject",
        "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"updatedInput\":{\"description\":\"d\",\"prompt\":\"[[cs-explore-bootstrap]] This task targets a FOREIGN project at {ROOT}/repoB (a different git repo than the session cwd). Before the task below, load its context: read_file(\\\"{ROOT}/repoB/CLAUDE.md\\\") if present, and memory(action=\\\"list\\\", workspace=\\\"{ROOT}/repoB\\\") then read the relevant topics. Pin every codescout call to it with workspace=\\\"{ROOT}/repoB\\\". Use codescout tools (symbols/search_by_description/grep/read_file/edit_code) — not native Read/Grep/Bash on source.\\n\\n--- original task ---\\nWork in {ROOT}/repoB please\"}}}"
@@ -877,14 +728,9 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{}"
-      },
       {
        "hook": "explore-inject",
        "stdout": ""
@@ -903,14 +749,9 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{}"
-      },
       {
        "hook": "explore-inject",
        "stdout": ""
@@ -929,14 +770,9 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{}"
-      },
       {
        "hook": "explore-inject",
        "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"updatedInput\":{\"description\":\"d\",\"prompt\":\"[[cs-explore-bootstrap]] This task targets a FOREIGN project at {ROOT}/wtB (a different git repo than the session cwd). Before the task below, load its context: read_file(\\\"{ROOT}/wtB/CLAUDE.md\\\") if present, and memory(action=\\\"list\\\", workspace=\\\"{ROOT}/wtB\\\") then read the relevant topics. Pin every codescout call to it with workspace=\\\"{ROOT}/wtB\\\". Use codescout tools (symbols/search_by_description/grep/read_file/edit_code) — not native Read/Grep/Bash on source.\\n\\n--- original task ---\\nWork in {ROOT}/wtB please\"}}}"
@@ -955,14 +791,9 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{}"
-      },
       {
        "hook": "explore-inject",
        "stdout": ""
@@ -1036,24 +867,15 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"First Agent dispatch this session. Reconnaissance recommended before subagent work — call Skill('codescout-companion:reconnaissance') for the full method unless this seam has already been scouted. Brief rule: name codescout tools (symbols, read_file, grep, run_command, create_file, edit_file) in every brief. A brief that allows only 'Read and Write' sends the subagent into native calls that may be blocked in this project, and native Write, Edit and Bash may be denied in your profile.\"}}"
-      },
       {
        "hook": "explore-inject",
        "stdout": ""
       }
      ],
-     "files": {
-      "repoA/.buddy": "<dir>",
-      "repoA/.buddy/s1": "<dir>",
-      "repoA/.buddy/s1/hint-emitted-recon": ""
-     }
+     "files": {}
     },
     {
      "input": {
@@ -1066,14 +888,9 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{}"
-      },
       {
        "hook": "explore-inject",
        "stdout": ""
@@ -1089,14 +906,9 @@
       "tool_input": {}
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{}"
-      },
       {
        "hook": "explore-inject",
        "stdout": ""
@@ -1111,14 +923,9 @@
       "session_id": "s1"
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{}"
-      },
       {
        "hook": "explore-inject",
        "stdout": ""
@@ -1137,14 +944,9 @@
      },
      "skipCore": true,
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": ""
-      },
       {
        "hook": "explore-inject",
        "stdout": ""
@@ -1187,19 +989,9 @@
       "pre-task-hint"
      ],
      "skipCore": true,
-     "hooks_run": [
-      "pre-task-hint"
-     ],
-     "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"First Agent dispatch this session. Reconnaissance recommended before subagent work — call Skill('codescout-companion:reconnaissance') for the full method unless this seam has already been scouted. Brief rule: name codescout tools (symbols, read_file, grep, run_command, create_file, edit_file) in every brief. A brief that allows only 'Read and Write' sends the subagent into native calls that may be blocked in this project, and native Write, Edit and Bash may be denied in your profile.\"}}"
-      }
-     ],
-     "files": {
-      "repoA/.buddy/s9": "<dir>",
-      "repoA/.buddy/s9/hint-emitted-recon": ""
-     }
+     "hooks_run": [],
+     "outputs": [],
+     "files": {}
     },
     {
      "input": {
@@ -1213,14 +1005,9 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{}"
-      },
       {
        "hook": "explore-inject",
        "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"updatedInput\":{\"subagent_type\":\"general-purpose\",\"description\":\"d\",\"prompt\":\"[[cs-explore-bootstrap]] This task targets a FOREIGN project at {ROOT}/repoB (a different git repo than the session cwd). Before the task below, load its context: read_file(\\\"{ROOT}/repoB/CLAUDE.md\\\") if present, and memory(action=\\\"list\\\", workspace=\\\"{ROOT}/repoB\\\") then read the relevant topics. Pin every codescout call to it with workspace=\\\"{ROOT}/repoB\\\". Use codescout tools (symbols/search_by_description/grep/read_file/edit_code) — not native Read/Grep/Bash on source.\\n\\n--- original task ---\\nWork in {ROOT}/repoB please\"}}}"
@@ -1239,14 +1026,9 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{}"
-      },
       {
        "hook": "explore-inject",
        "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"updatedInput\":{\"subagent_type\":\"general-purpose\",\"description\":\"d\",\"prompt\":\"[[cs-explore-bootstrap]] This task targets a FOREIGN project at {ROOT}/repoB (a different git repo than the session cwd). Before the task below, load its context: read_file(\\\"{ROOT}/repoB/CLAUDE.md\\\") if present, and memory(action=\\\"list\\\", workspace=\\\"{ROOT}/repoB\\\") then read the relevant topics. Pin every codescout call to it with workspace=\\\"{ROOT}/repoB\\\". Use codescout tools (symbols/search_by_description/grep/read_file/edit_code) — not native Read/Grep/Bash on source.\\n\\n--- original task ---\\nWork in {ROOT}/repoB please\"}}}"
@@ -1257,7 +1039,7 @@
    ]
   },
   {
-   "name": "agent: no codescout, no hint and no rewrite",
+   "name": "agent: no codescout, no rewrite",
    "event": "PreToolUse",
    "setup": [
     {
@@ -1309,14 +1091,9 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": ""
-      },
       {
        "hook": "explore-inject",
        "stdout": ""
@@ -1339,14 +1116,9 @@
       "CS_EXPLORE_INJECT_FORCE": "1"
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": ""
-      },
       {
        "hook": "explore-inject",
        "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"updatedInput\":{\"subagent_type\":\"general-purpose\",\"description\":\"d\",\"prompt\":\"[[cs-explore-bootstrap]] This task targets a FOREIGN project at {ROOT}/repoA (a different git repo than the session cwd). Before the task below, load its context: read_file(\\\"{ROOT}/repoA/CLAUDE.md\\\") if present, and memory(action=\\\"list\\\", workspace=\\\"{ROOT}/repoA\\\") then read the relevant topics. Pin every codescout call to it with workspace=\\\"{ROOT}/repoA\\\". Use codescout tools (symbols/search_by_description/grep/read_file/edit_code) — not native Read/Grep/Bash on source.\\n\\n--- original task ---\\nWork in {ROOT}/repoA please\"}}}"
@@ -1357,7 +1129,7 @@
    ]
   },
   {
-   "name": "agent: nested cwd puts the hint marker at the project root",
+   "name": "agent: nested cwd",
    "event": "PreToolUse",
    "setup": [
     {
@@ -1420,24 +1192,15 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"First Agent dispatch this session. Reconnaissance recommended before subagent work — call Skill('codescout-companion:reconnaissance') for the full method unless this seam has already been scouted. Brief rule: name codescout tools (symbols, read_file, grep, run_command, create_file, edit_file) in every brief. A brief that allows only 'Read and Write' sends the subagent into native calls that may be blocked in this project, and native Write, Edit and Bash may be denied in your profile.\"}}"
-      },
       {
        "hook": "explore-inject",
        "stdout": ""
       }
      ],
-     "files": {
-      "repoA/.buddy": "<dir>",
-      "repoA/.buddy/s1": "<dir>",
-      "repoA/.buddy/s1/hint-emitted-recon": ""
-     }
+     "files": {}
     },
     {
      "input": {
@@ -1450,14 +1213,9 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{}"
-      },
       {
        "hook": "explore-inject",
        "stdout": ""
@@ -1524,24 +1282,15 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"First Agent dispatch this session. Reconnaissance recommended before subagent work — call Skill('codescout-companion:reconnaissance') for the full method unless this seam has already been scouted. Brief rule: name codescout tools (symbols, read_file, grep, run_command, create_file, edit_file) in every brief. A brief that allows only 'Read and Write' sends the subagent into native calls that may be blocked in this project, and native Write, Edit and Bash may be denied in your profile.\"}}"
-      },
       {
        "hook": "explore-inject",
        "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"updatedInput\":{\"subagent_type\":\"general-purpose\",\"description\":\"d\",\"prompt\":\"[[cs-explore-bootstrap]] This task targets a FOREIGN project at {ROOT}/repoB (a different git repo than the session cwd). Before the task below, load its context: read_file(\\\"{ROOT}/repoB/CLAUDE.md\\\") if present, and memory(action=\\\"list\\\", workspace=\\\"{ROOT}/repoB\\\") then read the relevant topics. Pin every codescout call to it with workspace=\\\"{ROOT}/repoB\\\". Use codescout tools (symbols/search_by_description/grep/read_file/edit_code) — not native Read/Grep/Bash on source.\\n\\n--- original task ---\\nWork in {ROOT}/repoB please\"}}}"
       }
      ],
-     "files": {
-      "repoA/.buddy": "<dir>",
-      "repoA/.buddy/s1": "<dir>",
-      "repoA/.buddy/s1/hint-emitted-recon": ""
-     }
+     "files": {}
     }
    ]
   },
@@ -1616,24 +1365,15 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"First Agent dispatch this session. Reconnaissance recommended before subagent work — call Skill('codescout-companion:reconnaissance') for the full method unless this seam has already been scouted. Brief rule: name codescout tools (symbols, read_file, grep, run_command, create_file, edit_file) in every brief. A brief that allows only 'Read and Write' sends the subagent into native calls that may be blocked in this project, and native Write, Edit and Bash may be denied in your profile.\"}}"
-      },
       {
        "hook": "explore-inject",
        "stdout": ""
       }
      ],
-     "files": {
-      "repoA/.buddy": "<dir>",
-      "repoA/.buddy/s1": "<dir>",
-      "repoA/.buddy/s1/hint-emitted-recon": ""
-     }
+     "files": {}
     },
     {
      "input": {
@@ -1646,14 +1386,9 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{}"
-      },
       {
        "hook": "explore-inject",
        "stdout": ""
@@ -1672,14 +1407,9 @@
       }
      },
      "hooks_run": [
-      "pre-task-hint",
       "explore-inject"
      ],
      "outputs": [
-      {
-       "hook": "pre-task-hint",
-       "stdout": "{}"
-      },
       {
        "hook": "explore-inject",
        "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"updatedInput\":{\"description\":\"d\",\"prompt\":\"[[cs-explore-bootstrap]] This task targets a FOREIGN project at {ROOT}/repoB (a different git repo than the session cwd). Before the task below, load its context: read_file(\\\"{ROOT}/repoB/CLAUDE.md\\\") if present, and memory(action=\\\"list\\\", workspace=\\\"{ROOT}/repoB\\\") then read the relevant topics. Pin every codescout call to it with workspace=\\\"{ROOT}/repoB\\\". Use codescout tools (symbols/search_by_description/grep/read_file/edit_code) — not native Read/Grep/Bash on source.\\n\\n--- original task ---\\nLook at {ROOT}/repoB please\"}}}"

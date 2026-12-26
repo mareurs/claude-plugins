@@ -1,17 +1,16 @@
 // node --test codescout-companion/hooks/core/agent-hooks.test.mjs
-// Every case of fixtures/agent-hooks.json went through pre-task-hint.mjs and explore-inject.mjs as
-// they ran as processes before the port (commit 2852bf58); their stdout and file effects are the
+// Every case of fixtures/agent-hooks.json went through explore-inject.mjs as it ran as a process
+// before the port (commit 2852bf58); its stdout and file effects are the
 // expectation here, byte for byte. Each case runs twice in lockstep: the hook ENTRIES as processes
 // (stdout equals the recording) and the CORE in-process (its answer equals the recorded outputs
-// merged). The shell suites explore-inject.test.sh, explore-inject.compose.test.sh and
-// tests/test-pre-task-hint.sh are in the fixture.
+// merged). The shell suites explore-inject.test.sh and explore-inject.compose.test.sh are in the fixture.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { agentHooks, isForeign, preTaskHintContext, exploreInjectInput } from './agent-hooks.mjs';
+import { isForeign, exploreInjectInput } from './agent-hooks.mjs';
 import {
   buildHooksWorld, mkRoot, worldIo, runEntry, back, replayCase, modWorldIo, snapshot, delta, sub, processEnv,
 } from './fixtures/hooks-world.mjs';
@@ -20,10 +19,15 @@ import { detectFacts } from './lib-core.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const hooksDir = join(here, '..');
 const rec = JSON.parse(readFileSync(join(here, 'fixtures', 'agent-hooks.json'), 'utf8'));
+// The core's answer in the shape of a hook result, as the entry prints it.
+const dispatch = async (input, io, facts) => {
+  const updatedInput = await exploreInjectInput(input, io, facts);
+  return updatedInput ? { updatedInput } : {};
+};
 const MCP = '{"mcpServers":{"codescout":{"command":"/usr/local/bin/codescout"}}}';
 
 for (const c of rec.cases) {
-  test(`fixture: ${c.name}`, () => replayCase(c, hooksDir, agentHooks, assert));
+  test(`fixture: ${c.name}`, () => replayCase(c, hooksDir, dispatch, assert));
 }
 
 // The test seam of the entry: `explore-inject.mjs --is-foreign <cwd> <path>`.
@@ -107,66 +111,29 @@ test('a bare .git directory (no HEAD) is no repository, as for git', async () =>
   assert.equal(await isForeign(join(root, 'proj'), join(root, 'junk', 'sub'), io), false);
 });
 
-test('the answer is {} for anything but an Agent call, and for no input', async () => {
-  const io = worldIo(mkRoot());
-  const facts = { HAS_CODESCOUT: 'true' };
-  assert.deepEqual(await agentHooks(null, io, facts), {});
-  assert.deepEqual(await agentHooks({ tool_name: 'Bash', cwd: '/x', session_id: 's', tool_input: { command: 'ls' } }, io, facts), {});
-  assert.deepEqual(await agentHooks({ tool_name: 'Task', cwd: '/x', session_id: 's', tool_input: {} }, io, facts), {});
-});
-
-test('detection is read at most once, and only when a check needs it', async () => {
+test('detection is read at most once, and only for a prompt', async () => {
   const root = mkRoot();
   buildHooksWorld(root, sub([{ git: 'a' }, { git: 'b' }], root));
   const io = worldIo(root);
   let calls = 0;
   const facts = async () => { calls += 1; return { HAS_CODESCOUT: 'true', BLOCK_READS: 'true' }; };
   const input = { tool_name: 'Agent', cwd: `${root}/a`, session_id: 's', tool_input: { prompt: `Look at ${root}/b please` } };
-  const got = await agentHooks(input, io, facts);
-  assert.ok(got.context && got.updatedInput);
+  assert.ok(await exploreInjectInput(input, io, facts));
   assert.equal(calls, 1);
   calls = 0;
-  await agentHooks({ ...input, tool_input: {} }, io, facts); // no prompt: the hint still asks
-  assert.equal(calls, 1);
-  calls = 0;
-  await exploreInjectInput({ ...input, tool_input: {} }, io, facts);
+  assert.equal(await exploreInjectInput({ ...input, tool_input: {} }, io, facts), null);
   assert.equal(calls, 0, 'no prompt: no detection');
 });
 
-test('CS_EXPLORE_INJECT_FORCE=1 bypasses the codescout gate, the hint stays gated', async () => {
-  const root = mkRoot();
-  buildHooksWorld(root, sub([{ git: 'a' }, { git: 'b' }], root));
-  const io = { ...worldIo(root), env: (n) => (n === 'CS_EXPLORE_INJECT_FORCE' ? '1' : worldIo(root).env(n)) };
-  const facts = { HAS_CODESCOUT: 'false' };
-  const input = { tool_name: 'Agent', cwd: `${root}/a`, session_id: 's', tool_input: { prompt: `Look at ${root}/b please` } };
-  const got = await agentHooks(input, io, facts);
-  assert.equal(got.context, undefined);
-  assert.match(got.updatedInput.prompt, /^\[\[cs-explore-bootstrap\]\]/);
-  assert.equal(await preTaskHintContext(input, io, facts), undefined);
-});
-
-test('auto mode: agentHooks proposes no rewrite of the input (the server reviewed it already)', async () => {
-  const root = mkRoot();
-  buildHooksWorld(root, sub([{ git: 'a' }, { git: 'b' }], root));
-  const input = { tool_name: 'Agent', cwd: `${root}/a`, session_id: 's', permission_mode: 'auto', tool_input: { prompt: `Look at ${root}/b please` } };
-  const got = await agentHooks(input, worldIo(root), { HAS_CODESCOUT: 'true' });
-  assert.equal(got.updatedInput, undefined);
-  assert.equal(typeof got.context, 'string');
-});
-
-test('a check that throws is skipped, the other still answers', async () => {
+test('CS_EXPLORE_INJECT_FORCE=1 bypasses the codescout gate', async () => {
   const root = mkRoot();
   buildHooksWorld(root, sub([{ git: 'a' }, { git: 'b' }], root));
   const base = worldIo(root);
+  const facts = { HAS_CODESCOUT: 'false' };
   const input = { tool_name: 'Agent', cwd: `${root}/a`, session_id: 's', tool_input: { prompt: `Look at ${root}/b please` } };
-  const facts = { HAS_CODESCOUT: 'true' };
-  // the hint writes its marker through io.write; the rewrite never writes
-  const got = await agentHooks(input, { ...base, write: async () => { throw new Error('boom'); } }, facts);
-  assert.ok(got.updatedInput);
-  // the rewrite walks through io.realpath; the hint never calls it
-  const got2 = await agentHooks(input, { ...base, realpath: async () => { throw new Error('boom'); } }, facts);
-  assert.ok(got2.context);
-  assert.equal(got2.updatedInput, undefined);
+  assert.equal(await exploreInjectInput(input, base, facts), null);
+  const io = { ...base, env: (n) => (n === 'CS_EXPLORE_INJECT_FORCE' ? '1' : base.env(n)) };
+  assert.match((await exploreInjectInput(input, io, facts)).prompt, /^\[\[cs-explore-bootstrap\]\]/);
 });
 
 test('no process is started: dispatch checks read .git in place', async () => {
@@ -176,8 +143,8 @@ test('no process is started: dispatch checks read .git in place', async () => {
   let runs = 0;
   const io = { ...base, run: async () => { runs += 1; return null; } };
   const input = { tool_name: 'Agent', cwd: `${root}/a`, session_id: 's', tool_input: { prompt: `Look at ${root}/bw/x please` } };
-  const got = await agentHooks(input, io, { HAS_CODESCOUT: 'true' });
-  assert.match(got.updatedInput.prompt, new RegExp(`FOREIGN project at ${root}/bw `));
+  const got = await exploreInjectInput(input, io, { HAS_CODESCOUT: 'true' });
+  assert.match(got.prompt, new RegExp(`FOREIGN project at ${root}/bw `));
   assert.equal(runs, 0);
 });
 
@@ -190,10 +157,10 @@ test('over modIo the same dispatch gives the same answer', async () => {
   buildHooksWorld(rootM, sub(world, rootM));
   const mk = (r) => ({ tool_name: 'Agent', cwd: `${r}/a`, session_id: 's', tool_input: { subagent_type: 'Explore', prompt: `Look at ${r}/bw/sub please` } });
   const ioN = worldIo(rootN);
-  const gotN = await agentHooks(mk(rootN), ioN, () => detectFacts(`${rootN}/a`, ioN));
+  const gotN = await exploreInjectInput(mk(rootN), ioN, () => detectFacts(`${rootN}/a`, ioN));
   const ioM = await modWorldIo(rootM);
-  const gotM = await agentHooks(mk(rootM), ioM, () => detectFacts(`${rootM}/a`, ioM));
-  assert.ok(gotN.context && gotN.updatedInput);
+  const gotM = await exploreInjectInput(mk(rootM), ioM, () => detectFacts(`${rootM}/a`, ioM));
+  assert.ok(gotN && gotN.prompt);
   assert.deepEqual(back(gotM, rootM), back(gotN, rootN));
   assert.deepEqual(back(delta({}, snapshot(rootM)), rootM), back(delta({}, snapshot(rootN)), rootN));
 });

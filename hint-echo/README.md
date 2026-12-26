@@ -2,7 +2,7 @@
 
 A Claude Code mod that shows you what tool hooks tell the model.
 
-A hook such as the buddy `[cs-hint]` advisory hands text to the model through
+A hook such as the companion's `[cs-hint]` on a file with uncommitted changes hands text to the model through
 `hookSpecificOutput.additionalContext`. Claude Code does not show that text to
 the user. This mod hooks `classic.PreToolUse`, `classic.PostToolUse` and
 `classic.PostToolUseFailure`, calls `next(e)`, and writes each `additionalContext`

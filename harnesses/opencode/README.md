@@ -10,7 +10,7 @@ into what the Claude Code side already does, and the plugin's own files stay the
 | `sdd` | `sdd.js` | spec-guard and review-guard, the session banner, approvals through `/sdd-approve`, subagent plan pointers; the `sdd-flow` skill, `/sdd-review`, `/sdd-init` |
 | `legible` | `legible.js` | A `legible` agent that writes in the Explanatory STE style; the `explain` skill and `/legible-explain` |
 | `session-bridge` | `session-bridge.js` | `session_bridge_list_sessions` and `session_bridge_ask_session`: ask another OpenCode session from a read-only fork |
-| `buddy` | `buddy.js` + `tui/buddy/` | buddy's hooks (mood signals, `[cs-hint]` advisories, memory nudges, the summon fast path), the 12 specialist skills, `/buddy-*` commands, and the spirit animal in the sidebar |
+| `buddy` | `buddy.js` + `tui/buddy/` | buddy's hooks (mood signals, memory nudges, the summon fast path), the 12 specialist skills, `/buddy-*` commands, and the spirit animal in the sidebar |
 | `statusline` | `tui/statusline/` | Model · variant, agent, git branch, working-tree +/-, cache tokens, cost, duration, under the prompt |
 | `hint-echo` | `tui/hint-echo/` | A toast showing each advisory a tool hook handed the model |
 
@@ -186,7 +186,7 @@ callbacks, as `sdd.js` does for sdd. buddy's logic stays in Python.
 | SessionStart (compact) | `session.hook("compaction")` runs it. Its text (reload block, release notice) replaces the cached text for the **next turn only**: the requests of the turn after the compaction, up to the next user message. It speaks to one turn ("Your FIRST user-facing line of this turn MUST be …"), so as a lasting banner it made the model repeat the arrival and release lines every turn. It is not pushed onto the summary request |
 | UserPromptSubmit | `session.hook("context")`: the latest user message of a top-level session, once per message id |
 | PreToolUse | none. buddy registers no PreToolUse hook |
-| PostToolUse | `execute.after`: signals and the codescout log. `[cs-hint]` advisories are appended to `result.content` |
+| PostToolUse | `execute.after`: signals. Nothing is added to the tool result |
 | SessionEnd | none. OpenCode has no session-end hook. The next SessionStart removes stale by-ppid entries |
 
 - **Tool names.** buddy reads Claude Code's names. The bridge maps `shell` → `Bash`,
@@ -563,9 +563,7 @@ own sections. The suites `test-buddy.mjs`, `test-tui.mjs` and `test-hint-echo.mj
 mutation-checked: 18 deliberate breaks across the bridge, the TUI parts, the channel and
 the installer, each one failed its suite except one (removing `echoHint`'s directory
 check, which is equivalent: the append fails without the directory anyway). NOT verified
-live for these parts: buddy's compaction notice, a `[cs-hint]` produced by a model's own shell call
-(the real-launcher test produces one; live, the codescout guard denied the shell call
-first), and how the sidebar behaves on a terminal too narrow to show it.
+live for these parts: buddy's compaction notice, and how the sidebar behaves on a terminal too narrow to show it.
 
 **NOT verified:**
 

@@ -84,9 +84,8 @@ def resolve_project_root(cwd: "str | os.PathLike | None") -> Path:
     (`.gitignore` is root-anchored `/.buddy/*`), so a peer's `git add -A` commits
     another session's tool log.
 
-    Keeping `event["cwd"]` as the per-session *source* is correct — the
-    alternative, `state.signals.root_cwd`, is a shared global that concurrent
-    sessions overwrite. The defect was one layer up: using it as a root without
+    Keeping `event["cwd"]` as the per-session *source* is correct: it belongs to
+    the call, and nothing shared between sessions can overwrite it. The defect was one layer up: using it as a root without
     resolving it to one. This is that resolution, in one place, because there are
     at least three cwd-relative planters across two plugins and correcting them
     separately is how they drift.

@@ -20,8 +20,7 @@ from pathlib import Path
 def _project_root(event: dict) -> Path:
     """Resolve the session's cwd to the enclosing project root.
 
-    `event["cwd"]` is the right per-session SOURCE (state.signals.root_cwd is a
-    shared global that concurrent sessions overwrite), but it is not itself a
+    `event["cwd"]` is the right per-session SOURCE, but it is not itself a
     root — a session started in a subdirectory used to plant `.buddy/<sid>/`
     there. Resolution lives in buddy_paths so the several cwd-relative planters
     share one answer.

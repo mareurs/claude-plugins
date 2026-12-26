@@ -15,7 +15,7 @@ Claude Code. The marketplace is registered as `sdd-misc-plugins`, the `name` in 
 /plugin install buddy@sdd-misc-plugins
 ```
 
-Codex, with `codescout` on your PATH. Buddy's `PostToolUse` hook provides the `[cs-hint]` advisories.
+Codex, with `codescout` on your PATH.
 
 ```
 codex plugin marketplace add mareurs/claude-plugins
@@ -23,11 +23,11 @@ codex plugin add buddy@sdd-misc-plugins
 codex mcp add codescout -- codescout start
 ```
 
-Codex never runs a plugin hook before you approve it, and installing the plugin does not approve it. The interactive `codex` asks at its next start ("Hooks need review"): choose "Review hooks" and press `t` to trust all, or choose "Trust all and continue". The same screen opens later with `/hooks` (Codex documents it; not tried here). Non-interactive runs (`codex exec`, an app-server client) show no prompt and run no unapproved hook. The advisories go to the model, not to your screen. The approval holds until the plugin's own files change, so a new version of the plugin asks for it again.
+Codex never runs a plugin hook before you approve it, and installing the plugin does not approve it. The interactive `codex` asks at its next start ("Hooks need review"): choose "Review hooks" and press `t` to trust all, or choose "Trust all and continue". The same screen opens later with `/hooks` (Codex documents it; not tried here). Non-interactive runs (`codex exec`, an app-server client) show no prompt and run no unapproved hook. The approval holds until the plugin's own files change, so a new version of the plugin asks for it again.
 
 The [Codex catalog](./.agents/plugins/marketplace.json) lists `buddy`, `codescout-companion`, `legible`, `sdd`, and `session-bridge`. Codex loads the `legible:explain` skill, while the `Explanatory STE` output style uses Claude Code's `/output-style`. `code-status`, `codescout-display`, `hint-echo`, and `statusline` are listed in the [Claude Code catalog](./.claude-plugin/marketplace.json).
 
-If you installed the retired `cs-hint-codex` plugin, enable and approve Buddy's `PostToolUse` hook in `/hooks`, then run `codex plugin remove cs-hint-codex@sdd-misc-plugins` and restart Codex.
+If you installed the retired `cs-hint-codex` plugin, run `codex plugin remove cs-hint-codex@sdd-misc-plugins` and restart Codex.
 
 OpenCode (v2), from a clone of this repo. The installer links the plugins into `~/.config/opencode/` and never edits `opencode.json`; it prints the codescout MCP block to add yourself.
 
@@ -72,7 +72,7 @@ Or open `/plugin`, choose **Marketplaces**, select `sdd-misc-plugins` and turn a
 | **[sdd](./sdd/)** | 3.0.6 | Specification-Driven Development: governance, workflow commands, and enforcement hooks |
 | **[codescout-companion](./codescout-companion/)** | 1.29.0 | Companion plugin for [codescout](https://github.com/mareurs/codescout) MCP server: injects tool guidance, redirects Read/Grep/Glob/Edit/Write to symbol-aware tools, auto-reindex + drift warnings, worktree shared-asset symlinking |
 | **[statusline](./statusline/)** | 1.2.4 | **Superseded by `code-status` in code mode; kept for profiles without it.** Rich, color-coded terminal status line: model, context %, rate limits (incl. per-model weekly), git info, duration. Self-heals orphan `statusLine` settings when sibling plugins are uninstalled. |
-| **[buddy](./buddy/)** | 0.13.7 | Himalayan-aesthetic bodhisattva companion: 12 specialist masters on demand, `[cs-hint]` advisories, focus tracking, statusline integration |
+| **[buddy](./buddy/)** | 0.13.7 | Himalayan-aesthetic bodhisattva companion: 12 specialist masters on demand, focus tracking, statusline integration |
 | **[Pi harness](./harnesses/pi/)** | 0.1.0 | Companion for [pi](https://github.com/earendil-works/pi-mono): Codescout routing, skill-load tracker, recon badge, MCP status widget, and local read-only session snapshots |
 | **[OpenCode harness](./harnesses/opencode/)** | — | OpenCode v2 adapter for codescout-companion, sdd, legible, session-bridge, buddy (hooks, specialists, `/buddy-*` commands, sidebar spirit animal), a statusline under the prompt, and hint-echo toasts |
 | **[session-bridge](./session-bridge/)** | 0.10.1 | Channel between Claude Code sessions: ask a live session through a read-only fork, and post notices that reach the sessions they matter to. One Rust binary, `session-bridge`, with the subcommands `serve`, `hook`, `filter` and `notices`. |
@@ -86,7 +86,7 @@ Or open `/plugin`, choose **Marketplaces**, select `sdd-misc-plugins` and turn a
 
 | Plugin | Last version | Replacement |
 |--------|--------------|-------------|
-| **[[2026-11-09-cs-hint-codex-bundle-design\|cs-hint-codex]]** | 0.1.2 | Buddy's `PostToolUse` hook already includes the full `[cs-hint]` advisory rules. |
+| **[[2026-11-09-cs-hint-codex-bundle-design\|cs-hint-codex]]** | 0.1.2 | None. |
 
 ## Requirements
 

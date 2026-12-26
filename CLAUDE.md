@@ -96,11 +96,11 @@ Update this plugin whenever codescout adds features that affect exploration work
 
 **Himalayan-aesthetic companion plugin.**
 
-Lives at `buddy/` in this repo. Provides mood-reactive statusline, 12 specialist personas (bodhisattvas), synchronous `[cs-hint]` advisories for codescout tool use, and a structured memory system shared across Claude Code instances.
+Lives at `buddy/` in this repo. Provides mood-reactive statusline, 12 specialist personas (bodhisattvas), and a structured memory system shared across Claude Code instances.
 
 **What it does:**
 - SessionStart: mood reset, PPID index, memory consolidation nudges; on **compact** releases summoned specialists with a re-summon notice (reconnaissance kept). Specialists are **not** auto-reloaded on resume — they're already in the restored transcript.
-- PostToolUse: signal tracking, plan-focus detection, CS heuristics (sync)
+- PostToolUse: signal tracking, plan-focus detection (no output to the model)
 - Statusline: mood-reactive ASCII spirit animal with specialist eye expressions
 
 **Dependencies:** `jq`, `python3` (3.13+), `PyYAML` (`consolidate.py` imports it at module level;
@@ -109,7 +109,7 @@ only, and silently).
 
 The CI workflow installs PyYAML explicitly in each job; the incident is in memory `gotchas` (buddy CI entry).
 
-On Codex, approve Buddy's `PostToolUse` hook for `[cs-hint]`. The separate `cs-hint-codex` package was removed from the marketplace and release targets. Its frozen source serves as a fixture for the Codex release tests.
+`tests/fixtures/cs-hint-codex/` is a frozen Codex hook bundle, a fixture of the Codex release tests; no plugin ships it.
 
 ## Version Management
 

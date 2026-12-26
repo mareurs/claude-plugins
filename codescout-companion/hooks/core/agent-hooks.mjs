@@ -1,42 +1,16 @@
 // The Agent (subagent dispatch) core: what the companion adds to a dispatch. Pure over `io`
 // (core/io.mjs): no file, process or clock of its own. A Node command hook (one thin entry per
-// check) and a Claude Code mod (one handler, through `agentHooks`) run the same checks.
+// check) and a Claude Code mod run the same checks.
 //
-//   pre-task-hint   a reconnaissance pointer on the first dispatch of a session (context)
 //   explore-inject  when the prompt names an absolute path in a DIFFERENT git repo than the session
 //                   cwd, prepend a compact bootstrap directive (foreign CLAUDE.md + memories +
 //                   codescout-pinned tools) to the prompt (updatedInput)
 //
 // No `node:` import here: the cores run in a Node command hook and in a Claude Code mod.
 import { join, dirname, relative } from './io.mjs';
-import { isMinerAgent, repoLayout, skillHintText } from './lib-core.mjs';
+import { isMinerAgent, repoLayout } from './lib-core.mjs';
 
 const evalFacts = async (facts) => (typeof facts === 'function' ? facts() : facts);
-
-// ---------------------------------------------------------------------------
-// pre-task-hint
-// ---------------------------------------------------------------------------
-
-const RECON_HINT =
-  "First Agent dispatch this session. Reconnaissance recommended before subagent work — call Skill('codescout-companion:reconnaissance') for the full method unless this seam has already been scouted. " +
-  'Brief rule: name codescout tools (symbols, read_file, grep, run_command, create_file, edit_file) in every brief. ' +
-  "A brief that allows only 'Read and Write' sends the subagent into native calls that may be blocked in this project, and native Write, Edit and Bash may be denied in your profile.";
-
-/**
- * The reconnaissance pointer for the first dispatch this session (the marker is
- * `<root>/.buddy/<session>/hint-emitted-recon`). `undefined`: codescout is absent, say nothing;
- * `null`: the hint was shown already or there is no session; a string: the hint.
- * No tool gate here: the hook matcher (Agent) routes, `agentHooks` gates for a caller without one.
- * @param {object} input the hook payload
- * @param {object} io the Io port (core/io.mjs)
- * @param {{HAS_CODESCOUT: string}|(() => Promise<{HAS_CODESCOUT: string}>)} facts
- * @returns {Promise<string|null|undefined>}
- */
-export async function preTaskHintContext(input, io, facts) {
-  if (!input) return undefined;
-  if ((await evalFacts(facts)).HAS_CODESCOUT === 'false') return undefined;
-  return skillHintText(input.cwd || '', input.session_id || '', 'recon', RECON_HINT, io);
-}
 
 // ---------------------------------------------------------------------------
 // explore-inject
@@ -228,40 +202,4 @@ export async function exploreInjectInput(input, io, facts) {
   const hasMemBox = await hasLiveMemoriesBox(root, io);
   const toolInput = input.tool_input || {};
   return { ...toolInput, prompt: `${buildDirective(root, toolInput.subagent_type, hasMemBox)}\n${prompt}` };
-}
-
-// ---------------------------------------------------------------------------
-// the merged Agent core
-// ---------------------------------------------------------------------------
-
-/**
- * Everything the companion adds to a subagent dispatch, for one handler. A check that throws is
- * skipped, so one failure never hides the other. Not an Agent call: nothing.
- * @param {object} input the PreToolUse payload (`tool_name`, `tool_input`, `session_id`, `cwd`, `agent_id?`)
- * @param {object} io the Io port (core/io.mjs)
- * @param {{HAS_CODESCOUT: string}|(() => Promise<{HAS_CODESCOUT: string}>)} facts detection, read at most once
- * @returns {Promise<{context?: string, updatedInput?: object}>}
- */
-export async function agentHooks(input, io, facts) {
-  if (!input || (input.tool_name || '') !== 'Agent') return {};
-  let memo;
-  const once = () => (memo ??= Promise.resolve(evalFacts(facts)));
-  const res = {};
-  try {
-    const hint = await preTaskHintContext(input, io, once);
-    if (typeof hint === 'string') res.context = hint;
-  } catch {
-    // skipped
-  }
-  // In auto mode the server reviewed this input already and refuses a call whose input changed; the
-  // mod, which always reports 'auto', puts the bootstrap on the spawn's prompt instead.
-  if (input.permission_mode !== 'auto') {
-    try {
-      const updated = await exploreInjectInput(input, io, once);
-      if (updated) res.updatedInput = updated;
-    } catch {
-      // skipped
-    }
-  }
-  return res;
 }

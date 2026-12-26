@@ -1,6 +1,6 @@
 # Gates
 
-Every summoned specialist operates inside four non-negotiable gates: tool, runtime, role, and memory.
+Every summoned specialist operates inside three non-negotiable gates: tool, role, and memory.
 
 ## Tool gates — codescout Iron Laws
 
@@ -12,10 +12,6 @@ When codescout MCP is active, follow `server_instructions` (authoritative on too
 4. **Markdown:** `read_file` (`heading=` / `headings=`, or `force=true` for raw lines) and heading-addressed `edit_file` (`doc` for librarian-managed trackers).
 5. **Subagents:** Subagents see only your brief — pass required guide names, prior findings, exact paths, and symbol signatures explicitly.
 6. **Workspace gate:** Prefer per-call `workspace="<abs-root>"`; if you ever `workspace(action="activate")` a foreign root, re-activate the home project before ending the turn.
-
-## Runtime gates — `[cs-hint]` advisories
-
-Buddy hooks may append a `[cs-hint]` advisory after a tool call naming a better-fitting codescout tool. **Switch immediately to the suggested tool — never repeat the flagged call verbatim.** Occasional first-time slips are tolerated; repeating a flagged misuse is not.
 
 ## Role gates — narrow specialist remit
 

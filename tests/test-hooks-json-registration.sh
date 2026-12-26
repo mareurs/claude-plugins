@@ -32,18 +32,8 @@ else
   fail "all Node hooks use portable command strings"
 fi
 
-# Test 2: Agent matcher registered to pre-task-hint.sh
-# (subagent-dispatch tool was renamed Task -> Agent, 2026-06-13; matching the
-# old name silently disabled this hook — see pre-task-hint.test.sh)
-MATCH=$(jq -r '.hooks.PreToolUse[] | select(.matcher == "Agent") | .hooks[] | (.command + " " + ((.args // []) | join(" ")))' "$HOOKS_JSON")
-if echo "$MATCH" | grep -q "pre-task-hint.mjs"; then
-  pass "Agent matcher → pre-task-hint.sh"
-else
-  fail "Agent matcher → pre-task-hint.sh" "got: $MATCH"
-fi
-
-# Test 2b: Agent matcher also registered to explore-inject.mjs (foreign-project
-# bootstrap injector — a second Agent hook alongside pre-task-hint.sh)
+# Test 2: the Agent matcher is registered to explore-inject.mjs (foreign-project bootstrap injector).
+# The dispatch tool is `Agent`: a matcher on its old name `Task` never fires.
 MATCH=$(jq -r '.hooks.PreToolUse[] | select(.matcher == "Agent") | .hooks[] | (.command + " " + ((.args // []) | join(" ")))' "$HOOKS_JSON")
 if echo "$MATCH" | grep -q "explore-inject.mjs"; then
   pass "Agent matcher → explore-inject.mjs"
@@ -51,13 +41,13 @@ else
   fail "Agent matcher → explore-inject.mjs" "got: $MATCH"
 fi
 
-# Test 3: the tool name mcp__codescout__edit_code matches a PreToolUse matcher whose hook is pre-edit-guards.mjs
-# (which runs the recon hint). The matcher is applied as Claude Code does, anchored, to the tool name.
+# Test 3: the tool name mcp__codescout__edit_code matches a PreToolUse matcher whose hook is pre-edit-guards.mjs.
+# The matcher is applied as Claude Code does, anchored, to the tool name.
 MATCH=$(jq -r '.hooks.PreToolUse[] | select(.matcher as $m | "mcp__codescout__edit_code" | test("^(" + $m + ")$")) | .hooks[] | .command' "$HOOKS_JSON" 2>/dev/null)
 if echo "$MATCH" | grep -q "pre-edit-guards.mjs"; then
-  pass "mcp__codescout__edit_code matches the matcher of pre-edit-guards.mjs (recon hint)"
+  pass "mcp__codescout__edit_code matches the matcher of pre-edit-guards.mjs"
 else
-  fail "mcp__codescout__edit_code matches the matcher of pre-edit-guards.mjs (recon hint)" "got: $MATCH"
+  fail "mcp__codescout__edit_code matches the matcher of pre-edit-guards.mjs" "got: $MATCH"
 fi
 
 # Test 3b: the write-time checks are registered through ONE entry, pre-edit-guards.mjs, on a matcher
@@ -65,14 +55,14 @@ fi
 # them). Asserted through jq on the matcher->hook mapping rather than `grep hooks.json`: a bare
 # string grep passes on a file that merely MENTIONS the hook, including under a matcher that could
 # never fire. The claim being made is about coverage, so coverage is what is tested -- assert on the
-# thing, not on a proxy for it. The five checks keep no entry of their own: a second entry would
+# thing, not on a proxy for it. The checks keep no entry of their own: a second entry would
 # start a second process and run the check twice. tests/test-edit-guards-merged.sh covers behavior.
 MATCH=$(jq -r '.hooks.PreToolUse[] | select((.matcher | test("Edit")) and (.matcher | test("Write")) and (.matcher | test("mcp__codescout__"))) | .hooks[] | .command' "$HOOKS_JSON")
-SEPARATE_EDIT=$(jq -r '[.hooks | to_entries[] | .value[] | .hooks[] | .command | select(test("worktree-write-guard|constitution-guard|pre-edit-dirty-check|principal-stamp|pre-edit-hint"))] | length' "$HOOKS_JSON")
+SEPARATE_EDIT=$(jq -r '[.hooks | to_entries[] | .value[] | .hooks[] | .command | select(test("worktree-write-guard|constitution-guard|pre-edit-dirty-check|principal-stamp"))] | length' "$HOOKS_JSON")
 if echo "$MATCH" | grep -q "pre-edit-guards.mjs" && [[ "$SEPARATE_EDIT" == "0" ]]; then
-  pass "Edit|Write|mcp__codescout__.* matcher -> pre-edit-guards.mjs; the five checks have no entry of their own"
+  pass "Edit|Write|mcp__codescout__.* matcher -> pre-edit-guards.mjs; the checks have no entry of their own"
 else
-  fail "Edit|Write|mcp__codescout__.* matcher -> pre-edit-guards.mjs; the five checks have no entry of their own" "got: $MATCH; separate entries: $SEPARATE_EDIT"
+  fail "Edit|Write|mcp__codescout__.* matcher -> pre-edit-guards.mjs; the checks have no entry of their own" "got: $MATCH; separate entries: $SEPARATE_EDIT"
 fi
 
 # Test 3c: the suspicious-zero hint is registered on PostToolUse/Bash. It has to

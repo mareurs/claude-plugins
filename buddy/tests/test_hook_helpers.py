@@ -34,26 +34,6 @@ def test_session_start_resets_session_scoped_fields(tmp_path):
 
 
 
-def test_session_start_clears_root_cwd(tmp_path):
-    """Session start clears root_cwd — it's set by the first workspace(action="activate") response."""
-    from scripts.hook_helpers import handle_session_start
-    from scripts.state import load_state, save_state, default_state
-
-    state_path = tmp_path / "state.json"
-
-    # Pre-seed a stale root_cwd from a previous session
-    stale = default_state()
-    stale["signals"]["root_cwd"] = "/stale/from/other/session"
-    save_state(state_path, stale)
-
-    event = {"timestamp": 100, "cwd": "/home/user/myproject"}
-    handle_session_start(event, state_path)
-
-    state = load_state(state_path)
-    assert state["signals"]["root_cwd"] == "", \
-        "session start should clear root_cwd, not set it from event['cwd']"
-
-
 def test_post_tool_use_increments_counter(tmp_path):
     path = tmp_path / "state.json"
     save_state(path, default_state())
@@ -127,154 +107,6 @@ def test_user_prompt_submit_increments_prompt_count(tmp_path):
 
     assert result["signals"]["prompt_count"] == 2
     assert result["signals"]["idle_ts"] == 2100
-
-
-def test_session_start_clears_the_codescout_tool_log(tmp_path):
-    state_path = tmp_path / "state.json"
-    log_path = tmp_path / "cs_tool_log.jsonl"
-    log_path.write_text('{"tool": "mcp__codescout__read_file"}\n')
-
-    from scripts.hook_helpers import handle_session_start
-    handle_session_start({"timestamp": 1_000_000}, path=state_path)
-
-    assert not log_path.exists()
-
-
-def test_cs_active_project_clears_on_absolute_home_path(tmp_path):
-    """Restoring home via absolute path must clear cs_active_project."""
-    from scripts.hook_helpers import handle_session_start, handle_cs_tool_use
-    from scripts.state import load_state
-
-    state_path = tmp_path / "state.json"
-    session_dir = tmp_path / ".buddy" / "test-session"
-    session_dir.mkdir(parents=True)
-
-    # Session start stores root_cwd
-    handle_session_start(
-        {"timestamp": 100, "cwd": "/home/user/myproject"}, state_path,
-    )
-
-    # Activate a foreign project
-    handle_cs_tool_use(
-        event={
-            "tool_name": "mcp__codescout__workspace",
-            "tool_input": {"action": "activate", "path": "/tmp/foreign"},
-            "cwd": "/home/user/myproject",
-        },
-        session_dir=session_dir,
-        state_path=state_path,
-        session_id="test-session",
-    )
-    state = load_state(state_path)
-    assert state["signals"]["cs_active_project"] == "/tmp/foreign"
-
-    # Restore home via absolute path (not ".")
-    handle_cs_tool_use(
-        event={
-            "tool_name": "mcp__codescout__workspace",
-            "tool_input": {"action": "activate", "path": "/home/user/myproject"},
-            "cwd": "/home/user/myproject",
-        },
-        session_dir=session_dir,
-        state_path=state_path,
-        session_id="test-session",
-    )
-    state = load_state(state_path)
-    assert state["signals"]["cs_active_project"] is None, \
-        "absolute home path should clear cs_active_project"
-def test_first_workspace_activate_sets_root_cwd_from_response(tmp_path):
-    """The first workspace(action="activate") is the home project: root_cwd
-    comes from the response's project_root, not from event['cwd']."""
-    from scripts.hook_helpers import handle_session_start, handle_cs_tool_use
-    from scripts.state import load_state
-
-    state_path = tmp_path / "state.json"
-    session_dir = tmp_path / ".buddy" / "test-session"
-    session_dir.mkdir(parents=True)
-    handle_session_start({"timestamp": 100, "cwd": "/launch/dir"}, state_path)
-
-    handle_cs_tool_use(
-        event={
-            "tool_name": "mcp__codescout__workspace",
-            "tool_input": {"action": "activate", "path": "."},
-            "tool_response": {"project_root": "/real/home"},
-            "cwd": "/launch/dir",
-        },
-        session_dir=session_dir,
-        state_path=state_path,
-        session_id="test-session",
-    )
-    sig = load_state(state_path)["signals"]
-    assert sig["root_cwd"] == "/real/home"
-    assert sig["cs_active_project"] is None
-
-
-def test_workspace_status_does_not_touch_cs_active_project(tmp_path):
-    """Only action="activate" moves the active project. A status call that
-    carries a path must leave cs_active_project and root_cwd alone."""
-    from scripts.hook_helpers import handle_session_start, handle_cs_tool_use
-    from scripts.state import load_state
-
-    state_path = tmp_path / "state.json"
-    session_dir = tmp_path / ".buddy" / "test-session"
-    session_dir.mkdir(parents=True)
-    handle_session_start({"timestamp": 100, "cwd": "/home/user/myproject"}, state_path)
-
-    handle_cs_tool_use(
-        event={
-            "tool_name": "mcp__codescout__workspace",
-            "tool_input": {"action": "status", "path": "/tmp/foreign"},
-            "tool_response": {"project_root": "/tmp/foreign"},
-            "cwd": "/home/user/myproject",
-        },
-        session_dir=session_dir,
-        state_path=state_path,
-        session_id="test-session",
-    )
-    sig = load_state(state_path)["signals"]
-    assert sig["cs_active_project"] is None
-    assert not sig["root_cwd"]
-
-
-def test_post_tool_use_cs_path_uses_event_cwd_not_root_cwd(tmp_path):
-    """PostToolUse must derive cs session_dir from event['cwd'], not root_cwd.
-
-    root_cwd is a shared global signal overwritten by every concurrent session.
-    If PostToolUse used it for path derivation, Session B's activate_project
-    would redirect Session A's tool log into Session B's project tree.
-    """
-    from scripts.hook_helpers import handle_post_tool_use
-    from scripts.state import load_state, save_state, default_state
-
-    state_path = tmp_path / "state.json"
-    state = default_state()
-
-    project_a = tmp_path / "project_a"
-    project_b = tmp_path / "project_b"
-    project_a.mkdir()
-    project_b.mkdir()
-    (project_a / ".git").mkdir()
-    (project_b / ".git").mkdir()
-
-    # Simulate another session having stomped root_cwd with project_b
-    state["signals"]["root_cwd"] = str(project_b)
-    save_state(state_path, state)
-
-    event = {
-        "tool_name": "mcp__codescout__list_symbols",
-        "tool_input": {"path": "src/"},
-        "tool_output": "{}",
-        "cwd": str(project_a),
-        "session_id": "sess-a",
-        "timestamp": 1000,
-    }
-    handle_post_tool_use(event, path=state_path)
-
-    log_in_a = project_a / ".buddy" / "sess-a" / "cs_tool_log.jsonl"
-    log_in_b = project_b / ".buddy" / "sess-a" / "cs_tool_log.jsonl"
-
-    assert log_in_a.exists(), "cs_tool_log must land under event['cwd'], not root_cwd"
-    assert not log_in_b.exists(), "the tool log must not leak into another session's project dir"
 
 
 def test_session_start_subagent_does_not_reset_parent_signals(tmp_path):
@@ -517,8 +349,8 @@ def test_session_start_compact_from_subagent_leaves_parent_state_alone(tmp_path,
     parent = default_state()
     parent["current_session_id"] = sid
     parent["active_specialists"] = ["debugging-yeti", "prompt-hamsa"]
-    parent["signals"]["cs_active_project"] = "/some/proj"
-    parent["signals"]["root_cwd"] = "/some/proj"
+    parent["signals"]["tool_call_count"] = 7
+    parent["signals"]["prompt_count"] = 3
     parent["signals"]["session_start_ts"] = 1700000000
     state_path = project / ".buddy" / sid / "state.json"
     save_state(state_path, parent)
@@ -534,12 +366,12 @@ def test_session_start_compact_from_subagent_leaves_parent_state_alone(tmp_path,
     result = load_state(state_path)
     assert result["active_specialists"] == ["debugging-yeti", "prompt-hamsa"], \
         "a subagent's compaction released the PARENT's specialists"
-    assert result["signals"]["cs_active_project"] == "/some/proj", \
-        "a subagent's compaction reset the PARENT's cs_active_project"
-    assert result["signals"]["root_cwd"] == "/some/proj", \
-        "a subagent's compaction reset the PARENT's root_cwd"
+    assert (result["signals"]["tool_call_count"], result["signals"]["prompt_count"]) == (7, 3), \
+        "a subagent's compaction reset the PARENT's signals"
     assert "buddy:reloaded" not in capsys.readouterr().out, \
         "a subagent's compaction emitted a reload block into the parent's context"
+
+
 def test_session_start_fork_behaves_like_resume(tmp_path):
     """`fork` restores a transcript, so it must NOT release specialists.
 
@@ -605,7 +437,7 @@ def test_session_start_subagent_startup_detected_by_agent_id_beyond_the_600s_win
     parent = default_state()
     parent["current_session_id"] = sid
     parent["signals"]["session_start_ts"] = 1700000000
-    parent["signals"]["cs_active_project"] = "/some/proj"
+    parent["signals"]["tool_call_count"] = 7
     parent["active_specialists"] = ["debugging-yeti"]
     state_path = project / ".buddy" / sid / "state.json"
     save_state(state_path, parent)
@@ -618,7 +450,7 @@ def test_session_start_subagent_startup_detected_by_agent_id_beyond_the_600s_win
     )
 
     result = load_state(state_path)
-    assert result["signals"]["cs_active_project"] == "/some/proj", \
+    assert result["signals"]["tool_call_count"] == 7, \
         "a late subagent startup reset the parent's signals"
     assert result["active_specialists"] == ["debugging-yeti"]
 

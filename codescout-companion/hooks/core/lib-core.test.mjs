@@ -8,7 +8,7 @@ import { nodeIo } from '../io-node.mjs';
 import * as legacy from '../lib.mjs';
 import {
   resolveProjectRoot, gitLayout, isCodescoutTool, isWriteOperation, inputPath, normalizedToolName,
-  skillHintText, breakerFile, refreshLivenessStamp, resolveCodescoutBinary, detectFacts, ownAncestry, isCodexHost,
+  breakerFile, refreshLivenessStamp, resolveCodescoutBinary, detectFacts, ownAncestry, isCodexHost,
 } from './lib-core.mjs';
 
 const io = nodeIo();
@@ -113,22 +113,6 @@ test('moved pure functions keep their cases', () => {
   assert.ok(isWriteOperation({ tool_name: 'replace_string_in_file' }));
   assert.ok(isWriteOperation({ tool_name: 'codescout_edit_file' }));
   assert.ok(!isWriteOperation({ tool_name: 'read_file' }));
-});
-
-test('skillHintText: once per session and topic, marker path shared with lib.mjs', async () => {
-  const proj = tmp();
-  mkdirSync(join(proj, '.git'));
-  assert.equal(await skillHintText(proj, 'sid-1', 'recon', 'hint', io), 'hint');
-  assert.ok(existsSync(join(proj, '.buddy', 'sid-1', 'hint-emitted-recon')));
-  assert.equal(await skillHintText(proj, 'sid-1', 'recon', 'hint', io), null);
-  assert.equal(legacy.skillHintText(proj, 'sid-1', 'recon', 'hint'), null, 'legacy sees the core marker');
-  assert.equal(await skillHintText(proj, 'sid-1', 'other', 'h2', io), 'h2');
-  assert.equal(await skillHintText(proj, 'sid-2', 'recon', 'h3', io), 'h3');
-  assert.equal(await skillHintText(proj, '', 'recon', 'h', io), null);
-  assert.equal(await skillHintText('', 'sid-1', 'recon', 'h', io), null);
-  // a marker written by lib.mjs is honoured by the core
-  assert.equal(legacy.skillHintText(proj, 'sid-9', 't', 'x'), 'x');
-  assert.equal(await skillHintText(proj, 'sid-9', 't', 'x', io), null);
 });
 
 test('breakerFile matches lib.mjs; no session disables it', async () => {

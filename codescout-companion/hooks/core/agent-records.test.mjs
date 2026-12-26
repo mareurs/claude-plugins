@@ -191,7 +191,7 @@ async function pinnedWorld(t) {
   rmSync(join(w.wt, '.cs-worktree-pending'));
   const io = { ...w.io, env: (n) => (n === 'CLAUDE_PROJECT_DIR' ? w.main : n === 'CLAUDE_CONFIG_DIR' ? join(t, 'profile') : w.io.env(n)) };
   const call = async (tool, agent_id, tool_input) => (await editGuards(
-    { tool_name: `mcp__codescout__${tool}`, tool_input, session_id: 's1', cwd: w.main, agent_id }, io, { HAS_CODESCOUT: 'true', BLOCK_READS: 'false' })).deny ?? null;
+    { tool_name: `mcp__codescout__${tool}`, tool_input, session_id: 's1', cwd: w.main, agent_id }, io)).deny ?? null;
   const edit = (agent_id, extra = {}) => call('edit_file', agent_id, { path: 'a.txt', ...extra });
   return { ...w, io, call, edit };
 }
@@ -257,7 +257,7 @@ test('without a declared project or CLAUDE_PROJECT_DIR the cwd names the checkou
   mkdirSync(join(main, 'src'));
   const bare = { ...io, env: (n) => (n === 'CLAUDE_PROJECT_DIR' ? undefined : io.env(n)) };
   const call = (tool, tool_input) => editGuards(
-    { tool_name: `mcp__codescout__${tool}`, tool_input, session_id: 's1', cwd: join(main, 'src'), agent_id: 'a1' }, bare, { HAS_CODESCOUT: 'true', BLOCK_READS: 'false' });
+    { tool_name: `mcp__codescout__${tool}`, tool_input, session_id: 's1', cwd: join(main, 'src'), agent_id: 'a1' }, bare);
   await call('read_file', { path: 'a.txt', workspace: wt });
   assert.ok((await call('edit_file', { path: 'a.txt' })).deny?.includes(`pass workspace="${main}"`));
 }));
@@ -319,6 +319,6 @@ test('a pin to a worktree that is gone leaves the cwd check in force', () => san
   await call('read_file', 'a1', { path: 'a.txt', workspace: wt2 });
   rmSync(wt2, { recursive: true });
   const got = await editGuards(
-    { tool_name: 'mcp__codescout__edit_file', tool_input: { path: 'a.txt' }, session_id: 's1', cwd: wt, agent_id: 'a1' }, io, { HAS_CODESCOUT: 'true', BLOCK_READS: 'false' });
+    { tool_name: 'mcp__codescout__edit_file', tool_input: { path: 'a.txt' }, session_id: 's1', cwd: wt, agent_id: 'a1' }, io);
   assert.match(got.deny ?? '', /RELATIVE PATH IN A WORKTREE/);
 }));

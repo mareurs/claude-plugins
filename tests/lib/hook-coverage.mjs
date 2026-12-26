@@ -7,7 +7,8 @@
 // they do not run the guards.
 //
 // A group id comes from the code: a registration that calls `guard($, e, next, <fn>)` has the id <fn>;
-// the registration whose handler builds the 'PostToolUse' input has the id `post`.
+// the registration whose handler builds the 'PostToolUse' input has the id `post`; the 'agent.spawn'
+// handler that calls exploreInjectInput has the id `spawn` and stands for the Agent tool.
 // wake-on-job-end stays a command hook beside the mod and is exempt by exact name.
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -15,8 +16,7 @@ import { fileURLToPath } from 'node:url'
 export const HOOK_GROUP = {
   'pre-tool-guard.mjs': 'preToolGuard',
   'pre-edit-guards.mjs': 'editGuards',
-  'pre-task-hint.mjs': 'agentHooks',
-  'explore-inject.mjs': 'agentHooks',
+  'explore-inject.mjs': 'spawn',
   'suspicious-zero-hint.mjs': 'post',
   'worktree-activate.mjs': 'post',
   'cs-activate-project.mjs': 'post',
@@ -38,14 +38,15 @@ const REAL = [
 function groupsOf(src) {
   const re = /on\(\s*'tool\.call',\s*\{\s*tool:\s*(\/(?:\\.|[^/\\])+\/|'[^']*')/g
   const heads = [...src.matchAll(re)]
-  return heads.map((m, i) => {
+  const spawn = /on\('agent\.spawn'[\s\S]*?\bexploreInjectInput\(/.test(src) ? [{ id: 'spawn', rx: /^Agent$/ }] : []
+  return spawn.concat(heads.map((m, i) => {
     const span = src.slice(m.index, i + 1 < heads.length ? heads[i + 1].index : src.length)
     const lit = m[1]
     const rx = lit[0] === "'" ? new RegExp(`^${lit.slice(1, -1).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) : new RegExp(lit.slice(1, -1))
     const call = span.match(/\bguard\(\s*\$\s*,\s*e\s*,\s*next\s*,\s*(\w+)\s*\)/)
     const id = span.includes("'PostToolUse'") ? 'post' : call ? call[1] : null
     return { id, rx }
-  })
+  }))
 }
 
 function alternatives(s) {
@@ -126,7 +127,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     mut('A: Glob dropped from the pre-tool-guard group', s => once(s, 'tool: /^(Grep|Glob|Read|Bash|Edit|Write)$/', 'tool: /^(Grep|Read|Bash|Edit|Write)$/'))
     mut('B: the pre-tool-guard group deleted', s => once(s, 'guard($, e, next, preToolGuard)', 'next(e)'))
     mut('C: Edit|Write dropped from the edit-guards group', s => once(s, 'tool: /^(Edit|Write|mcp__codescout__.*)$/', 'tool: /^(mcp__codescout__.*)$/'))
-    mut('D: the Agent group deleted', s => once(s, 'guard($, e, next, agentHooks)', 'next(e)'))
+    mut('D: the spawn handler stops calling exploreInjectInput', s => once(s, 'await exploreInjectInput(', 'await noInject('))
     mut('E: the post group stops building PostToolUse input', s => once(s, "toHookInput($, e, 'PostToolUse')", "toHookInput($, e, 'PostTool')"))
     mut('F: the post group loses Bash', s => once(s, 'tool: /^(Bash|Read|Edit|Write|EnterWorktree|', 'tool: /^(Read|Edit|Write|EnterWorktree|'))
     const hookWith = (event, matcher, script) => ({ hooks: { [event]: [{ matcher, hooks: [{ type: 'command', command: `node \${CLAUDE_PLUGIN_ROOT}/hooks/${script}` }] }] } })
@@ -135,7 +136,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       ['a hook script missing from the table', hookWith('PreToolUse', 'Bash', 'brand-new-hook.mjs')],
       ['a group bound to a different script does not cover (Agent matcher on pre-tool-guard)', hookWith('PreToolUse', 'Agent', 'pre-tool-guard.mjs')],
       ['a redirect group does not cover (Monitor on pre-tool-guard)', hookWith('PreToolUse', 'Monitor', 'pre-tool-guard.mjs')],
-      ['a Pre script on PostToolUse', hookWith('PostToolUse', 'Agent', 'pre-task-hint.mjs')],
+      ['a Pre script on PostToolUse', hookWith('PostToolUse', 'Agent', 'explore-inject.mjs')],
     ]
     for (const [name, h] of extra) cases.push([name, () => check(h, src)])
     let bad = 0

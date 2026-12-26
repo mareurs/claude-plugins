@@ -221,10 +221,6 @@ def handle_session_start(event: dict, path: Path) -> None:
             )
         )
         if is_subagent:
-            try:
-                (path.parent / "cs_tool_log.jsonl").unlink(missing_ok=True)
-            except Exception:
-                pass
             return
 
         # Real new top-level session (startup with gap, resume, clear, compact) —
@@ -241,10 +237,6 @@ def handle_session_start(event: dict, path: Path) -> None:
                 state["signals"][field] = ts
             else:
                 state["signals"][field] = 0
-
-        state["signals"]["cs_active_project"] = None
-
-        state["signals"]["root_cwd"] = ""
 
         # Specialist handling on resume/compact. Specialists are persona
         # instructions the model loaded via `Read` of SKILL.md, so they live in
@@ -398,12 +390,6 @@ def handle_session_start(event: dict, path: Path) -> None:
                     _sys.stdout.write(notice + "\n")
             except Exception:
                 pass
-
-        # Clear the codescout tool log for the new session
-        try:
-            (path.parent / "cs_tool_log.jsonl").unlink(missing_ok=True)
-        except Exception:
-            pass
     except Exception:
         pass
 
@@ -488,134 +474,6 @@ def handle_post_tool_use(event: dict, path: Path) -> None:
 
         save_state(path, state)
 
-        # Codescout tool usage observer — covers both codescout MCP calls and
-        # Bash (for native-tool-on-source heuristic). Bash takes a fast path
-        # inside handle_cs_tool_use (heuristics only, no log).
-        if tool_name.startswith("mcp__codescout__") or tool_name == "Bash":
-            session_id = event.get("session_id", "unknown")
-            # Use event["cwd"] directly — not state.signals.root_cwd.
-            # root_cwd is a shared global signal overwritten by every concurrent
-            # session; using it here causes cross-session path corruption.
-            # The post-tool-use and session-start hooks both use event["cwd"], so
-            # using the same source here keeps both hooks on the same path.
-            session_dir = buddy_paths.resolve_project_root(event.get("cwd")) / ".buddy" / session_id
-            handle_cs_tool_use(event, session_dir, path, session_id)
-    except Exception:
-        pass
-
-
-def _cs_heuristics_enabled() -> bool:
-    try:
-        return not (buddy_paths.hook_profile_dir() / "buddy-cs-heuristics-off").is_file()
-    except (OSError, RuntimeError, ValueError):
-        return True
-
-
-def handle_cs_tool_use(
-    event: dict,
-    session_dir: Path,
-    state_path: Path,
-    session_id: str,
-) -> None:
-    """Handle codescout MCP tool calls: log and sync heuristics.
-
-    Called from handle_post_tool_use for mcp__codescout__* tools AND Bash.
-    Bash events take the fast path: heuristics only, no log.
-    """
-    try:
-        from scripts.cs_heuristics import check as cs_check, is_workspace_activate
-
-        tool_name = event.get("tool_name", "")
-        heuristics_enabled = _cs_heuristics_enabled()
-
-        # ── Bash fast path: heuristics only ────────────────────────────────
-        if tool_name == "Bash":
-            if heuristics_enabled:
-                state = load_state(state_path)
-                root_cwd = state["signals"].get("root_cwd", "")
-                correction = cs_check(event, [], root_cwd=root_cwd)
-                if correction:
-                    import json as _json
-                    print(_json.dumps({
-                        "hookSpecificOutput": {
-                            "hookEventName": event.get("hook_event_name") or "PostToolUse",
-                            "additionalContext": f"[cs-hint] {correction}",
-                        },
-                    }))
-            return
-
-        # ── Codescout tool path: log + heuristics ───────────────────────────
-        from scripts.cs_tool_log import append_entry as cs_append, summarize_args
-
-        tool_input = event.get("tool_input") or {}
-        result = read_tool_result(event)
-        outcome = "error" if result["error"] else "ok"
-
-        # 1. Append to cs tool log (returns full log for heuristic look-back)
-        cs_log_path = session_dir / "cs_tool_log.jsonl"
-        session_log = cs_append(
-            cs_log_path,
-            tool=tool_name,
-            args_summary=summarize_args(tool_input),
-            outcome=outcome,
-        )
-
-        # Load state once — used by both heuristics (root_cwd) and step 3.
-        state = load_state(state_path)
-        sig = state["signals"]
-
-        # 2. Run heuristics (sync) — inject correction into conversation via
-        #    Claude Code's hookSpecificOutput.additionalContext mechanism.
-        #    Plain print() is ignored; JSON output is required for injection.
-        if heuristics_enabled:
-            root_cwd = sig.get("root_cwd", "")
-            correction = cs_check(event, session_log, root_cwd=root_cwd)
-            if correction:
-                import json as _json
-                print(_json.dumps({
-                    "hookSpecificOutput": {
-                        "hookEventName": event.get("hook_event_name") or "PostToolUse",
-                        "additionalContext": f"[cs-hint] {correction}",
-                    },
-                }))
-
-        # 3. Track cs_active_project.
-        #    The authoritative project root comes from the answer ("activated <name> at <root> · moved: …"),
-        #    not event["cwd"] (which is the CC process CWD, often != project root).
-        #    A subagent's activate moves only that subagent.
-        #    On the first workspace(action="activate") call, capture and store root_cwd.
-        if is_workspace_activate(tool_name, tool_input) and not event.get("agent_id"):
-            import os as _os
-            path_arg = tool_input.get("path", "")
-            found = re.match(r"activated .*? at (/.*?) · moved:", result["text"])
-            resp_root = result["json"].get("project_root") or (found[1] if found else "")
-
-            # Capture home project root from the workspace(activate) response.
-            # Two triggers:
-            # 1. path="." always means home — update root_cwd unconditionally
-            # 2. First activation in session (root_cwd empty) — the first
-            #    activation IS the home project
-            if resp_root and (path_arg == "." or not sig.get("root_cwd")):
-                sig["root_cwd"] = resp_root
-
-            home_cwd = sig.get("root_cwd") or event.get("cwd", "")
-            is_home = (
-                path_arg == "."
-                or bool(
-                    home_cwd
-                    and path_arg
-                    and _os.path.normpath(path_arg) == _os.path.normpath(home_cwd)
-                )
-                or bool(
-                    resp_root
-                    and home_cwd
-                    and _os.path.normpath(resp_root) == _os.path.normpath(home_cwd)
-                )
-            )
-            sig["cs_active_project"] = None if is_home else path_arg
-
-        # 4. Persist root_cwd / cs_active_project.
-        save_state(state_path, state)
     except Exception:
         pass
 

@@ -267,77 +267,7 @@
     }
   },
   {
-    "name": "edit_code draws the recon hint once per session",
-    "input": {
-      "tool_name": "mcp__codescout__edit_code",
-      "cwd": "{ROOT}/solo",
-      "session_id": "s-hint",
-      "tool_input": {
-        "path": "clean.txt"
-      },
-      "hook_event_name": "PreToolUse"
-    },
-    "setup": [
-      {
-        "git": "solo"
-      },
-      {
-        "file": "solo/dirty.txt",
-        "content": "uncommitted"
-      },
-      {
-        "env": {
-          "CS_STUB_RESPONSE": "[]"
-        }
-      }
-    ],
-    "expected": {
-      "context": "Before this shape-changing edit (edit_code): if the change touches struct fields, function signatures, or API contracts not yet scouted this session, call Skill('codescout-companion:reconnaissance') first to capture friction and wins."
-    },
-    "then": [
-      {
-        "input": {
-          "tool_name": "mcp__codescout__edit_code",
-          "cwd": "{ROOT}/solo",
-          "session_id": "s-hint",
-          "tool_input": {
-            "path": "clean.txt"
-          },
-          "hook_event_name": "PreToolUse"
-        },
-        "expected": {}
-      }
-    ]
-  },
-  {
-    "name": "edit_file draws no recon hint",
-    "input": {
-      "tool_name": "mcp__codescout__edit_file",
-      "cwd": "{ROOT}/solo",
-      "session_id": "s-hint2",
-      "tool_input": {
-        "path": "clean.txt"
-      },
-      "hook_event_name": "PreToolUse"
-    },
-    "setup": [
-      {
-        "git": "solo"
-      },
-      {
-        "file": "solo/dirty.txt",
-        "content": "uncommitted"
-      },
-      {
-        "env": {
-          "CS_STUB_RESPONSE": "[]"
-        }
-      }
-    ],
-    "expected": {}
-  },
-  {
-    "name": "the recon hint and the dirty-file advice join in one result",
+    "name": "edit_code on a dirty file draws the dirty-file advice",
     "input": {
       "tool_name": "mcp__codescout__edit_code",
       "cwd": "{ROOT}/solo",
@@ -363,43 +293,12 @@
       }
     ],
     "expected": {
-      "context": "[cs-hint] `dirty.txt` has uncommitted changes that no edit through this hook accounts for.\n\nThat is a statement about THIS HOOK'S RECORDS, not about who wrote the file. It sees\nEdit, Write, edit_code, edit_file and create_file, and nothing else. Your own writes via\na librarian `codescout call doc` call, an edit_code rename touching files it did not name, or a\nnative `sed`/`tee`, all leave exactly this trace.\n\nWhy it is worth a line anyway: on a shared checkout `git commit -- <path>` commits the\nWORKING TREE there, so if the change IS a peer's, it lands under your message.\n\nTo find out whose — worth doing only if you do not already recognise the change as yours:\n\n    <codescout checkout>/bundled/file-provenance.py dirty.txt    # ~20s, scans transcripts\n\nThen ask the holder if it is theirs and live. Editing is fine once you know — this is\na check, not a refusal. Scope: this working tree's uncommitted state only; a peer in a\nlinked worktree, or one who already committed, cannot appear here.\n\nBefore this shape-changing edit (edit_code): if the change touches struct fields, function signatures, or API contracts not yet scouted this session, call Skill('codescout-companion:reconnaissance') first to capture friction and wins.",
+      "context": "[cs-hint] `dirty.txt` has uncommitted changes that no edit through this hook accounts for.\n\nThat is a statement about THIS HOOK'S RECORDS, not about who wrote the file. It sees\nEdit, Write, edit_code, edit_file and create_file, and nothing else. Your own writes via\na librarian `codescout call doc` call, an edit_code rename touching files it did not name, or a\nnative `sed`/`tee`, all leave exactly this trace.\n\nWhy it is worth a line anyway: on a shared checkout `git commit -- <path>` commits the\nWORKING TREE there, so if the change IS a peer's, it lands under your message.\n\nTo find out whose — worth doing only if you do not already recognise the change as yours:\n\n    <codescout checkout>/bundled/file-provenance.py dirty.txt    # ~20s, scans transcripts\n\nThen ask the holder if it is theirs and live. Editing is fine once you know — this is\na check, not a refusal. Scope: this working tree's uncommitted state only; a peer in a\nlinked worktree, or one who already committed, cannot appear here.",
       "updatedInput": {
         "path": "dirty.txt",
         "dev.codescout.mcp/agentId": "s-hint3/agent-4"
       }
     }
-  },
-  {
-    "name": "no codescout: edit_code draws no recon hint",
-    "input": {
-      "tool_name": "mcp__codescout__edit_code",
-      "cwd": "{ROOT}/solo",
-      "session_id": "s-nocs",
-      "tool_input": {
-        "path": "clean.txt"
-      },
-      "hook_event_name": "PreToolUse"
-    },
-    "setup": [
-      {
-        "git": "solo"
-      },
-      {
-        "file": "solo/dirty.txt",
-        "content": "uncommitted"
-      },
-      {
-        "env": {
-          "CS_STUB_RESPONSE": "[]"
-        }
-      }
-    ],
-    "facts": {
-      "HAS_CODESCOUT": "false",
-      "BLOCK_READS": "false"
-    },
-    "expected": {}
   },
   {
     "name": "edit_code in a pending worktree is refused",
@@ -435,8 +334,7 @@
       }
     ],
     "expected": {
-      "deny": "⛔ WORKTREE WRITE BLOCKED: workspace must be called first.\n\nYou are in a worktree at: {ROOT}/main/.worktrees/feature\ncodescout is still pointing at the main repo — a write now would silently modify the wrong file.\n\nFix: call workspace(action=\"activate\", path=\"{ROOT}/main/.worktrees/feature\") then retry this tool.\nIf codescout is no longer configured, delete {ROOT}/main/.worktrees/feature/.cs-worktree-pending manually to unblock.\n\nTo clean up a finished worktree, delete {ROOT}/main/.worktrees/feature/.cs-worktree-pending (and {ROOT}/main/.worktrees/feature/.codescout if it is a symlink), then from the main repo: git worktree remove {ROOT}/main/.worktrees/feature\n(git worktree prune when its directory is already gone).",
-      "context": "Before this shape-changing edit (edit_code): if the change touches struct fields, function signatures, or API contracts not yet scouted this session, call Skill('codescout-companion:reconnaissance') first to capture friction and wins."
+      "deny": "⛔ WORKTREE WRITE BLOCKED: workspace must be called first.\n\nYou are in a worktree at: {ROOT}/main/.worktrees/feature\ncodescout is still pointing at the main repo — a write now would silently modify the wrong file.\n\nFix: call workspace(action=\"activate\", path=\"{ROOT}/main/.worktrees/feature\") then retry this tool.\nIf codescout is no longer configured, delete {ROOT}/main/.worktrees/feature/.cs-worktree-pending manually to unblock.\n\nTo clean up a finished worktree, delete {ROOT}/main/.worktrees/feature/.cs-worktree-pending (and {ROOT}/main/.worktrees/feature/.codescout if it is a symlink), then from the main repo: git worktree remove {ROOT}/main/.worktrees/feature\n(git worktree prune when its directory is already gone)."
     }
   },
   {
@@ -682,9 +580,7 @@
         }
       }
     ],
-    "expected": {
-      "context": "Before this shape-changing edit (edit_code): if the change touches struct fields, function signatures, or API contracts not yet scouted this session, call Skill('codescout-companion:reconnaissance') first to capture friction and wins."
-    }
+    "expected": {}
   },
   {
     "name": "edit_code in a main repo with the marker file is allowed",
@@ -711,9 +607,7 @@
         }
       }
     ],
-    "expected": {
-      "context": "Before this shape-changing edit (edit_code): if the change touches struct fields, function signatures, or API contracts not yet scouted this session, call Skill('codescout-companion:reconnaissance') first to capture friction and wins."
-    }
+    "expected": {}
   },
   {
     "name": "edit_code outside any repository is allowed",
@@ -741,9 +635,7 @@
         "content": ""
       }
     ],
-    "expected": {
-      "context": "Before this shape-changing edit (edit_code): if the change touches struct fields, function signatures, or API contracts not yet scouted this session, call Skill('codescout-companion:reconnaissance') first to capture friction and wins."
-    }
+    "expected": {}
   },
   {
     "name": "a stale tool name in a pending worktree is allowed",

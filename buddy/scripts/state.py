@@ -39,8 +39,6 @@ def default_state() -> dict:
             "last_test_result": None,
             "recent_errors": [],
             "idle_ts": 0,
-            "cs_active_project": None,
-            "root_cwd": None,
         },
         "active_specialists": [],
         "parent_sid": "",

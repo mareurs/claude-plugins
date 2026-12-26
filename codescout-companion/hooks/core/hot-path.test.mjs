@@ -1,6 +1,6 @@
 // node --test codescout-companion/hooks/core/hot-path.test.mjs
 // The hot-path process audit: representative payloads run through the four cores (editGuards,
-// preToolGuard, agentHooks, postTool, as the mod runs them on one call) and the processes started are
+// preToolGuard, exploreInjectInput, postTool, as the mod runs them on one call) and the processes started are
 // pinned per payload, in two worlds. [node] is nodeIo (Codex and command hooks): only `io.run` starts a
 // process. [mod] is modIo over a fake `$` (the Claude Code mod): `io.symlink` is `ln -s` and `io.remove`
 // is `rm -rf` outside io.tmp, so they start processes too; counted at `$.process.run`, on a fake linux
@@ -16,7 +16,7 @@ import { createHash } from 'node:crypto';
 import { join, basename } from 'node:path';
 import { editGuards } from './edit-guards.mjs';
 import { preToolGuard } from './pre-tool.mjs';
-import { agentHooks } from './agent-hooks.mjs';
+import { exploreInjectInput } from './agent-hooks.mjs';
 import { postTool } from './post-tool.mjs';
 import { detectFacts, breakerFile } from './lib-core.mjs';
 import { norm } from './guard-rules.mjs';
@@ -24,7 +24,7 @@ import { modIo } from '../io-mod.mjs';
 import { buildHooksWorld, mkRoot, worldIo, fakeDollar, hooksEnv, sub } from './fixtures/hooks-world.mjs';
 
 const MCP = '{"mcpServers":{"codescout":{"command":"/usr/local/bin/codescout"}}}';
-const CORES = { editGuards, preToolGuard, agentHooks, postTool };
+const CORES = { editGuards, preToolGuard, exploreInjectInput, postTool };
 const sha = (t, n) => createHash('sha256').update(t).digest('hex').slice(0, n);
 
 /** A new world with the given setup list ({ROOT} placeholders allowed). */

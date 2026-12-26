@@ -6,7 +6,7 @@ import { editGuards } from './core/edit-guards.mjs'
 // @ts-expect-error TS7016: plain JavaScript
 import { preToolGuard, sddCleanupCandidate, sddCleanupGuard } from './core/pre-tool.mjs'
 // @ts-expect-error TS7016: plain JavaScript
-import { agentHooks, exploreInjectInput } from './core/agent-hooks.mjs'
+import { exploreInjectInput } from './core/agent-hooks.mjs'
 // @ts-expect-error TS7016: plain JavaScript
 import { postTool } from './core/post-tool.mjs'
 // @ts-expect-error TS7016: plain JavaScript
@@ -963,16 +963,14 @@ export const register: Register = on => {
     guard($, e, next, preToolGuard),
   ).catch(($, e, next) => next(e))
 
-  // ---- Edit, Write, codescout tools: worktree write guard, constitution, dirty check, edit hint, principal stamp
+  // ---- Edit, Write, codescout tools: worktree write guard, constitution, dirty check, principal stamp
   on('tool.call', { tool: /^(Edit|Write|mcp__codescout__.*)$/ }, async ($, e, next) =>
     guard($, e, next, editGuards),
   ).catch(($, e, next) => next(e))
 
-  // ---- Agent: the reconnaissance pointer on the call, the foreign-project bootstrap on the spawn
+  // ---- Agent: the foreign-project bootstrap on the spawn
   // The call's input stays as written: auto mode reviews it before this mod runs, and refuses a call
   // whose input a hook then changes. The bootstrap therefore goes on the prompt the agent starts with.
-  on('tool.call', { tool: 'Agent' }, async ($, e, next) => guard($, e, next, agentHooks)).catch(($, e, next) => next(e))
-
   on('agent.spawn', async ($, e, next) => {
     if ((e as { resume?: unknown }).resume) return next(e) // a resumed run keeps the prompt it has
     let prompt = e.prompt

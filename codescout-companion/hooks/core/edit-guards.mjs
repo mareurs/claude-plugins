@@ -8,7 +8,6 @@
 //   - worktree-write-guard:  codescout edit tools (deny)
 //   - constitution-guard:    native and codescout edits (deny, once per rule and session)
 //   - pre-edit-dirty-check:  native and codescout edits (advice, once per file and session)
-//   - pre-edit-hint:         mcp__codescout__edit_code (advice, once per session)
 //
 // FAIL-OPEN CONTRACT: a check that throws is skipped, so one failure never hides the others.
 import { join, isAbsolute, relative } from './io.mjs';
@@ -20,7 +19,6 @@ import {
   isWriteOperation,
   resolveCodescoutBinary,
   resolveProjectRoot,
-  skillHintText,
 } from './lib-core.mjs';
 import { readAgentPin, readAgentRoot, recordAgentPin } from './agent-records.mjs';
 import { READ_ONLY_AGENTS } from './agent-hooks.mjs';
@@ -535,26 +533,6 @@ export async function principalStampInput(input, io) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// pre-edit-hint — recon-for-shape-changes pointer on the first shape-changing edit this session
-// (dedup via .buddy/<sid>/hint-emitted-recon-edit). Port of pre-edit-hint.sh.
-
-const HINT_TOPIC = 'recon-edit';
-const HINT =
-  "Before this shape-changing edit (edit_code): if the change touches struct fields, function signatures, or API contracts not yet scouted this session, call Skill('codescout-companion:reconnaissance') first to capture friction and wins.";
-
-/**
- * The hint text on the first call of a session, null otherwise (no codescout, no session, already
- * shown).
- * @param {object} facts `{ HAS_CODESCOUT }` of detectFacts
- */
-export async function preEditHintContext(input, facts, io) {
-  if (!input) return null;
-  const cwd = input.cwd || '';
-  if (facts && facts.HAS_CODESCOUT === 'false') return null;
-  return skillHintText(cwd, input.session_id || '', HINT_TOPIC, HINT, io);
-}
-
-// ---------------------------------------------------------------------------------------------
 // The merge: the answer joins what the checks said, every deny reason, every advice text, and the
 // stamped input.
 
@@ -570,11 +548,9 @@ async function guarded(fn) {
  * Run the write-time checks whose scope matches the call.
  * @param {{tool_name: string, tool_input?: object, session_id?: string, cwd?: string, agent_id?: string, hook_event_name?: string}} input
  * @param {object} io the Io port (core/io.mjs)
- * @param {{HAS_CODESCOUT: string, BLOCK_READS: string}|(() => Promise<{HAS_CODESCOUT: string, BLOCK_READS: string}>)} facts
- *   the detectFacts result, or a function that computes it (called only for edit_code)
  * @returns {Promise<{deny?: string, context?: string, updatedInput?: object}>}
  */
-export async function editGuards(input, io, facts) {
+export async function editGuards(input, io) {
   const out = {};
   if (!input) return out;
   const toolName = String(input.tool_name || '');
@@ -598,11 +574,6 @@ export async function editGuards(input, io, facts) {
     const reason = await guarded(() => constitutionDenyReason(input, io));
     if (reason) reasons.push(reason);
     const text = await guarded(() => dirtyCheckContext(input, io));
-    if (text) advice.push(text);
-  }
-  if (isCodescoutTool(input, ['edit_code'])) {
-    // `facts` may be a function: detection reads the big config files, so only edit_code asks.
-    const text = await guarded(async () => preEditHintContext(input, typeof facts === 'function' ? await facts() : facts, io));
     if (text) advice.push(text);
   }
   if (/codescout/.test(toolName)) await guarded(() => recordAgentPin(input, io));

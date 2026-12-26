@@ -10,7 +10,6 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import DEF, {
-  adviceOf,
   buildBuddyBridge,
   ccToolName,
   contextText,
@@ -123,16 +122,6 @@ await ok('contextText accepts plain stdout and a JSON additionalContext', () => 
   assert.equal(contextText(JSON.stringify({ hookSpecificOutput: { additionalContext: 'ctx' } })), 'ctx');
   assert.equal(contextText('{not json'), '{not json');
   assert.equal(contextText(''), '');
-});
-
-await ok('adviceOf keeps only additionalContext lines', () => {
-  const out = [
-    'noise',
-    JSON.stringify({ hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: '[cs-hint] one' } }),
-    JSON.stringify({ other: 1 }),
-    JSON.stringify({ hookSpecificOutput: { additionalContext: '[cs-hint] two' } }),
-  ].join('\n');
-  assert.deepEqual(adviceOf(out), ['[cs-hint] one', '[cs-hint] two']);
 });
 
 await ok('rehostBuddy rewrites codescout tool names and /buddy: commands, not markers', () => {
@@ -322,31 +311,20 @@ await ok('the bridge has no PreToolUse side: no onToolBefore, nothing spawned be
   assert.equal(f.calls.length, 0);
 });
 
-await ok('onToolAfter: advisories are appended to result.content and echoed', async () => {
-  const advice = JSON.stringify({ hookSpecificOutput: { additionalContext: '[cs-hint] use mcp__codescout__read_file' } });
-  const f = fakeRun({ 'post-tool-use': { code: 0, stdout: `${advice}\n`, stderr: '' } });
-  const echoed = [];
-  const b = buildBuddyBridge('/proj', { run: f.run, echo: (r) => echoed.push(r) });
+await ok('onToolAfter: the result the model reads stays as it is, whatever the hook prints', async () => {
+  const f = fakeRun({ 'post-tool-use': { code: 0, stdout: 'noise\n', stderr: '' } });
+  const b = buildBuddyBridge('/proj', { run: f.run });
   const ev = { sessionID: 's1', tool: 'shell', input: { command: 'cat a.py' }, result: { content: [{ type: 'text', text: 'x' }] } };
   await b.onToolAfter(ev);
-  assert.equal(ev.result.content.length, 2);
-  assert.equal(ev.result.content[1].text, '[cs-hint] use codescout_read_file');
-  assert.equal(echoed.length, 1);
-  assert.equal(echoed[0].tool, 'shell');
-  assert.equal(echoed[0].sessionID, 's1');
-  const quiet = fakeRun();
-  const b2 = buildBuddyBridge('/proj', { run: quiet.run, echo: (r) => echoed.push(r) });
-  const ev2 = { sessionID: 's1', tool: 'read', input: {}, result: { content: [{ type: 'text', text: 'x' }] } };
-  await b2.onToolAfter(ev2);
-  assert.equal(ev2.result.content.length, 1, 'no advice → result untouched');
-  assert.equal(echoed.length, 1, 'no advice → nothing echoed');
+  assert.equal(f.calls.length, 1);
+  assert.deepEqual(ev.result.content, [{ type: 'text', text: 'x' }]);
 });
 
 await ok('subagent tool calls carry the ROOT session id and the child id as agent_id, as on Claude Code', async () => {
   const parents = { root: null, child: 'root', grandchild: 'child' };
   const getSession = async (id) => ({ data: { parentID: parents[id] } });
   const f = fakeRun();
-  const b = buildBuddyBridge('/proj', { run: f.run, getSession, echo: () => {} });
+  const b = buildBuddyBridge('/proj', { run: f.run, getSession });
   const tool = (sid) => ({ sessionID: sid, tool: 'shell', input: { command: 'ls' }, result: { content: [] } });
   await b.onToolAfter(tool('grandchild'));
   await b.onToolAfter(tool('child'));
@@ -363,7 +341,7 @@ await ok('subagent tool calls carry the ROOT session id and the child id as agen
   const down = async () => {
     throw new Error('down');
   };
-  const b2 = buildBuddyBridge('/proj', { run: g.run, getSession: down, echo: () => {} });
+  const b2 = buildBuddyBridge('/proj', { run: g.run, getSession: down });
   await b2.onToolAfter(tool('child'));
   assert.equal(g.calls[0].payload.session_id, 'child', 'a failed lookup keeps the id it has');
   assert.equal(g.calls[0].payload.agent_id, undefined);
@@ -429,16 +407,14 @@ if (!havePython) {
     BUDDY_HOME: process.env.BUDDY_HOME,
     CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR,
     OPENCODE_CONFIG_DIR: process.env.OPENCODE_CONFIG_DIR,
-    BUDDY_CS_HEURISTICS_ENABLED: process.env.BUDDY_CS_HEURISTICS_ENABLED,
   };
   process.env.HOME = home;
   process.env.BUDDY_HOME = join(home, '.buddy');
   delete process.env.CLAUDE_CONFIG_DIR;
   process.env.OPENCODE_CONFIG_DIR = profile;
-  delete process.env.BUDDY_CS_HEURISTICS_ENABLED;
   try {
     const sid = 'ses_test_integration';
-    const b = buildBuddyBridge(proj, { getSession: async () => ({ parentID: null }), echo: () => {} });
+    const b = buildBuddyBridge(proj, { getSession: async () => ({ parentID: null }) });
 
     await ok('real launcher: the first context event creates .buddy/<OpenCode session id>/', async () => {
       await b.onContext(ctxEvent(sid, [userMsg('m1', 'hello')]));
@@ -448,7 +424,7 @@ if (!havePython) {
       assert.ok(st.signals.session_start_ts > 0, 'SessionStart(startup) itself must have run under this id (UserPromptSubmit alone also creates state.json)');
     });
 
-    await ok('real launcher: a shell `cat app.py` counts as a tool call and yields a [cs-hint]', async () => {
+    await ok('real launcher: a shell call counts as a tool call and adds nothing to its result', async () => {
       const ev = {
         sessionID: sid,
         tool: 'shell',
@@ -458,11 +434,10 @@ if (!havePython) {
       await b.onToolAfter(ev);
       const st = JSON.parse(readFileSync(join(proj, '.buddy', sid, 'state.json'), 'utf8'));
       assert.equal(st.signals.tool_call_count, 1);
-      const added = ev.result.content.slice(1).map((p) => p.text).join('\n');
-      assert.match(added, /\[cs-hint\]/, 'expected buddy\'s native-bash-on-source advisory');
+      assert.equal(ev.result.content.length, 1);
     });
 
-    await ok('real launcher: a codescout command that failed is logged as "error" (tool_response is an object)', async () => {
+    await ok('real launcher: a codescout command that failed is an error signal (tool_response is an object)', async () => {
       const ev = {
         sessionID: sid,
         tool: 'codescout_run_command',
@@ -470,9 +445,8 @@ if (!havePython) {
         result: { content: [{ type: 'text', text: JSON.stringify({ output_id: '@cmd_ab12cd34', exit_code: 101 }) }] },
       };
       await b.onToolAfter(ev);
-      const log = readFileSync(join(proj, '.buddy', sid, 'cs_tool_log.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
-      assert.equal(log.at(-1).tool, 'mcp__codescout__run_command');
-      assert.equal(log.at(-1).outcome, 'error');
+      const st = JSON.parse(readFileSync(join(proj, '.buddy', sid, 'state.json'), 'utf8'));
+      assert.equal(st.signals.recent_errors.at(-1).tool, 'mcp__codescout__run_command');
     });
 
     await ok('real launcher: /buddy-summon\'s message triggers the summon fast path', async () => {
@@ -506,44 +480,6 @@ if (!havePython) {
       assert.equal(plan.path, 'canary/plan.md');
       assert.equal(plan.source, 'auto');
     });
-
-    for (const [tool, input] of [
-      ['shell', { command: 'cat app.py' }],
-      ['codescout_edit_file', { path: 'app.py', new_string: 'def example():\n    pass' }],
-    ]) {
-      await ok(`real launcher: the profile marker suppresses advisories for ${tool}`, async () => {
-        const sessionDir = join(proj, '.buddy', sid);
-        const state = () => JSON.parse(readFileSync(join(sessionDir, 'state.json'), 'utf8')).signals;
-        const before = state();
-        const touch = async () => {
-          const ev = { sessionID: sid, tool, input, result: { content: [{ type: 'text', text: 'result' }] } };
-          await b.onToolAfter(ev);
-          return ev.result.content.slice(1).map((part) => part.text).join('\n');
-        };
-
-        assert.match(await touch(), /\[cs-hint\]/);
-        const marker = join(profile, 'buddy-cs-heuristics-off');
-        writeFileSync(marker, '');
-        try {
-          assert.equal(await touch(), '');
-          const after = state();
-          assert.equal(after.tool_call_count, before.tool_call_count + 2);
-          if (tool === 'codescout_edit_file') {
-            const log = readFileSync(join(sessionDir, 'cs_tool_log.jsonl'), 'utf8').trim().split('\n');
-            assert.equal(JSON.parse(log.at(-1)).tool, 'mcp__codescout__edit_file');
-          }
-        } finally {
-          rmSync(marker);
-        }
-
-        process.env.BUDDY_CS_HEURISTICS_ENABLED = 'false';
-        try {
-          assert.match(await touch(), /\[cs-hint\]/, 'only the marker controls advisories');
-        } finally {
-          delete process.env.BUDDY_CS_HEURISTICS_ENABLED;
-        }
-      });
-    }
   } finally {
     for (const [k, v] of Object.entries(savedEnv)) {
       if (v === undefined) delete process.env[k];

@@ -28,8 +28,7 @@ WT="$MAIN/.worktrees/feature"
 make_worktree "$MAIN" "$WT"
 SOLO="$TMP/solo"
 make_git_repo "$SOLO"
-# The recon hint needs a project where codescout is configured. The fixture says so itself: without
-# this file the answer comes from the config of the machine that runs the test.
+# A project where codescout is configured, whatever the machine that runs the test has.
 echo '{"mcpServers":{"codescout":{"command":"codescout"}}}' > "$SOLO/.mcp.json"
 echo "uncommitted" > "$SOLO/dirty.txt"
 echo "uncommitted" > "$WT/dirty.txt"
@@ -128,27 +127,10 @@ else
   fail "a failing check fails open; the other checks still answer" "rc=$RC out=$OUT"
 fi
 
-# 8b. edit_code draws the recon hint once per session, joined with the other answers.
+# 8b. edit_code on a clean file: no advice, so no output.
 export CS_STUB_RESPONSE='[]'
-OUT=$(call mcp__codescout__edit_code "$SOLO" s-hint "clean.txt")
-if [[ "$(field "$OUT" '.hookSpecificOutput.additionalContext')" == *"shape-changing edit"* ]]; then
-  pass "edit_code draws the recon hint on the first call"
-else
-  fail "edit_code draws the recon hint on the first call" "$OUT"
-fi
-OUT=$(call mcp__codescout__edit_code "$SOLO" s-hint "clean.txt")
-[ -z "$OUT" ] && pass "the recon hint comes once per session" || fail "the recon hint comes once per session" "$OUT"
-OUT=$(call mcp__codescout__edit_file "$SOLO" s-hint2 "clean.txt")
-[[ "$(field "$OUT" '.hookSpecificOutput.additionalContext // ""')" != *"shape-changing edit"* ]] \
-  && pass "edit_file draws no recon hint" || fail "edit_file draws no recon hint" "$OUT"
-OUT=$(call mcp__codescout__edit_code "$SOLO" s-hint3 "dirty.txt" agent-4)
-C=$(field "$OUT" '.hookSpecificOutput.additionalContext')
-if [[ "$C" == *"shape-changing edit"* && "$C" == *"[cs-hint]"* \
-   && "$(printf '%s' "$OUT" | jq -s 'length' 2>/dev/null)" == "1" ]]; then
-  pass "the recon hint and the dirty-file advice join in one document"
-else
-  fail "the recon hint and the dirty-file advice join in one document" "$OUT"
-fi
+OUT=$(call mcp__codescout__edit_code "$SOLO" s-clean "clean.txt")
+[ -z "$OUT" ] && pass "edit_code on a clean file is silent" || fail "edit_code on a clean file is silent" "$OUT"
 
 # 9. Unreadable input: exit 0, no output.
 OUT=$(printf 'not json' | node "$HOOK" 2>/dev/null); RC=$?

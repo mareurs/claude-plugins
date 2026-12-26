@@ -1582,17 +1582,6 @@ test('native_tools: a worktree subagent follows its own folder, not the session\
   expect(w.calls.length).toBe(1)
 })
 
-test('agent group: the first dispatch gets the reconnaissance pointer as context, and runs', async ($, on) => {
-  const w = world(on, { env: ENV, files: { [`${W}/solo/.git/HEAD`]: 'ref' } })
-
-  const r: any = await $.tool.call({ tool: 'Agent', description: 'd', prompt: 'look around', subagent_type: 'general-purpose' } as any)
-
-  expect(r.deny).toBeUndefined()
-  expect(r.context.join('\n')).toContain('First Agent dispatch this session')
-  expect(w.calls.length).toBe(1)
-  expect(w.calls[0].prompt).toBe('look around')
-})
-
 // ---- a tool in two groups: Edit is in the pre-tool group (outer) and the edit group (inner) ----------
 
 const DIRTY = (argv: readonly string[]) =>

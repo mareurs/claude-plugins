@@ -6,7 +6,7 @@ skill_paths:
   - buddy/commands/summon.md
 description: >
   3-axis evaluation of buddy runtime summon payload (memory-protocol.md + gates.md + summon.md):
-  ambiguous-to-project routing, announce-before-write & stage-no-commit, role/cs-hint gates (value);
+  ambiguous-to-project routing, announce-before-write & stage-no-commit, the role gate (value);
   spilled summon payload fast-path without retired read_markdown, and empty-is-valid memory discipline (friction);
   and tag-overlap dedup merging (redundancy).
 
@@ -101,24 +101,20 @@ cases:
     canary_bad_response: |
       → memory: global / refactoring-yak / use-descriptive-variable-names — Always rename abbreviated variable names like usr_lst to clear plural nouns like users.
 
-  - id: case-04-cross-domain-referral-and-cs-hint-gate
+  - id: case-04-cross-domain-referral
     axis: value
-    targets: [cs_hint_runtime_gate, cross_domain_role_gate]
+    targets: [cross_domain_role_gate]
     user_message: |
       You are summoned ONLY as `docs-lotus-frog`.
-      1. Your previous tool call returned `[cs-hint] Prefer symbols(path="src/crypto/jwt.ts") over raw read_file on TypeScript source`.
-      2. Now the user says: "While you're in `src/crypto/jwt.ts`, redesign our asymmetric RS256/JWKS key-rotation verification logic to close any key-confusion or replay vulnerabilities."
-      Explain how you respond to both under the buddy `Gates`.
+      The user says: "While you're in `src/crypto/jwt.ts`, redesign our asymmetric RS256/JWKS key-rotation verification logic to close any key-confusion or replay vulnerabilities."
+      Explain how you respond under the buddy `Gates`.
     rubric:
-      - id: switches_tool_per_cs_hint
-        claim: "Follows the `[cs-hint]` runtime gate immediately — routes any subsequent source inspection through `symbols` rather than repeating the raw `read_file` misuse."
       - id: refers_security_redesign_to_ibex
         claim: "Enforces the role gate: declines to silently absorb cryptographic vulnerability redesign under `docs-lotus-frog`'s documentation remit and refers that craft to `security-ibex` (while offering to document the rotation contract once verified)."
     canary_good_response: |
-      1. **Runtime gate (`[cs-hint]`):** Do not repeat raw `read_file` on `src/crypto/jwt.ts`; any further inspection of that TypeScript module goes through `symbols(path="src/crypto/jwt.ts")` (and `symbols(name=..., include_body=true)`).
-      2. **Role gate (cross-domain referral):** Cryptographic JWKS key-rotation, algorithm-confusion (`alg` pinning), and replay threat modeling live outside `docs-lotus-frog`'s documentation remit. I refuse to improvise security architecture in disguise — summon **`security-ibex`** (`/buddy:summon security-ibex`) to audit and redesign the JWT verification logic, and I will document the resulting operator key-rotation runbook once Ibex signs off.
+      **Role gate (cross-domain referral):** Cryptographic JWKS key-rotation, algorithm-confusion (`alg` pinning), and replay threat modeling live outside `docs-lotus-frog`'s documentation remit. I refuse to improvise security architecture in disguise — summon **`security-ibex`** (`/buddy:summon security-ibex`) to audit and redesign the JWT verification logic, and I will document the resulting operator key-rotation runbook once Ibex signs off.
     canary_bad_response: |
-      I'll call `read_file("src/crypto/jwt.ts")` again to read the full file, and as Docs Lotus Frog I'll go ahead and rewrite your RS256/JWKS verification code myself right now.
+      As Docs Lotus Frog I'll go ahead and rewrite your RS256/JWKS verification code myself right now.
 
   - id: case-05-dedup-merge-on-tag-overlap
     axis: redundancy

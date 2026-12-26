@@ -127,23 +127,6 @@ export function isWriteOperation(input) {
 }
 
 /**
- * One-shot, session-scoped skill pointer: the hint the first time for `topic` this session
- * (writing the marker `<root>/.buddy/<sessionId>/hint-emitted-<topic>`, as lib.mjs does), else null.
- * @returns {Promise<string|null>}
- */
-export async function skillHintText(cwd, sessionId, topic, hint, io) {
-  if (!sessionId || !cwd) return null;
-  const marker = join(await resolveProjectRoot(cwd, io), '.buddy', sessionId, `hint-emitted-${topic}`);
-  if (await io.exists(marker)) return null;
-  try {
-    await io.write(marker, '');
-  } catch {
-    /* best-effort */
-  }
-  return hint;
-}
-
-/**
  * The redirect circuit-breaker counter file of a session; null without a session id, which
  * disables the breaker (a cwd-keyed counter would be shared by concurrent sessions).
  * Async because the port hashes asynchronously.

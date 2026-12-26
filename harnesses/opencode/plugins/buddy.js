@@ -14,8 +14,7 @@
 //                                     the cached text for the NEXT turn only
 //   UserPromptSubmit                  session.hook("context"): the latest USER message of a
 //                                     top-level session, once per message id
-//   PostToolUse                       tool.hook("execute.after"): signals, and the
-//                                     [cs-hint] advisories, appended to result.content
+//   PostToolUse                       tool.hook("execute.after"): signals
 //   SessionEnd                        none — OpenCode has no session-end hook. The by-ppid
 //                                     entry it would remove is GC'd at the next SessionStart
 //
@@ -37,7 +36,7 @@ import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
-import { runProcess, resolveRuntime, resolveDir, ccInput, lastUserMessage, echoHint, codescoutBareTool, sessionFamily } from '../lib/host.mjs';
+import { runProcess, resolveRuntime, resolveDir, ccInput, lastUserMessage, codescoutBareTool, sessionFamily } from '../lib/host.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..', '..', '..');
@@ -50,8 +49,7 @@ const TIMEOUTS = { 'session-start': 15000, 'user-prompt-submit': 8000, 'post-too
 
 // --- tool names -------------------------------------------------------------------------
 // buddy reads Claude Code's tool names: Edit/Write/NotebookEdit stamp last_edit_ts, Bash is
-// parsed for commits and test runs and is the input of the native-tool-on-source [cs-hint],
-// and mcp__codescout__* drives the codescout log and heuristics. OpenCode's own
+// parsed for commits and test runs, and so is mcp__codescout__run_command. OpenCode's own
 // spellings (measured for sdd.js/codescout-companion.js) map onto those.
 const NATIVE = {
   shell: 'Bash',
@@ -155,23 +153,6 @@ export function contextText(stdout) {
   return text;
 }
 
-// PostToolUse: one JSON object per line, each carrying additionalContext (the [cs-hint]
-// advisories). Anything else on stdout is not an advisory and is ignored.
-export function adviceOf(stdout) {
-  const out = [];
-  for (const line of String(stdout || '').split(/\r?\n/)) {
-    const l = line.trim();
-    if (!l.startsWith('{')) continue;
-    try {
-      const c = JSON.parse(l)?.hookSpecificOutput?.additionalContext;
-      if (typeof c === 'string' && c.trim()) out.push(c.trim());
-    } catch {
-      /* not JSON */
-    }
-  }
-  return out;
-}
-
 // buddy's text names Claude Code's spellings. Rewrite the two the model must act on:
 // codescout tools are `codescout_<tool>` here, and buddy's commands are installed dashed
 // (`/buddy-summon`), because a ':' is not allowed in a Windows filename — the same rule
@@ -213,7 +194,7 @@ export function runBuddyHook(event, payload, { runtime = resolveRuntime(), launc
 // All state is per bridge instance: one long-lived `opencode serve` hosts many projects.
 // At most this many SessionStart texts are kept (see bannerFor), as prompts is capped at 500.
 export const BANNER_CAP = 500;
-export function buildBuddyBridge(dir, { getSession = async () => ({}), run = runBuddyHook, echo = echoHint, bannerCap = BANNER_CAP } = {}) {
+export function buildBuddyBridge(dir, { getSession = async () => ({}), run = runBuddyHook, bannerCap = BANNER_CAP } = {}) {
   // Both Maps hold PROMISES, stored before the first await. Two context events of one session
   // can overlap (a side request beside the main step); with the text stored only after the
   // await, both saw an empty slot and both ran the hook, so prompt_count was counted twice
@@ -341,19 +322,7 @@ export function buildBuddyBridge(dir, { getSession = async () => ({}), run = run
     },
 
     async onToolAfter(event) {
-      const res = await hook('post-tool-use', { ...postToolPayload(event, dir), ...(await toolIds(event)) });
-      const advice = adviceOf(res?.stdout).map(rehostBuddy);
-      if (!advice.length) return;
-      const text = advice.join('\n\n');
-      try {
-        const content = event.result?.content; // what the model reads (measured)
-        if (Array.isArray(content)) {
-          content.push({ type: 'text', text });
-          echo({ sessionID: String(event?.sessionID || ''), tool: String(event?.tool || ''), source: LABEL, text });
-        }
-      } catch {
-        /* unrecognised shape: drop the advice rather than corrupt the result */
-      }
+      await hook('post-tool-use', { ...postToolPayload(event, dir), ...(await toolIds(event)) });
     },
   };
 }

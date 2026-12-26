@@ -17,13 +17,11 @@ import {
   constitutionDenyReason,
   dirtyCheckContext,
   principalStampInput,
-  preEditHintContext,
 } from './edit-guards.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const cases = JSON.parse(readFileSync(join(here, 'fixtures', 'edit-guards.json'), 'utf8'));
 const R = '{ROOT}';
-const FACTS = { HAS_CODESCOUT: 'true', BLOCK_READS: 'false' };
 const git = (cwd, ...a) => execFileSync('git', ['-C', cwd, ...a], { stdio: 'ignore' });
 const put = (p, c) => { mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, c); };
 const sub = (v, root) => JSON.parse(JSON.stringify(v).split(R).join(root));
@@ -72,7 +70,7 @@ for (const c of cases) {
     try {
       const io = ioWithStub();
       for (const st of [c, ...(c.then || [])]) {
-        const got = await editGuards(sub(st.input, root), io, c.facts || FACTS);
+        const got = await editGuards(sub(st.input, root), io);
         assert.deepEqual(got, sub(st.expected, root));
       }
     } finally {
@@ -159,7 +157,7 @@ test('a Windows-path payload decides like its POSIX twin (stub Io, no real files
     const io = mapIo(mk(top, sep), { sep, runResult: { exitCode: 0, stdout: ' M src/a.rs\n', stderr: '' } });
     const input = { tool_name: 'mcp__codescout__edit_file', cwd: top, session_id: 's1', agent_id: 'ag',
       tool_input: { path: `${top}${sep}src${sep}a.rs` } };
-    const out = await editGuards(input, io, FACTS);
+    const out = await editGuards(input, io);
     const flat = (s) => (s === undefined ? s : s.split(top).join('{ROOT}').replace(/\\/g, '/'));
     return { deny: flat(out.deny), context: flat(out.context), stamped: out.updatedInput && out.updatedInput['dev.codescout.mcp/agentId'] };
   };
@@ -200,24 +198,22 @@ test('one check that throws does not hide the others', async () => {
     { constitution: 'main/.worktrees/feature' }]);
   const wt = join(root, 'main/.worktrees/feature');
   const io = { ...nodeIo(), run: async () => { throw new Error('boom'); } };
-  const out = await editGuards({ tool_name: 'mcp__codescout__edit_file', cwd: wt, session_id: 's-throw', agent_id: 'a', tool_input: { path: 'x' } }, io, FACTS);
+  const out = await editGuards({ tool_name: 'mcp__codescout__edit_file', cwd: wt, session_id: 's-throw', agent_id: 'a', tool_input: { path: 'x' } }, io);
   assert.ok(out.deny.includes('WORKTREE WRITE BLOCKED'));
   assert.equal(out.updatedInput['dev.codescout.mcp/agentId'], 's-throw/a');
   rmSync(root, { recursive: true, force: true });
 });
 
-test('the five checks are exported and return null for no input', async () => {
+test('the checks are exported and return null for no input', async () => {
   const io = nodeIo();
   assert.equal(await worktreeWriteDenyReason(null, io), null);
   assert.equal(await constitutionDenyReason(null, io), null);
   assert.equal(await dirtyCheckContext(null, io), null);
   assert.equal(await principalStampInput(null, io), null);
-  assert.equal(await preEditHintContext(null, FACTS, io), null);
 });
 
 // --- review fixes -------------------------------------------------------------------------------
 import { symlinkSync } from 'node:fs';
-import { detectFacts } from './lib-core.mjs';
 
 const RULE = '[{"id":"C-1","tracker_id":"t1","title":"T","rule":"R"}]';
 const withRule = async (fn) => {
@@ -272,27 +268,12 @@ test('a throw outside every check-internal try does not hide the other checks (g
   const real = nodeIo();
   // sha256 (dirty check) and list (constitution check) sit outside the checks' own try blocks.
   const io = { ...real, sha256: async () => { throw new Error('boom'); }, list: async () => { throw new Error('boom'); } };
-  const out = await editGuards({ tool_name: 'mcp__codescout__edit_file', cwd: wt, session_id: 's-g', agent_id: 'a', tool_input: { path: 'x' } }, io, FACTS);
+  const out = await editGuards({ tool_name: 'mcp__codescout__edit_file', cwd: wt, session_id: 's-g', agent_id: 'a', tool_input: { path: 'x' } }, io);
   assert.ok(out.deny.includes('WORKTREE WRITE BLOCKED'));
   assert.ok(!out.deny.includes('[C-1]'));
   assert.equal(out.context, undefined);
   assert.equal(out.updatedInput['dev.codescout.mcp/agentId'], 's-g/a');
   rmSync(root, { recursive: true, force: true });
-});
-
-test('facts are computed lazily: a Write does not run detection or read .claude.json', async () => {
-  let calls = 0;
-  const reads = [];
-  const io = mapIo({ '/repo/.git': { kind: 'dir' } });
-  const read = io.read;
-  io.read = async (p) => { reads.push(p); return read(p); };
-  const facts = async () => { calls++; return detectFacts('/repo', io); };
-  await editGuards({ tool_name: 'Write', cwd: '/repo', session_id: 's', tool_input: { file_path: 'a.rs' } }, io, facts);
-  await editGuards({ tool_name: 'mcp__codescout__symbols', cwd: '/repo', session_id: 's', tool_input: { path: 'a.rs' } }, io, facts);
-  assert.equal(calls, 0);
-  assert.equal(reads.filter((p) => p.endsWith('.claude.json')).length, 0);
-  await editGuards({ tool_name: 'mcp__codescout__edit_code', cwd: '/repo', session_id: 's', tool_input: { path: 'a.rs' } }, io, facts);
-  assert.equal(calls, 1);
 });
 
 // In the mod a process has a time limit (modIo.run: 5 s by default); one past it rejects in $.process.run
@@ -318,7 +299,7 @@ test('an Explore or Plan subagent cannot write through the codescout file tools'
   const io = nodeIo();
   for (const agent_type of ['Explore', 'Plan']) {
     for (const tool of ['edit_code', 'edit_file', 'create_file']) {
-      const out = await editGuards({ tool_name: `mcp__codescout__${tool}`, cwd: root, session_id: 's-ro', agent_id: 'a1', agent_type, tool_input: { path: 'x' } }, io, FACTS);
+      const out = await editGuards({ tool_name: `mcp__codescout__${tool}`, cwd: root, session_id: 's-ro', agent_id: 'a1', agent_type, tool_input: { path: 'x' } }, io);
       assert.ok(out.deny.includes('READ-ONLY AGENT'), `${agent_type} ${tool}`);
       assert.ok(out.deny.includes(agent_type));
     }
@@ -328,7 +309,7 @@ test('an Explore or Plan subagent cannot write through the codescout file tools'
 test('read-only agent guard: other agent types, the main agent and read tools pass', async () => {
   const root = tmp();
   const io = nodeIo();
-  const call = (tool, extra) => editGuards({ tool_name: tool, cwd: root, session_id: 's-ro2', tool_input: { path: 'x' }, ...extra }, io, FACTS);
+  const call = (tool, extra) => editGuards({ tool_name: tool, cwd: root, session_id: 's-ro2', tool_input: { path: 'x' }, ...extra }, io);
   assert.ok(!(await call('mcp__codescout__edit_file', { agent_id: 'a1', agent_type: 'general-purpose' })).deny);
   assert.ok(!(await call('mcp__codescout__edit_file', {})).deny);
   assert.ok(!(await call('mcp__codescout__symbols', { agent_id: 'a1', agent_type: 'Explore' })).deny);
@@ -399,6 +380,6 @@ test('the main checkout, a read tool and an unknown active project are left alon
 
 test('editGuards denies the relative write once, with the other guards untouched', async () => {
   const { io, input } = relativeWorld();
-  const got = await editGuards(input(), io, FACTS);
+  const got = await editGuards(input(), io);
   assert.ok(got.deny && got.deny.includes('RELATIVE PATH'), JSON.stringify(got));
 });
