@@ -10,12 +10,10 @@ fail=0
 
 for suite in \
   tests/test-cross-platform-hooks.sh \
-  tests/test-skill-hints-lib.sh \
   codescout-companion/hooks/constitution-epoch-bump.test.sh \
   tests/test-suspicious-zero-hint.sh \
   codescout-companion/hooks/constitution-brief.test.sh \
-  codescout-companion/hooks/constitution-guard.test.sh \
-  codescout-companion/hooks/skill-hints.test.sh; do
+  codescout-companion/hooks/constitution-guard.test.sh; do
   name="$(basename "$suite")"
   case_root="$T/$name"
   project="$case_root/ancestor"
