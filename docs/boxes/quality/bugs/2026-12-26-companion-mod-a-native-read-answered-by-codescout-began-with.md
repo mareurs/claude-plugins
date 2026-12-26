@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: 'companion mod: a native Read answered by codescout began with an empty line, so every line number was one too high'
+closed: 2026-12-26
 created: 2026-12-26
 entry_kind: bug
 log:
 - '2026-12-26 open created codescout:d232d37f-fb13-4d7f-9929-f42d7324dd25'
+- '2026-12-26 open -> fixed codescout:d232d37f-fb13-4d7f-9929-f42d7324dd25'
 severity: high
 status_since: 2026-12-26
 ---
@@ -28,3 +30,7 @@ status_since: 2026-12-26
 - A range past the end was shown as a file that holds codescout's error record. On a refusal the native Read now answers, and where the guard blocks it, the reason is codescout's.
 - A file of more than 200 lines began with the note `showing 200 of 300` and an empty line, so its numbers were two too high. An independent review found this one: the first fix made it three, and its test had an invented reply again.
 - An `offset` without a `limit` gave 50 lines, and the record said that the file ends there. codescout documents that window; the redirect now asks for 2000 lines, as the native Read gives, and the reply then names the way to the rest.
+
+## Closed
+
+Fixed in 97901953, 29b2aeac and c4727474, merged locally as 9294c8f8. Checked in real headless sessions: the line numbers, an empty file, a range past the end, a file of 300 lines, an offset alone in a file of 3000 lines. The installed plugin caches get it with the next release.
