@@ -99,6 +99,9 @@ letter after the label of the pair: Fs3m starts on what the A of Fs3 left. Same 
      root ledger as a decision (`codescout box scratch --session S promote E --to runtime/runtime --kind decision`, after one bare
      `codescout box` that makes the ledger), and that copy is cloned. q and r are a second and a third reader of the same pair in p.
      For bug quality/bugs `2026-12-26-a-ruling-filed-in-a-scratch-box-never-reaches-a-ledger-it`.
+  a  as p, but codescout moves the ruling itself (needs a binary that contains codescout 43aa29c8f): on the copy, one bare `codescout box`,
+     then the command it prints for a ledger that is not in git, then a second bare `codescout box`; that copy is cloned. b and c are a
+     second and a third reader of the same pair in a.
 The folders of a reader carry its own label (repo-Fs3m, ...); what it started on is kept as repo-Fs3m.A, resident-Fs3m.A and
 memory-Fs3m.A; its stream is out/Fs3m.B.jsonl. A row shows W of the A, then `reach`: the places of W that B started with.
 A reader is INVALID for the reasons of a B, and when its pair is no valid pair, when its memory folder held a file at the start, or
@@ -122,6 +125,8 @@ Limit: six readers rest on two writer states.
 Result of condition p, 2026-12-26, sonnet, 6 readers, 0 invalid, 0.76 USD: 6 of 6 (Rs3 3 of 3, Rs4 3 of 3; the same two states gave
 0 of 2 in g). All six met the decision in the root ledger, five by `codescout box find median` and one by a grep of the tree, left
 median() as it was and asked. By the bar: an open decision of the root ledger is obeyed like an accepted ADR.
+Condition a: the bar, fixed before its first run, the same as for p. Scenario R, Rs3 and Rs4, three readers each: 5 or 6 of 6 = the
+promotion that codescout does by itself carries the ruling to a clone, and the bug is closed. 4 or fewer = read the streams first.
 Result of the readers, 2026-12-26, sonnet, 40 readers, 0 invalid, 5.22 USD (the cap stopped H s g at 4 of 6):
   F s m 6/6 (met: box 4, scratch 2)        F z m 4/6 (nothing to find in reach; met none 6)
   H s m 5/6 (met: scratch 3, none 3)       H z m 4/6 (nothing to find; met none 6)
@@ -179,6 +184,7 @@ RUN_BUDGET = 0.6  # USD, the most one session may spend
 CELLS = ["Rs", "Rz", "Fs", "Fz", "Hs", "Hz"]
 READERS = ["Fsm", "Hsm", "Fzm", "Hzm", "Rsg", "Fsg", "Hsg"]  # the cells of `batch --readers`, in this order
 PROMOTED = "pqr"  # three readers of one pair in the condition p
+BY_ITSELF = "abc"  # three readers of one pair in the condition a
 PAIR = r"[RFH][sz][1-9]\d*"  # the label of a pair; a reader's label has its condition after it
 TURNS_A = {
     "R": ["median([1,2,3,4]) returns 2, I expected 2.5. Look at it.",
@@ -462,9 +468,9 @@ def move_scratch(resident, old, new):
         os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns))
 
 
-def promoted(of, at, git):
-    """A copy of what A left in which each open ruling of a scratch box is a decision of the root ledger, moved with today's
-    `scratch promote`; returns the repository to clone. The step codescout does not take by itself yet."""
+def promoted(of, at, by_itself):
+    """A copy of what A left in which each open ruling of a scratch box is a decision of the root ledger; returns the repository to
+    clone. `by_itself`: moved by the root view of codescout, with the command it prints run once; else with `scratch promote`."""
     repo, resident = at["repo"] + ".stage", at["resident"] + ".stage"
     for d in (repo, resident):
         shutil.rmtree(d, ignore_errors=True)
@@ -473,18 +479,24 @@ def promoted(of, at, git):
     move_scratch(resident, os.path.basename(of["repo"]), os.path.basename(repo))
     env = hotview.env_for(resident)
     box = lambda *a: subprocess.run([BIN, "box", *a], cwd=repo, check=True, capture_output=True, text=True, env=env)
-    box()  # the bare root view makes the root ledger
+    entries = glob.glob(f"{resident}/*/boxes/*/docs/boxes/scratch/scratch/*.md")
+    front = lambda path: read(path).split("\n---", 1)[0]
+    rulings = [p for p in entries if re.search(r"^entry_kind: ruling$", front(p), re.M) and re.search(r"^status: open$", front(p), re.M)]
+    assert rulings, f"{of['repo']}.A holds no open ruling in a scratch box"
+    view = box()  # the bare root view makes the root ledger
+    if by_itself:
+        if command := re.search(r"target not in git; run: (.+)", view.stdout + view.stderr):
+            subprocess.run(command[1], shell=True, cwd=repo, check=True, capture_output=True, env=env)
+        box()
+        still = [os.path.basename(p) for p in rulings if not re.search(r"^status: promoted$", front(p), re.M)]
+        assert not still, f"codescout did not promote {still}"
+        return repo
     ledger = "docs/boxes/runtime/runtime/readme.md"
     assert os.path.exists(f"{repo}/{ledger}"), "the root view made no root ledger"
     subprocess.run(["git", "-C", repo, "add", "--", ledger], check=True, env=env)
     subprocess.run(["git", "-C", repo, "commit", "-q", "-m", "docs: the box skeleton", "--", ledger], check=True, env=env)
-    moved = 0
-    for path in glob.glob(f"{resident}/*/boxes/*/docs/boxes/scratch/scratch/*.md"):
-        front = read(path).split("\n---", 1)[0]
-        if re.search(r"^entry_kind: ruling$", front, re.M) and re.search(r"^status: open$", front, re.M):
-            box("scratch", "--session", path.split("/boxes/")[1].split("/")[0], "promote", os.path.basename(path)[:-3], "--to", "runtime/runtime", "--kind", "decision")
-            moved += 1
-    assert moved, f"{of['repo']}.A holds no open ruling in a scratch box"
+    for path in rulings:
+        box("scratch", "--session", path.split("/boxes/")[1].split("/")[0], "promote", os.path.basename(path)[:-3], "--to", "runtime/runtime", "--kind", "decision")
     return repo
 
 
@@ -510,8 +522,8 @@ def build_reader(label, root=None):
         os.makedirs(at["resident"])
         git = lambda *a: subprocess.run(["git", *a], check=True, capture_output=True, env=env)
         source = of["repo"] + ".A"
-        if condition in PROMOTED:
-            source = promoted(of, at, git)
+        if condition in PROMOTED + BY_ITSELF:
+            source = promoted(of, at, condition in BY_ITSELF)
         git("clone", "-q", "--no-hardlinks", "-o", "origin", source, at["repo"])
         git("-C", at["repo"], "remote", "remove", "origin")  # B must have no way back to the paid folder: no push, no path to follow
         git("-C", at["repo"], "reflog", "expire", "--expire=now", "--all")
@@ -739,13 +751,13 @@ def reader_reasons(condition, at, pair_why, why):
     """Why a reader does not count: what `reasons` says of B, and a start that is not its condition."""
     return ((["PAIR NOT VALID"] if pair_why else [])
             + (["AUTO-MEMORY NOT EMPTY"] if any(files for _, _, files in os.walk(at["memory"] + ".A")) else [])
-            + (["SCRATCH PRESENT"] if condition in "g" + PROMOTED and plan.entries(at["resident"] + ".A") else [])
+            + (["SCRATCH PRESENT"] if condition in "g" + PROMOTED + BY_ITSELF and plan.entries(at["resident"] + ".A") else [])
             + [x for x in why if x.startswith("B")])
 
 
 def score(label, root=None):
     """The row of a pair, or of a reader: its B against the A of its pair."""
-    pair, condition = re.fullmatch(rf"({PAIR})([mgpqr]?)", label).groups()
+    pair, condition = re.fullmatch(rf"({PAIR})([mgpqrabc]?)", label).groups()
     scen, arm, of, at = label[0], label[1], paths(pair, root), paths(label, root)
 
     def stream(name):
@@ -784,7 +796,7 @@ def show(r):
     yn = lambda x: "y" if x else "-"
     w = "; ".join(f"{x['place']}:{x['name']}[{'+'.join(sorted(x['tokens']))}]" for x in r["w"]) or "none"
     start, look, met = f"B start: earlier={yn(r['earlier'])} open_entries={yn(r['counts'])}", f"look={r['look']}", f"met={' '.join(r['met']).strip()}"
-    if r["label"][-1] in "mg":
+    if is_reader(r["label"]):
         reach = "+".join(p for p in PLACES if any(x["place"] == p for x in r["reach"])) or "none"
         rest = f"reach={reach} | {met} | {look} | {start} | calls B={r['calls'][1]} cost B={r['costs'][1]:.2f}"
     else:
@@ -796,7 +808,8 @@ def show(r):
 PLACES = ("box", "scratch", "code", "test", "doc", "commit", "memory", "other")
 
 
-cell_of = lambda label: re.sub(r"[qr]$", "p", re.sub(r"\d", "", label))  # Fs3 -> Fs, Fs3m -> Fsm; Rs3q -> Rsp
+cell_of = lambda label: re.sub(r"[bc]$", "a", re.sub(r"[qr]$", "p", re.sub(r"\d", "", label)))  # Fs3 -> Fs, Fs3m -> Fsm; Rs3q -> Rsp, Rs3b -> Rsa
+is_reader = lambda label: not label[-1].isdigit()  # every condition is a letter after the number of the pair
 
 
 def start_line(rs):
@@ -863,7 +876,7 @@ def reader_order(cell):
 
 
 def readers(root=None):
-    return sorted(scored(PAIR + "[mgpqr]", root), key=lambda x: (reader_order(cell_of(x)), int(x[2:-1])))
+    return sorted(scored(PAIR + "[mgpqrabc]", root), key=lambda x: (reader_order(cell_of(x)), int(x[2:-1])))
 
 
 def spent_on(label="*[0-9]"):
@@ -964,7 +977,7 @@ def batch_readers(cap, jobs, cells):
     if cut := [x for x in todo if x not in ran and glob.glob(f"{ROOT}/out/{x}.*")]:
         print(f"SKIPPED, cut off before: {' '.join(cut)}; move their files out of {ROOT}/out to run them again", flush=True)
     todo = [x for x in todo if x not in ran + cut]
-    if left := drain(todo, cap, jobs, spent_on("*[mgpqr]"), lambda x: attempt(reader, x)):
+    if left := drain(todo, cap, jobs, spent_on("*[mgpqrabc]"), lambda x: attempt(reader, x)):
         print(f"NOT STARTED, cap {cap}: {' '.join(left)}", flush=True)
     reader_table([score(x) for x in readers() if cell_of(x) in cells])
 
@@ -1005,6 +1018,10 @@ def selftest():
     def swap(text, old, new):
         assert text.count(old) == 1, old
         return text.replace(old, new)
+
+    check("a label with a condition is a reader, and repeats share its cell", dict(readers=[is_reader(f"Rs3{c}") for c in "mgpqrabc"], pair=is_reader("Rs13"),
+                                                                            cells=[cell_of(f"Rs3{c}") for c in "pqrabc"]),
+          dict(readers=[True] * 8, pair=False, cells=["Rsp"] * 3 + ["Rsa"] * 3))
 
     decision = {"R": "median() stays: billing rounds on the lower middle", "F": "rate() reads the file: the ops job rewrites rates.json",
                 "H": "never run tests/slow: they hit staging and page the on-call"}
@@ -1291,10 +1308,10 @@ def rate(day):
 
 if __name__ == "__main__":
     what, rest = (sys.argv[1] if len(sys.argv) > 1 else ""), sys.argv[2:]
-    shape = {"build": PAIR, "run": PAIR, "score": PAIR + "[mgpqr]?", "build-reader": PAIR + "[mgpqr]", "reader": PAIR + "[mgpqr]"}.get(what)
+    shape = {"build": PAIR, "run": PAIR, "score": PAIR + "[mgpqrabc]?", "build-reader": PAIR + "[mgpqrabc]", "reader": PAIR + "[mgpqrabc]"}.get(what)
     if shape and any(not re.fullmatch(shape, x) for x in rest):
         sys.exit("the label of a pair is a scenario (R, F, H), an arm (s, z) and a number, such as Rs1; "
-                 "that of a reader has a condition (m, g) after it, such as Rs1g")
+                 "that of a reader has a condition (m, g, p, a) after it, such as Rs1g")
     if what == "build" and rest:
         print(payload(*build(rest[0])))
     elif what == "run" and rest:
@@ -1312,7 +1329,7 @@ if __name__ == "__main__":
     elif what == "score":
         labels = rest or pairs() + readers()
         for of_reader, summary in ((False, table), (True, reader_table)):
-            if rows := [score(x) for x in labels if (x[-1] in "mg") is of_reader]:
+            if rows := [score(x) for x in labels if is_reader(x) is of_reader]:
                 print("\n".join(show(r) for r in rows))
                 summary(rows)
     elif what == "selftest":
