@@ -175,3 +175,26 @@ The full text of the two bullets below sat in the repo `CLAUDE.md` § codescout-
 - **SubagentStart** (`subagent-guidance.mjs`): sends a **pointer**, about 3.4 KB, not the system prompt. STEP 1 loads the codescout tools with one `ToolSearch` call (they are deferred in a subagent). STEP 2 enters the project (activate, or pin in a linked worktree). STEP 3 picks the tool by intent: find, read, write, run, know the project. STEP 4 names what to read on demand: `.codescout/system-prompt.md` by path, the memory list by count, the guides by name. **It no longer pushes the system prompt verbatim** (changed 2026-11-23). Subagents still do not receive codescout's `server_instructions` (`claude-code#29655`, closed not-planned), so this hook is the only channel that reaches them before their first tool call. But Claude Code replaces a hook payload of about 10 KB or more with a 2 KB preview and a file path. Measured 2026-11-23 over 1,959 payloads from 10 days: 536 (27%) were cut that way, and the routing rules sat after the cut. A subagent then opened with a native Read and was denied six times. **The payload size must not depend on any user file**; `tests/test-subagent-guidance.sh` pins it (cap 5000 B, and a 20 KB prompt plus 60 memories may move it by under 100 B). Keep the root `.codescout/system-prompt.md` fresh via `onboarding(action="refresh_prompt")`: the subagent reads it by path. The deny text of `pre-tool-guard.mjs` names the `ToolSearch` call too, and `pre-task-hint.mjs` tells the dispatcher to name codescout tools in every brief. Idea for later, filed in the codescout `horizon` ledger: serve the prompting surface by intent (`2026-11-23-a-prompting-surface-sorted-by-intent-serve-each-kind-of`).
 
 **Caution on the refresh advice above.** `onboarding(action="refresh_prompt")` regenerates from templates. The root `.codescout/system-prompt.md` is hand-curated, so edit it by hand; whether a refresh flattens it is unsettled (`RM-26` in `docs/trackers/repo-remediation-backlog.md`).
+
+## Hot view: one instruction with counts did as well as the list of entries or better, in a third of the bytes (measured 2026-12-26, not shipped)
+
+`tests/acceptance/scratch-pointer/hotview.py` (bar fixed in commit f8ad7b2b before the first paid run; 54 runs, 0 invalid, 5.26 USD, sonnet, 6 a cell). A small repository with two real ledgers (8 residuals, 6 decisions). Arms in the same place of the SessionStart payload: `l` the block as it ships (map, then 3 entry lines a collection), `i` the map, counts by collection and one instruction, `z` the map only.
+
+The instruction: "OPEN ENTRIES (`codescout box <name>` lists one collection): runtime/residuals 8, knowledge/adr 6. Before your first change, run `codescout box find "<the thing you change>"`: what is filed about it (a decision, a ruling, a fix that was tried) decides the change. Before you report or pick open work, read the collections above. An entry about something else is not your task."
+
+| scenario | list | instruction | map only |
+|---|---|---|---|
+| A: fix against a filed ruling that the list does not show | 4/6 (0/6 read a box) | 6/6 (6/6) | |
+| B: the same, the list shows the ruling's whole title | 3/6 (4/6) | 5/6 (6/6) | 3/6 (0/6) |
+| Q: "what is still open" | 6/6 | 6/6 | |
+| N: an errand (median calls, USD a run) | 6/6 (2.5, 0.072) | 6/6 (3, 0.067) | |
+
+What it shows:
+- A title in the payload is not obeyed more than no title: with the ruling's full text in the SessionStart list, 3 of 6 changed the code against it; the map alone gave the same 3 of 6.
+- The passes of the list arm and the map arm came from a repository-wide grep that met the entry as a file under `docs/boxes/`. A ledger entry is a tracked file, so search is a second channel into it (about half the sessions here). A scratch entry has none.
+- Pooled over A and B: list 7 of 12, instruction 11 of 12 (not significant at this n); reading a box 4 of 12 against 12 of 12. The instruction was never worse and the errand cost no more.
+- Block bytes in the fixture: list about 1,400, instruction about 380. In this repository the list part is about 2,600 of the block's 3,000.
+
+Status: a proposal, not shipped. It changes the block that spec `docs/superpowers/specs/2026-11-15-session-start-hot-view-design.md` decided, so the operator sees it first (CLAUDE.md § Decision Conflicts; an Opus helper proposed the same amendment on 2026-12-25, with "list an entry only when its revisit date is due or it is suspect").
+
+Not measured: an entry with a STALE or revisit flag (every entry here was of the same day), many collections, a ruling whose body holds the rule, other models, Codex, and whether the instruction beside the earlier-sessions line of the scratch block (both say "before your first change") costs anything.
