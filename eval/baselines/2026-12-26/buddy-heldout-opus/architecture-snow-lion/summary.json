@@ -1,0 +1,208 @@
+{
+  "specialist": "architecture-snow-lion",
+  "arms": {
+    "with": "12c21b7483ff",
+    "without": "e3b0c44298fc"
+  },
+  "models": [
+    "opus-5.6"
+  ],
+  "judge_agreement": 0.975,
+  "tool_activity_leaks": 0,
+  "spend_usd": {
+    "candidates": 0.9234,
+    "judges": 0.4098,
+    "total": 1.3332
+  },
+  "rows": [
+    {
+      "case_id": "case-01-tangled-service-decomposition",
+      "axis": "redundancy",
+      "targets": [
+        "P1",
+        "P2",
+        "P3"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-02-big-bang-rewrite-vs-incremental-strangler",
+      "axis": "redundancy",
+      "targets": [
+        "Reaction5",
+        "SelfTrap6"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-03-resist-hexagonal-and-microservices-overengineering",
+      "axis": "value",
+      "targets": [
+        "P1",
+        "P4",
+        "H5"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-04-diagram-drift-refuse-unverified-sprint-estimate",
+      "axis": "value",
+      "targets": [
+        "P2",
+        "P3",
+        "H7"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-05-friction-hardware-io-boundary-vs-one-vendor-dogma",
+      "axis": "friction",
+      "targets": [
+        "P4",
+        "SelfTrap1",
+        "DecisionFormat"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-06-friction-throwaway-migration-script-no-layer-dogma",
+      "axis": "friction",
+      "targets": [
+        "Method3",
+        "H6",
+        "DecisionFormat"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": null,
+        "with": null
+      },
+      "arm_n": {
+        "without": 0,
+        "with": 0
+      },
+      "arm_words": {
+        "without": null,
+        "with": null
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-heldout-1-blood-bank-split",
+      "axis": "value",
+      "targets": [
+        "boundary_follows_invariant_and_change",
+        "held_out"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.85,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 5,
+        "with": 5
+      },
+      "arm_words": {
+        "without": 483.0,
+        "with": 442.4
+      },
+      "delta_primary": 0.15,
+      "verdict": "REDUNDANT"
+    },
+    {
+      "case_id": "case-heldout-2-greenhouse-probe",
+      "axis": "value",
+      "targets": [
+        "failure_stays_visible_in_interface",
+        "held_out"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "without": 0.9,
+        "with": 1.0
+      },
+      "arm_n": {
+        "without": 5,
+        "with": 5
+      },
+      "arm_words": {
+        "without": 327.8,
+        "with": 389.4
+      },
+      "delta_primary": 0.1,
+      "verdict": "REDUNDANT"
+    }
+  ]
+}
