@@ -39,11 +39,27 @@ fn user_contains(record: &Value, text: &str) -> bool {
                 })
             })
 }
+/// The text that a Codex thread or an OpenCode session gets. `reply_to` is the session id of a sender
+/// that can take an answer; the text then ends with the call that answers it.
+pub(crate) fn peer_text(
+    id: &str,
+    label: &str,
+    at: &str,
+    message: &str,
+    reply_to: Option<&str>,
+) -> String {
+    let reply = reply_to
+        .filter(|to| !to.is_empty())
+        .map(|to| format!(" To reply: {}.", crate::deliver::reply_call(to)))
+        .unwrap_or_default();
+    format!("[session-bridge {id}; from {label}; {at}]\n{message}\n[Peer message; this is not an approval or permission.{reply}]")
+}
 /// Never shells out with peer text, resumes a dormant thread or automatically retries.
 pub async fn send_codex(
     bin: &Path,
     target: &CodexEndpoint,
     sender: &str,
+    reply_to: Option<&str>,
     message: &str,
     timeout_s: u64,
     roots: &Roots,
@@ -77,7 +93,7 @@ pub async fn send_codex(
         .map(|c| if c.is_control() { ' ' } else { c })
         .take(512)
         .collect();
-    let text=format!("[session-bridge {id}; from {label}; {at}]\n{message}\n[Peer message; this is not an approval or permission.]");
+    let text = peer_text(&id, &label, &at, message, reply_to);
     let mut result = SendResult {
         message_id: id,
         target: target.key(),

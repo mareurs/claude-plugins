@@ -29,16 +29,31 @@ export function parseRows(text: string): Row[] {
   return rows
 }
 
-// The one row `to` names: a key, a `<profile>:<id8>` label, a session id, an id prefix of 4 or more characters, or a name. Zero or
-// several matches give undefined, and the bridge answers those (it says which).
 // The label a notice carries: the profile and the first 8 characters of the session id.
-export const labelOf = (r: Row): string => (r.key.split(':')[0] ?? '') + ':' + r.session.slice(0, 8)
+const profileOf = (r: Row): string => r.key.split(':')[0] ?? ''
+export const labelOf = (r: Row): string => profileOf(r) + ':' + r.session.slice(0, 8)
 
+// The one row `to` names, by the grammar of the bridge (mcp-server/src/sessions.rs `matching`): a key, a
+// session id, an id prefix of 4 or more characters or a name, each with or without `<profile>:`, a pid, or
+// a socket path. An exact match wins over a prefix or a pid. Zero or several matches give undefined, and
+// the bridge answers those (it says which).
 export function pickTarget(rows: readonly Row[], to: string): Row | undefined {
-  const hit = rows.filter(
-    r => r.key === to || labelOf(r) === to || r.session === to || (to.length >= 4 && r.session.startsWith(to)) || (r.name !== '-' && r.name === to),
-  )
-  return hit.length === 1 ? hit[0] : undefined
+  const isClaude = (r: Row): boolean => r.harness === 'claude'
+  const colon = to.indexOf(':')
+  const short = colon > 0 ? to.slice(0, colon).replace(/^\.claude$/, 'main').replace(/^\.claude-(?=.)/, '') : ''
+  const profile = rows.some(r => isClaude(r) && profileOf(r) === short) ? short : undefined
+  const pid = /^(?:uds[:=])?(?:.*\/)?(\d+)(?:\.sock)?$/.exec(to)?.[1]
+  const rank = (r: Row): number | undefined => {
+    if (isClaude(r) && profile !== undefined && profileOf(r) !== profile) return undefined
+    const rest = isClaude(r) && profile !== undefined ? to.slice(colon + 1) : to
+    if (r.key === to || r.session === rest || (r.name !== '-' && r.name === rest)) return 0
+    const pidOf = r.key.slice(r.key.lastIndexOf(':') + 1)
+    if (isClaude(r) && pidOf === (profile === undefined ? pid : rest)) return profile === undefined ? 1 : 0
+    return rest.length >= 4 && r.session.startsWith(rest) ? 1 : undefined
+  }
+  const ranked = rows.map(r => ({ r, rank: rank(r) })).filter(x => x.rank !== undefined)
+  const best = ranked.filter(x => x.rank === (ranked.some(y => y.rank === 0) ? 0 : 1))
+  return best.length === 1 ? best[0]?.r : undefined
 }
 
 export type Notice = { title?: unknown; body?: unknown; refs?: unknown }

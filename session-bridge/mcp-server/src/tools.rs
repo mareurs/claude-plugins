@@ -36,9 +36,9 @@ pub struct ListSessionsArgs {
 pub struct AskArgs {
     /// Claude endpoint, canonical Codex address, OpenCode address (`opencode:<data dir>:<ses_id>`), UUID/prefix or unambiguous session name.
     pub target: String,
-    /// The question to ask the target session.
+    /// The question to ask the target session (to an agy session at most 3500 characters).
     pub question: String,
-    /// Claude alias, Codex model id or OpenCode `provider/model`; ignored for Claude (the fork runs on the session's own model); defaults to the target thread's model and reasoning effort for Codex, and the target's own default for OpenCode.
+    /// Codex model id or OpenCode `provider/model`; the default is the target's own model. Ignored for Claude (the fork runs on the session's own model) and refused for agy.
     #[serde(default)]
     pub model: Option<String>,
     /// Seconds to wait for the answer (default 120, clamped to 1..=300).
@@ -213,12 +213,14 @@ pub async fn send_message(
         };
         return post_notice(caller, sessions, notice, roots, state).await;
     }
-    send_target(target, &sender, &args, roots).await
+    send_target(target, &sender, Some(caller.session_id()), &args, roots).await
 }
 
+/// `reply_to` is the session id that an answer goes to; a sender that is no session has none.
 pub async fn send_target(
     target: &Session,
     sender: &str,
+    reply_to: Option<&str>,
     args: &SendMessageArgs,
     roots: &Roots,
 ) -> Result<String> {
@@ -231,7 +233,8 @@ pub async fn send_target(
                 bin,
                 timeout: std::time::Duration::from_secs(10),
             };
-            let result = send_opencode(&api, target, sender, &args.message, timeout_s).await?;
+            let result =
+                send_opencode(&api, target, sender, reply_to, &args.message, timeout_s).await?;
             return Ok(serde_json::to_string_pretty(&result)?);
         }
         Session::Claude(_) | Session::Agy(_) => {
@@ -245,6 +248,7 @@ pub async fn send_target(
         &bin,
         target,
         sender,
+        reply_to,
         &args.message,
         args.timeout_s.unwrap_or(20),
         roots,
@@ -434,7 +438,17 @@ pub async fn start_codex_turn(
         return None;
     }
     let text = socket_send::notice_text(caller.session_id(), &args.title, &args.body, &args.refs);
-    let sent = match send_codex(bin, e, &sender_label(caller), &text, CODEX_TURN_S, roots).await {
+    let sent = match send_codex(
+        bin,
+        e,
+        &sender_label(caller),
+        None,
+        &text,
+        CODEX_TURN_S,
+        roots,
+    )
+    .await
+    {
         Ok(sent) => sent,
         Err(err) => {
             diag::note(&format!("no turn started in {}: {err}", target.key()));

@@ -7,14 +7,14 @@
       "properties": {
         "model": {
           "default": null,
-          "description": "Claude alias, Codex model id or OpenCode `provider/model`; ignored for Claude (the fork runs on the session's own model); defaults to the target thread's model and reasoning effort for Codex, and the target's own default for OpenCode.",
+          "description": "Codex model id or OpenCode `provider/model`; the default is the target's own model. Ignored for Claude (the fork runs on the session's own model) and refused for agy.",
           "type": [
             "string",
             "null"
           ]
         },
         "question": {
-          "description": "The question to ask the target session.",
+          "description": "The question to ask the target session (to an agy session at most 3500 characters).",
           "type": "string"
         },
         "target": {
@@ -56,7 +56,7 @@
   },
   {
     "name": "post_notice",
-    "description": "Tell other sessions of this repository about a change they may depend on, or, with `to`, send one message to one live Claude Code, Codex or agy session in any repository or profile. An addressed notice is not filtered, and only that session sees it: an idle Claude Code session is woken at once when the sender is an agy or Codex session and the target has a messaging socket, or when its profile has the file `<config-dir>/session-bridge-wake`; an idle Codex thread starts a turn on it, which its account pays (at most one a minute and ten an hour); else it shows at the next prompt or tool call (and on agy's next SessionStart or PreInvocation; an idle agy conversation wakes when it runs `session-bridge agy-wait`). Claude Code, Codex, OpenCode and agy share the repository channel; author identity and repository come from the exact calling session. Keep the title to 120 characters and the body to 4000: put long detail in a tracker or file and cite it in `refs`.",
+    "description": "Tell other sessions of this repository about a change they may depend on, or, with `to`, send one message to one live Claude Code, Codex or agy session in any repository or profile (to an OpenCode session: send_message). An addressed notice is not filtered, and only that session sees it. It wakes an idle session, which starts a turn that its account pays, at most one a minute and ten an hour: a Claude Code session with a messaging socket, a Codex thread, or an agy conversation that runs `session-bridge agy-wait`. Else it is queued and shows at that session's next prompt or tool call. The result says which: `Sent to` or `queued`. Claude Code, Codex, OpenCode and agy share the repository channel; author identity and repository come from the exact calling session. Keep the title to 120 characters and the body to 4000: put long detail in a tracker or file and cite it in `refs`.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {

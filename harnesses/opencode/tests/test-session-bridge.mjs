@@ -96,6 +96,8 @@ await ok('outside a fork, setup adds the four tools as DIRECT tools in the sessi
   assert.deepEqual(tools.ask_session.input.required, ['target', 'question']);
   assert.ok(tools.send_message.input.properties.message);
   assert.ok(tools.post_notice.input.properties.refs);
+  assert.ok(tools.post_notice.input.properties.to, 'an addressed notice is in the schema');
+  assert.deepEqual(tools.post_notice.input.required, ['title', 'body']);
 });
 
 await ok('child_env_registers_no_tools: reader yes, tools and hooks no', async () => {

@@ -133,6 +133,19 @@ fn native_claude_without_ipc_socket_uses_current_pid_registration_for_discovery_
         r#"{"pid":20,"sessionId":"changed-after-clear","cwd":"/tmp"}"#,
     );
     assert_eq!(discover(&f.roots())[0].session_id, "changed-after-clear");
+    // Started by its versioned binary, the process is named after the version.
+    for (argv0, found) in [
+        ("/opt/claude/versions/2.1.358", 1),
+        ("/opt/claude/versions/2.1", 0),
+        ("/usr/bin/python3.13.1", 0),
+    ] {
+        std::fs::write(
+            f.roots().proc_root.join("20/cmdline"),
+            format!("{argv0}\0--restricted\0"),
+        )
+        .unwrap();
+        assert_eq!(discover(&f.roots()).len(), found, "{argv0}");
+    }
 }
 
 #[test]

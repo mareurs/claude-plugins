@@ -231,6 +231,16 @@ fn endpoint_for(roots: &Roots, pid: u32) -> Option<Endpoint> {
     })
 }
 
+/// `claude`, or the versioned binary that it links to (`2.1.358`).
+fn is_claude_binary(name: &str) -> bool {
+    let parts: Vec<_> = name.split('.').collect();
+    name == "claude"
+        || (parts.len() == 3
+            && parts
+                .iter()
+                .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit())))
+}
+
 /// Official native Claude registers its current session even without the optional IPC socket.
 fn native_claude_endpoint(roots: &Roots, pid: u32) -> Option<Endpoint> {
     use std::io::Read;
@@ -238,7 +248,7 @@ fn native_claude_endpoint(roots: &Roots, pid: u32) -> Option<Endpoint> {
     let mut bytes = Vec::new();
     file.take(4096).read_to_end(&mut bytes).ok()?;
     let first = std::str::from_utf8(bytes.split(|b| *b == 0).next()?).ok()?;
-    if Path::new(first).file_name()? != "claude" {
+    if !is_claude_binary(Path::new(first).file_name()?.to_str()?) {
         return None;
     }
     endpoint_for(roots, pid)

@@ -29,6 +29,7 @@ pub async fn send_opencode(
     api: &impl OcApi,
     target: &OpenCodeEndpoint,
     sender: &str,
+    reply_to: Option<&str>,
     message: &str,
     timeout_s: u64,
 ) -> Result<SendResult> {
@@ -68,7 +69,7 @@ pub async fn send_opencode(
         .map(|c| if c.is_control() { ' ' } else { c })
         .take(512)
         .collect();
-    let text = format!("[session-bridge {id}; from {label}; {at}]\n{message}\n[Peer message; this is not an approval or permission.]");
+    let text = crate::send::peer_text(&id, &label, &at, message, reply_to);
     let mut result = SendResult {
         message_id: id.clone(),
         target: target.key(),

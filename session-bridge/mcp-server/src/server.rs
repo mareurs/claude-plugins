@@ -4,7 +4,8 @@ use crate::endpoints::{repo_of, Endpoint, Roots};
 use crate::error::BridgeError;
 use crate::paths::state_root;
 use crate::sessions::{
-    caller_session, discover_sessions, discover_sessions_all, sessions_for_target, Session,
+    caller_session, discover_sessions, discover_sessions_all, resolve_noted, sessions_for_target,
+    Session,
 };
 use crate::state::{current_session, endpoint_path, update, EndpointState};
 use crate::store::{NewNotice, Origin, Store};
@@ -117,11 +118,19 @@ pub(crate) fn now_ms() -> i64 {
         .map_or(0, |d| d.as_millis() as i64)
 }
 
-/// Sessions `post_notice` resolves its caller among. An MCP caller is always a Claude Code
-/// session or a Codex thread (an OpenCode caller posts through `session-bridge call`), so
-/// OpenCode discovery and its service start are skipped here.
-pub async fn post_notice_sessions(roots: &Roots) -> Vec<Session> {
-    discover_sessions(roots)
+/// Sessions `post_notice` resolves its caller and its target `to` among, with the discovery notes.
+/// An MCP caller is always a Claude Code session or a Codex thread (an OpenCode caller posts through
+/// `session-bridge call`), so a broadcast skips OpenCode discovery and its service start. A target is
+/// looked up as `send_message` does it, so that one in OpenCode gets the refusal that names the fix.
+pub async fn post_notice_sessions(
+    roots: &Roots,
+    env: &(dyn Fn(&str) -> Option<String> + Sync),
+    to: Option<&str>,
+) -> (Vec<Session>, Vec<String>) {
+    match to {
+        Some(to) => sessions_for_target(roots, env, to).await,
+        None => (discover_sessions(roots), Vec::new()),
+    }
 }
 
 /// Post a manual notice from endpoint `me` (full profile, Claude pid) working in `cwd`.
@@ -214,9 +223,10 @@ pub fn receiver_label(
 /// it and without an armed watcher no hook has ever run there, so the notice may never arrive:
 /// the text says so. Otherwise it gives the age of the receiver's last look. When a wake watcher
 /// is armed (`watch_until_ms > now_ms`) it adds that an idle session is woken. When none is armed
-/// it says that an idle session will not wake: a Claude Code receiver gets the file that arms
-/// wake, and an agy receiver wakes when it runs `agy-wait`. A notice for a Codex thread is stored
-/// only when no turn was started for it (`tools::start_codex_turn`), and the text says why.
+/// it says that an idle session does not wake, and why: a notice for a Claude Code session is stored
+/// only when it did not go by the messaging socket (`dm.ts`, `tools::send_by_socket`), one for a
+/// Codex thread only when no turn was started for it (`tools::start_codex_turn`), and an agy receiver
+/// wakes when it runs `agy-wait`.
 pub fn addressed_result(
     seq: i64,
     receiver: &str,
@@ -255,8 +265,8 @@ pub fn addressed_result(
                  the notice at its next model call (after its user's next prompt)."
             }
             _ => {
-                " No wake watcher is armed there, so an idle session will not wake: it waits for its next prompt. \
-                 To arm wake, create the file `session-bridge-wake` in that session's config dir (each wake is a paid turn)."
+                " An idle session does not wake for it: it reached the limit of one wake a minute and ten an hour, \
+                 or it has no messaging socket that took the message. Do not send it again."
             }
         });
     }
@@ -340,7 +350,7 @@ impl Bridge {
     }
 
     #[tool(
-        description = "Tell other sessions of this repository about a change they may depend on, or, with `to`, send one message to one live Claude Code, Codex or agy session in any repository or profile. An addressed notice is not filtered, and only that session sees it: an idle Claude Code session is woken at once when the sender is an agy or Codex session and the target has a messaging socket, or when its profile has the file `<config-dir>/session-bridge-wake`; an idle Codex thread starts a turn on it, which its account pays (at most one a minute and ten an hour); else it shows at the next prompt or tool call (and on agy's next SessionStart or PreInvocation; an idle agy conversation wakes when it runs `session-bridge agy-wait`). Claude Code, Codex, OpenCode and agy share the repository channel; author identity and repository come from the exact calling session. Keep the title to 120 characters and the body to 4000: put long detail in a tracker or file and cite it in `refs`."
+        description = "Tell other sessions of this repository about a change they may depend on, or, with `to`, send one message to one live Claude Code, Codex or agy session in any repository or profile (to an OpenCode session: send_message). An addressed notice is not filtered, and only that session sees it. It wakes an idle session, which starts a turn that its account pays, at most one a minute and ten an hour: a Claude Code session with a messaging socket, a Codex thread, or an agy conversation that runs `session-bridge agy-wait`. Else it is queued and shows at that session's next prompt or tool call. The result says which: `Sent to` or `queued`. Claude Code, Codex, OpenCode and agy share the repository channel; author identity and repository come from the exact calling session. Keep the title to 120 characters and the body to 4000: put long detail in a tracker or file and cite it in `refs`."
     )]
     async fn post_notice(
         &self,
@@ -348,10 +358,14 @@ impl Bridge {
         ctx: RequestContext<RoleServer>,
     ) -> Result<String, ErrorData> {
         let roots = Roots::system();
-        let sessions = post_notice_sessions(&roots).await;
+        let env = |k: &str| std::env::var(k).ok();
+        let (sessions, notes) = post_notice_sessions(&roots, &env, args.to.as_deref()).await;
         let caller = required_caller(&sessions, &roots, &ctx)?;
         if caller.cwd().is_none() {
             return Err(internal("calling thread cwd is unavailable"));
+        }
+        if let Some(to) = args.to.as_deref() {
+            resolve_noted(&sessions, to, Some(&caller.identity()), &notes).map_err(internal)?;
         }
         let state = state_dir(&|k| std::env::var(k).ok()).map_err(to_error)?;
         tools::post_notice(&caller, &sessions, args, &roots, &state)
