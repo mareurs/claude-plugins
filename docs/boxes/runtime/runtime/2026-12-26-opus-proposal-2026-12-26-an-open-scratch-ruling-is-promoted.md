@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: done
 title: 'Opus proposal 2026-12-26: an open scratch ruling is promoted to the root ledger as a decision (waits for the operator)'
+closed: 2026-12-26
 created: 2026-12-26
 entry_kind: question
 log:
 - '2026-12-26 open created codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
+- '2026-12-26 open -> done codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
 status_since: 2026-12-26
 ---
 
@@ -26,3 +28,7 @@ Opus helper, read-only, session dccb64c1. For bug quality/bugs `2026-12-26-a-rul
 **For the operator:** accept the root ledger as the target, subject to step 2? Spend about 0.80 USD on step 2 now?
 
 **Promoted from:** scratch box of session dccb64c1-06b5-49a7-8584-974c28ba712f, entry 2026-12-26-opus-proposal-2026-12-26-an-open-scratch-ruling-is-promoted
+
+## Closed
+
+The operator said "da" on 2026-12-26 to the build on a local branch with no push. Built and reviewed on codescout branch feat/promote-ruling (fe69eba8d, 5635d1f86). The merge and the install wait for the operator: runtime/residuals/2026-12-26-operator-decides-what-session-dccb64c1-leaves-open-review-of, item 1.

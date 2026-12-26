@@ -20,4 +20,12 @@ status_since: 2026-12-26
 
 **Proposal (Opus, 2026-12-26, not decided by the operator):** give `ruling` a default promotion target, the root ledger `runtime/runtime`, as kind `decision`, the way `question` has one (codescout `src/cli/boxes/scratch.rs`, `PROMOTE_TARGETS`, plus a ruling filed as `decision` where the target declares no `ruling`); no start text changes; build it after codescout branch `fix/box-edit-show` lands. Tested with today's binary (loop.py reader condition p): the two R states whose ruling stayed in scratch, promoted by hand and cloned, 6 of 6 readers kept the ruling against 0 of 2 without the move. Workaround until then: `codescout box scratch promote <entry> --to runtime/runtime --kind decision`.
 
-**Resume:** read the proposal if one is filed beside this entry (scratch box of session dccb64c1, or `codescout box find "ruling promote"`); the test to rerun is scenario R with the g readers.
+**Built, not merged (2026-12-26, operator "da" to the build on a local branch):** codescout branch `feat/promote-ruling`, commits `fe69eba8d` and `5635d1f86`. An open `ruling` of a gone session goes to `runtime/runtime`, as `decision` where that ledger declares it and no `ruling`. An independent Opus review approved it with fixes; the second commit makes them. Tests: lib `cli::boxes::` and `prompts::` 2092 passed, `cli_box` 406, `cli_box_scratch` 16, clippy clean, 8 of 8 mutations killed. Not run: the full `gate.sh`. `git merge-tree` with `experiments` at `3de86b95d`: no conflict.
+
+**What the build does not solve:**
+- End to end on four kept states (Rs3, Rs4, Fs1, Fs3): where the root ledger was not in git before, the ruling is marked promoted and stays uncommitted, so 0 of 4 clones hold it; where the ledger was committed first, 4 of 4. Filed in the codescout checkout: `quality/bugs/2026-12-26-the-root-view-marks-a-scratch-entry-promoted-although-its`.
+- Privacy: a promoted ruling is committed by itself where the ledger says `commit: new-entries`. The review read the open rulings of other sessions on this machine: at least three were approvals for one session, and one body held client names. The new readme line tells a writer to close such a ruling `done`; scratch boxes that exist already keep their old readme.
+- A ruling promoted by the root view has no topic, although `check` of the ledger lists such entries.
+- The start text (`codescout-companion/hooks/scratch-pointer.mjs:22`) names only `friction` and `residual` as promoted. It is a measured string: a change needs a new paid run.
+
+**Resume:** after the merge into codescout `experiments` and an install, rerun scenario R with the g readers, then close this entry.
