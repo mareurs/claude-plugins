@@ -1,12 +1,14 @@
 ---
 kind: entry
-status: open
+status: done
 title: 'Sweep 2026-12-26: hook texts of codescout-companion that are not measured or cost bytes with little use (operator ranks)'
+closed: 2026-12-27
 created: 2026-12-26
 entry_kind: residual
 log:
 - '2026-12-26 open created codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
-status_since: 2026-12-26
+- '2026-12-27 open -> done codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
+status_since: 2026-12-27
 ---
 
 **Left:** what the sweep found and cannot settle by an edit. Rates are from Claude Code transcripts of the last 21 days (513 main sessions with a SessionStart payload, 3,278 subagents since 2026-12-08); forks may count twice.
@@ -31,3 +33,7 @@ Measured and holding: `SCRATCH_SESSION_TEXT` (plan.py), `scratchEarlierLine` (Re
 **From:** the sweep of 2026-12-26 (scratch plan of session dccb64c1). Not read by the helper: `core/verified-relocate.mjs`, `agent-guide-*.mjs`, most of `lib.mjs` and `detect.mjs`, the wake hooks' claims, the Codex, agy and OpenCode variants.
 
 **Next:** the operator ranks. The cheapest test is the pattern of `tests/acceptance/scratch-pointer/kinds.py` on the MEMORIES line: an instruction tied to a step against today's fact.
+
+## Closed
+
+Settled on 2026-12-27. Deleted: the drift block of `session-start.mjs` with its switch `drift_warnings` (codescout ignores `drift_detection_enabled` and makes no `embeddings.db`). Gone before: the BOXES map with its header (merge `d55c6582`) and the pointers that advise a tool. Moved to item 3 of `docs/trackers/passover-delegated-hints-skill-evals-start-blocks-2026-12-26.md`: MEMORIES, SKILLS, CONTEXT MINER, STEP 4 of `subagent-guidance.mjs` and POST-COMPACT, all not measured. Kept as it is: `reason_to_continue` of `goal-stop-hook.mjs`; no model reads it, it costs no token, and the hook's matrix test reads it.

@@ -1,13 +1,15 @@
 ---
 kind: entry
-status: open
+status: done
 title: 'Sweep 2026-12-26: memories and CLAUDE.md lines that wait for a decision'
+closed: 2026-12-27
 created: 2026-12-25
 entry_kind: residual
 log:
 - '2026-12-25 open created codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
 - '2026-12-26 edited:title codescout:d232d37f-fb13-4d7f-9929-f42d7324dd25'
-status_since: 2026-12-25
+- '2026-12-27 open -> done codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
+status_since: 2026-12-27
 ---
 
 **Left:** the stale lines of memories, README and catalogs are corrected in 5cd08e92. These parts need a decision of the operator:
@@ -21,3 +23,7 @@ status_since: 2026-12-25
 **From:** the sweep of 2026-12-26 (session dccb64c1), continued by session d232d37f.
 
 **Next:** ask the operator, then delete or edit in one commit.
+
+## Closed
+
+Checked at the files on 2026-12-27. `4377998b` dropped the memories that nothing uses and corrected where an agent listens; CLAUDE.md names the push branch and holds the skill-migration rule in two lines. `onboarding.md` stays: it is the marker that the project was onboarded. The Codex research topics stay: evidence documents and a ledger entry point to them.
