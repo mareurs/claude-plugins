@@ -1,0 +1,36 @@
+{
+ "session_id": "11111111-1111-4111-8111-111111111111",
+ "turn_id": "55555555-5555-4555-8555-555555555555",
+ "transcript_path": "/probe/transcript.jsonl",
+ "cwd": "/probe/repo",
+ "hook_event_name": "PostToolUse",
+ "model": "gpt-6.3-astra",
+ "permission_mode": "bypassPermissions",
+ "tool_name": "mcp__codescout__workspace",
+ "tool_input": {
+  "action": "activate",
+  "path": "/probe/repo"
+ },
+ "tool_response": {
+  "content": [
+   {
+    "type": "text",
+    "text": "activated repo at /probe/repo · moved: every caller\n⚠ repo_name_unconfirmed: Ask the user to confirm or edit the repo name `repo`, then run codescout onboard --repo-name <name>; the command writes the committed file .codescout/repo.toml. If the user declines, add `repo_name_declined = true` under `[project]` in .codescout/project.toml, and nobody asks again. (codescout onboard --repo-name repo)\nindex: not_indexed — Run codescout index to enable search_by_description.\nnot onboarded"
+   },
+   {
+    "type": "text",
+    "text": "\n<!-- auto-injected get_guide('project-activation-bootstrap') — first call this session that triggers the topic. -->\n\n# Project Activation Bootstrap\n\nLoad what the project already knows before you explore or edit.\n\n- Read memories for your task (`codescout box memories list` when present; `show <entry> --full`).\n- Topic store: `memory(action=\"list\")`, then `read` matching topics.\n- Bug or tracking work: `codescout box` lists the boxes. Run `codescout box find \"<words>\"` before\n  you file, and mark a rediscovery KNOWN with its entry key. Open a box (`codescout box <key>`)\n  before you write in it. Before the session ends, file each open item with `codescout box add`.\n- Long task: use `run_in_background=true`, end your turn, and the companion hook wakes you. Do not\n  poll. To wait N minutes, start `sleep <N*60>` that way. Subagents get no wake.\n- Before a plan or a contract change, run reconnaissance\n  (Claude Code: `/codescout-companion:reconnaissance`).\n\n## Verify at the bytes — ALWAYS VERIFY\n\n**Do not hypothesise but ALWAYS VERIFY. Do not state what a doc, a memory, or a prior belief says\nthe code does — open the artifact or run the command, and ALWAYS VERIFY.**\n\n\n<!-- end auto-injected get_guide('project-activation-bootstrap') -->"
+   },
+   {
+    "type": "text",
+    "text": "\n[codescout] paths are relative to /probe/repo"
+   },
+   {
+    "type": "text",
+    "text": "\n## Project Status (details)\n- **`doc` and `librarian`:** `doc` and `librarian` are not MCP tools, so every `doc(action=...)` or `librarian(action=...)` in a guide or memory is the same fields sent through the shell: `codescout call doc '{\"action\": ..., ...}'` (or `codescout call librarian ...`; inline JSON, `@file`, or `-` with a heredoc; `codescout call doc help [<action>]` lists the actions or one action's fields, `codescout call doc --schema` prints the schema).\n"
+   }
+  ],
+  "isError": false
+ },
+ "tool_use_id": "toolu_4444444444444444"
+}
