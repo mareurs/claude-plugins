@@ -305,10 +305,11 @@ async function callCwd($: any, e: { agentId?: string }): Promise<string> {
 // undefined. The native tool would run there, codescout in the session's project. Claude Code drops a leading `cd` into
 // that folder from the command before a hook sees it, so the command does not say. The redirect names the folder in the
 // call itself (a `cd`, a path), not as `workspace`: that makes a codescout project of any folder it names.
+// `$.session.cwd()` is the subagent's own folder inside its call (measured on 2.1.358), so `root()` names the session's.
 async function otherFolder($: any, e: { agentId?: string }, root: string | null): Promise<string | undefined> {
   if (root || !e.agentId) return undefined
   const cwd = await callCwd($, e)
-  return cwd === String(await $.session.cwd()) ? undefined : cwd
+  return cwd === String(await $.session.root()) ? undefined : cwd
 }
 
 // The path of a Grep or Glob of such a subagent: its folder, or the relative path in it.

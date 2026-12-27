@@ -35,6 +35,8 @@ function setup(on: any, o: Opts = {}) {
     if (o.cwd === 'throw') throw new Error('no cwd')
     return { value: o.cwd ?? '/proj' }
   })
+  // where the session started; `session.cwd` is a subagent's own folder inside its call
+  on('session.root', () => ({ value: '/proj' }))
   mock.env(on, o.env === false ? {} : (o.vars ?? { HOME }))
   on('session.id', () => ({ value: 'sess-1' }))
   on('process.run', (_: unknown, e: { argv: readonly string[]; init?: { timeoutMs?: number; env?: Record<string, string>; cwd?: string } }) => {
@@ -647,12 +649,12 @@ const DONE = '{"exit_code":0,"stdout":"x","stderr":""}'
 for (const [who, call, folder, own] of [
   ['a subagent in its own worktree', { agentId: 'a1' }, OWN, true],
   ['a subagent in the session folder', { agentId: 'a1' }, '/proj', false],
-  ['a subagent that the engine does not list', { agentId: 'a2' }, OWN, false],
+  ['a subagent that the engine does not list', { agentId: 'a2' }, OWN, true],
   ['the main agent', {}, OWN, false],
 ] as const) {
   test(`Bash, Grep and Glob of ${who} run in ${own ? 'that folder' : "the session's project"}`, async ($, on) => {
     const seen: any[] = []
-    setup(on)
+    setup(on, { cwd: folder })
     on('agent.list', agentIn(folder))
     on('mcp.call', (_, e) => {
       seen.push(e)
@@ -679,7 +681,7 @@ for (const [what, more, sent] of [
 ] as const) {
   test(`Bash of a subagent in its own worktree that ${what}: the refusal names that folder`, async ($, on) => {
     let calls = 0
-    const w = world(on, { ...foreign, pool: ['mcp__codescout__run_command'] })
+    const w = world(on, { ...foreign, cwd: OWN, root: foreign.cwd, pool: ['mcp__codescout__run_command'] })
     on('agent.list', agentIn(OWN))
     on('mcp.call', () => (calls++, ok(JSON.stringify({ pending_ack: '@ack_1' }))))
 
@@ -692,7 +694,7 @@ for (const [what, more, sent] of [
 
 test('Bash of a subagent in its own worktree: an @ack_ handle goes alone, a folder with a space is quoted', async ($, on) => {
   const sent: string[] = []
-  setup(on)
+  setup(on, { cwd: "/work/it's here" })
   on('agent.list', agentIn("/work/it's here"))
   on('mcp.call', (_, e) => (sent.push((e.args as any).command), ok(DONE)))
 
@@ -712,7 +714,7 @@ test('Bash: a script that asks for the background is not run as a process of its
 })
 
 test("Bash: a script of a subagent in its own worktree runs there, another one in the session's folder", async ($, on) => {
-  const { inits } = setup(on, { run: () => ({ exitCode: 0, stdout: 'x' }) })
+  const { inits } = setup(on, { cwd: OWN, run: () => ({ exitCode: 0, stdout: 'x' }) })
   on('agent.list', agentIn(OWN))
 
   await $.tool.call({ tool: 'Bash', command: 'pwd', tool_use_id: 'repl_1', agentId: 'a1' } as any)
@@ -1359,6 +1361,8 @@ const POOL = ['mcp__codescout__read_file', 'mcp__codescout__symbols', 'mcp__code
 const DATA = '/data/companion'
 
 type World = {
+  // where the session started, when a subagent's call has another cwd
+  root?: string
   // a function answers each ask, and may throw
   cwd?: string | (() => string)
   sid?: string | (() => string)
@@ -1394,6 +1398,7 @@ function world(on: any, w: World = {}) {
   if (w.env !== undefined) mock.env(on, w.env)
   const ask = (v: string | (() => string) | undefined, d: string) => (typeof v === 'function' ? v() : (v ?? d))
   on('session.cwd', () => ({ value: ask(w.cwd, `${W}/solo`) }))
+  on('session.root', () => ({ value: w.root ?? ask(w.cwd, `${W}/solo`) }))
   on('session.id', () => ({ value: ask(w.sid, 's1') }))
   on('session.info', () => ({ value: { platform: w.platform ?? 'linux', transcriptPath: '' } }))
   on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_DATA: DATA, CLAUDE_PID: w.claudePid } }))
@@ -2925,7 +2930,7 @@ test('rooted subagent Bash from a script runs through run_command, not a process
 
 test('rooted subagent: its calls run in the project it activated, not in its folder', async ($, on) => {
   on('agent.list', agentIn(OWN, 'agent-1'))
-  const { w } = await rootedSubagent($, on)
+  const { w } = await rootedSubagent($, on, { cwd: OWN })
 
   await $.tool.call({ tool: 'Bash', command: 'git status', agentId: 'agent-1' } as any)
   await $.tool.call({ tool: 'Grep', pattern: 'x', agentId: 'agent-1' } as any)
