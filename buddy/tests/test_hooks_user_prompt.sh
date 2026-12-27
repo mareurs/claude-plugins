@@ -9,6 +9,8 @@ fail() { echo "FAIL: $1"; FAIL=$((FAIL+1)); }
 pass() { echo "PASS: $1"; PASS=$((PASS+1)); }
 
 WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
+# A project of its own: buddy takes the nearest project above, and TMPDIR can lie under a home that is one (~/.codescout/project.toml).
+mkdir "$WORK/.git"
 SID="sid-prompt-test"
 EVENT='{"session_id":"'"$SID"'","cwd":"'"$WORK"'","timestamp":1700000000}'
 

@@ -115,7 +115,9 @@ fi
 
 # --- 8. Not a git repo: git() returns null. Null is UNKNOWN, never CLEAN --
 #        but unknown must not warn either. Silent, exit 0.
-mkdir -p "$T/bare"
+#        A codescout project, or the marker goes to the nearest project above: with TMPDIR
+#        under $HOME that was the real ~/.buddy.
+mkdir -p "$T/bare/.codescout"; : > "$T/bare/.codescout/project.toml"
 OUT=$(printf '{"cwd":"%s","session_id":"s","tool_name":"Edit","tool_input":{"file_path":"%s"}}' \
         "$T/bare" "$T/bare/x.txt" | run_hook)
 RC=$?

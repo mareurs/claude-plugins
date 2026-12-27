@@ -192,7 +192,7 @@ fi
 snippet="$TMP/legend_snippet.py"
 awk "/^BUDDY_ROOT=.*<<'PY'/{f=1;next} /^PY\$/{f=0} f" "$REPO_ROOT/buddy/commands/legend.md" > "$snippet"
 proj="$TMP/legend-proj"
-mkdir -p "$proj/.buddy/sid-x"
+mkdir -p "$proj/.buddy/sid-x" "$proj/.git"  # .git: the nearest project above the snippet, wherever TMPDIR lies
 echo sid-x > "$proj/.buddy/.current_session_id"
 echo '{"active_specialists": ["debugging-yeti", "architecture-snow-lion"]}' > "$proj/.buddy/sid-x/state.json"
 if [ "$(wc -l < "$snippet")" -lt 5 ]; then
