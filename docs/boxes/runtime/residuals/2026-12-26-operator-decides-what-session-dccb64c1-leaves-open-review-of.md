@@ -1,12 +1,14 @@
 ---
 kind: entry
-status: open
+status: done
 title: 'Operator decides: what session dccb64c1 leaves open (review of 2026-12-25, architecture thread of 2026-12-26)'
+closed: 2026-12-27
 created: 2026-12-26
 entry_kind: residual
 log:
 - '2026-12-26 open created codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
-status_since: 2026-12-26
+- '2026-12-27 open -> done codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
+status_since: 2026-12-27
 ---
 
 One list of what waits for the operator from session dccb64c1, checked against the repository on 2026-12-26 after the other sessions' fixes. Each item is a decision or a start signal, not a task to pick up unasked.
@@ -36,3 +38,7 @@ One list of what waits for the operator from session dccb64c1, checked against t
 - `docs/trackers/passover-delegated-hints-skill-evals-start-blocks-2026-12-26.md`: item 3 (MEMORIES, SKILLS, CONTEXT MINER blocks) not started.
 
 **Promoted from:** scratch box of session dccb64c1-06b5-49a7-8584-974c28ba712f, entry 2026-12-26-operator-decides-what-session-dccb64c1-leaves-open-review-of
+
+## Closed
+
+All six decisions are made and carried out (each is marked with its date). What is left has its own place: the deferred A/B of the tools in `runtime/runtime/2026-12-26-operator-2026-12-26-the-a-b-of-the-tools-and-the-restore-of`, the unmeasured start-text cases and blocks in the two passovers under `docs/trackers/`, the questions after the last releases in [[2026-12-27-local-release-of-codescout-companion-1-30-4-and-sdd-3-0-7]].
