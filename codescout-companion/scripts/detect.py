@@ -170,12 +170,11 @@ def detect(cwd: str, home: str, claude_config_dir: str | None) -> dict[str, str]
                 server_name = name
 
     claude_dir = Path(claude_config_dir) if claude_config_dir else Path(home) / ".claude"
+    # Claude Code reads ${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json and no other .claude.json.
     user_configs: list[Path] = [
-        claude_dir / ".claude.json",
+        Path(claude_config_dir or home) / ".claude.json",
         claude_dir / "settings.json",
     ]
-    if not claude_config_dir:
-        user_configs.append(Path(home) / ".claude.json")
 
     if not has_codescout:
         for cfg_path in user_configs:
@@ -194,8 +193,7 @@ def detect(cwd: str, home: str, claude_config_dir: str | None) -> dict[str, str]
 
     binary = ""
     if has_codescout and server_name:
-        binary_search = [mcp_json, claude_dir / ".claude.json", claude_dir / "settings.json", Path(home) / ".claude.json"]
-        for cfg_path in binary_search:
+        for cfg_path in [mcp_json, *user_configs]:
             if not cfg_path.is_file():
                 continue
             cfg = _load_json(cfg_path)

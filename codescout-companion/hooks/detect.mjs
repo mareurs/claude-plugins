@@ -122,8 +122,8 @@ export function detect(cwd, home, claudeConfigDir) {
   }
 
   const claudeDir = claudeConfigDir ? claudeConfigDir : join(home, '.claude');
-  const userConfigs = [join(claudeDir, '.claude.json'), join(claudeDir, 'settings.json')];
-  if (!claudeConfigDir) userConfigs.push(join(home, '.claude.json'));
+  // Claude Code reads ${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json and no other .claude.json.
+  const userConfigs = [join(claudeConfigDir || home, '.claude.json'), join(claudeDir, 'settings.json')];
 
   if (!hasCodescout) {
     for (const cfgPath of userConfigs) {
@@ -143,13 +143,7 @@ export function detect(cwd, home, claudeConfigDir) {
 
   let binary = '';
   if (hasCodescout && serverName) {
-    const binarySearch = [
-      mcpJson,
-      join(claudeDir, '.claude.json'),
-      join(claudeDir, 'settings.json'),
-      join(home, '.claude.json'),
-    ];
-    for (const cfgPath of binarySearch) {
+    for (const cfgPath of [mcpJson, ...userConfigs]) {
       if (!isFile(cfgPath)) continue;
       const cfg = loadJson(cfgPath);
       if (!cfg) continue;

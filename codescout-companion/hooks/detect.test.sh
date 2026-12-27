@@ -72,6 +72,23 @@ cat > "$TMP/f/profile/.claude.json" <<'JSON'
 JSON
 cmp_case "CLAUDE_CONFIG_DIR profile config" "$TMP/f/cwd" "$TMP/f/home" "$TMP/f/profile"
 
+# Case F2 — both files exist. Claude Code reads ${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json and no other .claude.json
+# (measured 2026-12-27), so a stray ~/.claude/.claude.json and another profile's ~/.claude.json name nothing.
+binary_is() { # desc home ccd expected
+  local got
+  got="$(CWD="$TMP/f2/cwd" HOME="$2" CLAUDE_CONFIG_DIR="$3" node "$JS" --json | sed -n 's/.*"CS_BINARY": "\([^"]*\)".*/\1/p')"
+  if [ "$got" = "$4" ]; then PASS=$((PASS + 1)); echo "  PASS: $1"
+  else FAIL=$((FAIL + 1)); echo "  ✗ FAIL: $1 (got '$got', want '$4')"; fi
+}
+mkdir -p "$TMP/f2/cwd/.claude" "$TMP/f2/home/.claude" "$TMP/f2/profile"
+echo '{ "mcpServers": { "codescout": { "command": "/stray/codescout" } } }' > "$TMP/f2/home/.claude/.claude.json"
+echo '{ "mcpServers": { "codescout": { "command": "/real/codescout" } } }' > "$TMP/f2/home/.claude.json"
+cmp_case "stray ~/.claude/.claude.json beside the real file" "$TMP/f2/cwd" "$TMP/f2/home"
+binary_is "a stray ~/.claude/.claude.json is not read" "$TMP/f2/home" "" /real/codescout
+echo '{ "server_name": "codescout" }' > "$TMP/f2/cwd/.claude/codescout-companion.json"
+cmp_case "another profile's ~/.claude.json" "$TMP/f2/cwd" "$TMP/f2/home" "$TMP/f2/profile"
+binary_is "with CLAUDE_CONFIG_DIR set, ~/.claude.json is not read" "$TMP/f2/home" "$TMP/f2/profile" ""
+
 # Case G — a wrapper hides the word from command and args; the entry's key names the server.
 mkdir -p "$TMP/g/cwd" "$TMP/g/home"
 cat > "$TMP/g/cwd/.mcp.json" <<'JSON'
