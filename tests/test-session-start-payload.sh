@@ -104,17 +104,33 @@ run_fake_hook() {
   echo "$INPUT" | env PATH="$T/fakebin:$PATH" HOME="$FAKE_HOME" CLAUDE_CONFIG_DIR="" "$T/bin/claude" node "$HOOK" 2>/dev/null \
     | jq -r '.hookSpecificOutput.additionalContext // empty'
 }
-check_scratch_payload() { # <label> <text the payload must hold> <context>
-  local size; size=$(payload_size "$3")
-  if [ "$size" -le 2950 ] && printf '%s' "$3" | grep -qF "$2" \
+check_scratch_payload() { # <label> <text the payload must hold> <context> [<budget in bytes>]
+  local size budget="${4:-2950}"; size=$(payload_size "$3")
+  if [ "$size" -le "$budget" ] && printf '%s' "$3" | grep -qF "$2" \
      && printf '%s' "$3" | head -c 2048 | grep -q "codescout-companion:reconnaissance"; then
-    pass "$1: payload $size B <= 2950, recon pointer in first 2 KB"
+    pass "$1: payload $size B <= $budget, recon pointer in first 2 KB"
   else
-    fail "$1: payload $size B (budget 2950), text and recon pointer" "holds text: $(printf '%s' "$3" | grep -cF "$2")"
+    fail "$1: payload $size B (budget $budget), text and recon pointer" "holds text: $(printf '%s' "$3" | grep -cF "$2")"
   fi
 }
 
 check_scratch_payload "scratch start text" 'before your first change, file your plan with its body' "$(run_fake_hook)"
+
+# Test 8b: 300 long topic names and 40 namespaces, no memories box: the banner is capped, counts the rest, and names
+# the call that lists them. The budget is the usual one plus the cap of the list (MAX_TOPIC_CHARS, 400).
+mkdir -p "$T/proj/.codescout/memories.keep"; cp -r "$T/proj/.codescout/memories/." "$T/proj/.codescout/memories.keep/"
+for i in $(seq 1 300); do echo "# t" > "$T/proj/.codescout/memories/a-rather-long-topic-name-$i.md"; done
+for i in $(seq 1 40); do mkdir -p "$T/proj/.codescout/memories/space-$i"; echo "# t" > "$T/proj/.codescout/memories/space-$i/x.md"; done
+MANY_CTX="$(run_fake_hook)"
+check_scratch_payload "342 memory topics" 'more; memory(action="list") names them)' "$MANY_CTX" 3350
+MANY_LINE="$(printf '%s' "$MANY_CTX" | grep '^codescout MEMORIES:')"
+MANY_SHOWN=$(printf '%s' "$MANY_LINE" | sed 's/^codescout MEMORIES: //; s/ (+.*//' | wc -w)
+if [ "$MANY_SHOWN" -gt 5 ] && printf '%s' "$MANY_LINE" | grep -qF "(+ $((342 - MANY_SHOWN)) more;"; then
+  pass "342 memory topics: $MANY_SHOWN shown, the rest counted"
+else
+  fail "342 memory topics: shown and hidden must add up" "$MANY_LINE"
+fi
+rm -rf "$T/proj/.codescout/memories"; mv "$T/proj/.codescout/memories.keep" "$T/proj/.codescout/memories"
 
 # Test 9: >6 deep nested docs/boxes/memories/* collections + extra legacy topics + scratch start text
 # must stay within the 2,950 B budget, keep recon in the first 2 KB, truncate with (+N more), and direct

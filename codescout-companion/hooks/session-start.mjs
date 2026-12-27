@@ -233,7 +233,21 @@ if (memoryCollections.length > 0) {
     if (n.includes('/')) nested[n.split('/')[0]] = (nested[n.split('/')[0]] || 0) + 1;
   }
   const more = Object.entries(nested).map(([ns, c]) => `${ns}/ ${c}`).join(', ');
-  msg += `codescout MEMORIES: ${names.filter((n) => !n.includes('/')).join(' ')}${more ? ` (+ ${more}; memory(action="list") names them)` : ''}
+  const top = names.filter((n) => !n.includes('/'));
+  let list = `${top.join(' ')}${more ? ` (+ ${more}; memory(action="list") names them)` : ''}`;
+  // The payload size must not depend on how many topics a project has.
+  const MAX_TOPIC_CHARS = 400;
+  if (list.length > MAX_TOPIC_CHARS) {
+    let shown = '';
+    let count = 0;
+    for (const n of top) {
+      if (shown.length + n.length + 1 > MAX_TOPIC_CHARS) break;
+      shown += `${n} `;
+      count += 1;
+    }
+    list = `${shown}(+ ${names.length - count} more; memory(action="list") names them)`;
+  }
+  msg += `codescout MEMORIES: ${list}
 → Read relevant memories before exploring code (memory(action="read", topic=<name>))
 
 `;
