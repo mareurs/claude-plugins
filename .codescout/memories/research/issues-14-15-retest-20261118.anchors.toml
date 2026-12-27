@@ -6,6 +6,10 @@ path = "docs/evidence/2026-11-18-codex-originator-parser.json"
 hash = "396610527b7e3034fe4d7c1fc96864589edd17c97b7b31eedc6ae2ca297e3731"
 
 [[anchors]]
+path = "docs/evidence/2026-11-18-codex-forward-compatibility.md"
+hash = "9d3c7a2d82925b0feefe5e849a47cdaac10e1cce648c95455c87f2fd24e1902a"
+
+[[anchors]]
 path = "docs/patches/2026-11-18-codex-0.169.0-native-approval-hook-payload.patch"
 hash = "70dfeff0a15391384d5be9c59d00bbcbad18692d731113ff32031d7bc9d09e9b"
 

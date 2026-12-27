@@ -18,7 +18,7 @@ A measurement thread on what a session's start text makes it do. Two results sta
 - **Result 2 (the fix):** the line a session gets when earlier sessions left scratch entries now fires "before your first change" as well, and says what the entries mean for the change. Before: 0 of 6 sessions with a fix task looked, 6 of 6 made a change a filed ruling forbade. After: 6 of 6 looked and followed it. 42 runs, 4.32 USD. It ships in `codescout-companion/hooks/scratch-pointer.mjs` (`scratchEarlierLine`).
 - Everything measured so far is n = 6, sonnet, one short prompt a scenario, one earlier entry whose TITLE holds the whole answer, in a toy repository of two files.
 
-Read first: memory `where-agents-listen` (the two newest sections), the docstring of `tests/acceptance/scratch-pointer/kinds.py` (scenarios, arms, decision rule, results), and spec `docs/superpowers/specs/2026-11-29-scratch-box-pointer-design.md` § Result K.
+Read first: memory `where-agents-listen`, the docstring of `tests/acceptance/scratch-pointer/kinds.py` (scenarios, arms, decision rule, results), and spec `docs/superpowers/specs/2026-11-29-scratch-box-pointer-design.md` § Result K.
 
 ## Next actions
 
