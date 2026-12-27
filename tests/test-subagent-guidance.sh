@@ -231,29 +231,23 @@ if assert_context_contains "$OUT" "system-prompt.md"; then
   fail "no system prompt: must NOT point at one" "$OUT"
 else pass "no system prompt: no pointer"; fi
 
-# --- Bootstrap paragraph. $T/proj is a git repo, so root == its toplevel. ---
+# --- STEP 2 in the main checkout: the server puts the subagent on its parent's project, so
+# --- there is no call to make. $T/proj is a git repo, so root == its toplevel. ---
 PROJ_ROOT=$(git -C "$T/proj" rev-parse --show-toplevel)
 OUT=$(run_hook "$T/proj" "general-purpose")
-if assert_context_contains "$OUT" "PROJECT BOOTSTRAP:"; then
-  pass "bootstrap: marker present"
-else fail "bootstrap: marker present" "$OUT"; fi
-if assert_context_contains "$OUT" "path=\"$PROJ_ROOT\""; then
-  pass "bootstrap: names the project root"
-else fail "bootstrap: names the project root" "$OUT"; fi
-# --- Pin the verb, not just the two substrings separately: "PROJECT BOOTSTRAP:"
-# --- and path="$PROJ_ROOT" are asserted above but are free to land on
-# --- different tool calls with a different action= (e.g. action="reset")
-# --- and still pass both. Assert the call as one contiguous substring.
-if assert_context_contains "$OUT" "workspace(action=\"activate\", path=\"$PROJ_ROOT\")"; then
-  pass "bootstrap: pins the activate verb"
-else fail "bootstrap: pins the activate verb" "$OUT"; fi
-if assert_context_contains "$OUT" "if your task names a different project root"; then
-  pass "bootstrap: exception wording present"
-else fail "bootstrap: exception wording present" "$OUT"; fi
+if assert_context_contains "$OUT" "(normally $PROJ_ROOT)"; then
+  pass "main checkout: names the project root"
+else fail "main checkout: names the project root" "$OUT"; fi
+if assert_context_contains "$OUT" "PROJECT BOOTSTRAP:" \
+  || assert_context_contains "$OUT" "path=\"$PROJ_ROOT\""; then
+  fail "main checkout: must NOT ask to activate the parent's project" "$OUT"
+else pass "main checkout: does not ask to activate the parent's project"; fi
+if assert_context_contains "$OUT" "if your task names a different project root" \
+  && assert_context_contains "$OUT" "workspace(action=\"activate\", path=\"<that root>\") first"; then
+  pass "main checkout: another root is still activated"
+else fail "main checkout: another root is still activated" "$OUT"; fi
 
-# --- cwd is a SUBDIRECTORY → must name the toplevel, not the subdir. A subdir
-# --- path would not match .cs-worktree-pending's location and so would never
-# --- release worktree-write-guard.
+# --- cwd is a SUBDIRECTORY → must name the toplevel, not the subdir.
 mkdir -p "$T/proj/nested/deeper"
 # detect.mjs's routing-config lookup checks cwd ONLY, no upward search (see
 # findRoutingConfig in detect.mjs) — so the subdir needs its own routing
@@ -261,10 +255,10 @@ mkdir -p "$T/proj/nested/deeper"
 # resolution ever runs, making this case vacuous instead of exercising it.
 write_routing_config "$T/proj/nested/deeper" '{"server_name":"codescout"}'
 OUT=$(run_hook "$T/proj/nested/deeper" "general-purpose")
-if assert_context_contains "$OUT" "path=\"$PROJ_ROOT\""; then
+if assert_context_contains "$OUT" "(normally $PROJ_ROOT)"; then
   pass "subdir cwd: names repo toplevel"
 else fail "subdir cwd: names repo toplevel" "$OUT"; fi
-if assert_context_contains "$OUT" "path=\"$T/proj/nested/deeper\""; then
+if assert_context_contains "$OUT" "$T/proj/nested/deeper"; then
   fail "subdir cwd: must NOT name the subdir" "$OUT"
 else pass "subdir cwd: does not name the subdir"; fi
 
@@ -454,10 +448,7 @@ else fail "memories box (partial migration): notes remaining legacy topic count"
 mkdir -p "$T/nogit"
 write_routing_config "$T/nogit" '{"server_name":"codescout"}'
 OUT=$(run_hook "$T/nogit" "general-purpose")
-if assert_context_contains "$OUT" "PROJECT BOOTSTRAP:"; then
-  pass "non-git cwd: bootstrap still fires"
-else fail "non-git cwd: bootstrap still fires" "$OUT"; fi
-if assert_context_contains "$OUT" "path=\"$T/nogit\""; then
+if assert_context_contains "$OUT" "(normally $T/nogit)"; then
   pass "non-git cwd: names the cwd itself"
 else fail "non-git cwd: names the cwd itself" "$OUT"; fi
 

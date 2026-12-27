@@ -63,11 +63,12 @@ write_ce_mcp_json "$T/t4"
 make_ce_dir "$T/t4"
 make_system_prompt "$T/t4"
 OUT=$(printf '{"cwd":"%s"}' "$T/t4" | node "$HOOK" 2>/dev/null)
-if assert_context_contains "$OUT" "PROJECT BOOTSTRAP:" &&
+if assert_context_contains "$OUT" "CODESCOUT RULES:" &&
+   ! assert_context_contains "$OUT" "PROJECT BOOTSTRAP:" &&
    ! assert_context_contains "$OUT" 'memory(action="read", topic="system-prompt")'; then
-  pass "bootstrap emitted without the system-prompt pointer"
+  pass "Claude Code: a payload with no bootstrap and no system-prompt pointer"
 else
-  fail "expected bootstrap without the system-prompt pointer" "$OUT"
+  fail "Claude Code: expected a payload with no bootstrap and no system-prompt pointer" "$OUT"
 fi
 
 # --- Test 5: index stale → INDEX: Refreshing message ---

@@ -174,8 +174,11 @@ if (source === 'compact') {
 // session. Allowlisting only 'startup' silently drops this nudge on every
 // non-Claude-Code client. Denylist the known suppress-cases instead and
 // default-fire otherwise, so an unrecognized/empty `source` still bootstraps.
+// Codex and agy only. In Claude Code the server starts on this project, prewarms its language
+// servers and registers its dependencies by itself, so the call would buy nothing. That was
+// measured for Claude Code alone.
 const BOOTSTRAP_SUPPRESSED_SOURCES = new Set(['compact', 'resume', 'clear']);
-if (!inWorktree && !BOOTSTRAP_SUPPRESSED_SOURCES.has(source) && cwd) {
+if ((isCodexHost() || isAgyHost()) && !inWorktree && !BOOTSTRAP_SUPPRESSED_SOURCES.has(source) && cwd) {
   msg += `PROJECT BOOTSTRAP: As your FIRST codescout action, call
 workspace(action="activate", path="${cwd}").
 It prewarms LSP and registers dependencies.

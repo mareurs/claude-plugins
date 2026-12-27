@@ -164,13 +164,21 @@ codescout call. It prewarms LSP and registers dependencies.
 ${miner ? '' : `Exception: if your task names a different project root,
 follow that directive instead and pin every call with workspace="<that root>".
 `}Unless the activate response says \`moved: this subagent\`, activate the original root again before you finish.`;
+} else if (root && !inLinkedWorktree) {
+  // The server gives this subagent the project its parent is on, at its first call, and keeps it.
+  msg += `Nothing to call: your first codescout call puts you on your parent's project
+(normally ${root}), and you stay there when the parent moves.${miner ? '' : `
+Exception: if your task names a different project root, or a linked worktree
+to work in, call workspace(action="activate", path="<that root>") first. It moves only you, not your
+parent. Unless the response says \`moved: this subagent\`, activate the original root again before you finish.`}`;
 } else if (root) {
-  const where = inLinkedWorktree ? `You are in a linked git worktree at ${root}. A path the parent saw in the main
-checkout may be absent here. ` : '';
+  // The server may still be on the main checkout, so this subagent must name its worktree.
+  const where = `You are in a linked git worktree at ${root}. A path the parent saw in the main
+checkout may be absent here. `;
   msg += `PROJECT BOOTSTRAP: workspace(action="activate", path="${root}") is your FIRST
 codescout call. It prewarms LSP and registers dependencies.
 It is safe: it moves only your own project, not your
-parent's.${miner ? (where ? ` ${where.trimEnd()}` : '') : ` ${where}Exception: if your task names a different project root, or a linked worktree
+parent's.${miner ? ` ${where.trimEnd()}` : ` ${where}Exception: if your task names a different project root, or a linked worktree
 to work in, activate that path instead.`}
 Unless the activate response says \`moved: this subagent\`, activate the original root again before you finish.`;
 } else {

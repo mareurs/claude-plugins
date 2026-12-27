@@ -117,12 +117,19 @@ else
   pass "rendezvous: comm-with-spaces test N/A (not Linux or no python3)"
 fi
 
-STARTUP=$(ctx startup)
-COMPACT=$(ctx compact)
+# The bootstrap is for hosts where the server's start project is not proven to be enough (codex, agy).
+# Claude Code gets none: the server does that work at its start.
+CLAUDE_STARTUP=$(ctx startup)
+[ -n "$CLAUDE_STARTUP" ] && ! echo "$CLAUDE_STARTUP" | grep -q "PROJECT BOOTSTRAP" \
+  && pass "claude startup → no bootstrap nudge" \
+  || fail "claude startup: a bootstrap nudge, or no payload at all"
+
+STARTUP=$(CS_COMPANION_HARNESS=agy ctx startup)
+COMPACT=$(CS_COMPANION_HARNESS=agy ctx compact)
 
 echo "$STARTUP" | grep -q "PROJECT BOOTSTRAP" \
-  && pass "startup → activate_project bootstrap nudge present" \
-  || fail "bootstrap nudge missing on startup"
+  && pass "agy startup → activate_project bootstrap nudge present" \
+  || fail "bootstrap nudge missing on agy startup"
 
 echo "$STARTUP" | grep -q 'workspace(action="activate"' \
   && pass "nudge names the workspace activate call" \
@@ -136,7 +143,7 @@ fi
 
 # Resume must NOT re-inject the nudge (startup-only): a same-process re-attach
 # reuses the already-active project; a real resume re-runs activate at most lazily.
-RESUME=$(ctx resume)
+RESUME=$(CS_COMPANION_HARNESS=agy ctx resume)
 if echo "$RESUME" | grep -q "PROJECT BOOTSTRAP"; then
   fail "bootstrap nudge should be suppressed on resume (startup-only)"
 else
@@ -614,7 +621,7 @@ if [ "$(uname)" = "Linux" ]; then
     || fail "skills block: dropped although --tools lists Skill"
   # Non-vacuity: the restricted run must still emit the rest of the message, or a hook
   # that failed to run at all would pass the absence check below.
-  echo "$SK_RESTRICTED" | grep -q "PROJECT BOOTSTRAP" \
+  echo "$SK_RESTRICTED" | grep -q "codescout" \
     || fail "skills block: fixture precondition — the hook emitted nothing under the fake claude"
   if echo "$SK_RESTRICTED" | grep -q "SKILLS AVAILABLE"; then
     fail "skills block: advertised to a session whose --tools omits Skill"

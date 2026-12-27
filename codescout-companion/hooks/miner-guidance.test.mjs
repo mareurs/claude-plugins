@@ -229,8 +229,8 @@ test('the miner payload replaces the generic routing and stays under 10,000 char
   }
 });
 
-// The miner reads and cites; it writes nothing and has no way out of the project. STEP 2 has three variants (a
-// pinned worktree, an activating main checkout, an isolated subagent), and STEP 1 two (Claude, Codex): each is checked.
+// The miner reads and cites; it writes nothing and has no way out of the project. STEP 2 has four variants (a
+// pinned or an activating worktree, an activating or a followed main checkout), and STEP 1 two (Claude, Codex): each is checked.
 test('the miner payload has no write scope, no scratch line and no way out of the project; the generic payload keeps them', () => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'miner-hook-scope-')));
   try {
@@ -253,8 +253,15 @@ test('the miner payload has no write scope, no scratch line and no way out of th
         assert.ok(miner.includes('ToolSearch call: select:mcp__codescout__symbols,'), where);
         assert.ok(miner.includes('Do this even when the prompt you were sent names only Read and Write.'), where);
         assert.ok(miner.includes('STEP 2 — enter the project.'), where);
-        assert.ok(miner.includes('workspace('), `${where}: the miner still enters its project`);
         const generic = runHook(dir, { cwd, agent_type: 'general-purpose', session_id: 's1' });
+        // An identified subagent in the main checkout gets its parent's project from the server. In a worktree,
+        // or when the server cannot tell the callers apart, the payload names the project.
+        const atHome = isolated && cwd === root;
+        for (const payload of [miner, generic]) {
+          assert.equal(payload.includes('PROJECT BOOTSTRAP'), !atHome, where);
+          assert.equal(payload.includes("on your parent's project"), atHome, where);
+        }
+        assert.equal(miner.includes('workspace('), !atHome, where);
         for (const kept of ['Exception: if your task names a different project root', 'edit_code', 'STEP 0 —', 'Add mcp__codescout__edit_code', "call doc '<json>'", 'Do this even when your brief names only Read and Write.']) {
           assert.ok(generic.includes(kept), `${where}: generic payload must hold ${kept}`);
         }
