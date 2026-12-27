@@ -793,15 +793,18 @@ export const register: Register = on => {
         out = null
       }
       // A timeout reply has no exit_code, and the command ran. The guard beneath would say that it was not run.
-      if (!res.isError && out?.timed_out === true) {
+      if (out?.timed_out === true) {
         return answer(124, `codescout ${sent} timed out: the command ran and may have changed files. Check before you run it again.\n${text}`)
       }
+      // Claude Code answers a call whose server died with isError and does not throw. codescout refuses before the run
+      // with isError false, so with isError the command may have run.
+      if (res.isError) return unknown(text.slice(0, 400))
       // This error arises after the spawn. A refusal before it names another error and goes on to the guard.
-      if (!res.isError && typeof out?.error === 'string' && out.error.startsWith('command execution error')) {
+      if (typeof out?.error === 'string' && out.error.startsWith('command execution error')) {
         return unknown(out.error)
       }
       // The field, not the text: stdout is the command's own output, and a file that mentions pending_ack is not an ack request.
-      if (res.isError || !out || typeof out.exit_code !== 'number' || out.pending_ack) {
+      if (!out || typeof out.exit_code !== 'number' || out.pending_ack) {
         return pass()
       }
       const stdout = String(out.stdout ?? '')

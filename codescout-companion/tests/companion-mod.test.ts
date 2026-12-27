@@ -555,7 +555,7 @@ test('Bash: output that mentions pending_ack is the command\'s output, not an ac
   expect(model.deny).toBeUndefined()
 })
 
-test('Bash: a background call, a pending_ack and a codescout error go on to the guard', async ($, on) => {
+test('Bash: a background call and a pending_ack go on to the guard', async ($, on) => {
   let reply: any = ok(JSON.stringify({ exit_code: 0, stdout: '', stderr: '' }))
   setup(on)
   on('mcp.call', () => reply)
@@ -563,12 +563,22 @@ test('Bash: a background call, a pending_ack and a codescout error go on to the 
   const bg: any = await $.tool.call({ tool: 'Bash', command: 'make', run_in_background: true })
   reply = ok(JSON.stringify({ pending_ack: '@ack_1', stdout: '' }))
   const ack: any = await $.tool.call({ tool: 'Bash', command: 'rm -rf build' })
-  reply = { value: { content: [{ type: 'text', text: 'boom' }], isError: true } }
-  const err: any = await $.tool.call({ tool: 'Bash', command: 'make' })
 
   expect(bg.deny).toBe(FALLTHROUGH)
   expect(ack.deny).toBe(FALLTHROUGH)
-  expect(err.deny).toBe(FALLTHROUGH)
+})
+
+// Claude Code answers a call whose server died with this reply; it does not throw (measured on 2.1.358).
+// codescout marks a refusal from before the run with isError false.
+const CLOSED = { value: { content: [{ type: 'text', text: 'Connection closed' }], isError: true } }
+test('Bash: an isError reply to a sent call is outcome unknown, with its reason', async ($, on) => {
+  setup(on)
+  on('mcp.call', () => CLOSED)
+
+  const r: any = await $.tool.call({ tool: 'Bash', command: 'make' })
+
+  expect(r.deny).toContain('outcome is unknown')
+  expect(r.deny).toContain('Connection closed')
 })
 
 // A timeout reply has no exit_code, and the command ran: a deny from the guard would say that it was not run.
@@ -2718,7 +2728,7 @@ async function rootedSubagent($: any, on: any, o: Opts = {}) {
 const FALLS: Array<[string, Record<string, unknown>, any, Opts]> = [
   ['run_in_background', { command: 'make', run_in_background: true }, null, {}],
   ['a closed gate', { command: 'make' }, null, { env: false }],
-  ['a codescout error', { command: 'make' }, { value: { content: [{ type: 'text', text: 'boom' }], isError: true } }, {}],
+  ['a refusal from before the run', { command: 'make' }, ok(JSON.stringify({ ok: false, error: 'source file access is blocked' })), {}],
   ['a pending_ack', { command: 'git reset --hard' }, ok(JSON.stringify({ pending_ack: '@ack_1' })), {}],
   ['a script with a pending_ack', { command: 'rm -rf build', tool_use_id: 'repl_1' }, ok(JSON.stringify({ pending_ack: '@ack_1' })), {}],
 ]
@@ -2749,14 +2759,18 @@ for (const [who, id, head] of [['model', 'toolu_1', '[codescout-redirect] codesc
 }
 
 for (const [who, id, head] of [['model', 'toolu_1', '[codescout-redirect] codescout run_command('], ['script', 'repl_1', 'Exit code 1\n']] as const) {
-  test(`rooted subagent Bash, a thrown ${who} call: outcome unknown, never "not run"`, async ($, on) => {
+  test(`rooted subagent Bash, a ${who} call that threw or lost its server: outcome unknown, never "not run"`, async ($, on) => {
     const { w } = await rootedSubagent($, on)
+    const run = (): Promise<any> => $.tool.call({ tool: 'Bash', command: 'make', tool_use_id: id, agentId: 'agent-1' } as any)
     w.reply = 'throw'
+    const thrown = await run()
+    w.reply = CLOSED
+    const closed = await run()
 
-    const r: any = await $.tool.call({ tool: 'Bash', command: 'make', tool_use_id: id, agentId: 'agent-1' } as any)
-
-    expect(r.deny.startsWith(head)).toBe(true)
-    expect(r.deny).toContain('outcome is unknown')
+    for (const r of [thrown, closed]) {
+      expect(r.deny.startsWith(head)).toBe(true)
+      expect(r.deny).toContain('outcome is unknown')
+    }
   })
 }
 
