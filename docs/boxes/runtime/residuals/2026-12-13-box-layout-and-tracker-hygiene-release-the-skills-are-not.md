@@ -1,11 +1,12 @@
 ---
 kind: entry
 status: open
-title: 'box-layout and tracker-hygiene release: the skills are not live until release.sh'
+title: 'box-layout: the codescout repository has no layout box with the two rows of the plan of 2026-12-13'
 created: 2026-12-13
 entry_kind: residual
 log:
 - '2026-12-13 open created codescout:581c036b-ff07-4884-b1bc-581260ce2bc0'
+- '2026-12-27 edited:title codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
 source: docs/superpowers/plans/2026-12-13-box-layout-current-box-model.md
 status_since: 2026-12-13
 topics:
@@ -20,4 +21,4 @@ topics:
 
 ## Now
 
-The original box-layout merge a4c3af60 is an ancestor of the companion 1.27.7 version commit 041d980b. Subsequent box-layout fixes in 2cdd7061 remain in the checkout. On 2026-12-19, the Codex cache at 1.27.7 differed from the local marketplace at hooks/box-flush-stop.mjs. The original task still calls for confirmation of the reload and both layout records in the Codescout repository.
+2026-12-28: released. a4c3af60 and 2cdd7061 are in companion 1.30.4, in all six profiles, and the released skill equals the checkout. Open: the codescout repository has no `layout` collection under docs/boxes, so the two rows of the plan are not recorded. It is a step in that repository, for a session that works there.

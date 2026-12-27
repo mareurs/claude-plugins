@@ -15,3 +15,7 @@ status_since: 2026-12-15
 - Open question: the engine cost.usd is 0.73 USD above the sum of the transcript (cache is counted; the offset may be compaction calls). Not verified.
 
 **Promoted from:** scratch box of session 256468e8-adf9-4e91-865c-6dead1ed734b, entry 2026-12-15-code-status-release-0-2-2-not-run-rate-limit-cache-missing (moved by the root view of a call with no session)
+
+## Now
+
+2026-12-28: released; code-status 0.3.7 is in all six profiles and holds acf3150b. The usage cache of sdd is followed in [[2026-12-16-code-status-acf3150b-release-and-live-check-in-codemode-and]]. Open here: only the engine cost that was 0.73 USD above the sum of the transcript, not verified.

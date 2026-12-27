@@ -3,7 +3,7 @@ kind: entry
 status: accepted
 title: A result too large for the context becomes a pointer and a handle that the agent queries, not a clipped copy
 anchors:
-- codescout-companion/hooks/subagent-guidance.mjs sha256:3fe9c73ab123d93a956887e606f4ab8daf58c3a369b49bd91133b54edc50bf20
+- codescout-companion/hooks/subagent-guidance.mjs sha256:6811a1a29f939ac1758a3ab6fe751dff18d41e81b076270fa48e0ee4d4e67224
 - codescout-companion/hooks/miner-guidance.mjs sha256:a82ce3f805380d430aeeaa142a952e8792677e2fe5ddad0e088e7991a3f8ba8a
 confidence: medium
 created: 2026-11-24
@@ -11,8 +11,9 @@ entry_kind: decision
 log:
 - '2026-11-24 accepted created codescout:ce0a6936-5650-4ce2-bd20-10d01f955692'
 - '2026-12-20 accepted confirmed codescout:1c3ea741-8189-4fcc-a66e-2d73829848bf'
+- '2026-12-27 accepted confirmed codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
 source: operator, 2026-11-24, named as the model of this box; the mechanism is codescout's, the two applications here are this repository's
-status_since: 2026-12-20
+status_since: 2026-12-27
 ---
 
 **Decision:** When what an agent needs is larger than the budget of the surface that carries it, send a short pointer and a way to fetch the rest (a buffer handle, a file path, a tool call), not the whole text and not a clipped copy.
@@ -38,3 +39,5 @@ status_since: 2026-12-20
 ## Reaffirmed
 
 2026-12-20: checked 7b34ebb0..HEAD of codescout-companion/hooks/subagent-guidance.mjs (57 insertions, 20 deletions: scratch line, miner branch, miner pointer to the system prompt). The decision holds. SubagentStart still sends a pointer, not the prompt: `read_file(path=".codescout/system-prompt.md")` (lines 118 and 190), and tests/test-subagent-guidance.sh passes 76 of 76 with the payload at 3326 B under its 5000 B cap, independent of the prompt file and the memory list (the pointer is about 3.3 KB now, not 3.4). New third application, added as an anchor: the context miner's payload (hooks/miner-guidance.mjs) stays under 10 KB by construction (guide at most 4000 B, lessons cut at MINER_LESSON_CAP = 2000 B) and a cut leaves a pointer, `N more: codescout box miner lessons`, so it is not a clipped copy. The summon spill still writes `summon-payload-<name>.md` and injects `payload-file=` (buddy/scripts/summon_bootstrap.py:384, 465).
+
+2026-12-27: 2026-12-28: read the diff of subagent-guidance.mjs since 2026-12-20 (memories box, miner bug line, no forced activate on the home project). The decision holds: the prompt is still named by path (lines 127 and 204), topic names are counted and not inlined, and tests/test-subagent-guidance.sh passes 76 of 76 with its size cap.
