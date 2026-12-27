@@ -9,7 +9,7 @@ import os
 import re
 from pathlib import Path
 
-from scripts.state import load_state, save_state
+from scripts.state import load_state, save_state, updates_session_state
 from scripts import buddy_paths
 from scripts import migrate_global
 
@@ -162,12 +162,14 @@ def _restores_invoked_skills(event: dict) -> bool:
 
     Claude Code does (measured on 2.1.346 to 2.1.358, 2026-12-27: `runtime/runtime`, the question on
     the reconnaissance reload). It names the transcript after the session id; Codex writes
-    `rollout-<date>-<id>.jsonl` and OpenCode names none. No match means that buddy sends the text.
+    `rollout-<date>-<id>.jsonl` and OpenCode names none. Both drop a loaded skill (measured on Codex
+    0.179.0 and OpenCode 2.6.7). No match means that buddy sends the text.
     """
     sid = str(event.get("session_id") or "")
     return bool(sid) and Path(str(event.get("transcript_path") or "")).stem == sid
 
 
+@updates_session_state
 def handle_session_start(event: dict, path: Path) -> None:
     try:
         state = load_state(path)
@@ -447,6 +449,7 @@ def read_tool_result(event: dict) -> dict:
     return {"text": text or str(error or ""), "json": parsed, "error": error}
 
 
+@updates_session_state
 def handle_post_tool_use(event: dict, path: Path) -> None:
     try:
         state = load_state(path)
@@ -491,6 +494,7 @@ def handle_post_tool_use(event: dict, path: Path) -> None:
         pass
 
 
+@updates_session_state
 def handle_user_prompt_submit(event: dict, path: Path) -> None:
     try:
         state = load_state(path)

@@ -11,6 +11,8 @@ import stat
 import subprocess
 import tempfile
 import time
+from contextlib import ExitStack, contextmanager
+from functools import wraps
 from pathlib import Path
 
 STATE_VERSION = 1
@@ -89,6 +91,33 @@ def save_state(path: Path, state: dict) -> None:
     except Exception:
         # Silent — never break the user's flow.
         pass
+
+
+@contextmanager
+def session_lock(path: Path):
+    """Hold the lock of a session's state.json from load_state to save_state.
+
+    Hooks of one session overlap (parallel tool calls, tool hooks in the background), and an update made between
+    another hook's load and save was lost: 9 of 96 calls (OpenCode 2.6.7, 2026-12-27). Not reentrant. Where no lock
+    can be taken the update goes on without one.
+    """
+    from scripts import migrate_global
+
+    with ExitStack() as held:
+        try:
+            held.enter_context(migrate_global._advisory_lock(path.with_name(".state.lock"), wait=True))
+        except OSError:
+            pass
+        yield
+
+
+def updates_session_state(handler):
+    """Run a hook handler `(event, path)` under the lock of the state file it updates."""
+    @wraps(handler)
+    def locked(event: dict, path: Path) -> None:
+        with session_lock(path):
+            handler(event, path)
+    return locked
 
 
 ACTIVE_PLAN_FILENAME = "active_plan.json"

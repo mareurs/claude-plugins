@@ -33,7 +33,7 @@ if str(_HERE) not in sys.path:
 
 from scripts import buddy_paths  # noqa: E402
 from scripts.reload import parse_frontmatter, strip_frontmatter  # noqa: E402
-from scripts.state import load_state, save_state, session_state_path  # noqa: E402
+from scripts.state import load_state, save_state, session_lock, session_state_path  # noqa: E402
 from scripts.summons_history import append_event  # noqa: E402
 
 PLUGIN_ROOT = _HERE
@@ -396,11 +396,12 @@ def is_active(directory: str, project_root: Path, sid: str) -> bool:
 def track_summon(directory: str, project_root: Path, sid: str) -> None:
     try:
         path = session_state_path(project_root, sid)
-        state = load_state(path)
-        active = state.setdefault("active_specialists", [])
-        if directory not in active:
-            active.append(directory)
-        save_state(path, state)
+        with session_lock(path):
+            state = load_state(path)
+            active = state.setdefault("active_specialists", [])
+            if directory not in active:
+                active.append(directory)
+            save_state(path, state)
     except Exception:
         pass
 

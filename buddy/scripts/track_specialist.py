@@ -20,6 +20,7 @@ if str(_HERE) not in sys.path:
 
 from scripts.state import (  # noqa: E402
     load_state,
+    session_lock,
     save_state,
     session_id_from_env,
     session_state_path,
@@ -57,11 +58,12 @@ def cmd_summon(directory: str) -> int:
         print("buddy: no active session — send any prompt first", file=sys.stderr)
         return 0
     path = session_state_path(project, sid)
-    state = load_state(path)
-    active = state.setdefault("active_specialists", [])
-    if directory not in active:
-        active.append(directory)
-    save_state(path, state)
+    with session_lock(path):
+        state = load_state(path)
+        active = state.setdefault("active_specialists", [])
+        if directory not in active:
+            active.append(directory)
+        save_state(path, state)
     return 0
 
 
@@ -72,15 +74,16 @@ def cmd_dismiss(directory: str | None) -> int:
         print("buddy: no active session — send any prompt first", file=sys.stderr)
         return 0
     path = session_state_path(project, sid)
-    state = load_state(path)
-    if directory is None:
-        state["active_specialists"] = []
-    else:
-        active = state.get("active_specialists", []) or []
-        if directory in active:
-            active.remove(directory)
-        state["active_specialists"] = active
-    save_state(path, state)
+    with session_lock(path):
+        state = load_state(path)
+        if directory is None:
+            state["active_specialists"] = []
+        else:
+            active = state.get("active_specialists", []) or []
+            if directory in active:
+                active.remove(directory)
+            state["active_specialists"] = active
+        save_state(path, state)
     return 0
 
 
