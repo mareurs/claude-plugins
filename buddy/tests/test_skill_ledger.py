@@ -95,6 +95,35 @@ def test_codex_scan_ignores_replayed_and_foreign_rows(tmp_path):
     assert list(load_ledger(ledger_file)["skills"]) == ["a:native"]
 
 
+def _codex_call(text: str, kind="custom_tool_call"):
+    return json.dumps({"type": "response_item", "payload": {"type": kind, "name": "exec", "input": text}})
+
+
+def test_codex_scan_records_a_skill_the_agent_opens_by_itself(tmp_path):
+    # Of 45 local rollouts 0 mention a skill and 5 open one like this (2026-12-27).
+    cache = "/home/u/.codex/plugins/cache/market"
+    transcript = tmp_path / "rollout.jsonl"
+    ledger_file = tmp_path / "ledger.json"
+    output = {"type": "response_item", "payload": {
+        "type": "custom_tool_call_output", "output": f"{cache}/listed/1.0.0/skills/only-listed/SKILL.md"}}
+    _write_transcript(transcript, [
+        _codex_call(f'await tools.exec_command({{cmd:"cat {cache}/codescout-companion/1.29.0/skills/reconnaissance/SKILL.md"}})'),
+        _codex_call(f"cat {cache}/buddy/0.14.0/skills/prompt-hamsa/SKILL.md"),
+        _codex_call("git diff -- /work/claude-plugins/codescout-companion/skills/box-layout/SKILL.md"),
+        json.dumps(output),
+    ])
+    scan_transcript(transcript, ledger_file)
+    assert list(load_ledger(ledger_file)["skills"]) == ["codescout-companion:reconnaissance"]
+
+
+def test_a_skill_the_user_attaches_in_opencode_is_recorded(tmp_path):
+    event = {"cwd": str(tmp_path), "session_id": "s", "prompt": '<skill_content name="reconnaissance">\nbody\n</skill_content>\ngo'}
+    scan_from_event(event)
+    assert loaded_skills(tmp_path, "s") == ["reconnaissance"]
+    scan_from_event({**event, "session_id": "t", "transcript_path": str(tmp_path / "none.jsonl")})
+    assert loaded_skills(tmp_path, "t") == [], "a harness with a transcript is read from it"
+
+
 def test_tool_use_buddy_skills_excluded(tmp_path):
     transcript = tmp_path / "t.jsonl"
     ledger_file = tmp_path / "ledger.json"

@@ -14,7 +14,10 @@ Two load classes, two sources of truth:
     * assistant ``tool_use`` entries with ``name == "Skill"`` → ``input.skill``
     * ``<command-name>plugin:skill</command-name>`` user invocations
       (plugin-namespaced only)
-  ``buddy:*`` is excluded on both paths — buddy commands are not skills and
+  In Codex the rollout holds a mentioned skill as a user message; a skill the agent opens by itself
+  is a tool call that names its ``SKILL.md`` in the plugin cache. OpenCode names no transcript: there
+  the events are read (``record_skill`` for the tool, ``scan_from_event`` for a skill the user attached).
+  ``buddy:*`` is excluded on all paths — buddy commands are not skills and
   persona loads are tracked in state.json by the summon bootstrap. Compact
   summaries / meta lines are skipped (they replay earlier content).
 
@@ -73,7 +76,17 @@ _CODEX_SKILL_KIND = "skills.selected_skill_instructions"
 _CODEX_SKILL_HEADER = re.compile(r"<skill>\n<name>([^<>\r\n]+)</name>\n<path>[^\r\n]+</path>\n")
 
 
+_CODEX_CALLS = ("custom_tool_call", "function_call", "local_shell_call")
+# The version directory of the cache tells a skill that is opened from one that is worked on in its repository.
+_CODEX_SKILL_FILE = re.compile(r"/plugins/cache/[^/\s\"']+/([\w.-]+)/[^/\s\"']+/skills/([\w-]+)/SKILL\.md")
+# OpenCode puts a skill that the user attaches in front of the prompt, in this element.
+_OPENCODE_SKILL = re.compile(r'<skill_content name="([^"<>\n]+)">')
+
+
 def _codex_skill_ids(message: object) -> list[str]:
+    if isinstance(message, dict) and message.get("type") in _CODEX_CALLS:
+        found = _CODEX_SKILL_FILE.findall(json.dumps(message, ensure_ascii=False))
+        return [f"{plugin}:{skill}" for plugin, skill in found if plugin != "buddy"]
     if not isinstance(message, dict) or message.get("type") != "message" or message.get("role") != "user":
         return []
     metadata = message.get("internal_chat_message_metadata_passthrough")
@@ -119,6 +132,7 @@ def _skill_ids_in_line(line: str) -> list[str]:
         '"Skill"' not in line
         and "<command-name>" not in line
         and _CODEX_SKILL_KIND not in line
+        and not _CODEX_SKILL_FILE.search(line)
     ):
         return out
     try:
@@ -194,16 +208,21 @@ def scan_transcript(transcript_path: Path, ledger_file: Path) -> None:
 def record_skill(event: dict) -> None:
     """Record a Skill call from the tool event itself, for a harness whose events name no transcript (OpenCode)."""
     given = event.get("tool_input") or {}
-    skill = given.get("skill") or given.get("name")
+    skill = given.get("skill")
+    if isinstance(skill, str):
+        _record_from_event(event, [skill])
+
+
+def _record_from_event(event: dict, skills: list[str]) -> None:
     root, sid = event_project_dir(event), event.get("session_id")
-    if event.get("transcript_path") or not (isinstance(skill, str) and root and sid) or not Path(root).is_dir():
-        return
-    skill = skill.lstrip("/")
-    if not skill or skill.startswith("buddy:"):
+    skills = [s.lstrip("/") for s in skills]
+    skills = [s for s in skills if s and not s.startswith("buddy:")]
+    if event.get("transcript_path") or not (skills and root and sid) or not Path(root).is_dir():
         return
     path = ledger_path(Path(root), sid)
     ledger = load_ledger(path)
-    ledger["skills"].setdefault(skill, {})
+    for skill in skills:
+        ledger["skills"].setdefault(skill, {})
     save_ledger(path, ledger)
 
 
@@ -227,5 +246,7 @@ def scan_from_event(event: dict) -> None:
         sid = event.get("session_id")
         if transcript and root and sid and Path(root).is_dir():
             scan_transcript(Path(transcript), ledger_path(Path(root), sid))
+        elif not transcript:
+            _record_from_event(event, _OPENCODE_SKILL.findall(str(event.get("prompt") or "")))
     except Exception:
         pass

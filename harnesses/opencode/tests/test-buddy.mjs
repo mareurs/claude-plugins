@@ -16,6 +16,7 @@ import DEF, {
   hookPrompt,
   postToolPayload,
   rehostBuddy,
+  skillBodies,
   LAUNCHER,
 } from '../plugins/buddy.js';
 import { codescoutBareTool, runProcess, sessionFamily } from '../lib/host.mjs';
@@ -315,9 +316,48 @@ await ok('onToolAfter: the result the model reads stays as it is, whatever the h
   const f = fakeRun({ 'post-tool-use': { code: 0, stdout: 'noise\n', stderr: '' } });
   const b = buildBuddyBridge('/proj', { run: f.run });
   const ev = { sessionID: 's1', tool: 'shell', input: { command: 'cat a.py' }, result: { content: [{ type: 'text', text: 'x' }] } };
-  await b.onToolAfter(ev);
+  b.onToolAfter(ev);
+  await b.settled();
   assert.equal(f.calls.length, 1);
   assert.deepEqual(ev.result.content, [{ type: 'text', text: 'x' }]);
+});
+
+await ok('onToolAfter: the agent does not wait for the hook; a compaction does', async () => {
+  const order = [];
+  let end;
+  const run = (event, p) => {
+    order.push(`${event}:${p.source ?? p.tool_response}`);
+    return event === 'post-tool-use' ? new Promise((_, reject) => (end = () => reject(new Error('hook failed')))) : Promise.resolve({ stdout: '' });
+  };
+  const b = buildBuddyBridge('/proj', { run });
+  const ev = { sessionID: 's1', tool: 'shell', input: {}, result: { content: [{ type: 'text', text: 'as it was' }] } };
+  assert.equal(b.onToolAfter(ev), undefined, 'nothing to wait for');
+  ev.result.content[0].text = 'changed by another bridge';
+  const compaction = b.onCompaction({ sessionID: 's1', system: [] });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(order, ['post-tool-use:as it was']);
+  end();
+  await compaction; // a hook that fails holds nothing up
+  assert.deepEqual(order, ['post-tool-use:as it was', 'session-start:compact']);
+});
+
+await ok('postToolPayload: the skill name is in `skill`, from `id` (2.6.7) or `name`', () => {
+  for (const input of [{ id: 'reconnaissance' }, { name: 'reconnaissance' }]) {
+    const p = postToolPayload({ sessionID: 's1', tool: 'skill', input, result: { content: [] } }, '/x');
+    assert.equal(p.tool_name, 'Skill');
+    assert.equal(p.tool_input.skill, 'reconnaissance');
+  }
+  assert.equal(postToolPayload({ sessionID: 's1', tool: 'read', input: { id: 'x' } }, '/x').tool_input.skill, undefined);
+});
+
+await ok('skillBodies: only the bodies, without the lines for one turn or the release notice', () => {
+  const block = '<!-- buddy:reloaded sid=s from=s source=compact -->\n\nYour FIRST user-facing line\n\n\n## reconnaissance\n# Body\n\n---\n\n## When\ntext\n\n---';
+  const want = 'Skills loaded earlier in this session:\n\n## reconnaissance\n# Body\n\n---\n\n## When\ntext\n\n---';
+  assert.equal(skillBodies(block), want);
+  assert.equal(skillBodies(`${block}\n<!-- buddy:dismissed-on-compact sid=s -->\nreleased: x`), want);
+  for (const none of ['', 'nudge', '<!-- buddy:dismissed-on-compact sid=s -->\nreleased', '<!-- buddy:reloaded sid=s payload-file=x -->\n\nFIRST line\n\nThe reloaded bodies are in `x`']) {
+    assert.equal(skillBodies(none), '');
+  }
 });
 
 await ok('subagent tool calls carry the ROOT session id and the child id as agent_id, as on Claude Code', async () => {
@@ -326,9 +366,12 @@ await ok('subagent tool calls carry the ROOT session id and the child id as agen
   const f = fakeRun();
   const b = buildBuddyBridge('/proj', { run: f.run, getSession });
   const tool = (sid) => ({ sessionID: sid, tool: 'shell', input: { command: 'ls' }, result: { content: [] } });
-  await b.onToolAfter(tool('grandchild'));
-  await b.onToolAfter(tool('child'));
-  await b.onToolAfter(tool('root'));
+  b.onToolAfter(tool('grandchild'));
+  await b.settled();
+  b.onToolAfter(tool('child'));
+  await b.settled();
+  b.onToolAfter(tool('root'));
+  await b.settled();
   assert.deepEqual(
     f.calls.map((c) => [c.event, c.payload.session_id, c.payload.agent_id]),
     [
@@ -342,7 +385,8 @@ await ok('subagent tool calls carry the ROOT session id and the child id as agen
     throw new Error('down');
   };
   const b2 = buildBuddyBridge('/proj', { run: g.run, getSession: down });
-  await b2.onToolAfter(tool('child'));
+  b2.onToolAfter(tool('child'));
+  await b2.settled();
   assert.equal(g.calls[0].payload.session_id, 'child', 'a failed lookup keeps the id it has');
   assert.equal(g.calls[0].payload.agent_id, undefined);
 });
@@ -431,7 +475,8 @@ if (!havePython) {
         input: { command: 'cat app.py' },
         result: { content: [{ type: 'text', text: 'def main():' }] },
       };
-      await b.onToolAfter(ev);
+      b.onToolAfter(ev);
+      await b.settled();
       const st = JSON.parse(readFileSync(join(proj, '.buddy', sid, 'state.json'), 'utf8'));
       assert.equal(st.signals.tool_call_count, 1);
       assert.equal(ev.result.content.length, 1);
@@ -444,7 +489,8 @@ if (!havePython) {
         input: { command: 'cargo test' },
         result: { content: [{ type: 'text', text: JSON.stringify({ output_id: '@cmd_ab12cd34', exit_code: 101 }) }] },
       };
-      await b.onToolAfter(ev);
+      b.onToolAfter(ev);
+      await b.settled();
       const st = JSON.parse(readFileSync(join(proj, '.buddy', sid, 'state.json'), 'utf8'));
       assert.equal(st.signals.recent_errors.at(-1).tool, 'mcp__codescout__run_command');
     });
@@ -458,13 +504,40 @@ if (!havePython) {
       assert.deepEqual(st.active_specialists, ['testing-snow-leopard']);
     });
 
+    await ok('real launcher: a loaded skill comes back after a compaction and stays', async () => {
+      mkdirSync(join(proj, '.codescout'), { recursive: true });
+      writeFileSync(join(proj, '.codescout', 'project.toml'), '[project]\n');
+      const s2 = 'ses_test_skill';
+      const turn = async (...ids) => {
+        const e = ctxEvent(s2, ids.map((id) => userMsg(id, 'go on')));
+        await b.onContext(e);
+        return e.system.map((p) => p.text).join('\n');
+      };
+      const BODY = '# /codescout-companion:reconnaissance';
+      assert.ok(!(await turn('k1')).includes(BODY));
+      b.onToolAfter({ sessionID: s2, tool: 'skill', input: { id: 'reconnaissance' }, result: { content: [] } });
+      await b.onCompaction({ sessionID: s2, system: [] }); // right after the call: it waits for the record
+      const next = await turn('k1', 'k2');
+      assert.ok(next.includes(BODY));
+      assert.match(next, /FIRST user-facing line/);
+      for (const ids of [['k1', 'k2', 'k3'], ['k1', 'k2', 'k3', 'k4']]) {
+        const later = await turn(...ids);
+        assert.equal(later.split(BODY).length, 2, 'the body stays, once');
+        assert.doesNotMatch(later, /FIRST user-facing line/, 'the lines for one turn do not');
+      }
+      assert.match(await turn('k5'), /\n---$/);
+    });
+
     await ok('real launcher: plan matching uses the OpenCode profile marker', async () => {
-      const touch = (filePath) => b.onToolAfter({
-        sessionID: sid,
-        tool: 'read',
-        input: { filePath },
-        result: { content: [{ type: 'text', text: '# plan' }] },
-      });
+      const touch = (filePath) => {
+        b.onToolAfter({
+          sessionID: sid,
+          tool: 'read',
+          input: { filePath },
+          result: { content: [{ type: 'text', text: '# plan' }] },
+        });
+        return b.settled();
+      };
       const activePlan = join(proj, '.buddy', sid, 'active_plan.json');
       await touch('claude/plan.md');
       assert.equal(existsSync(activePlan), false, 'the Claude Code marker must not apply');

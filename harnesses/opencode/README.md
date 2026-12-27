@@ -183,15 +183,16 @@ callbacks, as `sdd.js` does for sdd. buddy's logic stays in Python.
 | Claude Code event | OpenCode |
 |---|---|
 | SessionStart (startup) | `session.hook("context")`, first request of a top-level session. The text is cached and pushed on every request, because OpenCode rebuilds the system prompt each time. The newest 500 texts are kept; a session whose text was dropped gets none, and is not sent SessionStart again (buddy resets a session's signals on every SessionStart) |
-| SessionStart (compact) | `session.hook("compaction")` runs it. Its text (reload block, release notice) replaces the cached text for the **next turn only**: the requests of the turn after the compaction, up to the next user message. It speaks to one turn ("Your FIRST user-facing line of this turn MUST be …"), so as a lasting banner it made the model repeat the arrival and release lines every turn. It is not pushed onto the summary request |
+| SessionStart (compact) | `session.hook("compaction")` runs it. Its text (reload block, release notice) replaces the cached text for the **next turn only**: the requests of the turn after the compaction, up to the next user message. It speaks to one turn ("Your FIRST user-facing line of this turn MUST be …"), so as a lasting banner it made the model repeat the arrival and release lines every turn. The skill body in it (reconnaissance, when the session loaded it) stays for the later turns too, because OpenCode drops a loaded skill at a compaction (measured on 2.6.7). A service restart after the compaction loses it. The text is not pushed onto the summary request |
 | UserPromptSubmit | `session.hook("context")`: the latest user message of a top-level session, once per message id |
 | PreToolUse | none. buddy registers no PreToolUse hook |
-| PostToolUse | `execute.after`: signals. Nothing is added to the tool result |
+| PostToolUse | `execute.after`: signals. Nothing is added to the tool result, and the agent does not wait for the hook (37 ms from a tool's end to the next model request, against 171 to 217 ms with the wait and 29 ms without buddy). A compaction waits for the hooks that still run |
 | SessionEnd | none. OpenCode has no session-end hook. The next SessionStart removes stale by-ppid entries |
 
 - **Tool names.** buddy reads Claude Code's names. The bridge maps `shell` → `Bash`,
   `edit`/`patch` → `Edit`, `write` → `Write`, `codescout_<tool>` → `mcp__codescout__<tool>`,
-  and the camelCase arguments to snake_case (`ccInput`, shared with sdd).
+  and the camelCase arguments to snake_case (`ccInput`, shared with sdd). A skill's name
+  goes from `id` (2.6.7) or `name` to `skill`.
 - **Session identity.** The OpenCode session id is buddy's `session_id`, so state lives in
   `.buddy/<OpenCode session id>/`. One `opencode serve` hosts every session, so the by-ppid
   index and `.buddy/.current_session_id` name whichever session prompted last. The commands

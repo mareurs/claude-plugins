@@ -11,10 +11,12 @@
 //   SessionStart (startup)            session.hook("context"), first request of a top-level
 //                                     session; its text is cached and re-pushed each request
 //   SessionStart (compact)            session.hook("compaction") runs it; its text replaces
-//                                     the cached text for the NEXT turn only
+//                                     the cached text for the NEXT turn only. A skill body in
+//                                     it stays for the later turns too (skillBodies)
 //   UserPromptSubmit                  session.hook("context"): the latest USER message of a
 //                                     top-level session, once per message id
-//   PostToolUse                       tool.hook("execute.after"): signals
+//   PostToolUse                       tool.hook("execute.after"): signals. The agent does not
+//                                     wait for it, as in Claude Code and Codex ("async": true)
 //   SessionEnd                        none — OpenCode has no session-end hook. The by-ppid
 //                                     entry it would remove is GC'd at the next SessionStart
 //
@@ -44,7 +46,7 @@ export const BUDDY_ROOT = join(REPO, 'buddy');
 export const LAUNCHER = join(BUDDY_ROOT, 'hooks', 'run.mjs');
 const LABEL = 'buddy';
 // SessionStart can run memory consolidation nudges and a migration; give it more room than
-// a per-tool hook, which sits on the critical path of every call.
+// a per-tool hook, which SessionStart(compact) waits for.
 const TIMEOUTS = { 'session-start': 15000, 'user-prompt-submit': 8000, 'post-tool-use': 5000 };
 
 // --- tool names -------------------------------------------------------------------------
@@ -126,6 +128,8 @@ export function postToolPayload(event, dir) {
     tool_name: ccToolName(event?.tool),
     tool_input: ccInput(event?.input),
   };
+  // Claude Code names the skill in `skill`; OpenCode in `id` (2.6.7), before that in `name`.
+  if (out.tool_name === 'Skill') out.tool_input.skill ??= out.tool_input.id ?? out.tool_input.name;
   // Claude Code sends `tool_response`; buddy's test-run parser reads `tool_output` (text).
   out.tool_response = toolResponse(event, out.tool_name);
   out.tool_output = resultText(event);
@@ -151,6 +155,15 @@ export function contextText(stdout) {
     }
   }
   return text;
+}
+
+// The skill bodies of a SessionStart(compact) text: from the first `## <skill>` line to the last `---`
+// that render_reload_block (buddy/scripts/reload.py) writes. OpenCode drops a loaded skill at a
+// compaction (measured on 2.6.7). '' when the text holds none: a body too large to send is a file that
+// the agent reads, and that read stays in the session.
+export function skillBodies(text) {
+  const m = /<!-- buddy:reloaded [^\n]*-->[\s\S]*?\n(## [\w-]+\n[\s\S]*\n---)(?=\s*(?:<!-- buddy:dismissed-on-compact |$))/.exec(String(text || ''));
+  return m ? `Skills loaded earlier in this session:\n\n${m[1]}` : '';
 }
 
 // buddy's text names Claude Code's spellings. Rewrite the two the model must act on:
@@ -205,8 +218,12 @@ export function buildBuddyBridge(dir, { getSession = async () => ({}), run = run
   const retired = new Set();
   const EMPTY = Promise.resolve('');
   // session id → {text: Promise<SessionStart(compact) text>, turn}. `turn` is the user message
-  // id of the turn after the compaction (null: none; undefined: not seen yet). See onCompaction.
+  // id of the turn after the compaction (null: none; undefined: not seen yet; OVER: past). Dropped with
+  // the session's banner slot. See onCompaction.
   const compacted = new Map();
+  const OVER = Symbol('over');
+  // Tool hooks that still run. The agent does not wait for them; a compaction does.
+  const running = new Set();
   // parentID | null | undefined (lookup failed). A failure is not remembered: one transient
   // error used to make a subagent top-level for the life of the service.
   const family = sessionFamily(getSession);
@@ -234,6 +251,7 @@ export function buildBuddyBridge(dir, { getSession = async () => ({}), run = run
     if (banners.size > bannerCap) {
       const old = banners.keys().next().value;
       banners.delete(old);
+      compacted.delete(old);
       retired.add(old);
       if (retired.size > bannerCap * 100) retired.delete(retired.values().next().value);
     }
@@ -277,14 +295,17 @@ export function buildBuddyBridge(dir, { getSession = async () => ({}), run = run
       const msg = lastUserMessage(event?.messages);
       // The turn after a compaction gets SessionStart(compact)'s text in place of the banner.
       // That turn is the user message the first request after the compaction carries; a side
-      // request of the same turn carries the same one. A new user message ends it, and the
-      // banner comes back.
+      // request of the same turn carries the same one. A new user message ends it: the banner
+      // comes back, with the skill bodies of that text.
       const c = compacted.get(sid);
       if (c) {
         const turn = msg ? msg.id : null;
         if (c.turn === undefined) c.turn = turn;
         if (c.turn === turn) banner = await c.text;
-        else compacted.delete(sid);
+        else {
+          c.turn = OVER;
+          banner = [banner, skillBodies(await c.text)].filter(Boolean).join('\n\n');
+        }
       }
       let prompt;
       if (msg) {
@@ -313,7 +334,8 @@ export function buildBuddyBridge(dir, { getSession = async () => ({}), run = run
       // is the summary request, and its turn is the summary. Kept as the banner, the text was
       // pushed on every later request, and the model repeated the arrival and release lines
       // at the start of every turn.
-      const text = sessionStart(sid, 'compact');
+      // It reads what the tool hooks recorded (a skill loaded just before), so they end first.
+      const text = Promise.allSettled([...running]).then(() => sessionStart(sid, 'compact'));
       compacted.set(sid, { text, turn: undefined });
       // A session first seen here (the service restarted, then /compact) must not run
       // SessionStart(startup) after the compaction: Claude Code never sends startup after it.
@@ -321,9 +343,18 @@ export function buildBuddyBridge(dir, { getSession = async () => ({}), run = run
       await text; // the release is written before the next turn reads state
     },
 
-    async onToolAfter(event) {
-      await hook('post-tool-use', { ...postToolPayload(event, dir), ...(await toolIds(event)) });
+    // Returns at once: the hook only counts and records, and took 0.15 s of every tool call (2.6.7).
+    // The payload is read before that, because OpenCode and the other bridges go on with the event.
+    onToolAfter(event) {
+      const payload = postToolPayload(event, dir);
+      const done = toolIds(event)
+        .then((ids) => hook('post-tool-use', { ...payload, ...ids }))
+        .catch(() => {})
+        .finally(() => running.delete(done));
+      running.add(done);
     },
+    /** Resolves when the tool hooks that run now have ended. */
+    settled: () => Promise.allSettled([...running]),
   };
 }
 
