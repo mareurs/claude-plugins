@@ -15,7 +15,7 @@ import { readFileSync, writeFileSync, unlinkSync, mkdirSync, existsSync } from '
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readInput, stateHome } from './lib.mjs';
+import { readInput, stateHome, isCodexHost } from './lib.mjs';
 import { loadWakeConfig } from '../background-wake/config.mjs';
 import { createPlatform } from '../background-wake/platform-node.mjs';
 import { createReceiptStore } from '../background-wake/receipt-store.mjs';
@@ -280,7 +280,8 @@ async function main() {
   const toolName=input.tool_name||'';
   const supportedTool=toolName==='mcp__codescout__run_command'||/(^|[_.-])run_command$/.test(toolName);
   if(!supportedTool)process.exit(0);
-  if(toolName==='mcp__codescout__run_command'&&!process.env.CLAUDE_PROJECT_DIR)process.exit(0);
+  // Codex waits for this hook and ignores `asyncRewake`. The variable alone does not tell the host: a Codex that Claude Code started has it too.
+  if(toolName==='mcp__codescout__run_command'&&(!process.env.CLAUDE_PROJECT_DIR||isCodexHost()))process.exit(0);
   if(toolName!=='mcp__codescout__run_command'){
     const spawn=spawnOf(input);
     if(spawn)writeMap(input.session_id,spawn.handle,spawn.record);
