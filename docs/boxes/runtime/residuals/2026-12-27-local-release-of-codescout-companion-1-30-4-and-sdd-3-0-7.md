@@ -1,7 +1,7 @@
 ---
 kind: entry
 status: open
-title: 'Operator: after the releases of 2026-12-27 (companion 1.30.4, sdd 3.0.8): one Codex approval, one live check, two questions'
+title: 'With the next change of codescout-companion: drop four Codex hooks, release companion and sdd, push (operator approved); then one Codex approval'
 created: 2026-12-27
 entry_kind: residual
 log:
@@ -17,14 +17,13 @@ Design `docs/superpowers/specs/2026-12-27-codex-recordings-and-ways-out-design.m
 
 ## Now
 
-Released locally on the operator's word, 2026-12-27: codescout-companion 1.30.4, sdd 3.0.8. Later commits are pushed to `experiments-micurs` and not released: `70abff56` (sdd), `f25314b7` and `821f4d05` (companion).
+**Decided** (operator, 2026-12-28, operator-msg-122: "da, la următoarea schimbare din codescout-companion, cu push"). The trigger is the next change of `codescout-companion/` after `821f4d05`. Then, in this order:
+1. Take the four hooks that can do nothing out of `codex-hooks.json` (`quality/bugs/2026-12-27-codex-hooks-json-registers-four-hooks-that-can-do-nothing-in`), and close that bug.
+2. `NO_PUSH=1 ./scripts/release.sh codescout-companion` and the same for `sdd`. Not released yet: `70abff56` (sdd), `f25314b7` and `821f4d05` (companion).
+3. `git push origin <sha>:refs/heads/experiments-micurs`; read `git log origin/experiments-micurs..HEAD` first, because other sessions commit here too.
 
-**Only the operator can do**
-- Approve one hook in Codex (`/hooks`): `explore-inject`, `pre_tool_use:2:0`. The other 18 stay trusted.
+**Then only the operator can do**
+- Approve the changed hooks in Codex (`/hooks`), `explore-inject` among them. Codex keys its saved state by position, so the groups after the removed ones ask again.
 - After that, one real Codex helper on a foreign repository, to see if its brief is readable: the schema marks `message` as encrypted for gpt-6.3-astra. If it is not readable, the hook does nothing for that model.
-
-**Questions**
-1. Release sdd 3.0.9 and companion 1.30.5 locally? Recommended: with the next change of the companion, since Codex may ask for trust again. A yes starts `NO_PUSH=1 ./scripts/release.sh` for each.
-2. Take the four hooks out of `codex-hooks.json` that can do nothing in Codex (`quality/bugs/2026-12-27-codex-hooks-json-registers-four-hooks-that-can-do-nothing-in`)? Gain: one Node start less for each `run_command` call. Cost: Codex keys its saved state by position, so the groups after them need approval again. Recommended: together with the next change that asks for approval anyway.
 
 **No live check possible here:** Glob with an absolute pattern; the build of 2026-12-27 offers no Glob tool. The mod test covers it.
