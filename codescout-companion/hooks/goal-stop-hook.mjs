@@ -1,6 +1,6 @@
 // Stop hook for codescout goal-trackers. Port of goal-stop-hook.sh.
 // Queries the active goal-tracker via `codescout doc find/get` and emits
-// {continue: bool, reason|reason_to_continue}. Fail-open on every error path so
+// {continue: bool, reason}. Fail-open on every error path so
 // the hook never deadlocks the agent loop. Disable via
 // .claude/codescout-companion.json {"goal_stop_hook": false}.
 import { existsSync, readFileSync, mkdirSync, appendFileSync } from 'node:fs';
@@ -141,7 +141,7 @@ switch (status) {
     const unmet = signals.find((s) => s && s.met === false);
     const next = unmet ? String(unmet.description || '').slice(0, 120) : '';
     const target = next || criterion || 'active goal in progress';
-    emit({ continue: true, reason_to_continue: `next acceptance signal: ${target} (last refreshed: ${lastRefreshed})` });
+    emit({ continue: true, reason: `next acceptance signal: ${target} (last refreshed: ${lastRefreshed})` });
     break;
   }
 }
