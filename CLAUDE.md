@@ -30,7 +30,7 @@ Read a memory topic with `memory(action="read", topic=…)`.
 | run a hook by hand, set the release profiles (`.env`), handle a failed release or the parity guard, or push | `development-commands` |
 | change the wiring of a hook, or look for the file that handles an event | `architecture` |
 | change the SessionStart or SubagentStart payload | `agent-dispatch-hooks` |
-| write or test a hook: what Claude Code really sends to it | `tests/fixtures/claude-code-payloads/`; start the test from it, never from a payload written by hand |
+| write or test a hook: what the harness really sends to it | `tests/fixtures/claude-code-payloads/`, for Codex `tests/fixtures/codex-payloads/`; start the test from them, never from a payload written by hand |
 | tell anybody which copy of a plugin a harness reads, or how a git-hosted plugin updates | `plugin-load-channels`, `plugin-versioning-updates` |
 | write a skill that differs by harness or operating system, or that makes a box | `conventions` |
 | place or word an instruction that an agent must act on | `where-agents-listen` |
