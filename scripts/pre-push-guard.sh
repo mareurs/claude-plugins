@@ -124,6 +124,7 @@ while read -r local_ref local_sha remote_ref remote_sha; do
       if ! "$REPO_ROOT/scripts/check-profile-parity.sh" "$plugin" >/dev/null 2>&1; then
         echo "" >&2
         "$REPO_ROOT/scripts/check-profile-parity.sh" "$plugin" >&2 || true
+        version=$(git show "$local_sha:$plugin/.claude-plugin/plugin.json" 2>/dev/null | jq -r '.version // empty' 2>/dev/null || true)
         cat >&2 <<EOF
 
 ✗ pre-push-guard: '$plugin' version changed in this push, but the Claude Code
@@ -133,11 +134,8 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   cache and repointing every install record — is what makes the number true, and
   it is skipped when the bump rides along in an ordinary commit.
 
-  Fix by running the real thing (it is idempotent about the profile half):
-    ./scripts/release.sh $plugin <version>
-
-  Or repair the profiles by hand, then re-check:
-    ./scripts/check-profile-parity.sh $plugin
+  Run that half, then push again:
+    ./scripts/sync-profiles.sh $plugin ${version:-<version>}
 
   Override for this push (records drift you have chosen to accept):
     SKIP_PARITY_CHECK=1 git push ...

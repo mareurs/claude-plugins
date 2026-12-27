@@ -278,7 +278,10 @@ fi
 OUT=$(run_hook "$T/drift" "$BUMP_PARENT" "$BUMP_SHA"); EC=$?
 check "parity: drifted profiles + version bump → deny" deny "$OUT" $EC
 
-if echo "$OUT" | grep -q "release.sh"; then
+# release.sh is the wrong repair here: the version is already bumped, so its commit step stops with
+# "nothing to commit". The command must run as printed, with the version of the pushed tip.
+if echo "$OUT" | grep -qE '^ +\./scripts/sync-profiles\.sh [a-z-]+ [0-9]+\.[0-9]+\.[0-9]+$' \
+   && ! echo "$OUT" | grep -q "release.sh"; then
   pass "parity: deny message names the repair"
 else
   fail "parity: deny message names the repair" "$(echo "$OUT" | tail -2)"

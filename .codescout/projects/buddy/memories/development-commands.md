@@ -9,7 +9,7 @@ python3 -m pytest tests -q
 for t in tests/test_hooks_*.sh; do bash "$t" || echo "FAILED $t"; done
 ```
 
-No runner starts the four `tests/test_hooks_*.sh`: pytest does not collect them, and `tests/run-all.sh`, `release.sh` and CI do not name them. Run them yourself after a change to `hooks/` or `hook_entry.py`.
+pytest does not collect the four `tests/test_hooks_*.sh`; `tests/run-all.sh` of the repository runs them, so `release.sh` does too.
 
 The `tests/*-eval/` directories are prompt evaluations that call a model. pytest does not run them.
 
