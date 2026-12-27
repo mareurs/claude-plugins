@@ -110,3 +110,10 @@ def test_codex_wraps_the_same_blocks_in_content():
     wrapped = {**event, "tool_response": {"content": event["tool_response"]}}
     assert read_tool_result(wrapped) == read_tool_result(event)
     assert "file not found" in read_tool_result(event)["error"]
+
+
+def test_only_the_tool_hooks_run_in_the_background():
+    """The agent does not wait for the hook of a tool call. The other events print context, which a background hook delivers late."""
+    hooks = json.loads((Path(__file__).resolve().parents[1] / "hooks" / "hooks.json").read_text())["hooks"]
+    background = {event for event, groups in hooks.items() for group in groups for hook in group["hooks"] if hook.get("async")}
+    assert background == {"PostToolUse", "PostToolUseFailure"}

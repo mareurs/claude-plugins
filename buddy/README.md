@@ -15,8 +15,7 @@ puts a specialist's text into the conversation.
 
 What it costs before you summon anyone: the skill and command descriptions that
 Claude Code lists in every session, and one Node and one Python process after
-each tool call (about 0.15 s, measured on one Linux machine under load). If the
-session loaded `reconnaissance`, its text is sent again after a compaction.
+each tool call. They run in the background, so the agent does not wait for them.
 
 ───────────────────────────────────────────────────────────────────
 

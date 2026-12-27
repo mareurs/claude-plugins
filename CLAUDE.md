@@ -92,7 +92,7 @@ Update this plugin whenever codescout adds features that affect exploration work
 
 Lives at `buddy/` in this repo. Provides mood-reactive statusline, 12 specialist personas (bodhisattvas), and a structured memory system shared across Claude Code instances.
 
-Its own rules: `buddy/CLAUDE.md`. On compact, SessionStart releases the summoned specialists with a re-summon notice (reconnaissance stays); on resume it reloads none, because the restored transcript still holds them.
+Its own rules: `buddy/CLAUDE.md`. On compact, SessionStart releases the summoned specialists with a re-summon notice (reconnaissance stays: Claude Code brings it back itself, buddy sends it in Codex and OpenCode); on resume it reloads none, because the restored transcript still holds them.
 
 **Dependencies:** `jq`, `python3` (3.13+), `PyYAML` (`consolidate.py` imports it at module level;
 `hook_entry.run_session_start` guards that import, so a missing `yaml` costs the consolidation nudges

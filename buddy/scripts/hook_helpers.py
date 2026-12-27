@@ -157,6 +157,17 @@ def detect_plan_touch(event: dict, project_root: Path) -> str | None:
         return None
 
 
+def _restores_invoked_skills(event: dict) -> bool:
+    """Whether the harness itself re-attaches the skills of the session after a compaction.
+
+    Claude Code does (measured on 2.1.346 to 2.1.358, 2026-12-27: `runtime/runtime`, the question on
+    the reconnaissance reload). It names the transcript after the session id; Codex writes
+    `rollout-<date>-<id>.jsonl` and OpenCode names none. No match means that buddy sends the text.
+    """
+    sid = str(event.get("session_id") or "")
+    return bool(sid) and Path(str(event.get("transcript_path") or "")).stem == sid
+
+
 def handle_session_start(event: dict, path: Path) -> None:
     try:
         state = load_state(path)
@@ -250,7 +261,8 @@ def handle_session_start(event: dict, path: Path) -> None:
         #   - compact: history is summarized, so the verbatim bodies are gone.
         #     Release the specialists (drop from active_specialists → statusline)
         #     and tell the user to re-summon manually. Reconnaissance is the one
-        #     exception: re-injected when codescout is the backend.
+        #     exception: re-injected when codescout is the backend, except in
+        #     Claude Code, which re-attaches it itself.
         carried_specialists: list[str] = []
         dismissed_specialists: list[str] = []
         recon_reload = False
@@ -279,7 +291,8 @@ def handle_session_start(event: dict, path: Path) -> None:
                 carried_specialists = list(state.get("active_specialists", []) or [])
 
             # Reconnaissance is re-injected (the sole auto-reload) when this session
-            # loaded it and codescout-companion is the backend. Detect via the onboarding
+            # loaded it, codescout-companion is the backend and the harness does not
+            # bring it back (`_restores_invoked_skills`). Detect the backend via the onboarding
             # convention (.codescout/project.toml), matching detect.py's
             # _find_project_dir resolution. (We avoid the .buddy/$SID/recon-loaded
             # marker because hook ordering is alphabetical: buddy runs before
@@ -287,7 +300,7 @@ def handle_session_start(event: dict, path: Path) -> None:
             cs_project_dir = project_root / ".codescout"
             from scripts.skill_ledger import loaded_skills, scan_from_event
             scan_from_event(event)  # the ledger is otherwise a prompt behind
-            recon_reload = (cs_project_dir / "project.toml").is_file() and (
+            recon_reload = not _restores_invoked_skills(event) and (cs_project_dir / "project.toml").is_file() and (
                 "reconnaissance" in carried_specialists
                 or any(
                     skill.split(":")[-1] == "reconnaissance"
@@ -348,8 +361,8 @@ def handle_session_start(event: dict, path: Path) -> None:
         # Emit context blocks to stdout (CC appends them to the new session).
         # Specialists are never auto-reloaded: on resume their bodies are already
         # in the restored transcript; on compact they are released with a dismissal
-        # notice and re-summoned manually. Reconnaissance is the one exception —
-        # re-injected on compact when the session had loaded it.
+        # notice and re-summoned manually. Reconnaissance is the one exception, see
+        # `recon_reload` above.
         if source == "compact":
             try:
                 import sys as _sys

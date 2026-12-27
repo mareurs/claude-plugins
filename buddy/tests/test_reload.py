@@ -684,6 +684,32 @@ def test_session_start_total_stdout_stays_under_the_cap(tmp_path, capsys):
     assert last_line in delivered
 
 
+@pytest.mark.parametrize("transcript, sent", [
+    ("/profile/projects/-probe/sid-h.jsonl", False),                                   # Claude Code re-attaches it itself
+    ("/codex/sessions/2026/12/26/rollout-2026-12-26T09-33-38-sid-h.jsonl", True),      # Codex
+    (None, True),                                                                      # OpenCode names no transcript
+])
+def test_reconnaissance_is_sent_only_where_the_harness_does_not_bring_it_back(tmp_path, capsys, transcript, sent):
+    from scripts import hook_helpers, state as state_mod
+    proj = tmp_path / "proj"
+    (proj / ".codescout").mkdir(parents=True)
+    (proj / ".codescout" / "project.toml").write_text("[project]\n")
+    session = proj / ".buddy" / "sid-h"
+    session.mkdir(parents=True)
+    (session / "loaded_skills.json").write_text('{"skills": {"codescout-companion:reconnaissance": {}}}')
+    state = state_mod.default_state()
+    state.update(current_session_id="sid-h", active_specialists=["debugging-yeti"])
+    state_mod.save_state(session / "state.json", state)
+    event = {"cwd": str(proj), "session_id": "sid-h", "source": "compact", "timestamp": 1788280000}
+    if transcript:
+        event["transcript_path"] = transcript
+
+    hook_helpers.handle_session_start(event, session / "state.json")
+    out = capsys.readouterr().out
+    assert ("# /codescout-companion:reconnaissance" in out) is sent
+    assert "debugging-yeti" in out, "the release notice of a specialist does not depend on the harness"
+
+
 def test_render_reload_block_a_skill_gets_a_plain_line_not_a_persona_arrival(tmp_path):
     """`reconnaissance` is a skill with no voice. Telling the model to write
     "The Reconnaissance arrives" invents a persona; a reloaded skill gets a
