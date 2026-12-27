@@ -285,6 +285,23 @@ test('deny texts state what codescout does', async () => {
     assert.doesNotMatch(text, /index/i); // grep and tree walk the disk
 });
 
+test('a long shell command is named by its start, a short one is echoed whole', async () => {
+  const root = mkRoot();
+  buildWorld(root, sub(PROJ, root));
+  const io = worldIo(root);
+  const reason = async (command) => {
+    const input = { cwd: `${root}/proj`, session_id: `s-${command.length}`, tool_name: 'Bash', tool_input: { command } };
+    return JSON.stringify(await preToolGuard(input, io, factsFor(input, io)));
+  };
+  const short = `make ${'a'.repeat(295)}`;
+  const long = `make ${'a'.repeat(296)}`;
+  assert.equal((await reason(short)).split(short).length, 3, 'the Command line and the call to use');
+  const got = await reason(long);
+  assert.ok(!got.includes(long));
+  assert.ok(got.includes(`Command: ${long.slice(0, 200)}… (301 chars)`), got);
+  assert.match(got, /run_command\(command=\\"the same command\\"\)/);
+});
+
 test('without the host list the stand-down still opens (a host that cannot list tools)', async () => {
   const root = mkRoot();
   buildWorld(root, PROJ);
