@@ -30,6 +30,19 @@ for (const c of rec.cases) {
   test(`fixture: ${c.name}`, () => replayCase(c, hooksDir, dispatch, assert));
 }
 
+// Both dispatch tools of Codex, on the recorded call: the brief is in `message`, and every other field stays.
+for (const tool of ['spawn_agent', 'collaborationspawn_agent']) {
+  test(`explore-inject adds the directive to the message of ${tool}`, async () => {
+    const root = mkRoot();
+    buildHooksWorld(root, sub([{ git: 'home' }, { git: 'other' }], root));
+    const recorded = readFileSync(join(hooksDir, '..', '..', 'tests', 'fixtures', 'codex-payloads', 'pre-spawn.json'), 'utf8');
+    const sent = JSON.parse(recorded.replaceAll('/probe-other/repo', join(root, 'other')).replaceAll('/probe/repo', join(root, 'home')));
+    const got = await exploreInjectInput({ ...sent, tool_name: tool }, worldIo(root), { HAS_CODESCOUT: 'true', BLOCK_READS: 'true' });
+    assert.ok(got.message.includes(`workspace="${join(root, 'other')}"`) && got.message.endsWith(sent.tool_input.message));
+    assert.deepEqual({ ...got, message: '' }, { ...sent.tool_input, message: '' });
+  });
+}
+
 // The test seam of the entry: `explore-inject.mjs --is-foreign <cwd> <path>`.
 test('is-foreign: the core and the entry seam agree with the recording', async () => {
   const root = mkRoot();

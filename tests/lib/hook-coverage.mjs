@@ -23,9 +23,9 @@ export const HOOK_GROUP = {
   'cs-post-tool.mjs': 'post',
 }
 const EXEMPT = new Set(['wake-on-job-end.mjs'])
-// VS Code spells a codescout tool `codescout-<tool>`. Only the Codex manifest matches that spelling;
-// the Claude Code mod never sees it, so register.ts owes no group for it.
-const VS_CODE_NAME = /^codescout-/
+// Tool names that the Claude Code mod never sees, so register.ts owes no group for them: VS Code spells
+// a codescout tool `codescout-<tool>`, and Codex has `collaborationspawn_agent` for `Agent`.
+const OTHER_HOST_NAME = /^(codescout-|collaborationspawn_agent$)/
 
 // Real tool names, tried against every matcher besides the samples expanded from it.
 const REAL = [
@@ -101,7 +101,7 @@ export function check(hooksFile, src) {
         const names = matcher === '' ? ['(any tool)'] : [...new Set([...expand(matcher), ...REAL.filter(n => new RegExp(`^(${matcher})$`).test(n))])]
         for (const name of names) {
           if (matcher !== '' && !new RegExp(`^(${matcher})$`).test(name)) continue
-          if (VS_CODE_NAME.test(name)) continue
+          if (OTHER_HOST_NAME.test(name)) continue
           if (!own.some(g => g.rx.test(name))) problems.push(`${script} (${event} "${matcher}"): ${name} is not matched by the ${id} group of register.ts`)
         }
       }

@@ -31,11 +31,12 @@ if (res.deny) {
   out.permissionDecisionReason = res.deny;
 }
 if (res.context) out.additionalContext = res.context;
-if (res.updatedInput) {
+// Never beside a deny: Codex drops the whole answer then, and runs the call that was refused.
+if (res.updatedInput && !res.deny) {
   out.updatedInput = res.updatedInput;
-  // Codex drops an updatedInput without `allow`, and its own approval still runs after an `allow`
-  // (measured on 0.180.0). In Claude Code `allow` approves the call: see core/edit-guards.mjs.
-  if (!res.deny && isCodexHost()) out.permissionDecision = 'allow';
+  // Codex drops an updatedInput without `allow`, and its own approval still runs after an `allow`.
+  // In Claude Code `allow` approves the call: see core/edit-guards.mjs.
+  if (isCodexHost()) out.permissionDecision = 'allow';
 }
 if (Object.keys(out).length > 1) emit({ hookSpecificOutput: out });
 process.exit(0);

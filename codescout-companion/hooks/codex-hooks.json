@@ -85,7 +85,7 @@
         ]
       },
       {
-        "matcher": "Agent",
+        "matcher": "Agent|collaborationspawn_agent",
         "hooks": [
           {
             "type": "command",

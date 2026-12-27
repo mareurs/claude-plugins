@@ -19,6 +19,10 @@ export CODESCOUT_WAKE_POLL_MS=100
 export XDG_STATE_HOME="$TMP/state"
 MAP="$XDG_STATE_HOME/codescout-companion/wake/map-sess-1-@bg_00000001"
 
+# The hook does nothing below Codex. This row makes the test process a Claude Code session, whatever started it.
+export CLAUDE_CONFIG_DIR="$TMP/claude"
+mkdir -p "$CLAUDE_CONFIG_DIR/sessions"; echo '{}' >"$CLAUDE_CONFIG_DIR/sessions/$$.json"
+
 # A pid that is certainly dead: a child that has been reaped.
 true & DEAD=$!; wait "$DEAD" 2>/dev/null
 

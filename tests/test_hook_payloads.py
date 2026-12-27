@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "record-hook-payloads.py"
+sys.path.insert(0, str(SCRIPT.parent))  # it imports codex_payloads.py
 spec = importlib.util.spec_from_file_location("record_hook_payloads", SCRIPT)
 rec = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(rec)
@@ -166,14 +167,14 @@ def test_the_notice(tmp_path, monkeypatch):
     monkeypatch.setattr(rec, "RECORDINGS", tmp_path)
     old_recordings(tmp_path)
     asked = []
-    monkeypatch.setattr(rec, "installed_version", lambda: asked.append(1) or "2.1.2")
+    monkeypatch.setattr(rec, "installed_version", lambda _: asked.append(1) or "2.1.2")
     assert rec.check(date(2026, 1, 14)) == "" and not asked
     line = rec.check(date(2026, 1, 15))
     assert "2.1.1" in line and "2.1.2" in line and "scripts/record-hook-payloads.py" in line and "\n" not in line
     for version in ("2.1.1", ""):
-        monkeypatch.setattr(rec, "installed_version", lambda: version)
+        monkeypatch.setattr(rec, "installed_version", lambda _: version)
         assert rec.check(date(2026, 6, 1)) == ""
-    monkeypatch.setattr(rec, "installed_version", lambda: "2.1.2")
+    monkeypatch.setattr(rec, "installed_version", lambda _: "2.1.2")
     (tmp_path / "_recorded.json").write_text("not json")
     assert rec.check(date(2026, 6, 1)) == ""
 
@@ -246,7 +247,7 @@ def test_the_check_from_the_shell(tmp_path, body, said):
 
 def test_the_check_without_claude(monkeypatch):
     monkeypatch.setenv("PATH", "/no/such/folder")
-    assert rec.installed_version() == ""
+    assert rec.installed_version("claude") == ""
 
 
 # (file, field): why a hook reads a field that Claude Code does not send. An entry that no hook reads is a finding.

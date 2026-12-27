@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
-"""Record what Claude Code sends to a hook, so that the tests of our hooks run on real payloads.
+"""Record what Claude Code and Codex send to a hook, so that the tests of our hooks run on real payloads.
 
 usage: record-hook-payloads.py           one headless Haiku session in a throwaway repository, at most 0.25 USD; the recordings are
                                          replaced and the changes of shape printed. exit 0 same shapes, 1 changes, 2 nothing written
-       record-hook-payloads.py --check   free: one line when the recordings are old and of another version than the installed one
+       record-hook-payloads.py --codex   free: `codex exec` against a scripted model, no login; the same output and exit codes
+       record-hook-payloads.py --check   free: one line for each host whose recordings are old and of another version than the installed one
 
-The recordings are tests/fixtures/claude-code-payloads/<case>.json; `_recorded.json` there holds the version and the day. The model
+Codex: scripts/codex_payloads.py, recordings in tests/fixtures/codex-payloads. Beside the cases it writes matches.json (the tools that each
+matcher of our Codex hooks matched) and accepts.json (the output forms that Codex acts on). tests/test_codex_payloads.py reads them.
+
+Claude Code: the recordings are tests/fixtures/claude-code-payloads/<case>.json; `_recorded.json` there holds the version and the day. The model
 only makes the tool calls that the prompt lists: what is recorded is written by Claude Code. Needs a logged-in `claude`, and `codescout`.
 Paths, ids and times are replaced; a payload that still holds the home directory, the user name or a mail address is refused.
 After a change of shape run the tests of the hooks: tests/test_hook_payloads.py names a hook that reads a field no recording holds.
@@ -13,7 +17,7 @@ After a change of shape run the tests of the hooks: tests/test_hook_payloads.py 
 mod-<case>.json holds the same call as a mod sees it, mod-host.json the answers of `$` that the companion's mod reads.
 hooks/core/mod-input.test.mjs of the companion holds the two views against each other.
 
-Not recorded: PreCompact (a run of this length does not compact), Grep and Glob (not every build has these tools), other hosts.
+Not recorded: PreCompact of Claude Code (a run of this length does not compact), Grep and Glob (not every build has these tools), other hosts.
 """
 import getpass
 import json
@@ -27,12 +31,16 @@ import tempfile
 from datetime import date
 from pathlib import Path
 
+import codex_payloads as codex
+
 ROOT = Path(__file__).resolve().parents[1]
 RECORDINGS = Path(os.environ.get("HOOK_PAYLOADS_DIR") or ROOT / "tests" / "fixtures" / "claude-code-payloads")
+CODEX_RECORDINGS = RECORDINGS.parent / "codex-payloads"
+TABLES = ("matches", "accepts")  # of Codex: compared by value, not by shape
 MAX_USD = "0.25"
 STALE_DAYS = 14  # a new version comes out most days: a notice at each one would not be read
 SHELL = "mcp__codescout__run_command"
-# case: (event, tool, a text its input holds, made by a subagent)
+# case: (event, tool, a text its input holds (the event, when it has no input), made by a subagent)
 CASES = {
     "session-start": ("SessionStart", None, "", False),
     "user-prompt-submit": ("UserPromptSubmit", None, "", False),
@@ -77,7 +85,7 @@ echo 'test result: FAILED. 396 passed; 4 failed; 0 ignored; 0 measured; 0 filter
 echo 'error: test failed, to rerun pass `--lib`' >&2
 exit 101
 """
-MACHINE_PATH = r"/(?:home|Users|root|tmp|private|var/folders)/"
+MACHINE_PATH = r"/(?!root/probe\b)(?:home|Users|root|tmp|private|var/folders)/"  # /root/probe: how Codex names the agent `probe`
 TAP = "import sys\nraw = sys.stdin.read()\nwith open(sys.argv[1], 'a') as f:\n    f.write(raw.strip() + '\\n')\n"
 # The mod that records: each tool call as a mod gets it, and what the nouns of `$` that the companion's mod reads answer. Of an agent and
 # of the session only the fields it reads: the others come and go from one run to the next.
@@ -138,6 +146,7 @@ ENVELOPE = ("tool", "tool_use_id", "agentId", "consent", "requestMeta")  # RESER
 IDS = {
     "session_id": "11111111-1111-4111-8111-111111111111",
     "prompt_id": "22222222-2222-4222-8222-222222222222",
+    "turn_id": "55555555-5555-4555-8555-555555555555",
     "agent_id": "a3333333333333333",
     "tool_use_id": "toolu_4444444444444444",
 }
@@ -160,18 +169,18 @@ class Leak(Exception):
     """A payload holds something of this machine."""
 
 
-def pick(events):
+def pick(events, cases=CASES):
     """{case: payload}, the first event that fits each case. A call that a mod makes (`$.mcp.call`) sends events too: they are left out."""
     events = [e for e in events if not str(e.get("tool_use_id", "")).startswith("toolu_plugin_")]
     got = {}
-    for name, (event, tool, text, subagent) in CASES.items():
+    for name, (event, tool, text, subagent) in cases.items():
         for e in events:
             made_by_subagent = bool(e.get("agent_id"))
             if (e.get("hook_event_name"), e.get("tool_name")) == (event, tool) and made_by_subagent == subagent \
-                    and text in json.dumps(e.get("tool_input") or {}):
+                    and text in json.dumps(e.get("tool_input", e)):
                 got[name] = e
                 break
-    if missing := [name for name in CASES if name not in got]:
+    if missing := [name for name in cases if name not in got]:
         raise Incomplete(f"the run has no event for: {', '.join(missing)}")
     return got
 
@@ -244,6 +253,10 @@ def compare(old, new):
         if case not in new or case not in old:
             lines.append(f"{case}: the case is {'gone' if case not in new else 'new'}")
             continue
+        if case in TABLES:
+            lines += [f"{case}: `{key}` is {new[case].get(key)}, was {old[case].get(key)}" for key in sorted({*old[case], *new[case]})
+                      if old[case].get(key) != new[case].get(key)]
+            continue
         was, now = shape(old[case]), shape(new[case])
         for path in sorted({*was, *now}):
             if path not in now:
@@ -255,14 +268,15 @@ def compare(old, new):
     return lines
 
 
-def hook_fields():
+def hook_fields(registries=None):
     """[(file, field, events)]: the top-level payload fields that our command hooks read, and the events each file is registered for.
+    `registries` are the hook files to follow, by default those of Claude Code.
 
     Read from the text: `input.x`, `input['x']` and `{ x } = input` in a hook file, and READ_IN_A_LIB. Buddy and session-bridge have one
     entry for all their events, so a field that only one of these events loses is seen by the comparison of a new recording, not here.
     """
     got = set()
-    for registry in sorted(ROOT.glob("*/hooks/hooks.json")):
+    for registry in registries or sorted(ROOT.glob("*/hooks/hooks.json")):
         plugin, every, scripts = registry.parents[1], set(), {}
         for event, groups in json.loads(registry.read_text()).get("hooks", {}).items():
             for command in (h.get("command", "") for g in groups for h in g["hooks"]):
@@ -285,43 +299,47 @@ def hook_fields():
     return sorted(got, key=lambda r: (r[0], r[1]))
 
 
-def load():
-    return {p.stem: json.loads(p.read_text()) for p in RECORDINGS.glob("*.json") if not p.stem.startswith("_")}
+def load(folder=None):
+    return {p.stem: json.loads(p.read_text()) for p in (folder or RECORDINGS).glob("*.json") if not p.stem.startswith("_")}
 
 
 def check(today):
-    """The notice, or "" when there is nothing to say. Claude Code is asked for its version only when the recordings are old."""
-    try:
-        made = json.loads((RECORDINGS / "_recorded.json").read_text())
-        old = (today - date.fromisoformat(made["recorded"])).days >= STALE_DAYS
-    except (OSError, ValueError, KeyError):
-        return ""
-    version = installed_version() if old else ""
-    if version in ("", made.get("claude_code")):
-        return ""
-    return (f"▷ Hook payloads were recorded on Claude Code {made.get('claude_code')}, installed is {version}: "
-            f"run scripts/record-hook-payloads.py (one Haiku session, at most {MAX_USD} USD)")
+    """The notices, or "" when there is nothing to say. A host is asked for its version only when its recordings are old."""
+    lines = []
+    for folder, key, command, name, run in (
+            (RECORDINGS, "claude_code", "claude", "Claude Code", f"scripts/record-hook-payloads.py (one Haiku session, at most {MAX_USD} USD)"),
+            (CODEX_RECORDINGS, "codex", "codex", "Codex", "scripts/record-hook-payloads.py --codex (free)")):
+        try:
+            made = json.loads((folder / "_recorded.json").read_text())
+            old = (today - date.fromisoformat(made["recorded"])).days >= STALE_DAYS
+        except (OSError, ValueError, KeyError):
+            continue
+        version = installed_version(command) if old else ""
+        if version not in ("", made.get(key)):
+            lines.append(f"▷ Hook payloads were recorded on {name} {made.get(key)}, installed is {version}: run {run}")
+    return "\n".join(lines)
 
 
-def installed_version():
+def installed_version(command):
+    """Asked in a throwaway home: `codex --version` makes a folder in its CODEX_HOME."""
     try:
-        out = subprocess.run(["claude", "--version"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=5).stdout
+        with tempfile.TemporaryDirectory(prefix="hook-payloads-", ignore_cleanup_errors=True) as home:
+            out = subprocess.run([command, "--version"], env={**os.environ, "HOME": home, "CODEX_HOME": home}, stdin=subprocess.DEVNULL,
+                                 capture_output=True, text=True, timeout=5).stdout
     except (OSError, ValueError, subprocess.SubprocessError):
         return ""
-    found = re.match(r"\d+(?:\.\d+)+", out)
-    return found[0] if found else ""
+    found = re.match(r"(?:codex-cli )?(\d+(?:\.\d+)+)", out)
+    return found[1] if found else ""
 
 
 def session(top):
     """Run the session. Returns (events, what the mod saw as [(kind, value)], version, cost)."""
     repo, log, bin_dir, mod = f"{top}/repo", f"{top}/events.jsonl", f"{top}/bin", f"{top}/mod"
-    for folder in (repo, bin_dir, f"{top}/seen", f"{mod}/hooks", f"{mod}/.claude-plugin"):
+    for folder in (repo, f"{top}/seen", f"{mod}/hooks", f"{mod}/.claude-plugin"):
         os.makedirs(folder)
     Path(f"{mod}/.claude-plugin/plugin.json").write_text('{"name": "tap", "version": "0.0.1", "description": "records what a mod gets"}')
     Path(f"{mod}/hooks/hooks.json").write_text('{"modules": ["./register.ts"]}')
     Path(f"{mod}/hooks/register.ts").write_text(TAP_MOD.replace("OUT", f"{top}/seen"))
-    Path(f"{bin_dir}/cargo").write_text(FAKE_CARGO)
-    os.chmod(f"{bin_dir}/cargo", 0o755)
     Path(f"{top}/tap.py").write_text(TAP)
     env = {k: v for k, v in os.environ.items() if not re.match(r"CLAUDE_CODE|CLAUDECODE|CODEX_|ANTIGRAVITY|CODESCOUT_", k)}
     env.update(PATH=f"{bin_dir}:{env['PATH']}", XDG_STATE_HOME=f"{top}/state", XDG_CACHE_HOME=f"{top}/cache", CODESCOUT_RESIDENT_ROOT=f"{top}/resident")
@@ -346,32 +364,50 @@ def session(top):
     return [json.loads(line) for line in Path(log).read_text().splitlines()], seen, version, cost
 
 
-def record():
+def from_claude_code(top):
+    """(the recordings, what _recorded.json says of the host, a line for the person)."""
+    events, seen, version, cost = session(top)
+    picked = pick(events)
+    new = {name: clean(e, top, events) for name, e in {**picked, **pick_mod(picked, seen)}.items()}
+    return new, {"claude_code": version}, f"Claude Code {version}, {cost:.3f} USD"
+
+
+def from_codex(top):
+    if not (version := installed_version("codex")):
+        raise Incomplete("no `codex` was found")
+    events, tables = codex.session(top)
+    new = {name: clean(e, top, events) for name, e in pick(events, codex.CASES).items()}
+    return {**new, **tables}, {"codex": version, "model": codex.MODEL}, f"Codex {version} with {codex.MODEL}"
+
+
+def record(host, folder, cases, registries=None):
     top = os.path.realpath(tempfile.mkdtemp(prefix="hook-payloads-"))
     try:
-        events, seen, version, cost = session(top)
-        picked = pick(events)
-        new = {name: clean(e, top, events) for name, e in {**picked, **pick_mod(picked, seen)}.items()}
+        cargo = Path(top, "bin", "cargo")
+        cargo.parent.mkdir()
+        cargo.write_text(FAKE_CARGO)
+        cargo.chmod(0o755)
+        new, made, line = host(top)
     except (Incomplete, Leak, OSError, subprocess.SubprocessError) as e:
         print(f"NOT RECORDED, nothing was written: {e}", file=sys.stderr)
         return 2
     finally:
         shutil.rmtree(top, ignore_errors=True)
-    changes = compare(load(), new)
-    RECORDINGS.mkdir(parents=True, exist_ok=True)
-    for path in RECORDINGS.glob("*.json"):
+    changes = compare(load(folder), new)
+    folder.mkdir(parents=True, exist_ok=True)
+    for path in folder.glob("*.json"):
         path.unlink()
-    for name, payload in {**new, "_recorded": {"claude_code": version, "recorded": date.today().isoformat()}}.items():
-        (RECORDINGS / f"{name}.json").write_text(json.dumps(payload, indent=1, ensure_ascii=False) + "\n")
-    if "HOOK_PAYLOADS_DIR" not in os.environ:  # the mod's own tests cannot read JSON
+    for name, payload in {**new, "_recorded": {**made, "recorded": date.today().isoformat()}}.items():
+        (folder / f"{name}.json").write_text(json.dumps(payload, indent=1, ensure_ascii=False) + "\n")
+    if host is from_claude_code and "HOOK_PAYLOADS_DIR" not in os.environ:  # the mod's own tests cannot read JSON
         subprocess.run(["node", ROOT / "scripts" / "gen-companion-mod-fixtures.mjs"], check=True, stdout=subprocess.DEVNULL)
-    print(f"recorded {len(new)} payloads of Claude Code {version}, {cost:.3f} USD, in {RECORDINGS}")
+    print(f"recorded {len(new)} payloads of {line}, in {folder}")
     for line in changes:
         print(f"  {line}")
         lost = re.match(r"([\w-]+): (\w+).* (?:is gone|, was .*)$", line)
-        if lost and lost[1] in CASES and lost[1] in new:
-            for file, field, on in hook_fields():
-                if field == lost[2] and CASES[lost[1]][0] in on:
+        if lost and lost[1] in cases and lost[1] in new:
+            for file, field, on in hook_fields(registries):
+                if field == lost[2] and cases[lost[1]][0] in on:
                     print(f"      read by {file}")
     return 1 if changes else 0
 
@@ -381,10 +417,12 @@ def main(argv):
         if line := check(date.today()):
             print(line)
         return 0
+    if argv == ["--codex"]:
+        return record(from_codex, CODEX_RECORDINGS, codex.CASES, codex.registries())
     if argv:
         print(__doc__, file=sys.stderr)
         return 2
-    return record()
+    return record(from_claude_code, RECORDINGS, CASES)
 
 
 if __name__ == "__main__":

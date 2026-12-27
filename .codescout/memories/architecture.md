@@ -37,7 +37,7 @@ So a change of a tool check goes in the core; a new tool hook needs both `regist
 |---|---|---|---|
 | native Grep, Glob, Read, Bash, Edit, Write | `pre-tool.mjs` | `pre-tool-guard.mjs` | redirects source work to codescout; for Bash also the worktree-git, door-shell and SDD-cleanup guards |
 | Edit, Write, every codescout tool | `edit-guards.mjs` | `pre-edit-guards.mjs` | read-only agents, worktree and relative writes, constitution (deny once), dirty file (advice once), principal stamp |
-| `Agent` | `agent-hooks.mjs` | `explore-inject.mjs` | bootstrap for a dispatch that names another repository. In the mod it runs on `agent.spawn`, because auto mode refuses a call whose input a hook changed |
+| `Agent`; in Codex `spawn_agent` or `collaborationspawn_agent` | `agent-hooks.mjs` | `explore-inject.mjs` | bootstrap for a dispatch that names another repository. In the mod it runs on `agent.spawn`, because auto mode refuses a call whose input a hook changed |
 | after a call | `post-tool.mjs` | `cs-post-tool.mjs`, `cs-activate-project.mjs`, `worktree-activate.mjs`, `suspicious-zero-hint.mjs` | liveness, verified advice, worktree markers, the zero-hit hint |
 
 Only the mod: answering a native call from codescout before the guards run (the redirect at the top of `register.ts`), pinned tool schemas, the Monitor refusal, the agent name on a subagent's codescout call, box entries for the file of a native call, the review-package check.

@@ -86,7 +86,7 @@ assert_hook() {
     local got_continue
     got_continue=$(echo "$output" | jq -r '.continue' 2>/dev/null || echo "")
     local got_reason
-    got_reason=$(echo "$output" | jq -r '.reason // .reason_to_continue // ""' 2>/dev/null || echo "")
+    got_reason=$(echo "$output" | jq -r '.reason // ""' 2>/dev/null || echo "")
 
     if [[ "$got_continue" != "$expected_continue" ]]; then
         echo "FAIL [$label]: expected continue=$expected_continue, got '$got_continue'"
@@ -198,7 +198,7 @@ case "$1 $2" in
     *) echo "error: unrecognized subcommand $1 $2" >&2; exit 2 ;;
 esac'
 env_out=$(echo "{\"session_id\":\"t\",\"transcript_path\":\"/dev/null\",\"cwd\":\"$WORK/project\",\"last_assistant_message\":\"\"}" | env -u CLAUDE_CONFIG_DIR CLAUDE_CODE_SESSION_ID=agent-session-id CODESCOUT_SESSION_ID=agent-session-id PATH="$WORK/bin:/usr/bin:/bin" HOME="$WORK/home" "$NODE" "$HOOK")
-if [[ "$(jq -r '.reason_to_continue // .reason // ""' <<<"$env_out")" != *"step two"* ]]; then
+if [[ "$(jq -r '.reason // ""' <<<"$env_out")" != *"step two"* ]]; then
     echo "FAIL [no-session-id]: the stub was not reached through find and get: $env_out"
     exit 1
 fi

@@ -1,6 +1,25 @@
 # Codex hooks: how to measure them, and what 0.167.1 did (2026-11-11)
 
-Measured with Codex CLI 0.167.1 on Linux and a fake codescout MCP server. Only the input rewrite was measured again on a later version.
+Measured with Codex CLI 0.167.1 on Linux and a fake codescout MCP server. The input rewrite and the sections that name 0.180.0 were measured on that version.
+
+## What Codex sends, matches and accepts is recorded
+
+`scripts/record-hook-payloads.py --codex` (free, 20 seconds) writes `tests/fixtures/codex-payloads/`: one payload for each case, `matches.json` (the tools for which each matcher of ours ran) and `accepts.json` (the output forms that Codex acts on). `tests/test_codex_payloads.py` runs our hooks on them. Read these files for the tables; the notes here hold what they do not say. Measured on 0.180.0 with `gpt-6.3-astra` and a scripted model (2026-12-27):
+
+- The payload of a failed Bash call has no exit code and no other mark: `tool_response` is the printed text. Codex has no `PostToolUseFailure`, and ignores a group of that event without a warning.
+- `apply_patch` carries only `tool_input.command`, the patch text. There is no path field. A matcher on `Edit` or `Write` matches it.
+- The answer of an MCP tool is `{"content": [...]}`, where Claude Code sends the list itself.
+- `updatedInput` beside a deny fails the whole answer (`hook: PreToolUse Failed`), and the refused call RUNS.
+- A Stop answer with a key that Codex does not know (`reason_to_continue`) fails the hook.
+- `asyncRewake` is ignored: Codex waits for such a hook as for any other. `hooks/list` shows `async: true` as async (buddy).
+- A plugin without `.codex-plugin/plugin.json` (buddy) is read from its `hooks/hooks.json`.
+- A hook gets `PLUGIN_ROOT`, `CLAUDE_PLUGIN_ROOT` and `CODEX_HOME`. `CLAUDE_PROJECT_DIR` is there only when Codex inherited it, for example from Claude Code.
+
+## The subagent tool has two names, and one of them hides the brief
+
+- The model decides. `gpt-6.3-astra` and `gpt-6-luna` have `collaborationspawn_agent`, which the matcher `Agent` does not match. `gpt-5.6-luna`, `gpt-5.4` and an unknown model have `spawn_agent` (namespace `multi_agent_v1`), which `Agent` matches. The brief is in `message` in both.
+- With each of them `explore-inject.mjs` rewrote a plain-text brief and the subagent got the rewritten one.
+- The schema of `collaborationspawn_agent` marks `message` as encrypted. OpenAI's service sends it as ciphertext (read in openai/codex PR 26210, not run: the scripted model sends plain text), so there the hook finds no path and adds nothing.
 
 ## Method
 
@@ -8,6 +27,7 @@ Measured with Codex CLI 0.167.1 on Linux and a fake codescout MCP server. Only t
 - Drive `codex app-server` (stdio JSON-RPC): `initialize`, `hooks/list` (cwds), `config/batchWrite`, `thread/start`, `turn/start`. Read the `hook/completed` notifications (`run.status`, `run.entries`) and `item/completed`. A working client is `scripts/sync-codex.py`. The schema of your version: `codex app-server generate-json-schema --out DIR`.
 - A fake MCP server named `codescout` that logs its arguments shows exactly what Codex delivers after a hook.
 - No login and no model cost: a `[model_providers.fake]` with `base_url` on 127.0.0.1 and `wire_api = "responses"`, whose server answers with `function_call` items (`namespace` `mcp__codescout`, or `multi_agent_v1` / `spawn_agent` for a subagent). Run it with `codex exec --dangerously-bypass-hook-trust` in the isolated `CODEX_HOME`, with your own hooks only.
+- Every `codex` command writes to its `CODEX_HOME`, `codex --version` too (0.180.0: a folder below `tmp/arg0-linux`). A new `CODEX_HOME` also starts `/usr/bin/git fetch https://github.com/openai/plugins.git`, which can outlive the run; `[features] plugins = false` in `config.toml` stops it.
 
 ## Hook state is keyed by position
 

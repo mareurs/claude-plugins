@@ -1,4 +1,4 @@
-"""The PostToolUse handler on payloads recorded from Claude Code (scripts/record-hook-payloads.py), not on hand-written shapes."""
+"""The PostToolUse handler on payloads recorded from Claude Code and Codex (scripts/record-hook-payloads.py), not on hand-written shapes."""
 import json
 from pathlib import Path
 
@@ -8,7 +8,8 @@ from scripts.buddha import derive_mood
 from scripts.hook_helpers import handle_post_tool_use, read_tool_result
 from scripts.state import default_state, load_state, save_state
 
-PAYLOADS = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "claude-code-payloads"
+FIXTURES = Path(__file__).resolve().parents[2] / "tests" / "fixtures"
+PAYLOADS = FIXTURES / "claude-code-payloads"
 
 
 def payload(name, ts=1000, **changes):
@@ -105,11 +106,22 @@ def test_a_skill_call_without_a_transcript_reaches_the_ledger(tmp_path):
     assert loaded_skills(tmp_path, event["session_id"]) == ["codescout-companion:reconnaissance"]
 
 
-def test_codex_wraps_the_same_blocks_in_content():
-    event = payload("mcp-refused")
-    wrapped = {**event, "tool_response": {"content": event["tool_response"]}}
-    assert read_tool_result(wrapped) == read_tool_result(event)
-    assert "file not found" in read_tool_result(event)["error"]
+def codex(name, **changes):
+    return {**json.loads((FIXTURES / "codex-payloads" / f"{name}.json").read_text()), "timestamp": 1000, **changes}
+
+
+def test_a_refusal_of_codescout_is_an_error_in_both_hosts():
+    assert "file not found" in read_tool_result(payload("mcp-refused"))["error"]
+    assert "file not found" in read_tool_result(codex("mcp-refused"))["error"]
+
+
+@pytest.mark.parametrize("event, passed, failed", [
+    (codex("bash-pass", tool_input={"command": "pytest"}), 4, 0),
+    (codex("bash-fail", tool_input={"command": "pytest"}), 3, 1),
+    (codex("mcp-test-fail"), 396, 4),
+], ids=["bash-pass", "bash-fail", "codescout"])
+def test_a_test_run_in_codex_is_recorded(tmp_path, event, passed, failed):
+    assert signals_after(tmp_path, event)["last_test_result"] == {"ts": 1000, "passed": passed, "failed": failed}
 
 
 def test_only_the_tool_hooks_run_in_the_background():

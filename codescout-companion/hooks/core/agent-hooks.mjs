@@ -21,6 +21,11 @@ const MARKER = '[[cs-explore-bootstrap]]';
 // the harness, but codescout's edit_code is not — so the directive must not name it.
 export const READ_ONLY_AGENTS = new Set(['Explore', 'Plan']);
 
+// The dispatch tool of each host and the field that holds its brief: Claude Code, then the two names of Codex. Which one a Codex
+// model has depends on the model. With `collaborationspawn_agent` OpenAI's service sends the brief as ciphertext: no path is found in it,
+// so nothing is added.
+const BRIEF_FIELD = new Map([['Agent', 'prompt'], ['spawn_agent', 'message'], ['collaborationspawn_agent', 'message']]);
+
 const homeOf = (io) => io.env('HOME') || io.env('USERPROFILE') || io.home;
 
 async function isDir(p, io) {
@@ -168,8 +173,8 @@ function buildDirective(root, agentType, hasMemoriesBox = false) {
 }
 
 /**
- * The tool input of an Agent dispatch with the bootstrap directive prepended to its prompt, or null
- * when nothing applies: not an Agent call, no cwd or prompt, codescout absent (unless
+ * The tool input of a subagent dispatch with the bootstrap directive prepended to its brief, or null
+ * when nothing applies: not a dispatch, no cwd or prompt, codescout absent (unless
  * `CS_EXPLORE_INJECT_FORCE=1`), the prompt already bootstrapped or activating a workspace itself,
  * the subagent is the context miner (it searches its own project only, and the directive names an
  * editing tool), or no foreign repo named.
@@ -179,10 +184,11 @@ function buildDirective(root, agentType, hasMemoriesBox = false) {
  * @returns {Promise<object|null>}
  */
 export async function exploreInjectInput(input, io, facts) {
-  if (!input || (input.tool_name || '') !== 'Agent') return null;
+  const field = BRIEF_FIELD.get(input?.tool_name);
+  if (!field) return null;
 
   const cwd = input.cwd || '';
-  const prompt = (input.tool_input && input.tool_input.prompt) || '';
+  const prompt = (input.tool_input && input.tool_input[field]) || '';
   if (!cwd || !prompt) return null;
 
   // The context miner searches its own project only: no foreign bootstrap, and no edit_code in its prompt.
@@ -201,5 +207,5 @@ export async function exploreInjectInput(input, io, facts) {
 
   const hasMemBox = await hasLiveMemoriesBox(root, io);
   const toolInput = input.tool_input || {};
-  return { ...toolInput, prompt: `${buildDirective(root, toolInput.subagent_type, hasMemBox)}\n${prompt}` };
+  return { ...toolInput, [field]: `${buildDirective(root, toolInput.subagent_type, hasMemBox)}\n${prompt}` };
 }
