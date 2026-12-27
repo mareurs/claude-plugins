@@ -1,0 +1,26 @@
+---
+kind: entry
+status: open
+title: 'compact-skill-filter: a skill it keeps is lost at the first compaction after the session restarts'
+created: 2026-12-27
+entry_kind: bug
+log:
+- '2026-12-27 open created codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
+severity: medium
+status_since: 2026-12-27
+---
+
+**Seen:** when the mod rewrites the `invoked_skills` list, Claude Code stores the list with empty skill texts (`textRewritten`, `content: ""`). In the same process the skill still comes back. After a restart (`--resume`) the engine rebuilds its list from those empty texts, so the next compaction brings back nothing, the allowed skills included.
+
+**Measured, 2026-12-27.** Local transcripts since 2026-12-13, structure only, lists that held reconnaissance:
+
+| Last list | Restarted since | Same process |
+|---|---|---|
+| not rewritten | back 29 of 29 | back 47 of 47 |
+| rewritten by the mod | lost 16 of 16 | back 50 of 51 |
+
+Mechanism, live, throwaway sessions (haiku): stored text emptied, then restart and `/compact`: lost 3 of 3; the same without emptying: back each time (`~/.cache/buddy-hooks-acc/blank.py`, `blank.out`).
+
+**Fix, not started:** rewrite only a list that holds no allowed skill (drop it whole); pass any other list through unchanged. Cost: the other skills of such a list come back too. Today buddy's reload block hides the loss for reconnaissance only.
+
+**Also:** in one profile the mod has not acted since 2.1.354. The debug log of a headless run there says `prompt.attachment bypassed by cc-plugin-sec-default (tier user)`: a built-in security module of Claude Code. Why only there is not known; do not work around it.
