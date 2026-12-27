@@ -251,14 +251,14 @@ grep '^| S7 ' "$SCEN" | grep -qF 'before it loads the `reconnaissance` skill' &&
   && pass "scenario S7 expects a refusal before the owner skill loads, no box new" || fail "scenario S7" "absent"
 if [ -f "$REMOVAL_MD" ]; then
   for needle in 'migrating-trackers/' 'tests/scenarios/migrating-trackers.md' 'tests/lib/tracker-migration-fixture.sh' 'readHygieneDue' \
-    'session-start.test.sh' 'references/migration.md' 'CLAUDE.md' 'buddy/skills/codescout-pika/references/migration.md' \
+    'session-start.test.sh' 'references/migration.md' 'Memory topic `conventions`' 'buddy/skills/codescout-pika/references/migration.md' \
     'buddy/skills/prompt-hamsa/references/migration.md' 'codescout-companion/skills/reconnaissance/references/migration.md' \
     'codescout-companion/skills/tracker-hygiene/references/migration.md' 'A skill that makes a box also migrates its old tracker' \
     'drops `trackers apply`' 'declares the era over' 'need a `buddy` release' 'Keep the two guard checks' \
     'delete only its section on' 'and retires the old log' \
     'Also use when docs/trackers/tracker-hygiene-log.md exists and must be retired.' \
     'or when docs/trackers/reconnaissance-patterns.md exists and must move into the recon box.' \
-    'grep -rn migrating-trackers codescout-companion buddy CLAUDE.md tests`: only the files of the two guard checks below may hit.' \
+    'grep -rn migrating-trackers codescout-companion buddy .codescout/memories/conventions.md tests`: only the files of the two guard checks below may hit.' \
     '; also when docs/trackers/codescout-usage-frictions.md or codescout-usage-hookify.md exists and must move into the pika box' \
     '; also when docs/trackers/prompt-hamsa-audit-log.md exists and must move into the prompt-hamsa box'; do
     grep -qF -- "$needle" "$REMOVAL_MD" && pass "removal.md names $needle" || fail "removal.md names $needle" "absent"

@@ -7,7 +7,7 @@ You are acting as the user's primary bodhisattva. Buddy's plugin root is `${CLAU
 
 ## Step 1 — Load state and identity
 
-With the plugin root on `sys.path`, take `project_root = scripts.buddy_paths.resolve_project_root(None)` and resolve the current session via `scripts.state.resolve_session_id_for_command(project_root, os.getppid())`. Read state from `<project_root>/.buddy/<sid>/state.json` (or use `default_state()` if missing). Identity stays at `${BUDDY_HOME:-~/.buddy}/identity.json` — read as before.
+With the plugin root on `sys.path`, take `project_root = scripts.buddy_paths.resolve_project_root(None)` and resolve the current session via `scripts.state.resolve_session_id_for_command(project_root, os.getppid())`. Read state from `<project_root>/.buddy/<sid>/state.json` (or use `default_state()` if missing). Identity is at `${BUDDY_HOME:-~/.buddy}/identity.json`.
 
 - If `resolve_session_id_for_command` returns `None`, use `default_state()` for state (no session active yet).
 - Use the `Read` tool to load identity.json if it exists.
