@@ -32,14 +32,16 @@ else
   fail "all Node hooks use portable command strings"
 fi
 
-# Test 2: the Agent matcher is registered to explore-inject.mjs (foreign-project bootstrap injector).
-# The dispatch tool is `Agent`: a matcher on its old name `Task` never fires.
-MATCH=$(jq -r '.hooks.PreToolUse[] | select(.matcher == "Agent") | .hooks[] | (.command + " " + ((.args // []) | join(" ")))' "$HOOKS_JSON")
-if echo "$MATCH" | grep -q "explore-inject.mjs"; then
-  pass "Agent matcher → explore-inject.mjs"
-else
-  fail "Agent matcher → explore-inject.mjs" "got: $MATCH"
-fi
+# Test 2: a subagent dispatch reaches explore-inject.mjs (foreign-project bootstrap injector). Which of the
+# two names Codex tries against a matcher depends on the model (memory research/codex-hook-measurements-20261111).
+for tool in Agent collaborationspawn_agent; do
+  MATCH=$(jq -r --arg t "$tool" '.hooks.PreToolUse[] | select(.matcher as $m | $t | test("^(" + $m + ")$")) | .hooks[] | .command' "$HOOKS_JSON")
+  if echo "$MATCH" | grep -q "explore-inject.mjs"; then
+    pass "$tool → explore-inject.mjs"
+  else
+    fail "$tool → explore-inject.mjs" "got: $MATCH"
+  fi
+done
 
 # Test 3: the tool name mcp__codescout__edit_code matches a PreToolUse matcher whose hook is pre-edit-guards.mjs.
 # The matcher is applied as Claude Code does, anchored, to the tool name.
