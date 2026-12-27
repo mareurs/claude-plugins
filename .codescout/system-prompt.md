@@ -2,49 +2,29 @@
 
 ## Entry Points
 
-### root (codescout-companion)
-- `codescout-companion/hooks/register.ts` — the Claude Code mod: runs the tool hooks on `tool.call` over the cores in `hooks/core/`; `hooks/codex-hooks.json` — the Codex command hooks; `hooks/hooks.json` — `modules` plus the other command hooks of Claude Code (start here for any hook question)
-- `codescout-companion/hooks/lib.mjs` — `detectFor()`, the detection entry point that the hooks needing codescout detection call (`pre-tool-guard.mjs` calls `detect.mjs` directly)
-- `codescout-companion/hooks/session-start.mjs` — SessionStart orchestrator (injection budget, drift warnings, auto-reindex)
-- `codescout-companion/hooks/pre-tool-guard.mjs` — PreToolUse hard-blocker for native Read/Grep/Glob/Edit/Bash on source
-- `codescout-companion/hooks/subagent-guidance.mjs` — SubagentStart: sends a pointer (load the codescout tools, enter the project, route by intent); a subagent reads this file by path
-- `codescout-companion/hooks/explore-inject.mjs` — Codex PreToolUse `Agent`: rewrites the dispatch prompt via `updatedInput.prompt`. Claude Code: `register.ts` rewrites it on `agent.spawn`, never on the call's input
-- `scripts/check-versions.sh`, `scripts/release.sh` — version validator and the one-command release
+### codescout-companion
+- `codescout-companion/hooks/register.ts` — the Claude Code mod: the tool hooks, on `tool.call`. Command hooks: `hooks/hooks.json` (Claude Code) and `hooks/codex-hooks.json` (Codex). Start here for any hook question.
+- `codescout-companion/hooks/core/` — the decisions both hosts share: `pre-tool.mjs` (native calls on source), `edit-guards.mjs`, `post-tool.mjs`, `agent-hooks.mjs`. The `.mjs` files in `hooks/` are thin entries over them.
+- `codescout-companion/hooks/session-start.mjs`, `subagent-guidance.mjs` — what a session and a subagent are told at the start
+- `codescout-companion/hooks/lib.mjs` — `detectFor()`: is codescout configured, is `block_reads` off; fails open
+- `scripts/release.sh` — the one-command release; `scripts/check-versions.sh` — version validator
 
 ### buddy
-- `buddy/hooks/hooks.json` — event → script mapping
-- `buddy/scripts/hook_helpers.py` — main event dispatch (SessionStart / PostToolUse / CSToolUse)
+- `buddy/hooks/hooks.json` → `hooks/run.mjs` → `hooks/hook_dispatch.py` → `DISPATCH` in `buddy/scripts/hook_entry.py`; the state handlers are in `scripts/hook_helpers.py`
 - `buddy/scripts/buddha.py` — `derive_mood()`, the mood chain (priority order in its docstring)
 
-## Key Abstractions
+Which file handles which event, and the wiring rules: memory `architecture`.
 
-- `detectFor()` (`codescout-companion/hooks/lib.mjs`) — detection entry point; sets HAS_CODESCOUT / BLOCK_READS, fails open on error
-- `hook_helpers.py` (`buddy/scripts/`) — buddy event dispatch hub
-- `derive_mood()` (`buddy/scripts/buddha.py`) — mood chain driving statusline + specialist eye expressions
-- `hookSpecificOutput` — shared CC hook protocol: `additionalContext` to inject, `permissionDecision:"deny"` to block
+## Navigation
 
-## Search Tips
+1. Hook behaviour → `symbols(path="codescout-companion/hooks/core/<file>")`, then `symbols(name=<fn>, include_body=true)`
+2. Before you edit a shared function → `references(symbol, path)`; confirm a zero with `grep(pattern, whole_word=true)`, because the `.ts` mod, the `.mjs` hooks and the bash tests call each other across languages
+3. Docs, specs, SKILL.md → `read_file(path)` for the heading map, then `heading="## …"`; edit with `edit_file(path, heading=…, action=…)`; trackers go through `codescout call doc`
 
-```
-search_by_description("hook deny block tool call source file", path="codescout-companion/")
-search_by_description("subagent dispatch prompt injection bootstrap", path="codescout-companion/")
-search_by_description("mood derivation session signals", path="buddy/")
-search_by_description("plan glob active plan tracking", path="buddy/")
-grep(pattern="matcher", glob="**/hooks.json", mode="files")
-```
-Avoid: "task" (dispatch tool is `Agent`, not `Task`), "sdd-misc-plugins" as a repo name (now `claude-plugins` and the marketplace key is `sdd-misc-plugins`).
-
-## Navigation Strategy
-
-1. Hook behavior question → `symbols(path="codescout-companion/hooks/register.ts")` for the Claude Code tool hooks (the mod), `codescout-companion/hooks/codex-hooks.json` and `hooks/hooks.json` for command hooks → `symbols(path=<script>)` for that hook's structure
-2. Trace a hook's logic → `search_by_description(query, path="codescout-companion/")` → `symbols(name=<fn>, include_body=true)`
-3. Blast-radius before editing a shared function, or find who uses a symbol → `references(symbol, path)`, then `grep(pattern, whole_word=true)` to confirm a zero
-4. Docs, specs, SKILL.md, CLAUDE.md → `read_file(path)` for the heading map, then `read_file(path, heading="## …")`; edit with `edit_file(path, heading=…, action=…)`; managed trackers go through `doc`
-5. Version/release work → `read_file("<plugin>/.claude-plugin/plugin.json")` → `read_file("README.md")` → `run_command("./scripts/check-versions.sh")`
+Names: the dispatch tool is `Agent`, not `Task`: a matcher on `Task` never fires. `sdd-misc-plugins` is the marketplace key; the repository is `claude-plugins`.
 
 ## Project Rules
 
-- Version fields, `release.sh`, how hooks and skills load, and the tests to run before a bump: `CLAUDE.md` § Version Management, § Plugin Install Path and § Testing
-- The checkout's `.env` supplies the release profile rosters. Each `installPath` must start in its owning profile directory.
-- PreToolUse matchers for subagent dispatch use `"matcher": "Agent"`, NOT `"Task"`; `PostToolUse:Agent` fires at launch, use `SubagentStop` for completion
-- codescout-companion and buddy hooks always exit 0
+- Versions, releases, how hooks and skills load, tests before a bump: `CLAUDE.md` § Version Management, § Plugin Install Path and § Testing
+- `PostToolUse:Agent` fires when the agent is launched; use `SubagentStop` for its completion
+- A hook exits 0 on any error and denies through its JSON, never through an exit code (one exception: `wake-on-job-end.mjs`)
