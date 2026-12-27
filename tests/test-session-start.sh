@@ -124,19 +124,6 @@ else
   fail "worktree with its own .codescout: memory writes stay on the branch" "$OUT"
 fi
 
-# --- Test 8: drift warnings ---
-make_git_repo "$T/t8"
-write_ce_mcp_json "$T/t8"
-make_ce_dir "$T/t8" "true"
-HEAD=$(git -C "$T/t8" rev-parse HEAD)
-seed_drift_db "$T/t8" "$HEAD"
-OUT=$(printf '{"cwd":"%s"}' "$T/t8" | node "$HOOK" 2>/dev/null)
-if assert_context_contains "$OUT" "DRIFT WARNING"; then
-  pass "drift: warning shown"
-else
-  fail "drift: warning shown" "$(echo "$OUT" | jq -r '.hookSpecificOutput.additionalContext' 2>/dev/null | head -5)"
-fi
-
 # --- Test 9: worktree resumed with real .codescout/ dir, main HAS embeddings → NO symlink ---
 # (see docs/issues/archive/2026-11-12-worktree-hooks-link-the-legacy-embeddings-store-into-every-worktree.md)
 make_git_repo "$T/t9main"

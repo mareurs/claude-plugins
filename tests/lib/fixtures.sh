@@ -116,15 +116,9 @@ write_routing_config() {
 
 make_ce_dir() {
   # Creates .codescout/project.toml (marks project as onboarded)
-  # Pass drift=true to enable drift detection
   local dir="$1"
-  local drift="${2:-false}"
   mkdir -p "$dir/.codescout"
-  if [ "$drift" = "true" ]; then
-    printf '[project]\ndrift_detection_enabled = true\n' > "$dir/.codescout/project.toml"
-  else
-    echo '[project]' > "$dir/.codescout/project.toml"
-  fi
+  echo '[project]' > "$dir/.codescout/project.toml"
 }
 
 make_memories() {
@@ -149,16 +143,6 @@ seed_sqlite_db() {
   sqlite3 "$db" "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);"
   printf "INSERT OR REPLACE INTO meta VALUES ('last_indexed_commit', '%s');\n" "$last_commit" \
     | sqlite3 "$db"
-}
-
-seed_drift_db() {
-  # Like seed_sqlite_db but also adds drift_report rows
-  local dir="$1"
-  local last_commit="$2"
-  seed_sqlite_db "$dir" "$last_commit"
-  local db="$dir/.codescout/embeddings.db"
-  sqlite3 "$db" "CREATE TABLE IF NOT EXISTS drift_report (file_path TEXT, max_drift REAL);"
-  sqlite3 "$db" "INSERT INTO drift_report VALUES ('src/foo.rs', 0.85);"
 }
 
 make_codescout_dir() {

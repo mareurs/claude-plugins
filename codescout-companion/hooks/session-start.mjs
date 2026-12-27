@@ -3,7 +3,7 @@
 // additionalContext message from: project-bootstrap nudge (startup only),
 // onboarding/memory hints, skills, tracker-hygiene nudge, auto-reindex (bg),
 // hot view (collections that declare hot_cap),
-// drift warnings (legacy sqlite; inert post-Qdrant), connectivity note,
+// connectivity note,
 // post-compact flush, worktree reminder + symlink, Iron Laws, tool guide.
 // Also seeds/sweeps the codescout-active marker and writes cc_session_id.
 import {
@@ -365,13 +365,11 @@ if (sessionId && cwd) {
 
 // Auto-reindex config.
 let autoIndex = true;
-let driftWarnings = true;
 let hotView = true;
 if (d.ROUTING_CONFIG && existsSync(d.ROUTING_CONFIG)) {
   try {
     const rc = JSON.parse(readFileSync(d.ROUTING_CONFIG, 'utf8'));
     if (rc.auto_index === false) autoIndex = false;
-    if (rc.drift_warnings === false) driftWarnings = false;
     if (rc.hot_view === false) hotView = false;
   } catch {
     /* keep defaults */
@@ -379,7 +377,6 @@ if (d.ROUTING_CONFIG && existsSync(d.ROUTING_CONFIG)) {
 }
 
 const indexState = join(csProjectDir, 'index-state.json');
-const dbPath = join(csProjectDir, 'embeddings.db');
 
 // Auto-reindex if HEAD moved since last index (background; unref'd).
 if (autoIndex && !inWorktree && existsSync(indexState) && d.CS_BINARY) {
@@ -414,54 +411,6 @@ if (autoIndex && !inWorktree && existsSync(indexState) && d.CS_BINARY) {
   msg += `INDEX: none. Run \`codescout index\` (about 2 min).
 
 `;
-}
-
-// Drift warnings (legacy sqlite-vec surface; inert post-Qdrant — embeddings.db no longer exists).
-if (driftWarnings && existsSync(dbPath)) {
-  let driftEnabled = false;
-  try {
-    driftEnabled = readFileSync(d.CS_CONFIG_FILE, 'utf8').includes('drift_detection_enabled = true');
-  } catch {
-    /* absent */
-  }
-  if (driftEnabled) {
-    let driftFiles = [];
-    try {
-      const { DatabaseSync } = await import('node:sqlite');
-      const db = new DatabaseSync(dbPath, { readOnly: true });
-      const rows = db
-        .prepare('SELECT file_path, max_drift FROM drift_report WHERE max_drift > 0.1 ORDER BY max_drift DESC LIMIT 10')
-        .all();
-      db.close();
-      driftFiles = rows.map((r) => `${r.file_path} (drift: ${Number(r.max_drift).toFixed(2)})`);
-    } catch {
-      driftFiles = [];
-    }
-    if (driftFiles.length) {
-      msg += `DRIFT WARNING: These files changed significantly since last index:
-${driftFiles.map((f) => `  ${f}`).join('\n')}
-`;
-      if (driftFiles.some((f) => f.startsWith('src/tools/'))) {
-        msg += `→ Check if docs/ still matches the tools described.
-`;
-      }
-      if (driftFiles.some((f) => f.startsWith('src/'))) {
-        msg += `→ Check if CLAUDE.md and README.md still match these changes.
-`;
-      }
-      let memNames = '';
-      try {
-        memNames = readdirSync(d.CS_MEMORIES_DIR).filter((f) => f.endsWith('.md')).map((f) => f.slice(0, -3)).join(' ');
-      } catch {
-        /* none */
-      }
-      if (memNames) {
-        msg += `→ Memories may need updating: ${memNames}
-
-`;
-      }
-    }
-  }
 }
 
 // Hot view: a map of the boxes, the open entries counted by collection, and one instruction to search
