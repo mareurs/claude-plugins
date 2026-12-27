@@ -528,6 +528,25 @@ test('I5: a commit on base with several active plans passes when every one has a
   denies(run(bash(root, 'git commit -m x')));
 });
 
+test('a plan whose branch is the base does not stand for the other active plans', () => {
+  const root = repo();
+  git(root, 'branch', 'feat/b');
+  addActivePlan(root, 'a', 'main');
+  record(root, 'a');
+  assert.equal(run(bash(root, 'git commit -m x')), '', 'the only active plan: its own record decides');
+  addActivePlan(root, 'b', 'feat/b');
+  for (const command of ['git commit -m x', 'git push', 'git push origin main']) {
+    const out = parse(run(bash(root, command)));
+    assert.equal(out.permissionDecision, 'deny', command);
+    assert.match(out.permissionDecisionReason, /sdd:approve review b/, command);
+  }
+  const merge = parse(run(bash(root, 'git merge feat/other')));
+  assert.match(merge.permissionDecisionReason, /never main/);
+  record(root, 'b');
+  assert.equal(run(bash(root, 'git commit -m x')), '', 'each plan has a valid record');
+  assert.equal(run(bash(root, 'git merge feat/b')), '', 'the plan of the merged branch decides');
+});
+
 test('I3: a plan branch that cannot be read is denied, naming /sdd:approve done', () => {
   const root = repo();
   addActivePlan(root, 'a', 'feat/gone');

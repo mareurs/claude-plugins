@@ -178,11 +178,11 @@ function normalizeRef(ref, plans) {
   return { ref: r, viaRemote: false };
 }
 
-// -> {feature} | {ambiguous: [names]} | null (no active plan: nothing to review)
 // -> {plan} | {ambiguous: [plans]} | null (no active plan: nothing to review)
-function pickFeature(plans, candidates) {
+// A plan whose `branch:` is the base names no feature branch: it does not stand for the others.
+function pickFeature(plans, candidates, base) {
   if (!plans.length) return null;
-  const hits = plans.filter((p) => p.fm.branch && candidates.includes(p.fm.branch));
+  const hits = plans.filter((p) => p.fm.branch && p.fm.branch !== base && candidates.includes(p.fm.branch));
   if (hits.length === 1) return { plan: hits[0] };
   if (hits.length > 1) return { ambiguous: hits };
   if (plans.length === 1) return { plan: plans[0] };
@@ -261,11 +261,11 @@ function main() {
     } else gated = true; // pr-create, pr-merge
 
     if (!gated) continue;
-    const pick = pickFeature(plans, candidates);
+    const pick = pickFeature(plans, candidates, base);
     if (!pick) continue;
     if (pick.ambiguous) {
-      // A commit or push on the base branch with several features in flight (none
-      // owning the base branch) passes when every one of them has a valid record.
+      // A commit or push on the base branch with several features in flight passes
+      // when every one of them has a valid record.
       if (intent.kind === 'commit' || intent.kind === 'push') {
         const lacking = pick.ambiguous.filter((p) => recordProblem(ctx.commonDir, p, base) !== null);
         if (!lacking.length) continue;
