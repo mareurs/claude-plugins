@@ -160,12 +160,8 @@ def run_user_prompt_submit(event: dict, plugin_root: Path, ppid: int) -> int:
     except Exception:
         pass
 
-    # Skill ledger: repeat-load advisories only (silent otherwise).
-    try:
-        for line in scan_from_event(event):
-            print(line)
-    except Exception:
-        pass
+    # Skill ledger: the statusline reads it. Prints nothing.
+    scan_from_event(event)
 
     # Summon bootstrap for /buddy:summon prompts (zero model tool calls).
     prompt = event.get("prompt") or ""

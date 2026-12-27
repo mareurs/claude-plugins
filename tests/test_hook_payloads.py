@@ -253,7 +253,6 @@ def test_the_check_without_claude(monkeypatch):
 NOT_SENT = {
     ("buddy/scripts/hook_entry.py", "timestamp"): "buddy adds it",
     ("buddy/scripts/hook_helpers.py", "timestamp"): "buddy adds it",
-    ("buddy/scripts/skill_ledger.py", "timestamp"): "buddy adds it",
     ("buddy/scripts/hook_helpers.py", "tool_output"): "the OpenCode adapter sends it",
     ("buddy/scripts/hook_helpers.py", "tool_error"): "the OpenCode adapter sends it",
     ("codescout-companion/hooks/wake-on-job-end.mjs", "tool_result"): "VS Code and Copilot",

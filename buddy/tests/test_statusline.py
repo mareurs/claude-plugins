@@ -525,8 +525,8 @@ def test_render_skills_line_from_ledger(tmp_path):
     (sd / "loaded_skills.json").write_text(json.dumps({
         "version": 1, "transcript_offset": 1,
         "skills": {
-            "codescout-companion:reconnaissance": {"first_ts": 1, "count": 1},
-            "superpowers:test-driven-development": {"first_ts": 2, "count": 1},
+            "codescout-companion:reconnaissance": {},
+            "superpowers:test-driven-development": {},
         },
     }))
     identity = {"version": 1, "form": "owl-of-clear-seeing", "name": "Lin",
