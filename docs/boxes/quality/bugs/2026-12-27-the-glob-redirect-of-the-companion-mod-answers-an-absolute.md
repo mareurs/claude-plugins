@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: The Glob redirect of the companion mod answers an absolute pattern with no files
+closed: 2026-12-27
 created: 2026-12-27
 entry_kind: bug
 log:
 - '2026-12-27 open created codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
+- '2026-12-27 open -> fixed codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
 severity: high
 status_since: 2026-12-27
 ---
@@ -25,3 +27,7 @@ status_since: 2026-12-27
 **Tests added:** none for the mod. The refusal has one: `tests/lib/ways-out-cases.mjs`, the Glob cases.
 
 **Resume:** move the split to a shared function, use it in the Glob handler, and add a case beside `Glob: answered with the paths from tree` in `codescout-companion/tests/companion-mod.test.ts`.
+
+## Closed
+
+Fixed in ecf77d33: `splitGlob` (`hooks/core/io.mjs`) moves the fixed start of an absolute, `./` or `../` pattern into `path`, for the Glob handler of the mod and for the refusal text. The mod test asserts the arguments sent to `tree` (red before the fix). Not run in a live Claude Code session. Reaches the profiles with the next `/reload-plugins`; a git-source install needs a release.
