@@ -1,7 +1,7 @@
 {
   "name": "codescout-companion",
   "description": "Companion plugin for codescout MCP server. Tells subagents how to use codescout, blocks Read/Grep/Glob/Edit/Write on source files, and auto-reindexes stale projects.",
-  "version": "1.30.2",
+  "version": "1.30.3",
   "author": {
     "name": "Marius"
   },
