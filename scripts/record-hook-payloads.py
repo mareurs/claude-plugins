@@ -321,8 +321,11 @@ def check(today):
 
 
 def installed_version(command):
+    """Asked in a throwaway home: `codex --version` makes a folder in its CODEX_HOME."""
     try:
-        out = subprocess.run([command, "--version"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=5).stdout
+        with tempfile.TemporaryDirectory(prefix="hook-payloads-", ignore_cleanup_errors=True) as home:
+            out = subprocess.run([command, "--version"], env={**os.environ, "HOME": home, "CODEX_HOME": home}, stdin=subprocess.DEVNULL,
+                                 capture_output=True, text=True, timeout=5).stdout
     except (OSError, ValueError, subprocess.SubprocessError):
         return ""
     found = re.match(r"(?:codex-cli )?(\d+(?:\.\d+)+)", out)

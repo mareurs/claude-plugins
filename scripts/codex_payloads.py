@@ -4,8 +4,9 @@
 The model has one tool, `exec`, which runs JavaScript: shell, apply_patch and MCP calls are made inside it, and each sends its own hook events.
 
 `matches`: for each matcher that a plugin of ours registers for Codex, the tools for which Codex ran a hook with it.
-`accepts`: for each output form (`form`) of our Codex hooks, whether Codex did what it asks. Read from what the model got next, or, for a form
-that hands the model nothing, from the status that Codex printed for the hook.
+`accepts`: for each output form (`form`) of our Codex hooks, whether Codex did what it asks (`landed`). Read from what the model got next and
+from the file that the call makes, or, for a form that hands the model nothing, from the status that Codex printed for the hook. Whether the
+person saw a `systemMessage` is not read: `codex exec` prints none.
 
 Not seen here: OpenAI's service answers with the `message` of spawn_agent as ciphertext, and a hook gets that; the scripted model sends plain text.
 """
@@ -53,6 +54,7 @@ CASES = {
 }
 EVENTS = ("SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "SubagentStart", "SubagentStop", "PreCompact", "Stop", "SessionEnd")
 TAP = "import sys\nraw = sys.stdin.read()\nwith open(sys.argv[1], 'a') as f:\n    f.write(raw.strip() + '\\n')\n"
+MARK = re.compile(r"landed-\d+-\d+-")
 MATCH_TAP = """import json, sys
 tool = json.load(sys.stdin)["tool_name"]
 with open(sys.argv[1], "a") as f:
@@ -116,7 +118,7 @@ SUBAGENT_CALLS = [bash("echo from-the-subagent"), mcp("edit_file", path="lines.t
 
 
 def forms():
-    """[(event, tool kind or "", output)]: what our hooks print in Codex. A marker LANDED is made unique for each."""
+    """[(event, tool kind or "", output)]: what our hooks print in Codex. Each LANDED becomes a mark of its own."""
     def of(event, **fields):
         return {"hookSpecificOutput": {"hookEventName": event, **fields}}
 
@@ -219,7 +221,7 @@ class Model:
 def codex_exec(top, hooks, script, subagent=()):
     """One `codex exec` in a new home below `top`, with these hooks. Returns (requests, what Codex printed)."""
     home, codex_home, repo = f"{top}/home", f"{top}/codex", f"{top}/repo"
-    for folder in (home, codex_home, repo):
+    for folder in (home, codex_home, repo, f"{top}/tmp"):
         shutil.rmtree(folder, ignore_errors=True)
         os.makedirs(folder)
     model = Model(script, subagent)
@@ -230,6 +232,8 @@ model_auto_compact_token_limit = {COMPACT_AT - 1}
 approval_policy = "never"
 sandbox_mode = "workspace-write"
 check_for_update_on_startup = false
+[features]
+plugins = false  # else it fetches the list of OpenAI's plugins, in a process that outlives the run
 [analytics]
 enabled = false
 [model_providers.scripted]
@@ -241,8 +245,8 @@ command = {json.dumps(shutil.which("codescout") or "codescout")}
 args = ["start"]
 default_tools_approval_mode = "approve"
 """)
-    env = {"HOME": home, "CODEX_HOME": codex_home, "PATH": f"{top}/bin:{os.environ['PATH']}", "LANG": "C.UTF-8", "XDG_STATE_HOME": f"{home}/state",
-           "XDG_CACHE_HOME": f"{home}/cache", "XDG_CONFIG_HOME": f"{home}/config", "CODESCOUT_RESIDENT_ROOT": f"{home}/resident"}
+    env = {"HOME": home, "CODEX_HOME": codex_home, "PATH": f"{top}/bin:{os.environ['PATH']}", "TMPDIR": f"{top}/tmp", "LANG": "C.UTF-8",
+           "XDG_STATE_HOME": f"{home}/state", "XDG_CACHE_HOME": f"{home}/cache", "XDG_CONFIG_HOME": f"{home}/config", "CODESCOUT_RESIDENT_ROOT": f"{home}/resident"}
     subprocess.run(["git", "init", "-q", "-b", "main", repo], env=env, check=True)
     Path(repo, "lines.txt").write_text("one\ntwo\n")
     try:
@@ -250,6 +254,8 @@ default_tools_approval_mode = "approve"
                               capture_output=True, text=True, timeout=120)
     finally:
         model.server.shutdown()
+    if done.returncode:
+        raise OSError(f"codex ended with exit code {done.returncode}: {(done.stdout + done.stderr)[-400:]}")
     return model.requests, done.stdout + done.stderr
 
 
@@ -278,9 +284,19 @@ def record_calls(top):
 
 
 def call_for(tool, text):
-    """The steps that make one call of this kind, with `text` in its input."""
-    return {"Bash": [bash(f"echo {text}")], "apply_patch": [patch(f"*** Add File: {text}.txt", "+x")], "mcp": [mcp("run_command", command=f"echo {text}")],
+    """The steps that make one call of this kind, with `text` in its input. A shell call and a patch make the file <text>.txt."""
+    return {"Bash": [bash(f"echo x > {text}.txt")], "apply_patch": [patch(f"*** Add File: {text}.txt", "+x")], "mcp": [mcp("run_command", command=f"echo x > {text}.txt")],
             SPAWN: [agents("spawn_agent", task_name=text.replace("-", "_"), message=text, fork_turns="none"), SPAWN_AND_WAIT[1]]}[tool]
+
+
+def landed(said, requests, ran):
+    """Did Codex do what this output asks: each marked part of it reached the model, and the call ran as the model wrote it unless the output
+    denies or rewrites it. A rewrite beside a deny asks nothing. `ran` is None when no file tells."""
+    out = said.get("hookSpecificOutput", {}) if isinstance(said, dict) else {}
+    denied = out.get("permissionDecision") == "deny"
+    asked = {k: v for k, v in out.items() if k != "updatedInput" or not denied} or said
+    return all(any(mark in request for request in requests) for mark in MARK.findall(json.dumps(asked))) \
+        and ran in (None, not denied and "updatedInput" not in out)
 
 
 def record_accepts(top):
@@ -288,27 +304,28 @@ def record_accepts(top):
     Path(top, "reply.py").write_text(REPLY)
     runs = [[]]
     for n, (event, tool, output) in enumerate(forms()):
-        said = json.loads(json.dumps(output).replace("LANDED", f"landed-{n}-"))
+        parts = iter(range(9))
+        said = json.loads(re.sub("LANDED", lambda _: f"landed-{n}-{next(parts)}-", json.dumps(output)))
         text = f"form-{n}-" if tool else '"stop_hook_active":false' if event == "Stop" else ""  # a Stop that always blocks never ends
-        entry = (event, tool, text, said, f"landed-{n}-" if said != output else "")
+        entry = (event, tool, text, said)
         run = runs[0] if tool else next((r for r in runs if all(e[0] != event for e in r)), None)
         if run is None:
             runs.append(run := [])
         run.append(entry)
     got = {}
     for run in runs:
-        Path(top, "replies.json").write_text(json.dumps([entry[:1] + entry[2:4] for entry in run]))
-        script = [step for _, tool, text, _, _ in run if tool for step in call_for(tool, text)]
+        Path(top, "replies.json").write_text(json.dumps([(event, text, said) for event, _, text, said in run]))
+        script = [step for _, tool, text, _ in run if tool for step in call_for(tool, text)]
         if any(event == "SubagentStart" for event, *_ in run) and not any(step.get("name") == "spawn_agent" for step in script):
             script += SPAWN_AND_WAIT
         requests, printed = codex_exec(top, {event: [hook(f"{top}/reply.py", f"{top}/replies.json")] for event in EVENTS}, script)
-        for event, tool, _, said, mark in run:
-            status = set(re.findall(rf"^hook: {event} (\w+)$", printed, re.MULTILINE))
-            if mark:
-                landed = any(mark in request for request in requests)
+        for event, tool, text, said in run:
+            if MARK.search(json.dumps(said)):
+                ran = Path(top, "repo", f"{text}.txt").exists() if tool and tool != SPAWN else None
+                got[form(event, tool, said)] = landed(said, requests, ran)
             else:
-                landed = status == ({"Completed"} if said["continue"] else {"Stopped"})
-            got[form(event, tool, said)] = landed
+                status = set(re.findall(rf"^hook: {event} (\w+)$", printed, re.MULTILINE))
+                got[form(event, tool, said)] = status == ({"Completed"} if said["continue"] else {"Stopped"})
     return dict(sorted(got.items()))
 
 

@@ -79,6 +79,64 @@ def test_without_codex_nothing_is_written(tmp_path):
     assert r.returncode == 2 and "NOT RECORDED" in r.stderr and list(tmp_path.iterdir()) == []
 
 
+def fake_codex(folder, script, monkeypatch):
+    (folder / "bin").mkdir()
+    (folder / "bin" / "codex").write_text(f"#!/bin/sh\n{script}\n")
+    (folder / "bin" / "codex").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{folder}/bin:{os.environ['PATH']}")
+
+
+def test_a_run_that_fails_after_the_first_writes_nothing(tmp_path, monkeypatch, capsys):
+    """Without the exit code each form of the failed run would be recorded as not accepted."""
+    fake_codex(tmp_path, '[ "$1" = --version ] && echo "codex-cli 1.2.3" && exit 0\necho broken >&2; exit 3', monkeypatch)
+    monkeypatch.setattr(codex, "record_calls", lambda top: ([SAID[name] for name in codex.CASES], SAID["matches"]))
+    assert rec.record(rec.from_codex, tmp_path / "out", codex.CASES) == 2
+    assert "exit code 3" in capsys.readouterr().err and not (tmp_path / "out").exists()
+
+
+def test_the_version_is_asked_in_a_home_of_its_own(tmp_path, monkeypatch):
+    """`codex --version` makes a folder in its CODEX_HOME."""
+    fake_codex(tmp_path, 'mkdir "$HOME/a" "$CODEX_HOME/b" && echo "codex-cli 1.2.3"', monkeypatch)
+    (tmp_path / "home").mkdir()
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path / "home"))
+    assert rec.installed_version("codex") == "1.2.3"
+    assert list((tmp_path / "home").iterdir()) == []
+
+
+# ---- the table of accepted forms
+
+def test_every_form_is_recorded():
+    assert set(SAID["accepts"]) == {codex.form(*form) for form in codex.forms()}, RECORD
+
+
+def pre(**fields):
+    return {"hookSpecificOutput": {"hookEventName": "PreToolUse", **fields}}
+
+
+DENY = {"permissionDecision": "deny", "permissionDecisionReason": "landed-1-0-"}
+CONTEXT = {"additionalContext": "landed-1-1-"}
+REWRITE = {"updatedInput": {"command": "echo landed-1-2-"}}
+
+
+@pytest.mark.parametrize("said, seen, ran, landed", [
+    (pre(**DENY, **CONTEXT), "landed-1-0- landed-1-1-", False, True),
+    (pre(**DENY, **CONTEXT), "landed-1-0-", False, False),
+    (pre(**DENY, **CONTEXT), "landed-1-1-", False, False),
+    (pre(**DENY), "landed-1-0-", True, False),
+    (pre(**DENY, **REWRITE), "landed-1-0-", False, True),
+    (pre(**REWRITE, **CONTEXT), "landed-1-1- landed-1-2-", False, True),
+    (pre(**REWRITE, **CONTEXT), "landed-1-1-", True, False),
+    (pre(**CONTEXT), "landed-1-1-", True, True),
+    (pre(**CONTEXT), "landed-1-1-", False, False),
+    ("landed-1-0-", "landed-1-0-", None, True),
+    ({"decision": "block", "reason": "landed-1-0-"}, "", None, False),
+], ids=["both-parts", "no-context", "no-reason", "refused-but-ran", "a-deny-wins", "both-rewritten", "not-rewritten", "advice", "advice-stopped-it",
+        "text", "no-block"])
+def test_a_form_lands_when_each_part_of_it_does(said, seen, ran, landed):
+    assert codex.landed(said, ["other", seen], ran) is landed
+
+
 # ---- our hooks on the recordings
 
 STUB = """#!/bin/sh
@@ -167,7 +225,7 @@ def goal(world, **params):
     world.says("goal", {"id": "g1", "augmentation": {"params": {"criterion": "do X", **params}}})
 
 
-# For each hook that can speak in Codex, a recorded payload on which it does.
+# For each registration of a hook that can speak in Codex, a recorded payload on which it does.
 def session_start(w):
     assert "codescout" in hook_said(w.fire(w.payload("session-start"))["session-start.mjs"])["additionalContext"]
 
@@ -179,6 +237,11 @@ def prompt(w):
 
 def summon(w):
     assert "debugging-yeti" in w.fire(w.payload("user-prompt-submit", prompt="/buddy:summon debugging-yeti"))["run.mjs"]
+
+
+def reload(w):
+    summon(w)
+    assert "debugging-yeti" in w.fire(w.payload("session-start-compact"))["run.mjs"]
 
 
 def subagent_start(w):
@@ -226,25 +289,47 @@ def failed_flush(w):
     assert "no space" in w.fire(w.payload("stop"))["box-flush-stop.mjs"]["systemMessage"]
 
 
-SPEAKS = {"session-start.mjs": session_start, "constitution-brief.mjs": prompt, "run.mjs": summon, "subagent-guidance.mjs": subagent_start,
-          "pre-tool-guard.mjs": native_patch, "pre-edit-guards.mjs": stamp, "explore-inject.mjs": spawn, "suspicious-zero-hint.mjs": no_match,
-          "cs-activate-project.mjs": activate, "goal-stop-hook.mjs": open_goal, "box-flush-stop.mjs": failed_flush}
+SPEAKS = {"SessionStart session-start.mjs": session_start, "SessionStart run.mjs": reload, "UserPromptSubmit constitution-brief.mjs": prompt,
+          "UserPromptSubmit run.mjs": summon, "SubagentStart subagent-guidance.mjs": subagent_start, "PreToolUse pre-tool-guard.mjs": native_patch,
+          "PreToolUse pre-edit-guards.mjs": stamp, "PreToolUse explore-inject.mjs": spawn, "PostToolUse suspicious-zero-hint.mjs": no_match,
+          "PostToolUse cs-activate-project.mjs": activate, "Stop goal-stop-hook.mjs": open_goal,
+          "Stop box-flush-stop.mjs": failed_flush}
+MAPS = "reads the maps of wake-on-job-end.mjs"
+BRIDGE = "session-bridge: a Rust binary, which this suite does not build"
 SILENT = {
-    "agent-guide-snapshot.mjs": "prints {}", "agent-guide-restore.mjs": "prints {}", "constitution-epoch-bump.mjs": "writes its state only",
-    "cs-post-tool.mjs": "speaks in Claude Code only (hostGate of core/verified-relocate.mjs)", "worktree-activate.mjs": "see MATCHES_NOTHING",
-    "wake-on-job-end.mjs": "ends at once: Codex ignores asyncRewake", "wake-missed-jobs.mjs": "reads the maps of wake-on-job-end.mjs",
-    "wake-vs-agent-stop.mjs": "reads the maps of wake-on-job-end.mjs", "run.sh": "session-bridge: a Rust binary, which this suite does not build",
+    "SubagentStart agent-guide-snapshot.mjs": "prints {}", "SubagentStop agent-guide-restore.mjs": "prints {}",
+    "PreCompact constitution-epoch-bump.mjs": "writes its state only",
+    "PostToolUse cs-post-tool.mjs": "speaks in Claude Code only (hostGate of core/verified-relocate.mjs)",
+    "PostToolUse worktree-activate.mjs": "see MATCHES_NOTHING", "PostToolUse wake-on-job-end.mjs": "ends at once: Codex ignores asyncRewake",
+    "SessionStart wake-missed-jobs.mjs": MAPS, "UserPromptSubmit wake-missed-jobs.mjs": MAPS, "Stop wake-vs-agent-stop.mjs": MAPS,
+    "SessionEnd run.mjs": "writes its state only", "PostToolUse run.mjs": "writes its state only", "PostToolUseFailure run.mjs": "Codex has no such event",
+    "SessionStart run.sh": BRIDGE, "UserPromptSubmit run.sh": BRIDGE, "PostToolUse run.sh": BRIDGE,
 }
 
 
-@pytest.mark.parametrize("script", SPEAKS)
-def test_a_hook_reads_what_codex_sends_and_codex_acts_on_its_answer(world, script):
-    SPEAKS[script](world)
+@pytest.mark.parametrize("hook", SPEAKS)
+def test_a_hook_reads_what_codex_sends_and_codex_acts_on_its_answer(world, hook):
+    SPEAKS[hook](world)
+
+
+@pytest.mark.parametrize("name", codex.CASES)
+def test_codex_acts_on_every_answer_and_a_silent_hook_is_silent(world, name):
+    assert not {f"{codex.CASES[name][0]} {script}" for script in world.fire(world.payload(name))} & set(SILENT)
+
+
+def test_a_compaction_lets_the_rules_be_said_again(world):
+    prompt(world)
+    [seen] = (world.repo / ".codescout" / "constitution-seen").iterdir()
+    before = json.loads(seen.read_text())["epoch"]
+    assert world.fire(world.payload("pre-compact")) == {}
+    assert json.loads(seen.read_text())["epoch"] == before + 1
 
 
 def test_every_registered_hook_has_a_case():
-    commands = [h["command"] for file in codex.registries() for groups in json.loads(file.read_text())["hooks"].values() for g in groups for h in g["hooks"]]
-    assert {re.search(r"/hooks/([\w.-]+)", c)[1] for c in commands} == {*SPEAKS, *SILENT}
+    """By event and script: a hook that is registered on one more event needs a case there too."""
+    registered = {f"{event} {re.search(r'/hooks/([\w.-]+)', h['command'])[1]}" for file in codex.registries()
+                  for event, groups in json.loads(file.read_text())["hooks"].items() for g in groups for h in g["hooks"]}
+    assert registered == {*SPEAKS, *SILENT}
 
 
 @pytest.mark.parametrize("by", ["pre-mcp-edit", "subagent-pre-mcp-edit"])
