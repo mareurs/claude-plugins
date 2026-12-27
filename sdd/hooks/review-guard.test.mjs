@@ -114,13 +114,13 @@ test('feature name: frontmatter feature wins over the spec path', () => {
   assert.match(out.permissionDecisionReason, /\/sdd:approve review login\b/);
 });
 
-test('commit on base with two active plans: deny asking which feature', () => {
+test('commit on base with two active plans: deny naming the review of each', () => {
   const root = repo();
   addActivePlan(root, 'a', 'feat/a');
   addActivePlan(root, 'b', 'feat/b');
   const out = parse(run(bash(root, 'git commit -m x')));
   assert.equal(out.permissionDecision, 'deny');
-  assert.match(out.permissionDecisionReason, /which feature/i);
+  assert.match(out.permissionDecisionReason, /review a\..*review b\./);
 });
 
 test('no active plan: nothing to review, commit on base passes', () => {
@@ -194,9 +194,9 @@ test('merge on base: the plan whose branch is the source decides', () => {
   assert.equal(run(bash(root, 'git merge feat/a')), '');
   record(root, 'b');
   assert.equal(run(bash(root, 'git merge feat/b')), '');
-  // no branch match and two plans: ask which
+  // no branch match and two plans: no approval can release it before a plan names the branch
   const other = parse(run(bash(root, 'git merge feat/zzz')));
-  assert.match(other.permissionDecisionReason, /which feature/i);
+  assert.match(other.permissionDecisionReason, /Exactly one of them must name the branch/);
 });
 
 test('merge on a feature branch passes', () => {
@@ -493,7 +493,7 @@ test('I5: a commit on base with several active plans passes when every one has a
   // one record missing: still denied, naming the features
   const out = parse(run(bash(root, 'git commit -m x')));
   assert.equal(out.permissionDecision, 'deny');
-  assert.match(out.permissionDecisionReason, /which feature/i);
+  assert.match(out.permissionDecisionReason, /each of them has one\. .*review b\./);
   record(root, 'b');
   assert.equal(run(bash(root, 'git commit -m x')), '');
   assert.equal(run(bash(root, 'git push')), '');

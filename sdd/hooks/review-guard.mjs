@@ -269,8 +269,10 @@ function main() {
       const lacking = pick.ambiguous.filter((p) => recordProblem(ctx.commonDir, p, base) !== null);
       if ((intent.kind === 'commit' || intent.kind === 'push') && !lacking.length) continue;
       const names = pick.ambiguous.map(featureOf).join(', ');
-      const missing = lacking.length ? ` ${lacking.map(featureOf).join(', ')} ${lacking.length === 1 ? 'has' : 'have'} no review approval matching the branch tip.` : '';
-      report(`Integration into ${base} needs a review approval, but more than one active plan applies (${names}).${missing} Say which feature this is for, then ask the user to run /sdd:approve review <feature>.`);
+      const next = intent.kind === 'commit' || intent.kind === 'push'
+        ? `A ${intent.kind} passes when each of them has one. ${lacking.map((p) => recordProblem(ctx.commonDir, p, base)).join(' ')}`
+        : 'Exactly one of them must name the branch you integrate in its `branch:` (run `gh` on that branch). Then ask the user to run /sdd:approve review <feature>.';
+      report(`Integration into ${base} needs a review approval, but more than one active plan applies (${names}). ${next}`);
       return;
     }
     const problem = recordProblem(ctx.commonDir, pick.plan, base);
