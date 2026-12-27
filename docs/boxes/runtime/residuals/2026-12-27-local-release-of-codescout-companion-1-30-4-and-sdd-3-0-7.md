@@ -17,7 +17,7 @@ Design `docs/superpowers/specs/2026-12-27-codex-recordings-and-ways-out-design.m
 
 ## Now
 
-**Decided** (operator, 2026-12-28, operator-msg-122: "da, la următoarea schimbare din codescout-companion, cu push"). The trigger is the next change of `codescout-companion/` after `821f4d05`. Then, in this order:
+**Decided** (operator, 2026-12-28, operator-msg-122: "da, la următoarea schimbare din codescout-companion, cu push"). The trigger is the next change of shipped code or text in `codescout-companion/` after `821f4d05`; a change of tests only (`a5f3c7f5`) is none. Then, in this order:
 1. Take the four hooks that can do nothing out of `codex-hooks.json` (`quality/bugs/2026-12-27-codex-hooks-json-registers-four-hooks-that-can-do-nothing-in`), and close that bug.
 2. `NO_PUSH=1 ./scripts/release.sh codescout-companion` and the same for `sdd`. Not released yet: `70abff56` (sdd), `f25314b7` and `821f4d05` (companion).
 3. `git push origin <sha>:refs/heads/experiments-micurs`; read `git log origin/experiments-micurs..HEAD` first, because other sessions commit here too.
