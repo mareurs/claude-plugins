@@ -79,7 +79,7 @@ A push to another branch passes with none of these checks. The parity check is d
 
 ## Where to push
 
-Pushes of this repository go to `origin` `experiments-micurs`, not `main` (operator, 2026-12-25): `git push origin <sha>:refs/heads/experiments-micurs`. The operator had `experiments-albert` deleted: do not make it again. Name the remote and the branch each time: local `main` can track another remote (`desktop`), whose folder does not exist on every machine.
+Pushes of this repository go to `origin` `experiments-micurs`, not `main` (operator, 2026-12-25): `git push origin <sha>:refs/heads/experiments-micurs`. The operator had `experiments-albert` deleted: do not make it again. Name the remote and the branch each time: local `main` can be without an upstream, and then git refuses a bare `git push` and proposes `git push --set-upstream origin main`, which publishes; do not follow it.
 
 A push to `origin/main` publishes to everyone who installs from GitHub and starts the workflow `auto-bump`, which can commit version bumps. Push there only when the operator names `main`.
 
