@@ -175,6 +175,14 @@ test('push: to base is gated, without a ref from a feature branch passes', () =>
   assert.equal(run(bash(wt, 'git push origin main')), '');
 });
 
+test('push: a redirect is no ref, so a push without a ref from the base stays gated', () => {
+  const root = repo();
+  addActivePlan(root, 'a', 'feat/a');
+  for (const command of ['git push origin 2>&1 | tail', 'git push origin > log.txt', 'git push origin >/dev/null 2>&1', 'git push 2>&1']) {
+    assert.match(run(bash(root, command)), /"deny"/, command);
+  }
+});
+
 test('detached HEAD commit passes', () => {
   const root = repo();
   addActivePlan(root, 'a');

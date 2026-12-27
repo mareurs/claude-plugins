@@ -135,6 +135,17 @@ export function traverse(command, visit) {
 
 const dirKey = (d) => (d === undefined ? '' : d === null ? '\0?' : d);
 
+// The arguments that are neither an option nor a redirect, without the values of both.
+function positionals(args, optWithValue) {
+  const out = [];
+  for (let k = 0; k < args.length; k++) {
+    const a = args[k];
+    if (optWithValue.has(a) || /^\d*(>>?|<)$/.test(a)) k++;
+    else if (!a.startsWith('-') && !/^\d*[<>]/.test(a)) out.push(a);
+  }
+  return out;
+}
+
 function parseGit(toks, cwdState, branches) {
   let i = 1;
   let eff = cwdState;
@@ -179,25 +190,12 @@ function parseGit(toks, cwdState, branches) {
   if (sub === 'commit') return [withState({ kind: 'commit' })];
   if (sub === 'merge') {
     if (args.some((a) => a === '--abort' || a === '--quit')) return [];
-    const refs = [];
-    for (let k = 0; k < args.length; k++) {
-      const a = args[k];
-      if (MERGE_OPT_WITH_VALUE.has(a) || /^\d*(>>?|<)$/.test(a)) { k++; continue; } // an option or a redirect, and its value
-      if (a.startsWith('-') || /^\d*[<>]/.test(a)) continue;
-      refs.push(a);
-    }
+    const refs = positionals(args, MERGE_OPT_WITH_VALUE);
     if (!refs.length) return [withState({ kind: 'merge' })];
     return [withState({ kind: 'merge', mergeRef: refs[0], ...(refs.length > 1 && { moreRefs: true }) })];
   }
   if (sub === 'push') {
-    const pos = [];
-    for (let k = 0; k < args.length; k++) {
-      const a = args[k];
-      if (PUSH_OPT_WITH_VALUE.has(a)) { k++; continue; }
-      if (a.startsWith('-')) continue;
-      pos.push(a);
-    }
-    const refs = pos.slice(1);
+    const refs = positionals(args, PUSH_OPT_WITH_VALUE).slice(1);
     if (!refs.length) return [withState({ kind: 'push' })];
     return refs.map((r) => withState({ kind: 'push', pushRef: pushDst(r) }));
   }
