@@ -120,7 +120,8 @@ test('commit on base with two active plans: deny naming the review of each', () 
   addActivePlan(root, 'b', 'feat/b');
   const out = parse(run(bash(root, 'git commit -m x')));
   assert.equal(out.permissionDecision, 'deny');
-  assert.match(out.permissionDecisionReason, /review a\..*review b\./);
+  assert.equal(out.permissionDecisionReason, 'A commit on main needs a valid review approval for each active plan, and a, b have none: ' +
+    'ask the user to run /sdd:approve review a and /sdd:approve review b.');
 });
 
 test('no active plan: nothing to review, commit on base passes', () => {
@@ -196,7 +197,29 @@ test('merge on base: the plan whose branch is the source decides', () => {
   assert.equal(run(bash(root, 'git merge feat/b')), '');
   // no branch match and two plans: no approval can release it before a plan names the branch
   const other = parse(run(bash(root, 'git merge feat/zzz')));
-  assert.match(other.permissionDecisionReason, /Exactly one of them must name the branch/);
+  assert.match(other.permissionDecisionReason, /name the feature branch you integrate, never main, in its `branch:`\. Then/);
+  const pr = parse(run(bash(root, 'gh pr merge 1')));
+  assert.match(pr.permissionDecisionReason, /in its `branch:` \(run `gh` on that branch\)\. Then/);
+});
+
+test('commit on base with several plans: a deleted branch and a moved tip keep their own words', () => {
+  const root = repo();
+  for (const f of ['a', 'b', 'c']) {
+    git(root, 'branch', `feat/${f}`);
+    addActivePlan(root, f, `feat/${f}`);
+  }
+  record(root, 'b');
+  record(root, 'c');
+  git(root, 'branch', '-D', 'feat/b');
+  git(root, 'checkout', '-q', 'feat/c');
+  git(root, 'commit', '-q', '--allow-empty', '-m', 'later');
+  git(root, 'checkout', '-q', 'main');
+  const reason = parse(run(bash(root, 'git commit -m x'))).permissionDecisionReason;
+  assert.match(reason, /^A commit on main needs [^.]*, and a has none: ask the user to run \/sdd:approve review a\. /);
+  assert.match(reason, /feat\/b .*cannot be read.*\/sdd:approve done b;/);
+  assert.match(reason, /Commits were added to feat\/c .*\/sdd:approve review c\.$/);
+  record(root, 'a');
+  assert.match(parse(run(bash(root, 'git commit -m x'))).permissionDecisionReason, /^A commit on main needs a valid review approval for each active plan\. /);
 });
 
 test('merge on a feature branch passes', () => {
@@ -493,7 +516,7 @@ test('I5: a commit on base with several active plans passes when every one has a
   // one record missing: still denied, naming the features
   const out = parse(run(bash(root, 'git commit -m x')));
   assert.equal(out.permissionDecision, 'deny');
-  assert.match(out.permissionDecisionReason, /each of them has one\. .*review b\./);
+  assert.match(out.permissionDecisionReason, /and b has none: .*review b\./);
   record(root, 'b');
   assert.equal(run(bash(root, 'git commit -m x')), '');
   assert.equal(run(bash(root, 'git push')), '');
