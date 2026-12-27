@@ -19,7 +19,7 @@ export const SCRATCH_SESSION_TEXT = [
   'At the start of every task, before your first change, file your plan with its body: `codescout box scratch add --kind plan --title T --text body -` (body on stdin): **Goal** in the operator\'s words and **Done when**; two lines are enough for a small task. A larger one adds **Steps**, or the path of the plan file that holds them. When you find something and leave it, file it at once as a `residual`, or as a `question` if the operator must decide. After a compaction this box is what you have left. When "Done when" holds, run `codescout box scratch close <entry> done`; a new task gets a new plan.',
   'Before your final answer, run `codescout box scratch add --kind residual --title T` once for each step of your task that you leave undone; the next session reads it.',
   'Kinds: note|todo|question|ruling|plan|friction|residual. File a `friction` when a call cost you a turn.',
-  'Entries are kept 14 days after the session stops. `codescout box scratch promote <entry> --to <box>/<collection>` moves what lasts; the next `codescout box` in the main checkout promotes open `friction` and `residual` entries if a target exists.',
+  'Entries are kept 14 days after the session stops. `codescout box scratch promote <entry> --to <box>/<collection>` moves what lasts; the next `codescout box` in the main checkout promotes open `friction`, `residual`, `question` and `ruling` entries if a target exists.',
 ].join('\n');
 
 const entries = (n) => `${n} open ${n === 1 ? 'entry' : 'entries'}`;

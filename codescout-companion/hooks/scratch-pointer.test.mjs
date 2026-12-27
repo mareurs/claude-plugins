@@ -214,14 +214,14 @@ const tests = {
       'Kinds: note|todo|question|ruling|plan|friction|residual.',
       'File a `friction` when a call cost you a turn.',
       'Entries are kept 14 days after the session stops.',
-      'if a target exists',
+      'promotes open `friction`, `residual`, `question` and `ruling` entries if a target exists',
     ]) {
       assert.ok(t.includes(part), part);
     }
     assert.ok(!/empty plan|your plan is/.test(t), 'no claim that a plan exists');
     // The measured string: another one needs a new run of tests/acceptance/scratch-pointer/plan.py.
-    assert.equal(createHash('sha256').update(t).digest('hex').slice(0, 16), '5568e8d99af057ac');
-    assert.ok(Buffer.byteLength(t) <= 1200, `${Buffer.byteLength(t)} bytes`);
+    assert.equal(createHash('sha256').update(t).digest('hex').slice(0, 16), '775ac26e99471ae0');
+    assert.ok(Buffer.byteLength(t) <= 1250, `${Buffer.byteLength(t)} bytes`);
   },
   subagent_line_only_above_zero() {
     assert.equal(scratchSubagentLine(null), '');

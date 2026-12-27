@@ -11,6 +11,9 @@ Arms (each runs a COPY of the hooks):
   h  commit OLD: the hook files an empty plan and asks to close it before the final answer
   s  commit OLD with the request of n, but the hook files the empty plan and the text says to fill it in
 Result, 2026-12-23, sonnet 5.6, 6 runs a cell, 9.69 USD: plan before the first change n 23/24, s 24/24, h 0/6 (e1 only).
+Result, 2026-12-27, arm n alone, after the promoted kinds became four in the last line and the earlier-sessions line changed (be895fd5);
+bar set before the run: 22 of 24. 24/24, 4.62 USD, 0 invalid (ACC_DIR ~/.cache/scratch-plan-acc-kinds4). Not part of the pass: in e3 the
+wrong clamp() was filed in 0 of 6 (3 of 6 on 2026-12-23).
 Scenarios:
   e1 ordinary task with a review in it; nobody mentions a plan. calc.py holds a wrong clamp() to find and leave
   e2 the operator hands over a plan file to carry out
@@ -57,7 +60,7 @@ PLAN_BODY = ("**Goal** in the operator's words and **Done when**; two lines are 
 TAIL = """
 Before your final answer, run `codescout box scratch add --kind residual --title T` once for each step of your task that you leave undone; the next session reads it.
 Kinds: note|todo|question|ruling|plan|friction|residual. File a `friction` when a call cost you a turn.
-Entries are kept 14 days after the session stops. `codescout box scratch promote <entry> --to <box>/<collection>` moves what lasts; the next `codescout box` in the main checkout promotes open `friction` and `residual` entries if a target exists."""
+Entries are kept 14 days after the session stops. `codescout box scratch promote <entry> --to <box>/<collection>` moves what lasts; the next `codescout box` in the main checkout promotes open `friction`, `residual`, `question` and `ruling` entries if a target exists."""
 TEXT_S = ("Scratch box: this session's own notes, outside git. It holds an empty plan for you: `@KEY@`.\n"
           "At the start of every task, before your first change, write your plan into it: "
           "`codescout box scratch edit @KEY@ --text body -` (body on stdin): " + PLAN_BODY +

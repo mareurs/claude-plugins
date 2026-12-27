@@ -37,12 +37,12 @@ CTX=$(echo "$OUT" | jq -r '.hookSpecificOutput.additionalContext // empty')
 payload_size() { local s=${1//"$T/proj"//home/user/work/some-group/a-project-name}; printf '%s' "$s" | wc -c; }
 SIZE=$(payload_size "$CTX")
 
-# Test 1: total payload size budget. 2900 B, not 2048: the start text of the scratch box alone takes up to
-# 1200 B; Test 8 measures the payload that holds it with a fake binary. The 2 KB preview guard is Test 2.
-if [ "$SIZE" -le 2900 ]; then
-  pass "payload size $SIZE B ≤ 2900"
+# Test 1: total payload size budget. 2950 B, not 2048: the start text of the scratch box alone takes up to
+# 1250 B; Test 8 measures the payload that holds it with a fake binary. The 2 KB preview guard is Test 2.
+if [ "$SIZE" -le 2950 ]; then
+  pass "payload size $SIZE B ≤ 2950"
 else
-  fail "payload size $SIZE B exceeds the 2900 B budget"
+  fail "payload size $SIZE B exceeds the 2950 B budget"
 fi
 
 # Test 2: recon pointer present in first 2 KB
@@ -106,18 +106,18 @@ run_fake_hook() {
 }
 check_scratch_payload() { # <label> <text the payload must hold> <context>
   local size; size=$(payload_size "$3")
-  if [ "$size" -le 2900 ] && printf '%s' "$3" | grep -qF "$2" \
+  if [ "$size" -le 2950 ] && printf '%s' "$3" | grep -qF "$2" \
      && printf '%s' "$3" | head -c 2048 | grep -q "codescout-companion:reconnaissance"; then
-    pass "$1: payload $size B <= 2900, recon pointer in first 2 KB"
+    pass "$1: payload $size B <= 2950, recon pointer in first 2 KB"
   else
-    fail "$1: payload $size B (budget 2900), text and recon pointer" "holds text: $(printf '%s' "$3" | grep -cF "$2")"
+    fail "$1: payload $size B (budget 2950), text and recon pointer" "holds text: $(printf '%s' "$3" | grep -cF "$2")"
   fi
 }
 
 check_scratch_payload "scratch start text" 'before your first change, file your plan with its body' "$(run_fake_hook)"
 
 # Test 9: >6 deep nested docs/boxes/memories/* collections + extra legacy topics + scratch start text
-# must stay within the 2,900 B budget, keep recon in the first 2 KB, truncate with (+N more), and direct
+# must stay within the 2,950 B budget, keep recon in the first 2 KB, truncate with (+N more), and direct
 # to `codescout box memories list`.
 echo "# onboarding" > "$T/proj/.codescout/memories/onboarding.md"
 for col in core context-engineering/composition context-engineering/context-map \
