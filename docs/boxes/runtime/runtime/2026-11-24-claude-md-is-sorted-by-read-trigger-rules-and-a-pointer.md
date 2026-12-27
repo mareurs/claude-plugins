@@ -3,7 +3,7 @@ kind: entry
 status: open
 title: 'CLAUDE.md is sorted by read trigger: rules and a pointer table stay, facts and measurements live in memory topics'
 anchors:
-- CLAUDE.md#Where things live sha256:08532b7eb4fffd4db47c2e6c9de5c4a71b9602567c45714010f1be47e12b46bf
+- CLAUDE.md#Where things live sha256:feaa563f9e6ffd468fbe0841bbd45773d6beda42efe59754456e97044a63f1dc
 created: 2026-11-24
 entry_kind: decision
 log:
@@ -14,7 +14,8 @@ log:
 - '2026-12-12 open confirmed codescout:6a1812b9-9030-4cc7-b643-d3635ab5af6c'
 - '2026-12-25 open confirmed codescout:f89fb351-d513-4860-a36f-08913d1233cd'
 - '2026-12-26 open confirmed codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
-status_since: 2026-12-26
+- '2026-12-27 open confirmed codescout:a703132e-7c6c-4bb0-a792-a09ab1016d6e'
+status_since: 2026-12-27
 topics:
 - claude-md
 ---
@@ -42,3 +43,5 @@ topics:
 2026-12-25: 2026-12-25: checked the section "Where things live" against the version of 1ebc1b28. Two rows were added or reworded (`plugin-versioning-updates`, `plugin-load-channels`) and each names an existing memory topic. The rule is unchanged.
 
 2026-12-26: The row of § Where things live for `where-agents-listen` was reworded on 2026-12-26 (commit 68f1e4c4); the table still holds pointers only.
+
+2026-12-27: 2026-12-27: the file was cut from 17.8 KB to 7.6 KB under this rule. The table "Where things live" now says before which step to read which topic; it still holds pointers only.
