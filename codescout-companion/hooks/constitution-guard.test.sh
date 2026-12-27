@@ -11,6 +11,7 @@ FAIL=0
 STUB_DIR=$(mktemp -d)
 cat > "$STUB_DIR/codescout" <<'EOF'
 #!/bin/bash
+[ -n "${CS_ARGS_FILE:-}" ] && echo "$3" > "$CS_ARGS_FILE"
 echo "${CS_STUB_RESPONSE:-[]}"
 EOF
 chmod +x "$STUB_DIR/codescout"
@@ -50,6 +51,16 @@ mkinput() {
 
 export CS_STUB_RESPONSE='[]'
 assert "no matches -> allow" "$(mkinput s1 src/x.kt)" "allow"
+
+# The globs of a rule start at the repository root, and a native Edit sends an absolute path.
+export CS_ARGS_FILE="$STUB_DIR/args"
+asked() {
+  echo "$2" | node "$HOOK" >/dev/null
+  if [ "$(cat "$CS_ARGS_FILE")" = "$3" ]; then PASS=$((PASS+1)); else FAIL=$((FAIL+1)); echo "FAIL: $1 — asked for '$(cat "$CS_ARGS_FILE")', expected '$3'"; fi
+}
+asked "a file of the project is asked for from its root" "$(mkinput s1 "$PROJECT/src/x.kt")" "src/x.kt"
+asked "a file outside the project keeps its path" "$(mkinput s1 "$PROJECT-other/x.kt")" "$PROJECT-other/x.kt"
+asked "a relative path stays as it is" "$(mkinput s1 src/x.kt)" "src/x.kt"
 
 export CS_STUB_RESPONSE='[{"id":"C-1","tracker_id":"t1","title":"T","rule":"R"}]'
 rm -rf "$PROJECT/.codescout/constitution-seen"

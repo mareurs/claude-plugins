@@ -236,9 +236,12 @@ export async function constitutionDenyReason(input, io) {
   // often narrower than the shell's). Absent/failed → no enforcement (fail-open).
   const csBin = await resolveCodescoutBinary(cwd, io);
   if (!csBin) return null;
+  const root = await resolveProjectRoot(cwd, io);
   const rulesOf = async (path) => {
     try {
-      const res = await io.run([csBin, 'constitution-check', '--path', path, '--project', cwd]);
+      // The globs of a rule start at the root of the project; a native edit names its file by an absolute path.
+      const inRoot = path.startsWith(`${root}/`) ? path.slice(root.length + 1) : path;
+      const res = await io.run([csBin, 'constitution-check', '--path', inRoot, '--project', cwd]);
       const rules = res && res.exitCode === 0 ? JSON.parse(res.stdout) : [];
       return Array.isArray(rules) ? rules : [];
     } catch {
@@ -256,10 +259,10 @@ export async function constitutionDenyReason(input, io) {
   });
   if (matches.size === 0) return null;
 
-  // Resolve cwd to the project root: a session started in a subdirectory used to
+  // In the project root: a session started in a subdirectory used to
   // plant a stray .codescout/constitution-seen/ there, invisible to the root one.
   // docs/issues/archive/2026-08-31-buddy-session-dir-treats-cwd-as-project-root.md
-  const stateFile = join(await resolveProjectRoot(cwd, io), '.codescout', 'constitution-seen', `${sessionId}.json`);
+  const stateFile = join(root, '.codescout', 'constitution-seen', `${sessionId}.json`);
   let state = { ...DEFAULT_STATE };
   const text = await io.read(stateFile);
   if (text !== null) {
