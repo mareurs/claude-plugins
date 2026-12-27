@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # release.sh — one-shot release for cache-based directory-source plugins
 # (buddy, codescout-companion). Collapses the whole version-bump "dance"
-# documented in CLAUDE.md § "When bumping a plugin version" into a single command.
+# (memory `development-commands` § Version Bump) into a single command.
 #
 # Usage:
 #   ./scripts/release.sh <plugin> [<version>|patch|minor|major]   # default: patch

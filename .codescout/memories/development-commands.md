@@ -15,13 +15,17 @@ cd buddy && pytest
 
 ## Manual Hook Testing
 
-```bash
-# Hooks are node (.mjs), not bash — pipe the event JSON on stdin
-echo '{"cwd":"/some/path","hook_event_name":"SessionStart"}' \
-  | node codescout-companion/hooks/session-start.mjs
+Work in a throwaway project and redirect the state directories. A hand run with a `session_id` from inside a live session stamps that session's codescout server with the id you gave, and every later `codescout box scratch` call of the session then writes into a box that does not exist.
 
-echo '{"cwd":"/some/path","tool_name":"Read","tool_input":{"file_path":"/src/foo.rs"}}' \
-  | node codescout-companion/hooks/pre-tool-guard.mjs
+```bash
+# Hooks are node (.mjs), not bash: pipe the event JSON on stdin
+T=$(mktemp -d); mkdir -p "$T/proj/.codescout"; echo '[project]' > "$T/proj/.codescout/project.toml"
+run() { XDG_STATE_HOME="$T/state" CODESCOUT_RESIDENT_ROOT="$T/resident" node "codescout-companion/hooks/$1"; }
+echo '{"cwd":"'"$T"'/proj","session_id":"hand-test","source":"startup","hook_event_name":"SessionStart"}' \
+  | run session-start.mjs
+
+echo '{"cwd":"'"$T"'/proj","tool_name":"Read","tool_input":{"file_path":"/src/foo.rs"}}' \
+  | run pre-tool-guard.mjs
 ```
 
 The `.sh` names this section used to give (`session-start.sh`, `pre-tool-guard.sh`) no
@@ -58,6 +62,19 @@ pytest) → bump `plugin.json` + the README table → `check-versions.sh` → co
 versioned cache in every configured Claude Code profile that has the plugin → repoint `version` +
 `installPath` in each install record → sanity loop → `check-profile-parity.sh` (step 6.5) → push. `NO_PUSH=1` dry-runs it;
 `SKIP_TESTS=1` skips the suites. **The script header is authoritative.**
+
+### Release profiles (`.env`)
+
+The release scripts read the profile rosters from the Git-ignored `.env` at the checkout root: JSON arrays of absolute or `~`-relative directories, each on one line.
+
+```dotenv
+CLAUDE_PROFILES=["~/.claude","~/profiles/alternate"]
+CODEX_PROFILES=["~/.codex"]
+```
+
+An environment variable with the same name overrides the file. With no roster for a harness, the scripts use its active config directory (`CLAUDE_CONFIG_DIR` or `CODEX_HOME`), then its standard home directory.
+
+### After the release
 
 If step 6.5 reports `MARKETPLACE SKEW`, the release has already committed and seeded the caches but did not push. Refresh the stale marketplace clone from the profile with the newest HEAD (`rsync -a --delete`, after checking for symlinks), re-run `./scripts/check-profile-parity.sh`, then `git push`.
 
