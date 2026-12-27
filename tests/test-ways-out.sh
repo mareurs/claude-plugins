@@ -6,5 +6,6 @@ set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 COVERAGE="$(mktemp -d "${TMPDIR:-/tmp}/ways-out-XXXXXX")"
 trap 'rm -rf "$COVERAGE"' EXIT
-env -u CLAUDE_CODE_SESSION_ID -u CODESCOUT_SESSION HOME="$COVERAGE/home" NODE_V8_COVERAGE="$COVERAGE" \
+H="$COVERAGE/home"
+env -u CLAUDE_CODE_SESSION_ID -u CODESCOUT_SESSION HOME="$H" BUDDY_HOME="$H/.buddy" CLAUDE_CONFIG_DIR="$H/.claude" XDG_STATE_HOME="$H/state" NODE_V8_COVERAGE="$COVERAGE" \
   node --expose-internals "$ROOT/tests/lib/ways-out.mjs"
