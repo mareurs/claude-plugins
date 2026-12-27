@@ -1,12 +1,14 @@
 ---
 kind: entry
-status: open
+status: done
 title: 'Buddy: the process on every tool call feeds five moods and the plan focus: async, or drop them?'
+closed: 2026-12-27
 created: 2026-12-27
 entry_kind: question
 log:
 - '2026-12-27 open created codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
 - '2026-12-27 edited:topics codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
+- '2026-12-27 open -> done codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
 status_since: 2026-12-27
 topics:
 - hooks
@@ -35,3 +37,7 @@ A second implementation inside the Claude Code mod was rejected: OpenCode needs 
 **A yes to 1 starts:** the two fields in `buddy/hooks/hooks.json` and a test that pins them. **A yes to 2 starts:** the deletion with its tests and README lines.
 
 **Confidence:** high for 1. **Not checked:** a live Codex run; a hook that ends during a compaction.
+
+## Closed
+
+**Answer (given for the operator, 2026-12-27: "da, în ordinea propusă"): option 1.** `async` is on PostToolUse and PostToolUseFailure (`d049e038`), pinned by a test. Checked live with buddy as shipped: 21 of 21 calls counted in 3 runs. The five moods and the plan focus stay. **Revisit when:** a mood is visibly wrong, or Codex refuses the field.
