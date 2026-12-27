@@ -84,14 +84,22 @@ function newestCheckpoint(buf) {
 }
 
 /**
- * Whether the model opened the installed file of a codescout-companion skill in this conversation. Reads the whole
- * transcript, so it is for the call after a compaction only. The `plugins/` directory tells it from the source file.
+ * Whether this conversation loaded a codescout-companion skill: the model opened its installed file, or the user
+ * started it as `/codescout-companion:<skill>`, which agy expands into the user row with the path above the text.
+ * Reads the whole transcript, so it is for the call after a compaction only. The `plugins/` directory tells the
+ * installed file from the source file.
  */
-export function openedSkill(transcriptPath, skill) {
+export function loadedSkill(transcriptPath, skill) {
   const file = `/plugins/codescout-companion/skills/${skill}/SKILL.md`;
   return readFileSync(transcriptPath, 'utf8')
     .split('\n')
-    .some((line) => line.includes(file) && JSON.stringify(parseRow(line)?.tool_calls ?? '').includes(file));
+    .some((line) => {
+      if (!line.includes(file)) return false;
+      const row = parseRow(line);
+      if (JSON.stringify(row?.tool_calls ?? '').includes(file)) return true;
+      const [, path = ''] = (row?.type === 'USER_INPUT' && /<SKILL>[^\n]*The path to the skill file is:\n([^\n]+)/.exec(row.content)) || [];
+      return path.trim().endsWith(file);
+    });
 }
 
 /**

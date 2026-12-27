@@ -18,7 +18,7 @@ status_since: 2026-12-27
 
 **Fix:** the post-compact block of the companion ends with the text of the skill when the transcript holds a call that opened its installed file.
 
-**Not covered:** a skill that the user starts with a slash command (not measured).
+**Also covered since the follow-up:** the skill that the user starts with `/codescout-companion:reconnaissance`. agy expands it into the user row; it was lost too (NONE after the compaction), and with the follow-up the model quotes it.
 
 ## Closed
 

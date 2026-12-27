@@ -386,11 +386,23 @@ test('a reconnaissance skill that the model opened comes back after each compact
   });
 });
 
-test('a reconnaissance skill that was not opened does not come', () => {
+// The user row that agy 1.6.1 writes for a slash command of a plugin skill (recorded 2026-12-27), shortened.
+const slash = (n, path) => row(n, 'USER_EXPLICIT', 'USER_INPUT', '2026-01-01T10:00:00Z',
+  `<USER_REQUEST>\n/codescout-companion:reconnaissance go\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\n/codescout-companion:reconnaissance is a [Slash Command]:\n<SKILL>The user has explicitly invoked the (codescout-companion:reconnaissance) skill. You must strictly follow the instructions in this skill to process their request. The path to the skill file is:\n${path}\nHere are its contents:\n# Body`);
+
+test('a reconnaissance skill that the user started with a slash command comes back', () => {
+  withSession((s) => {
+    s.append(slash(0, `/home/u/.gemini/config/plugins/codescout-companion/${RECON}`), model(1), checkpoint(2, '2026-01-01T11:00:00Z'));
+    assert.equal(s.fire().split(RECON_BODY).length, 2);
+  });
+});
+
+test('a reconnaissance skill that was not loaded does not come', () => {
   withSession((s) => {
     s.append(
       user(0),
       opens(1, `/work/claude-plugins/codescout-companion/${RECON}`), // the source file, worked on
+      user(2).replace('go on', `read /home/u/.gemini/config/plugins/codescout-companion/${RECON} later`), // only named
       model(2, undefined, `see /home/u/.gemini/config/plugins/codescout-companion/${RECON}`), // only named
       checkpoint(3, '2026-01-01T11:00:00Z'),
     );
