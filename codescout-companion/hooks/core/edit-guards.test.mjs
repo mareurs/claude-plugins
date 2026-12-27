@@ -187,7 +187,7 @@ test('constitutionDenyReason with a constitution readme asks the binary (case-in
   io.stat = async (p) => (p === '/bin/codescout' ? { kind: 'file', mtimeMs: 0, size: 1 } : stat(p));
   io.run = async () => { counter.run++; return { exitCode: 0, stdout: '[{"id":"C-1","tracker_id":"t","title":"T","rule":"R"}]', stderr: '' }; };
   const input = { tool_name: 'Edit', cwd: '/repo', session_id: 's', tool_input: { file_path: 'src/x.rs' } };
-  assert.equal(await constitutionDenyReason(input, io), '[C-1] T\nR');
+  assert.equal(await constitutionDenyReason(input, io), RULE_TEXT);
   assert.equal(counter.run, 1);
   assert.equal(await constitutionDenyReason(input, io), null);
 });
@@ -215,6 +215,7 @@ test('the checks are exported and return null for no input', async () => {
 // --- review fixes -------------------------------------------------------------------------------
 import { symlinkSync } from 'node:fs';
 
+const RULE_TEXT = '[C-1] T\nR\n\nCheck this change against the rule above. If it follows the rule, send the same call again. If not, change it first.';
 const RULE = '[{"id":"C-1","tracker_id":"t1","title":"T","rule":"R"}]';
 const withRule = async (fn) => {
   const saved = process.env.CS_STUB_RESPONSE;
@@ -231,7 +232,7 @@ test('constitutionDenyReason finds the constitution through a symlinked subdirec
   mkdirSync(join(root, '.git'));
   const input = { tool_name: 'Edit', cwd: join(root, 'app'), session_id: `s-link-${process.pid}-${Date.now()}`, tool_input: { file_path: 'x.rs' } };
   const reason = await withRule(() => constitutionDenyReason(input, ioWithStub()));
-  assert.equal(reason, '[C-1] T\nR');
+  assert.equal(reason, RULE_TEXT);
   rmSync(root, { recursive: true, force: true });
 });
 
@@ -239,7 +240,7 @@ test('a .git file without a gitdir line still marks the root for the constitutio
   const root = tmp();
   build(root, [{ file: 'p/.git', content: 'junk\n' }, { constitution: 'p' }, { file: 'p/src/x.rs', content: 'x' }]);
   const input = { tool_name: 'Edit', cwd: join(root, 'p/src'), session_id: `s-junk-${process.pid}-${Date.now()}`, tool_input: { file_path: 'x.rs' } };
-  assert.equal(await withRule(() => constitutionDenyReason(input, ioWithStub())), '[C-1] T\nR');
+  assert.equal(await withRule(() => constitutionDenyReason(input, ioWithStub())), RULE_TEXT);
   rmSync(root, { recursive: true, force: true });
 });
 
@@ -255,7 +256,6 @@ test('the worktree deny of a symlinked cwd names the real top level, as git does
   assert.ok(reason);
   assert.ok(reason.includes(`You are in a worktree at: ${wt}\n`));
   assert.ok(reason.includes(`workspace(action="activate", path="${wt}")`));
-  assert.ok(reason.includes(`delete ${wt}/.cs-worktree-pending manually`));
   assert.ok(!reason.includes(join(root, 'link')));
   rmSync(root, { recursive: true, force: true });
 });

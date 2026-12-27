@@ -4,7 +4,7 @@
 // deny reason. Exemptions: binary images/PDF, skill payloads, harness tool-results, and CC config
 // dirs (read-side only). No `node:` import here: the core runs in a Node command hook and in a
 // Claude Code mod.
-import { isAbsolute, join } from './io.mjs';
+import { isAbsolute, join, splitGlob } from './io.mjs';
 import { breakerFile, normalizedToolName, inputPath, isCodexHost, gitLayout } from './lib-core.mjs';
 import { SOURCE_EXT_PATTERN } from './source-ext.mjs';
 import { norm, exemptReason, isSandboxEscalation } from './guard-rules.mjs';
@@ -721,6 +721,15 @@ export async function preToolGuard(input, io, facts) {
 
   // Relative path when under CWD; absolute (cross-repo) otherwise.
   const rel = (p) => (cwd && p.startsWith(`${cwd}/`) ? p.slice(cwd.length + 1) : p);
+  // `, path="…"` of a search that names a folder other than the project, else nothing.
+  const pathArg = (p) => {
+    const dir = (p || '').replace(/(.)\/+$/, '$1');
+    return dir && dir !== '.' && dir !== cwd ? `, path="${rel(dir)}"` : '';
+  };
+  // `symbols(name=…)` searches the project only: a file outside it needs its path.
+  const outsidePath = (p) => (isAbsolute(p) || p.startsWith('../') ? `, path="${p}"` : '');
+  // A name that `symbols` can find: not a regex or a wildcard.
+  const symbolName = (s) => (/^\w+$/.test(s) ? s : 'NAME');
 
   const sessionId = input.session_id || '';
   const CODEX = await isCodexHost(io);
@@ -820,9 +829,9 @@ export async function preToolGuard(input, io, facts) {
   search_by_description(query="CONCEPT")       — find code by meaning, not just text`;
     } else if (/^cat .*\.(rs|ts|tsx|js|jsx|py|go|kt|kts|java|cs|rb|swift|cpp|c|h|hpp|sh|bash)/.test(cmd)) {
       const m = cmd.match(/[^ ]+\.(rs|ts|tsx|js|jsx|py|go|kt|kts|java|cs|rb|swift|cpp|c|h|hpp|sh|bash)/);
-      const relSrc = rel(m ? m[0] : '');
+      const relSrc = rel((m ? m[0] : '').replace(/^~(?=\/)/, env.home)); // the shell expands ~, codescout does not
       hint = `  symbols(path="${relSrc}")             — ALL symbols + line numbers in ~50 tokens (DO THIS FIRST)
-  symbols(name=NAME, include_body=true)  — read one specific symbol body`;
+  symbols(name=NAME${outsidePath(relSrc)}, include_body=true)  — read one specific symbol body`;
     } else if (/^find /.test(cmd)) {
       hint = `  tree(glob="*.pattern")                 — file discovery
   symbols(name="NAME")                  — locate a symbol by name across all files`;
@@ -849,6 +858,7 @@ use run_command(command="git -C /abs/path <subcommand>") from here — no cd nee
     const pathVal = norm((input.tool_input && input.tool_input.path) || '');
     const pattern = (input.tool_input && input.tool_input.pattern) || '';
     if (exemptReason('Grep', pathVal, env)) return {};
+    const inPath = pathArg(pathVal);
 
     let cargoHint = '';
     if (/\.cargo\/registry/.test(pathVal)) {
@@ -867,20 +877,21 @@ ${cargoHint}
 Native Grep scans files line-by-line and dumps raw matches into context.
 codescout returns structured, token-efficient results:
 
-  grep(pattern="${pattern}")              — regex search, returns matching lines with optional context_lines
-  symbols(name="${pattern}")             — locate symbol by name (faster than text search)
+  grep(pattern="${pattern}"${inPath})              — regex search, returns matching lines with optional context_lines
+  symbols(name="${symbolName(pattern)}"${inPath})             — locate symbol by name (faster than text search)
   search_by_description(query="${pattern}")     — concept-level search when the name is unknown`);
   }
 
   if (toolName === 'Glob') {
     const pattern = norm((input.tool_input && input.tool_input.pattern) || '');
     if (exemptReason('Glob', pattern, env)) return {};
-    const basename = pattern.split('/').pop();
-    const stem = basename.replace(/\.[^.]*$/, '');
+    const { path, glob } = splitGlob(input.tool_input?.pattern || '', norm(input.tool_input?.path));
+    const inPath = pathArg(path);
+    const stem = glob.split('/').pop().replace(/\.[^.]*$/, '');
     return await enforce(`This call is blocked because codescout has a leaner file lister:
 
-  tree(glob="${pattern}")         — glob-style file discovery
-  symbols(name="${stem}") — find a symbol by name if you know what you are after`);
+  tree(glob="${glob}"${inPath})         — glob-style file discovery
+  symbols(name="${symbolName(stem)}"${inPath}) — find a symbol by name if you know what you are after`);
   }
 
   if (toolName === 'Read') {
@@ -918,7 +929,7 @@ NOTE: This file is from crate '${crateName}' in ~/.cargo/registry.
 codescout searches the whole crate by its absolute path:
 
   grep(pattern="PATTERN", path="${crateDir}")
-  symbol_at(path=PATH, line=LINE)                            — jump to definition from usage site
+  symbol_at(path=PATH, line=LINE, identifier=NAME)           — jump to definition from usage site
 `;
         }
       }
@@ -929,10 +940,10 @@ ${cargoHint}
 Reading a full source file costs thousands of tokens. codescout returns just what you need:
 
   symbols(path="${relPath}")                       — overview + line numbers (~50 tokens)
-  symbols(name=NAME, include_body=true)              — one symbol body, targeted
+  symbols(name=NAME${outsidePath(relPath)}, include_body=true)              — one symbol body, targeted
   read_file(path="${relPath}", start_line=N, end_line=M) — only when symbol tools cannot reach it
 
-Suggested flow: symbols first → symbols(name=NAME, include_body=true) for specific code → read_file with an explicit range only as last resort.`, ['read_file']);
+Suggested flow: symbols first → symbols(name=NAME${outsidePath(relPath)}, include_body=true) for specific code → read_file with an explicit range only as last resort.`, ['read_file']);
     }
 
     let structHint = '';
@@ -968,7 +979,7 @@ codescout offers structural, LSP-backed editing via edit_code:
   edit_code(symbol=NAME, path=PATH, action="rename", new_name=...)                    — project-wide rename via LSP
   edit_file(path=PATH, old_string=OLD, new_string=NEW)                                 — imports, literals, comments, config (not structural code)
 
-Suggested flow: symbols(name=NAME, include_body=true) to inspect the current body → edit_code to change it.`, ['edit_code', 'edit_file']);
+Suggested flow: symbols(name=NAME, path=PATH, include_body=true) to inspect the current body → edit_code to change it.`, ['edit_code', 'edit_file']);
   }
 
   if (toolName === 'Write') {

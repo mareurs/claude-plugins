@@ -50,8 +50,8 @@ is denied.
 1. Read the reason; it names the missing gate.
 2. Do not retry with a shell write or by editing a status field. Ask the user to type the
    command the reason names.
-3. If the reason says several plans are active, ask the user which feature this is, and put
-   `branch:` in the right plan.
+3. If the reason asks for one plan that names the branch, ask the user which feature this is,
+   and put `branch:` in that plan.
 
 ## Known limits
 

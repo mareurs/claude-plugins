@@ -339,6 +339,32 @@ test('Glob: answered with the paths from tree; a config-dir pattern goes on', as
   expect(b.deny).toBe(FALLTHROUGH)
 })
 
+// `tree` matches its glob below `path`: a pattern with a fixed start sent as the glob finds nothing.
+test('Glob: the fixed start of an absolute or ../ pattern goes to tree as the path', async ($, on) => {
+  const seen: any[] = []
+  const agent = { agentId: 'a1' }
+  setup(on, { cwd: '/work/agent-wt' })
+  on('agent.list', () => ({ value: [{ id: 'a1', type: 'general-purpose', description: 'd', status: 'running', cwd: '/work/agent-wt' }] }))
+  on('mcp.call', (_, e) => (seen.push(e.args), ok('/x/a.ts\n1 files')))
+
+  for (const [call, args] of [
+    [{ pattern: '/proj/**/*.ts' }, { glob: '**/*.ts', path: '/proj' }],
+    [{ pattern: '/proj/src/a.ts', path: '/x' }, { glob: 'a.ts', path: '/proj/src' }],
+    [{ pattern: '/proj/{a,b}/*.ts' }, { glob: '{a,b}/*.ts', path: '/proj' }],
+    [{ pattern: '/proj/src/' }, { glob: '*', path: '/proj/src' }],
+    [{ pattern: 'src/' }, { glob: 'src/*' }],
+    [{ pattern: '../other/*.ts' }, { glob: '*.ts', path: '../other' }],
+    [{ pattern: '../other/*.ts', path: '/x/y' }, { glob: '*.ts', path: '/x/other' }],
+    [{ pattern: '/proj/**/*.ts', ...agent }, { glob: '**/*.ts', path: '/proj' }],
+    [{ pattern: '../other/*.ts', ...agent }, { glob: '*.ts', path: '/work/other' }],
+    [{ pattern: 'app/\\[id\\]/*.ts' }, { glob: 'app/\\[id\\]/*.ts' }],
+  ] as const) {
+    await $.tool.call({ tool: 'Glob', ...call } as any)
+    const { glob, path } = seen.pop()
+    expect({ glob, path }).toEqual({ path: undefined, ...args })
+  }
+})
+
 test('Bash: a simple read-only command shows codescout run_command and its own reply', async ($, on) => {
   const reply = JSON.stringify({ exit_code: 0, stdout: 'hello\n', stderr: '' })
   setup(on)

@@ -5,7 +5,7 @@ import { join as pjoin } from 'node:path';
 import { tmpdir } from 'node:os';
 import { nodeIo } from './io-node.mjs';
 import { modIo } from './io-mod.mjs';
-import { join, dirname, basename, isAbsolute, relative, normalize } from './core/io.mjs';
+import { join, dirname, basename, isAbsolute, relative, normalize, splitGlob } from './core/io.mjs';
 
 const roots = [];
 const mkRoot = () => { const r = mkdtempSync(pjoin(tmpdir(), 'io-test-')); roots.push(r); return r; };
@@ -415,4 +415,17 @@ test('modIo: every variable a core reads through io.env is in the snapshot', asy
   }
   assert.ok(names.size >= 8, `found the names a core reads (${[...names].join(', ')})`);
   for (const n of names) assert.ok(snapshotSrc.includes(`$.env.get('${n}')`), `io-mod.mjs snapshots ${n}`);
+});
+
+test('splitGlob: the fixed start of a pattern outside `path` becomes the path', () => {
+  for (const [pattern, path, want] of [
+    ['*.ts', 'lib', { path: 'lib', glob: '*.ts' }],
+    ['../x/*.ts', undefined, { path: '../x', glob: '*.ts' }],
+    ['../x/*.ts', '/p/lib', { path: '/p/x', glob: '*.ts' }],
+    ['./*.ts', undefined, { path: '.', glob: '*.ts' }],
+    ['/p/[a]/*.ts', '/elsewhere', { path: '/p', glob: '[a]/*.ts' }],
+    ['/p/src/', undefined, { path: '/p/src', glob: '*' }],
+    ['/', undefined, { path: '/', glob: '*' }],
+    ['C:\\p\\**\\*.ts', undefined, { path: 'C:/p', glob: '**/*.ts' }],
+  ]) assert.deepEqual(splitGlob(pattern, path), want, pattern);
 });

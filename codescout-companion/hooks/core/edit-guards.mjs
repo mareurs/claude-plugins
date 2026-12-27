@@ -93,11 +93,7 @@ export async function worktreeWriteDenyReason(input, io) {
 You are in a worktree at: ${wtRoot}
 codescout is still pointing at the main repo — a write now would silently modify the wrong file.
 
-Fix: call workspace(action="activate", path="${wtRoot}") then retry this tool.
-If codescout is no longer configured, delete ${wtRoot}/.cs-worktree-pending manually to unblock.
-
-To clean up a finished worktree, delete ${wtRoot}/.cs-worktree-pending (and ${wtRoot}/.codescout if it is a symlink), then from the main repo: git worktree remove ${wtRoot}
-(git worktree prune when its directory is already gone).`;
+Fix: call workspace(action="activate", path="${wtRoot}") then retry this tool.`;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -289,7 +285,7 @@ export async function constitutionDenyReason(input, io) {
     /* best-effort persistence */
   }
 
-  return reason;
+  return `${reason}\n\nCheck this change against the rule above. If it follows the rule, send the same call again. If not, change it first.`;
 }
 
 // ---------------------------------------------------------------------------------------------

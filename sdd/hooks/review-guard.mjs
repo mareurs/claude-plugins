@@ -266,11 +266,19 @@ function main() {
     if (pick.ambiguous) {
       // A commit or push on the base branch with several features in flight (none
       // owning the base branch) passes when every one of them has a valid record.
-      const lacking = pick.ambiguous.filter((p) => recordProblem(ctx.commonDir, p, base) !== null);
-      if ((intent.kind === 'commit' || intent.kind === 'push') && !lacking.length) continue;
+      if (intent.kind === 'commit' || intent.kind === 'push') {
+        const lacking = pick.ambiguous.filter((p) => recordProblem(ctx.commonDir, p, base) !== null);
+        if (!lacking.length) continue;
+        const none = lacking.filter((p) => !readRecord(ctx.commonDir, featureOf(p))).map(featureOf);
+        const ask = none.length ? `, and ${none.join(', ')} ${none.length > 1 ? 'have' : 'has'} none: ask the user to run ${none.map((f) => `/sdd:approve review ${f}`).join(' and ')}` : '';
+        const stale = lacking.filter((p) => !none.includes(featureOf(p))).map((p) => ` ${recordProblem(ctx.commonDir, p, base)}`).join('');
+        report(`A ${intent.kind} on ${base} needs a valid review approval for each active plan${ask}.${stale}`);
+        return;
+      }
       const names = pick.ambiguous.map(featureOf).join(', ');
-      const missing = lacking.length ? ` ${lacking.map(featureOf).join(', ')} ${lacking.length === 1 ? 'has' : 'have'} no review approval matching the branch tip.` : '';
-      report(`Integration into ${base} needs a review approval, but more than one active plan applies (${names}).${missing} Say which feature this is for, then ask the user to run /sdd:approve review <feature>.`);
+      const gh = intent.kind.startsWith('pr-') ? ' (run `gh` on that branch)' : '';
+      report(`Integration into ${base} needs a review approval, but more than one active plan applies (${names}). ` +
+        `Exactly one of them must name the feature branch you integrate, never ${base}, in its \`branch:\`${gh}. Then ask the user to run /sdd:approve review <feature>.`);
       return;
     }
     const problem = recordProblem(ctx.commonDir, pick.plan, base);
