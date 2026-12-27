@@ -108,6 +108,25 @@ export function inputPath(input) {
   return toolInput.path || toolInput.file_path || toolInput.filePath || toolInput.uri || '';
 }
 
+/**
+ * The files that a call names: each file of a Codex `apply_patch`, whose input is the patch text alone, resolved against
+ * `cwd`; for any other call the path of `inputPath` as it stands, or none.
+ */
+export function callPaths(input) {
+  const patch = input?.tool_name === 'apply_patch' ? input.tool_input?.command : undefined;
+  if (typeof patch !== 'string') return [inputPath(input)].filter(Boolean);
+  const paths = new Set();
+  let updating = false; // Codex takes an indented header too, but in an update a line with a space in front is context
+  for (const line of patch.split('\n')) {
+    const m = (updating ? line : line.trimStart()).match(/^\*\*\* (?:(Add|Update|Delete) File|Move to): (.+)$/s);
+    if (!m) continue;
+    if (m[1]) updating = m[1] === 'Update';
+    const path = m[2].trimEnd();
+    paths.add(isAbsolute(path) ? path : join(input.cwd || '', path));
+  }
+  return [...paths];
+}
+
 export function isCodescoutTool(input, toolNames) {
   const toolName = (input && input.tool_name) || '';
   return toolNames.some((name) =>
