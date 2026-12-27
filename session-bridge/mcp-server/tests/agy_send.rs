@@ -199,6 +199,14 @@ fn the_stop_hook_asks_nothing_while_a_wait_runs_or_in_print_mode() {
         w.process(9, &["agy", flag]);
         assert!(w.stop(1_000_000_000, done()).is_none(), "{flag}");
     }
+    // A driver over stdin: both flags belong to print mode.
+    for argv in [
+        ["agy", "--input-format", "stream-json"],
+        ["agy", "--output-format=stream-json", "--model"],
+    ] {
+        w.process(9, &argv);
+        assert!(w.stop(1_000_000_000, done()).is_none(), "{argv:?}");
+    }
     // An interactive session with a first prompt stays open.
     w.process(9, &["agy", "--prompt-interactive", "p"]);
     assert!(w.stop(1_000_000_000, done()).is_some());
