@@ -14,12 +14,12 @@ status_since: 2026-12-27
 
 **Measured, 2026-12-27.** Local transcripts since 2026-12-13, structure only, lists that held reconnaissance:
 
-| Last list | Restarted since | Same process |
+| Last list | New process since (resume or fork) | Same process |
 |---|---|---|
 | not rewritten | back 29 of 29 | back 47 of 47 |
-| rewritten by the mod | lost 16 of 16 | back 50 of 51 |
+| rewritten by the mod | lost 17 of 17 | back 50 of 50 |
 
-Mechanism, live, throwaway sessions (haiku): stored text emptied, then restart and `/compact`: lost 3 of 3; the same without emptying: back each time (`~/.cache/buddy-hooks-acc/blank.py`, `blank.out`).
+Mechanism, live, throwaway sessions (haiku): stored text emptied, then restart and `/compact`: lost 3 of 3; the same without emptying: back 3 of 3 (`~/.cache/buddy-hooks-acc/blank.py`, `blank.out`).
 
 **Fix, not started:** rewrite only a list that holds no allowed skill (drop it whole); pass any other list through unchanged. Cost: the other skills of such a list come back too. Today buddy's reload block hides the loss for reconnaissance only.
 
