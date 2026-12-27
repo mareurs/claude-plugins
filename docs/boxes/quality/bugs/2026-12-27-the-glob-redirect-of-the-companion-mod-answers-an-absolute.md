@@ -10,18 +10,18 @@ severity: high
 status_since: 2026-12-27
 ---
 
-**Summary:** what is broken, and who is affected.
+**Summary:** In Claude Code the mod answers a native Glob with an absolute pattern (`/repo/**/*.ts`) with an empty list, although files match. The agent concludes that no such file exists.
 
-**Symptom:** the exact observed behavior, verbatim.
+**Symptom:** the result holds `numFiles: 0, filenames: []`.
 
-**Reproduction:** copy-pasteable steps, with the output of `git rev-parse HEAD`.
+**Reproduction:** `tree(glob="<repo>/**/*.ts")` in a repository that holds `src/app.ts`; measured with codescout 0.15.0 on commit f4458db0.
 
-**Root cause:** the mechanism, with `path:line`. Add one line for what measured it.
+**Root cause:** `codescout-companion/hooks/register.ts:650-655` sends `a.pattern` to `tree` as `glob`. `tree` matches the glob below its `path`, so an absolute glob matches nothing. The handler drops the line `0 files` and builds an empty native result from the rest. The code was read; the call in the mod itself was not run.
 
-**Evidence:** quoted output, with its source.
+**Evidence:** `{"glob":"<repo>/**/*.ts"}` => `0 files`; `{"glob":"**/*.ts","path":"<repo>"}` => `<repo>/src/app.ts`, `1 files`.
 
-**Fix:** where the change lives. A workaround stays `mitigated`.
+**Fix:** split the pattern before the call, as the Glob refusal in `codescout-companion/hooks/core/pre-tool.mjs` does: the fixed start becomes `path`, the rest `glob`. Move that split to one function in `hooks/core/` that both use.
 
-**Tests added:** the regression test and its `path:line`, or why there is none.
+**Tests added:** none for the mod. The refusal has one: `tests/lib/ways-out-cases.mjs`, the Glob cases.
 
-**Resume:** the next concrete action.
+**Resume:** move the split to a shared function, use it in the Glob handler, and add a case beside `Glob: answered with the paths from tree` in `codescout-companion/tests/companion-mod.test.ts`.
