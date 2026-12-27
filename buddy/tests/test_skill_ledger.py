@@ -3,6 +3,8 @@ import json
 import shutil
 from pathlib import Path
 
+import pytest
+
 from scripts.buddy_paths import event_project_dir
 from scripts.skill_ledger import (
     ledger_path,
@@ -12,6 +14,12 @@ from scripts.skill_ledger import (
     scan_transcript,
 )
 from scripts.statusline import parse_stdin_session
+
+
+@pytest.fixture(autouse=True)
+def _project_ends_at_tmp_path(tmp_path):
+    """A marker, so that the root is right also when the temporary folder lies inside a project."""
+    (tmp_path / ".git").mkdir(exist_ok=True)
 
 
 def _tool_use_line(skill: str) -> str:
@@ -258,8 +266,8 @@ def test_scan_from_event_does_not_recreate_a_deleted_root(tmp_path):
 def test_writer_and_statusline_resolve_the_same_root(tmp_path):
     # workspace.current_dir and cwd disagree: both sides must pick current_dir.
     ws, other = tmp_path / "ws", tmp_path / "other"
-    ws.mkdir()
-    other.mkdir()
+    for project in (ws, other):
+        (project / ".git").mkdir(parents=True)
     transcript = tmp_path / "t.jsonl"
     _write_transcript(transcript, [_tool_use_line("x:y")])
     payload = {
@@ -295,7 +303,6 @@ def test_an_absent_or_corrupt_ledger_reads_as_empty(tmp_path):
 def test_a_repeated_load_hands_the_model_nothing(tmp_path, capsys):
     """A skill may be loaded again, for example after a compaction: no hook text argues against it."""
     from scripts.hook_entry import run_user_prompt_submit
-    (tmp_path / ".git").mkdir()  # the project root: without it the hook writes above tmp_path
     transcript = tmp_path / "t.jsonl"
     event = {
         "transcript_path": str(transcript), "cwd": str(tmp_path), "session_id": "sid-1",

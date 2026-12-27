@@ -2,6 +2,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from scripts.statusline import render
 from scripts.state import default_state
 from scripts.identity import load_identity
@@ -9,6 +11,12 @@ from scripts.identity import load_identity
 DATA_DIR = Path(__file__).parent.parent / "data"
 BODHIS = json.loads((DATA_DIR / "bodhisattvas.json").read_text())
 ENV = json.loads((DATA_DIR / "environment.json").read_text())
+
+
+@pytest.fixture(autouse=True)
+def _project_ends_at_tmp_path(tmp_path):
+    """A marker, so that the root is right also when the temporary folder lies inside a project."""
+    (tmp_path / ".git").mkdir(exist_ok=True)
 
 
 def test_render_contains_label_and_form():

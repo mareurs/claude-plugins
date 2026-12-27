@@ -5,7 +5,15 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "track_specialist.py"
+
+
+@pytest.fixture(autouse=True)
+def _project_ends_at_tmp_path(tmp_path):
+    """A marker, so that the root is right also when the temporary folder lies inside a project."""
+    (tmp_path / ".git").mkdir(exist_ok=True)
 
 
 def _run(args, *, cwd, env=None):

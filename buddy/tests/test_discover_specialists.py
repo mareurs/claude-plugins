@@ -46,6 +46,7 @@ def test_builtin_scope_discovered(tmp_path):
 
 def test_project_scope_via_claude_project_dir(tmp_path):
     proj = tmp_path / "proj"
+    (proj / ".git").mkdir(parents=True)
     _make_specialist(proj / ".buddy" / "skills", "proj-only-spec")
     r = _run(cwd=tmp_path, env={"CLAUDE_PROJECT_DIR": str(proj)})
     assert r.returncode == 0, r.stderr

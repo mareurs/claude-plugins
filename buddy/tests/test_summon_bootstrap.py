@@ -29,6 +29,7 @@ def plugin(tmp_path, monkeypatch):
 
     project = tmp_path / "proj"
     (project / ".buddy").mkdir(parents=True)
+    (project / ".git").mkdir()  # the project ends here, also when the temporary folder lies inside one
 
     monkeypatch.setattr(sb, "PLUGIN_ROOT", plug)
     monkeypatch.setenv("BUDDY_HOME", str(tmp_path / "bh"))
