@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: superseded
 title: release.sh stops with a false syntax error when a commit changes tests/run-all.sh while it runs
+closed: 2026-12-27
 created: 2026-12-27
 entry_kind: bug
 log:
 - '2026-12-27 open created codescout:097928bc-cddd-4b86-94ea-4b1edcde9ae7'
+- '2026-12-27 open -> superseded codescout:097928bc-cddd-4b86-94ea-4b1edcde9ae7'
 severity: low
 status_since: 2026-12-27
 ---
@@ -19,3 +21,7 @@ status_since: 2026-12-27
 **Workaround used:** ask the other sessions to keep the main checkout still, then run the release again.
 
 **Fix, not started:** remember HEAD before step 0 and stop at step 0.9 when it moved, with a message that names the new commits. Running the suites in a temporary worktree of that commit would remove the wait on other sessions.
+
+## Closed
+
+Second report of [[quality/bugs/2026-12-27-an-edit-of-tests-run-all-sh-during-a-release-stops-the]], which was filed first, reproduces the cause and names the same fix. Go on there.
