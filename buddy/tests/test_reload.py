@@ -429,7 +429,7 @@ def test_render_reload_block_spills_when_over_cap(tmp_path):
     )
     # stdout stays small — this is the whole point
     assert len(block) < INLINE_CAP
-    assert "payload-file=.buddy/sid-1/reload-payload-compact.md" in block
+    assert f"payload-file={proj}/.buddy/sid-1/reload-payload-compact.md" in block
     # the body is NOT inline
     assert "filler line to pad the body out." not in block
     # ...but it IS on disk, in full, under the guard-exempt path
@@ -489,7 +489,7 @@ def test_render_reload_block_spilled_pointer_reads_only_when_the_body_is_missing
         new_sid="sid-cond", prev_sid="sid-cond", source="compact",
         plugin_root=plug, project_root=proj,
     )
-    assert "payload-file=.buddy/sid-cond/reload-payload-compact.md" in block
+    assert f"payload-file={proj}/.buddy/sid-cond/reload-payload-compact.md" in block
     assert "Read that one file now" not in block, "the Read is still unconditional"
     # the condition and its opposite are both stated, so the model cannot guess
     assert "already in your context" in block
@@ -573,11 +573,11 @@ def test_spill_to_session_dir_is_shared_by_summon_and_reload(tmp_path):
 
     a = spill_payload("summon body", "prompt-hamsa", proj, "sid-5")
     b = buddy_paths.spill_to_session_dir("reload body", "reload-payload-compact.md", proj, "sid-5")
-    assert a == ".buddy/sid-5/summon-payload-prompt-hamsa.md"
-    assert b == ".buddy/sid-5/reload-payload-compact.md"
+    assert a == str(proj / ".buddy/sid-5/summon-payload-prompt-hamsa.md")
+    assert b == str(proj / ".buddy/sid-5/reload-payload-compact.md")
     assert a != b
-    assert (proj / a).read_text() == "summon body"
-    assert (proj / b).read_text() == "reload body"
+    assert Path(a).read_text() == "summon body"
+    assert Path(b).read_text() == "reload body"
 
 
 def test_spill_to_session_dir_returns_none_on_failure(tmp_path):

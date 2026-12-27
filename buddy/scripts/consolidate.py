@@ -698,7 +698,7 @@ def apply_plan_from_cache() -> str:
     if (global_root / ".consolidation-plan.yaml").is_file():
         candidates.append((global_root, "global"))
 
-    project_root = Path.cwd() / ".buddy" / "memory"
+    project_root = buddy_paths.resolve_project_root(None) / ".buddy" / "memory"
     if (project_root / ".consolidation-plan.yaml").is_file():
         candidates.append((project_root, "project"))
 

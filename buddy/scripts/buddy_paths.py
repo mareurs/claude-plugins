@@ -51,9 +51,10 @@ def identity_path() -> Path:
 
 
 def event_project_dir(data: "dict | None") -> "str | None":
-    """The directory Claude Code says this session is working in.
+    """The project root of the directory Claude Code says this session is working in.
 
-    `workspace.current_dir` when present, else `cwd` — the one rule. The
+    `workspace.current_dir` when present, else `cwd`, resolved upward with
+    `resolve_project_root` — the one rule. The
     statusline (reader) and the skill-ledger hook (writer) each used to pick
     their own key (`workspace.current_dir or cwd` vs bare `cwd`), so for a
     session whose worktree had been removed they addressed two different
@@ -66,7 +67,8 @@ def event_project_dir(data: "dict | None") -> "str | None":
         return None
     workspace = data.get("workspace")
     current = workspace.get("current_dir") if isinstance(workspace, dict) else None
-    return current or data.get("cwd") or None
+    directory = current or data.get("cwd")
+    return str(resolve_project_root(directory)) if directory else None
 
 
 def resolve_project_root(cwd: "str | os.PathLike | None") -> Path:
@@ -116,7 +118,7 @@ def spill_to_session_dir(
     project_root: Path,
     sid: str,
 ) -> str | None:
-    """Write a payload to the guard-exempt `.buddy/<sid>/` tree; return its rel path.
+    """Write a payload to the guard-exempt `.buddy/<sid>/` tree; return its absolute path.
 
     CC's tool-result persistence path truncates hook stdout over its inline cap to a
     ~2 KB preview with **no `@ref` handle** — measured 2026-09-01 on the compact
@@ -131,8 +133,9 @@ def spill_to_session_dir(
     filename; keeping one implementation is what stops the atomic-write discipline
     below drifting between them.
 
-    Returns the project-relative path, or None if the write failed — callers fall back
-    to inlining, because a truncated body still beats no body.
+    The path is absolute because the agent may stand in a subdirectory of the project
+    root. None if the write failed — callers fall back to inlining, because a truncated
+    body still beats no body.
     """
     try:
         out_dir = project_root / ".buddy" / sid
@@ -140,6 +143,6 @@ def spill_to_session_dir(
         tmp = out_dir / f".{name}.tmp"
         tmp.write_text(payload, encoding="utf-8")
         os.replace(tmp, out_dir / name)
-        return f".buddy/{sid}/{name}"
+        return str(out_dir / name)
     except OSError:
         return None

@@ -74,7 +74,7 @@ Ask: *"This is what the model will operate from when summoned. Anything sound wr
 
 ## Step 5 — Write and report
 
-Create `<DST>` (`${BUDDY_HOME:-$HOME/.buddy}/skills/<dir>` for `global`, `${CLAUDE_PROJECT_DIR:-$PWD}/.buddy/skills/<dir>` for `project` — never `${CLAUDE_PLUGIN_ROOT}/skills/` and never edit `commands/summon.md`, since discovery is path-scan), write `SKILL.md` (and any `_<lens>.md`), and report:
+Create `<DST>` (`${BUDDY_HOME:-$HOME/.buddy}/skills/<dir>` for `global`, `<project_root>/.buddy/skills/<dir>` for `project` — never `${CLAUDE_PLUGIN_ROOT}/skills/` and never edit `commands/summon.md`, since discovery is path-scan), write `SKILL.md` (and any `_<lens>.md`), and report:
 
 ```
 ✓ Specialist created at <DST>

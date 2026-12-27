@@ -22,7 +22,6 @@ Design: docs/superpowers/specs/2026-06-12-skill-loading-bootstrap-design.md.
 from __future__ import annotations
 
 import json
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -376,7 +375,7 @@ def spill_payload(payload: str, directory: str, project_root: Path, sid: str) ->
     compact reload path, which hit the identical wall on 2026-09-01. This wrapper stays
     because it owns the summon *filename* — the two paths must not write to the same
     file — and because its signature is what summon_bootstrap's caller and tests use.
-    Returns the project-relative path, or None if the write failed.
+    Returns the absolute path, or None if the write failed.
     """
     return buddy_paths.spill_to_session_dir(
         payload,
@@ -421,9 +420,8 @@ def bootstrap(event: dict) -> str:
         prompt = (event.get("prompt") or "").strip()
         if not prompt.startswith("/buddy:summon"):
             return ""
-        cwd = event.get("cwd") or os.getcwd()
         sid = event.get("session_id") or ""
-        project_root = Path(cwd)
+        project_root = buddy_paths.resolve_project_root(event.get("cwd"))
 
         index = discover(project_root)
         directory, lens = resolve_with_lens(parse_argument(prompt), index)
@@ -455,16 +453,16 @@ def bootstrap(event: dict) -> str:
         log_summon(directory, lens)
 
         lens_clause = f" lens={lens}" if lens else ""
-        rel = spill_payload(payload, directory, project_root, sid) if sid else None
-        if rel is not None:
+        path = spill_payload(payload, directory, project_root, sid) if sid else None
+        if path is not None:
             # Compact pointer — stays well under CC's inline cap, so it is never
             # truncated. The model reads the spilled file (one guard-exempt Read);
             # if the spill is ever absent, summon.md's legacy load path covers it.
             return (
                 f"<!-- buddy:summon-payload specialist={directory}{lens_clause} "
-                f"scope={scope} payload-file={rel} -->\n"
+                f"scope={scope} payload-file={path} -->\n"
                 "The summon payload is too large to inline, so buddy's prompt hook "
-                f"spilled the full SKILL.md + memories + protocol + gates to `{rel}` "
+                f"spilled the full SKILL.md + memories + protocol + gates to `{path}` "
                 "(a guard-exempt path). Read that file once, then announce the "
                 "specialist (italic arrival line) and adopt its voice. The load "
                 "steps in /buddy:summon are already done."

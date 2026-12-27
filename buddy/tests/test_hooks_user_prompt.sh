@@ -34,9 +34,9 @@ SUMMON_EVENT='{"session_id":"'"$SID"'","cwd":"'"$WORK"'","timestamp":1700000001,
 SUMMON_OUT=$(BUDDY_HOME="$WORK/bh" bash -c "echo '$SUMMON_EVENT' | python3 '$DISPATCH' user-prompt-submit" 2>/dev/null || true)
 echo "$SUMMON_OUT" | grep -q "buddy:summon-payload specialist=debugging-yeti" \
   && pass "summon prompt → payload marker on stdout" || fail "summon payload marker missing"
-echo "$SUMMON_OUT" | grep -q "payload-file=.buddy/$SID/summon-payload-debugging-yeti.md" \
-  && pass "pointer carries payload-file path" || fail "payload-file pointer missing"
 SPILL="$WORK/.buddy/$SID/summon-payload-debugging-yeti.md"
+echo "$SUMMON_OUT" | grep -qF "payload-file=$SPILL" \
+  && pass "pointer carries payload-file path" || fail "payload-file pointer missing"
 { [ -f "$SPILL" ] && grep -q "## Gates" "$SPILL"; } \
   && pass "spilled payload carries gates" || fail "gates missing from spilled payload"
 grep -q '"debugging-yeti"' "$WORK/.buddy/$SID/state.json" \

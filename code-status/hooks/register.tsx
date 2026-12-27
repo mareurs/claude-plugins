@@ -39,8 +39,10 @@ try:
     root, sid, proj = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
     sys.path.insert(0, str(root))
     from scripts import statusline as sl
+    from scripts.buddy_paths import resolve_project_root
     from scripts.state import load_state, default_state, session_state_path
     from scripts.skill_ledger import loaded_skills
+    proj = resolve_project_root(proj)
     state = load_state(session_state_path(proj, sid)) if sid else default_state()
     active = state.get("active_specialists", [])
     spec = ""

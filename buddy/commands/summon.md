@@ -20,7 +20,7 @@ You are resolving a summon request. The argument passed by the user is `$ARGUMEN
 
 ## Step 1 — Identify the specialist (and lens) across three scopes
 
-Parse `$ARGUMENTS` into `<specialist>` and optional `<lens>` (`:` or whitespace separated, e.g. `data-leakage:llm` or `data leakage llm`). Discover specialists across `builtin` < `global` (`${BUDDY_HOME:-~/.buddy}/skills/`) < `project` (`<cwd>/.buddy/skills/`), where higher-precedence scopes override lower ones on name collision:
+Parse `$ARGUMENTS` into `<specialist>` and optional `<lens>` (`:` or whitespace separated, e.g. `data-leakage:llm` or `data leakage llm`). Discover specialists across `builtin` < `global` (`${BUDDY_HOME:-~/.buddy}/skills/`) < `project` (`<project_root>/.buddy/skills/`), where higher-precedence scopes override lower ones on name collision:
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/discover-specialists.sh"
@@ -65,7 +65,7 @@ Use `Read` on `<path>/SKILL.md` (and `<path>/_<lens>.md` when a lens applies; if
 
 ## Step 2.5 — Load memories and `Memory Protocol` (fallback path)
 
-From `${BUDDY_HOME:-~/.buddy}/memory/` (`global`) and `<cwd>/.buddy/memory/` (`project`, skipping with `→ memory: project dir gitignored, skipping project channel` if gitignored), `Read` `<channel>/<directory>/*.md` then `<channel>/common/*.md` (skipping malformed frontmatter). Inject non-empty channels under `## Memories — <directory> POV` (`### Project (this repo)` / `### Global`); if any channel exceeds 30 entries combined, print `→ memory: <channel> has <N> entries — consider consolidating`. Then `Read` `${CLAUDE_PLUGIN_ROOT}/data/memory-protocol.md` into `## Memory Protocol`.
+From `${BUDDY_HOME:-~/.buddy}/memory/` (`global`) and `<project_root>/.buddy/memory/` (`project`, skipping with `→ memory: project dir gitignored, skipping project channel` if gitignored), `Read` `<channel>/<directory>/*.md` then `<channel>/common/*.md` (skipping malformed frontmatter). Inject non-empty channels under `## Memories — <directory> POV` (`### Project (this repo)` / `### Global`); if any channel exceeds 30 entries combined, print `→ memory: <channel> has <N> entries — consider consolidating`. Then `Read` `${CLAUDE_PLUGIN_ROOT}/data/memory-protocol.md` into `## Memory Protocol`.
 
 ## Step 2.6 — Load `Gates` (fallback path)
 

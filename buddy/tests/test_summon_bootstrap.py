@@ -73,7 +73,7 @@ def test_payload_assembly_order_and_frontmatter_strip(plugin):
 
     # Return is a compact pointer (A2): marker + payload-file, body NOT inlined.
     assert out.startswith("<!-- buddy:summon-payload specialist=foo-bar")
-    assert "payload-file=.buddy/sid-1/summon-payload-foo-bar.md" in out
+    assert f"payload-file={project}/.buddy/sid-1/summon-payload-foo-bar.md" in out
     assert "# The Foo Bar" not in out          # body spilled to file, not stdout
     payload = (project / ".buddy" / "sid-1" / "summon-payload-foo-bar.md").read_text()
     assert "name: Foo Bar" not in payload      # frontmatter stripped
@@ -97,7 +97,7 @@ def test_large_payload_spilled_not_inlined(plugin):
     out = sb.bootstrap(_event(project, "/buddy:summon foo-bar", sid="sid-7"))
     # CC truncates a large stdout, so the hook returns a compact pointer, not body.
     assert out.startswith("<!-- buddy:summon-payload specialist=foo-bar")
-    assert "payload-file=.buddy/sid-7/summon-payload-foo-bar.md" in out
+    assert f"payload-file={project}/.buddy/sid-7/summon-payload-foo-bar.md" in out
     assert "## Gates" not in out
     spill = project / ".buddy" / "sid-7" / "summon-payload-foo-bar.md"
     assert spill.exists()

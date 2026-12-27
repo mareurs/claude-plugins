@@ -5,7 +5,7 @@ disable-model-invocation: true
 
 You are diagnosing the buddy plugin. Buddy's plugin root is `${CLAUDE_PLUGIN_ROOT}`; if that is still an unexpanded `${...}` placeholder, use the folder that contains `.codex-plugin/`, walking up from this skill's file. Do the following steps:
 
-1. Resolve current session: put the plugin root on `sys.path`, import `resolve_session_id_for_command` from `scripts.state`, call with `Path.cwd()` and `os.getppid()`. If `None`, report "no active buddy session in this project root" and stop.
+1. Resolve current session: put the plugin root on `sys.path`, take `project_root = scripts.buddy_paths.resolve_project_root(None)`, and call `scripts.state.resolve_session_id_for_command(project_root, os.getppid())`. If `None`, report "no active buddy session in this project root" and stop.
 2. Read `<project_root>/.buddy/<sid>/state.json` (may not exist on a fresh session — report that and move on).
 3. Read `${BUDDY_HOME:-~/.buddy}/identity.json` (may not exist until first `/buddy:check`).
 4. Report back as a compact diagnostic block containing:

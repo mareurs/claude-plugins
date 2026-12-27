@@ -14,10 +14,11 @@ BUDDY_ROOT="${CLAUDE_PLUGIN_ROOT}" python3 - <<'PY'
 import json, os, sys
 from pathlib import Path
 sys.path.insert(0, os.environ["BUDDY_ROOT"])
+from scripts.buddy_paths import resolve_project_root
 from scripts.specialist_labels import resolve_labels
 from scripts.state import resolve_session_id_for_command
 
-project = Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+project = resolve_project_root(os.environ.get("CLAUDE_PROJECT_DIR"))
 sid = resolve_session_id_for_command(project, os.getppid())
 if not sid:
     print("(no active session)")
@@ -68,7 +69,7 @@ Dismiss one with `/buddy:dismiss <alias>` or all with `/buddy:dismiss`.
 | H | Prompt Hamsa | `/buddy:summon hamsa` |
 | K | Codescout Pika | `/buddy:summon pika` |
 
-Project-scoped specialists (under `<cwd>/.buddy/skills/`) are shown in
+Project-scoped specialists (under `<project_root>/.buddy/skills/`) are shown in
 *Currently Active* when summoned; they live alongside the builtin set with
 project > global > builtin precedence on name collision.
 

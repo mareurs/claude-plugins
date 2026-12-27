@@ -34,7 +34,7 @@ Trim the argument:
 ## Step 2 — Resolve channel roots
 
 - **Global channel:** `${BUDDY_HOME:-~/.buddy}/memory/` (via `scripts.buddy_paths.global_memory()`).
-- **Project channel:** `<cwd>/.buddy/memory/` if it exists.
+- **Project channel:** `<project_root>/.buddy/memory/` if it exists.
 
 Run Steps 3–5 for each `(channel-root, specialist)` pair.
 
@@ -98,4 +98,4 @@ plan = parse_plan(raw_yaml)
   "
   ```
 - **`revise <text>`:** re-run Steps 3–5 appending `## User feedback (consider before plan)` + `<text>` verbatim to the candidate brief.
-- **`cancel`:** delete **both** `.consolidation-plan.md` **and** `.consolidation-plan.yaml` under both global (`${BUDDY_HOME:-~/.buddy}/memory/`) and project (`<cwd>/.buddy/memory/`) channel roots, then confirm cancellation. Deleting both files ensures a subsequent `/buddy:consolidate apply` cannot execute a cancelled plan.
+- **`cancel`:** delete **both** `.consolidation-plan.md` **and** `.consolidation-plan.yaml` under both global (`${BUDDY_HOME:-~/.buddy}/memory/`) and project (`<project_root>/.buddy/memory/`) channel roots, then confirm cancellation. Deleting both files ensures a subsequent `/buddy:consolidate apply` cannot execute a cancelled plan.

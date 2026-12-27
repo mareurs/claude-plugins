@@ -2,7 +2,7 @@ You are handling a /buddy:focus request. The argument is `$ARGUMENTS`.
 
 ## Step 1 — Resolve the session
 
-Take `cwd` as the current directory and get `session_id` from buddy's resolver. It
+The snippet prints the project root, then the `session_id`. Buddy's resolver
 reads the host's own id first (OpenCode), then the session of the host process that runs
 this command (Claude Code), and only then the last session that prompted:
 
@@ -10,9 +10,11 @@ this command (Claude Code), and only then the last session that prompted:
 python3 -c '
 import os, sys
 sys.path.insert(0, "${CLAUDE_PLUGIN_ROOT}")
-from pathlib import Path
+from scripts.buddy_paths import resolve_project_root
 from scripts.state import resolve_session_id_for_command
-print(resolve_session_id_for_command(Path.cwd(), os.getppid()) or "")
+root = resolve_project_root(os.environ.get("CLAUDE_PROJECT_DIR"))
+print(root)
+print(resolve_session_id_for_command(root, os.getppid()) or "")
 '
 ```
 
@@ -21,7 +23,7 @@ If `session_id` is missing, empty or the literal string "unknown", print
 
 Compute:
 
-- `PROJECT_DIR = <the current directory, or $CLAUDE_PROJECT_DIR>`
+- `PROJECT_DIR = <the project root>`
 - `SESSION_DIR = $PROJECT_DIR/.buddy/$session_id`
 
 ## Step 2 — Dispatch on argument

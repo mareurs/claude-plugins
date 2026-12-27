@@ -18,6 +18,7 @@ _HERE = Path(__file__).resolve().parent.parent
 if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 
+from scripts.buddy_paths import resolve_project_root  # noqa: E402
 from scripts.state import (  # noqa: E402
     load_state,
     session_lock,
@@ -33,8 +34,8 @@ def _project_root() -> Path:
     if env:
         p = Path(env)
         if p.is_dir():
-            return p
-    return Path.cwd()
+            return resolve_project_root(p)
+    return resolve_project_root(None)
 
 
 def _resolve_sid(project: Path) -> str | None:

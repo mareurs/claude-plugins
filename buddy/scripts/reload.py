@@ -291,14 +291,14 @@ def render_reload_block(
         return inline
 
     # Over budget: spill the bodies, keep the marker and instruction inline.
-    rel = (
+    path = (
         buddy_paths.spill_to_session_dir(
             body_text, f"reload-payload-{source}.md", project_root, new_sid,
         )
         if new_sid
         else None
     )
-    if rel is None:
+    if path is None:
         # No session id, or the write failed. Inline anyway — CC will truncate to a
         # ~2 KB preview, which is worse than a pointer but better than dropping a
         # reload the instruction has already promised the user an arrival line for.
@@ -306,10 +306,10 @@ def render_reload_block(
 
     spilled_marker = (
         f"<!-- buddy:reloaded sid={new_sid} from={prev_sid} source={source} "
-        f"payload-file={rel} -->"
+        f"payload-file={path} -->"
     )
     pointer = (
-        f"The reloaded bodies ({len(body_text):,} bytes) are in `{rel}` — they are NOT "
+        f"The reloaded bodies ({len(body_text):,} bytes) are in `{path}` — they are NOT "
         "inline below. Claude Code may already have restored them as invoked skills. "
         f"If the instructions of {names} are not already in your context, **read that "
         "one file with native `Read` before your arrival line.** If they are already in "
