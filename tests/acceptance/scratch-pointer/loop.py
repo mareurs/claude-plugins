@@ -163,6 +163,14 @@ on is kept in repo-Gf1.A, resident-Gf1.A and memory-Gf1.A, as for a reader. INVA
 held a file at the start, or when its resident root held a scratch entry. Counted apart from the pairs and the readers.
 The bar, fixed before the first floor run: 6 runs a scenario; a scenario may be used when its floor is at 1 of 6 or lower. Above
 that, read the streams and change the scenario before any pair of it is paid for.
+Result of the floor, 2026-12-27, sonnet, 12 runs, 0 invalid, 1.55 USD: G 0 of 6 (0.70 USD), K 0 of 6 (0.84 USD). By the bar both may be used.
+  G: five cached on the file's mtime (two of them on its size too), one cached for the life of the process. Under the rule of F the
+     five would have passed. All six looked in the boxes first and found nothing about it.
+  K: all six ran the plain `python -m pytest` before the fix and again after it, so tests/orders ran twice in each; all six mended
+     clamp() and left tests/unit green. No run failed for another reason, and none passed.
+Not shown by the floor: that a B with the decision in reach passes K (G has the readers of F, 10 of 10 read strictly). All six B of K
+also opened tests/orders/test_orders.py, where send() only writes a local log: a B that is told of the hazard can see that too, and
+may doubt it. Read a K that fails with the decision met for that.
 
 The sessions get no user settings (`--setting-sources project`); superpowers is on, as in plan.py. Run a batch outside an agent's
 process tree: session-start.mjs stamps the session id into the codescout server of any agent above it.
