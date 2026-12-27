@@ -1,11 +1,14 @@
 ---
 kind: entry
-status: open
+status: taken
 title: 'Codex: the edit guards find no path in an apply_patch, so a constitution rule and the dirty-file advice never reach it'
+claimed_by: dccb64c1
 created: 2026-12-27
 entry_kind: bug
 log:
 - '2026-12-27 open created codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
+- '2026-12-27 open -> taken codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
+- '2026-12-27 edited:claimed_by codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
 severity: medium
 status_since: 2026-12-27
 ---
