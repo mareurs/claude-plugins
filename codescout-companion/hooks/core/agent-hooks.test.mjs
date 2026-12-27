@@ -123,6 +123,7 @@ test('detection is read at most once, and only for a prompt', async () => {
   calls = 0;
   assert.equal(await exploreInjectInput({ ...input, tool_input: {} }, io, facts), null);
   assert.equal(calls, 0, 'no prompt: no detection');
+  assert.equal(await exploreInjectInput({ ...input, tool_name: 'Task' }, io, facts), null, 'only an Agent call');
 });
 
 test('CS_EXPLORE_INJECT_FORCE=1 bypasses the codescout gate', async () => {

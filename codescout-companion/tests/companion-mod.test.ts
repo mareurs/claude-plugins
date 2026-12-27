@@ -30,16 +30,16 @@ type Opts = {
 function setup(on: any, o: Opts = {}) {
   // every process the mod starts: the redirect starts none
   const runs: string[][] = []
-  const inits: Array<{ timeoutMs?: number; env?: Record<string, string> }> = []
+  const inits: Array<{ timeoutMs?: number; env?: Record<string, string>; cwd?: string }> = []
   on('session.cwd', () => {
     if (o.cwd === 'throw') throw new Error('no cwd')
     return { value: o.cwd ?? '/proj' }
   })
   mock.env(on, o.env === false ? {} : (o.vars ?? { HOME }))
   on('session.id', () => ({ value: 'sess-1' }))
-  on('process.run', (_: unknown, e: { argv: readonly string[]; init?: { timeoutMs?: number; env?: Record<string, string> } }) => {
+  on('process.run', (_: unknown, e: { argv: readonly string[]; init?: { timeoutMs?: number; env?: Record<string, string>; cwd?: string } }) => {
     runs.push([...e.argv])
-    inits.push({ timeoutMs: e.init?.timeoutMs, env: e.init?.env })
+    inits.push({ timeoutMs: e.init?.timeoutMs, env: e.init?.env, cwd: e.init?.cwd })
     const got = o.run?.(e.argv)
     if (got === 'throw') throw new Error('spawn bash ENOENT')
     if (got) return { value: { exitCode: got.exitCode, stdout: got.stdout, stderr: got.stderr ?? '' } }
@@ -583,6 +583,132 @@ test('Bash: a command that timed out ran, so its reply is the answer and the gua
   expect(model.deny).toContain('timed out: the command ran')
   expect(model.deny).toContain('run_command(command="make"')
   expect(model.deny).toContain('pass a higher timeout_secs')
+})
+
+// Claude Code answers for codescout 120 s into a call, or when a message arrives during it, and the command goes on
+// (transcripts of 2026-12-25 and 26: the guard said "blocked", the command had run, and an agent ran it again).
+const MOVED_TEXT =
+  'MCP tool "codescout/run_command" is still running after 120s. It was moved to the background as task k5tmssezc and keeps running; ' +
+  "you'll receive a notification with the result when it completes. You can keep working in the meantime."
+const MOVED_FOR_MESSAGE =
+  'MCP tool "codescout/run_command" was moved to the background as task kmi22cn4o so that a message that arrived while it was running can reach you; ' +
+  'it was not interrupted and keeps running.'
+const STORED_JOB = JSON.stringify({ output_id: '@bg_000000e8', record: '/tmp/r.json', hint: 'Started; outcome not yet observed.' })
+for (const [how, reply] of [['after 120 s', MOVED_TEXT], ['for a message', MOVED_FOR_MESSAGE], ['by codescout, as an acknowledged job', STORED_JOB]] as const) {
+  test(`Bash: a call moved to the background ${how} still runs, so the agent reads that and not a refusal`, async ($, on) => {
+    setup(on)
+    on('mcp.call', () => ok(reply))
+
+    const model: any = await $.tool.call({ tool: 'Bash', command: 'make', tool_use_id: 'toolu_1' } as any)
+
+    expect(model.deny).toBeUndefined()
+    expect(model.result.stdout).toBe(reply)
+    expect(model.context[0]).toContain('do not start it again')
+  })
+}
+
+// On Windows, a script goes through run_command too; the notice is not the command's output.
+test('Bash: a script whose call was moved to the background gets an error, not the notice as its output', async ($, on) => {
+  setup(on, { vars: { HOME, OS: 'Windows_NT' } })
+  on('mcp.call', () => ok(MOVED_TEXT))
+
+  const nested: any = await $.tool.call({ tool: 'Bash', command: 'make', tool_use_id: 'repl_1' } as any)
+
+  expect(nested.deny).toBe(`Exit code 124\n${MOVED_TEXT}`)
+})
+
+for (const [what, reply] of [['is no JSON', 'something new'], ['has no exit code', '{"stdout":"x","exit_code":null}'], ['is not an object', '7']] as const) {
+  test(`Bash: a reply that ${what} is no refusal: outcome unknown, with the reply`, async ($, on) => {
+    setup(on)
+    on('mcp.call', () => ok(reply))
+
+    const r: any = await $.tool.call({ tool: 'Bash', command: 'make' })
+
+    expect(r.deny).toContain('outcome is unknown')
+    expect(r.deny).toContain(reply)
+  })
+}
+
+// A subagent with a worktree of its own (Agent isolation) that activated no project: the native tool runs in its folder,
+// and Claude Code drops a leading `cd` into that folder from the command before a hook sees it.
+const OWN = '/work/agent-wt'
+const agentIn = (cwd: string, id = 'a1') => () => ({ value: [{ id, type: 'general-purpose', description: 'd', status: 'running', cwd }] })
+const DONE = '{"exit_code":0,"stdout":"x","stderr":""}'
+for (const [who, call, folder, own] of [
+  ['a subagent in its own worktree', { agentId: 'a1' }, OWN, true],
+  ['a subagent in the session folder', { agentId: 'a1' }, '/proj', false],
+  ['a subagent that the engine does not list', { agentId: 'a2' }, OWN, false],
+  ['the main agent', {}, OWN, false],
+] as const) {
+  test(`Bash, Grep and Glob of ${who} run in ${own ? 'that folder' : "the session's project"}`, async ($, on) => {
+    const seen: any[] = []
+    setup(on)
+    on('agent.list', agentIn(folder))
+    on('mcp.call', (_, e) => {
+      seen.push(e)
+      return ok(e.tool === 'run_command' ? DONE : 'x')
+    })
+
+    const bash: any = await $.tool.call({ tool: 'Bash', command: 'git status', ...call } as any)
+    for (const path of [undefined, 'src', '/x/y', '~/z']) {
+      await $.tool.call({ tool: 'Grep', pattern: 'x', ...(path ? { path } : {}), ...call } as any)
+      await $.tool.call({ tool: 'Glob', pattern: '*.ts', ...(path ? { path } : {}), ...call } as any)
+    }
+
+    const [run, ...rest] = seen
+    expect(run.args.command).toBe(own ? `cd ${OWN} || exit 1; git status` : 'git status')
+    expect(run.args.effect).toBe('read')
+    expect(rest.map(e => e.args.path)).toEqual([own ? OWN : undefined, own ? `${OWN}/src` : 'src', '/x/y', '~/z'].flatMap(p => [p, p]))
+    expect(bash.context[0].includes(`cd ${OWN}`)).toBe(own)
+  })
+}
+
+for (const [what, more, sent] of [
+  ['codescout refuses', {}, 1],
+  ['is asked for in the background', { run_in_background: true }, 0],
+] as const) {
+  test(`Bash of a subagent in its own worktree that ${what}: the refusal names that folder`, async ($, on) => {
+    let calls = 0
+    const w = world(on, { ...foreign, pool: ['mcp__codescout__run_command'] })
+    on('agent.list', agentIn(OWN))
+    on('mcp.call', () => (calls++, ok(JSON.stringify({ pending_ack: '@ack_1' }))))
+
+    const r: any = await $.tool.call({ tool: 'Bash', command: 'rm -rf build', agentId: 'a1', ...more } as any)
+
+    expect(r.deny).toContain(`run_command(command="cd ${OWN} || exit 1; rm -rf build")`)
+    expect([calls, w.calls.length]).toEqual([sent, 0])
+  })
+}
+
+test('Bash of a subagent in its own worktree: an @ack_ handle goes alone, a folder with a space is quoted', async ($, on) => {
+  const sent: string[] = []
+  setup(on)
+  on('agent.list', agentIn("/work/it's here"))
+  on('mcp.call', (_, e) => (sent.push((e.args as any).command), ok(DONE)))
+
+  await $.tool.call({ tool: 'Bash', command: '@ack_1', agentId: 'a1' } as any)
+  await $.tool.call({ tool: 'Bash', command: 'ls', agentId: 'a1' } as any)
+
+  expect(sent).toEqual(['@ack_1', `cd '/work/it'\\''s here' || exit 1; ls`])
+})
+
+test('Bash: a script that asks for the background is not run as a process of its own', async ($, on) => {
+  const { runs } = setup(on, { run: () => ({ exitCode: 0, stdout: 'x' }) })
+
+  const r: any = await $.tool.call({ tool: 'Bash', command: 'make', tool_use_id: 'repl_1', run_in_background: true } as any)
+
+  expect(r.deny).toBe(FALLTHROUGH)
+  expect(runs).toEqual([])
+})
+
+test("Bash: a script of a subagent in its own worktree runs there, another one in the session's folder", async ($, on) => {
+  const { inits } = setup(on, { run: () => ({ exitCode: 0, stdout: 'x' }) })
+  on('agent.list', agentIn(OWN))
+
+  await $.tool.call({ tool: 'Bash', command: 'pwd', tool_use_id: 'repl_1', agentId: 'a1' } as any)
+  await $.tool.call({ tool: 'Bash', command: 'pwd', tool_use_id: 'repl_2' } as any)
+
+  expect(inits.map(i => i.cwd)).toEqual([OWN, undefined])
 })
 
 // A call that was sent and failed may have run its command, so it never goes on to native Bash. Whether
@@ -1496,6 +1622,19 @@ test('agent spawn: a prompt naming a foreign repository gets the bootstrap, read
   expect(spawns[0].prompt).toContain('READ-ONLY task')
   expect(spawns[0].prompt.endsWith('--- original task ---\nRead /home/other/repo/src/a.rs')).toBe(true)
   expect(spawns[0].description).toBe('d')
+})
+
+test('agent spawn: with no codescout in the session there is no bootstrap', async ($, on) => {
+  const spawns: any[] = []
+  world(on, { ...foreign, pool: ['Bash', 'Read'] })
+  on('agent.spawn', (_: unknown, e: any) => {
+    spawns.push(e)
+    return { model: 'm', agentId: 'a1' }
+  })
+
+  await $.agent.spawn({ prompt: 'Read /home/other/repo/src/a.rs', description: 'd', subagentType: 'Explore' })
+
+  expect(spawns.map(e => e.prompt)).toEqual(['Read /home/other/repo/src/a.rs'])
 })
 
 test('agent spawn: a prompt that stays in the session repository is passed on as written', async ($, on) => {
@@ -2768,6 +2907,17 @@ test('rooted subagent Bash from a script runs through run_command, not a process
   expect(r.result.stdout).toBe('x')
   expect(runs).toEqual([])
   expect(w.calls.map(c => c.tool)).toEqual(['run_command'])
+})
+
+test('rooted subagent: its calls run in the project it activated, not in its folder', async ($, on) => {
+  on('agent.list', agentIn(OWN, 'agent-1'))
+  const { w } = await rootedSubagent($, on)
+
+  await $.tool.call({ tool: 'Bash', command: 'git status', agentId: 'agent-1' } as any)
+  await $.tool.call({ tool: 'Grep', pattern: 'x', agentId: 'agent-1' } as any)
+  await $.tool.call({ tool: 'Glob', pattern: '*.ts', agentId: 'agent-1' } as any)
+
+  expect(w.calls.map(c => [c.tool, c.args.command, c.args.path])).toEqual([['run_command', 'git status', undefined], ['grep', undefined, undefined], ['tree', undefined, undefined]])
 })
 
 test('a worktree subagent is judged by its own cwd, not the session cwd', async ($, on) => {

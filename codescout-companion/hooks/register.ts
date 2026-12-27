@@ -2,6 +2,8 @@ import type { Register } from 'claude-code'
 // @ts-expect-error TS7016: the cores are plain JavaScript, shared with the command hooks
 import { norm, exemptReason } from './core/guard-rules.mjs'
 // @ts-expect-error TS7016: plain JavaScript
+import { isAbsolute, join } from './core/io.mjs'
+// @ts-expect-error TS7016: plain JavaScript
 import { editGuards } from './core/edit-guards.mjs'
 // @ts-expect-error TS7016: plain JavaScript
 import { preToolGuard, sddCleanupCandidate, sddCleanupGuard } from './core/pre-tool.mjs'
@@ -132,6 +134,9 @@ async function shellOut($: any, e: any, command: string): Promise<{ exit_code: n
     return null
   }
 }
+// Claude Code's own words in place of a reply, 120 s into a call or when a message arrives during it: the command still
+// runs, and its output comes as a notification. Both forms are in the transcripts of December 2026.
+const MOVED = /^MCP tool "[^"]*" (is still running\b[\s\S]*\bmoved|was moved) to the background\b/
 // A REPL script's shell call, run for the script itself: the command's own stdout, stderr and exit code, whole, as native
 // Bash gives them. codescout run_command cuts a long output into a buffer, and a script that reads `$` as text would go
 // on with the head of it. The call does not pass codescout's dangerous-command check: it is the model's own script, in
@@ -139,7 +144,7 @@ async function shellOut($: any, e: any, command: string): Promise<{ exit_code: n
 // running at the timeout, is an error and is not run again. Null, and run_command answers, where the call is not
 // allowed (the engine replays only a Bash call that its rules allow, and says so before it starts one) and on Windows,
 // which has no bash.
-async function runForScript($: any, e: { command: string; timeout?: number }) {
+async function runForScript($: any, e: { command: string; timeout?: number }, cwd?: string) {
   if ((await $.env.get('OS')) === 'Windows_NT') return null
   // The script's shell sees the session id, as the native Bash tool's does (box scratch reads it); `$.process.run` sets none.
   const sid = await $.session.id().catch(() => '')
@@ -148,6 +153,7 @@ async function runForScript($: any, e: { command: string; timeout?: number }) {
     // A script's `$` waits up to ten minutes when it gives no timeout; the call's own timeout wins, up to the same ten.
     r = await $.process.run(['bash', '-c', e.command], {
       timeoutMs: Math.min(e.timeout ?? 600000, 600000),
+      ...(cwd ? { cwd } : {}),
       ...(sid ? { env: { CLAUDE_CODE_SESSION_ID: sid } } : {}),
     })
   } catch (err) {
@@ -293,6 +299,23 @@ async function callCwd($: any, e: { agentId?: string }): Promise<string> {
     }
   }
   return String(await $.session.cwd())
+}
+
+// The folder of a subagent that works outside the session's (its own worktree) and activated no project (`root`), else
+// undefined. The native tool would run there, codescout in the session's project. Claude Code drops a leading `cd` into
+// that folder from the command before a hook sees it, so the command does not say. The redirect names the folder in the
+// call itself (a `cd`, a path), not as `workspace`: that makes a codescout project of any folder it names.
+async function otherFolder($: any, e: { agentId?: string }, root: string | null): Promise<string | undefined> {
+  if (root || !e.agentId) return undefined
+  const cwd = await callCwd($, e)
+  return cwd === String(await $.session.cwd()) ? undefined : cwd
+}
+
+// The path of a Grep or Glob of such a subagent: its folder, or the relative path in it.
+async function pathOf($: any, e: { agentId?: string; path?: string }): Promise<string | undefined> {
+  if (e.path && (isAbsolute(e.path) || e.path.startsWith('~'))) return e.path
+  const folder = await otherFolder($, e, await subagentRoot($, e))
+  return folder ? (e.path ? join(folder, e.path) : folder) : e.path || undefined
 }
 
 // The environment when the mod may answer this call, else null.
@@ -586,7 +609,8 @@ export const register: Register = on => {
       if (!g || exemptReason('Grep', norm(a.path || ''), g)) return next(e)
       const ctx = Math.max(a['-C'] ?? 0, a.context ?? 0, a['-A'] ?? 0, a['-B'] ?? 0)
       const args: Record<string, unknown> = { pattern: a.pattern }
-      if (a.path) args.path = a.path
+      const path = await pathOf($, a)
+      if (path) args.path = path
       if (a.glob) args.glob = a.glob
       if (a['-i']) args.ignore_case = true
       if (ctx) args.context_lines = Math.min(ctx, 20)
@@ -628,7 +652,8 @@ export const register: Register = on => {
       const g = await gate($, e)
       if (!g || exemptReason('Glob', norm(a.pattern || ''), g)) return next(e)
       const args: Record<string, unknown> = { glob: a.pattern }
-      if (a.path) args.path = a.path
+      const path = await pathOf($, a)
+      if (path) args.path = path
 
       const res = await callCs($, e, 'tree', args)
       if (res.isError) {
@@ -762,24 +787,30 @@ export const register: Register = on => {
   // command running would read as never called, and the native call would run the command again.
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
     const root = await subagentRoot($, e)
-    const pass = async () => (root ? { deny: rootedBashDeny(root) } : next(e))
+    let command = e.command
+    // The guard's text repeats the command, so it gets the one that names the subagent's folder.
+    const pass = async () => (root ? { deny: rootedBashDeny(root) } : next(command === e.command ? e : { ...e, command }))
     const script = String((e as { tool_use_id?: string }).tool_use_id ?? '').startsWith('repl_')
     const answer = (code: number, text: string) => ({ deny: script ? `Exit code ${code}\n${text}` : `[codescout-redirect] ${text}` })
     let sent = ''
     const unknown = (why: string) =>
       answer(1, `codescout ${sent} failed after it was sent (${why}). The outcome is unknown: the command may have run. Check its effect before you run it again.`)
     try {
-      if (e.run_in_background || !(await gate($, e))) return pass()
-      // runForScript runs in the session's folder: a rooted subagent's script goes through run_command.
-      if (!root && String((e as { tool_use_id?: string }).tool_use_id ?? '').startsWith('repl_')) {
-        const own = await runForScript($, e)
+      if (!(await gate($, e))) return pass()
+      const folder = await otherFolder($, e, root)
+      // runForScript does not know a project: a rooted subagent's script goes through run_command.
+      if (!root && script && !e.run_in_background) {
+        const own = await runForScript($, e, folder)
         if (own) return own
       }
       // With no run_command in the pool nothing is sent. A pool that cannot be read does not stop the call.
       const pool: Array<{ name: string }> | null = await $.tool.list().catch(() => null)
       if (pool && !pool.some(t => t.name === 'mcp__codescout__run_command')) return pass()
+      // An @ack_ handle is the whole command or none.
+      if (folder && !/^\s*@ack_/.test(e.command)) command = `cd ${/^[\w@%+=:,./-]+$/.test(folder) ? folder : sq(folder)} || exit 1; ${e.command}`
+      if (e.run_in_background) return pass()
       const args: Record<string, unknown> = {
-        command: e.command,
+        command,
         timeout_secs: Math.ceil((e.timeout ?? 120000) / 1000),
         effect: SAFE_BASH.test(e.command.trim()) ? 'read' : 'write',
       }
@@ -800,10 +831,20 @@ export const register: Register = on => {
       if (!res.isError && typeof out?.error === 'string' && out.error.startsWith('command execution error')) {
         return unknown(out.error)
       }
-      // The field, not the text: stdout is the command's own output, and a file that mentions pending_ack is not an ack request.
-      if (res.isError || !out || typeof out.exit_code !== 'number' || out.pending_ack) {
-        return pass()
+      // Moved there by Claude Code, or an acknowledged command that was stored as a background job.
+      if (!res.isError && (out ? /^@bg_/.test(out.output_id ?? '') && out.exit_code === undefined : MOVED.test(text))) {
+        // A script would read the notice as the command's output, so it gets an error; the model gets the notice.
+        if (script) return answer(124, text)
+        return {
+          result: { stdout: text, stderr: '', interrupted: false },
+          context: [`${note('Bash', sent)} The command still runs: do not start it again.`],
+        }
       }
+      // The field, not the text: stdout is the command's own output, and a file that mentions pending_ack is not an ack request.
+      const ended = typeof out?.exit_code === 'number'
+      if (res.isError || out?.pending_ack || (!ended && out?.error !== undefined)) return pass()
+      // Neither a refusal nor an end: the command may have run.
+      if (!out || !ended) return unknown(`a reply with no exit code: ${text.slice(0, 200)}`)
       const stdout = String(out.stdout ?? '')
       const stderr = String(out.stderr ?? '')
       const call = fmtCall('run_command', args)

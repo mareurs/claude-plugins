@@ -811,6 +811,8 @@ export async function preToolGuard(input, io, facts) {
     if (CODEX && !Object.hasOwn(input.tool_input ?? {}, 'sandbox_permissions')) return {};
 
     const cmd = (input.tool_input && input.tool_input.command) || '';
+    // The agent has the command: a long one is named by its start, once.
+    const long = cmd.length > 300;
     let hint;
     if (/^(grep|rg) /.test(cmd)) {
       hint = `  grep(pattern="PATTERN")              — regex, structured results
@@ -825,11 +827,11 @@ export async function preToolGuard(input, io, facts) {
       hint = `  tree(glob="*.pattern")                 — file discovery
   symbols(name="NAME")                  — locate a symbol by name across all files`;
     } else {
-      hint = `  run_command(command="${cmd}")          — same command with smart summaries + @ref buffers`;
+      hint = `  run_command(command="${long ? 'the same command' : cmd}")          — same command with smart summaries + @ref buffers`;
     }
     return await enforce(`This call is blocked because codescout offers a leaner path for shell work.
 
-Command: ${cmd}
+Command: ${long ? `${cmd.slice(0, 200)}… (${cmd.length} chars)` : cmd}
 
 Suggested codescout tools:
 ${hint}
