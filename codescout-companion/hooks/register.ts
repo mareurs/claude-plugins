@@ -2,7 +2,7 @@ import type { Register } from 'claude-code'
 // @ts-expect-error TS7016: the cores are plain JavaScript, shared with the command hooks
 import { norm, exemptReason } from './core/guard-rules.mjs'
 // @ts-expect-error TS7016: plain JavaScript
-import { isAbsolute, join } from './core/io.mjs'
+import { isAbsolute, join, splitGlob } from './core/io.mjs'
 // @ts-expect-error TS7016: plain JavaScript
 import { editGuards } from './core/edit-guards.mjs'
 // @ts-expect-error TS7016: plain JavaScript
@@ -652,8 +652,8 @@ export const register: Register = on => {
       const a = e as unknown as Record<string, any>
       const g = await gate($, e)
       if (!g || exemptReason('Glob', norm(a.pattern || ''), g)) return next(e)
-      const args: Record<string, unknown> = { glob: a.pattern }
-      const path = await pathOf($, a)
+      const { path, glob } = splitGlob(a.pattern, await pathOf($, a))
+      const args: Record<string, unknown> = { glob }
       if (path) args.path = path
 
       const res = await callCs($, e, 'tree', args)

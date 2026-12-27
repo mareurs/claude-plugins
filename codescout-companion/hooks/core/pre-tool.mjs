@@ -4,7 +4,7 @@
 // deny reason. Exemptions: binary images/PDF, skill payloads, harness tool-results, and CC config
 // dirs (read-side only). No `node:` import here: the core runs in a Node command hook and in a
 // Claude Code mod.
-import { isAbsolute, join } from './io.mjs';
+import { isAbsolute, join, splitGlob } from './io.mjs';
 import { breakerFile, normalizedToolName, inputPath, isCodexHost, gitLayout } from './lib-core.mjs';
 import { SOURCE_EXT_PATTERN } from './source-ext.mjs';
 import { norm, exemptReason, isSandboxEscalation } from './guard-rules.mjs';
@@ -724,10 +724,10 @@ export async function preToolGuard(input, io, facts) {
   // `, path="…"` of a search that names a folder other than the project, else nothing.
   const pathArg = (p) => {
     const dir = (p || '').replace(/(.)\/+$/, '$1');
-    return dir && dir !== cwd ? `, path="${rel(dir)}"` : '';
+    return dir && dir !== '.' && dir !== cwd ? `, path="${rel(dir)}"` : '';
   };
   // `symbols(name=…)` searches the project only: a file outside it needs its path.
-  const outsidePath = (p) => (isAbsolute(p) ? `, path="${p}"` : '');
+  const outsidePath = (p) => (isAbsolute(p) || p.startsWith('../') ? `, path="${p}"` : '');
   // A name that `symbols` can find: not a regex or a wildcard.
   const symbolName = (s) => (/^\w+$/.test(s) ? s : 'NAME');
 
@@ -829,7 +829,7 @@ export async function preToolGuard(input, io, facts) {
   search_by_description(query="CONCEPT")       — find code by meaning, not just text`;
     } else if (/^cat .*\.(rs|ts|tsx|js|jsx|py|go|kt|kts|java|cs|rb|swift|cpp|c|h|hpp|sh|bash)/.test(cmd)) {
       const m = cmd.match(/[^ ]+\.(rs|ts|tsx|js|jsx|py|go|kt|kts|java|cs|rb|swift|cpp|c|h|hpp|sh|bash)/);
-      const relSrc = rel(m ? m[0] : '');
+      const relSrc = rel((m ? m[0] : '').replace(/^~(?=\/)/, env.home)); // the shell expands ~, codescout does not
       hint = `  symbols(path="${relSrc}")             — ALL symbols + line numbers in ~50 tokens (DO THIS FIRST)
   symbols(name=NAME${outsidePath(relSrc)}, include_body=true)  — read one specific symbol body`;
     } else if (/^find /.test(cmd)) {
@@ -878,20 +878,20 @@ Native Grep scans files line-by-line and dumps raw matches into context.
 codescout returns structured, token-efficient results:
 
   grep(pattern="${pattern}"${inPath})              — regex search, returns matching lines with optional context_lines
-  symbols(name="${symbolName(pattern)}")             — locate symbol by name (faster than text search)
+  symbols(name="${symbolName(pattern)}"${inPath})             — locate symbol by name (faster than text search)
   search_by_description(query="${pattern}")     — concept-level search when the name is unknown`);
   }
 
   if (toolName === 'Glob') {
     const pattern = norm((input.tool_input && input.tool_input.pattern) || '');
     if (exemptReason('Glob', pattern, env)) return {};
-    const stem = pattern.split('/').pop().replace(/\.[^.]*$/, '');
-    // `tree` matches its glob below `path`: an absolute pattern finds nothing there, so its fixed start becomes the path.
-    const [, dir, glob] = isAbsolute(pattern) ? pattern.match(/^((?:[^*?[{]*\/)?)(.*)$/) : ['', norm(input.tool_input?.path), pattern];
+    const { path, glob } = splitGlob(input.tool_input?.pattern || '', norm(input.tool_input?.path));
+    const inPath = pathArg(path);
+    const stem = glob.split('/').pop().replace(/\.[^.]*$/, '');
     return await enforce(`This call is blocked because codescout has a leaner file lister:
 
-  tree(glob="${glob}"${pathArg(dir)})         — glob-style file discovery
-  symbols(name="${symbolName(stem)}") — find a symbol by name if you know what you are after`);
+  tree(glob="${glob}"${inPath})         — glob-style file discovery
+  symbols(name="${symbolName(stem)}"${inPath}) — find a symbol by name if you know what you are after`);
   }
 
   if (toolName === 'Read') {

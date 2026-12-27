@@ -120,7 +120,7 @@ export const FIXTURES: Record<string, any> = {
       }
     ],
     "expected": {
-      "deny": "[C-1] Rule title\nRULE_TEXT_MARKER\n\nA rule stops a call once: if this change follows it, send the same call again."
+      "deny": "[C-1] Rule title\nRULE_TEXT_MARKER\n\nCheck this change against the rule above. If it follows the rule, send the same call again. If not, change it first."
     }
   },
   "relocate": {

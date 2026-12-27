@@ -90,6 +90,18 @@ export function join(...parts) {
   return normalizeWith(glued, sep);
 }
 
+/**
+ * A Glob pattern as `tree` takes it: `glob` is matched below `path`, so the fixed start of an absolute or a ./ or ../
+ * pattern becomes the path. `path` is where a relative pattern is searched. A pattern that ends in / means the files there.
+ */
+export function splitGlob(pattern, path) {
+  const slashes = DRIVE.test(pattern) ? pattern.replace(/\\/g, '/') : pattern;
+  const glob = slashes.endsWith('/') ? `${slashes}*` : slashes;
+  if (!isAbsolute(glob) && !/^\.\.?\//.test(glob)) return { path, glob };
+  const start = glob.match(/^(?:[^*?[{]*\/)?/)[0];
+  return { path: isAbsolute(start) ? join(start) : join(path || '.', start), glob: glob.slice(start.length) };
+}
+
 export function dirname(p) {
   const sep = sepOf(p);
   const { prefix, abs, segs } = parse(p);

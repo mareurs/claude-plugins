@@ -215,7 +215,7 @@ test('the checks are exported and return null for no input', async () => {
 // --- review fixes -------------------------------------------------------------------------------
 import { symlinkSync } from 'node:fs';
 
-const RULE_TEXT = '[C-1] T\nR\n\nA rule stops a call once: if this change follows it, send the same call again.';
+const RULE_TEXT = '[C-1] T\nR\n\nCheck this change against the rule above. If it follows the rule, send the same call again. If not, change it first.';
 const RULE = '[{"id":"C-1","tracker_id":"t1","title":"T","rule":"R"}]';
 const withRule = async (fn) => {
   const saved = process.env.CS_STUB_RESPONSE;

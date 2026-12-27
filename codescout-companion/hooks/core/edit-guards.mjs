@@ -285,7 +285,7 @@ export async function constitutionDenyReason(input, io) {
     /* best-effort persistence */
   }
 
-  return `${reason}\n\nA rule stops a call once: if this change follows it, send the same call again.`;
+  return `${reason}\n\nCheck this change against the rule above. If it follows the rule, send the same call again. If not, change it first.`;
 }
 
 // ---------------------------------------------------------------------------------------------
