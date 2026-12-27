@@ -389,22 +389,30 @@ def _big_skill(plug, directory, size=30000):
     return p
 
 
-def test_inline_cap_stays_within_the_measured_bounds():
-    """Pin the cap's VALUE, not just the spill mechanism.
+# Claude Code's own limit for the plain stdout of a hook, in characters.
+CLAUDE_CODE_STDOUT_CAP = 10_000
 
-    The spill tests use an absolute fixture, so they prove spilling works — they
-    cannot prove the cap is set anywhere sensible. This does.
 
-    Bounds are the measurements, not preferences (2,369 transcripts / 130,958
-    hook-output samples): on this exact channel — plain stdout, SessionStart — 444 B
-    was observed delivered intact and the smallest truncated sample was 21,327 B.
-    A cap outside that interval is either uselessly small or demonstrably unsafe.
-    Raising it needs a measurement of THIS channel, not an argument.
+@pytest.mark.parametrize("size", [9_200, 9_900, 10_500])
+def test_no_inline_block_reaches_the_cap_of_claude_code(tmp_path, size):
+    """A body near the limit is spilled, not sent inline and cut to a preview.
+
+    The sizes and the limit are absolute: derived from INLINE_CAP they would follow a wrong value.
+    9,200 fits the limit alone, but not with the memory nudges that the same hook prints.
     """
-    from scripts.reload import INLINE_CAP
-    assert 444 < INLINE_CAP < 21327, (
-        f"INLINE_CAP={INLINE_CAP} is outside the measured-safe interval (444, 21327)"
+    from scripts.reload import render_reload_block
+    plug, proj = tmp_path / "plug", tmp_path / "proj"
+    proj.mkdir()
+    skill = plug / "skills" / "reconnaissance" / "SKILL.md"
+    skill.parent.mkdir(parents=True)
+    skill.write_text("x" * size)
+
+    block = render_reload_block(
+        specialists=["reconnaissance"], new_sid="sid-1", prev_sid="sid-1", source="compact",
+        plugin_root=plug, project_root=proj,
     )
+    assert "payload-file=" in block
+    assert len(block) < CLAUDE_CODE_STDOUT_CAP
 
 
 def test_render_reload_block_spills_when_over_cap(tmp_path):
