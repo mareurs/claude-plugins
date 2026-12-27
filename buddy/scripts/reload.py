@@ -15,30 +15,14 @@ from scripts import buddy_paths
 
 # Spill the reload bodies to a file above this many characters.
 #
-# CC routes SessionStart hook stdout through its tool-result persistence path, which
-# replaces anything over an inline cap with a ~2 KB preview and a filesystem path —
-# no `@ref`, nothing inviting the model to fetch the rest. Measured 2026-09-01 on a
-# real compaction: 44,702 B emitted, 1,789 B delivered (4.0%).
+# Claude Code caps the plain stdout of a hook at 10,000 characters, measured whole
+# (https://code.claude.com/docs/en/hooks). Over it, the model gets a file path and a preview of
+# the first 2,000 characters, and nothing asks it to read the file. A real compaction on
+# 2026-09-01 emitted 44,702 B and delivered 1,789 B.
 #
-# 12,000 is deliberately conservative, because the cap's real value is NOT known.
-# Across 2,369 transcripts / 130,958 hook-output samples:
-#   - this exact channel (plain stdout, SessionStart): one sample at 444 B delivered
-#     intact, 212 samples truncated, the smallest of those at 21,327 B. Everything
-#     between 444 and 21,327 is UNMEASURED for this channel.
-#   - the largest payload observed delivered on ANY channel was 14,056 B, and that
-#     was a JSON `additionalContext` PreToolUse hook — a different event and a
-#     different output shape, so it does not transfer.
-# So: below every observed truncation, and below the largest observed delivery, on
-# any channel. Raising it needs a measurement of THIS channel, not an argument.
-#
-# Consequence, accepted on purpose: the reconnaissance core renders ~13.8 KB after
-# the 2026-09-01 split, so a recon-only reload spills rather than inlining. That
-# costs one `Read` and guarantees arrival, which is the right direction to err when
-# the alternative fails silently.
-#
-# See docs/issues/archive/2026-09-01-reload-block-inlines-45kb-over-the-hook-stdout-cap.md
-# and docs/trackers/archive/skill-loading-session-log.md F-4.
-INLINE_CAP = 12000
+# The 1,000 characters below the cap are for what run_session_start prints itself (memory
+# nudges). The caller declares the dismissal notice through `reserved`.
+INLINE_CAP = 9000
 
 # Reloaded names that are plain skills with no voice. They get a one-line
 # "Reloaded <name>" notice; the persona arrival line is for specialists only.

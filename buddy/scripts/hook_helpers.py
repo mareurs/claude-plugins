@@ -445,7 +445,7 @@ def handle_post_tool_use(event: dict, path: Path) -> None:
         ts = int(event.get("timestamp") or 0)
         if tool_name == "Skill":
             from scripts.skill_ledger import record_skill
-            record_skill(event, ts)
+            record_skill(event)
 
         if tool_name in ("Edit", "Write", "NotebookEdit"):
             sig["last_edit_ts"] = ts

@@ -683,7 +683,7 @@ History records `Phase 2 complete (9 specialists ibex-promoted); drift verdict s
 #### T-33 — S-6 experiment: dialogic recast of debugging-yeti's Voice vs current declarative
 
 **Resolves:** data point for the `S-6` decision · **Phase:** 3
-Forensic artifact at `buddy/skills/debugging-yeti/SKILL-dialogic.md`.
+The draft was deleted on 2026-12-27; the last commit that changed it holds it: `git show 174d8de0:buddy/skills/debugging-yeti/SKILL-dialogic.md`.
 
 #### T-34 — Decide S-6 disposition based on T-33 result; document outcome
 
@@ -1188,9 +1188,9 @@ user reports yeti's Method steps feel "preachy" or "lecture-y," or
 multi-turn debugging conversations show yeti dropping the persona under
 prolonged dialogue. None of these is currently observed.
 
-**Forensic artifact preserved**: `buddy/skills/debugging-yeti/SKILL-dialogic.md`
-retained as the comparison reference for any future [[buddy-introspection:S-6]] reopen. Header notes
-explain it is NOT loaded at summon.
+**The draft**: deleted on 2026-12-27, since nothing loads it. For a future
+[[buddy-introspection:S-6]] reopen, `git show 174d8de0:buddy/skills/debugging-yeti/SKILL-dialogic.md`
+prints it.
 
 **Update to buddy-introspection.md**: [[buddy-introspection:S-6]] row status changed `open` →
 `wontfix-with-data` with link to this disposition.

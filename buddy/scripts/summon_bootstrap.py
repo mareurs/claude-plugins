@@ -15,8 +15,7 @@ Declines (prints nothing) when:
   (the interactive lens prompt stays a summon.md concern).
 
 Already-active specialists get a one-line marker instead of the payload
-(dedup — the certain channel the statusline also reads; see skill_ledger.py
-for the Skill-tool counterpart).
+(dedup — the certain channel the statusline also reads).
 
 Design: docs/superpowers/specs/2026-06-12-skill-loading-bootstrap-design.md.
 """
