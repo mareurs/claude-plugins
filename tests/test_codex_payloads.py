@@ -1,0 +1,278 @@
+"""What Codex sends, matches and accepts (tests/fixtures/codex-payloads, written by scripts/record-hook-payloads.py --codex), and
+our hooks on it. `fire` runs what Codex would run for a recorded payload: the registered commands whose matcher Codex matched, below a process named
+`codex`. It fails on an output that Codex does not act on."""
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import codex_payloads as codex  # noqa: E402
+from test_hook_payloads import rec  # noqa: E402
+
+RECORDINGS = ROOT / "tests" / "fixtures" / "codex-payloads"
+SAID = {p.stem: json.loads(p.read_text()) for p in RECORDINGS.glob("*.json")}
+RECORD = "run scripts/record-hook-payloads.py --codex (free, 20 seconds)"
+
+
+# ---- the recordings against what is registered
+
+# A registered matcher for which Codex ran no hook, and why it stays.
+MATCHES_NOTHING = {"PostToolUse EnterWorktree": "Codex has no tool that enters a worktree"}
+
+
+def test_every_matcher_is_recorded():
+    assert set(SAID["matches"]) == codex.registered_matchers(), RECORD
+
+
+def test_every_matcher_matches_a_tool_of_codex():
+    assert {name for name, tools in SAID["matches"].items() if not tools} == set(MATCHES_NOTHING)
+
+
+def test_the_recordings_are_whole_and_clean():
+    assert set(SAID) == {*codex.CASES, *rec.TABLES, "_recorded"}, RECORD
+    assert SAID["_recorded"]["model"] == codex.MODEL
+    assert not re.findall(rf"{rec.MACHINE_PATH}|[\w.+-]+@[\w-]+\.\w+", json.dumps(SAID))
+
+
+# (file, field): why a hook reads a field that Codex does not send.
+NOT_SENT = {
+    **{("buddy/scripts/hook_helpers.py", field): "Claude Code and OpenCode send it: a failed call of Codex is a PostToolUse without a mark"
+       for field in ("error", "is_interrupt", "tool_error", "tool_output")},
+    ("buddy/scripts/hook_entry.py", "timestamp"): "buddy adds it",
+    ("buddy/scripts/hook_helpers.py", "timestamp"): "buddy adds it",
+    ("codescout-companion/hooks/wake-on-job-end.mjs", "tool_result"): "VS Code and Copilot",
+    ("codescout-companion/hooks/wake-on-job-end.mjs", "toolResult"): "VS Code and Copilot",
+    ("codescout-companion/hooks/wake-missed-jobs.mjs", "agent_id"): "a net: only from inside a subagent",
+    ("codescout-companion/hooks/wake-vs-agent-stop.mjs", "agent_id"): "a net: only from inside a subagent",
+}
+
+
+def test_every_field_a_hook_reads_is_in_a_recording():
+    sent = {}
+    for name, (event, *_) in codex.CASES.items():
+        sent.setdefault(event, set()).update(SAID[name])
+    assert {(file, field) for file, field, events in rec.hook_fields(codex.registries())
+            if not any(field in sent.get(e, ()) for e in events)} == set(NOT_SENT)
+
+
+def test_every_registered_event_is_recorded():
+    registered = {event for file in codex.registries() for event in json.loads(file.read_text())["hooks"]}
+    # buddy has one file for both hosts. Codex has no PostToolUseFailure: a failed command sends PostToolUse.
+    assert registered - {case[0] for case in codex.CASES.values()} == {"PostToolUseFailure"}
+
+
+def test_a_changed_table_is_named():
+    was, now = {"matches": {"a": ["Bash"], "b": []}}, {"matches": {"a": [], "b": []}}
+    assert rec.compare(was, now) == ["matches: `a` is [], was ['Bash']"]
+    assert rec.compare(was, was) == []
+
+
+def test_without_codex_nothing_is_written(tmp_path):
+    env = {**os.environ, "PATH": "/no/such/folder", "HOOK_PAYLOADS_DIR": str(tmp_path / "claude")}
+    r = subprocess.run([sys.executable, str(ROOT / "scripts" / "record-hook-payloads.py"), "--codex"], env=env, capture_output=True, text=True)
+    assert r.returncode == 2 and "NOT RECORDED" in r.stderr and list(tmp_path.iterdir()) == []
+
+
+# ---- our hooks on the recordings
+
+STUB = """#!/bin/sh
+case "$1 $2" in
+  "constitution-check "*) name=rules ;;
+  "doc find") name=goals ;;
+  "doc get") name=goal ;;
+  "box flush") name=flush ;;
+  *) exit 1 ;;
+esac
+[ -f "$STUB/$name" ] && cat "$STUB/$name"
+"""
+RULE = [{"id": "C-1", "title": "a rule", "rule": "RULE TEXT", "tracker_id": "t"}]
+
+
+class World:
+    """A repository in the place of the recorded one, a second repository, and a home, all throwaway."""
+
+    def __init__(self, top):
+        self.top, self.repo, self.other, self.stub = top, top / "repo", top / "other", top / "stub"
+        self.env = {"PATH": f"{top}/bin:{os.environ['PATH']}", "HOME": f"{top}/home", "CODEX_HOME": f"{top}/home/.codex", "TMPDIR": f"{top}/tmp",
+                    "CLAUDE_CONFIG_DIR": f"{top}/home/.claude", "BUDDY_HOME": f"{top}/home/.buddy", "XDG_STATE_HOME": f"{top}/state",
+                    "STUB": str(self.stub), "LANG": "C.UTF-8", "GIT_CONFIG_GLOBAL": "/dev/null"}
+        for folder in ("bin", "home/.claude", "home/.codex", "tmp", "stub"):
+            (top / folder).mkdir(parents=True)
+        (top / "bin" / "codex").symlink_to("/bin/bash")  # the hooks know their host by the name of a parent process
+        (top / "bin" / "codescout").write_text(STUB)
+        (top / "bin" / "codescout").chmod(0o755)
+        (top / "home/.claude/.claude.json").write_text(json.dumps({"mcpServers": {"codescout": {"command": "codescout"}}}))
+        for repo in (self.repo, self.other):
+            repo.mkdir()
+            (repo / "lines.txt").write_text("one\n")
+            self.git(repo, "init", "-q", "-b", "main")
+            self.git(repo, "add", "lines.txt")
+            self.git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "x")
+        (self.repo / ".codescout").mkdir()
+        (self.repo / ".codescout" / "project.toml").write_text("[project]\nname = 'probe'\n")
+
+    def git(self, repo, *args):
+        subprocess.run(["git", "-C", str(repo), *args], env=self.env, check=True)
+
+    def says(self, name, value):
+        (self.stub / name).write_text(json.dumps(value))
+
+    def payload(self, name, **changes):
+        text = json.dumps(SAID[name]).replace("/probe-other/repo", str(self.other)).replace("/probe/repo", str(self.repo))
+        return {**json.loads(text), **changes}
+
+    def fire(self, payload, **env):
+        """{script: output} of each hook that said something."""
+        event, tool = payload["hook_event_name"], payload.get("tool_name")
+        said = {}
+        for file in codex.registries():
+            plugin = file.parents[1]
+            for group in json.loads(file.read_text())["hooks"].get(event, []):
+                if group.get("matcher") and tool not in SAID["matches"].get(f"{event} {group['matcher']}", ()):
+                    continue
+                for command in (h["command"] for h in group["hooks"]):
+                    done = subprocess.run([str(self.top / "bin" / "codex"), "-c", f"{command}; exit $?"], input=json.dumps(payload), text=True, timeout=60,
+                                          capture_output=True, cwd=self.repo, env={**self.env, "CLAUDE_PLUGIN_ROOT": str(plugin), **env})
+                    script = re.search(r"/hooks/([\w.-]+)", command)[1]
+                    assert (done.returncode, done.stderr) == (0, ""), script
+                    out = done.stdout.strip()
+                    out = json.loads(out) if out.startswith("{") else out
+                    if not out:
+                        continue
+                    form = codex.form(event, tool, out)
+                    assert SAID["accepts"].get(form), f"{script} printed `{form}`: Codex does not act on it, or accepts.json does not hold it: {RECORD}"
+                    said[script] = out
+        return said
+
+
+@pytest.fixture
+def world(tmp_path):
+    if not sys.platform.startswith("linux"):
+        pytest.skip("the hooks know a Codex host on Linux only")
+    return World(tmp_path)
+
+
+def hook_said(out):
+    return out["hookSpecificOutput"]
+
+
+def goal(world, **params):
+    world.says("goals", {"count": 1, "items": [{"id": "g1"}]})
+    world.says("goal", {"id": "g1", "augmentation": {"params": {"criterion": "do X", **params}}})
+
+
+# For each hook that can speak in Codex, a recorded payload on which it does.
+def session_start(w):
+    assert "codescout" in hook_said(w.fire(w.payload("session-start"))["session-start.mjs"])["additionalContext"]
+
+
+def prompt(w):
+    w.says("rules", RULE)
+    assert "RULE TEXT" in hook_said(w.fire(w.payload("user-prompt-submit"))["constitution-brief.mjs"])["additionalContext"]
+
+
+def summon(w):
+    assert "debugging-yeti" in w.fire(w.payload("user-prompt-submit", prompt="/buddy:summon debugging-yeti"))["run.mjs"]
+
+
+def subagent_start(w):
+    text = hook_said(w.fire(w.payload("subagent-start"))["subagent-guidance.mjs"])["additionalContext"]
+    assert "mcp__codescout__" in text and "ToolSearch" not in text
+
+
+def native_patch(w):
+    assert hook_said(w.fire(w.payload("pre-patch"))["pre-tool-guard.mjs"])["permissionDecision"] == "deny"
+
+
+def stamp(w):
+    said = hook_said(w.fire(w.payload("subagent-pre-mcp-edit"))["pre-edit-guards.mjs"])
+    sent = w.payload("subagent-pre-mcp-edit")
+    assert said["updatedInput"] == {**sent["tool_input"], "dev.codescout.mcp/agentId": f"{sent['session_id']}/{sent['agent_id']}"}
+
+
+def spawn(w):
+    sent = w.payload("pre-spawn")["tool_input"]
+    got = hook_said(w.fire(w.payload("pre-spawn"))["explore-inject.mjs"])["updatedInput"]
+    assert {**got, "message": ""} == {**sent, "message": ""}
+    assert str(w.other) in got["message"].split("--- original task ---")[0] and got["message"].endswith(sent["message"])
+
+
+def no_match(w):
+    assert "SELECTOR" in hook_said(w.fire(w.payload("bash-no-match"))["suspicious-zero-hint.mjs"])["additionalContext"]
+
+
+def activate(w):
+    (w.repo / ".cs-worktree-pending").touch()
+    assert "unblocked" in hook_said(w.fire(w.payload("mcp-workspace"))["cs-activate-project.mjs"])["additionalContext"]
+    assert not (w.repo / ".cs-worktree-pending").exists()
+
+
+def open_goal(w):
+    goal(w, status="active", acceptance_signals=[{"description": "step two", "met": False}])
+    assert "step two" in json.dumps(w.fire(w.payload("stop"))["goal-stop-hook.mjs"])
+
+
+def failed_flush(w):
+    folder = w.repo / ".codescout" / "box" / "state" / "batched"
+    folder.mkdir(parents=True)
+    (folder / f"{SAID['stop']['session_id']}.jsonl").write_text("{}\n")
+    w.says("flush", {"flush": {"failed": "no space"}})
+    assert "no space" in w.fire(w.payload("stop"))["box-flush-stop.mjs"]["systemMessage"]
+
+
+SPEAKS = {"session-start.mjs": session_start, "constitution-brief.mjs": prompt, "run.mjs": summon, "subagent-guidance.mjs": subagent_start,
+          "pre-tool-guard.mjs": native_patch, "pre-edit-guards.mjs": stamp, "explore-inject.mjs": spawn, "suspicious-zero-hint.mjs": no_match,
+          "cs-activate-project.mjs": activate, "goal-stop-hook.mjs": open_goal, "box-flush-stop.mjs": failed_flush}
+SILENT = {
+    "agent-guide-snapshot.mjs": "prints {}", "agent-guide-restore.mjs": "prints {}", "constitution-epoch-bump.mjs": "writes its state only",
+    "cs-post-tool.mjs": "speaks in Claude Code only (hostGate of core/verified-relocate.mjs)", "worktree-activate.mjs": "see MATCHES_NOTHING",
+    "wake-on-job-end.mjs": "ends at once: Codex ignores asyncRewake", "wake-missed-jobs.mjs": "reads the maps of wake-on-job-end.mjs",
+    "wake-vs-agent-stop.mjs": "reads the maps of wake-on-job-end.mjs", "run.sh": "session-bridge: a Rust binary, which this suite does not build",
+}
+
+
+@pytest.mark.parametrize("script", SPEAKS)
+def test_a_hook_reads_what_codex_sends_and_codex_acts_on_its_answer(world, script):
+    SPEAKS[script](world)
+
+
+def test_every_registered_hook_has_a_case():
+    commands = [h["command"] for file in codex.registries() for groups in json.loads(file.read_text())["hooks"].values() for g in groups for h in g["hooks"]]
+    assert {re.search(r"/hooks/([\w.-]+)", c)[1] for c in commands} == {*SPEAKS, *SILENT}
+
+
+@pytest.mark.parametrize("by", ["pre-mcp-edit", "subagent-pre-mcp-edit"])
+def test_a_refused_write_is_refused(world, by):
+    """A stamp beside a deny voids the deny: Codex drops the whole answer and runs the call."""
+    (world.repo / "docs/boxes/x/constitution").mkdir(parents=True)
+    (world.repo / "docs/boxes/x/constitution/README.md").touch()
+    world.says("rules", RULE)
+    said = hook_said(world.fire(world.payload(by))["pre-edit-guards.mjs"])
+    assert said["permissionDecision"] == "deny" and "RULE TEXT" in said["permissionDecisionReason"]
+
+
+@pytest.mark.parametrize("by", ["pre-mcp-edit", "subagent-pre-mcp-edit"])
+def test_advice_on_a_changed_file_lands(world, by):
+    sent = world.payload(by)
+    (world.repo / sent["tool_input"]["path"]).write_text("changed\n")
+    assert "uncommitted changes" in hook_said(world.fire(sent)["pre-edit-guards.mjs"])["additionalContext"]
+
+
+@pytest.mark.parametrize("status, goes_on", [("done", False), ("blocked", False), ("abandoned", False), ("active", True), ("", True)])
+def test_a_goal_at_the_end_of_a_turn(world, status, goes_on):
+    goal(world, status=status)
+    assert world.fire(world.payload("stop"))["goal-stop-hook.mjs"]["continue"] is goes_on
+
+
+def test_a_background_job_does_not_hold_the_call(world):
+    """Codex waits for a PostToolUse hook, and a Codex that Claude Code started has CLAUDE_PROJECT_DIR in its environment."""
+    record = world.top / "1-2-bg_00000000.json"
+    record.write_text(json.dumps({"schema": 1, "server_pid": os.getpid(), "job_pid": os.getpid(), "state": "running", "started_at": "2026-01-01T00:00:00Z"}))
+    sent = json.loads(json.dumps(world.payload("mcp-job-start")).replace("/probe/codescout-bg/job.json", str(record)))
+    assert world.fire(sent, CLAUDE_PROJECT_DIR=str(world.repo), CODESCOUT_WAKE_DEADLINE_SECS="2") == {}
