@@ -13,4 +13,4 @@ status_since: 2026-12-16
 
 ## Now
 
-acf3150b is in code-status 0.3.2 and later releases. On 2026-12-19, the installed code-status 0.3.4 passed parity across six Claude Code profiles, and claude plugin test code-status passed all 56 checks, including fetching usage for a missing cache and showing the resulting windows. The remaining check is to observe a refresh and redraw in live codemode and sdd sessions.
+Released: code-status 0.3.7 is in all six profiles (2026-12-27). Codemode is confirmed: it has no `statusLine` command, and its `statusline-usage-cache.json` was written on 2026-12-27 11:46 with the 5h and 7d windows, so the mod fetched it in a live session. Open: sdd. Its cache is from 2026-09-07 although a session ran there on 2026-12-27 10:01; it is not known if that session was interactive. Next: open an interactive sdd session for a minute and see if the cache is written.
