@@ -13,7 +13,7 @@ import { nodeIo } from '../../../../codescout-companion/hooks/io-node.mjs';
 import { detectFacts } from '../../../../codescout-companion/hooks/core/lib-core.mjs';
 import { norm } from '../../../../codescout-companion/hooks/core/guard-rules.mjs';
 import { editGuards } from '../../../../codescout-companion/hooks/core/edit-guards.mjs';
-import { takeNewCheckpoint } from './checkpoint.mjs';
+import { openedSkill, takeNewCheckpoint } from './checkpoint.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CC_HOOKS = join(HERE, '..', '..', '..', '..', 'codescout-companion', 'hooks');
@@ -217,6 +217,18 @@ ${scratch}→ ${scratch ? 'Then' : 'As your FIRST action:'} ${call('workspace', 
 Run \`codescout box\` commands with ${call('run_command', '{"command":"..."}')}.`;
 }
 
+// agy drops a skill that the model opened when it compacts (measured on 1.6.1). Reconnaissance comes back, as buddy
+// brings it back in Codex and OpenCode; buddy has no hooks here.
+function reconnaissanceAgain(transcriptPath) {
+  try {
+    if (!openedSkill(transcriptPath, 'reconnaissance')) return '';
+    const text = readFileSync(join(CC_HOOKS, '..', 'skills', 'reconnaissance', 'SKILL.md'), 'utf8');
+    return `\n\nThe reconnaissance skill that you opened earlier in this conversation, whole; do not open its file again:\n\n${text.replace(/^---\n[\s\S]*?\n---\n+/, '')}`;
+  } catch {
+    return '';
+  }
+}
+
 async function postCompactContext(payload, cwd) {
   const facts = await detectFactsForAgy(cwd, nodeIo());
   if (facts.HAS_CODESCOUT !== 'true') return '';
@@ -232,7 +244,7 @@ async function postCompactContext(payload, cwd) {
     timeoutMs: 5000, // a call that fails here costs the session its scratch line, and the block comes only once
     env: subHookEnv(),
   });
-  return postCompactText(open ?? 0, facts.CS_SERVER_NAME);
+  return postCompactText(open ?? 0, facts.CS_SERVER_NAME) + reconnaissanceAgain(payload.transcriptPath);
 }
 
 export async function handlePreInvocation(payload) {

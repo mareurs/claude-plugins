@@ -360,3 +360,42 @@ test('a project without codescout gets no block', () => {
     assert.ok(!isPostCompact(s.fire()));
   }, { codescout: false });
 });
+
+// The shape agy 1.6.1 writes for a call: `tool_calls` on the PLANNER_RESPONSE row (recorded 2026-12-27).
+const opens = (n, path) =>
+  JSON.stringify({
+    step_index: n, source: 'MODEL', type: 'PLANNER_RESPONSE', status: 'DONE', created_at: '2026-01-01T10:00:01Z',
+    tool_calls: [{ name: 'read_file', args: { Path: JSON.stringify(path) } }],
+  }) + '\n';
+const RECON = 'skills/reconnaissance/SKILL.md';
+const RECON_BODY = '# /codescout-companion:reconnaissance';
+
+test('a reconnaissance skill that the model opened comes back after each compaction, whole and once', () => {
+  withSession((s) => {
+    s.append(user(0), opens(1, `/home/u/.gemini/config/plugins/codescout-companion/${RECON}`), model(2));
+    assert.ok(!s.fire().includes(RECON_BODY), 'nothing before a compaction');
+    for (const n of [3, 6]) {
+      s.append(checkpoint(n, `2026-01-01T1${n}:00:00Z`));
+      const text = s.fire();
+      assert.ok(isPostCompact(text));
+      assert.equal(text.split(RECON_BODY).length, 2);
+      assert.ok(!text.includes('description: Use before'), 'without the front matter');
+      s.append(model(n + 1));
+      assert.ok(!s.fire().includes(RECON_BODY), 'not again before the next compaction');
+    }
+  });
+});
+
+test('a reconnaissance skill that was not opened does not come', () => {
+  withSession((s) => {
+    s.append(
+      user(0),
+      opens(1, `/work/claude-plugins/codescout-companion/${RECON}`), // the source file, worked on
+      model(2, undefined, `see /home/u/.gemini/config/plugins/codescout-companion/${RECON}`), // only named
+      checkpoint(3, '2026-01-01T11:00:00Z'),
+    );
+    const text = s.fire();
+    assert.ok(isPostCompact(text));
+    assert.ok(!text.includes(RECON_BODY));
+  });
+});
