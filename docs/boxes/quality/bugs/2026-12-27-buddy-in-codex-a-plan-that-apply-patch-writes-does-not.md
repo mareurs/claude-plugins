@@ -10,7 +10,9 @@ severity: low
 status_since: 2026-12-27
 ---
 
-**Read, not run:** `detect_plan_touch` (`buddy/scripts/hook_helpers.py`) takes the path of a call from `PLAN_TOOL_PATH_KEYS`. `apply_patch` is not in the table and carries no path, only the patch text in `tool_input.command`. So `track_active_plan` sets no plan, and `/buddy:focus` shows none.
+**Seen (run):** `detect_plan_touch` answers nothing for a recorded `apply_patch` that adds `docs/superpowers/plans/p.md`, and the path for an `Edit` of the same file.
+
+**Cause:** `detect_plan_touch` (`buddy/scripts/hook_helpers.py`) takes the path of a call from `PLAN_TOOL_PATH_KEYS`. `apply_patch` is not in the table and carries no path, only the patch text in `tool_input.command`. So `track_active_plan` sets no plan, and `/buddy:focus` shows none.
 
 **Not affected:** a plan written through codescout, which is the only way where the companion's redirect is on: it refuses a native patch.
 
