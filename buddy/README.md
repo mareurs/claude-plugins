@@ -1,6 +1,6 @@
 # Buddy Plugin
 
-**A Himalayan bodhisattva companion for Claude Code — zero recurring cost, infinite personality.**
+**A Himalayan bodhisattva companion for Claude Code — no model calls of its own, infinite personality.**
 
 ───────────────────────────────────────────────────────────────────
 
@@ -10,9 +10,13 @@ Buddy is a Claude Code plugin that gives your coding sessions a persistent
 companion with character. A bodhisattva drawn from Himalayan mythology watches
 your work through three layers — **bones** (a statusline), **witness** (event
 hooks), and **soul** (slash commands that summon specialist masters). The bones
-and witness layers are pure shell/Python with zero LLM calls. Only the soul
-layer — when you explicitly summon a specialist — engages the model, so the
-plugin costs nothing until you choose to use it.
+and witness layers are pure shell/Python and call no model; only the soul layer
+puts a specialist's text into the conversation.
+
+What it costs before you summon anyone: the skill and command descriptions that
+Claude Code lists in every session, and one Node and one Python process after
+each tool call (about 0.15 s, measured on one Linux machine under load). If the
+session loaded `reconnaissance`, its text is sent again after a compaction.
 
 ───────────────────────────────────────────────────────────────────
 
