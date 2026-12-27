@@ -53,7 +53,7 @@ An environment variable with the same name overrides the file. With no roster fo
 
 ### A failed release
 
-Steps 0 to 0.9 (tests, build) fail before the bump commit: fix the cause and run `release.sh` again.
+Steps 0 to 0.9 (tests, build) fail before the bump commit: fix the cause and run `release.sh` again. The tests run on HEAD in a worktree of their own, so other sessions can work meanwhile; only a change in the released plugin's folder or in an uncommitted `README.md` stops the bump.
 
 After the commit "chore: bump …" exists, do **not** run `release.sh` again: `patch` bumps a second time, and the same `X.Y.Z` stops at `git commit` with "nothing to commit" (tried 2026-12-27). Fix the cause, then run the local half alone and push by hand:
 
