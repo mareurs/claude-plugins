@@ -27,7 +27,7 @@ More migration-era text in `codescout-companion/skills/tracker-hygiene/SKILL.md`
 
 The two `buddy` files need a `buddy` release (`./scripts/release.sh buddy patch`); the two companion files need a `codescout-companion` release.
 
-Memory topic `conventions` (this repository), section "A skill that makes a box also migrates its old tracker": delete it with `memory(action="drop")`.
+Memory topic `conventions` (this repository): delete the section with `memory(action="drop", topic="conventions", subject="A skill that makes a box also migrates its old tracker")`.
 
 ## Keep
 
