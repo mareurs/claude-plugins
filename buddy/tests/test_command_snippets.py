@@ -76,3 +76,20 @@ def test_legend_snippet_prefers_caller_session_over_stale_last_writer_pointer(tm
     assert proc.returncode == 0, proc.stderr
     assert "(`prompt-hamsa`)" in proc.stdout
     assert "(`security-ibex`)" not in proc.stdout
+
+
+def test_install_picks_the_mode_from_the_install_record(tmp_path: Path):
+    text = (ROOT / "commands" / "install.md").read_text(encoding="utf-8")
+    snippet = re.search(r"```bash\n(.*?)```", text, re.S).group(1)
+    env = {**os.environ, "CLAUDE_CONFIG_DIR": str(tmp_path), "CLAUDE_PLUGIN_ROOT": str(ROOT)}
+
+    def mode() -> str:
+        return subprocess.run(["bash", "-c", snippet], env=env, capture_output=True, text=True, timeout=30).stdout
+
+    assert "MODE=standalone" in mode()  # no install record at all
+    (tmp_path / "plugins").mkdir()
+    record = tmp_path / "plugins" / "installed_plugins.json"
+    record.write_text(json.dumps({"version": 2, "plugins": {"code-status@m": []}}, indent=2))
+    assert "MODE=standalone" in mode()
+    record.write_text(json.dumps({"version": 2, "plugins": {"statusline@m": []}}, indent=2))
+    assert "MODE=composed" in mode()

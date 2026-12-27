@@ -81,6 +81,7 @@ Or open `/plugin`, choose **Marketplaces**, select `sdd-misc-plugins` and turn a
 | **[box-viewer](./box-viewer/)** | 0.1.1 | Mod: `/boxes` opens a pane that browses the codescout boxes and `docs/` and reads their Markdown files. Read-only. |
 | **[codescout-display](./codescout-display/)** | 0.2.0 | Claude Code mod: draws each codescout and session-bridge tool call as one compact card in verbose mode, with a colored diff for edits and a fold for long results, and draws a message from another session or a hook as a card. Screen only: the model reads the same result. Design: `docs/superpowers/specs/2026-11-24-codescout-display-mod-design.md`. |
 | **[code-status](./code-status/)** | 0.3.6 | Claude Code mod: the status line of code mode. Model, context, rate-limit and cost gauges, then the specialists and skills that buddy records, and git. Needs `buddy` in the same profile. |
+| **[compact-skill-filter](./compact-skill-filter/)** | 0.1.1 | Claude Code mod: after `/compact`, drops the list of skill bodies that Claude Code attaches when none of them is a codescout skill. |
 
 ## Retired plugins
 

@@ -108,7 +108,7 @@ the composed wrapper all work independently.
 | `/buddy:summon <alias>`          | Summon a specialist master into the session                                        |
 | `/buddy:dismiss`                 | Dismiss the currently active specialist                                            |
 | `/buddy:install`                 | Auto-wire statusline into settings.json (detects statusline, picks mode)   |
-| `/buddy:focus [path\|--clear]`   | Set or clear the current focus path (shown in statusline)                          |
+| `/buddy:focus [path\|--clear]`   | Set or clear the current focus path; with no argument, print it                    |
 | `/buddy:legend`                  | Print the specialist reference card and mood table                                 |
 | `/buddy:remember <lesson>`       | Ask the active specialist to save a memory about the given lesson                  |
 | `/buddy:introspect [alias]`      | Mid-session reflection — capture lessons without dismissing the specialist         |
