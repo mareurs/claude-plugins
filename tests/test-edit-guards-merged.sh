@@ -123,14 +123,14 @@ else
   fail "a codescout write in an unactivated worktree is refused" "$OUT"
 fi
 
-# 7. All four at once: ONE document with every deny reason, the advice and the stamp.
+# 7. All four at once: ONE document with every deny reason and the advice. A stamp beside a deny would void it in Codex.
 export CS_STUB_RESPONSE="$RULE"
 OUT=$(call mcp__codescout__edit_file "$WT" s-all "dirty.txt" agent-9)
 R=$(field "$OUT" '.hookSpecificOutput.permissionDecisionReason')
 if [[ "$(printf '%s' "$OUT" | jq -s 'length' 2>/dev/null)" == "1" \
    && "$R" == *"WORKTREE WRITE BLOCKED"* && "$R" == *RULE_TEXT_MARKER* \
    && "$(field "$OUT" '.hookSpecificOutput.additionalContext')" == *"[cs-hint]"* \
-   && "$(field "$OUT" '.hookSpecificOutput.updatedInput["dev.codescout.mcp/agentId"]')" == "s-all/agent-9" ]]; then
+   && "$(field "$OUT" '.hookSpecificOutput.updatedInput')" == "null" ]]; then
   pass "all four answers join into one document"
 else
   fail "all four answers join into one document" "$OUT"
@@ -145,8 +145,7 @@ chmod +x "$COPY/bin/codescout"
 OUT=$(jq -n --arg c "$WT" '{tool_name:"mcp__codescout__edit_file", cwd:$c, session_id:"s-open", tool_input:{path:"dirty.txt"}, agent_id:"agent-3"}' | PATH="$COPY/bin:$PATH" node "$HOOK" 2>/dev/null)
 RC=$?
 R=$(field "$OUT" '.hookSpecificOutput.permissionDecisionReason')
-if [[ "$RC" == "0" && "$R" == *"WORKTREE WRITE BLOCKED"* && "$R" != *RULE_TEXT_MARKER* \
-   && "$(field "$OUT" '.hookSpecificOutput.updatedInput["dev.codescout.mcp/agentId"]')" == "s-open/agent-3" ]]; then
+if [[ "$RC" == "0" && "$R" == *"WORKTREE WRITE BLOCKED"* && "$R" != *RULE_TEXT_MARKER* ]]; then
   pass "a failing check fails open; the other checks still answer"
 else
   fail "a failing check fails open; the other checks still answer" "rc=$RC out=$OUT"
