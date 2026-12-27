@@ -6,7 +6,10 @@ created: 2026-12-27
 entry_kind: question
 log:
 - '2026-12-27 open created codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
+- '2026-12-27 edited:topics codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
 status_since: 2026-12-27
+topics:
+- hooks
 ---
 
 **Question for the operator.** buddy sends the body of the reconnaissance skill (8,403 characters) again after a compaction, when the session had loaded it (CLAUDE.md § buddy: "reconnaissance kept"). Options:

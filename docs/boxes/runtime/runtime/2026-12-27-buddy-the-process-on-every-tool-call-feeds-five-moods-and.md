@@ -6,7 +6,10 @@ created: 2026-12-27
 entry_kind: question
 log:
 - '2026-12-27 open created codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
+- '2026-12-27 edited:topics codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
 status_since: 2026-12-27
+topics:
+- hooks
 ---
 
 **Question for the operator.** buddy's PostToolUse hook starts Node and Python after every tool call and the agent waits for it: medians of 10 were 165, 135 and 102 ms on 2026-12-27 (load 9 to 10, 16 CPUs). It feeds five moods (stuck, victorious, test-streak, racing, exploratory), the automatic plan focus (`active_plan.json`) and, in OpenCode, the skill ledger. Four of six profiles show the moods. Options:

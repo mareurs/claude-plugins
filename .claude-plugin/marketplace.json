@@ -121,7 +121,7 @@
     {
       "name": "code-status",
       "source": "./code-status",
-      "description": "Claude Code mod: the status line of code mode. Buddy's pet with git, context, rate-limit and cost gauges on its first row.",
+      "description": "Claude Code mod: the status line of code mode. Model, context, rate-limit and cost gauges, then the specialists and skills that buddy records, and git.",
       "author": {
         "name": "Marius"
       },
