@@ -11,7 +11,7 @@ Measured with Codex CLI 0.167.1 on Linux and a fake codescout MCP server. The in
 - The answer of an MCP tool is `{"content": [...]}`, where Claude Code sends the list itself.
 - `updatedInput` beside a deny fails the whole answer (`hook: PreToolUse Failed`), and the refused call RUNS.
 - A Stop answer with a key that Codex does not know (`reason_to_continue`) fails the hook.
-- `asyncRewake` is ignored: Codex waits for such a hook as for any other. `async: true` is honoured.
+- `asyncRewake` is ignored: Codex waits for such a hook as for any other. `hooks/list` shows `async: true` as async (buddy).
 - A plugin without `.codex-plugin/plugin.json` (buddy) is read from its `hooks/hooks.json`.
 - A hook gets `PLUGIN_ROOT`, `CLAUDE_PLUGIN_ROOT` and `CODEX_HOME`. `CLAUDE_PROJECT_DIR` is there only when Codex inherited it, for example from Claude Code.
 
