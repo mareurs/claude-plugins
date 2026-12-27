@@ -57,13 +57,13 @@ fi
 
 # ── Test 5: release.sh calls the gate, after the pre-flight tests and before the bump ──
 REL="$HERE/../scripts/release.sh"
-L_PYTEST=$(grep -n '^  run_buddy_pytest buddy' "$REL" | head -1 | cut -d: -f1)
+L_TESTS=$(grep -n '^  run_release_tests "\$REPO_ROOT" "\$TESTED" ||' "$REL" | head -1 | cut -d: -f1)
 L_BUILD=$(grep -n '^run_plugin_build "\$REPO_ROOT" "\$PLUGIN" "\$VERSION" || exit 1' "$REL" | head -1 | cut -d: -f1)
 L_BUMP=$(grep -n '^# 1\. bump version sources' "$REL" | head -1 | cut -d: -f1)
-if [ -n "$L_PYTEST" ] && [ -n "$L_BUILD" ] && [ -n "$L_BUMP" ] && [ "$L_PYTEST" -lt "$L_BUILD" ] && [ "$L_BUILD" -lt "$L_BUMP" ]; then
+if [ -n "$L_TESTS" ] && [ -n "$L_BUILD" ] && [ -n "$L_BUMP" ] && [ "$L_TESTS" -lt "$L_BUILD" ] && [ "$L_BUILD" -lt "$L_BUMP" ]; then
   pass "release.sh runs run_plugin_build after pre-flight and before the version bump"
 else
-  fail "release.sh runs run_plugin_build after pre-flight and before the version bump" "pytest=$L_PYTEST build=$L_BUILD bump=$L_BUMP"
+  fail "release.sh runs run_plugin_build after pre-flight and before the version bump" "tests=$L_TESTS build=$L_BUILD bump=$L_BUMP"
 fi
 
 print_summary "release-plugin-build"

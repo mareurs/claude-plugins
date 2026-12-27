@@ -15,14 +15,15 @@
 #   MARKETPLACE=… override the marketplace key (default: sdd-misc-plugins)
 #
 # Steps (each gated; aborts on first failure):
-#   0. pre-flight  — working tree clean; run-all.sh + buddy pytest green
+#   0. pre-flight  — working tree clean; run-all.sh + buddy pytest green on HEAD, in a detached
+#                    worktree that other sessions do not touch (scripts/lib-release-tests.sh)
 #                    (buddy/.venv pytest, else the system python's; prints a
 #                    SKIPPED line if neither — scripts/lib-buddy-pytest.sh)
 #   0.5. build     — runs <plugin>/scripts/build.sh when it exists (session-bridge: cargo
 #                    test + clippy + cargo install into ~/.cargo/bin); a red build aborts
 #                    before any bump (scripts/lib-plugin-build.sh)
-#   0.9. re-check  — README.md and the version files are still clean (the tests took minutes;
-#                    a peer's edit in between would be staged whole at step 3)
+#   0.9. re-check  — README.md and the plugin are still what step 0 saw clean and tested (the tests
+#                    took minutes; a peer's edit or commit in between would be released untested)
 #   Steps 1 to 3 are scripts/bump-version.sh (the publish half, CI can run it alone); steps 4 to 6.5
 #   are scripts/sync-profiles.sh (the local half, for this machine's profiles).
 #   1. version     — bump <plugin>/.claude-plugin/plugin.json (and .codex-plugin/plugin.json when the
@@ -46,6 +47,10 @@
 #   7. push        — unless NO_PUSH=1 (protected by the pre-push-guard hook if
 #                     installed — see ./scripts/install-hooks.sh)
 #   8. reminds the operator to reload affected Claude Code plugins
+
+# The braces make bash read the whole script before it runs a line, so an edit of this file by another
+# session does not break a release that lasts minutes. The last line inside is `exit`.
+{
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -57,8 +62,6 @@ MARKETPLACE="${MARKETPLACE:-sdd-misc-plugins}"
 source "$REPO_ROOT/scripts/lib-profiles.sh"   # PROFILES
 python3 -B "$REPO_ROOT/scripts/profile_paths.py" CODEX_PROFILES >/dev/null
 PLUGIN_JSON="$PLUGIN/.claude-plugin/plugin.json"
-PACKAGE_JSON="$PLUGIN/package.json"
-CODEX_JSON="$PLUGIN/.codex-plugin/plugin.json"   # Codex reads this manifest when the plugin has one
 
 [ -f "$PLUGIN_JSON" ] || { echo "✗ no $PLUGIN_JSON — unknown plugin '$PLUGIN'"; exit 1; }
 
@@ -81,13 +84,13 @@ echo "▶ release $PLUGIN: $CUR → $VERSION  (marketplace=$MARKETPLACE)"
 if [ -n "$(git status --porcelain)" ]; then
   echo "✗ working tree not clean — commit or stash first:"; git status --short; exit 1
 fi
+TESTED="$(git rev-parse HEAD)"
 # Local instruction files (gitignored): regenerate so a release never leaves a stale
 # AGENTS.override.md, which Codex loads in place of AGENTS.md. No-op without local facts.
 ./scripts/gen-local-instructions.sh
 if [ "${SKIP_TESTS:-0}" != "1" ]; then
-  echo "▶ tests: CS_TEST_ALL=1 ./tests/run-all.sh"; CS_TEST_ALL=1 ./tests/run-all.sh
-  source "$REPO_ROOT/scripts/lib-buddy-pytest.sh"
-  run_buddy_pytest buddy
+  source "$REPO_ROOT/scripts/lib-release-tests.sh"
+  run_release_tests "$REPO_ROOT" "$TESTED" || { echo "✗ tests red on $TESTED — NOT releasing"; exit 1; }
 fi
 
 # 0.5. build — run <plugin>/scripts/build.sh if the plugin has one (session-bridge:
@@ -96,14 +99,17 @@ fi
 source "$REPO_ROOT/scripts/lib-plugin-build.sh"
 run_plugin_build "$REPO_ROOT" "$PLUGIN" "$VERSION" || exit 1
 
-# 0.9. the steps above take minutes, and other sessions share this checkout. A file that step 1
-#      rewrites and step 3 stages WHOLE must still be what step 0 saw clean: an edit made in
-#      between would land in the release commit (session-bridge 0.4.0 swept an sdd README row,
-#      2026-11-26). The Cargo files are not checked: step 0.5 bumped them on purpose.
-for f in README.md "$PLUGIN_JSON" "$PACKAGE_JSON" "$CODEX_JSON"; do
-  if [ -n "$(git status --porcelain -- "$f")" ]; then
+# 0.9. the steps above take minutes, and other sessions share this checkout. What is released must
+#      still be what step 0 saw clean and tested: README.md, which step 3 stages WHOLE (session-bridge
+#      0.4.0 swept an sdd README row, 2026-11-26), and the plugin's folder, which step 4 copies from
+#      the disk. Commits elsewhere are no reason to stop. The Cargo files are not checked: step 0.5
+#      bumped them on purpose.
+for f in README.md "$PLUGIN"; do
+  CHANGED="$(git status --porcelain -- "$f" ":(exclude)$PLUGIN/mcp-server/Cargo.toml" ":(exclude)$PLUGIN/mcp-server/Cargo.lock")"
+  [ "$f" != "$PLUGIN" ] || CHANGED="$CHANGED$(git diff --stat "$TESTED" HEAD -- "$f")"
+  if [ -n "$CHANGED" ]; then
     echo "✗ $f changed since the pre-flight check (another session?) — NOT bumping. Commit or stash it, then re-run."
-    git status --short -- "$f"; exit 1
+    printf '%s\n' "$CHANGED"; exit 1
   fi
 done
 
@@ -129,3 +135,5 @@ Run /reload-plugins or cold-restart the Claude Code instances using $PLUGIN.
 If Codex sync refreshed the plugin cache, open a new Codex thread or restart
 Codex and resume the current thread.
 EOF
+exit 0
+}
