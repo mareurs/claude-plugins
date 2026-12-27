@@ -90,3 +90,9 @@ therefore filters channel 2 only: no flag, no `session.compact` or `session.load
 - The wiring of `prompt.attachment` has no automated test, because the test kit cannot raise
   it. The unit tests cover the splitter and `decide`.
 - The probe mod `compact-skill-probe` is deleted.
+
+## Amended 2026-12-27: all or nothing
+
+The mod no longer shortens a list. It drops a list with no allowlisted skill and passes every other list
+unchanged. Reason and measurements: the bug
+`docs/boxes/quality/bugs/2026-12-27-compact-skill-filter-a-skill-it-keeps-is-lost-at-the-first.md`.

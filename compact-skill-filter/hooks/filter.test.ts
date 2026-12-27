@@ -10,9 +10,12 @@ const BRAIN = block('superpowers:brainstorming', 'plugin:superpowers:brainstormi
 const SUMMON = block('buddy:summon', 'plugin:buddy:summon')
 const PIKA = block('buddy:codescout-pika', 'plugin:buddy:codescout-pika')
 
-test('only the allowlisted blocks survive', async () => {
-  const out = filterInvokedSkills(HEADER + RECON + BRAIN + SUMMON)
-  expect(out).toBe(HEADER + RECON)
+// A shortened list loses its allowed skills after a restart (see filter.ts), so it must not be touched.
+test('a text with one allowlisted block comes back whole, wherever the block is', async () => {
+  for (const text of [HEADER + RECON + BRAIN + SUMMON, HEADER + BRAIN + SUMMON + PIKA]) {
+    expect(filterInvokedSkills(text)).toBe(text)
+    expect(decide({ type: 'invoked_skills', text })).toBeUndefined()
+  }
 })
 
 test('a text whose blocks are all allowlisted comes back equal', async () => {
@@ -28,9 +31,8 @@ test('a text with no skill block comes back unchanged', async () => {
   expect(filterInvokedSkills('something else entirely')).toBe('something else entirely')
 })
 
-test('decide rewrites invoked_skills through the filter', async () => {
-  const e = { type: 'invoked_skills', text: HEADER + RECON + BRAIN }
-  expect(decide(e)).toEqual({ text: HEADER + RECON })
+test('decide drops a list with no allowlisted skill', async () => {
+  expect(decide({ type: 'invoked_skills', text: HEADER + BRAIN })).toEqual({ text: null })
 })
 
 test('decide passes an unrelated type', async () => {

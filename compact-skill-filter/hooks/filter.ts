@@ -2,26 +2,23 @@
 
 export const ALLOW: readonly string[] = ['plugin:codescout-companion:', 'plugin:buddy:codescout-pika']
 
-export type Decision = { text: string | null } | undefined
+export type Decision = { text: null } | undefined
 
-const BLOCK_START = /^### Skill:/m
+const BLOCK_START = /^### Skill:/
 
-// Keeps the header and each skill block whose `Path:` line starts with an ALLOW entry.
-// null: blocks existed and none was kept. Unchanged text: no block found.
+// null: the text holds skill blocks and none has a `Path:` that starts with an ALLOW entry. Every other text comes back unchanged.
+// All or nothing: Claude Code stores a rewritten list with empty skill texts, and a new process (resume, fork) restores from those,
+// so a list that was only shortened loses its allowed skills at the next compaction.
 export function filterInvokedSkills(text: string): string | null {
-  const first = text.search(BLOCK_START)
-  if (first < 0) return text
-  const header = text.slice(0, first)
-  const blocks = text.slice(first).split(/(?=^### Skill:)/m)
-  const kept = blocks.filter(b => {
+  const blocks = text.split(/(?=^### Skill:)/m).filter(b => BLOCK_START.test(b))
+  const allowed = blocks.some(b => {
     const path = /^Path: (.*)$/m.exec(b)?.[1] ?? ''
     return ALLOW.some(a => path.startsWith(a))
   })
-  return kept.length === 0 ? null : header + kept.join('')
+  return blocks.length === 0 || allowed ? text : null
 }
 
 export function decide(e: { type: string; text: string }): Decision {
   if (e.type !== 'invoked_skills') return undefined
-  const out = filterInvokedSkills(e.text)
-  return out === e.text ? undefined : { text: out }
+  return filterInvokedSkills(e.text) === null ? { text: null } : undefined
 }
