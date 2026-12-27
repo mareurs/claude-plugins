@@ -28,6 +28,8 @@ const sub = (v, root) => JSON.parse(JSON.stringify(v).split(R).join(root));
 
 const roots = [];
 const tmp = () => { const r = realpathSync(mkdtempSync(join(tmpdir(), 'eg-'))); roots.push(r); return r; };
+// With an empty `.git`, as in buildHooksWorld: no marker goes to a project above, such as a home under which TMPDIR lies.
+const tmpProject = () => { const r = tmp(); mkdirSync(join(r, '.git')); return r; };
 process.on('exit', () => { for (const r of roots) rmSync(r, { recursive: true, force: true }); });
 
 function stubBin() {
@@ -295,7 +297,7 @@ test('dirty check over modIo: a git status past its time limit gives no advice a
 });
 
 test('an Explore or Plan subagent cannot write through the codescout file tools', async () => {
-  const root = tmp();
+  const root = tmpProject();
   const io = nodeIo();
   for (const agent_type of ['Explore', 'Plan']) {
     for (const tool of ['edit_code', 'edit_file', 'create_file']) {
@@ -307,7 +309,7 @@ test('an Explore or Plan subagent cannot write through the codescout file tools'
 });
 
 test('read-only agent guard: other agent types, the main agent and read tools pass', async () => {
-  const root = tmp();
+  const root = tmpProject();
   const io = nodeIo();
   const call = (tool, extra) => editGuards({ tool_name: tool, cwd: root, session_id: 's-ro2', tool_input: { path: 'x' }, ...extra }, io);
   assert.ok(!(await call('mcp__codescout__edit_file', { agent_id: 'a1', agent_type: 'general-purpose' })).deny);
