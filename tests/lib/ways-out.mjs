@@ -26,7 +26,7 @@ const { preToolGuard, sddCleanupGuard } = await from(join(CORE, 'pre-tool.mjs'))
 const { editGuards } = await from(join(CORE, 'edit-guards.mjs'));
 const { postTool } = await from(join(CORE, 'post-tool.mjs'));
 const { detectFacts } = await from(join(CORE, 'lib-core.mjs'));
-const { CASES, SAMPLES, FILL, EFFECTS, COMMANDS, NOT_RUN, SAYS_NO_REFUSAL, dots } = await from(join(ROOT, 'tests', 'lib', 'ways-out-cases.mjs'));
+const { CASES, SAMPLES, FILL, EFFECTS, COMMANDS, NOT_RUN, NOT_TRIED, SAYS_NO_REFUSAL, dots } = await from(join(ROOT, 'tests', 'lib', 'ways-out-cases.mjs'));
 
 const RECORDED = Object.fromEntries(['pre-tool', 'edit-guards'].flatMap((f) =>
   JSON.parse(readFileSync(join(CORE, 'fixtures', `${f}.json`), 'utf8')).map((c) => [c.name, c])));
@@ -215,7 +215,7 @@ class World {
   // Run a command. Returns its output, or null for a codescout command without a binary.
   async run(command) {
     if (!BINARY && /\bcodescout /.test(command)) return null;
-    this.server ??= BINARY && await startServer(this.root, this.cwd);
+    if (BINARY) this.server ??= await startServer(this.root, this.cwd);
     const r = spawnSync('sh', ['-c', command], { cwd: this.cwd, env: { ...this.server?.env, PATH: process.env.PATH }, encoding: 'utf8' });
     assert.equal(r.status, 0, `${command}\n${r.stdout}${r.stderr}`);
     return r.stdout;
@@ -341,6 +341,7 @@ test('every place that builds a refusal is reached by a case', () => {
   assert.deepEqual(missing.map((p) => `${short(p)}:${p.line} ${p.name}`), [],
     'no case in tests/lib/ways-out-cases.mjs reaches these. Add one that tries the way out, or list the place there with its reason');
   for (const [where] of SAYS_NO_REFUSAL) assert.ok(places.some((p) => listed(p)?.[0] === where), `${where} is listed and holds no sentence`);
+  for (const [words] of NOT_TRIED) assert.ok(said.some((s) => s.includes(words)), `${words} is listed in NOT_TRIED and no refusal says it`);
   console.log(`# ${places.length} places, ${places.filter((p) => !listed(p)).length} reached by ${CASES.length} cases, ` +
     `${places.filter(listed).length} in ${SAYS_NO_REFUSAL.length} listed files or functions`);
 });

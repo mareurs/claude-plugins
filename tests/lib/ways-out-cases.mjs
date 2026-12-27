@@ -68,6 +68,13 @@ export const EFFECTS = {
 };
 // Calls that go through the guards and are not run.
 export const NOT_RUN = { search_by_description: 'needs an embedding server' };
+// Ways out in words that no case tries, with the reason.
+export const NOT_TRIED = [
+  ['ToolSearch', 'a tool of Claude Code'],
+  ['/mcp', 'typed by the user of Claude Code, when the server is gone'],
+  ['"! <command>"', 'typed by the user of Claude Code'],
+  ['tell the user and stop', 'the end of the way in Codex, when the server is gone'],
+];
 
 const MARKDOWN = 'a `tick` and $HOME';
 // The `…` and <…> of a command or a call, filled.
