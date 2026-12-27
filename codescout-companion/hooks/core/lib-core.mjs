@@ -402,8 +402,7 @@ export async function detectFacts(cwd, io) {
 
     if (!hasCodescout) {
       const claudeDir = claudeConfigDir ? claudeConfigDir : join(home, '.claude');
-      const userConfigs = [join(claudeDir, '.claude.json'), join(claudeDir, 'settings.json')];
-      if (!claudeConfigDir) userConfigs.push(join(home, '.claude.json'));
+      const userConfigs = [join(claudeConfigDir || home, '.claude.json'), join(claudeDir, 'settings.json')];
       for (const cfgPath of userConfigs) {
         if (!(await isFile(cfgPath, io))) continue;
         const cfg = await loadJson(cfgPath, io);
@@ -461,8 +460,7 @@ async function configuredBinary(root, io) {
     if (cfg) serverName = serverNameFromMcpConfig(cfg);
   }
   if (!serverName) {
-    const userConfigs = [join(claudeDir, '.claude.json'), join(claudeDir, 'settings.json')];
-    if (!claudeConfigDir) userConfigs.push(join(home, '.claude.json'));
+    const userConfigs = [join(claudeConfigDir || home, '.claude.json'), join(claudeDir, 'settings.json')];
     for (const p of userConfigs) {
       if (!(await isFile(p, io))) continue;
       const cfg = await loadJson(p, io);
@@ -472,7 +470,7 @@ async function configuredBinary(root, io) {
     }
   }
   if (!serverName) return '';
-  for (const p of [mcpJson, join(claudeDir, '.claude.json'), join(claudeDir, 'settings.json'), join(home, '.claude.json')]) {
+  for (const p of [mcpJson, join(claudeConfigDir || home, '.claude.json'), join(claudeDir, 'settings.json')]) {
     if (!(await isFile(p, io))) continue;
     const cfg = await loadJson(p, io);
     if (!cfg) continue;

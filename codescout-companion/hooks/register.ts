@@ -824,15 +824,18 @@ export const register: Register = on => {
         out = null
       }
       // A timeout reply has no exit_code, and the command ran. The guard beneath would say that it was not run.
-      if (!res.isError && out?.timed_out === true) {
+      if (out?.timed_out === true) {
         return answer(124, `codescout ${sent} timed out: the command ran and may have changed files. Check before you run it again.\n${text}`)
       }
+      // Claude Code answers a call whose server died with isError and does not throw. codescout refuses before the run
+      // with isError false, so with isError the command may have run.
+      if (res.isError) return unknown(text.slice(0, 400))
       // This error arises after the spawn. A refusal before it names another error and goes on to the guard.
-      if (!res.isError && typeof out?.error === 'string' && out.error.startsWith('command execution error')) {
+      if (typeof out?.error === 'string' && out.error.startsWith('command execution error')) {
         return unknown(out.error)
       }
       // Moved there by Claude Code, or an acknowledged command that was stored as a background job.
-      if (!res.isError && (out ? /^@bg_/.test(out.output_id ?? '') && out.exit_code === undefined : MOVED.test(text))) {
+      if (out ? /^@bg_/.test(out.output_id ?? '') && out.exit_code === undefined : MOVED.test(text)) {
         // A script would read the notice as the command's output, so it gets an error; the model gets the notice.
         if (script) return answer(124, text)
         return {
@@ -842,7 +845,7 @@ export const register: Register = on => {
       }
       // The field, not the text: stdout is the command's own output, and a file that mentions pending_ack is not an ack request.
       const ended = typeof out?.exit_code === 'number'
-      if (res.isError || out?.pending_ack || (!ended && out?.error !== undefined)) return pass()
+      if (out?.pending_ack || (!ended && out?.error !== undefined)) return pass()
       // Neither a refusal nor an end: the command may have run.
       if (!out || !ended) return unknown(`a reply with no exit code: ${text.slice(0, 200)}`)
       const stdout = String(out.stdout ?? '')

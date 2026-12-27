@@ -272,6 +272,24 @@ test('resolveCodescoutBinary: PATH, configured command, cargo fallback, none', a
   assert.equal(await resolveCodescoutBinary(cwd, withEnv({ PATH: '', HOME: home, CLAUDE_CONFIG_DIR: undefined })), custom);
 });
 
+// Claude Code reads ${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json and no other .claude.json.
+test('the user config is one .claude.json: a stray ~/.claude/.claude.json and another profile name nothing', async () => {
+  const home = tmp();
+  const cwd = tmp();
+  const profile = tmp();
+  mkdirSync(join(home, '.claude'));
+  for (const [file, name] of [[join(home, '.claude', '.claude.json'), 'stray'], [join(home, '.claude.json'), 'real']]) {
+    writeFileSync(join(home, name), '#!/bin/sh\n');
+    writeFileSync(file, JSON.stringify({ mcpServers: { codescout: { command: join(home, name) } } }));
+  }
+  const at = (dir) => withEnv({ PATH: '', HOME: home, CLAUDE_CONFIG_DIR: dir });
+  assert.equal(await resolveCodescoutBinary(cwd, at(undefined)), join(home, 'real'));
+  assert.equal(await resolveCodescoutBinary(cwd, at(profile)), null);
+  mkdirSync(join(cwd, '.claude'));
+  writeFileSync(join(cwd, '.claude', 'codescout-companion.json'), JSON.stringify({ server_name: 'codescout' }));
+  assert.equal(await resolveCodescoutBinary(cwd, at(profile)), null);
+});
+
 test('refreshLivenessStamp: stamps own slot, skips unstamped, other ppid and throttled ones', async () => {
   const home = tmp();
   const rv = join(home, '.local', 'state', 'codescout', 'servers');

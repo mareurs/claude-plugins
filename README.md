@@ -70,12 +70,12 @@ Or open `/plugin`, choose **Marketplaces**, select `sdd-misc-plugins` and turn a
 | Plugin | Version | Description |
 |--------|---------|-------------|
 | **[sdd](./sdd/)** | 3.0.6 | Specification-Driven Development: governance, workflow commands, and enforcement hooks |
-| **[codescout-companion](./codescout-companion/)** | 1.30.1 | Companion plugin for [codescout](https://github.com/mareurs/codescout) MCP server: injects tool guidance, redirects Read/Grep/Glob/Edit/Write to symbol-aware tools, auto-reindex + drift warnings, worktree shared-asset symlinking |
+| **[codescout-companion](./codescout-companion/)** | 1.30.2 | Companion plugin for [codescout](https://github.com/mareurs/codescout) MCP server: injects tool guidance, redirects Read/Grep/Glob/Edit/Write to symbol-aware tools, auto-reindex + drift warnings, worktree shared-asset symlinking |
 | **[statusline](./statusline/)** | 1.2.4 | **Superseded by `code-status` in code mode; kept for profiles without it.** Rich, color-coded terminal status line: model, context %, rate limits (incl. per-model weekly), git info, duration. Self-heals orphan `statusLine` settings when sibling plugins are uninstalled. |
 | **[buddy](./buddy/)** | 0.15.0 | Himalayan-aesthetic bodhisattva companion: 12 specialist masters on demand, focus tracking, statusline integration |
 | **[Pi harness](./harnesses/pi/)** | 0.1.0 | Companion for [pi](https://github.com/earendil-works/pi-mono): Codescout routing, skill-load tracker, recon badge, MCP status widget, and local read-only session snapshots |
 | **[OpenCode harness](./harnesses/opencode/)** | — | OpenCode v2 adapter for codescout-companion, sdd, legible, session-bridge, buddy (hooks, specialists, `/buddy-*` commands, sidebar spirit animal), a statusline under the prompt, and hint-echo toasts |
-| **[session-bridge](./session-bridge/)** | 0.10.1 | Channel between Claude Code sessions: ask a live session through a read-only fork, and post notices that reach the sessions they matter to. One Rust binary, `session-bridge`, with the subcommands `serve`, `hook`, `filter` and `notices`. |
+| **[session-bridge](./session-bridge/)** | 0.10.2 | Channel between Claude Code sessions: ask a live session through a read-only fork, and post notices that reach the sessions they matter to. One Rust binary, `session-bridge`, with the subcommands `serve`, `hook`, `filter` and `notices`. |
 | **[legible](./legible/)** | 0.2.3 | Output style `legible:Explanatory STE`: the Explanatory style (★ Insight blocks) plus about 80% of the ASD-STE100 writing rules, so prose is easier to read and check. |
 | **[hint-echo](./hint-echo/)** | 0.2.1 | Mod that shows you the `additionalContext` tool hooks hand to the model (such as `[cs-hint]`) as a dim transcript row. Read-only: the model gets the same context. |
 | **[box-viewer](./box-viewer/)** | 0.1.1 | Mod: `/boxes` opens a pane that browses the codescout boxes and `docs/` and reads their Markdown files. Read-only. |

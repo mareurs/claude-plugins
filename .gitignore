@@ -16,6 +16,10 @@ test-detect.sh
 !/.codescout/
 /.codescout/*
 !/.codescout/memories/
+# Memories of the workspace members (buddy): only the memories/ folders.
+!/.codescout/projects/
+/.codescout/projects/*/*
+!/.codescout/projects/*/memories/
 !/.codescout/box/
 /.codescout/box/state/
 !/.codescout/system-prompt.md

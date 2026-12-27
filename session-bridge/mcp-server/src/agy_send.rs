@@ -77,14 +77,15 @@ pub fn waiting(roots: &Roots, session_id: &str) -> bool {
     waiting_except(roots, session_id, 0)
 }
 
-/// Whether agy process `pid` runs in print mode (`-p`, `--print`, `--prompt`): it ends with its
-/// turn, so nobody can wake it.
+/// Whether agy process `pid` runs in print mode (`-p`, `--print`, `--prompt`, or a driver that sets
+/// `--input-format` or `--output-format`): it ends with its turn, or a program waits for that end,
+/// and a turn does not end while the wait runs. So nobody can wake it.
 fn headless(roots: &Roots, pid: u32) -> bool {
     argv(roots, &pid.to_string()).iter().skip(1).any(|a| {
         a.starts_with('-')
             && matches!(
                 a.trim_start_matches('-').split('=').next(),
-                Some("p" | "print" | "prompt")
+                Some("p" | "print" | "prompt" | "input-format" | "output-format")
             )
     })
 }
