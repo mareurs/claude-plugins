@@ -49,5 +49,18 @@ OUT3="$(CS_TEST_SKIP=test-outer-only.sh bash "$T3/tests/run-all.sh" 2>&1)"; RC3=
   && ok "outer skip applies without leaking into the nested runner" \
   || fail "outer skip applies without leaking into the nested runner (rc=$RC3): $OUT3"
 
+# 3. The runner survives an edit of its own file: another session may rewrite run-all.sh in place while a
+# release runs it for minutes, and bash reads a script piece by piece.
+T4="$TMP/edited"; make_tree "$T4"
+cat > "$T4/tests/test-a-edit.sh" <<'EDIT'
+f="$(dirname "$0")/run-all.sh"
+{ head -n 3 "$f"; printf '# %0125d\n' 0; tail -n +4 "$f"; } > "$f.new"
+cat "$f.new" > "$f"   # in place: the same inode, longer by 127 bytes
+EDIT
+OUT4="$(bash "$T4/tests/run-all.sh" 2>&1)"; RC4=$?
+[ "$RC4" -eq 0 ] && [[ "$OUT4" == *"RAN_DEFAULT"* && "$OUT4" == *"All suites passed"* ]] \
+  && ok "an edit of run-all.sh during its run does not stop it" \
+  || fail "an edit of run-all.sh during its run does not stop it (rc=$RC4): $(echo "$OUT4" | tail -3)"
+
 echo "  ── run-all guards: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

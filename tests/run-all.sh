@@ -1,6 +1,9 @@
 #!/bin/bash
 # tests/run-all.sh — run all hook test scripts and report results
 
+# The braces make bash read the whole script before it runs a line, so an edit of this file by another
+# session does not break a run that lasts minutes. Every path below ends in `exit`.
+{
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -246,3 +249,4 @@ else
   [ -n "$WS_NOTICE" ] && { echo ""; echo "$WS_NOTICE"; }
   exit 1
 fi
+}
