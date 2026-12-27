@@ -63,7 +63,7 @@ Rules: `buddy/CLAUDE.md`. It needs `jq`, Python 3.13+ and PyYAML; without PyYAML
 NO_PUSH=1 ./scripts/release.sh <plugin> [patch|minor|major|X.Y.Z]   # default: patch
 ```
 
-`release.sh` pushes at its last step: leave `NO_PUSH=1` out only when the operator asked for the push. Afterwards, `/reload-plugins` or restart the Claude Code instances that use the plugin.
+`NO_PUSH=1` is no dry run: it commits the bump and updates the profiles, and leaves out only the push. Keep it always: the script's own push goes to the upstream of the branch, not where § Git Workflow says. Afterwards, `/reload-plugins` or restart the Claude Code instances that use the plugin.
 
 ## Plugin Install Path
 
@@ -106,6 +106,6 @@ Every text of this repository is in English, whatever language the conversation 
 
 ## Session Passover
 
-Early in a session, look for a thread handed to you. Use `contains`: `in` on a tag array silently matches nothing.
+Early in a session, look for a thread handed to you:
 
     codescout call doc '{"action":"find","kind":"tracker","filter":{"and":[{"tags":{"contains":"passover"}},{"status":{"eq":"active"}}]}}'
