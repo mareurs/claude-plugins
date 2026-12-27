@@ -27,6 +27,7 @@ Measured with Codex CLI 0.167.1 on Linux and a fake codescout MCP server. The in
 - Drive `codex app-server` (stdio JSON-RPC): `initialize`, `hooks/list` (cwds), `config/batchWrite`, `thread/start`, `turn/start`. Read the `hook/completed` notifications (`run.status`, `run.entries`) and `item/completed`. A working client is `scripts/sync-codex.py`. The schema of your version: `codex app-server generate-json-schema --out DIR`.
 - A fake MCP server named `codescout` that logs its arguments shows exactly what Codex delivers after a hook.
 - No login and no model cost: a `[model_providers.fake]` with `base_url` on 127.0.0.1 and `wire_api = "responses"`, whose server answers with `function_call` items (`namespace` `mcp__codescout`, or `multi_agent_v1` / `spawn_agent` for a subagent). Run it with `codex exec --dangerously-bypass-hook-trust` in the isolated `CODEX_HOME`, with your own hooks only.
+- Every `codex` command writes to its `CODEX_HOME`, `codex --version` too (0.180.0: a folder below `tmp/arg0-linux`). A new `CODEX_HOME` also starts `/usr/bin/git fetch https://github.com/openai/plugins.git`, which can outlive the run; `[features] plugins = false` in `config.toml` stops it.
 
 ## Hook state is keyed by position
 
