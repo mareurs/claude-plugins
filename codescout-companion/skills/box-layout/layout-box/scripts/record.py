@@ -20,7 +20,9 @@ a `source` that starts with `<CODESCOUT_PROJECT>/` is filed without that prefix,
 `source` that starts with `/` is refused.
 
 Ordinary titles are `<project>: <finding> <source>`. A matching title blocks a repeat when its
-entry was filed today (UTC) or its date is unreadable, including entries since closed.
+entry was filed today (UTC) or its date is unreadable, including entries since closed `mined`. An
+entry closed `dropped` (a reopen) does not block: the new row takes its key with the next free
+suffix, `-2`, `-3`, ….
 An unplanned row takes `change_sha`, a full Git commit ID. Its title identifies the event by
 commit, source and target, and a retry skips the existing event regardless of filing date.
 The previous row format is accepted when `reason` starts with the full commit ID.
@@ -55,6 +57,7 @@ REQUIRED = ["finding", "source", "target", "decision", "outcome"]
 OPTIONAL = ["reason", "proposed_target", "change_sha"]
 COMMIT_ID = r"[0-9a-f]{40}(?:[0-9a-f]{24})?"
 NO_REASON = "No reason given."
+DROPPED = "dropped"
 NOT_ENTRIES = {"readme.md"}
 REFUSAL = "NOT DONE — "
 
@@ -203,6 +206,25 @@ def today():
 DATE_PREFIX = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
+def key_of(row):
+    """The entry's key, read from the row's `key`, else from the basename of its `rel_path`."""
+    key = row.get("key")
+    return key if isinstance(key, str) and key else entry_name(row).removesuffix(".md")
+
+
+def next_key(dropped, taken):
+    """The key for a row whose own dated key a dropped entry of today holds; None when none does.
+
+    codescout refuses a second entry of one title and day (`path exists`) unless it is given a key."""
+    if not dropped:
+        return None
+    base = min(dropped, key=len)
+    n = 2
+    while f"{base}-{n}" in taken:
+        n += 1
+    return f"{base}-{n}"
+
+
 def filed_on(row):
     """The ISO date at the start of the entry's key (`key_style: dated`), read from the row's `key`,
     else from the basename of its `rel_path`; None when it has none."""
@@ -233,8 +255,13 @@ def file_rows(argv):
     same_day = {
         normalise(str(entry.get("title", "")))
         for entry in entries
-        if filed_on(entry) in (day, None)
+        if filed_on(entry) in (day, None) and entry.get("status") != DROPPED
     }
+    taken = {key_of(entry) for entry in entries}
+    dropped = {}
+    for entry in entries:
+        if filed_on(entry) == day and entry.get("status") == DROPPED:
+            dropped.setdefault(normalise(str(entry.get("title", ""))), []).append(key_of(entry))
     for row in rows:
         title = title_of(project, row)
         sha = row.get("change_sha")
@@ -253,6 +280,8 @@ def file_rows(argv):
         }
         if "proposed_target" in row:
             extra["proposed_target"] = row["proposed_target"]
+        if key := next_key(dropped.get(normalise(title)), taken):
+            extra["fixed_stem"] = key  # codescout reads it as the new entry's key, not as a field
         body = f"Layout commit: {sha}\n\n{row['reason']}" if sha else row["reason"]
         result = codescout.doc.create(
             collection=codescout.box.key(), kind=ENTRY_KIND, title=title, extra=extra, body=body

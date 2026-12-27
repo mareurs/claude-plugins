@@ -444,7 +444,7 @@ hasref 'A row closed `mined` still makes its note known.' "execute: a mined row 
 hasrefline "execute: on reopen the rejected row is closed dropped with the reason reopened <date>" 'reopen' 'codescout box codescout/layout close <entry> dropped --text reason -' 'reopened <date>'
 hasrefline "execute: the call prints each row's status" 'prints each row' 'status'
 hasref 'A run that stops at a refusal still makes the call after Execute; a row not run gets `none`.' "execute: a run that stops at a refusal still records"
-hasrefline "execute: a same-day reopen files no new row even after closure" 'still block a new record after closure' 'cannot file a second row'
+hasrefline "execute: a same-day reopen files its row under the next key" 'does not block its title' 'next free key'
 hasrefline "Gate: on reopen the rejected row is closed dropped" 'reopen' 'dropped'
 hasline "findings: a same-summary note makes one row per collection" 'Each finding becomes at most one plan row' 'same-summary note'
 hasrefline "execute: mv: commits the by-hand files with the printed paths" '`mv:<box>/<collection>`' 'Commit the files you fixed, by exact name' 'printed commit line' "trailer"

@@ -58,7 +58,7 @@ A note is known when every collection address it names has a `layout-note` row w
 
 The call of section 1 reads the rejected rows and prints each row's status. `--all` is required: it includes a row closed as `mined`, which `list` without it hides, so the note would return. A row closed `mined` still makes its note known. A row with status `dropped` is not a rejection that stands: skip it. The title of a rejected row ends with its `source`; its key starts with the date of the rejection. Section 4 shows a known note as one line, `known: <note> rejected <date> [[key]]`; on `reopen` it is a normal row.
 
-When the operator says `reopen`, close the rejected row `dropped` and run the git line it prints: `codescout box codescout/layout close <entry> dropped --text reason - <<< "reopened <date>"`. The note is then a normal row of that run, and `record` files that row like any other. Titles filed today still block a new record after closure (section 7), so a reopen on the UTC day of the rejection cannot file a second row.
+When the operator says `reopen`, close the rejected row `dropped` and run the git line it prints: `codescout box codescout/layout close <entry> dropped --text reason - <<< "reopened <date>"`. The note is then a normal row of that run, and `record` files that row like any other. A reopen on the UTC day of the rejection works too: a `dropped` row does not block its title, and the new row takes the next free key (`-2`).
 
 ## Fields of a `record` row
 

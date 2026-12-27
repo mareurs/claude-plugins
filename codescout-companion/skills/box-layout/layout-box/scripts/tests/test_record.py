@@ -224,6 +224,35 @@ def test_live_title_is_skipped(world, monkeypatch, capsys):
     assert world.finds and BOX_DIR in json.dumps(world.finds[0])
 
 
+def test_a_dropped_entry_of_today_does_not_block_and_the_new_row_takes_the_next_key(world, monkeypatch, capsys):
+    title = f"{PROJECT}: homeless docs/trackers/a.md"
+    key = f"{TODAY}-checkout-homeless-a"
+    dropped = {"title": title, "status": "dropped", "rel_path": f"{BOX_DIR}/{key}.md"}
+    world.live_rows = [dropped]
+    code, out = run(world, monkeypatch, capsys, lines(row(), row()))
+    assert code == 0, out
+    assert [c["extra"].get("fixed_stem") for c in world.creates] == [f"{key}-2"]
+    assert f"skipped {title}: a matching title already exists" in out  # the second row of the same run
+
+    world.creates.clear()
+    world.live_rows = [dropped, {**dropped, "rel_path": f"{BOX_DIR}/{key}-2.md"}]
+    run(world, monkeypatch, capsys, lines(row()))
+    assert [c["extra"].get("fixed_stem") for c in world.creates] == [f"{key}-3"]
+
+    world.creates.clear()
+    world.live_rows = [dropped, {**dropped, "status": "open", "rel_path": f"{BOX_DIR}/{key}-2.md"}]
+    run(world, monkeypatch, capsys, lines(row()))
+    assert world.creates == []
+
+
+def test_a_mined_entry_of_today_still_blocks(world, monkeypatch, capsys):
+    title = f"{PROJECT}: homeless docs/trackers/a.md"
+    world.live_rows = [{"title": title, "status": "mined", "rel_path": f"{BOX_DIR}/{TODAY}-a.md"}]
+    code, _ = run(world, monkeypatch, capsys, lines(row()))
+    assert code == 0
+    assert world.creates == []
+
+
 def test_older_rel_path_date_is_filed_again(world, monkeypatch, capsys):
     title = f"{PROJECT}: homeless docs/trackers/a.md"
     world.live_rows = [
