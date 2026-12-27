@@ -7,7 +7,7 @@ Measured with Codex CLI 0.167.1 on Linux and a fake codescout MCP server. The in
 `scripts/record-hook-payloads.py --codex` (free, 20 seconds) writes `tests/fixtures/codex-payloads/`: one payload for each case, `matches.json` (the tools for which each matcher of ours ran) and `accepts.json` (the output forms that Codex acts on). `tests/test_codex_payloads.py` runs our hooks on them. Read these files for the tables; the notes here hold what they do not say. Measured on 0.180.0 with `gpt-6.3-astra` and a scripted model (2026-12-27):
 
 - The payload of a failed Bash call has no exit code and no other mark: `tool_response` is the printed text. Codex has no `PostToolUseFailure`, and ignores a group of that event without a warning.
-- `apply_patch` carries only `tool_input.command`, the patch text. There is no path field. A matcher on `Edit` or `Write` matches it.
+- `apply_patch` carries only `tool_input.command`, the patch text. There is no path field: `callPaths` (`hooks/core/lib-core.mjs`) reads the files from the patch. Codex takes a header with a space in front, except in the lines of an update, where it is context. `apply_patch <<'EOF'` in a shell call sends a `Bash` event and then an `apply_patch` event. A matcher on `Edit` or `Write` matches it.
 - The answer of an MCP tool is `{"content": [...]}`, where Claude Code sends the list itself.
 - `updatedInput` beside a deny fails the whole answer (`hook: PreToolUse Failed`), and the refused call RUNS.
 - A Stop answer with a key that Codex does not know (`reason_to_continue`) fails the hook.
