@@ -14,3 +14,5 @@ status_since: 2026-12-23
 **Open:** a compaction that agy starts by itself between two model calls (4 of 22 in the transcripts read) was not tried live. If the row reaches the disk after the hook runs, the reminder comes one model call later.
 
 **Next:** after the merge, restart agy, let a long turn compact, and look for the POST-COMPACT system message directly after the CHECKPOINT row in `transcript_full.jsonl`.
+
+**2026-12-27, agy 1.6.1, merged version:** after a `/compact` prompt the POST-COMPACT system message came at the next model call, directly after the user row that follows the CHECKPOINT row (three compactions in two conversations). Still open: a compaction in the middle of a turn, and whether a skill that the user starts with a slash command is lost too (the block brings back only one that the model opened).

@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: 'buddy in OpenCode: reconnaissance is lost at a compaction, and every tool call waits for the hook'
+closed: 2026-12-27
 created: 2026-12-27
 entry_kind: bug
 log:
 - '2026-12-27 open created codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
+- '2026-12-27 open -> fixed codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
 severity: medium
 status_since: 2026-12-27
 ---
@@ -20,3 +22,7 @@ status_since: 2026-12-27
 | end of a tool to the next model request, median of 10 | 171 and 217 ms (two runs) | 37 and 30 ms | 28 to 51 ms (four runs) |
 
 **Fix:** the adapter maps `id` to `skill`; a skill that the user attaches is read from the prompt; the skill body stays for the later turns and the lines for one turn do not; the tool hook runs in the background, and a compaction waits for it.
+
+## Closed
+
+Fixed in 75bbf9c3. Tests in `harnesses/opencode/tests/test-buddy.mjs` (the real launcher case and the no-wait case); live numbers above.
