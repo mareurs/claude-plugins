@@ -9,7 +9,7 @@
 // The answer joins what the checks said: every deny reason, every advice text, and the stamped
 // input. A check that throws is skipped, so one failure never hides the others (FAIL-OPEN
 // CONTRACT in lib.mjs).
-import { readInput, emit } from './lib.mjs';
+import { readInput, emit, isCodexHost } from './lib.mjs';
 import { nodeIo } from './io-node.mjs';
 import { editGuards } from './core/edit-guards.mjs';
 
@@ -31,6 +31,11 @@ if (res.deny) {
   out.permissionDecisionReason = res.deny;
 }
 if (res.context) out.additionalContext = res.context;
-if (res.updatedInput) out.updatedInput = res.updatedInput;
+if (res.updatedInput) {
+  out.updatedInput = res.updatedInput;
+  // Codex drops an updatedInput without `allow`, and its own approval still runs after an `allow`
+  // (measured on 0.180.0). In Claude Code `allow` approves the call: see core/edit-guards.mjs.
+  if (!res.deny && isCodexHost()) out.permissionDecision = 'allow';
+}
 if (Object.keys(out).length > 1) emit({ hookSpecificOutput: out });
 process.exit(0);

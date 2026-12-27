@@ -57,6 +57,31 @@ else
   fail "a read-only codescout call is stamped and not refused" "$OUT"
 fi
 
+# 1b. Codex drops an updatedInput that has no `allow`, so there the stamp carries one. The parent
+# process is a bash with the comm `codex`. A deny wins over it, and a call without a stamp gets none.
+ln -s "$(command -v bash)" "$TMP/bin/codex"
+printf '%s\n' 'node "$1" 2>/dev/null; exit $?' > "$TMP/host.sh"
+# codex_call <tool> <cwd> <session> <path> [agent_id]
+codex_call() {
+  jq -n --arg t "$1" --arg c "$2" --arg s "$3" --arg p "$4" --arg a "${5:-}" \
+    '{tool_name:$t, cwd:$c, session_id:$s, tool_input:{path:$p}} + (if $a != "" then {agent_id:$a} else {} end)' \
+    | "$TMP/bin/codex" "$TMP/host.sh" "$HOOK"
+}
+if [ -d /proc/self ]; then
+  OUT=$(codex_call mcp__codescout__symbols "$SOLO" s-cx "src/x.rs" agent-7)
+  if [[ "$(field "$OUT" '.hookSpecificOutput | "\(.permissionDecision) \(.updatedInput["dev.codescout.mcp/agentId"])"')" == "allow s-cx/agent-7" ]]; then
+    pass "Codex: the stamp goes out with allow"
+  else
+    fail "Codex: the stamp goes out with allow" "$OUT"
+  fi
+  OUT=$(CS_STUB_RESPONSE="$RULE" codex_call mcp__codescout__edit_code "$SOLO" s-cxdeny "clean.txt" agent-7)
+  [[ "$(field "$OUT" '.hookSpecificOutput.permissionDecision')" == "deny" ]] \
+    && pass "Codex: a deny wins over the allow of the stamp" || fail "Codex: a deny wins over the allow of the stamp" "$OUT"
+  OUT=$(codex_call mcp__codescout__edit_code "$SOLO" s-cxadvice "dirty.txt")
+  [[ "$(field "$OUT" '.hookSpecificOutput | "\(has("additionalContext")) \(.permissionDecision)"')" == "true null" ]] \
+    && pass "Codex: advice without a stamp carries no decision" || fail "Codex: advice without a stamp carries no decision" "$OUT"
+fi
+
 # 2. No agent: no stamp, no output.
 OUT=$(call mcp__codescout__symbols "$SOLO" s-noagent "src/x.rs")
 [ -z "$OUT" ] && pass "no agent id: no output" || fail "no agent id: no output" "$OUT"

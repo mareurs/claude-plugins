@@ -55,7 +55,7 @@ Where to place and how to word an instruction: memory `where-agents-listen`. Thi
 
 ## Guide ledger of a subagent
 
-codescout notes which guides it has delivered. When it knows the calling agent (`agent_calls`; in Codex the stamp, which did not land on 0.167.1: `research/codex-hook-measurements-20261111`), a subagent has a ledger of its own.
+codescout notes which guides it has delivered. When it knows the calling agent (`agent_calls`; in Codex the stamp), a subagent has a ledger of its own.
 
 - `agent-guide-snapshot.mjs` (SubagentStart) writes a request that the running server reads: deliver the guides again to a fresh subagent, or, for a `fork`, count them as held.
 - `agent-guide-restore.mjs` (SubagentStop) edits the ledger file only when no subagent of the session has a ledger of its own. **The running server never reads that file again**, so the edit helps only the next server (`docs/issues/archive/2026-08-27-guide-ledger-bracket-is-inert-within-its-own-session.md`).

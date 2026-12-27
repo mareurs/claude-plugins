@@ -1,6 +1,7 @@
 // PreToolUse hook — stamp the calling principal onto codescout tool arguments, so the server can
-// tell a subagent from its parent. No permissionDecision, and nothing in auto mode: the reasons
-// are in core/edit-guards.mjs, which holds the logic; this file is the Node entry.
+// tell a subagent from its parent. No permissionDecision (pre-edit-guards.mjs, the entry that Codex
+// runs, adds the one Codex needs), and nothing in auto mode: the reasons are in
+// core/edit-guards.mjs, which holds the logic; this file is the Node entry.
 import { readInput, emit, isMain } from './lib.mjs';
 import { nodeIo } from './io-node.mjs';
 import { principalStampInput as core } from './core/edit-guards.mjs';

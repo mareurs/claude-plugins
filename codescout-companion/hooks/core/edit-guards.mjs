@@ -449,7 +449,8 @@ export async function dirtyCheckContext(input, io) {
 // (codescout:src/tools/session_key.rs::principal_from_arguments), so no tool's argument schema
 // ever meets it.
 //
-// NO permissionDecision -- DELIBERATE, AND THE POINT IS EASY TO MISS.
+// NO permissionDecision IN CLAUDE CODE -- DELIBERATE, AND THE POINT IS EASY TO MISS.
+// (Codex needs `allow`, and there it approves nothing: pre-edit-guards.mjs adds it.)
 // `updatedInput` is honored on its own. Verified 2026-09-14 against the shipped Claude Code
 // 2.1.270 binary rather than the docs, which do not state it: the PreToolUse schema declares
 // permissionDecision / permissionDecisionReason / updatedInput / additionalContext as four
