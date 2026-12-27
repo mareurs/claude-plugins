@@ -36,7 +36,7 @@ export const FIXTURES: Record<string, any> = {
       }
     ],
     "expected": {
-      "deny": "⛔ WORKTREE WRITE BLOCKED: workspace must be called first.\n\nYou are in a worktree at: {ROOT}/main/.worktrees/feature\ncodescout is still pointing at the main repo — a write now would silently modify the wrong file.\n\nFix: call workspace(action=\"activate\", path=\"{ROOT}/main/.worktrees/feature\") then retry this tool.\nIf codescout is no longer configured, delete {ROOT}/main/.worktrees/feature/.cs-worktree-pending manually to unblock.\n\nTo clean up a finished worktree, delete {ROOT}/main/.worktrees/feature/.cs-worktree-pending (and {ROOT}/main/.worktrees/feature/.codescout if it is a symlink), then from the main repo: git worktree remove {ROOT}/main/.worktrees/feature\n(git worktree prune when its directory is already gone)."
+      "deny": "⛔ WORKTREE WRITE BLOCKED: workspace must be called first.\n\nYou are in a worktree at: {ROOT}/main/.worktrees/feature\ncodescout is still pointing at the main repo — a write now would silently modify the wrong file.\n\nFix: call workspace(action=\"activate\", path=\"{ROOT}/main/.worktrees/feature\") then retry this tool."
     }
   },
   "stamp": {
@@ -120,7 +120,7 @@ export const FIXTURES: Record<string, any> = {
       }
     ],
     "expected": {
-      "deny": "[C-1] Rule title\nRULE_TEXT_MARKER"
+      "deny": "[C-1] Rule title\nRULE_TEXT_MARKER\n\nA rule stops a call once: if this change follows it, send the same call again."
     }
   },
   "relocate": {

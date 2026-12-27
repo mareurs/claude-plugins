@@ -157,7 +157,7 @@
       }
     ],
     "expected": {
-      "deny": "[C-1] Rule title\nRULE_TEXT_MARKER"
+      "deny": "[C-1] Rule title\nRULE_TEXT_MARKER\n\nA rule stops a call once: if this change follows it, send the same call again."
     },
     "then": [
       {
@@ -235,7 +235,7 @@
       }
     ],
     "expected": {
-      "deny": "⛔ WORKTREE WRITE BLOCKED: workspace must be called first.\n\nYou are in a worktree at: {ROOT}/main/.worktrees/feature\ncodescout is still pointing at the main repo — a write now would silently modify the wrong file.\n\nFix: call workspace(action=\"activate\", path=\"{ROOT}/main/.worktrees/feature\") then retry this tool.\nIf codescout is no longer configured, delete {ROOT}/main/.worktrees/feature/.cs-worktree-pending manually to unblock.\n\nTo clean up a finished worktree, delete {ROOT}/main/.worktrees/feature/.cs-worktree-pending (and {ROOT}/main/.worktrees/feature/.codescout if it is a symlink), then from the main repo: git worktree remove {ROOT}/main/.worktrees/feature\n(git worktree prune when its directory is already gone)."
+      "deny": "⛔ WORKTREE WRITE BLOCKED: workspace must be called first.\n\nYou are in a worktree at: {ROOT}/main/.worktrees/feature\ncodescout is still pointing at the main repo — a write now would silently modify the wrong file.\n\nFix: call workspace(action=\"activate\", path=\"{ROOT}/main/.worktrees/feature\") then retry this tool."
     }
   },
   {
@@ -276,7 +276,7 @@
       }
     ],
     "expected": {
-      "deny": "⛔ WORKTREE WRITE BLOCKED: workspace must be called first.\n\nYou are in a worktree at: {ROOT}/main/.worktrees/feature\ncodescout is still pointing at the main repo — a write now would silently modify the wrong file.\n\nFix: call workspace(action=\"activate\", path=\"{ROOT}/main/.worktrees/feature\") then retry this tool.\nIf codescout is no longer configured, delete {ROOT}/main/.worktrees/feature/.cs-worktree-pending manually to unblock.\n\nTo clean up a finished worktree, delete {ROOT}/main/.worktrees/feature/.cs-worktree-pending (and {ROOT}/main/.worktrees/feature/.codescout if it is a symlink), then from the main repo: git worktree remove {ROOT}/main/.worktrees/feature\n(git worktree prune when its directory is already gone).\n\n[C-1] Rule title\nRULE_TEXT_MARKER",
+      "deny": "⛔ WORKTREE WRITE BLOCKED: workspace must be called first.\n\nYou are in a worktree at: {ROOT}/main/.worktrees/feature\ncodescout is still pointing at the main repo — a write now would silently modify the wrong file.\n\nFix: call workspace(action=\"activate\", path=\"{ROOT}/main/.worktrees/feature\") then retry this tool.\n\n[C-1] Rule title\nRULE_TEXT_MARKER\n\nA rule stops a call once: if this change follows it, send the same call again.",
       "context": "[cs-hint] `dirty.txt` has uncommitted changes that no edit through this hook accounts for.\n\nThat is a statement about THIS HOOK'S RECORDS, not about who wrote the file. It sees\nEdit, Write, edit_code, edit_file and create_file, and nothing else. Your own writes via\na librarian `codescout call doc` call, an edit_code rename touching files it did not name, or a\nnative `sed`/`tee`, all leave exactly this trace.\n\nWhy it is worth a line anyway: on a shared checkout `git commit -- <path>` commits the\nWORKING TREE there, so if the change IS a peer's, it lands under your message.\n\nTo find out whose — worth doing only if you do not already recognise the change as yours:\n\n    <codescout checkout>/bundled/file-provenance.py dirty.txt    # ~20s, scans transcripts\n\nThen ask the holder if it is theirs and live. Editing is fine once you know — this is\na check, not a refusal. Scope: this working tree's uncommitted state only; a peer in a\nlinked worktree, or one who already committed, cannot appear here.",
       "updatedInput": {
         "path": "dirty.txt",
@@ -352,7 +352,7 @@
       }
     ],
     "expected": {
-      "deny": "⛔ WORKTREE WRITE BLOCKED: workspace must be called first.\n\nYou are in a worktree at: {ROOT}/main/.worktrees/feature\ncodescout is still pointing at the main repo — a write now would silently modify the wrong file.\n\nFix: call workspace(action=\"activate\", path=\"{ROOT}/main/.worktrees/feature\") then retry this tool.\nIf codescout is no longer configured, delete {ROOT}/main/.worktrees/feature/.cs-worktree-pending manually to unblock.\n\nTo clean up a finished worktree, delete {ROOT}/main/.worktrees/feature/.cs-worktree-pending (and {ROOT}/main/.worktrees/feature/.codescout if it is a symlink), then from the main repo: git worktree remove {ROOT}/main/.worktrees/feature\n(git worktree prune when its directory is already gone)."
+      "deny": "⛔ WORKTREE WRITE BLOCKED: workspace must be called first.\n\nYou are in a worktree at: {ROOT}/main/.worktrees/feature\ncodescout is still pointing at the main repo — a write now would silently modify the wrong file.\n\nFix: call workspace(action=\"activate\", path=\"{ROOT}/main/.worktrees/feature\") then retry this tool."
     }
   },
   {
@@ -389,7 +389,7 @@
       }
     ],
     "expected": {
-      "deny": "⛔ WORKTREE WRITE BLOCKED: workspace must be called first.\n\nYou are in a worktree at: {ROOT}/main/.worktrees/feature\ncodescout is still pointing at the main repo — a write now would silently modify the wrong file.\n\nFix: call workspace(action=\"activate\", path=\"{ROOT}/main/.worktrees/feature\") then retry this tool.\nIf codescout is no longer configured, delete {ROOT}/main/.worktrees/feature/.cs-worktree-pending manually to unblock.\n\nTo clean up a finished worktree, delete {ROOT}/main/.worktrees/feature/.cs-worktree-pending (and {ROOT}/main/.worktrees/feature/.codescout if it is a symlink), then from the main repo: git worktree remove {ROOT}/main/.worktrees/feature\n(git worktree prune when its directory is already gone)."
+      "deny": "⛔ WORKTREE WRITE BLOCKED: workspace must be called first.\n\nYou are in a worktree at: {ROOT}/main/.worktrees/feature\ncodescout is still pointing at the main repo — a write now would silently modify the wrong file.\n\nFix: call workspace(action=\"activate\", path=\"{ROOT}/main/.worktrees/feature\") then retry this tool."
     }
   },
   {
@@ -426,7 +426,7 @@
       }
     ],
     "expected": {
-      "deny": "⛔ WORKTREE WRITE BLOCKED: workspace must be called first.\n\nYou are in a worktree at: {ROOT}/main/.worktrees/feature\ncodescout is still pointing at the main repo — a write now would silently modify the wrong file.\n\nFix: call workspace(action=\"activate\", path=\"{ROOT}/main/.worktrees/feature\") then retry this tool.\nIf codescout is no longer configured, delete {ROOT}/main/.worktrees/feature/.cs-worktree-pending manually to unblock.\n\nTo clean up a finished worktree, delete {ROOT}/main/.worktrees/feature/.cs-worktree-pending (and {ROOT}/main/.worktrees/feature/.codescout if it is a symlink), then from the main repo: git worktree remove {ROOT}/main/.worktrees/feature\n(git worktree prune when its directory is already gone)."
+      "deny": "⛔ WORKTREE WRITE BLOCKED: workspace must be called first.\n\nYou are in a worktree at: {ROOT}/main/.worktrees/feature\ncodescout is still pointing at the main repo — a write now would silently modify the wrong file.\n\nFix: call workspace(action=\"activate\", path=\"{ROOT}/main/.worktrees/feature\") then retry this tool."
     }
   },
   {
@@ -797,7 +797,7 @@
       }
     ],
     "expected": {
-      "deny": "⛔ WORKTREE WRITE BLOCKED: workspace must be called first.\n\nYou are in a worktree at: {ROOT}/main/.worktrees/feature\ncodescout is still pointing at the main repo — a write now would silently modify the wrong file.\n\nFix: call workspace(action=\"activate\", path=\"{ROOT}/main/.worktrees/feature\") then retry this tool.\nIf codescout is no longer configured, delete {ROOT}/main/.worktrees/feature/.cs-worktree-pending manually to unblock.\n\nTo clean up a finished worktree, delete {ROOT}/main/.worktrees/feature/.cs-worktree-pending (and {ROOT}/main/.worktrees/feature/.codescout if it is a symlink), then from the main repo: git worktree remove {ROOT}/main/.worktrees/feature\n(git worktree prune when its directory is already gone)."
+      "deny": "⛔ WORKTREE WRITE BLOCKED: workspace must be called first.\n\nYou are in a worktree at: {ROOT}/main/.worktrees/feature\ncodescout is still pointing at the main repo — a write now would silently modify the wrong file.\n\nFix: call workspace(action=\"activate\", path=\"{ROOT}/main/.worktrees/feature\") then retry this tool."
     }
   },
   {
@@ -835,7 +835,7 @@
       }
     ],
     "expected": {
-      "deny": "⛔ WORKTREE WRITE BLOCKED: workspace must be called first.\n\nYou are in a worktree at: {ROOT}/main/.worktrees/feature\ncodescout is still pointing at the main repo — a write now would silently modify the wrong file.\n\nFix: call workspace(action=\"activate\", path=\"{ROOT}/main/.worktrees/feature\") then retry this tool.\nIf codescout is no longer configured, delete {ROOT}/main/.worktrees/feature/.cs-worktree-pending manually to unblock.\n\nTo clean up a finished worktree, delete {ROOT}/main/.worktrees/feature/.cs-worktree-pending (and {ROOT}/main/.worktrees/feature/.codescout if it is a symlink), then from the main repo: git worktree remove {ROOT}/main/.worktrees/feature\n(git worktree prune when its directory is already gone)."
+      "deny": "⛔ WORKTREE WRITE BLOCKED: workspace must be called first.\n\nYou are in a worktree at: {ROOT}/main/.worktrees/feature\ncodescout is still pointing at the main repo — a write now would silently modify the wrong file.\n\nFix: call workspace(action=\"activate\", path=\"{ROOT}/main/.worktrees/feature\") then retry this tool."
     }
   },
   {
