@@ -41,6 +41,7 @@ const finds = (answer, re) => { assert.match(answer, new RegExp(re)); assert.doe
 export const EFFECTS = {
   'symbols(path)': has(/foo/, /bar/),
   'symbols(name)': (answer, input) => finds(answer, input.name),
+  'symbols(name,path)': (answer, input) => finds(answer, input.name),
   'symbols(name,include_body)': has(/foo/, /return \d/),
   'symbols(name,path,include_body)': has(/foo/, /return \d/),
   'grep(pattern)': (answer, input) => finds(answer, input.pattern),
@@ -112,7 +113,8 @@ const withDoc = async (w) => {
 const ts = ['proj/app.ts'];
 const rust = has(/Serialize/);
 const IN_RUST = { 'symbols(path)': rust, 'symbols(name,include_body)': rust, 'read_file(path,start_line,end_line)': rust };
-const crate = 'home/.cargo/registry/src/index.crates.io-abc123/serde-1.0.195/src/lib.rs';
+// A .ts file: rust-analyzer does not start in the throwaway home.
+const tsCrate = 'home/.cargo/registry/src/index.crates.io-abc123/serde-1.0.195/src/app.ts';
 
 const companion = [
   { name: 'Bash', from: 'Bash: deny with run_command',
@@ -124,15 +126,20 @@ const companion = [
   { name: 'Bash grep', from: 'Bash grep hint', files: ts },
   { name: 'Bash cat', from: 'Bash cat source hint, relative', files: ['proj/src/lib.py'] },
   { name: 'Bash cat of a file outside the project', from: 'Bash cat source hint, relative', files: ['other/app.ts'], ask: { tool_input: { command: 'cat {ROOT}/other/app.ts' } } },
+  { name: 'Bash cat of a file beside the project', from: 'Bash cat source hint, relative', files: ['other/app.ts'], ask: { tool_input: { command: 'cat ../other/app.ts' } } },
+  { name: 'Bash cat of a file in the home folder', from: 'Bash cat source hint, relative', files: ['home/app.ts'], ask: { tool_input: { command: 'cat ~/app.ts' } } },
   { name: 'Bash find', from: 'Bash find hint', files: ts },
   { name: 'Bash that asks for a sandbox escalation', from: 'Bash: deny with run_command', advice: true, none: /Continue through the host approval flow/,
     ask: { tool_input: { command: 'ls', sandbox_permissions: 'require_escalated' } } },
   { name: 'Grep', from: 'Grep type=ts: deny', files: ts },
-  { name: 'Grep in a crate', from: 'Grep .cargo/registry deep path: crate name serde', files: [crate, 'proj/app.rs'] },
-  { name: 'Grep for a regex in another folder', from: 'Grep type=ts: deny', files: ['other/lib/app.ts', ...ts], ask: { tool_input: { pattern: 'fo+', path: '{ROOT}/other' } },
+  // The searched symbol is only where the call looks: a search of the project finds nothing.
+  { name: 'Grep in a crate', from: 'Grep .cargo/registry deep path: crate name serde', files: [tsCrate], ask: { tool_input: { pattern: 'foo', path: `{ROOT}/${tsCrate}` } } },
+  { name: 'Grep for a regex in another folder', from: 'Grep type=ts: deny', files: ['other/lib/app.ts'], ask: { tool_input: { pattern: 'fo+', path: '{ROOT}/other' } },
     effects: { 'grep(pattern,path)': has(/other\/lib\/app\.ts/) } },
   { name: 'Glob, an absolute pattern', from: 'Glob *.ts: deny', files: ts },
-  { name: 'Glob in another folder', from: 'Glob *.ts: deny', files: ['other/lib/app.ts', ...ts], ask: { tool_input: { pattern: 'lib/app.*', path: '{ROOT}/other' } }, fill: { NAME: 'foo', app: 'foo' },
+  { name: 'Glob, a pattern beside the project', from: 'Glob *.ts: deny', files: ['other/lib/app.ts'], ask: { tool_input: { pattern: '../other/**/*.ts' } } },
+  { name: 'Glob, a folder', from: 'Glob *.ts: deny', files: ['other/lib/app.ts'], ask: { tool_input: { pattern: '{ROOT}/other/lib/' } } },
+  { name: 'Glob in another folder', from: 'Glob *.ts: deny', files: ['other/lib/app.ts'], ask: { tool_input: { pattern: 'lib/app.*', path: '{ROOT}/other' } }, fill: { NAME: 'foo', app: 'foo' },
     effects: { 'tree(glob,path)': has(/other\/lib\/app\.ts/) } },
   { name: 'Read markdown', from: 'Read .md in project: deny with heading navigation', files: ['proj/README.md'], before: withDoc },
   { name: 'Read source', from: 'Read .ts: deny with symbols', files: ts,
@@ -140,9 +147,8 @@ const companion = [
       const answer = await w.call('run_command', { command: 'cat app.ts', acknowledge_risk: true });
       if (answer !== null) assert.match(answer, /function foo/);
     }]] },
-  // A .ts file: rust-analyzer does not start in the throwaway home.
-  { name: 'Read source in a crate', from: 'Read .cargo/registry deep path: crate name serde', files: [crate.replace('lib.rs', 'app.ts'), ...ts],
-    ask: { tool_input: { file_path: `{ROOT}/${crate.replace('lib.rs', 'app.ts')}` } }, fill: { PATH: 'app.ts' } },
+  { name: 'Read source in a crate', from: 'Read .cargo/registry deep path: crate name serde', files: [tsCrate, ...ts],
+    ask: { tool_input: { file_path: `{ROOT}/${tsCrate}` } }, fill: { PATH: 'app.ts' } },
   { name: 'Read JSON', from: 'Read .json: json_path hint', files: ['proj/package.json'] },
   { name: 'Read TOML', from: 'Read .toml: toml_key hint', files: ['proj/conf.toml'] },
   { name: 'Read YAML', from: 'Read .yaml: toml_key hint', files: ['proj/conf.yaml'] },
@@ -215,7 +221,7 @@ const companion = [
   { name: 'a write by a read-only subagent', setup: [{ git: 'proj' }], none: /Describe the change in your answer and let the agent that dispatched you make it/,
     ask: { cwd: '{ROOT}/proj', agent_id: 'a1', agent_type: 'Explore', tool_name: 'mcp__codescout__create_file', tool_input: { path: 'made.ts', content: TS } } },
   { name: 'a rule of the constitution', from: 'a constitution rule denies the first edit with the rule text, once per session',
-    ways: [[/send the same call again/, (w) => w.passes()]] },
+    ways: [[/If it follows the rule, send the same call again\. If not, change it first\./, (w) => w.passes()]] },
   { name: 'an edit of a file with changes', setup: [{ git: 'proj' }, { file: 'proj/README.md', content: 'changed' }], advice: true, none: /this is\na check, not a refusal/,
     ask: { cwd: '{ROOT}/proj', tool_name: 'mcp__codescout__edit_file', tool_input: { path: 'README.md' } } },
 ];
@@ -271,13 +277,13 @@ const guards = [
     },
     ways: [[/re-run the review, then ask the user to run \/sdd:approve (review a)\./, async (w, [, what]) => { review(w, 'a'); approve(w, what); await w.passes(); }]] },
   { name: 'sdd: a commit on the base branch with two plans', setup: sdd([...approved('a'), ...approved('b')]), before: branches('feat/a', 'feat/b'), ask: bash('git commit -m x'),
-    ways: [[/Ask the user to run \/sdd:approve (review a)\..*Ask the user to run \/sdd:approve (review b)\./, async (w, [, ...what]) => {
+    ways: [[/a, b have none: ask the user to run \/sdd:approve (review a) and \/sdd:approve (review b)\./, async (w, [, ...what]) => {
       for (const f of ['a', 'b']) review(w, f);
       for (const x of what) approve(w, x);
       await w.passes();
     }]] },
   { name: 'sdd: a merge of a branch that none of two plans names', setup: sdd([...approved('a'), ...approved('b')]), before: branches('feat/a', 'feat/b', 'topic'), ask: bash('git merge topic'),
-    ways: [[/Exactly one of them must name the branch you integrate in its `branch:`.*Then ask the user to run \/sdd:approve review <feature>/, async (w) => {
+    ways: [[/Exactly one of them must name the feature branch you integrate, never main, in its `branch:`\. Then ask the user to run \/sdd:approve review <feature>/, async (w) => {
       await w.passes({ ...w.input, tool_name: 'Edit', tool_input: { file_path: join(w.cwd, PLAN('a')), old_string: 'branch: feat/a', new_string: 'branch: topic' } });
       w.write(join(w.cwd, PLAN('a')), plan('a', 'approved', 'topic').content);
       review(w, 'a');

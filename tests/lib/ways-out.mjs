@@ -3,10 +3,11 @@
 // Each case asks a guard for one refusal, takes every call and command that the text names, runs it for real in a
 // throwaway repository, and sends it through the guards again: it must do what the text says, and not be refused.
 //
-// The last test closes the set. Every sentence in the source of the hooks must have come out of a guard in one of the
-// cases, and every place that uses a named sentence must have run. So a refusal that is added without a case fails,
-// however it is built: a new text did not come out, and an old text at a new place did not run. It does not see a
-// refusal of one word, nor a new clause in a text that a case already gets.
+// The last test closes the set for two folders: codescout-companion/hooks/core/ and sdd/hooks/. Every sentence in their
+// .mjs files must have come out of a guard in one of the cases, and every place that uses a named sentence must have run.
+// So a refusal that is added without a case fails, however it is built: a new text did not come out, and an old text at
+// a new place did not run. It does not see a refusal of one word, a new clause in a text that a case already gets, or
+// codescout-companion/hooks/register.ts, the mod that calls the core.
 import { after, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
@@ -32,6 +33,7 @@ const RECORDED = Object.fromEntries(['pre-tool', 'edit-guards'].flatMap((f) =>
   JSON.parse(readFileSync(join(CORE, 'fixtures', `${f}.json`), 'utf8')).map((c) => [c.name, c])));
 const BINARY = process.env.CODESCOUT_BIN || spawnSync('sh', ['-c', 'command -v codescout'], { encoding: 'utf8' }).stdout.trim();
 const stopping = [];
+const TABLE = 'tests/lib/ways-out-cases.mjs';
 const said = []; // everything a guard said in a case
 
 // ---- What a text names --------------------------------------------------------------------------
@@ -64,9 +66,16 @@ export function callsIn(text) {
 // The value a text shows: JSON as it is, a placeholder (NAME, PATH, …) filled by the case, else by FILL.
 function valueOf(key, raw, call, fill, w) {
   let v;
-  try { v = JSON.parse(raw); } catch { v = raw.split('|')[0].replaceAll('"', ''); }
+  let shown = true; // the text shows the value itself
+  try { v = JSON.parse(raw); } catch {
+    v = raw.split('|')[0];
+    shown = /^".*"$/.test(v);
+    v = v.replaceAll('"', '');
+  }
   const known = { ...FILL, ...fill };
-  const f = typeof v === 'string' ? known[v === '...' ? `${key}=...` : v] ?? dots(v, w) : v;
+  const name = v === '...' ? `${key}=...` : v;
+  const f = typeof v === 'string' ? known[name] ?? dots(v, w) : v;
+  assert.ok(name in known || (shown && !/…|<[a-z ]+>/.test(f)), `the text has ${key}=${raw}: say in FILL of ${TABLE} what to put for ${name}`);
   return typeof f === 'function' ? f(call, w) : f;
 }
 
@@ -234,6 +243,7 @@ describe('the way out of each refusal', { concurrency: 8 }, () => {
         const text = got.deny ?? got.context;
         assert.ok(text && !!c.advice === !got.deny, `expected ${c.advice ? 'advice' : 'a refusal'}, got ${JSON.stringify(got)}`);
         let ways = 0;
+        const unused = new Set(Object.keys(c.effects ?? {}));
 
         for (const call of callsIn(text)) {
           const args = Object.fromEntries(call.args.map(([k, raw]) => [k, valueOf(k, raw, call, c.fill, w)]));
@@ -241,20 +251,22 @@ describe('the way out of each refusal', { concurrency: 8 }, () => {
           if (call.tool === 'create_file' && w.exists(input.path) && !call.added && text.includes('add overwrite=true')) continue;
           const answer = await w.call(tool, input);
           const form = `${tool}(${Object.keys(input).join()}${input.action ? `:${input.action}` : ''})`;
+          unused.delete(form);
           const effect = c.effects?.[form] ?? EFFECTS[form];
-          assert.ok(effect, `the text names ${form}: say in EFFECTS what it must do`);
+          assert.ok(effect, `the text names ${form}: say in EFFECTS of ${TABLE} what it must do`);
           if (answer !== null) await effect(answer, input, w);
           ways++;
         }
+        assert.deepEqual([...unused], [], `the text names none of these: take them out of \`effects\` of this case in ${TABLE}`);
         for (const command of commandsIn(text, JSON.stringify(w.input))) {
           const known = COMMANDS.find(([re]) => re.test(command));
-          assert.ok(known, `the text names \`${command}\`: say in COMMANDS how to run it`);
+          assert.ok(known, `the text names \`${command}\`: say in COMMANDS of ${TABLE} how to run it`);
           await known[1](w, command);
           ways++;
         }
         for (const [phrase, does] of c.ways ?? []) {
           const m = text.match(phrase);
-          assert.ok(m, `the text no longer says ${phrase}:\n${text}`);
+          assert.ok(m, `the text no longer says ${phrase}: put the new words in \`ways\` of this case in ${TABLE}, and try what they say:\n${text}`);
           await does(w, m);
           ways++;
         }
@@ -264,8 +276,8 @@ describe('the way out of each refusal', { concurrency: 8 }, () => {
           assert.equal(last.deny, undefined, `the text says that a retry releases the guard, and it does not:\n${last.deny}`);
           ways++;
         }
-        if (c.none) assert.match(text, c.none, 'a refusal with no way out says so');
-        else assert.ok(ways, `the text names no way out that this case tries:\n${text}`);
+        if (c.none) assert.match(text, c.none, `a refusal with no way out says so: when the words changed, put them in \`none\` of this case in ${TABLE}`);
+        else assert.ok(ways, `the text names no way out that this case tries: add it to \`ways\` of this case in ${TABLE}, or \`none\` when there is none:\n${text}`);
       } finally {
         stopping.push(w.server?.stop()); // codescout ends its language servers first: up to some seconds
       }
@@ -279,7 +291,13 @@ test('codescout ran the calls', { skip: BINARY ? false : 'no codescout binary: t
 
 // ---- The count ----------------------------------------------------------------------------------
 
-const acorn = createRequire(import.meta.url)('internal/deps/acorn/acorn/dist/acorn'); // node --expose-internals
+const ACORN = 'internal/deps/acorn/acorn/dist/acorn'; // in Node itself, seen with --expose-internals
+let acorn;
+try { acorn = createRequire(import.meta.url)(ACORN); } catch {
+  console.error(`Node ${process.version} has no ${ACORN}: put its new name in ACORN of tests/lib/ways-out.mjs; to find it, run ` +
+    `node --expose-internals -p "Object.keys(process.binding('natives')).filter((k) => k.includes('acorn'))"`);
+  process.exit(1);
+}
 const SENTENCE = /[A-Za-z]{2,}\S* +\S*[A-Za-z]{2,}/;
 
 function* nodes(n, up = []) {
@@ -339,7 +357,7 @@ test('every place that builds a refusal is reached by a case', () => {
   const places = placesOf(files);
   const missing = places.filter((p) => !listed(p) && !reached(p));
   assert.deepEqual(missing.map((p) => `${short(p)}:${p.line} ${p.name}`), [],
-    'no case in tests/lib/ways-out-cases.mjs reaches these. Add one that tries the way out, or list the place there with its reason');
+    `no case in ${TABLE} reaches these. Add one that tries the way out, or list the place in SAYS_NO_REFUSAL with its reason`);
   for (const [where] of SAYS_NO_REFUSAL) assert.ok(places.some((p) => listed(p)?.[0] === where), `${where} is listed and holds no sentence`);
   for (const [words] of NOT_TRIED) assert.ok(said.some((s) => s.includes(words)), `${words} is listed in NOT_TRIED and no refusal says it`);
   console.log(`# ${places.length} places, ${places.filter((p) => !listed(p)).length} reached by ${CASES.length} cases, ` +
