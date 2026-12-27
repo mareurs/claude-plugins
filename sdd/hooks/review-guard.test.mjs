@@ -528,6 +528,26 @@ test('I5: a commit on base with several active plans passes when every one has a
   denies(run(bash(root, 'git commit -m x')));
 });
 
+test('merge on base: the remote copy of the base passes, and nothing else beside it', () => {
+  const root = repo();
+  for (const b of ['feat/a', 'feat/b', 'feat/main', 'up/main']) git(root, 'branch', b);
+  for (const r of ['origin/main', 'origin/feat/main', 'up/main']) git(root, 'update-ref', `refs/remotes/${r}`, 'HEAD');
+  const denied = (command) => assert.equal(parse(run(bash(root, command))).permissionDecision, 'deny', command);
+  const passes = (command) => assert.equal(run(bash(root, command)), '', command);
+  const syncs = ['git merge origin/main', 'git merge --ff-only origin/main 2>&1 | tail -3', 'git merge --no-edit -m x refs/remotes/origin/main'];
+  addActivePlan(root, 'a', 'feat/a');
+  for (const command of syncs) passes(command);
+  addActivePlan(root, 'b', 'feat/b');
+  for (const command of syncs) passes(command);
+  denied('git merge origin/main feat/a'); // both are merged
+  denied('git merge origin/main && git merge feat/a');
+  denied('git merge feat/main'); // a local branch
+  denied('git merge up/main'); // git takes the local branch before the remote copy
+  denied('git merge origin/feat/main');
+  denied('git merge gone/main'); // no such remote copy
+  denied('git merge');
+});
+
 test('a plan whose branch is the base does not stand for the other active plans', () => {
   const root = repo();
   git(root, 'branch', 'feat/b');

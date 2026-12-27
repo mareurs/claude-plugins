@@ -179,15 +179,15 @@ function parseGit(toks, cwdState, branches) {
   if (sub === 'commit') return [withState({ kind: 'commit' })];
   if (sub === 'merge') {
     if (args.some((a) => a === '--abort' || a === '--quit')) return [];
-    let mergeRef;
+    const refs = [];
     for (let k = 0; k < args.length; k++) {
       const a = args[k];
-      if (MERGE_OPT_WITH_VALUE.has(a)) { k++; continue; }
-      if (a.startsWith('-')) continue;
-      mergeRef = a;
-      break;
+      if (MERGE_OPT_WITH_VALUE.has(a) || /^\d*(>>?|<)$/.test(a)) { k++; continue; } // an option or a redirect, and its value
+      if (a.startsWith('-') || /^\d*[<>]/.test(a)) continue;
+      refs.push(a);
     }
-    return [withState(mergeRef === undefined ? { kind: 'merge' } : { kind: 'merge', mergeRef })];
+    if (!refs.length) return [withState({ kind: 'merge' })];
+    return [withState({ kind: 'merge', mergeRef: refs[0], ...(refs.length > 1 && { moreRefs: true }) })];
   }
   if (sub === 'push') {
     const pos = [];
@@ -213,7 +213,7 @@ function parseGh(toks) {
   return [];
 }
 
-// -> {kind, pushRef?, mergeRef?, dir?, dirUnknown?, assumedBranch?, assumedNew?}[]
+// -> {kind, pushRef?, mergeRef?, moreRefs?, dir?, dirUnknown?, assumedBranch?, assumedNew?}[]
 export function gitIntents(command) {
   const out = [];
   traverse(command, (raw, st) => {

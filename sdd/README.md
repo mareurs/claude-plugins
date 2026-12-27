@@ -90,7 +90,8 @@ The guards are not a sandbox.
 - While one feature's plan is active and not yet review-approved, a new feature's spec and
   plan cannot be committed on the base branch: `review-guard` asks for the other feature's
   review. With several active plans, a commit or push on the base branch passes only when
-  every one of them has a valid review record.
+  every one of them has a valid review record. `git pull` and a merge of the remote copy of
+  the base branch (`git merge origin/main`) pass without one.
 - On case-insensitive filesystems (the macOS and Windows defaults), a deliberately
   case-varied path such as `.GIT/sdd/approvals/x.review.json` can get past `spec-guard`'s
   approvals-directory check. Same class as the shell-write limit: a deliberate act the hooks

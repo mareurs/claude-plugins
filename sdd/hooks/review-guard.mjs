@@ -178,6 +178,15 @@ function normalizeRef(ref, plans) {
   return { ref: r, viaRemote: false };
 }
 
+// True when `ref` is a remote's copy of the base branch, as git resolves it: a tag or a
+// local branch of that name comes first. Merging it is the merge half of `git pull`.
+function isRemoteBase(commonDir, ref, base) {
+  const name = ref.replace(/^refs\/remotes\//, '');
+  const slash = name.indexOf('/');
+  if (slash < 1 || name.slice(slash + 1) !== base || !readRef(commonDir, `refs/remotes/${name}`)) return false;
+  return name !== ref || !(readRef(commonDir, `refs/heads/${name}`) || readRef(commonDir, `refs/tags/${name}`));
+}
+
 // -> {plan} | {ambiguous: [plans]} | null (no active plan: nothing to review)
 // A plan whose `branch:` is the base names no feature branch: it does not stand for the others.
 function pickFeature(plans, candidates, base) {
@@ -241,6 +250,7 @@ function main() {
     let gated;
     if (intent.kind === 'commit') gated = onBase;
     else if (intent.kind === 'merge') {
+      if (intent.mergeRef && !intent.moreRefs && isRemoteBase(ctx.commonDir, intent.mergeRef, base)) continue;
       gated = onBase;
       if (intent.mergeRef) {
         const { ref, viaRemote } = normalizeRef(intent.mergeRef, plans);

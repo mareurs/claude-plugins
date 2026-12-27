@@ -48,6 +48,10 @@ test('gh and merge', () => {
   assert.deepEqual(kinds('gh pr view 3'), []);
   assert.deepEqual(gitIntents('git merge feat/x'), [{ kind: 'merge', mergeRef: 'feat/x' }]);
   assert.deepEqual(gitIntents('git merge --no-ff -m msg feat/x'), [{ kind: 'merge', mergeRef: 'feat/x' }]);
+  assert.deepEqual(gitIntents('git merge feat/x feat/y'), [{ kind: 'merge', mergeRef: 'feat/x', moreRefs: true }]);
+  for (const redirect of ['2>&1 | tail', '> log.txt', '>/dev/null 2>&1', '>> log.txt']) {
+    assert.deepEqual(gitIntents(`git merge feat/x ${redirect}`), [{ kind: 'merge', mergeRef: 'feat/x' }], redirect);
+  }
   assert.deepEqual(kinds('git merge --abort'), []);
   assert.deepEqual(kinds('git status && git log'), []);
 });

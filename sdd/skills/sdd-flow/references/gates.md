@@ -42,6 +42,7 @@ commit added to the branch after the approval needs a new review and a new
 `/sdd:approve review <feature>`. A commit on the base branch is judged against the plan
 branch tip, not the base HEAD, so the frontmatter commit at step 9 passes. With several
 active plans, a commit or push on the base branch passes when every one has a valid record.
+`git pull` and a merge of the remote copy of the base branch (`git merge origin/main`) pass.
 Commits on a feature branch pass. A shell command that writes into the approvals directory
 is denied.
 
