@@ -15,6 +15,10 @@ HOOK="$HOOK_DIR/pre-edit-guards.mjs"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
+# This row makes the test process a Claude Code session, whatever started it.
+export CLAUDE_CONFIG_DIR="$TMP/claude"
+mkdir -p "$CLAUDE_CONFIG_DIR/sessions"; echo '{}' >"$CLAUDE_CONFIG_DIR/sessions/$$.json"
+
 # A stub `codescout` that answers constitution-check from CS_STUB_RESPONSE.
 mkdir -p "$TMP/bin"
 printf '#!/bin/bash\necho "${CS_STUB_RESPONSE:-[]}"\n' > "$TMP/bin/codescout"
