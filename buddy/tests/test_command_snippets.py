@@ -47,6 +47,7 @@ def test_legend_snippet_prefers_caller_session_over_stale_last_writer_pointer(tm
     assert m, "could not extract BUDDY_ROOT heredoc from legend.md"
     snippet = m.group(1)
 
+    (tmp_path / ".git").mkdir()  # the project root: without it the snippet reads an enclosing project
     # Peer session overwrote .current_session_id, while OPENCODE_SESSION_ID points to our own session
     (tmp_path / ".buddy" / "sid-peer").mkdir(parents=True)
     (tmp_path / ".buddy" / "sid-own").mkdir(parents=True)
