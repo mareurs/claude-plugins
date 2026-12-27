@@ -4,6 +4,7 @@
 #   fake-flood  write >64 KiB to stdout and to stderr BEFORE reading stdin, then record flood-done
 #   fake-wait   after reading stdin, wait (at most 10 s) for a `go` file
 #   fake-sleep  sleep past any timeout     fake-exit1  exit 1
+#   fake-exit1-stdout  print that file on stdout, nothing on stderr, exit 1
 #   fake-stdout print that file verbatim   (none)      print `not json`
 # Refuses to run (exit 97, writes nothing) unless $CLAUDE_CONFIG_DIR holds `.sb-test-config`,
 # so a test that leaks a real CLAUDE_CONFIG_DIR into this script cannot write into a profile.
@@ -41,6 +42,10 @@ if [ -e "$d/fake-sleep" ]; then
 fi
 if [ -e "$d/fake-exit1" ]; then
   echo 'boom' >&2
+  exit 1
+fi
+if [ -e "$d/fake-exit1-stdout" ]; then
+  cat "$d/fake-exit1-stdout"
   exit 1
 fi
 if [ -e "$d/fake-stdout" ]; then

@@ -306,8 +306,9 @@ pub fn unfiltered(notices: &[Notice], reason: &str) -> Vec<Verdict> {
 }
 
 /// Run the model once. `Err` is the unfiltered reason: a timeout kills and reaps the child.
-/// A child that exits non-zero gives `filter failed: <status>: <first 200 chars of stderr>`,
-/// so a receipt says which cause it was.
+/// A child that exits non-zero gives `filter failed: <status>: <first 200 chars of its error>`,
+/// so a receipt says which cause it was. The error is stderr, or stdout when stderr is empty:
+/// `claude -p --output-format json` reports a failed login there, in the field `result`.
 async fn call_model(
     bin: &str,
     cwd: &Path,
@@ -366,7 +367,7 @@ async fn call_model(
         Ok((out, _, Ok(status))) if status.success() => {
             Ok(String::from_utf8_lossy(&out).into_owned())
         }
-        Ok((_, err, status)) => {
+        Ok((out, err, status)) => {
             let status = status.map_or_else(
                 |e| format!("wait: {e}"),
                 |s| match s.code() {
@@ -374,7 +375,16 @@ async fn call_model(
                     None => s.to_string(),
                 },
             );
-            let err = String::from_utf8_lossy(&err);
+            let mut err = String::from_utf8_lossy(&err).into_owned();
+            if err.trim().is_empty() {
+                err = String::from_utf8_lossy(&out).into_owned();
+                if let Some(said) = serde_json::from_str::<serde_json::Value>(&err)
+                    .ok()
+                    .and_then(|v| v["result"].as_str().map(String::from))
+                {
+                    err = said;
+                }
+            }
             let err: String = err
                 .trim()
                 .chars()

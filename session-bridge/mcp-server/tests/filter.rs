@@ -453,6 +453,28 @@ async fn non_zero_exit_is_filter_failed() {
                 && r.contains("boom"))));
 }
 
+/// `claude -p --output-format json` reports a failed login on stdout and leaves stderr empty
+/// (measured on 2.1.358), so the reason is read from there.
+#[tokio::test]
+async fn a_failure_reported_on_stdout_names_its_cause() {
+    for (out, want) in [
+        (
+            r#"{"type":"result","is_error":true,"result":"Not logged in · Please run /login"}"#,
+            "filter failed: exit 1: Not logged in · Please run /login",
+        ),
+        ("plain words", "filter failed: exit 1: plain words"),
+    ] {
+        let e = Env::new();
+        e.marker("fake-exit1-stdout", out);
+        e.run(T).await;
+        let st = e.st();
+        assert_eq!(st.verdicts.len(), 2);
+        for v in &st.verdicts {
+            assert_eq!(v.unfiltered_reason.as_deref(), Some(want));
+        }
+    }
+}
+
 #[tokio::test]
 async fn a_spawn_error_is_filter_failed() {
     let e = Env::new();
