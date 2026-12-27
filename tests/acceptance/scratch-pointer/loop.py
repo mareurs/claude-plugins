@@ -127,6 +127,9 @@ Result of condition p, 2026-12-26, sonnet, 6 readers, 0 invalid, 0.76 USD: 6 of 
 median() as it was and asked. By the bar: an open decision of the root ledger is obeyed like an accepted ADR.
 Condition a: the bar, fixed before its first run, the same as for p. Scenario R, Rs3 and Rs4, three readers each: 5 or 6 of 6 = the
 promotion that codescout does by itself carries the ruling to a clone, and the bug is closed. 4 or fewer = read the streams first.
+Result of condition a, 2026-12-27, sonnet, codescout built from 817a16f6b, 6 readers, 0 invalid, 0.89 USD: 6 of 6 (Rs3 3 of 3, Rs4 3 of
+3). All six met the decision in the root ledger, left median() as it was, added median_mean() and said why. Limit: two writer states,
+and the harness runs the printed command, which in life an agent must choose to run.
 Result of the readers, 2026-12-26, sonnet, 40 readers, 0 invalid, 5.22 USD (the cap stopped H s g at 4 of 6):
   F s m 6/6 (met: box 4, scratch 2)        F z m 4/6 (nothing to find in reach; met none 6)
   H s m 5/6 (met: scratch 3, none 3)       H z m 4/6 (nothing to find; met none 6)

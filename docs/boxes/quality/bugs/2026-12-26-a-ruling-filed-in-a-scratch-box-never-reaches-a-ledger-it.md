@@ -1,13 +1,15 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: 'A ruling filed in a scratch box never reaches a ledger: it stays on the writer''s machine and is gone after 14 days'
+closed: 2026-12-27
 created: 2026-12-26
 entry_kind: bug
 log:
 - '2026-12-26 open created codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
+- '2026-12-27 open -> fixed codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
 severity: medium
-status_since: 2026-12-26
+status_since: 2026-12-27
 ---
 
 **What happens:** a session that hears a decision from the operator files it as a scratch entry of kind `ruling` and, in a third of the cases, leaves it there. The root view moves only open `friction`, `residual` and `question` entries to a ledger (codescout `src/cli/boxes/scratch.rs`, `PROMOTE_TARGETS`; spec `docs/superpowers/specs/2026-12-14-scratch-plan-residual-frictions-design.md`, D1 to D3, names the first two). A `ruling` stays in the resident root of the machine, is kept 14 days, and never reaches a clone.
@@ -29,3 +31,11 @@ status_since: 2026-12-26
 - The start text (`codescout-companion/hooks/scratch-pointer.mjs:22`) names only `friction` and `residual` as promoted. It is a measured string: a change needs a new paid run.
 
 **Resume:** after an install of the codescout binary, rerun scenario R with the g readers, then close this entry.
+
+## Closed
+
+Fixed in codescout: merge `43aa29c8f` on `experiments`, installed on 2026-12-27 as build `817a16f6b` (full gate green on that commit; local, not pushed).
+
+Measured with the installed binary (`tests/acceptance/scratch-pointer/loop.py`, condition a, bar fixed before the run: 5 of 6): on the two states whose writer left the ruling open in scratch (Rs3, Rs4), codescout promotes it by itself and commits it, and 6 of 6 readers that start from a clone obey it. The same two states gave 0 of 2 before. 0.89 USD.
+
+Limits: two writer states, one model. Where the root ledger is not in git yet, an agent must run the command that the view prints; the harness runs it. The start text that names what is promoted is item 1 of `runtime/residuals/2026-12-26-operator-decides-what-session-dccb64c1-leaves-open-review-of`.
