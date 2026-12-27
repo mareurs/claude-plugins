@@ -1,14 +1,16 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: 'session-bridge notice filter: 21 notices of the main profile on 2026-12-13 and 2026-12-14 were unfiltered with ''filter failed''; cause not found'
+closed: 2026-12-27
 created: 2026-12-15
 entry_kind: bug
 log:
 - '2026-12-15 open created codescout:02d13af3-f848-4eb0-b0c8-f880594cbccf'
 - '2026-12-15 edited:title codescout:02d13af3-f848-4eb0-b0c8-f880594cbccf'
+- '2026-12-27 open -> fixed codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
 severity: low
-status_since: 2026-12-15
+status_since: 2026-12-27
 ---
 
 Mined 2026-12-15 from the transcripts of the six Claude profiles: 841 notices received in 190 sessions; 226 (27%) arrived as `(not filtered: filter failed)`. 128 of them are the albert profile (80% of its notices), fixed in 5e3c4569: that profile keeps its OAuth token only in the launch environment, and the filter passed an empty one.
@@ -24,3 +26,16 @@ Side finding of the same mining, no action: of 609 notices judged relevant, the 
 ## Now
 
 2026-12-17, commit f0b21d94: call_model now puts the exit status and the first 200 characters of the child's stderr in the reason ("filter failed: exit 1: boom"; a spawn error gives "filter failed: spawn: <error>"). Test: tests/filter.rs non_zero_exit_is_filter_failed. Still open: the cause of the 23 unexplained failures. Re-mine the transcripts of the six profiles about 2026-12-31 and read the new reasons; the code part of the Resume is done.
+
+## Fix provenance
+
+- **SHA:** 5e3c4569 (main)
+- **patch-id:** fa0bcf4201b52298950ea5c484e9da32be035df9
+- **SHA:** c4c0b1eb (main)
+- **patch-id:** 7d4daf2684a361c93bcad5b38df82127f6aa2c2c
+
+## Closed
+
+Cause found 2026-12-27: they are the albert bug, fixed in 5e3c4569. All 8 sessions that hold a `filter failed` receipt before that fix, in any profile, have a transcript in the albert profile too. The 40 receipts of the main profile on 2026-12-13 to 15 are one session (`5096a360`), which ran in albert until 2026-12-15 04:14 UTC; its transcript was copied to the main profile later. The mining counted the copies under the wrong profile.
+
+Since 2026-12-19 `verdicts.jsonl` holds 678 verdicts: 4 `filter failed` in one call (2026-12-20 16:57 UTC, the hour in which that profile's login expired) and 1 timeout; the 93 others without a filter are agy receivers, by design. The 4 had an empty reason: `claude -p --output-format json` reports a failed login on stdout, not stderr. c4c0b1eb reads it there (test `a_failure_reported_on_stdout_names_its_cause`), released locally in session-bridge 0.10.2.

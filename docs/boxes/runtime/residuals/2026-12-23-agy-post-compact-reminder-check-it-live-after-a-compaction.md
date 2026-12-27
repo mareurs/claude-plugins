@@ -16,3 +16,5 @@ status_since: 2026-12-23
 **Next:** after the merge, restart agy, let a long turn compact, and look for the POST-COMPACT system message directly after the CHECKPOINT row in `transcript_full.jsonl`.
 
 **2026-12-27, agy 1.6.1, merged version:** after a `/compact` prompt the POST-COMPACT system message came at the next model call, directly after the user row that follows the CHECKPOINT row (three compactions in two conversations). Still open: a compaction in the middle of a turn. It needs a turn long enough to make agy compact by itself.
+
+2026-12-27, agy 1.6.4 (installed that day): the driver `run2.py` gave the same answers as on 1.6.1: with the companion, the agent quotes the first two headings of the reconnaissance skill after two compactions. Since 1.6.2 agy also lists the skills already read and reminds the agent to read them again (its changelog). Not measured on 1.6.4: a run without the companion, and a compaction in the middle of a turn.

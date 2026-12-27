@@ -1,13 +1,15 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: 'codescout doc create: a second entry with the same title on the same UTC day is refused with path exists, also after the first is closed dropped'
+closed: 2026-12-27
 created: 2026-12-11
 entry_kind: bug
 log:
 - '2026-12-11 open created codescout:d10869c4-fb1b-4592-8bd2-197aa058f794'
+- '2026-12-27 open -> fixed codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
 severity: low
-status_since: 2026-12-11
+status_since: 2026-12-27
 ---
 
 **Where:** the codescout binary (0.15.0), `doc create` of an entry of a `key_style: dated` collection. Seen through `codescout-companion/skills/box-layout/layout-box/scripts/record.py`.
@@ -23,3 +25,12 @@ status_since: 2026-12-11
 ## Now
 
 Reproduced on 2026-12-19 with Codescout 0.15.0 and an isolated Git repository using the shipped layout-box template. Two identical doc create calls were made against codescout/layout. The first wrote the dated key, and the second exited 1 with path exists for that same file. The upstream merge 89121f28c carried the handle hint only. The companion same-day deduplication remains necessary with this binary.
+
+## Fix provenance
+
+- **SHA:** 6c3255bf (main)
+- **patch-id:** dd7b623033c5b27dfe34a9d766fb2ce4bc59a422
+
+## Closed
+
+codescout takes a key for a new entry since 2026-12-20: `extra.fixed_stem` of `doc create`. `record.py` uses it: a `dropped` entry of the same title and day no longer blocks, and the new row gets the next free key (`-2`). An open or `mined` one still blocks, so a repeated `record` files nothing twice. Checked with the real binary in `layout-fixture.test.sh`. `doc create` without a key still refuses a second entry of one title and day, which its own tests ask for. A box made before codescout-companion 1.30.2 keeps its old copy of `record.py`.
