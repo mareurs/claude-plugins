@@ -4,25 +4,25 @@ Himalayan-aesthetic bodhisattva companion for Claude Code. 12 specialist masters
 
 ## Deep Context → codescout Memories
 
-Read relevant memories before exploring code:
+Read the topic before you change that part: `memory(action="read", topic="<topic>", project_id="buddy")`. Without `project_id` you get the topic of the repository root.
 
 | Topic | Contents |
 |---|---|
-| `architecture` | Layer structure (BONES/WITNESS/SOUL), data flows, design patterns, invariants |
-| `conventions` | Naming, error handling pattern, state access, testing, skill/command file structure |
-| `development-commands` | Test commands, hook testing, statusline testing, checklist before merging |
-| `domain-glossary` | Bodhisattva, form, hatching, mood, signals, specialist, environment strip |
-| `gotchas` | Known pitfalls, silent failures, wiring issues, catalog test sync |
+| `architecture` | Layers, hook flow, where state lives, which session a command changes, summon flow |
+| `conventions` | State updates; what to edit for a new specialist, form or mood |
+| `development-commands` | Tests, a safe hand run of a hook and of the statusline |
+| `domain-glossary` | Bodhisattva, form, hatching, mood, signals, specialist, lens, fragment |
+| `gotchas` | Silent failures and state that is not where you expect it |
 
 ## Iron Rules
 
 Break things silently if violated:
 
-- **Silent-on-failure**: all hook handlers wrap in `except Exception: pass`; shell wrappers end with `|| true`
+- **Silent-on-failure**: hook handlers catch every exception, and `run.mjs` and `hook_dispatch.py` exit 0 on every path
 - **Atomic writes**: `save_state` must use `mkstemp + os.replace` — never `open(path, 'w')`
 - **Live mood**: `render()` always calls `derive_mood()` directly; the mood is not stored
-- **Catalog sync**: adding form to `data/bodhisattvas.json` → update `EXPECTED_FORMS` in `tests/test_data_catalogs.py`
-- **Run pytest** from project root before completing any change to `scripts/`
+- **Catalog sync**: a new form or mood needs edits in several files (topic `conventions`); a form that is only in `data/bodhisattvas.json` is never rolled
+- **Run pytest** from `buddy/` before completing any change to `scripts/`
 
 ## Statusline ↔ codescout-companion marker contract
 
@@ -37,7 +37,7 @@ equals CC's `session_id`), which the codescout-side writers read to resolve `<se
 | `recon-loaded` | `codescout-companion/hooks/session-start.mjs` (every session) | dim `[recon]` — recon skill in scope |
 | `recon-active` | recon `SKILL.md` Phase 1 touch (30-min mtime freshness) | bright `[recon•]` — scout in progress |
 | `recon-counts.json` | `codescout-companion/.../recon_count.py` (Phase 3 bump) | `F<n>/W<n>` suffix inside the badge |
-| `loaded_skills.json` | buddy `scripts/skill_ledger.py` (transcript scan on UserPromptSubmit) | `cs: …` line (slot 6, codescout skills) + `skills: …` line (slot 7, other skills) |
+| `loaded_skills.json` | buddy `scripts/skill_ledger.py` (transcript scan on UserPromptSubmit) | `cs: …` line (slot 4, codescout skills) + `skills: …` line (slot 5, other skills) |
 
 - **Renaming a marker or changing the `.buddy/<sid>/` path on either side silently breaks
   the badge** — no error, the badge just never appears. Change both plugins together.
