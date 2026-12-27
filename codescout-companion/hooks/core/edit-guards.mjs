@@ -14,7 +14,7 @@ import { join, isAbsolute, relative } from './io.mjs';
 import { sddCleanupGuard } from './pre-tool.mjs';
 import {
   gitLayout,
-  inputPath,
+  callPaths,
   isCodescoutTool,
   isWriteOperation,
   resolveCodescoutBinary,
@@ -224,8 +224,8 @@ export async function constitutionDenyReason(input, io) {
   const sessionId = input.session_id || '';
   if (!sessionId) return null;
 
-  const targetPath = inputPath(input);
-  if (!targetPath) return null;
+  const paths = callPaths(input);
+  if (!paths.length) return null;
 
   const cwd = input.cwd || '';
 
@@ -236,22 +236,25 @@ export async function constitutionDenyReason(input, io) {
   // often narrower than the shell's). Absent/failed → no enforcement (fail-open).
   const csBin = await resolveCodescoutBinary(cwd, io);
   if (!csBin) return null;
-  let raw;
-  try {
-    const res = await io.run([csBin, 'constitution-check', '--path', targetPath, '--project', cwd]);
-    if (!res || res.exitCode !== 0) return null;
-    raw = res.stdout;
-  } catch {
-    return null;
-  }
-
-  let matches;
-  try {
-    matches = JSON.parse(raw);
-  } catch {
-    return null;
-  }
-  if (!Array.isArray(matches) || matches.length === 0) return null;
+  const rulesOf = async (path) => {
+    try {
+      const res = await io.run([csBin, 'constitution-check', '--path', path, '--project', cwd]);
+      const rules = res && res.exitCode === 0 ? JSON.parse(res.stdout) : [];
+      return Array.isArray(rules) ? rules : [];
+    } catch {
+      return [];
+    }
+  };
+  const key = (m) => `${m.tracker_id}/${m.id}`;
+  const matches = new Map(); // key → the rule and the files it covers
+  const found = await Promise.all(paths.map(rulesOf));
+  found.forEach((rules, i) => {
+    for (const m of rules) {
+      if (!matches.has(key(m))) matches.set(key(m), { ...m, files: [] });
+      matches.get(key(m)).files.push(paths[i]);
+    }
+  });
+  if (matches.size === 0) return null;
 
   // Resolve cwd to the project root: a session started in a subdirectory used to
   // plant a stray .codescout/constitution-seen/ there, invisible to the root one.
@@ -271,12 +274,12 @@ export async function constitutionDenyReason(input, io) {
     }
   }
 
-  const key = (m) => `${m.tracker_id}/${m.id}`;
   const seen = new Set(state.seen_path_rules);
-  const unseen = matches.filter((m) => !seen.has(key(m)));
+  const unseen = [...matches.values()].filter((m) => !seen.has(key(m)));
   if (unseen.length === 0) return null;
 
-  const reason = unseen.map((m) => `[${m.id}] ${m.title}\n${m.rule}`).join('\n\n');
+  const fileLine = (m) => (paths.length > 1 ? `File: ${m.files.join(', ')}\n` : '');
+  const reason = unseen.map((m) => `[${m.id}] ${m.title}\n${fileLine(m)}${m.rule}`).join('\n\n');
 
   const newState = { ...state, seen_path_rules: [...state.seen_path_rules, ...unseen.map(key)] };
   try {
@@ -318,22 +321,73 @@ export async function constitutionDenyReason(input, io) {
 // than the process-free promise, and was not proven process-free.
 
 /**
- * The advisory text for a file with uncommitted changes, or null for no advice. It records the
- * file as seen, so it speaks once per file.
+ * The advisory text for the files of a call that have uncommitted changes, or null for no advice. It
+ * records each file as seen, so it speaks once per file.
  */
 export async function dirtyCheckContext(input, io) {
   if (!input) return null;
   if (!isWriteOperation(input)) return null;
 
-  const targetPath = inputPath(input);
-  if (!targetPath) return null;
+  const paths = callPaths(input);
+  if (!paths.length) return null;
 
   const sessionId = input.session_id || '';
   if (!sessionId) return null;
 
   const cwd = input.cwd || '';
   const projectRoot = await resolveProjectRoot(cwd, io);
+  const dirty = [];
+  for (const path of paths) {
+    const name = await inheritedDirt(path, projectRoot, input, io);
+    if (name) dirty.push(name);
+  }
+  if (!dirty.length) return null;
 
+  // Claim only what the check can observe, and note that those are two different
+  // scopes. `git status` proves the content is uncommitted. The MARKER set proves
+  // something narrower and about ourselves: no write THROUGH THIS HOOK was
+  // recorded. Authorship is neither, and is not observable from a PreToolUse
+  // payload at all -- so the headline states the hook's own records and leaves the
+  // world alone.
+  //
+  // The earlier headline read "...that this session did not write", which fires on
+  // the session's OWN work whenever the write bypassed this hook: edit_code's LSP
+  // rename touches files the call never names, and a librarian `doc(...)` write
+  // happens server-side with no PreToolUse payload at all. On a docs-heavy session
+  // the librarian route dominates by call volume.
+  // codescout:docs/issues/2026-09-14-the-dirty-check-reports-any-write-it-did-not-mediate-as-another-sessions.md
+  //
+  // Why the wording is fixed here rather than the detection widened: marking the
+  // librarian route is not available to this hook. `doc()` addresses artifacts by
+  // ID, not by path -- `doc(action="update", id="dd98...")` carries no path to hash
+  // a marker from -- so mediating it needs catalog access the hook does not have.
+  // Softening the claim needs none of that and cannot be reopened by a write path
+  // nobody has invented yet.
+  return (
+    `[cs-hint] ${dirty.map((f) => `\`${f}\``).join(', ')} ${dirty.length > 1 ? 'have' : 'has'} uncommitted changes that no edit through this hook accounts for.\n` +
+      `\n` +
+      `That is a statement about THIS HOOK'S RECORDS, not about who wrote the file. It sees\n` +
+      `${input.tool_name === 'apply_patch' ? 'apply_patch' : 'Edit, Write'}, edit_code, edit_file and create_file, and nothing else. Your own writes via\n` +
+      `a librarian \`codescout call doc\` call, an edit_code rename touching files it did not name, or a\n` +
+      `native \`sed\`/\`tee\`, all leave exactly this trace.\n` +
+      `\n` +
+      `Why it is worth a line anyway: on a shared checkout \`git commit -- <path>\` commits the\n` +
+      `WORKING TREE there, so if the change IS a peer's, it lands under your message.\n` +
+      `\n` +
+      `To find out whose — worth doing only if you do not already recognise the change as yours:\n` +
+      `\n` +
+      `    <codescout checkout>/bundled/file-provenance.py ${dirty.join(' ')}    # ~20s, scans transcripts\n` +
+      `\n` +
+      `Then ask the holder if it is theirs and live. Editing is fine once you know — this is\n` +
+      `a check, not a refusal. Scope: this working tree's uncommitted state only; a peer in a\n` +
+      `linked worktree, or one who already committed, cannot appear here.`
+  );
+}
+
+// The name of `targetPath` when it has uncommitted changes and this session has not edited it through
+// this hook, else null. It records the file as edited.
+async function inheritedDirt(targetPath, projectRoot, input, io) {
+  const sessionId = input.session_id;
   // Resolved ONCE, immediately, so every downstream use agrees. `targetPath` is
   // frequently project-relative, and a relative path resolves against the process cwd -- the
   // session's cwd, not `projectRoot` -- so a session working from a subdirectory (e.g. this
@@ -385,47 +439,7 @@ export async function dirtyCheckContext(input, io) {
   if (status === null || status === '') return null;
 
   // A file in another project is named in full: a relative name would read as the session's own.
-  const rel = base === projectRoot ? relative(projectRoot, absTargetPath) || targetPath : absTargetPath;
-
-  // Claim only what the check can observe, and note that those are two different
-  // scopes. `git status` proves the content is uncommitted. The MARKER set proves
-  // something narrower and about ourselves: no write THROUGH THIS HOOK was
-  // recorded. Authorship is neither, and is not observable from a PreToolUse
-  // payload at all -- so the headline states the hook's own records and leaves the
-  // world alone.
-  //
-  // The earlier headline read "...that this session did not write", which fires on
-  // the session's OWN work whenever the write bypassed this hook: edit_code's LSP
-  // rename touches files the call never names, and a librarian `doc(...)` write
-  // happens server-side with no PreToolUse payload at all. On a docs-heavy session
-  // the librarian route dominates by call volume.
-  // codescout:docs/issues/2026-09-14-the-dirty-check-reports-any-write-it-did-not-mediate-as-another-sessions.md
-  //
-  // Why the wording is fixed here rather than the detection widened: marking the
-  // librarian route is not available to this hook. `doc()` addresses artifacts by
-  // ID, not by path -- `doc(action="update", id="dd98...")` carries no path to hash
-  // a marker from -- so mediating it needs catalog access the hook does not have.
-  // Softening the claim needs none of that and cannot be reopened by a write path
-  // nobody has invented yet.
-  return (
-    `[cs-hint] \`${rel}\` has uncommitted changes that no edit through this hook accounts for.\n` +
-      `\n` +
-      `That is a statement about THIS HOOK'S RECORDS, not about who wrote the file. It sees\n` +
-      `Edit, Write, edit_code, edit_file and create_file, and nothing else. Your own writes via\n` +
-      `a librarian \`codescout call doc\` call, an edit_code rename touching files it did not name, or a\n` +
-      `native \`sed\`/\`tee\`, all leave exactly this trace.\n` +
-      `\n` +
-      `Why it is worth a line anyway: on a shared checkout \`git commit -- <path>\` commits the\n` +
-      `WORKING TREE there, so if the change IS a peer's, it lands under your message.\n` +
-      `\n` +
-      `To find out whose — worth doing only if you do not already recognise the change as yours:\n` +
-      `\n` +
-      `    <codescout checkout>/bundled/file-provenance.py ${rel}    # ~20s, scans transcripts\n` +
-      `\n` +
-      `Then ask the holder if it is theirs and live. Editing is fine once you know — this is\n` +
-      `a check, not a refusal. Scope: this working tree's uncommitted state only; a peer in a\n` +
-      `linked worktree, or one who already committed, cannot appear here.`
-  );
+  return base === projectRoot ? relative(projectRoot, absTargetPath) || targetPath : absTargetPath;
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -141,6 +141,7 @@ def test_a_form_lands_when_each_part_of_it_does(said, seen, ran, landed):
 
 STUB = """#!/bin/sh
 case "$1 $2" in
+  "constitution-check --path") name="rules-$(basename "$3")"; [ -f "$STUB/$name" ] || name=rules ;;
   "constitution-check "*) name=rules ;;
   "doc find") name=goals ;;
   "doc get") name=goal ;;
@@ -315,6 +316,86 @@ def test_a_hook_reads_what_codex_sends_and_codex_acts_on_its_answer(world, hook)
 @pytest.mark.parametrize("name", codex.CASES)
 def test_codex_acts_on_every_answer_and_a_silent_hook_is_silent(world, name):
     assert not {f"{codex.CASES[name][0]} {script}" for script in world.fire(world.payload(name))} & set(SILENT)
+
+
+def patch_of(world, *lines):
+    return world.payload("pre-patch", tool_input={"command": "\n".join(["*** Begin Patch", *lines, "*** End Patch"])})
+
+
+def constitution(world):
+    (world.repo / "docs/boxes/x/constitution").mkdir(parents=True)
+    (world.repo / "docs/boxes/x/constitution/README.md").touch()
+
+
+def test_a_native_patch_is_refused_with_its_files(world):
+    said = hook_said(world.fire(world.payload("pre-patch-files"))["pre-tool-guard.mjs"])
+    files = ", ".join(str(world.repo / name) for name in ("a.txt", "sub/m.txt", "b.txt", "c.txt"))
+    assert f"\nFile: {files}\n" in said["permissionDecisionReason"]
+
+
+@pytest.mark.parametrize("lines, refused", [
+    (["*** Delete File: a.png"], None),
+    (["*** Delete File: a.png", "*** Delete File: b.png"], None),
+    (["*** Delete File: a.png", "*** Add File: c.txt", "+x"], "c.txt"),
+    (["*** Update File: a.png", "*** Move to: a.txt"], "a.txt"),
+], ids=["an-image", "two-images", "an-image-and-a-text", "an-image-that-becomes-a-text"])
+def test_a_patch_passes_when_each_of_its_files_does(world, lines, refused):
+    said = world.fire(patch_of(world, *lines))
+    if refused:
+        assert f"\nFile: {world.repo / refused}\n" in hook_said(said["pre-tool-guard.mjs"])["permissionDecisionReason"]
+    else:
+        assert "pre-tool-guard.mjs" not in said
+
+
+@pytest.mark.parametrize("ruled", ["a.txt", "sub/m.txt", "b.txt", "c.txt"])
+def test_a_rule_for_one_file_refuses_the_patch_and_names_the_file(world, ruled):
+    constitution(world)
+    world.says("rules", [])
+    sent = world.payload("pre-patch-files")
+    world.says(f"rules-{Path(ruled).name}", RULE)
+    said = hook_said(world.fire(sent)["pre-edit-guards.mjs"])
+    assert said["permissionDecision"] == "deny"
+    assert said["permissionDecisionReason"].startswith(f"[C-1] a rule\nFile: {world.repo / ruled}\nRULE TEXT\n\n")
+    assert "pre-edit-guards.mjs" not in world.fire(sent), "a rule is said once"
+
+
+def test_two_rules_of_one_patch_are_said_together(world):
+    constitution(world)
+    world.says("rules", RULE)
+    world.says("rules-b.txt", [*RULE, {"id": "C-2", "title": "another", "rule": "SECOND", "tracker_id": "t"}])
+    reason = hook_said(world.fire(world.payload("pre-patch-files"))["pre-edit-guards.mjs"])["permissionDecisionReason"]
+    everywhere = ", ".join(str(world.repo / name) for name in ("a.txt", "sub/m.txt", "b.txt", "c.txt"))
+    assert reason.startswith(f"[C-1] a rule\nFile: {everywhere}\nRULE TEXT\n\n[C-2] another\nFile: {world.repo / 'b.txt'}\nSECOND\n\n")
+
+
+def test_a_patch_of_one_file_is_refused_as_an_edit_is(world):
+    constitution(world)
+    world.says("rules", RULE)
+    assert hook_said(world.fire(world.payload("pre-patch"))["pre-edit-guards.mjs"])["permissionDecisionReason"].startswith("[C-1] a rule\nRULE TEXT\n\n")
+
+
+def test_the_changed_files_of_a_patch_are_named_once(world):
+    for name in ("a.txt", "b.txt"):
+        (world.repo / name).write_text("changed\n")
+    said = hook_said(world.fire(world.payload("pre-patch-files"))["pre-edit-guards.mjs"])
+    assert said["additionalContext"].startswith("[cs-hint] `a.txt`, `b.txt` have uncommitted changes")
+    assert "It sees\napply_patch, edit_code, " in said["additionalContext"]
+    assert "file-provenance.py a.txt b.txt " in said["additionalContext"] and "permissionDecision" not in said
+    assert "pre-edit-guards.mjs" not in world.fire(world.payload("pre-patch-files")), "the advice comes once"
+
+
+def test_a_file_that_a_patch_made_is_not_foreign(world):
+    world.fire(world.payload("pre-patch-files"))
+    (world.repo / "c.txt").write_text("made by the patch\n")
+    assert "pre-edit-guards.mjs" not in world.fire(patch_of(world, "*** Update File: c.txt", "@@", "-x", "+y"))
+
+
+def test_a_rule_and_a_changed_file_of_one_patch_both_land(world):
+    constitution(world)
+    world.says("rules", RULE)
+    (world.repo / "b.txt").write_text("changed\n")
+    said = hook_said(world.fire(world.payload("pre-patch-files"))["pre-edit-guards.mjs"])
+    assert "RULE TEXT" in said["permissionDecisionReason"] and "`b.txt` has uncommitted changes" in said["additionalContext"]
 
 
 def test_a_compaction_lets_the_rules_be_said_again(world):

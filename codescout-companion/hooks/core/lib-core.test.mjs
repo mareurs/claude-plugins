@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { nodeIo } from '../io-node.mjs';
 import * as legacy from '../lib.mjs';
 import {
-  resolveProjectRoot, gitLayout, isCodescoutTool, isWriteOperation, inputPath, normalizedToolName,
+  resolveProjectRoot, gitLayout, isCodescoutTool, isWriteOperation, inputPath, callPaths, normalizedToolName,
   breakerFile, refreshLivenessStamp, resolveCodescoutBinary, detectFacts, ownAncestry, isCodexHost,
 } from './lib-core.mjs';
 
@@ -96,6 +96,29 @@ test('gitLayout: submodule-style gitdir without commondir is not linked; relativ
   // the sandbox temp dir may itself sit inside a repo: use a root-less fake io
   const none = { ...io, ancestor: async () => null };
   assert.equal(await gitLayout(t, none), null);
+});
+
+// Compared with the files that Codex 0.180.0 changed for patches of these shapes (scripted model). The first is the recorded case.
+test('callPaths: the files of a Codex patch, where Codex takes them from', () => {
+  const recorded = JSON.parse(readFileSync(new URL('../../../tests/fixtures/codex-payloads/pre-patch-files.json', import.meta.url), 'utf8'));
+  assert.deepEqual(callPaths(recorded), ['a.txt', 'sub/m.txt', 'b.txt', 'c.txt'].map((f) => `/probe/repo/${f}`));
+  const paths = (...lines) => callPaths({ ...recorded, tool_input: { command: ['*** Begin Patch', ...lines, '*** End Patch'].join('\n') } });
+  const in_repo = (...names) => names.map((n) => `/probe/repo/${n}`);
+  assert.deepEqual(paths('*** Update File: a', '@@', ' *** Delete File: b', '-x', '+y'), in_repo('a'), 'a context line');
+  assert.deepEqual(paths('*** Update File: a', '@@', '-*** Delete File: b', '+*** Add File: c'), in_repo('a'), 'changed lines');
+  assert.deepEqual(paths('*** Add File: a', '+x', ' *** Delete File: b'), in_repo('a', 'b'), 'an indented header after an added file');
+  assert.deepEqual(paths('\t*** Delete File: a'), in_repo('a'), 'an indented first header');
+  assert.deepEqual(paths('*** Add File: a  \r', '+x\r'), in_repo('a'), 'spaces and CR at the end');
+  assert.deepEqual(paths('*** Add File: ./sub/../a', '+x'), in_repo('a'), 'dots');
+  assert.deepEqual(paths('*** Add File: a', '+x\u2028*** Delete File: b'), in_repo('a'), 'only a newline ends a line');
+  assert.deepEqual(paths('*** Add File: /elsewhere/a', '+x', '*** Update File: a', '*** Update File: a'), ['/elsewhere/a', '/probe/repo/a'], 'absolute, twice');
+  assert.deepEqual(callPaths({ ...recorded, tool_input: {} }), []);
+});
+
+test('callPaths: the one path of any other call, as the call gives it', () => {
+  assert.deepEqual(callPaths({ tool_name: 'Edit', cwd: '/r', tool_input: { file_path: 'src/lib.rs' } }), ['src/lib.rs']);
+  assert.deepEqual(callPaths({ tool_name: 'Edit', tool_input: {} }), []);
+  assert.deepEqual(callPaths({ tool_name: 'Bash', tool_input: { command: '*** Add File: a' } }), []);
 });
 
 test('moved pure functions keep their cases', () => {

@@ -30,6 +30,7 @@ CASES = {
     "user-prompt-submit": ("UserPromptSubmit", None, "", False),
     "pre-bash": ("PreToolUse", "Bash", "4 passed", False),
     "pre-patch": ("PreToolUse", "apply_patch", "Update File", False),
+    "pre-patch-files": ("PreToolUse", "apply_patch", "Move to", False),
     "pre-mcp": ("PreToolUse", SHELL, "seq 1", False),
     "pre-mcp-edit": ("PreToolUse", "mcp__codescout__edit_file", "", False),
     "pre-spawn": ("PreToolUse", SPAWN, "", False),
@@ -104,6 +105,8 @@ CALLS = [
     bash("grep 'no such phrase' lines.txt"),
     patch("*** Add File: note.txt", "+hello"),
     patch("*** Update File: note.txt", "@@", "-hello", "+bye"),
+    patch("*** Add File: a.txt", "+one", "*** Add File: b.txt", "+two"),
+    patch("*** Update File: a.txt", "*** Move to: sub/m.txt", "@@", "-one", "+1", "*** Delete File: b.txt", "*** Add File: c.txt", "+*** Delete File: d.txt"),
     mcp("run_command", command="seq 1 4000"),
     mcp("run_command", command="cargo test"),
     mcp("run_command", command="sleep 1", run_in_background=True),
@@ -126,6 +129,7 @@ def forms():
     rewrite = {"updatedInput": {"command": "echo LANDED"}}
     context = {"additionalContext": "LANDED"}
     got = [("PreToolUse", tool, of("PreToolUse", **fields)) for tool in ("Bash", "apply_patch", "mcp") for fields in (deny, context)]
+    got.append(("PreToolUse", "apply_patch", of("PreToolUse", **deny, **context)))
     got += [("PreToolUse", "mcp", of("PreToolUse", **fields)) for fields in (
         {**deny, **context}, {**deny, **rewrite}, {**deny, **context, **rewrite}, rewrite, {**rewrite, "permissionDecision": "allow"},
         {**rewrite, **context, "permissionDecision": "allow"})]

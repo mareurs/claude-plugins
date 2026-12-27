@@ -5,7 +5,7 @@
 // dirs (read-side only). No `node:` import here: the core runs in a Node command hook and in a
 // Claude Code mod.
 import { isAbsolute, join, splitGlob } from './io.mjs';
-import { breakerFile, normalizedToolName, inputPath, isCodexHost, gitLayout } from './lib-core.mjs';
+import { breakerFile, normalizedToolName, inputPath, callPaths, isCodexHost, gitLayout } from './lib-core.mjs';
 import { SOURCE_EXT_PATTERN } from './source-ext.mjs';
 import { norm, exemptReason, isSandboxEscalation } from './guard-rules.mjs';
 
@@ -964,11 +964,12 @@ read_file works on absolute cross-repo paths. Exempt from this block: binary ima
   }
 
   if (toolName === 'Edit') {
-    const filePath = norm(inputPath(input));
-    if (exemptReason('Edit', filePath, env)) return {};
+    const paths = callPaths(input).map(norm);
+    const refused = (paths.length ? paths : ['']).filter((p) => !exemptReason('Edit', p, env));
+    if (!refused.length) return {};
     return await enforce(`This call is blocked because codescout's edit_code is the safer path for structural source edits.
 
-File: ${filePath}
+File: ${refused.join(', ')}
 
 The native Edit tool bypasses codescout's LSP awareness and safety gates.
 codescout offers structural, LSP-backed editing via edit_code:
