@@ -15,6 +15,6 @@ status_since: 2026-12-28
 
 **Cost:** one failed call and one more model turn at each start.
 
-**Likely cause (not proven):** the first call runs inside agy's sandbox, which cannot write the state folder.
+**Cause:** the first call runs inside agy's sandbox. In both conversations the second call differs only by `BypassSandbox: true`.
 
-**First step:** compare the arguments of the first and the second call in a transcript; if the second sets `BypassSandbox`, name that in the text that asks for the wait.
+**Fix:** name `BypassSandbox: true` in the text that asks for the wait.
