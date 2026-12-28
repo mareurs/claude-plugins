@@ -25,6 +25,6 @@ status_since: 2026-12-28
 
 ## Closed
 
-Fixed in `2fdea8a0` and `1f20273b` (2026-12-28), not released. In Codex a commit counts by what git printed, and a test run whose text counts failures is an error. Checked in the real Codex 0.180.0 with a scripted model: a `git commit` with nothing to commit sets no commit, a red test run adds one error; before the fix the reverse.
+Fixed in `2fdea8a0` and `1f20273b` (2026-12-28), released locally in companion 1.30.7 and buddy 0.15.2. In Codex a commit counts by what git printed, and a test run whose text counts failures is an error. Checked in the real Codex 0.180.0 with a scripted model: a `git commit` with nothing to commit sets no commit, a red test run adds one error; before the fix the reverse.
 
 Left as it is, because the payload does not tell: another failed command is no error; a commit whose line Codex cut off (a command that outlives its yield time sends only the last chunk) is not counted; ` 1 file changed` from a `git diff --stat` in the same command as a failed commit counts. Only `/buddy:status` shows the time of the commit.

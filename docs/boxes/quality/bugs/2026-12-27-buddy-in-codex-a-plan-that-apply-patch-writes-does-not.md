@@ -25,4 +25,4 @@ status_since: 2026-12-28
 
 ## Closed
 
-Fixed in `2fdea8a0` and `1f20273b` (2026-12-28), not released. `_patched_files` in `buddy/scripts/hook_helpers.py` reads the headers as `callPaths` does; a patch also counts as an edit. Checked in the real Codex 0.180.0: the plan that `apply_patch` adds becomes the active plan.
+Fixed in `2fdea8a0` and `1f20273b` (2026-12-28), released locally in companion 1.30.7 and buddy 0.15.2. `_patched_files` in `buddy/scripts/hook_helpers.py` reads the headers as `callPaths` does; a patch also counts as an edit. Checked in the real Codex 0.180.0: the plan that `apply_patch` adds becomes the active plan.

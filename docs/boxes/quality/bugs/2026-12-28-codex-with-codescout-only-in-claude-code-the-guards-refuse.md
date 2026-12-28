@@ -23,7 +23,7 @@ status_since: 2026-12-28
 
 ## Closed
 
-Fixed in `f6558d23` and `f3d214d6` (2026-12-28), not released.
+Fixed in `f6558d23` and `f3d214d6` (2026-12-28), released locally in companion 1.30.7 and buddy 0.15.2.
 
 **Decision:** in a Codex session only `$CODEX_HOME/config.toml` and an explicit `server_name` name codescout. Measured with codex-cli 0.180.0: it ignores `.mcp.json`, and it reads the `.codex/config.toml` of a trusted project only. That file and the servers of a Codex plugin are left out: the hooks run the binary that a config names, so a foreign repository could name any program, and a guard that stays silent does less harm than one that names missing tools.
 **Revisit when** a user has codescout in Codex by a plugin or a project file only and `server_name` is not enough.
