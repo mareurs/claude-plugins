@@ -180,16 +180,18 @@ else
     "$(ls -la "$T/t11wt/.codescout/embeddings" 2>/dev/null)"
 fi
 
-# --- Test 12: the reconnaissance Skill pointer is specific to Claude Code ---
+# --- Test 12: the bootstrap block is specific to Codex; no host gets a pointer to a skill ---
 make_git_repo "$T/t12"
 write_ce_mcp_json "$T/t12"
 make_ce_dir "$T/t12"
 INPUT=$(printf '{"cwd":"%s"}' "$T/t12")
 OUT=$(printf '%s' "$INPUT" | "$T/bin/claude" node "$HOOK" 2>/dev/null)
-if assert_context_contains "$OUT" "codescout-companion:reconnaissance"; then
-  pass "Claude Code: reconnaissance pointer emitted"
+if assert_context_contains "$OUT" "CODESCOUT RULES:" &&
+   ! assert_context_contains "$OUT" "PROJECT BOOTSTRAP:" &&
+   ! assert_context_contains "$OUT" "codescout-companion:reconnaissance"; then
+  pass "Claude Code: rules emitted, without a bootstrap block or a skill pointer"
 else
-  fail "Claude Code: reconnaissance pointer missing" "$OUT"
+  fail "Claude Code: expected rules without a bootstrap block or a skill pointer" "$OUT"
 fi
 
 # Codex host detection reads /proc on Linux.

@@ -576,65 +576,6 @@ else
   pass "startup → no post-compact block (gate exercised)"
 fi
 
-# --- SKILLS AVAILABLE: only when the session can call the Skill tool ---
-# The block tells the agent to call Skill('...'). A session launched with --tools that
-# omits Skill has no such tool (28 of 28 cs-arm runs of the Setup A/B study), so the
-# line can only waste a turn. The hook reads the Claude process's own argv; unreadable
-# or unrecognised argv leaves the block in, which is the behaviour from before.
-# docs/boxes/quality/bugs/2026-11-24-companion-hooks-advertise-a-skill-tool-the-cs-arm-lacks-name.md
-skill_absent() {  # <argv...>: prints yes|no
-  node -e 'import(process.argv[1]).then((m) => console.log(m.skillToolAbsentFromArgv(process.argv.slice(2)) ? "yes" : "no"))' \
-    -- "$SCRIPT_DIR/lib.mjs" "$@" 2>/dev/null
-}
-check_absent() {  # <expected yes|no> <label> <argv...>
-  local want="$1" label="$2" got; shift 2
-  got=$(skill_absent "$@")
-  [ "$got" = "$want" ] && pass "skill tool, argv: $label" || fail "skill tool, argv: $label (want $want, got '$got')"
-}
-check_absent no  "no --tools flag → present" claude
-check_absent yes "--tools list without Skill → absent" claude -p --tools Bash,Read,Write,Edit,Glob,Grep
-check_absent no  "--tools list with Skill → present" claude --tools Bash,Skill
-check_absent yes "--tools=<list> form" claude '--tools=Bash,Read'
-check_absent yes "space-separated values end at the next flag" claude --tools Bash Read --model opus
-check_absent yes '--tools "" disables every tool' claude --tools ""
-check_absent no  "--tools default keeps the default set" claude --tools default
-check_absent no  "--tools with no value is ignored (fail safe)" claude --tools
-check_absent no  "--disallowedTools is not read as removing Skill (not verified to)" claude --disallowedTools Skill
-
-if [ "$(uname)" = "Linux" ]; then
-  mkdir -p "$TMP/bin"; ln -sf "$(command -v bash)" "$TMP/bin/claude"
-  skills_hook() {  # <extra claude args...>: the hook's raw stdout, run under a process whose comm is "claude"
-    NEST_CFG="$NEST_CFG" TMP="$TMP" HOOK="$HOOK" "$TMP/bin/claude" -c '
-      printf "{\"cwd\":\"%s\",\"source\":\"startup\",\"session_id\":\"sst-skills\"}" "$TMP" \
-        | CLAUDE_CONFIG_DIR="$NEST_CFG" XDG_STATE_HOME="$TMP/state" node "$HOOK" 2>/dev/null
-      rc=$?  # a command after the pipeline keeps this shell alive as the parent of the hook
-    ' nested "$@"
-  }
-  skills_ctx() { skills_hook "$@" | jq -r '.hookSpecificOutput.additionalContext // ""'; }
-
-  SK_DEFAULT=$(skills_ctx)
-  SK_RESTRICTED=$(skills_ctx --tools Bash,Read,Write,Edit,Glob,Grep)
-  SK_WITH=$(skills_ctx --tools Bash,Skill)
-
-  echo "$SK_DEFAULT" | grep -q "SKILLS AVAILABLE" \
-    && pass "skills block: a session with no --tools flag gets it" \
-    || fail "skills block: missing for a session with no --tools flag"
-  echo "$SK_WITH" | grep -q "SKILLS AVAILABLE" \
-    && pass "skills block: --tools that lists Skill keeps it" \
-    || fail "skills block: dropped although --tools lists Skill"
-  # Non-vacuity: the restricted run must still emit the rest of the message, or a hook
-  # that failed to run at all would pass the absence check below.
-  echo "$SK_RESTRICTED" | grep -q "codescout" \
-    || fail "skills block: fixture precondition — the hook emitted nothing under the fake claude"
-  if echo "$SK_RESTRICTED" | grep -q "SKILLS AVAILABLE"; then
-    fail "skills block: advertised to a session whose --tools omits Skill"
-  else
-    pass "skills block: omitted when --tools omits Skill"
-  fi
-else
-  pass "skills block: N/A (the Claude argv is read from /proc)"
-fi
-
 # --- hot view: collections that declare hot_cap (docs/superpowers/specs/2026-11-15-session-start-hot-view-design.md) ---
 HV_REPO="$TMP/hv-repo"; HV_CFG="$TMP/hv-cfg"; HV_LOG="$TMP/hv-calls.log"
 mkdir -p "$HV_REPO" "$HV_CFG"
@@ -735,28 +676,15 @@ HV_POS_RULES=$(echo "$HV_START" | grep -n "CODESCOUT RULES" | head -1 | cut -d: 
 # the 2 KB for the lines a project adds (memory names, skills: 1995 bytes in all, measured in
 # codescout on 2026-11-27).
 HV_HEAD_LIMIT=1500  # fixture head is 1428 bytes (2026-11-27)
-# The head ends where the context-miner block starts: that block follows the rules on purpose, so it
-# cannot push them out of the preview, and its own size is pinned below.
-HV_HEAD_BYTES=$(printf '%s\n' "$HV_START" | awk '/^(OPEN ENTRIES \(|CONTEXT MINER)/ {exit} {print}' | wc -c)
+HV_HEAD_BYTES=$(printf '%s\n' "$HV_START" | awk '/^OPEN ENTRIES \(/ {exit} {print}' | wc -c)
 [ "$HV_HEAD_BYTES" -le "$HV_HEAD_LIMIT" ] \
   && pass "hot view: the head before the view is $HV_HEAD_BYTES bytes, within $HV_HEAD_LIMIT" \
   || fail "hot view: the head before the view is $HV_HEAD_BYTES bytes, over $HV_HEAD_LIMIT: the rules may fall outside the 2 KB preview"
-# --- context miner block: what it is, how to run it, what it returns; short, after the rules, before the view ---
-CM_POS=$(echo "$HV_START" | grep -n "^CONTEXT MINER" | head -1 | cut -d: -f1)
-CM_BYTES=$(printf '%s\n' "$HV_START" | awk '/^CONTEXT MINER/ {on=1} on && /^$/ {exit} on {print}' | wc -c)
-{ [ -n "$CM_POS" ] && [ "$CM_POS" -gt "$HV_POS_RULES" ] && [ "$CM_POS" -lt "$HV_POS_VIEW" ]; } \
-  && pass "context miner: the block comes after the rules and before the view" \
-  || fail "context miner: block position $CM_POS (rules $HV_POS_RULES, view $HV_POS_VIEW)"
-echo "$HV_START" | grep -q -F 'Agent(subagent_type="codescout-companion:context-miner", prompt="Depth: fast|deep. Question:' \
-  && echo "$HV_START" | grep -q -F 'Returns: Answer, Evidence (quotes), Known, Not searched.' \
-  && pass "context miner: the block says how to run it and what it returns" \
-  || fail "context miner: the block lacks the dispatch call or the return shape"
-# The whole payload of a bare project must stay within 2048 (tests/test-session-start-payload.sh): the block
-# had 297 characters of room there on 2026-12-14, so it stays short.
-CM_LIMIT=280
-[ "${CM_BYTES:-0}" -gt 0 ] && [ "$CM_BYTES" -le "$CM_LIMIT" ] \
-  && pass "context miner: the block is $CM_BYTES bytes, within $CM_LIMIT" \
-  || fail "context miner: the block is ${CM_BYTES:-0} bytes (want 1 to $CM_LIMIT)"
+# --- no block repeats what Claude Code lists itself (skills, agents) ---
+# In a session that had them, the two blocks started nothing: tests/acceptance/session-start/rules.py.
+{ [ -n "$HV_POS_RULES" ] && ! echo "$HV_START" | grep -q -e "SKILLS AVAILABLE" -e "Skill('codescout-companion:" -e "CONTEXT MINER" -e "context-miner"; } \
+  && pass "start text: no pointer to a skill or an agent that the session already lists" \
+  || fail "start text: it repeats the list of skills or agents, or the hook emitted no rules"
 # Many collections with many entries: the counts line names eight and counts the rest, so the payload stays
 # far under the ~10 KB at which Claude Code cuts it to a preview.
 HV_BIG="$TMP/hv-big-codescout"

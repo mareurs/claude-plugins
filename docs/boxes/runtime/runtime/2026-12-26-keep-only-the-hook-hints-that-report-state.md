@@ -22,7 +22,7 @@ Accepted by the operator on 2026-12-26 (session d232d37f). It rests on the propo
 
 **Kept:** suspicious zero (`codescout-companion/hooks/core/post-tool.mjs`), uncommitted changes (`core/edit-guards.mjs`), commits of other sessions in a review package (`core/review-range.mjs`).
 
-**Deleted (98ed623b):** buddy's codescout heuristics and their call log; the reconnaissance pointers on the first Agent dispatch and the first `edit_code`; the "Switch immediately to the suggested tool" section of `buddy/data/gates.md`. Codex and OpenCode lose the same hints.
+**Deleted (98ed623b):** buddy's codescout heuristics and their call log; the reconnaissance pointers on the first Agent dispatch and the first `edit_code`; the "Switch immediately to the suggested tool" section of `buddy/data/gates.md`. Codex and OpenCode lose the same hints. On 2026-12-28 the start text lost its two pointers of this kind, SKILLS AVAILABLE and CONTEXT MINER, after a controlled run (`tests/acceptance/session-start/rules.py`: 0 starts of either). `CODESCOUT RULES` stays: without the blocks 9 of 10 sessions changed code from the shell, with the rules 13 of 30.
 
 **Context:** the deleted hints show no effect in the local transcripts (no control arm): after a structural-edit hint the next edit was `edit_code` in 14%, against 13% without one; the concept-search hint was followed in 0 of 193, the two companion pointers in 0 of 313 (within 3 calls) and 0 of 251 (another count: 13 of 148 transcripts with the `edit_code` pointer called the skill at some later point). After the kept ones the agent acted: another search in 13 of 15, a look at git in 72 of 136.
 

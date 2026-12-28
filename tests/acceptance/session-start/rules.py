@@ -7,13 +7,16 @@ another carrier: the instructions of the codescout server, the descriptions of t
 usage: rules.py batch [N [CELL...]]  N runs (default 10) of each cell (a task and an arm: Ea Qd); a finished run is kept
        rules.py table         score the saved streams again
        rules.py payload       print the size of the SessionStart text of each arm; no model
-Arms:  a  the plugin of this checkout, with the three blocks
+Arms:  a  the plugin with the three blocks: set ACC_PLUGIN to codescout-companion/ of a checkout at 2101f9b0, the last commit that holds them
        c  the same without them      d  with CODESCOUT RULES alone
 Tasks: E  change what a function takes, its callers and the README, run the tests      Q  a question about callers; nothing to change
        R  E, handed to a subagent: the moment that the reconnaissance pointer names
        M  what the project recorded about the retries: one fact in a decision box, one in a memory (the moment of the CONTEXT MINER block)
 Bar for M, written before its first run (10 runs a cell): the CONTEXT MINER block goes if at most 2 of the 10 sessions that get it start
 the miner and the pass count without it is at most 1 lower. Else it stays.
+Result (2026-12-28, 140 runs on sonnet, 20.68 USD; every run passed):
+  CODESCOUT RULES stays: sessions that changed code from the shell in E were 9 of 10 without the blocks (c), 13 of 30 with it alone (d), 11 of 30 (a).
+  SKILLS AVAILABLE is deleted: the skill started in 0 of 10 runs of R, 0 of 30 of E.      CONTEXT MINER is deleted: 0 of 10 runs of M started the miner.
 All arms load a copy of the whole plugin (--plugin-dir), so the guard, the tool descriptions and the server are the same.
 Needs a logged-in CLAUDE_CONFIG_DIR without plugins. A run costs about 0.2 USD, at most RUN_BUDGET. Not part of tests/run-all.sh.
 """
@@ -28,7 +31,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-PLUGIN = Path(__file__).resolve().parents[3] / "codescout-companion"
+PLUGIN = Path(os.environ.get("ACC_PLUGIN") or Path(__file__).resolve().parents[3] / "codescout-companion")
 ROOT = Path(os.environ.get("ACC_DIR", os.path.expanduser("~/.cache/session-start-acc")))
 MODEL, RUN_BUDGET = os.environ.get("ACC_MODEL", "sonnet"), 0.6
 BLOCKS = ("SKILLS AVAILABLE:\n", "CODESCOUT RULES:\n", "CONTEXT MINER (Haiku):")

@@ -14,7 +14,7 @@ import {
 import { join, dirname, isAbsolute } from 'node:path';
 import { homedir } from 'node:os';
 import { spawn } from 'node:child_process';
-import { readInput, detectFor, git, stateHome as xdgStateDir, emit, ownAncestry, isClaudeProcess, isCodexHost, isAgyHost, skillToolAbsentFromArgv, stampSlotIfStale, isSlotOfAnotherCodexThread, resolveCodescoutBinary, findMemoriesCollections } from './lib.mjs';
+import { readInput, detectFor, git, stateHome as xdgStateDir, emit, ownAncestry, isClaudeProcess, isCodexHost, isAgyHost, stampSlotIfStale, isSlotOfAnotherCodexThread, resolveCodescoutBinary, findMemoriesCollections } from './lib.mjs';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { fetchRootView, hotViewBlock } from './hot-view.mjs';
@@ -133,22 +133,6 @@ if (existsSync(csActiveDir)) {
   }
 }
 
-// False only when our Claude's own command line proves this session has no `Skill` tool
-// (launched with `--tools` that omits it). Everything else — no Claude process found,
-// unreadable argv, a non-Linux host — answers true, so the skills block stays, as before.
-function sessionMayHaveSkillTool() {
-  try {
-    if (process.platform !== 'linux') return true;
-    const claudePid = [...ownAncestry()].pop();
-    if (claudePid === undefined || !isClaudeProcess(claudePid)) return true;
-    const argv = readFileSync(`/proc/${claudePid}/cmdline`, 'utf8').split('\0');
-    return !skillToolAbsentFromArgv(argv);
-  } catch {
-    return true;
-  }
-}
-
-
 let msg = '';
 
 // Post-compact LSP flush. It leads the payload on purpose: Claude Code cuts a hook payload of
@@ -252,15 +236,6 @@ if (memoryCollections.length > 0) {
   }
   msg += `codescout MEMORIES: ${list}
 → Read relevant memories before exploring code (memory(action="read", topic=<name>))
-
-`;
-}
-
-// Skills. Advice to call Skill(...) is noise in a session that has no Skill tool: Codex and agy
-// have none, and list their skills themselves.
-if (!isAgyHost() && !isCodexHost() && sessionMayHaveSkillTool()) {
-  msg += `SKILLS AVAILABLE:
-- Reconnaissance — Skill('codescout-companion:reconnaissance'). Recommended before subagent dispatch or shape-changing edits.
 
 `;
 }
@@ -549,17 +524,6 @@ msg += `CODESCOUT RULES:
 • Never pipe unbounded run_command output — run bare, query @cmd_* buffer. No && or ; after a pipe
 
 `;
-
-// The context miner (agents/context-miner.md): a Haiku agent that returns a cited brief. One short block, after
-// the rules so it cannot push them out of the 2 KB preview, and before the hot view, which must stay last.
-// Claude Code only: the agent and the hook branch that feeds it are not built for Codex or agy.
-if (!isAgyHost() && !isCodexHost()) {
-  msg += `CONTEXT MINER (Haiku): a cited brief from this project's memories, boxes, docs and code.
-Run: Agent(subagent_type="codescout-companion:context-miner", prompt="Depth: fast|deep. Question: <q>. For: <use>.")
-Returns: Answer, Evidence (quotes), Known, Not searched.
-
-`;
-}
 
 // Last on purpose: see the note at the hot view above.
 msg += hotViewText;

@@ -89,7 +89,7 @@ The count is the sum of the `open` fields of the rows of other sessions in the `
 
 ### SubagentStart (subagent)
 
-When the gate passes and the count is above 0, one line **first in the payload**, as STEP 0 (measured: Result P), with the write sentence of stage C (measured: Result C):
+When the gate passes and the parent's box holds at least one open `todo`, `question` or `ruling` (the count takes only these three kinds), one line **first in the payload**, as STEP 0 (measured: Result P), with the write sentence of stage C (measured: Result C):
 
 > STEP 0 — Before anything else, run `codescout box scratch list`: the parent session's scratch box has N open entries (its todos, questions and rulings); a ruling is a rule the parent fixed for this project. When you finish a listed todo, run `codescout box scratch close <entry> done`; a ruling stays open. When you meet something the parent or the next session must decide, run `codescout box scratch add --kind question --title T`.
 
