@@ -26,14 +26,14 @@ A **seam** is a place where your next action depends on the current shape of cod
 ### Phase 1 — Scout
 
 1. **Read the lessons first.** `codescout box recon lessons` (linked worktree: `codescout box --project <main> recon lessons`) prints each open lesson as `<Applies when>: <Rule> [[key]]`. Apply the ones that match your seam and cite the key when one changes what you do. `NOT DONE` or `NOT SHOWN`, no collection "recon": there is no box yet, go on. A `box migrate` refusal: the box exists, no `box new`.
-2. **Set the statusline marker** (Claude Code only; the Codex status line has no recon marker). It shows `[recon]`; skip it silently if it fails:
+2. **Set the statusline marker** (the Codex status line has none). It shows `[recon]`; skip it silently if it fails:
 
 ```bash
-[ -z "${CODEX_SESSION_ID:-}${CODEX_THREAD_ID:-}" ] && SID="${CLAUDE_CODE_SESSION_ID:-$(cat .buddy/.current_session_id 2>/dev/null)}" && \
+[ -z "${CODEX_SESSION_ID:-}${CODEX_THREAD_ID:-}" ] && SID="${CLAUDE_CODE_SESSION_ID:-${ANTIGRAVITY_CONVERSATION_ID:-$(cat .buddy/.current_session_id 2>/dev/null)}}" && \
   [ -n "$SID" ] && mkdir -p ".buddy/$SID" && touch ".buddy/$SID/recon-active"
 ```
 
-   `$CLAUDE_CODE_SESSION_ID` comes first because `.current_session_id` is last-writer and can name a peer session.
+   The session ids come first because `.current_session_id` is last-writer and can name a peer session.
 3. **Read the real shape.** The body: `symbols(name=..., include_body=true)`. The callers, when the shape changes: `references(symbol, ...)`. A tool or an external API: run the call once and read its output, not its docs.
 4. **Check the traps.** Read `references/seam-classes.md` (native `Read`) when you are about to build a filed or proposed fix, repeat a reason for a deferral, delete something, or trust a diagnostic, a gate or an absence. It is short and sorted by those moments.
 

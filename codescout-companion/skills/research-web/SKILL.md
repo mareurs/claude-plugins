@@ -16,6 +16,7 @@ Load the sibling researcher-mcp reference for target selection and parameters.
    do not require routine confirmation before the call.
 2. Discover the live tool and schema. Use the unified `research(query, target?, ...)`
    dispatcher, normally `mcp__researcher__research` (pi: `researcher_research`).
+   If absent, say so and use the harness's own web search instead.
    Choose target: topic (default), person, company, market, code, or jobs.
 3. Default to `mode="summary"`. Honor explicit quick/report/deep requests; route
    substantial reports to research-subagent. For topic/market use at most

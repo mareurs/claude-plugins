@@ -212,10 +212,10 @@ make_ce_dir "$T/t13"
 SID_T13="sid-recon-marker-test"
 OUT=$(printf '{"session_id":"%s","cwd":"%s"}' "$SID_T13" "$T/t13" | node "$HOOK" 2>/dev/null)
 RECON_T13="$(find "$T/t13" -name 'recon-*')"
-if [ -z "$RECON_T13" ]; then
+if [ -n "$OUT" ] && [ -z "$RECON_T13" ]; then
   pass "reconnaissance: SessionStart writes no recon marker"
 else
-  fail "reconnaissance: SessionStart writes no recon marker" "$RECON_T13"
+  fail "reconnaissance: SessionStart writes no recon marker" "markers=[$RECON_T13] out=[${OUT:0:80}]"
 fi
 
 # --- Test 14: the scratch box pointer (docs/superpowers/specs/2026-11-29-scratch-box-pointer-design.md).

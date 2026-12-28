@@ -202,6 +202,7 @@ for f in "${SUITES[@]}"; do
   echo "▶ $base"
   # awk passes each line on at once and exits 3 when one says that the disk is full. It writes no file: the
   # disk may be full. Wordings: bash and coreutils, node's ENOSPC, and EDQUOT, which node cannot name.
+  # A run that stops after the last line of a suite: that suite left a process that holds its stdout.
   # Tests: tests/test-run-all-disk-full.sh.
   set +e
   case "$f" in

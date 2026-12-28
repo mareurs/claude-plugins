@@ -80,6 +80,14 @@ if [ ! -e "$T5/.buddy/peer-sid/recon-active" ]; then ok "SKILL snippet writes no
 ( cd "$T5" && env -u CLAUDE_CODE_SESSION_ID -u CODEX_THREAD_ID -u CODEX_SESSION_ID bash -c "$SNIPPET" >/dev/null 2>&1 )
 if [ -e "$T5/.buddy/peer-sid/recon-active" ]; then ok "control: the SKILL snippet writes the marker under Claude Code"; else bad "SKILL snippet under Claude Code" "snippet=[$SNIPPET] $(find "$T5/.buddy" -mindepth 1)"; fi
 
-rm -rf "$T" "$T2" "$T3" "$T4" "$T5"
+# 9. agy exports its conversation id to the shell of its agent, and its status line reads that folder.
+T6="$(mktemp -d)"; mkdir -p "$T6/.buddy"; echo "peer-sid" > "$T6/.buddy/.current_session_id"
+AGY_ENV=(env -u CLAUDE_CODE_SESSION_ID -u CODEX_THREAD_ID -u CODEX_SESSION_ID ANTIGRAVITY_CONVERSATION_ID=agy-1)
+"${AGY_ENV[@]}" python3 "$SCRIPT" bump F --root "$T6" 2>/dev/null
+( cd "$T6" && "${AGY_ENV[@]}" bash -c "$SNIPPET" >/dev/null 2>&1 )
+if [ -f "$T6/.buddy/agy-1/recon-counts.json" ] && [ -e "$T6/.buddy/agy-1/recon-active" ] && [ ! -e "$T6/.buddy/peer-sid" ]; then
+  ok "agy: marker and counts land under its conversation id"; else bad "agy conversation id" "$(find "$T6/.buddy" -mindepth 1)"; fi
+
+rm -rf "$T" "$T2" "$T3" "$T4" "$T5" "$T6"
 echo "── recon-count: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

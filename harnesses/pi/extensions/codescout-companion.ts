@@ -8,7 +8,7 @@
  *   MCP: 2/2  codescout ●  researcher ●
  *
  * Skill tracking: intercepts read tool calls on SKILL.md files + /skill: input.
- * Recon badge:    reads .buddy/<session_id>/recon-{loaded,active,counts.json}.
+ * Recon badge:    reads .buddy/<session_id>/recon-{active,counts.json}.
  * Session bridge: writes pi's session ID to .buddy/.current_session_id so
  *                 recon_count.py and the recon skill's bash snippets work unchanged.
  * MCP status:     inferred from pi.getAllTools() — no extra config needed.

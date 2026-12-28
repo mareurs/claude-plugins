@@ -197,6 +197,16 @@ test('Read of an exempt path goes on: config dir, image, skill payload, harness 
   }
 })
 
+test('Read in the scratchpad is answered when the session works inside a scratchpad', async ($, on) => {
+  const clone = '/tmp/claude-1000/s/593910243387/scratchpad/clone'
+  setup(on, { cwd: clone })
+  on('mcp.call', () => ok('1 line\n\nx'))
+
+  const r: any = await $.tool.call({ tool: 'Read', file_path: `${clone}/src/a.rs` })
+
+  expect(r.result.file.content).toBe('x')
+})
+
 test('block_reads false: the main agent goes on, a subagent is answered', async ($, on) => {
   setup(on, { config: '{"block_reads": false}' })
   on('mcp.call', () => ok('3 lines\n\nx'))

@@ -51,9 +51,10 @@ def _session_id(root: Path) -> str | None:
     writer, which covers single-session checkouts and any non-CC invocation where
     the env var is absent.
     """
-    sid = os.environ.get("CLAUDE_CODE_SESSION_ID", "").strip()
-    if sid:
-        return sid
+    for name in ("CLAUDE_CODE_SESSION_ID", "ANTIGRAVITY_CONVERSATION_ID"):
+        sid = os.environ.get(name, "").strip()
+        if sid:
+            return sid
     # In Codex nothing reads `.buddy/<sid>/`: its status line is a fixed list of built-in items,
     # and the last-writer pointer below names a Claude Code session, not this one. Writing under
     # it would put the marker into a foreign session's directory.

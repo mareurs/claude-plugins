@@ -1,8 +1,8 @@
 // The PreToolUse routing guard and the two Bash guards merged into it, over the io port.
 // Port of pre-tool-guard.mjs, git-worktree-guard.mjs and door-shell-guard.mjs (their entry files
 // stay thin). Blocks native Bash/Grep/Glob/Read/Edit/Write in favour of codescout tools through a
-// deny reason. Exemptions: binary images/PDF, skill payloads, harness tool-results, and CC config
-// dirs (read-side only). No `node:` import here: the core runs in a Node command hook and in a
+// deny reason. Exemptions: binary images/PDF, skill payloads, harness tool-results, the session
+// scratchpad, and CC config dirs (read-side only). No `node:` import here: the core runs in a Node command hook and in a
 // Claude Code mod.
 import { isAbsolute, join, splitGlob } from './io.mjs';
 import { breakerFile, normalizedToolName, inputPath, callPaths, isCodexHost, gitLayout } from './lib-core.mjs';
@@ -775,6 +775,7 @@ export async function preToolGuard(input, io, facts) {
   const env = {
     home: norm(io.env('HOME') || io.env('USERPROFILE') || io.home),
     configDir: io.env('CLAUDE_CONFIG_DIR') || '',
+    cwd,
     // The project's `native_tools` key counts only where the host lists codescout's tools (the Claude Code mod).
     nativeTools: d.NATIVE_TOOLS === 'true' && d.TOOLS_LISTED === 'true',
   };

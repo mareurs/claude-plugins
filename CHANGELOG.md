@@ -16,7 +16,7 @@ Companion plugin for the [codescout](https://github.com/mareurs/codescout) MCP s
 - **The start text no longer names the reconnaissance skill and the context miner.** Claude Code lists both itself. In 60 headless sessions with the two blocks neither was started once, and the 80 without them did no worse (`tests/acceptance/session-start/rules.py`). Both still work when you call them.
 - **Native `Read` of the session scratchpad is no longer refused.** It holds work files, and `read_file` pages cost a subagent 14 to 31 calls for one long file. Edit, Write and search there still go through codescout.
 - **`[recon]` in the status line means that reconnaissance ran in this session.** The companion wrote its marker at every start; now only the skill does. Bright for 30 minutes, then dim (buddy, agy and pi status lines).
-- **`research-subagent` names the fallback when the researcher server is absent:** the harness's own web search.
+- **`research-subagent` and `research-web` name the fallback when the researcher server is absent:** the harness's own web search.
 - **The wake for a finished background job says "A background job reports:"**, not "Stop hook blocking error from command".
 - **Claude Code tool hooks run in a mod on `tool.call`** (`hooks/register.ts`): no process per tool call in Claude Code.
 - **Codex** reads `.codex-plugin/plugin.json` and `hooks/codex-hooks.json`: every Codex user approves the 20 companion hooks again once.

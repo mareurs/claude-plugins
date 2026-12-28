@@ -48,13 +48,18 @@ test('isHarnessOutput: a tool-results directory', () => {
 test('isScratchpad: both layouts of the session scratchpad, and no other folder of that name', () => {
   for (const p of [
     '/home/u/.cache/cc-tmp/claude-1000/s/593910243387/scratchpad/out/digest.txt',
-    '/tmp/claude-1000/-home-u-work-repo/677dd210-1471/scratchpad/a.md',
-    '/private/tmp/claude-501/-Users-u-repo/677dd210-1471/scratchpad/a.md',
+    '/tmp/claude-1000/-home-u-work-repo/677dd210-1471-495c-ba2c-d9e7410010a6/scratchpad/a.md',
+    '/private/tmp/claude-501/-Users-u-repo/677dd210-1471-495c-ba2c-d9e7410010a6/scratchpad/a.md',
+    norm('C:\\Users\\u\\Temp\\claude\\s\\593910243387\\scratchpad\\a.txt'),
   ])
     assert.equal(isScratchpad(p), true, p);
   for (const p of [
     '/repo/scratchpad/a.md',
     '/repo/docs/boxes/claude-mod/scratchpad/a.md',
+    '/repo/claude-3/packages/web/scratchpad/a.ts',
+    '/repo/claude-mod/s/593910243387/scratchpad/a.ts',
+    '/tmp/claude-1000/scratchpad/a.md',
+    '/tmp/claude-1000/s/593910243387/x/scratchpad/a.md',
     '/tmp/claude-1000/s/593910243387/other/a.md',
     '/tmp/claude-1000/s/593910243387/scratchpad-old/a.md',
   ])
@@ -93,6 +98,9 @@ test('exemptReason: the session scratchpad is exempt for Read only', () => {
   const p = '/tmp/claude-1000/s/593910243387/scratchpad/digest.txt';
   assert.equal(exemptReason('Read', p, ENV), 'scratchpad');
   for (const tool of ['Edit', 'Write', 'Grep']) assert.equal(exemptReason(tool, p, ENV), null, tool);
+  assert.equal(exemptReason('Read', p, { ...ENV, cwd: '/repo' }), 'scratchpad');
+  for (const cwd of ['/tmp/claude-1000/s/593910243387/scratchpad', '/tmp/claude-1000/s/593910243387/scratchpad/clone'])
+    assert.equal(exemptReason('Read', p, { ...ENV, cwd }), null, `the project is in the scratchpad: ${cwd}`);
 });
 
 test('exemptReason: Edit and Write exempt only an image', () => {

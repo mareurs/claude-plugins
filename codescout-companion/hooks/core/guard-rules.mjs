@@ -23,10 +23,12 @@ export function isSkillPayload(p) {
 
 export const isHarnessOutput = (p) => /\/tool-results\//.test(p);
 
-// The session scratchpad of Claude Code: `<tmp>/claude-<uid>/s/<id>/scratchpad/` or
-// `<tmp>/claude-<uid>/<project>/<session>/scratchpad/`. It holds work files, not project source, and a
-// long one costs a subagent 14 to 31 `read_file` calls. A project's own `scratchpad/` folder does not match.
-export const isScratchpad = (p) => /\/claude-\d+\/[^/]+\/[^/]+\/scratchpad\//.test(p);
+// The session scratchpad of Claude Code, by its own rule (binary 2.1.358): `<tmp>/claude[-<uid>]/s/<12 digits>/`
+// or `<tmp>/claude[-<uid>]/<project>/<session uuid>/`, then `scratchpad/`. It holds work files, and a long one
+// costs a subagent 14 to 31 `read_file` calls. A clone in there read from a session outside passes too; a session
+// that works inside a scratchpad (`env.cwd`) has its project there and gets no exemption.
+export const isScratchpad = (p) =>
+  /(^|\/)claude(-\d+)?\/([^/]+\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|s\/\d{12})\/scratchpad\//.test(p);
 
 // `env.home` is the normalized home directory; `env.configDir` is CLAUDE_CONFIG_DIR as set ('' when unset).
 export function isConfigDir(p, env) {
@@ -44,7 +46,7 @@ export const GUARDED_TOOLS = ['Bash', 'Grep', 'Glob', 'Read', 'Edit', 'Write'];
 
 // Why the guard lets this call through, or null when it denies it.
 // `target` is what the tool names: the file path for Read, Edit and Write, `path` for Grep, `pattern`
-// for Glob. It must already be normalized with `norm`. `env` is `{home, configDir, nativeTools?}`.
+// for Glob. It must already be normalized with `norm`. `env` is `{home, configDir, cwd?, nativeTools?}`.
 // A tool the guard has no branch for is 'unguarded-tool'. Bash is never exempt here: see
 // isSandboxEscalation.
 export function exemptReason(tool, target, env) {
@@ -54,7 +56,7 @@ export function exemptReason(tool, target, env) {
       if (isBinaryImage(target)) return 'image';
       if (isSkillPayload(target)) return 'skill-payload';
       if (isHarnessOutput(target)) return 'harness-output';
-      if (isScratchpad(target)) return 'scratchpad';
+      if (isScratchpad(target) && !isScratchpad(`${env.cwd || ''}/`)) return 'scratchpad';
       if (isConfigDir(target, env)) return 'config-dir';
       return env.nativeTools ? 'native-tools' : null;
     case 'Edit':

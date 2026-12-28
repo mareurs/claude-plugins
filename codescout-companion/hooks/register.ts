@@ -554,8 +554,10 @@ export const register: Register = on => {
   // ---- Read -> codescout read_file ------------------------------------
   on('tool.call', { tool: 'Read' }, async ($, e, next) => {
     try {
-      if (await nativeToolsOn($, await callCwd($, e))) return next(e)
-      const g = await gate($, e)
+      const cwd = await callCwd($, e)
+      if (await nativeToolsOn($, cwd)) return next(e)
+      const base = await gate($, e)
+      const g = base && { ...base, cwd: norm(cwd) }
       if (g && isRepl(e) && !exemptReason('Read', norm(e.file_path), g)) return (await readViaShell($, e)) as any
       if (!g || exemptReason('Read', norm(e.file_path), g)) return next(e)
       const args: Record<string, unknown> = { path: e.file_path }

@@ -161,7 +161,9 @@ assert_file "edit-tool-results-deny"   "Edit"  "$HOME/.claude/projects/x/uuid/to
 assert_file "write-tool-results-deny"  "Write" "$HOME/.claude/projects/x/uuid/tool-results/hook-9-stdout.txt"                 "deny"
 
 # --- Read: session scratchpad exemption (work files of the session, not project source) ---
-assert_file "read-scratchpad-allow"  "Read" "/tmp/claude-1000/s/593910243387/scratchpad/digest.txt" "allow"
+# A session that works inside a scratchpad gets no exemption: that is this run when TMPDIR is in one.
+case "$ACTIVE_CWD" in */claude*/scratchpad/*) SCRATCH_WANT=deny ;; *) SCRATCH_WANT=allow ;; esac
+assert_file "read-scratchpad"        "Read" "/tmp/claude-1000/s/593910243387/scratchpad/digest.txt" "$SCRATCH_WANT"
 assert_file "edit-scratchpad-deny"   "Edit" "/tmp/claude-1000/s/593910243387/scratchpad/digest.txt" "deny"
 assert_file "read-other-scratchpad-deny" "Read" "$ACTIVE_CWD/scratchpad/digest.txt"                 "deny"
 
