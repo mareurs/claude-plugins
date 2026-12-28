@@ -225,9 +225,15 @@ for n in ("bulk-only", "worked", "dated-session-log", "future", "fenced-date", "
 w("trackers/dated-session-log.md", f"# Log\n\n## F-1 — a\n\n**Observed:** {d60}, a run\n")
 w("trackers/future.md", f"# Future\n\nLook again on 2999-01-01 or {d3}.\n")
 w("trackers/fenced-date.md", f"---\nupdated: {d60}\n---\n# Fenced\n\n{F}\n{d60}\n{F}\n")
-w("trackers/bad-date.md", "# Bad\n\n2026-02-31 and v12026-01-01\n")
-w("trackers/broken.md", "# Broken\n\nFirst part.## F-2 — glued\n\none.\\n\\n**Impact:** two\n\n## F-3 — a\\nb\n")
+w("trackers/bad-date.md", f"# Bad\n\n{d60[:8]}39, v1{d60} and {d60}9\n")
+w("trackers/cites.md", f"# Cites\n\nSee {d60}-a-bug.md, docs/{d60}.md and box/{d60}-an-entry\n")
+w("trackers/rule.md", f"---\n\nText.## F-1 — a\n\n---\n\n## F-2 — b\n")
+w("trackers/front.md", "---\nstatus: active\n---\n# Front\n\none\\n## F-2 — b\n")
+w('trackers/quo"te.md', "# Quote\n\ntext\n")
+w("trackers/broken.md", "# Broken\n\nFirst part.## F-2 — glued\n\none.\\n\\n**Impact:** two\n\n## F-3 — a\\n\\nB\n")
 w("trackers/clean.md", "# Clean\n\nA span `x.## Y` and `\\n**Z**`, C# and #12, a path C:\\new\n"
+  "\n## Path C:\\new\\notes\n\nTwo ticks ``x.## Y ` z``, wait...# no, a.## b\n\n- item\n\n"
+  f"  {F}\n  end.## F-8 — indented\n  {F}\n"
   f"\n{F}\nend.## F-9 — in a fence\\n**no**\n{F}\n\ngrep prints 25:## MCP\n")
 PY
 python3 -I "$TMP/work.py" "$W" "$(ago 60)" "$(ago 3)"
@@ -242,6 +248,7 @@ printf '# Born in a bulk commit\n\n%s\n' "$(ago 90)" > "$W/docs/trackers/born.md
 for f in "$W"/docs/trackers/*.md; do printf '\nrecipe\n' >> "$f"; done
 wcommit 10 docs
 echo edit >> "$W/docs/trackers/b1.md"
+echo edit >> "$W/docs/trackers/b2.md"; git -C "$W" add docs/trackers/b2.md
 printf '# New\n' > "$W/docs/trackers/new.md"
 JSON="$(python3 "$X" "$W" --profile-dir "$P" --json 2>&1)"
 check $T/bulk-only.md days_idle 100
@@ -253,13 +260,46 @@ check $T/future.md days_idle 100
 check $T/fenced-date.md days_idle 100
 check $T/bad-date.md days_idle 100
 check $T/born.md days_idle 10
+check $T/cites.md days_idle 100
+check $T/rule.md defects '["line 3"]'
+check $T/front.md defects '["line 6"]'
+check "$T/quo\"te.md" days_idle 100
 check $T/b1.md defects '["uncommitted"]'
 check $T/b1.md days_idle 0
 check $T/b1.md archive null
-check $T/b2.md defects '[]'
+check $T/b2.md defects '["uncommitted"]'
+check $T/worked.md defects '[]'
 check $T/new.md last_touch '"untracked"'
 check $T/new.md defects '[]'
 check $T/broken.md defects '["line 3", "line 5", "line 7"]'
 check $T/clean.md defects '[]'
+
+# The limit is 5 files, archive folders included; a merge can hold work; a date of the last commit's
+# own day counts; REPO can be a subfolder of the git repository.
+V="$TMP/mono"; W="$V/sub"; mkdir -p "$W/docs/trackers/archive"
+for n in five six merged today p1 p2 p3 p4; do printf '# %s\n\ntext\n' "$n" > "$W/docs/trackers/$n.md"; done
+printf '# old\n' > "$W/docs/trackers/archive/o.md"
+git -C "$V" init -q -b main . && git -C "$V" config user.email t@t && git -C "$V" config user.name t
+wcommit 100 docs
+for n in five p1 p2 p3 p4; do echo x >> "$W/docs/trackers/$n.md"; done; wcommit 40 docs
+for n in six p1 p2 p3 p4; do echo x >> "$W/docs/trackers/$n.md"; done; echo x >> "$W/docs/trackers/archive/o.md"; wcommit 30 docs
+git -C "$V" checkout -q -b side HEAD~1; echo s > "$V/side.txt"; git -C "$V" add side.txt; git -C "$V" commit -qm s
+git -C "$V" checkout -q main; git -C "$V" merge -q --no-ff --no-commit side
+echo m >> "$W/docs/trackers/merged.md"; git -C "$V" add -A
+WHEN="$(ago 20)T12:00:00Z"; GIT_AUTHOR_DATE="$WHEN" GIT_COMMITTER_DATE="$WHEN" git -C "$V" commit -qm merge
+for f in "$W"/docs/trackers/*.md; do echo y >> "$f"; done; ago 10 >> "$W/docs/trackers/today.md"; wcommit 10 docs
+echo z >> "$W/docs/trackers/p1.md"
+JSON="$(python3 "$X" "$W" --profile-dir "$P" --json 2>&1)"
+check $T/five.md days_idle 40
+check $T/six.md days_idle 100
+check $T/merged.md days_idle 20
+check $T/today.md days_idle 10
+check $T/p1.md defects '["uncommitted"]'
+
+# When git cannot say which files hold an edit, no idle file is proposed for the archive.
+printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = diff ] && exit 128; done\nexec %s "$@"\n' "$REALGIT" > "$GITFAIL/git"
+JSON="$(PATH="$GITFAIL:$PATH" python3 "$X" "$W" --profile-dir "$P" --json 2>&1)"
+check $T/six.md days_idle 100
+check $T/six.md archive null
 
 echo; echo "$PASS passed, $FAIL failed"; [ "$FAIL" = 0 ]

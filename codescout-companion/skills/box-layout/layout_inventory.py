@@ -33,7 +33,7 @@ import sys
 from pathlib import Path
 
 HEADING = re.compile(r"^#{2,4} [A-Za-z]+-\d+ — ")
-FENCE = re.compile(r"^(`{3,}|~{3,})(.*)$")
+FENCE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
 SOURCE_DIRS = ("docs/trackers", "docs/issues")
 EXCLUDED_READER_PREFIXES = (
     "docs/trackers/archive/",
@@ -44,9 +44,9 @@ EXCLUDED_READER_PREFIXES = (
 TERMINAL = {"fixed", "fixed-verified", "closed", "wontfix", "resolved", "done"}
 KEYS = ["path", "shape", "records", "bytes", "statuses", "status", "last_touch", "days_idle", "readers", "archive", "defects"]
 BULK_FILES = 5  # a commit that touches more tracker and bug files than this is no work on one of them
-ISO_DATE = re.compile(r"(?<![\w-])20\d\d-\d\d-\d\d(?!\d)")
+ISO_DATE = re.compile(r"(?<![\w-])20\d\d-\d\d-\d\d(?!\d|-\w|\.md)")  # not the date of a file name
 CODE_SPAN = re.compile(r"(`+)(?!`).*?(?<!`)\1(?!`)")
-UNREAD = re.compile(r"^#{1,6} .*\\n|\\n(?:#{1,6} |\*\*[A-Z])|[.!?;)]#{2,6} [A-Z0-9]")
+UNREAD = re.compile(r"^#{1,6} .*\\n(?![a-z])|\\n(?:#{1,6} |\*\*[A-Z])|[.!?;)]#{2,6} [A-Z0-9]")
 TOKEN_SPLIT = re.compile(r"\s+|[—–:(,;]|-(?=\s)")
 
 
@@ -54,7 +54,7 @@ def prose_lines(text):
     """(line number, line) of each line outside the frontmatter and the code fences."""
     lines = text.split("\n")
     start = 0
-    if lines[0].strip() == "---":
+    if lines[0].strip() == "---" and re.match(r"[\w-]+:", "".join(lines[1:2])):
         start = next((i + 1 for i, ln in enumerate(lines[1:], 1) if ln.strip() == "---"), 0)
     fence = None
     for n, line in enumerate(lines[start:], start + 1):
@@ -123,22 +123,26 @@ def token_re(base):
 
 def tracker_commits(repo):
     """{path: [(date, files of SOURCE_DIRS in that commit)]}, newest commit first."""
-    r = run(GIT + ["-C", repo, "log", "--relative", "--name-only", "--format=%x00%cs", "--", *SOURCE_DIRS])
+    p = run(GIT + ["-C", repo, "rev-parse", "--show-prefix"])
+    prefix = p.stdout.rstrip("\n") if p else ""  # git log -c ignores --relative
+    r = run(GIT + ["-C", repo, "log", "-c", "-z", "--name-only", "--format=%x01%cs", "--", *SOURCE_DIRS])
     out = {}
-    for commit in r.stdout.split("\0")[1:] if r and r.returncode == 0 else []:
-        date, *names = [ln for ln in commit.split("\n") if ln]
+    for commit in r.stdout.split("\1")[1:] if r and r.returncode == 0 else []:
+        date, *names = [part.strip("\n") for part in commit.split("\0") if part.strip("\n")]
         for name in names:
-            out.setdefault(name, []).append((date, len(names)))
+            out.setdefault(name.removeprefix(prefix), []).append((date, len(names)))
     return out
 
 
 def uncommitted_files(repo):
-    r = run(GIT + ["-C", repo, "diff", "--relative", "--name-only", "HEAD", "--", *SOURCE_DIRS])
-    return set(r.stdout.split("\n")) if r and r.returncode == 0 else set()
+    """(paths with an edit that is not committed, ok). ok is False when git gave no answer."""
+    r = run(GIT + ["-C", repo, "diff", "-z", "--relative", "--name-only", "HEAD", "--", *SOURCE_DIRS])
+    ok = bool(r and r.returncode == 0)
+    return set(r.stdout.split("\0")) if ok else set(), ok
 
 
 def last_touch(commits, text):
-    """The date of the last work on a file; a bulk commit (a move, a repoint in every log) is none."""
+    """The date of the last work on a file; a bulk commit (a repoint in every log) is none."""
     if not commits:
         return "untracked"
     last = max(date for date, _ in commits)
@@ -282,7 +286,8 @@ def skill_readers(skill_files, rel):
 
 def survey(repo, profile_dir, stale_days, log_days):
     skill_files, skills_ok = load_skill_files(profile_dir)
-    commits, uncommitted = tracker_commits(repo), uncommitted_files(repo)
+    commits = tracker_commits(repo)
+    uncommitted, diff_ok = uncommitted_files(repo)
     rows = []
     for d in SOURCE_DIRS:
         for p in sorted(Path(repo, d).glob("*.md")):
@@ -320,7 +325,7 @@ def survey(repo, profile_dir, stale_days, log_days):
             if shape == "bug-file":
                 if stok in TERMINAL:
                     archive = "terminal-status"
-            elif (repo_ok and skills_ok and not readers and touched != "untracked" and stok != "template"
+            elif (repo_ok and skills_ok and diff_ok and not readers and touched != "untracked" and stok != "template"
                   and idle >= (log_days if shape == "session-log" else stale_days)):
                 archive = "idle-no-reader"
             rows.append({"path": rel, "shape": shape, "records": records, "bytes": p.stat().st_size, "statuses": statuses,
