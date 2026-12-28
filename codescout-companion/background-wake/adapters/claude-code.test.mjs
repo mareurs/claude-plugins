@@ -44,20 +44,21 @@ test('exit2IsEmissionNotAcceptanceAndSnapshotSurvives',()=>fixture(async({raw,co
   const duplicate=spawnSync(process.execPath,[wrapper],{env,input:JSON.stringify(raw),encoding:'utf8',timeout:15000});assert.equal(duplicate.status,0);
 }));
 test('deadlineCapPreserved',async()=>{const {deadlineSecsOf}=await import('../../hooks/wake-on-job-end.mjs');assert.equal(deadlineSecsOf(9000),7300);});
-// Runs the v1 engine on a simulated clock; the job ends after `minutes`. Returns the delivered event and its minute.
-async function simulate({raw,config,platform,event},minutes,policy={}){
+// Runs the v1 engine on a simulated clock; the job ends after `minutes`, and each of `watchers` starts when the one before it ends. Returns the delivered events and their minutes.
+async function simulate({raw,config,platform,event},minutes,{policy={},watchers=1}={}){
   const request=await api.normalizeClaudeWatch(raw,config,platform);assert.ok(request);
   const start=Date.now();let now=start;const calls=[];
   const base={schema:1,handle:event.job.handle,server_pid:event.job.serverPid,started_at:new Date(start).toISOString()};
   const readRecord=async()=>({kind:'available',record:now-start>=minutes*60000?{...base,state:'exited',exit_code:0,finished_at:new Date(now).toISOString()}:{...base,state:'running'}});
   const adapter={capability:async()=>({supported:true}),validateTarget:async()=>({supported:true}),close:async()=>{},deliver:async e=>{calls.push({kind:e.kind,minute:Math.round((now-start)/60000)});return {kind:'emitted-unconfirmed',reason:'test'};}};
   const clock={now:()=>now,sleep:async ms=>{now+=ms;}};
-  await runWatch(request,{store:createReceiptStore({platform,clock}),platform:{...platform,readRecord,processStatus:async()=>'alive'},adapter,clock,policy:{pollMs:10000,...policy}});
+  for(let n=0;n<watchers;n++)await runWatch(request,{store:createReceiptStore({platform,clock}),platform:{...platform,readRecord,processStatus:async()=>'alive'},adapter,clock,policy:{pollMs:10000,...policy}});
   return calls;
 }
 test('v1JobOf100MinutesGetsItsEndWake',()=>fixture(async(f)=>{assert.deepEqual(await simulate(f,100),[{kind:'terminal',minute:100}]);}));
-test('v1JobOf125MinutesGetsHeartbeatAt120',()=>fixture(async(f)=>{assert.deepEqual(await simulate(f,125),[{kind:'heartbeat',minute:120}]);}));
+test('v1JobOf125MinutesGetsHeartbeatAt120ThenItsEndWake',()=>fixture(async(f)=>{assert.deepEqual(await simulate(f,125,{watchers:2}),[{kind:'heartbeat',minute:120},{kind:'terminal',minute:125}]);}));
+test('v1EachRearmedWatcherSendsItsOwnHeartbeat',()=>fixture(async(f)=>{assert.deepEqual(await simulate(f,245,{watchers:3}),[{kind:'heartbeat',minute:120},{kind:'heartbeat',minute:240},{kind:'terminal',minute:245}]);}));
 test('v1DeadlineOverrideAndCap',()=>fixture(async(f)=>{
-  assert.deepEqual(await simulate(f,125,{deadlineMs:7300000}),[{kind:'heartbeat',minute:122}]);
-  await assert.rejects(simulate(f,125,{deadlineMs:7300001}),/invalid watcher policy/);
+  assert.deepEqual(await simulate(f,125,{policy:{deadlineMs:7300000}}),[{kind:'heartbeat',minute:122}]);
+  await assert.rejects(simulate(f,125,{policy:{deadlineMs:7300001}}),/invalid watcher policy/);
 }));
