@@ -157,7 +157,7 @@ check docs/superpowers/specs/s.md path MISSING
 check $T/archive/x.md path MISSING
 
 TSV="$(python3 "$X" "$R" --profile-dir "$P" 2>&1)"
-HDR="$(printf 'path\tshape\trecords\tbytes\tstatuses\tstatus\tlast_touch\tdays_idle\treaders\tarchive')"
+HDR="$(printf 'path\tshape\trecords\tbytes\tstatuses\tstatus\tlast_touch\tdays_idle\treaders\tarchive\tdefects')"
 [ "$(echo "$TSV" | head -1)" = "$HDR" ] && pass "TSV header" || fail "TSV header" "$(echo "$TSV" | head -1)"
 echo "$TSV" | grep -q "^$T/read-by-code.md	" && pass "TSV has a row" || fail "TSV row" "$TSV"
 
@@ -209,5 +209,57 @@ JSON="$(python3 "$X" "$R" --profile-dir "$P" --json 2>&1)"
 check $T/old-ledger.md records 3
 check $T/old-ledger.md statuses '{"fixed": 1, "none": 1, "open": 1}'
 check docs/issues/c.md records null
+
+# last_touch is the last work on a file, not its last commit: the newest of the commit that added it,
+# the last commit that touched at most 5 tracker or bug files, and a date in its text that is not
+# later than its last commit. `defects` names what no parser reads and an edit nobody committed.
+W="$TMP/work"; mkdir -p "$W/docs/trackers/archive" "$W/docs/issues"
+ago() { date -u -d "$1 days ago" +%Y-%m-%d; }
+cat > "$TMP/work.py" <<'PY'
+import sys
+root, d60, d3 = sys.argv[1:4]
+F = "`" * 3
+def w(name, text): open(f"{root}/docs/{name}", "w").write(text)
+for n in ("bulk-only", "worked", "dated-session-log", "future", "fenced-date", "bad-date", "b1", "b2"):
+    w(f"trackers/{n}.md", f"# {n}\n\ntext\n")
+w("trackers/dated-session-log.md", f"# Log\n\n## F-1 — a\n\n**Observed:** {d60}, a run\n")
+w("trackers/future.md", f"# Future\n\nLook again on 2999-01-01 or {d3}.\n")
+w("trackers/fenced-date.md", f"---\nupdated: {d60}\n---\n# Fenced\n\n{F}\n{d60}\n{F}\n")
+w("trackers/bad-date.md", "# Bad\n\n2026-02-31 and v12026-01-01\n")
+w("trackers/broken.md", "# Broken\n\nFirst part.## F-2 — glued\n\none.\\n\\n**Impact:** two\n\n## F-3 — a\\nb\n")
+w("trackers/clean.md", "# Clean\n\nA span `x.## Y` and `\\n**Z**`, C# and #12, a path C:\\new\n"
+  f"\n{F}\nend.## F-9 — in a fence\\n**no**\n{F}\n\ngrep prints 25:## MCP\n")
+PY
+python3 -I "$TMP/work.py" "$W" "$(ago 60)" "$(ago 3)"
+git -C "$W" init -q . && git -C "$W" config user.email t@t && git -C "$W" config user.name t
+wcommit() { # days_ago, paths...
+  local when="$(ago "$1")T12:00:00Z"; shift
+  git -C "$W" add -- "$@" && GIT_AUTHOR_DATE="$when" GIT_COMMITTER_DATE="$when" git -C "$W" commit -qm c -- "$@"
+}
+wcommit 100 docs
+echo more >> "$W/docs/trackers/worked.md"; wcommit 50 docs/trackers/worked.md
+printf '# Born in a bulk commit\n\n%s\n' "$(ago 90)" > "$W/docs/trackers/born.md"
+for f in "$W"/docs/trackers/*.md; do printf '\nrecipe\n' >> "$f"; done
+wcommit 10 docs
+echo edit >> "$W/docs/trackers/b1.md"
+printf '# New\n' > "$W/docs/trackers/new.md"
+JSON="$(python3 "$X" "$W" --profile-dir "$P" --json 2>&1)"
+check $T/bulk-only.md days_idle 100
+check $T/bulk-only.md archive '"idle-no-reader"'
+check $T/worked.md days_idle 50
+check $T/worked.md last_touch "\"$(ago 50)\""
+check $T/dated-session-log.md days_idle 60
+check $T/future.md days_idle 100
+check $T/fenced-date.md days_idle 100
+check $T/bad-date.md days_idle 100
+check $T/born.md days_idle 10
+check $T/b1.md defects '["uncommitted"]'
+check $T/b1.md days_idle 0
+check $T/b1.md archive null
+check $T/b2.md defects '[]'
+check $T/new.md last_touch '"untracked"'
+check $T/new.md defects '[]'
+check $T/broken.md defects '["line 3", "line 5", "line 7"]'
+check $T/clean.md defects '[]'
 
 echo; echo "$PASS passed, $FAIL failed"; [ "$FAIL" = 0 ]
