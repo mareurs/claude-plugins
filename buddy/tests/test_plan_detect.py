@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -165,3 +166,28 @@ def test_matches_plan_glob_default():
     assert _matches_plan_glob("docs/superpowers/plans/foo.md")
     assert _matches_plan_glob("docs/superpowers/specs/foo.md")
     assert not _matches_plan_glob("scripts/state.py")
+
+
+PLAN = "docs/superpowers/plans/p.md"
+RECORDED_PATCH = json.loads((Path(__file__).resolve().parents[2] / "tests/fixtures/codex-payloads/patch.json").read_text())
+
+
+@pytest.mark.parametrize("cwd, lines, touched", [
+    ("", [f"*** Add File: {PLAN}", "+x"], PLAN),
+    ("", ["*** Update File: a.py", "@@", "-a", "+b", f"*** Update File: {PLAN}", "@@", "-a", "+b"], PLAN),
+    ("", [f"*** Add File: {PROJECT_ROOT}/{PLAN}", "+x"], PLAN),
+    ("docs", ["*** Add File: superpowers/plans/p.md", "+x"], PLAN),
+    ("sub", [f"*** Add File: ../{PLAN}", "+x"], PLAN),
+    ("sub", [f"*** Add File: {PLAN}", "+x"], None),
+    ("", ["*** Update File: draft.md", f"*** Move to: {PLAN}", "@@", "-a", "+b"], PLAN),
+    ("", [f"*** Update File: {PLAN}", "*** Move to: old.md", "@@", "-a", "+b"], None),
+    ("", [f"*** Delete File: {PLAN}"], None),
+    ("", ["*** Update File: a.md", "@@", f" *** Add File: {PLAN}", "-a", "+b"], None),
+    ("", ["*** Add File: a.md", f"+*** Add File: {PLAN}"], None),
+    ("", [f"*** Add File: /elsewhere/{PLAN}", "+x"], None),
+])
+def test_codex_patch_plan_path(cwd, lines, touched):
+    """The recorded call, with another patch text."""
+    patch = "\n".join(["*** Begin Patch", *lines, "*** End Patch"])
+    event = {**RECORDED_PATCH, "cwd": str(PROJECT_ROOT / cwd), "tool_input": {"command": patch}}
+    assert detect_plan_touch(event, PROJECT_ROOT) == touched

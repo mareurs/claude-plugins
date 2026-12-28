@@ -124,6 +124,36 @@ def test_a_test_run_in_codex_is_recorded(tmp_path, event, passed, failed):
     assert signals_after(tmp_path, event)["last_test_result"] == {"ts": 1000, "passed": passed, "failed": failed}
 
 
+@pytest.mark.parametrize("command, printed, committed", [
+    ("git commit -m x", "[main 1a2b3c4] x\n 1 file changed, 1 insertion(+)\n", True),
+    ("git commit -m x", "[detached HEAD 1a2b3c4d5] x\n", True),
+    ("git init && git commit -m x", "[main (root-commit) 1a2b3c4] x\n create mode 100644 a\n", True),
+    ("git commit -m x 2>&1 | tail -1", " 2 files changed, 1 insertion(+)\n", True),
+    ("git commit -qm x", "", True),
+    ("git commit --quiet -m x && git status", "nothing to commit, working tree clean\n", True),
+    ("git commit -m x", "On branch main\nnothing to commit, working tree clean\n", False),
+    ("git commit -m x", "npm ERR! the pre-commit hook failed\n", False),
+    ("git commit -m x; ls -q", "nothing to commit\n", False),
+])
+def test_codex_a_commit_is_what_git_printed(tmp_path, command, printed, committed):
+    """Codex sends no exit code for a shell command."""
+    event = codex("bash-pass", tool_input={"command": command}, tool_response=printed)
+    assert signals_after(tmp_path, event)["last_commit_ts"] == (1000 if committed else 0)
+
+
+def test_codex_a_test_run_with_failures_is_an_error(tmp_path):
+    red = codex("bash-fail", tool_input={"command": "pytest"})
+    green = codex("bash-pass", tool_input={"command": "pytest"}, timestamp=1010)
+    signals = signals_after(tmp_path, red, green)
+    assert [e["ts"] for e in signals["recent_errors"]] == [1000]
+    assert "1 failed" in signals["recent_errors"][0]["error"]
+    assert derive_mood(signals, 1020, 12) == ("victorious", None)
+
+
+def test_codex_a_patch_is_an_edit(tmp_path):
+    assert signals_after(tmp_path, codex("patch"))["last_edit_ts"] == 1000
+
+
 def test_only_the_tool_hooks_run_in_the_background():
     """The agent does not wait for the hook of a tool call. The other events print context, which a background hook delivers late."""
     hooks = json.loads((Path(__file__).resolve().parents[1] / "hooks" / "hooks.json").read_text())["hooks"]

@@ -137,12 +137,39 @@ def detect_plan_touch(event: dict, project_root: Path) -> str | None:
     """
     try:
         tool = event.get("tool_name", "")
-        key = PLAN_TOOL_PATH_KEYS.get(tool)
-        if not key:
-            return None
-        path_str = (event.get("tool_input") or {}).get(key)
-        if not path_str:
-            return None
+        given = event.get("tool_input") or {}
+        if tool == "apply_patch":
+            paths = _patched_files(given.get("command") or "", event.get("cwd") or str(project_root))
+            touched = (_plan_path(path, project_root) for path in paths)
+            return next(filter(None, touched), None)
+        path_str = given.get(PLAN_TOOL_PATH_KEYS.get(tool))
+        return _plan_path(path_str, project_root) if path_str else None
+    except Exception:
+        return None
+
+
+def _patched_files(patch: str, cwd: str) -> list[str]:
+    """The files that a Codex `apply_patch` leaves behind: added, updated, or the new name of a moved one.
+
+    The headers are read as `callPaths` of codescout-companion/hooks/core/lib-core.mjs reads them.
+    """
+    files, updating = [], False  # an indented header counts, but in an update a line with a space in front is context
+    for line in patch.split("\n"):
+        header = re.match(r"\*\*\* (?:(Add|Update|Delete) File|(Move) to): (.+)", line if updating else line.lstrip())
+        if not header:
+            continue
+        kind, move, path = header.groups()
+        updating = bool(move) or kind == "Update"
+        if move and files:
+            files.pop()
+        if kind != "Delete":
+            files.append(os.path.normpath(os.path.join(cwd, path.rstrip())))
+    return files
+
+
+def _plan_path(path_str: str, project_root: Path) -> str | None:
+    """The path below the project, when it matches a plan glob of the profile."""
+    try:
         p = Path(path_str)
         if p.is_absolute():
             try:
@@ -416,6 +443,7 @@ def read_tool_result(event: dict) -> dict:
       Bash:            tool_response {"stdout", "stderr", ...}
       an MCP tool:     tool_response [{"type": "text", "text": ...}]; Codex wraps the list in {"content": [...]}
       a failed call:   the event PostToolUseFailure, with `error` and no tool_response
+      Codex:           its shell sends the printed text alone, for a failed command too: no exit code
     A codescout answer is JSON in the first text block; a refusal is {"ok": false, "error"}, a shell command that failed holds
     a non-zero `exit_code`. The OpenCode adapter sends `tool_output`, `tool_error` and the answer already parsed.
     No error: a call the user interrupted, and exit code 1 with no output (grep without a match, a false test).
@@ -463,14 +491,17 @@ def handle_post_tool_use(event: dict, path: Path) -> None:
             from scripts.skill_ledger import record_skill
             record_skill(event)
 
-        if tool_name in ("Edit", "Write", "NotebookEdit"):
+        if tool_name in ("Edit", "Write", "NotebookEdit", "apply_patch"):
             sig["last_edit_ts"] = ts
 
         result = read_tool_result(event)
+        error = result["error"]
+        no_exit_code = isinstance(event.get("tool_response"), str)
         if tool_name in ("Bash", "mcp__codescout__run_command"):
             command = (event.get("tool_input") or {}).get("command", "")
-            if re.search(r"\bgit\s+commit\b", command) and not result["error"] and not event.get("is_interrupt"):
-                sig["last_commit_ts"] = ts
+            if re.search(r"\bgit\s+commit\b", command) and not error and not event.get("is_interrupt"):
+                if not no_exit_code or _shows_a_commit(command, result["text"]):
+                    sig["last_commit_ts"] = ts
             if _looks_like_test_run(command):
                 counted = result["json"]  # a buffered run holds the counts as numbers and no summary line
                 if counted.get("type") == "test" and ("passed" in counted or "failed" in counted):
@@ -479,8 +510,9 @@ def handle_post_tool_use(event: dict, path: Path) -> None:
                     tests = _parse_test_result(result["text"], ts)
                 if tests:
                     sig["last_test_result"] = tests
+                    if no_exit_code and tests["failed"]:
+                        error = error or result["text"]
 
-        error = result["error"]
         if error:
             sig["recent_errors"].append(
                 {"ts": ts, "tool": tool_name, "error": str(error)[:200]}
@@ -505,6 +537,13 @@ def handle_user_prompt_submit(event: dict, path: Path) -> None:
         save_state(path, state)
     except Exception:
         pass
+
+
+def _shows_a_commit(command: str, printed: str) -> bool:
+    """Did `git commit` make a commit, by what it printed? A quiet commit prints nothing, so it is taken as made."""
+    if re.search(r"\bgit\s+commit\b[^;&|\n]*\s(?:-[a-zA-Z]*q[a-zA-Z]*|--quiet)\b", command):
+        return True
+    return bool(re.search(r"^(?:\[[^\]\n]+ [0-9a-f]{7,}\] | \d+ files? changed| (?:create|delete) mode )", printed, re.MULTILINE))
 
 
 def _looks_like_test_run(command: str) -> bool:
