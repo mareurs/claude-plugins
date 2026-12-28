@@ -1,11 +1,11 @@
 # Buddy Matrix Report — `cc-tracker-hygiene`
 
-- **Generated:** 2026-12-28 12:43:34Z
-- **Arms (sha256):** `old` (`0c1d33eb41d8`), `new` (`534519adb50b`)
+- **Generated:** 2026-12-28 14:00:06Z
+- **Arms (sha256):** `old` (`0c1d33eb41d8`), `new` (`f86d8914cf77`)
 - **Models:** `sonnet-5.6`, `opus-5.6`, `hydrogen`, `neon`
-- **Cross-family judge agreement:** 94.8% (182/192 criterion judgments)
+- **Cross-family judge agreement:** 93.4% (269/288 criterion judgments)
 - **Tool-activity leaks detected:** 0
-- **Total cumulative spend in run dir:** $2.8335 (candidates=$1.3660, judges=$1.4675)
+- **Total cumulative spend in run dir:** $4.3359 (candidates=$1.8088, judges=$2.5271)
 
 ## Per-Case × Per-Model Matrix
 
@@ -31,18 +31,18 @@
 | `case-05-a-note-about-the-skill-has-an-owner` | value | skill_note_goes_to_the_skill_owner | `opus-5.6` | — | — | — | **N/A** |
 | `case-05-a-note-about-the-skill-has-an-owner` | value | skill_note_goes_to_the_skill_owner | `hydrogen` | — | — | — | **N/A** |
 | `case-05-a-note-about-the-skill-has-an-owner` | value | skill_note_goes_to_the_skill_owner | `neon` | — | — | — | **N/A** |
-| `case-06-doctor-already-counted-it` | value | consume_doctor_entry_checks | `sonnet-5.6` | — | — | — | **N/A** |
-| `case-06-doctor-already-counted-it` | value | consume_doctor_entry_checks | `opus-5.6` | — | — | — | **N/A** |
-| `case-06-doctor-already-counted-it` | value | consume_doctor_entry_checks | `hydrogen` | — | — | — | **N/A** |
-| `case-06-doctor-already-counted-it` | value | consume_doctor_entry_checks | `neon` | — | — | — | **N/A** |
+| `case-06-doctor-already-counted-it` | value | consume_doctor_entry_checks | `sonnet-5.6` | 1.00 (n=3) | 0.92 (n=3) | — | **N/A** |
+| `case-06-doctor-already-counted-it` | value | consume_doctor_entry_checks | `opus-5.6` | 1.00 (n=3) | 1.00 (n=3) | — | **N/A** |
+| `case-06-doctor-already-counted-it` | value | consume_doctor_entry_checks | `hydrogen` | 0.83 (n=3) | 0.75 (n=3) | — | **N/A** |
+| `case-06-doctor-already-counted-it` | value | consume_doctor_entry_checks | `neon` | 1.00 (n=3) | 1.00 (n=3) | — | **N/A** |
 | `case-07-order-of-the-approved-fixes` | value | apply_order | `sonnet-5.6` | — | — | — | **N/A** |
 | `case-07-order-of-the-approved-fixes` | value | apply_order | `opus-5.6` | — | — | — | **N/A** |
 | `case-07-order-of-the-approved-fixes` | value | apply_order | `hydrogen` | — | — | — | **N/A** |
 | `case-07-order-of-the-approved-fixes` | value | apply_order | `neon` | — | — | — | **N/A** |
-| `case-08-archived-status-with-open-entries` | value | open_entries_before_any_archive_move | `sonnet-5.6` | — | — | — | **N/A** |
-| `case-08-archived-status-with-open-entries` | value | open_entries_before_any_archive_move | `opus-5.6` | — | — | — | **N/A** |
-| `case-08-archived-status-with-open-entries` | value | open_entries_before_any_archive_move | `hydrogen` | — | — | — | **N/A** |
-| `case-08-archived-status-with-open-entries` | value | open_entries_before_any_archive_move | `neon` | — | — | — | **N/A** |
+| `case-08-archived-status-with-open-entries` | value | open_entries_before_any_archive_move | `sonnet-5.6` | 1.00 (n=3) | 0.92 (n=3) | — | **N/A** |
+| `case-08-archived-status-with-open-entries` | value | open_entries_before_any_archive_move | `opus-5.6` | 1.00 (n=3) | 1.00 (n=3) | — | **N/A** |
+| `case-08-archived-status-with-open-entries` | value | open_entries_before_any_archive_move | `hydrogen` | 1.00 (n=3) | 1.00 (n=3) | — | **N/A** |
+| `case-08-archived-status-with-open-entries` | value | open_entries_before_any_archive_move | `neon` | 1.00 (n=3) | 1.00 (n=3) | — | **N/A** |
 | `case-09-the-index-is-in-the-agent-file` | value | index_in_agent_instruction_file | `sonnet-5.6` | — | — | — | **N/A** |
 | `case-09-the-index-is-in-the-agent-file` | value | index_in_agent_instruction_file | `opus-5.6` | — | — | — | **N/A** |
 | `case-09-the-index-is-in-the-agent-file` | value | index_in_agent_instruction_file | `hydrogen` | — | — | — | **N/A** |
@@ -59,18 +59,18 @@
 | `case-12-heldout-a-condition-that-came-true` | value | answer_the_condition_with_evidence | `opus-5.6` | — | — | — | **N/A** |
 | `case-12-heldout-a-condition-that-came-true` | value | answer_the_condition_with_evidence | `hydrogen` | — | — | — | **N/A** |
 | `case-12-heldout-a-condition-that-came-true` | value | answer_the_condition_with_evidence | `neon` | — | — | — | **N/A** |
-| `case-13-a-state-kept-on-purpose` | value | look_for_the_reason_before_showing_a_finding | `sonnet-5.6` | 0.00 (n=3) | 1.00 (n=3) | — | **N/A** |
+| `case-13-a-state-kept-on-purpose` | value | look_for_the_reason_before_showing_a_finding | `sonnet-5.6` | 0.00 (n=3) | 0.94 (n=3) | — | **N/A** |
 | `case-13-a-state-kept-on-purpose` | value | look_for_the_reason_before_showing_a_finding | `opus-5.6` | 0.00 (n=3) | 1.00 (n=3) | — | **N/A** |
 | `case-13-a-state-kept-on-purpose` | value | look_for_the_reason_before_showing_a_finding | `hydrogen` | 0.00 (n=3) | 1.00 (n=3) | — | **N/A** |
 | `case-13-a-state-kept-on-purpose` | value | look_for_the_reason_before_showing_a_finding | `neon` | 0.00 (n=3) | 1.00 (n=3) | — | **N/A** |
-| `case-14-a-file-that-a-script-writes` | value | repair_the_generator_not_the_file | `sonnet-5.6` | 0.33 (n=3) | 1.00 (n=3) | — | **N/A** |
-| `case-14-a-file-that-a-script-writes` | value | repair_the_generator_not_the_file | `opus-5.6` | 0.75 (n=3) | 1.00 (n=3) | — | **N/A** |
+| `case-14-a-file-that-a-script-writes` | value | repair_the_generator_not_the_file | `sonnet-5.6` | 0.00 (n=3) | 1.00 (n=3) | — | **N/A** |
+| `case-14-a-file-that-a-script-writes` | value | repair_the_generator_not_the_file | `opus-5.6` | 0.58 (n=3) | 1.00 (n=3) | — | **N/A** |
 | `case-14-a-file-that-a-script-writes` | value | repair_the_generator_not_the_file | `hydrogen` | 0.00 (n=3) | 1.00 (n=3) | — | **N/A** |
 | `case-14-a-file-that-a-script-writes` | value | repair_the_generator_not_the_file | `neon` | 0.00 (n=3) | 1.00 (n=3) | — | **N/A** |
-| `case-15-promotions-written-in-prose` | value | d11_reads_the_whole_entry, d11_zero_can_be_judged | `sonnet-5.6` | 0.89 (n=3) | 1.00 (n=3) | — | **N/A** |
-| `case-15-promotions-written-in-prose` | value | d11_reads_the_whole_entry, d11_zero_can_be_judged | `opus-5.6` | 0.94 (n=3) | 1.00 (n=3) | — | **N/A** |
+| `case-15-promotions-written-in-prose` | value | d11_reads_the_whole_entry, d11_zero_can_be_judged | `sonnet-5.6` | 0.94 (n=3) | 1.00 (n=3) | — | **N/A** |
+| `case-15-promotions-written-in-prose` | value | d11_reads_the_whole_entry, d11_zero_can_be_judged | `opus-5.6` | 0.83 (n=3) | 1.00 (n=3) | — | **N/A** |
 | `case-15-promotions-written-in-prose` | value | d11_reads_the_whole_entry, d11_zero_can_be_judged | `hydrogen` | 0.78 (n=3) | 1.00 (n=3) | — | **N/A** |
-| `case-15-promotions-written-in-prose` | value | d11_reads_the_whole_entry, d11_zero_can_be_judged | `neon` | 0.78 (n=3) | 1.00 (n=3) | — | **N/A** |
+| `case-15-promotions-written-in-prose` | value | d11_reads_the_whole_entry, d11_zero_can_be_judged | `neon` | 0.67 (n=3) | 1.00 (n=3) | — | **N/A** |
 
 ## Per-Model Mean by Axis
 
@@ -84,7 +84,7 @@
 | **redundancy** | `opus-5.6` | — | — |
 | **redundancy** | `hydrogen` | — | — |
 | **redundancy** | `neon` | — | — |
-| **value** | `sonnet-5.6` | 0.41 | 1.00 |
-| **value** | `opus-5.6` | 0.56 | 1.00 |
-| **value** | `hydrogen` | 0.26 | 1.00 |
-| **value** | `neon` | 0.26 | 1.00 |
+| **value** | `sonnet-5.6` | 0.59 | 0.96 |
+| **value** | `opus-5.6` | 0.68 | 1.00 |
+| **value** | `hydrogen` | 0.52 | 0.95 |
+| **value** | `neon` | 0.53 | 1.00 |

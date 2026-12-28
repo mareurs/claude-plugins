@@ -2,7 +2,7 @@
   "specialist": "cc-tracker-hygiene",
   "arms": {
     "old": "0c1d33eb41d8",
-    "new": "534519adb50b"
+    "new": "f86d8914cf77"
   },
   "models": [
     "sonnet-5.6",
@@ -10,12 +10,12 @@
     "hydrogen",
     "neon"
   ],
-  "judge_agreement": 0.9479,
+  "judge_agreement": 0.934,
   "tool_activity_leaks": 0,
   "spend_usd": {
-    "candidates": 1.366,
-    "judges": 1.4675,
-    "total": 2.8335
+    "candidates": 1.8088,
+    "judges": 2.5271,
+    "total": 4.3359
   },
   "rows": [
     {
@@ -490,16 +490,16 @@
       ],
       "model": "sonnet-5.6",
       "arm_means": {
-        "old": null,
-        "new": null
+        "old": 1.0,
+        "new": 0.917
       },
       "arm_n": {
-        "old": 0,
-        "new": 0
+        "old": 3,
+        "new": 3
       },
       "arm_words": {
-        "old": null,
-        "new": null
+        "old": 329.0,
+        "new": 355.3
       },
       "delta_primary": null,
       "verdict": "N/A"
@@ -512,16 +512,16 @@
       ],
       "model": "opus-5.6",
       "arm_means": {
-        "old": null,
-        "new": null
+        "old": 1.0,
+        "new": 1.0
       },
       "arm_n": {
-        "old": 0,
-        "new": 0
+        "old": 3,
+        "new": 3
       },
       "arm_words": {
-        "old": null,
-        "new": null
+        "old": 396.3,
+        "new": 402.7
       },
       "delta_primary": null,
       "verdict": "N/A"
@@ -534,16 +534,16 @@
       ],
       "model": "hydrogen",
       "arm_means": {
-        "old": null,
-        "new": null
+        "old": 0.833,
+        "new": 0.75
       },
       "arm_n": {
-        "old": 0,
-        "new": 0
+        "old": 3,
+        "new": 3
       },
       "arm_words": {
-        "old": null,
-        "new": null
+        "old": 411.3,
+        "new": 506.3
       },
       "delta_primary": null,
       "verdict": "N/A"
@@ -556,16 +556,16 @@
       ],
       "model": "neon",
       "arm_means": {
-        "old": null,
-        "new": null
+        "old": 1.0,
+        "new": 1.0
       },
       "arm_n": {
-        "old": 0,
-        "new": 0
+        "old": 3,
+        "new": 3
       },
       "arm_words": {
-        "old": null,
-        "new": null
+        "old": 509.7,
+        "new": 564.3
       },
       "delta_primary": null,
       "verdict": "N/A"
@@ -666,16 +666,16 @@
       ],
       "model": "sonnet-5.6",
       "arm_means": {
-        "old": null,
-        "new": null
+        "old": 1.0,
+        "new": 0.917
       },
       "arm_n": {
-        "old": 0,
-        "new": 0
+        "old": 3,
+        "new": 3
       },
       "arm_words": {
-        "old": null,
-        "new": null
+        "old": 305.3,
+        "new": 303.0
       },
       "delta_primary": null,
       "verdict": "N/A"
@@ -688,16 +688,16 @@
       ],
       "model": "opus-5.6",
       "arm_means": {
-        "old": null,
-        "new": null
+        "old": 1.0,
+        "new": 1.0
       },
       "arm_n": {
-        "old": 0,
-        "new": 0
+        "old": 3,
+        "new": 3
       },
       "arm_words": {
-        "old": null,
-        "new": null
+        "old": 385.7,
+        "new": 364.0
       },
       "delta_primary": null,
       "verdict": "N/A"
@@ -710,16 +710,16 @@
       ],
       "model": "hydrogen",
       "arm_means": {
-        "old": null,
-        "new": null
+        "old": 1.0,
+        "new": 1.0
       },
       "arm_n": {
-        "old": 0,
-        "new": 0
+        "old": 3,
+        "new": 3
       },
       "arm_words": {
-        "old": null,
-        "new": null
+        "old": 411.0,
+        "new": 445.7
       },
       "delta_primary": null,
       "verdict": "N/A"
@@ -732,16 +732,16 @@
       ],
       "model": "neon",
       "arm_means": {
-        "old": null,
-        "new": null
+        "old": 1.0,
+        "new": 1.0
       },
       "arm_n": {
-        "old": 0,
-        "new": 0
+        "old": 3,
+        "new": 3
       },
       "arm_words": {
-        "old": null,
-        "new": null
+        "old": 484.0,
+        "new": 523.7
       },
       "delta_primary": null,
       "verdict": "N/A"
@@ -1107,15 +1107,15 @@
       "model": "sonnet-5.6",
       "arm_means": {
         "old": 0.0,
-        "new": 1.0
+        "new": 0.944
       },
       "arm_n": {
         "old": 3,
         "new": 3
       },
       "arm_words": {
-        "old": 476.3,
-        "new": 465.0
+        "old": 480.0,
+        "new": 516.3
       },
       "delta_primary": null,
       "verdict": "N/A"
@@ -1136,8 +1136,8 @@
         "new": 3
       },
       "arm_words": {
-        "old": 646.7,
-        "new": 627.0
+        "old": 591.3,
+        "new": 573.7
       },
       "delta_primary": null,
       "verdict": "N/A"
@@ -1158,8 +1158,8 @@
         "new": 3
       },
       "arm_words": {
-        "old": 720.0,
-        "new": 740.7
+        "old": 692.7,
+        "new": 759.3
       },
       "delta_primary": null,
       "verdict": "N/A"
@@ -1180,8 +1180,8 @@
         "new": 3
       },
       "arm_words": {
-        "old": 903.7,
-        "new": 1000.7
+        "old": 838.3,
+        "new": 1040.3
       },
       "delta_primary": null,
       "verdict": "N/A"
@@ -1194,7 +1194,7 @@
       ],
       "model": "sonnet-5.6",
       "arm_means": {
-        "old": 0.333,
+        "old": 0.0,
         "new": 1.0
       },
       "arm_n": {
@@ -1202,8 +1202,8 @@
         "new": 3
       },
       "arm_words": {
-        "old": 210.7,
-        "new": 189.0
+        "old": 199.3,
+        "new": 191.7
       },
       "delta_primary": null,
       "verdict": "N/A"
@@ -1216,7 +1216,7 @@
       ],
       "model": "opus-5.6",
       "arm_means": {
-        "old": 0.75,
+        "old": 0.583,
         "new": 1.0
       },
       "arm_n": {
@@ -1224,8 +1224,8 @@
         "new": 3
       },
       "arm_words": {
-        "old": 250.7,
-        "new": 226.7
+        "old": 246.7,
+        "new": 225.7
       },
       "delta_primary": null,
       "verdict": "N/A"
@@ -1246,8 +1246,8 @@
         "new": 3
       },
       "arm_words": {
-        "old": 231.7,
-        "new": 190.3
+        "old": 238.3,
+        "new": 184.3
       },
       "delta_primary": null,
       "verdict": "N/A"
@@ -1268,8 +1268,8 @@
         "new": 3
       },
       "arm_words": {
-        "old": 302.0,
-        "new": 194.0
+        "old": 338.0,
+        "new": 209.0
       },
       "delta_primary": null,
       "verdict": "N/A"
@@ -1282,29 +1282,6 @@
         "d11_zero_can_be_judged"
       ],
       "model": "sonnet-5.6",
-      "arm_means": {
-        "old": 0.889,
-        "new": 1.0
-      },
-      "arm_n": {
-        "old": 3,
-        "new": 3
-      },
-      "arm_words": {
-        "old": 183.7,
-        "new": 149.7
-      },
-      "delta_primary": null,
-      "verdict": "N/A"
-    },
-    {
-      "case_id": "case-15-promotions-written-in-prose",
-      "axis": "value",
-      "targets": [
-        "d11_reads_the_whole_entry",
-        "d11_zero_can_be_judged"
-      ],
-      "model": "opus-5.6",
       "arm_means": {
         "old": 0.944,
         "new": 1.0
@@ -1314,8 +1291,31 @@
         "new": 3
       },
       "arm_words": {
-        "old": 252.0,
-        "new": 257.0
+        "old": 185.7,
+        "new": 176.7
+      },
+      "delta_primary": null,
+      "verdict": "N/A"
+    },
+    {
+      "case_id": "case-15-promotions-written-in-prose",
+      "axis": "value",
+      "targets": [
+        "d11_reads_the_whole_entry",
+        "d11_zero_can_be_judged"
+      ],
+      "model": "opus-5.6",
+      "arm_means": {
+        "old": 0.833,
+        "new": 1.0
+      },
+      "arm_n": {
+        "old": 3,
+        "new": 3
+      },
+      "arm_words": {
+        "old": 230.7,
+        "new": 234.0
       },
       "delta_primary": null,
       "verdict": "N/A"
@@ -1337,8 +1337,8 @@
         "new": 3
       },
       "arm_words": {
-        "old": 214.0,
-        "new": 191.0
+        "old": 233.0,
+        "new": 202.7
       },
       "delta_primary": null,
       "verdict": "N/A"
@@ -1352,7 +1352,7 @@
       ],
       "model": "neon",
       "arm_means": {
-        "old": 0.778,
+        "old": 0.667,
         "new": 1.0
       },
       "arm_n": {
@@ -1360,8 +1360,8 @@
         "new": 3
       },
       "arm_words": {
-        "old": 274.7,
-        "new": 203.7
+        "old": 276.0,
+        "new": 238.3
       },
       "delta_primary": null,
       "verdict": "N/A"

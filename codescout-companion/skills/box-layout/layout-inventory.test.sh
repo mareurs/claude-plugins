@@ -229,6 +229,7 @@ w("trackers/bad-date.md", f"# Bad\n\n{d60[:8]}39, v1{d60} and {d60}9\n")
 w("trackers/cites.md", f"# Cites\n\nSee {d60}-a-bug.md, docs/{d60}.md and box/{d60}-an-entry\n")
 w("trackers/rule.md", f"---\n\nText.## F-1 — a\n\n---\n\n## F-2 — b\n")
 w("trackers/front.md", "---\nstatus: active\n---\n# Front\n\none\\n## F-2 — b\n")
+w("trackers/item.md", f"# Item\n\n- {F}sh\n  end.## F-7 — x\n  {F}\n\none.## F-2 — b\n")
 w('trackers/quo"te.md', "# Quote\n\ntext\n")
 w("trackers/broken.md", "# Broken\n\nFirst part.## F-2 — glued\n\none.\\n\\n**Impact:** two\n\n## F-3 — a\\n\\nB\n")
 w("trackers/clean.md", "# Clean\n\nA span `x.## Y` and `\\n**Z**`, C# and #12, a path C:\\new\n"
@@ -263,6 +264,7 @@ check $T/born.md days_idle 10
 check $T/cites.md days_idle 100
 check $T/rule.md defects '["line 3"]'
 check $T/front.md defects '["line 6"]'
+check $T/item.md defects '["line 7"]'
 check "$T/quo\"te.md" days_idle 100
 check $T/b1.md defects '["uncommitted"]'
 check $T/b1.md days_idle 0

@@ -49,7 +49,7 @@ D3, D8, D10 and the D2 moves into the archive form the archive batch from the fi
 |------|--------|----------|--------------------|
 | docs/trackers/<name>.md | idle-no-reader | archive | <owner repository>:<box key or issue path> (from <TOKEN>) |
 
-**Promotions (D11):** <active entries read; how many carry `Promoted-to:`; how many claim a promotion in prose; how many do not hold>
+**Promotions (D11):** <active entries; how many of them read; how many carry `Promoted-to:`; how many claim a promotion in prose; how many do not hold>
 
 **Memory (D13):** <topics checked; stale / dead-reference / idle-research counts; the fixes applied>
 

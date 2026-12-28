@@ -33,7 +33,7 @@ import sys
 from pathlib import Path
 
 HEADING = re.compile(r"^#{2,4} [A-Za-z]+-\d+ — ")
-FENCE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
+FENCE = re.compile(r"^\s*(?:(?:[-*+]|\d+[.)])\s+)?(`{3,}|~{3,})(.*)$")
 SOURCE_DIRS = ("docs/trackers", "docs/issues")
 EXCLUDED_READER_PREFIXES = (
     "docs/trackers/archive/",
