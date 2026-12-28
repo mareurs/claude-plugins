@@ -1,0 +1,17 @@
+---
+kind: entry
+status: open
+title: miner-guidance.test.mjs fails when the path of TMPDIR holds the word scratch
+created: 2026-12-28
+entry_kind: bug
+log:
+- '2026-12-28 open created codescout:a703132e-7c6c-4bb0-a792-a09ab1016d6e'
+severity: low
+status_since: 2026-12-28
+---
+
+**Seen (run 2026-12-28, on `main` too):** with `TMPDIR` set to a folder whose path holds the word `scratch` (the scratchpad of a Claude Code session does), `codescout-companion/hooks/miner-guidance.test.mjs` fails: "shared main: miner payload must not hold scratch". With another `TMPDIR` its 15 tests pass.
+
+**Cause (read from the message, not traced):** the payload names the fixture project by its path, and the test searches the whole payload for the word.
+
+**Fix, not started:** search for the scratch line itself, or take the fixture path out of the payload first.
