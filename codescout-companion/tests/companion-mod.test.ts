@@ -23,14 +23,11 @@ type Opts = {
   vars?: Record<string, string>
   // text of any other file the mod reads (the old content of a Write or Edit target)
   files?: Record<string, string>
-  // what a process the mod starts answers (a REPL script's shell call); 'throw' = it cannot start
-  run?: (argv: readonly string[]) => { exitCode: number; stdout: string; stderr?: string } | 'throw'
 }
 
 function setup(on: any, o: Opts = {}) {
   // every process the mod starts: the redirect starts none
   const runs: string[][] = []
-  const inits: Array<{ timeoutMs?: number; env?: Record<string, string>; cwd?: string }> = []
   on('session.cwd', () => {
     if (o.cwd === 'throw') throw new Error('no cwd')
     return { value: o.cwd ?? '/proj' }
@@ -39,12 +36,8 @@ function setup(on: any, o: Opts = {}) {
   on('session.root', () => ({ value: '/proj' }))
   mock.env(on, o.env === false ? {} : (o.vars ?? { HOME }))
   on('session.id', () => ({ value: 'sess-1' }))
-  on('process.run', (_: unknown, e: { argv: readonly string[]; init?: { timeoutMs?: number; env?: Record<string, string>; cwd?: string } }) => {
+  on('process.run', (_: unknown, e: { argv: readonly string[] }) => {
     runs.push([...e.argv])
-    inits.push({ timeoutMs: e.init?.timeoutMs, env: e.init?.env, cwd: e.init?.cwd })
-    const got = o.run?.(e.argv)
-    if (got === 'throw') throw new Error('spawn bash ENOENT')
-    if (got) return { value: { exitCode: got.exitCode, stdout: got.stdout, stderr: got.stderr ?? '' } }
     return { value: { exitCode: 1, stdout: '', stderr: 'no process expected' } }
   })
   on('fs.read', (_: unknown, e: { path: string }) => {
@@ -57,7 +50,7 @@ function setup(on: any, o: Opts = {}) {
     return { value: text }
   })
   on('tool.call', () => o.beneath ?? { deny: FALLTHROUGH })
-  return { runs, inits }
+  return { runs }
 }
 
 test('Read of any non-exempt file is answered by read_file, header stripped', async ($, on) => {
@@ -430,12 +423,12 @@ for (const command of ['echo a && echo b', 'echo a; uname -sr', 'jq -r .version 
 
 // Claude Code 2.1.358 names a script's call toolu_cc_<32 hex>; until 2.1.352 it was repl_<uuid>. The model's own is toolu_01….
 test('a script call is known by both ids of Claude Code, and the call of the model is not one', async ($, on) => {
-  setup(on, { run: () => ({ exitCode: 0, stdout: 'whole\n' }) })
+  setup(on)
   on('mcp.call', () => ok('1 line\n\nx'))
 
   for (const id of ['repl_0f', 'toolu_cc_a648f60549514b1']) {
     const b: any = await $.tool.call({ tool: 'Bash', command: 'git log', tool_use_id: id } as any)
-    expect(b.result?.stdout, id).toBe('whole\n')
+    expect(b.deny, id).toBe(FALLTHROUGH)
     const w: any = await $.tool.call({ tool: 'Write', file_path: '/x/new.txt', content: 'x', tool_use_id: id } as any)
     expect(w.deny, id).toBe(undefined)
   }
@@ -443,69 +436,59 @@ test('a script call is known by both ids of Claude Code, and the call of the mod
   expect(w.deny).toBe(FALLTHROUGH)
 })
 
-// A call made by a REPL script (tool_use_id repl_<uuid>) is run in a process of its own, and `$` reads the whole output:
-// run_command would cut a long one into a buffer, and a script that splits the text would go on with the head.
-// The model's own call goes through run_command, as before.
-test('Bash: a REPL script call is run for the script and gets the whole output; the model call goes through run_command', async ($, on) => {
-  const long = 'x'.repeat(10000) + '\n'
-  const { runs } = setup(on, { run: () => ({ exitCode: 0, stdout: long, stderr: 'warn\n' }) })
-  const seen: unknown[] = []
-  on('mcp.call', (_, e) => {
-    seen.push(e.tool)
-    return ok(JSON.stringify({ exit_code: 0, output_id: '@cmd_abc', stdout: 'head of it', stderr: '' }))
+// A script's `$` is Claude Code's own Bash tool: it gives a long output whole, moves a command to the background at its
+// timeout, and reads exit 1 of `rg` as "no match". The call reaches it as it was written; codescout is not asked.
+for (const [who, call] of [['the main agent', {}], ['a subagent', { agentId: 'a1' }]] as const) {
+  for (const more of [{}, { timeout: 3000 }, { run_in_background: true }]) {
+    test(`Bash: a script call of ${who} with ${JSON.stringify(more)} reaches the native tool as it was written`, async ($, on) => {
+      const native = { stdout: 'x', stderr: '', interrupted: false }
+      const w = world(on, { env: ENV, pool: ['mcp__codescout__run_command'], beneath: () => ({ result: native }) })
+      on('agent.list', agentIn(`${W}/solo`))
+      let asked = 0
+      on('mcp.call', () => (asked++, ok(DONE)))
+      const input = { tool: 'Bash', command: 'rg x a.txt | head', tool_use_id: 'toolu_cc_1', ...more, ...call }
+
+      const got: any = await $.tool.call(input as any)
+
+      expect(got.result).toEqual(native)
+      expect(w.calls.length).toBe(1)
+      expect(w.calls[0]).toMatchObject({ command: input.command, ...more })
+      expect(w.calls[0].timeout).toBe((more as any).timeout)
+      expect([asked, w.runs.filter(a => a[0] === 'bash')]).toEqual([0, []])
+    })
+  }
+}
+
+// The guards that name a real hazard read a script's command too; only the "use run_command" refusal does not apply.
+for (const [what, command, says] of [
+  ['a bare git commit with two worktrees', 'git commit -m x', 'Worktree-ambiguous git mutation'],
+  ['a live expansion in the --body of codescout doc', 'codescout doc update a.md --body "costs $PRICE"', 'To expand on purpose'],
+] as const) {
+  test(`Bash: a script call is refused for ${what}`, async ($, on) => {
+    const w = world(on, {
+      env: ENV,
+      cwd: `${W}/main`,
+      files: { [`${W}/main/.git/HEAD`]: 'ref: refs/heads/main\n' },
+      pool: ['mcp__codescout__run_command'],
+      run: argv => (argv.includes('worktree') ? { exitCode: 0, stdout: `worktree ${W}/main\n\nworktree ${W}/wt\n` } : null),
+    })
+
+    const got: any = await $.tool.call({ tool: 'Bash', command, tool_use_id: 'toolu_cc_1' } as any)
+
+    expect(got.deny).toContain(says)
+    expect(w.calls).toEqual([])
   })
+}
 
-  const nested: any = await $.tool.call({ tool: 'Bash', command: 'git log', tool_use_id: 'repl_1' } as any)
-  const model: any = await $.tool.call({ tool: 'Bash', command: 'git log', tool_use_id: 'toolu_1' } as any)
-
-  expect(runs).toEqual([['bash', '-c', 'git log']])
-  expect(nested.result).toEqual({ stdout: long, stderr: 'warn\n', interrupted: false })
-  expect(nested.context).toBeUndefined()
-  expect(seen).toEqual(['run_command'])
-  expect(model.result.stdout).toContain('@cmd_abc')
-})
-
-// A script's shell call waits up to ten minutes when it gives no timeout (as `$` documents), keeps a shorter timeout it
-// gives, and sees the session id as the native Bash tool's shell does.
-test('Bash: a REPL script call runs with the session id, ten minutes by default, and its own shorter timeout', async ($, on) => {
-  const { inits } = setup(on, { run: () => ({ exitCode: 0, stdout: 'ok\n' }) })
-
-  await $.tool.call({ tool: 'Bash', command: 'sleep 1', tool_use_id: 'repl_1' } as any)
-  await $.tool.call({ tool: 'Bash', command: 'sleep 1', timeout: 3000, tool_use_id: 'repl_2' } as any)
-  await $.tool.call({ tool: 'Bash', command: 'sleep 1', timeout: 900000, tool_use_id: 'repl_3' } as any)
-
-  expect(inits.map(i => i.timeoutMs)).toEqual([600000, 3000, 600000])
-  expect(inits.every(i => i.env?.CLAUDE_CODE_SESSION_ID === 'sess-1')).toBe(true)
-})
-
-// A process that cannot start, or that runs past the timeout, is an error for the script. The command is not run again
-// through run_command: it may have started.
-test('Bash: a REPL script call whose process fails is an error, and the command is not run a second time', async ($, on) => {
-  const { runs } = setup(on, { run: () => 'throw' })
-  const seen: unknown[] = []
-  on('mcp.call', (_, e) => {
-    seen.push(e.tool)
-    return ok(JSON.stringify({ exit_code: 0, stdout: 'ran\n', stderr: '' }))
-  })
-
-  const nested: any = await $.tool.call({ tool: 'Bash', command: 'make', tool_use_id: 'repl_1' } as any)
-
-  expect(runs).toEqual([['bash', '-c', 'make']])
-  expect(nested.deny).toContain('Exit code 1')
-  expect(nested.deny).toContain('could not start')
-  expect(seen).toEqual([])
-})
-
-// On Windows there is no bash: the script's call goes through run_command, and a buffered reply is an error for the
+// The script of a subagent with its own project goes through run_command, and a buffered reply is an error for the
 // script, with the head and the way to the rest, so it never reads a cut text as whole.
-test('Bash: on Windows a REPL script call goes through run_command; a buffered reply is an error that names the way to the rest', async ($, on) => {
-  let reply = JSON.stringify({ exit_code: 0, stdout: 'hello\n', stderr: '' })
-  const { runs } = setup(on, { vars: { HOME, OS: 'Windows_NT' } })
-  on('mcp.call', () => ok(reply))
+test('rooted subagent Bash: a script call goes through run_command; a buffered reply is an error that names the way to the rest', async ($, on) => {
+  const { w, runs } = await rootedSubagent($, on)
+  w.reply = ok(JSON.stringify({ exit_code: 0, stdout: 'hello\n', stderr: '' }))
 
-  const nested: any = await $.tool.call({ tool: 'Bash', command: 'echo hello', tool_use_id: 'repl_1' } as any)
-  reply = JSON.stringify({ exit_code: 0, output_id: '@cmd_abc', stdout: 'head of it', stderr: '' })
-  const buffered: any = await $.tool.call({ tool: 'Bash', command: 'git log', tool_use_id: 'repl_2' } as any)
+  const nested: any = await $.tool.call({ tool: 'Bash', command: 'echo hello', tool_use_id: 'repl_1', agentId: 'agent-1' } as any)
+  w.reply = (e: any) => (e.tool === 'read_file' ? ok('no page') : ok(JSON.stringify({ exit_code: 0, output_id: '@cmd_abc', stdout: 'head of it', stderr: '' })))
+  const buffered: any = await $.tool.call({ tool: 'Bash', command: 'git log', tool_use_id: 'repl_2', agentId: 'agent-1' } as any)
 
   expect(runs).toEqual([])
   expect(nested.result.stdout).toBe('hello\n')
@@ -523,19 +506,19 @@ const pagesOf = (pages: string[]) => {
   const reads: Array<Record<string, unknown>> = []
   return { reads, answer: (e: any) => (e.tool === 'read_file' ? (reads.push(e.args), ok(pages[reads.length - 1] ?? 'no page')) : null) }
 }
-test('Bash: on Windows a REPL script call whose output is buffered gets the whole output, read page by page', async ($, on) => {
+test('rooted subagent Bash: a script call whose output is buffered gets the whole output, read page by page', async ($, on) => {
   const p = pagesOf([
     '5 lines\n\n1\n2\n3\n  [3 of 5 lines shown]\n  Next: read_file("@cmd_abc", start_line=4, end_line=2003)',
     '5 lines\n\n4\n5',
   ])
-  setup(on, { vars: { HOME, OS: 'Windows_NT' } })
-  on('mcp.call', (_, e) => p.answer(e) ?? ok(JSON.stringify({ exit_code: 0, output_id: '@cmd_abc', stdout: 'head of it', stderr: 'warn\n' })))
+  const { w } = await rootedSubagent($, on)
+  w.reply = ((e: any) => p.answer(e) ?? ok(JSON.stringify({ exit_code: 0, output_id: '@cmd_abc', stdout: 'head of it', stderr: 'warn\n' })))
 
-  const nested: any = await $.tool.call({ tool: 'Bash', command: 'git log', tool_use_id: 'repl_1' } as any)
+  const nested: any = await $.tool.call({ tool: 'Bash', command: 'git log', tool_use_id: 'repl_1', agentId: 'agent-1' } as any)
 
   expect(p.reads).toEqual([
-    { path: '@cmd_abc', start_line: 1, end_line: 2000 },
-    { path: '@cmd_abc', start_line: 4, end_line: 2003 },
+    { path: '@cmd_abc', start_line: 1, end_line: 2000, [AGENT_KEY]: 'sess-1/agent-1' },
+    { path: '@cmd_abc', start_line: 4, end_line: 2003, [AGENT_KEY]: 'sess-1/agent-1' },
   ])
   expect(nested.deny).toBeUndefined()
   expect(nested.result).toEqual({ stdout: '1\n2\n3\n4\n5\n', stderr: 'warn\n', interrupted: false })
@@ -543,20 +526,20 @@ test('Bash: on Windows a REPL script call whose output is buffered gets the whol
 
 test('Bash: a failed command with a buffered output is an error whose text is the whole output and the stderr', async ($, on) => {
   const p = pagesOf(['2 lines\n\nfirst\nsecond'])
-  setup(on, { vars: { HOME, OS: 'Windows_NT' } })
-  on('mcp.call', (_, e) => p.answer(e) ?? ok(JSON.stringify({ exit_code: 3, output_id: '@cmd_abc', stdout: 'head of it', stderr: 'boom\n' })))
+  const { w } = await rootedSubagent($, on)
+  w.reply = ((e: any) => p.answer(e) ?? ok(JSON.stringify({ exit_code: 3, output_id: '@cmd_abc', stdout: 'head of it', stderr: 'boom\n' })))
 
-  const nested: any = await $.tool.call({ tool: 'Bash', command: 'make test', tool_use_id: 'repl_1' } as any)
+  const nested: any = await $.tool.call({ tool: 'Bash', command: 'make test', tool_use_id: 'repl_1', agentId: 'agent-1' } as any)
 
   expect(nested.deny).toBe('Exit code 3\nfirst\nsecond\nboom\n')
 })
 
 test('Bash: a buffered output of one line is read whole', async ($, on) => {
   const p = pagesOf(['1 line\n\nall of it'])
-  setup(on, { vars: { HOME, OS: 'Windows_NT' } })
-  on('mcp.call', (_, e) => p.answer(e) ?? ok(JSON.stringify({ exit_code: 0, output_id: '@cmd_abc', stdout: 'all', stderr: '' })))
+  const { w } = await rootedSubagent($, on)
+  w.reply = ((e: any) => p.answer(e) ?? ok(JSON.stringify({ exit_code: 0, output_id: '@cmd_abc', stdout: 'all', stderr: '' })))
 
-  const nested: any = await $.tool.call({ tool: 'Bash', command: 'cat one', tool_use_id: 'repl_1' } as any)
+  const nested: any = await $.tool.call({ tool: 'Bash', command: 'cat one', tool_use_id: 'repl_1', agentId: 'agent-1' } as any)
 
   expect(nested.result?.stdout).toBe('all of it\n')
 })
@@ -565,10 +548,10 @@ test('Bash: a buffered output of one line is read whole', async ($, on) => {
 // whole: the reply is the cut note, with the head and the way to the rest.
 test('Bash: a buffered output with a line past the inline budget keeps the cut note', async ($, on) => {
   const p = pagesOf(['2 lines\n\nxxxx\n…[truncated: this line is wider than the inline budget]\n\n  A single line is wider.\n  [1 of 2 lines shown]\n  Next: read_file("@cmd_abc", start_line=2, end_line=2000)'])
-  setup(on, { vars: { HOME, OS: 'Windows_NT' } })
-  on('mcp.call', (_, e) => p.answer(e) ?? ok(JSON.stringify({ exit_code: 0, output_id: '@cmd_abc', stdout: 'head of it', stderr: '' })))
+  const { w } = await rootedSubagent($, on)
+  w.reply = ((e: any) => p.answer(e) ?? ok(JSON.stringify({ exit_code: 0, output_id: '@cmd_abc', stdout: 'head of it', stderr: '' })))
 
-  const nested: any = await $.tool.call({ tool: 'Bash', command: 'git show HEAD:big.json', tool_use_id: 'repl_1' } as any)
+  const nested: any = await $.tool.call({ tool: 'Bash', command: 'git show HEAD:big.json', tool_use_id: 'repl_1', agentId: 'agent-1' } as any)
 
   expect(nested.result).toBeUndefined()
   expect(nested.deny.startsWith('Exit code 1\nhead of it')).toBe(true)
@@ -578,15 +561,15 @@ test('Bash: a buffered output with a line past the inline budget keeps the cut n
 // The pages are capped: an output of more than 60 pages is the cut note, and the buffer is read 60 times and no more.
 test('Bash: an output of more than 60 pages is cut to the note after 60 reads', async ($, on) => {
   let reads = 0
-  setup(on, { vars: { HOME, OS: 'Windows_NT' } })
-  on('mcp.call', (_, e) => {
+  const { w } = await rootedSubagent($, on)
+  w.reply = ((e: any) => {
     if (e.tool !== 'read_file') return ok(JSON.stringify({ exit_code: 0, output_id: '@cmd_abc', stdout: 'head of it', stderr: '' }))
     reads++
     const from = Number(e.args.start_line)
     return ok(`999999 lines\n\nline\n  [2000 of 999999 lines shown]\n  Next: read_file("@cmd_abc", start_line=${from + 2000}, end_line=${from + 3999})`)
   })
 
-  const nested: any = await $.tool.call({ tool: 'Bash', command: 'seq 1 999999', tool_use_id: 'repl_1' } as any)
+  const nested: any = await $.tool.call({ tool: 'Bash', command: 'seq 1 999999', tool_use_id: 'repl_1', agentId: 'agent-1' } as any)
 
   expect(reads).toBe(60)
   expect(nested.deny.startsWith('Exit code 1\nhead of it')).toBe(true)
@@ -597,15 +580,13 @@ test('Bash: an output of more than 60 pages is cut to the note after 60 reads', 
 // pending_ack is not an acknowledgement request.
 test('Bash: output that mentions pending_ack is the command\'s output, not an ack request', async ($, on) => {
   const reply = JSON.stringify({ exit_code: 0, stdout: 'a note on a "pending_ack": "@ack_1" field\n', stderr: '' })
-  setup(on, { run: () => ({ exitCode: 0, stdout: 'a note on a "pending_ack": "@ack_1" field\n' }) })
+  setup(on)
   on('mcp.call', () => ok(reply))
 
-  const nested: any = await $.tool.call({ tool: 'Bash', command: 'git show HEAD:note.md', tool_use_id: 'repl_1' } as any)
   const model: any = await $.tool.call({ tool: 'Bash', command: 'git show HEAD:note.md', tool_use_id: 'toolu_1' } as any)
 
-  expect(nested.deny).toBeUndefined()
-  expect(nested.result.stdout).toBe('a note on a "pending_ack": "@ack_1" field\n')
   expect(model.deny).toBeUndefined()
+  expect(model.result.stdout).toBe(reply)
 })
 
 test('Bash: a background call and a pending_ack go on to the guard', async ($, on) => {
@@ -670,12 +651,12 @@ for (const [how, reply] of [['after 120 s', MOVED_TEXT], ['for a message', MOVED
   })
 }
 
-// On Windows, a script goes through run_command too; the notice is not the command's output.
-test('Bash: a script whose call was moved to the background gets an error, not the notice as its output', async ($, on) => {
-  setup(on, { vars: { HOME, OS: 'Windows_NT' } })
-  on('mcp.call', () => ok(MOVED_TEXT))
+// A script of a subagent with its own project: the notice is not the command's output.
+test('rooted subagent Bash: a script whose call was moved to the background gets an error, not the notice as its output', async ($, on) => {
+  const { w } = await rootedSubagent($, on)
+  w.reply = ok(MOVED_TEXT)
 
-  const nested: any = await $.tool.call({ tool: 'Bash', command: 'make', tool_use_id: 'repl_1' } as any)
+  const nested: any = await $.tool.call({ tool: 'Bash', command: 'make', tool_use_id: 'repl_1', agentId: 'agent-1' } as any)
 
   expect(nested.deny).toBe(`Exit code 124\n${MOVED_TEXT}`)
 })
@@ -752,25 +733,6 @@ test('Bash of a subagent in its own worktree: an @ack_ handle goes alone, a fold
   await $.tool.call({ tool: 'Bash', command: 'ls', agentId: 'a1' } as any)
 
   expect(sent).toEqual(['@ack_1', `cd '/work/it'\\''s here' || exit 1; ls`])
-})
-
-test('Bash: a script that asks for the background is not run as a process of its own', async ($, on) => {
-  const { runs } = setup(on, { run: () => ({ exitCode: 0, stdout: 'x' }) })
-
-  const r: any = await $.tool.call({ tool: 'Bash', command: 'make', tool_use_id: 'repl_1', run_in_background: true } as any)
-
-  expect(r.deny).toBe(FALLTHROUGH)
-  expect(runs).toEqual([])
-})
-
-test("Bash: a script of a subagent in its own worktree runs there, another one in the session's folder", async ($, on) => {
-  const { inits } = setup(on, { cwd: OWN, run: () => ({ exitCode: 0, stdout: 'x' }) })
-  on('agent.list', agentIn(OWN))
-
-  await $.tool.call({ tool: 'Bash', command: 'pwd', tool_use_id: 'repl_1', agentId: 'a1' } as any)
-  await $.tool.call({ tool: 'Bash', command: 'pwd', tool_use_id: 'repl_2' } as any)
-
-  expect(inits.map(i => i.cwd)).toEqual([OWN, undefined])
 })
 
 // A call that was sent and failed may have run its command, so it never goes on to native Bash. Whether
@@ -864,25 +826,25 @@ test('Bash: a non-zero exit is an error with the exit code', async ($, on) => {
 
 // A REPL script's `$` reads a failed command from the native error shape, "Exit code N" and then the output.
 // The model's own call keeps the redirect's prefix and the call it ran.
-test('Bash: a REPL script call that exits non-zero is denied in the native shape; the model call keeps the prefix', async ($, on) => {
-  setup(on, { run: () => ({ exitCode: 2, stdout: 'out\n', stderr: 'ls: cannot access x\n' }) })
-  on('mcp.call', () => ok(JSON.stringify({ exit_code: 2, stdout: 'out\n', stderr: 'ls: cannot access x\n' })))
+test('rooted subagent Bash: a script call that exits non-zero is denied in the native shape; the model call keeps the prefix', async ($, on) => {
+  const { w } = await rootedSubagent($, on)
+  w.reply = ok(JSON.stringify({ exit_code: 2, stdout: 'out\n', stderr: 'ls: cannot access x\n' }))
 
-  const nested: any = await $.tool.call({ tool: 'Bash', command: 'ls x', tool_use_id: 'repl_1' } as any)
-  const model: any = await $.tool.call({ tool: 'Bash', command: 'ls x', tool_use_id: 'toolu_1' } as any)
+  const nested: any = await $.tool.call({ tool: 'Bash', command: 'ls x', tool_use_id: 'repl_1', agentId: 'agent-1' } as any)
+  const model: any = await $.tool.call({ tool: 'Bash', command: 'ls x', tool_use_id: 'toolu_1', agentId: 'agent-1' } as any)
 
   expect(nested.deny).toBe('Exit code 2\nout\nls: cannot access x\n')
   expect(model.deny).toContain('codescout run_command(command="ls x"')
   expect(model.deny).toContain('exited 2')
 })
 
-// On Windows, a failed command with a long output: codescout sends an excerpt and a buffer id. The script gets the id
+// A failed command with a long output: codescout sends an excerpt and a buffer id. The script gets the id
 // too, or it could not ask for the rest.
-test('Bash: on Windows a REPL script call that exits non-zero with a buffered output is told the handle', async ($, on) => {
-  setup(on, { vars: { HOME, OS: 'Windows_NT' } })
-  on('mcp.call', () => ok(JSON.stringify({ exit_code: 3, output_id: '@cmd_abc', stdout: 'head of it', stderr: '' })))
+test('rooted subagent Bash: a script call that exits non-zero with a buffered output is told the handle', async ($, on) => {
+  const { w } = await rootedSubagent($, on)
+  w.reply = ok(JSON.stringify({ exit_code: 3, output_id: '@cmd_abc', stdout: 'head of it', stderr: '' }))
 
-  const nested: any = await $.tool.call({ tool: 'Bash', command: 'make test', tool_use_id: 'repl_1' } as any)
+  const nested: any = await $.tool.call({ tool: 'Bash', command: 'make test', tool_use_id: 'repl_1', agentId: 'agent-1' } as any)
 
   expect(nested.deny.startsWith('Exit code 3\nhead of it')).toBe(true)
   expect(nested.deny).toContain("tools.mcp__codescout__run_command({command: 'grep PAT @cmd_abc'})")
@@ -2857,10 +2819,9 @@ const REDIRECTS: Array<[string, Record<string, unknown>, string[]]> = [
   ['Bash', { command: 'ls' }, ['run_command']],
   ['Write', { file_path: '/p/claude-plugins/redirect-probe-sandbox/a.txt', content: 'x' }, ['create_file']],
   ['Edit', { file_path: '/p/claude-plugins/redirect-probe-sandbox/a.txt', old_string: 'a', new_string: 'b' }, ['edit_file']],
-  // A script's calls: the shell read (cat), the ack of a pending_ack, the pages of a buffered output.
+  // A script's calls: the shell read (cat), the ack of a pending_ack.
   ['Read', { file_path: '/x/a.rs', tool_use_id: 'repl_1' }, ['run_command']],
   ['Write', { file_path: '/etc/z/a.txt', content: 'x', tool_use_id: 'repl_1' }, ['create_file', 'create_file']],
-  ['Bash', { command: 'git log', tool_use_id: 'repl_1' }, ['run_command', 'read_file']],
 ]
 
 for (const [i, [tool, input, calls]] of REDIRECTS.entries()) {
@@ -2868,8 +2829,6 @@ for (const [i, [tool, input, calls]] of REDIRECTS.entries()) {
     test(`redirect ${i} ${tool}: ${agentId ? 'a subagent call names its agent' : 'a parent call names none'}`, async ($, on) => {
       setup(on, {
         files: { '/p/claude-plugins/redirect-probe-sandbox/a.txt': 'a' },
-        // No process for a script's own shell: run_command answers.
-        vars: { HOME, OS: 'Windows_NT' },
       })
       on('fs.write', () => ({ value: undefined }))
       on('fs.rename', () => ({ value: undefined }))
@@ -2878,10 +2837,9 @@ for (const [i, [tool, input, calls]] of REDIRECTS.entries()) {
         seen.push(e)
         if (calls.length === 2 && calls[1] === 'create_file' && seen.length === 1) return ok('{"pending_ack":"@ack_0a"}')
         if (e.tool === 'run_command') {
-          return ok(JSON.stringify({ exit_code: 0, stdout: 'x', ...(calls.length === 2 ? { output_id: '@cmd_1' } : {}) }))
+          return ok(JSON.stringify({ exit_code: 0, stdout: 'x' }))
         }
-        if (e.tool === 'read_file') return ok('1 line\n\nx')
-        return ok('ok')
+        return ok(e.tool === 'read_file' ? '1 line\n\nx' : 'ok')
       })
 
       await $.tool.call({ tool, ...input, ...(agentId ? { agentId } : {}) } as any)
@@ -2913,7 +2871,7 @@ async function rootedSubagent($: any, on: any, o: Opts = {}) {
   on('mcp.call', (_: unknown, e: any) => {
     w.calls.push(e)
     if (w.reply === 'throw') throw new Error('server gone')
-    return w.reply
+    return typeof w.reply === 'function' ? w.reply(e) : w.reply
   })
   await $.tool.call({ tool: 'mcp__codescout__workspace', action: 'activate', path: ROOT, agentId: 'agent-1' } as any)
   return { w, runs }

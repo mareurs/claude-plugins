@@ -37,7 +37,8 @@ import { briefed, registerBoxTool, startBoxTool } from './box-tool.ts'
 //   Read, Grep, Glob - every call the guard would deny (exemptReason of guard-rules.mjs says which
 //                      calls it lets through: images, skill payloads, harness output, the scratchpad, config dirs)
 //   Write, Edit      - only inside claude-plugins/redirect-probe-sandbox/
-//   Bash             - every command except a background one
+//   Bash             - every command of the model except a background one; a REPL script's goes to the native tool
+//                      (beneath, its worktree and door guards still read it), unless its subagent has its own project
 //   Monitor          - a refusal that names the fix, when the pool holds run_command (monitorRefused)
 // The mod stands aside, and the next hook (the guard) decides, when:
 //   - block_reads is false in .claude/codescout-companion.json (or codescout-routing.json) and the
@@ -138,36 +139,6 @@ async function shellOut($: any, e: any, command: string): Promise<{ exit_code: n
 // Claude Code's own words in place of a reply, 120 s into a call or when a message arrives during it: the command still
 // runs, and its output comes as a notification. Both forms are in the transcripts of December 2026.
 const MOVED = /^MCP tool "[^"]*" (is still running\b[\s\S]*\bmoved|was moved) to the background\b/
-// A REPL script's shell call, run for the script itself: the command's own stdout, stderr and exit code, whole, as native
-// Bash gives them. codescout run_command cuts a long output into a buffer, and a script that reads `$` as text would go
-// on with the head of it. The call does not pass codescout's dangerous-command check: it is the model's own script, in
-// the session's folder, as the Read, Write and Edit of a script are answered. A process that cannot start, or is still
-// running at the timeout, is an error and is not run again. Null, and run_command answers, where the call is not
-// allowed (the engine replays only a Bash call that its rules allow, and says so before it starts one) and on Windows,
-// which has no bash.
-async function runForScript($: any, e: { command: string; timeout?: number }, cwd?: string) {
-  if ((await $.env.get('OS')) === 'Windows_NT') return null
-  // The script's shell sees the session id, as the native Bash tool's does (box scratch reads it); `$.process.run` sets none.
-  const sid = await $.session.id().catch(() => '')
-  let r: any
-  try {
-    // A script's `$` waits up to ten minutes when it gives no timeout; the call's own timeout wins, up to the same ten.
-    r = await $.process.run(['bash', '-c', e.command], {
-      timeoutMs: Math.min(e.timeout ?? 600000, 600000),
-      ...(cwd ? { cwd } : {}),
-      ...(sid ? { env: { CLAUDE_CODE_SESSION_ID: sid } } : {}),
-    })
-  } catch (err) {
-    const msg = String((err as Error)?.message ?? err)
-    if (/not allowed/i.test(msg)) return null
-    return { deny: `Exit code 1\n[the command did not finish or could not start: ${msg.slice(0, 200)}]` }
-  }
-  const cut = r.isStdoutTruncated ? '\n[output cut at 4194304 bytes]' : ''
-  const stdout = String(r.stdout ?? '') + cut
-  const stderr = String(r.stderr ?? '')
-  if (r.exitCode !== 0) return { deny: `Exit code ${r.exitCode}\n${stdout}${stderr}` }
-  return { result: { stdout, stderr, interrupted: false } }
-}
 // The whole text of a buffered run_command reply, read from the buffer in pages. A page is "N lines", a blank line, the
 // lines, then (when more follow) "[K of N lines shown]" and "Next: read_file(..., start_line=X ...)". Null (so the caller
 // keeps the cut note) when a read fails, a page cuts inside a line, or the output needs more than `maxPages` pages.
@@ -437,6 +408,8 @@ function factsOf($: any, cwd: string, io: any): () => Promise<Facts> {
       return { HAS_CODESCOUT: 'true', BLOCK_READS: d.BLOCK_READS, NATIVE_TOOLS: d.NATIVE_TOOLS, TOOLS_LISTED: 'true' }
     })())
 }
+
+const scriptBashGuard: Core = (input, io) => preToolGuard(input, io, { HAS_CODESCOUT: 'false' })
 
 // The result with one more context text: a deny stays as it is (it ends the call).
 function withContext(r: any, text: string | undefined): any {
@@ -781,18 +754,21 @@ export const register: Register = on => {
   // Archive checks must run before Bash can execute through the redirect.
   registerSddCleanupGuard(on)
 
-  // ---- Bash -> codescout run_command (every command) --------
-  // A REPL script's call is run for the script, with its whole output (runForScript).
+  // ---- Bash -> codescout run_command (every command of the model) --------
+  // A REPL script's call goes to the native tool as it was written. Its `$` gives a long output whole (a failed one cut,
+  // with a mark), moves a command to the background at its timeout, and reads exit 1 of `rg` as "no match" (measured on
+  // 2.1.358). run_command answers it only for a subagent with its own project, whose folder the native tool does not know.
   // A subagent with its own project gets a deny wherever another caller's call is passed on.
   // A call that was sent may have run, so its failure is answered here: the guard would say that it was not run.
   // Whether run_command is there is asked before the call: asked after a failure, a server that died with the
   // command running would read as never called, and the native call would run the command again.
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
     const root = await subagentRoot($, e)
+    const script = isRepl(e as { tool_use_id?: string })
+    if (script && !root) return next(e)
     let command = e.command
     // The guard's text repeats the command, so it gets the one that names the subagent's folder.
     const pass = async () => (root ? { deny: rootedBashDeny(root) } : next(command === e.command ? e : { ...e, command }))
-    const script = isRepl(e as { tool_use_id?: string })
     const answer = (code: number, text: string) => ({ deny: script ? `Exit code ${code}\n${text}` : `[codescout-redirect] ${text}` })
     let sent = ''
     const unknown = (why: string) =>
@@ -800,11 +776,6 @@ export const register: Register = on => {
     try {
       if (!(await gate($, e))) return pass()
       const folder = await otherFolder($, e, root)
-      // runForScript does not know a project: a rooted subagent's script goes through run_command.
-      if (!root && script && !e.run_in_background) {
-        const own = await runForScript($, e, folder)
-        if (own) return own
-      }
       // With no run_command in the pool nothing is sent. A pool that cannot be read does not stop the call.
       const pool: Array<{ name: string }> | null = await $.tool.list().catch(() => null)
       if (pool && !pool.some(t => t.name === 'mcp__codescout__run_command')) return pass()
@@ -958,8 +929,9 @@ export const register: Register = on => {
   // ---- Native Grep, Glob, Read, Bash, Edit, Write: the routing guard, git worktree and door guards.
   // Outside the edit group: a native Edit or Write it refuses never reaches the edit group, whose
   // dirty check records each path once per session (a refused call would use up its advice).
+  // A script's Bash belongs to the native tool: with no codescout in the facts only the git worktree and door guards judge it.
   on('tool.call', { tool: /^(Grep|Glob|Read|Bash|Edit|Write)$/ }, async ($, e, next) =>
-    guard($, e, next, preToolGuard),
+    guard($, e, next, e.tool === 'Bash' && isRepl(e as { tool_use_id?: string }) ? scriptBashGuard : preToolGuard),
   ).catch(($, e, next) => next(e))
 
   // ---- Edit, Write, codescout tools: worktree write guard, constitution, dirty check, principal stamp

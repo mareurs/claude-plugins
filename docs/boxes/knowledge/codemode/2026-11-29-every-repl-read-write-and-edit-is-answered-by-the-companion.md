@@ -27,3 +27,5 @@ status_since: 2026-11-29
 
 
 **Released (2026-11-29, local, not pushed):** codescout-display 0.1.9 (cards for nested calls: replyOf accepts a string and a plain object; commit 30777f6d) and codescout-companion 1.25.0 (every REPL Read, Write and Edit answered, a pending_ack acknowledged, a Read through run_command, codescout's own reason in a refusal; commit cdc6484c), with NO_PUSH=1. release.sh ran the full suite (all passed, three optional groups skipped, buddy pytest not run by me), seeded 6 of 6 Claude profiles and the Codex profile (20 hooks renewed and trusted), and the parity check passed. In ~/.claude-codemode the installed codescout-display is enabled again and the dev copy is removed; probe-toolrender stays loaded. Needs /reload-plugins in each running session. The release took 18 minutes for two plugins (the suite runs twice).
+
+**Amended 2026-12-28 (operator):** a script's Bash runs in Claude Code's own tool, not in the companion. Read, Write and Edit stay as decided here. The reasons and the measurements: [[runtime/residuals/2026-12-28-operator-decides-may-the-of-a-code-mode-script-run-in-native]].
