@@ -30,6 +30,6 @@ What it is: a set of scripts that measure agents (cost, turns, time, tool errors
 
 ## Limits of the machine
 
-- The companion aborts a $ command in a REPL script after about 120 s: run long jobs with run_command in the background.
+- A $ command with no timeout moves to the background after 120 s and runs on: `running.outputPath` names the file with its output.
 - Codescout activating a workspace writes lines in its .gitignore and a .codescout/ directory: the kit counts diffs only over src and tests, and read-only tasks compare files with the pristine copy.
 - Code Mode runs report no price (cost_usd is 0): price them from tokens and the list prices in the haiku-vs-sonnet-vs-opus entry.

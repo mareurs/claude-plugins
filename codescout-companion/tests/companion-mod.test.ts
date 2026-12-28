@@ -446,15 +446,15 @@ for (const [who, call] of [['the main agent', {}], ['a subagent', { agentId: 'a1
       on('agent.list', agentIn(`${W}/solo`))
       let asked = 0
       on('mcp.call', () => (asked++, ok(DONE)))
-      const input = { tool: 'Bash', command: 'rg x a.txt | head', tool_use_id: 'toolu_cc_1', ...more, ...call }
+      const input = { tool: 'Bash', command: 'rg x a.txt | head', description: 'find x', tool_use_id: 'toolu_cc_1', ...more, ...call }
 
       const got: any = await $.tool.call(input as any)
 
       expect(got.result).toEqual(native)
       expect(w.calls.length).toBe(1)
-      expect(w.calls[0]).toMatchObject({ command: input.command, ...more })
+      expect(w.calls[0]).toMatchObject({ command: input.command, description: input.description, ...more })
       expect(w.calls[0].timeout).toBe((more as any).timeout)
-      expect([asked, w.runs.filter(a => a[0] === 'bash')]).toEqual([0, []])
+      expect(asked).toBe(0)
     })
   }
 }
@@ -464,21 +464,48 @@ for (const [what, command, says] of [
   ['a bare git commit with two worktrees', 'git commit -m x', 'Worktree-ambiguous git mutation'],
   ['a live expansion in the --body of codescout doc', 'codescout doc update a.md --body "costs $PRICE"', 'To expand on purpose'],
 ] as const) {
-  test(`Bash: a script call is refused for ${what}`, async ($, on) => {
+  for (const [where, pool, config] of [
+    ['', ['mcp__codescout__run_command'], '{}'],
+    [', with block_reads false', ['mcp__codescout__run_command'], '{"block_reads": false}'],
+    [', with no codescout', [], '{}'],
+  ] as const) test(`Bash: a script call is refused for ${what}${where}`, async ($, on) => {
     const w = world(on, {
       env: ENV,
       cwd: `${W}/main`,
-      files: { [`${W}/main/.git/HEAD`]: 'ref: refs/heads/main\n' },
-      pool: ['mcp__codescout__run_command'],
+      files: { [`${W}/main/.git/HEAD`]: 'ref: refs/heads/main\n', [`${W}/main/.claude/codescout-companion.json`]: config },
+      pool: [...pool],
       run: argv => (argv.includes('worktree') ? { exitCode: 0, stdout: `worktree ${W}/main\n\nworktree ${W}/wt\n` } : null),
     })
 
     const got: any = await $.tool.call({ tool: 'Bash', command, tool_use_id: 'toolu_cc_1' } as any)
 
     expect(got.deny).toContain(says)
+    // Seen live: `cd <the current folder> && git commit` arrives without its cd, so the refusal must not send the script there.
+    if (command.startsWith('git')) expect(got.deny).toContain('not into CC PWD')
     expect(w.calls).toEqual([])
   })
 }
+
+// Only a script's Bash passes the routing guard: its other native calls are refused when codescout does not answer.
+test('a Grep or Write of a script that codescout does not answer is refused, not run by the native tool', async ($, on) => {
+  const w = world(on, { env: ENV, pool: ['mcp__codescout__grep', 'mcp__codescout__create_file'] })
+  on('mcp.call', () => { throw new Error('server gone') })
+
+  const found: any = await $.tool.call({ tool: 'Grep', pattern: 'x', tool_use_id: 'toolu_cc_1' } as any)
+  const written: any = await $.tool.call({ tool: 'Write', file_path: `${W}/solo/a.rs`, content: 'x', tool_use_id: 'toolu_cc_2' } as any)
+
+  expect([typeof found.deny, typeof written.deny]).toEqual(['string', 'string'])
+  expect(w.calls).toEqual([])
+})
+
+test("Bash: on Windows the model's call goes through run_command too", async ($, on) => {
+  setup(on, { vars: { HOME, OS: 'Windows_NT' } })
+  on('mcp.call', () => ok(DONE))
+
+  const r: any = await $.tool.call({ tool: 'Bash', command: 'ls', tool_use_id: 'toolu_1' } as any)
+
+  expect(r.result.stdout).toBe(DONE)
+})
 
 // The script of a subagent with its own project goes through run_command, and a buffered reply is an error for the
 // script, with the head and the way to the rest, so it never reads a cut text as whole.
@@ -1503,6 +1530,8 @@ test('SDD cleanup checks Bash before redirect and checks direct CodeScout calls'
     const blocked: any = await $.tool.call({ tool, command } as any)
     expect(blocked.deny).toContain('Archive the SDD plan')
   }
+  const script: any = await $.tool.call({ tool: 'Bash', command, tool_use_id: 'toolu_cc_1' } as any)
+  expect(script.deny).toContain('Archive the SDD plan')
   expect(redirected).toBe(0)
   expect(w.calls).toEqual([])
 
@@ -2882,6 +2911,7 @@ const FALLS: Array<[string, Record<string, unknown>, any, Opts]> = [
   ['a closed gate', { command: 'make' }, null, { env: false }],
   ['a refusal from before the run', { command: 'make' }, ok(JSON.stringify({ ok: false, error: 'source file access is blocked' })), {}],
   ['a pending_ack', { command: 'git reset --hard' }, ok(JSON.stringify({ pending_ack: '@ack_1' })), {}],
+  ["a script's run_in_background", { command: 'make', run_in_background: true, tool_use_id: 'repl_1' }, null, {}],
   ['a script with a pending_ack', { command: 'rm -rf build', tool_use_id: 'repl_1' }, ok(JSON.stringify({ pending_ack: '@ack_1' })), {}],
 ]
 for (const [name, input, reply, opts] of FALLS) {

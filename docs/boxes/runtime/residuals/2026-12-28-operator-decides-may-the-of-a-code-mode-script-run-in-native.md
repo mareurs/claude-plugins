@@ -66,3 +66,14 @@ Written by an Opus subagent from the code; its quotes and lines were checked, an
 **Confidence:** high on the code and the output sizes; medium on the choice, one run per row.
 
 **A yes starts:** the change in a worktree, test first; the worktree-subagent measurement; one live run of the seven `$` and file checks; the gate; a local merge, no push.
+
+## Built (2026-12-28), after the operator's yes
+
+Commit 39c2f28c and the one after it. Seen live (build 2.1.358, Sonnet, headless, companion and codescout on, 0.83 USD in four runs):
+
+- `$` with a 3 s timeout moved to the background and finished; `sleep 135` with no timeout moved there after 120 s and finished; `rg` with no match gave exit 1 with "No matches found"; no call was listed as refused. The session id, `file()`, `write()` and `edit()` work as before.
+- The script of a subagent with `isolation: "worktree"` ran in its own worktree, and its bare `git commit` was refused with two worktrees present.
+- In the main session `cd <the current folder> && git commit` is refused too: Claude Code drops that `cd` before a hook sees it. The refusal now says so; `git -C <path> commit` works.
+- After an empty `rg "two words"` the model, not the script, gets the zero-hint text.
+
+Not seen: Windows; a script that loses the end of a failing output in real work.

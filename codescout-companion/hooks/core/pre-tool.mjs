@@ -132,6 +132,7 @@ whatever branch CC's PWD points at, not the worktree you think you're in.
 Fix one of:
   • Use explicit path:      git -C /full/worktree/path commit ...
   • Chain cd in same call:  cd /full/worktree/path && git commit ...
+    (not into CC PWD: Claude Code drops that cd before this guard reads the command)
 
 Only the offending command is judged — a heredoc body or a quoted mention of
 the escape neither blocks nor disarms this guard.
