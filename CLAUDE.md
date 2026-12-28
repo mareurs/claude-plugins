@@ -85,16 +85,13 @@ A bug found in a review or while debugging gets a test together with its fix.
 
 ## File on notice
 
-File at once what you notice and will not fix in this session; a note in your reply is lost.
-
-- **A bug:** `codescout box bugs find "<words>"`, then `codescout box bugs add --title "…" --severity <low|medium|high>`.
-- **A friction** (a retry, a workaround, a refusal that did not name the fix; not your own slips): `codescout box scratch add --kind friction --title "…" --text body -`.
+- **A bug that you will not fix in this session**, at once: `codescout box bugs find "<words>"`, then `codescout box bugs add --title "…" --severity <low|medium|high>`.
 - **A lesson from moving a tracker or a query to a box** is part of the move: `codescout box context-migration add --kind friction|win|residual|lesson|script|decision --title "…"`, run in the codescout checkout, not here.
 - Not here: a typo, a feature idea, a dislike.
 
 ## Decision Conflicts — an Opus subagent proposes
 
-Before a fix or a change that needs a decision, search the recorded ones: `codescout box find "<words>"` here, and `codescout box knowledge/adr find "<words>"` in the codescout checkout. When the change conflicts with one of them or with a rule of this file, do not pick a side inline: give a subagent with `model: "opus"` the conflict, the decision keys and the evidence. It proposes to keep the decision, amend it or supersede it. Show the proposal to the user before you change the decision or land the fix.
+The decisions of codescout bind here too. Before a fix or a change that needs a decision, search both: `codescout box find --meaning "<words>"; codescout box --project ../codescout find --meaning "<words>"`. On a conflict with one of them or with a rule of this file, do not pick a side: a subagent with `model: "opus"` proposes to keep, amend or supersede the decision, and the user sees the proposal before the fix lands.
 
 ## Git Workflow
 
@@ -102,7 +99,7 @@ Commit your own finished work at once; do not ask. Several sessions share this c
 
 Push only when asked, and to `experiments-micurs`, not to `main`: `git push origin <sha>:refs/heads/experiments-micurs`.
 
-Every text of this repository is in English, whatever language the conversation uses.
+Every text of this repository is in English.
 
 ## Session Passover
 
