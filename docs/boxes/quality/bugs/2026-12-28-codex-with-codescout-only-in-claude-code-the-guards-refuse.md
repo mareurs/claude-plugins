@@ -1,11 +1,14 @@
 ---
 kind: entry
-status: open
+status: taken
 title: 'Codex: with codescout only in Claude Code the guards refuse native tools for codescout tools that the session does not have'
+claimed_by: a703132e-7c6c-4bb0-a792-a09ab1016d6e
 created: 2026-12-28
 entry_kind: bug
 log:
 - '2026-12-28 open created codescout:a703132e-7c6c-4bb0-a792-a09ab1016d6e'
+- '2026-12-28 open -> taken codescout:a703132e-7c6c-4bb0-a792-a09ab1016d6e'
+- '2026-12-28 edited:claimed_by codescout:a703132e-7c6c-4bb0-a792-a09ab1016d6e'
 severity: low
 status_since: 2026-12-28
 ---

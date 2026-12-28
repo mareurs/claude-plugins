@@ -1,13 +1,16 @@
 ---
 kind: entry
-status: open
+status: taken
 title: 'review-range.test.mjs and codescout-json-caller.test.mjs leave their temp repositories behind: 2,386 folders, 299 MB in /tmp'
+claimed_by: a703132e-7c6c-4bb0-a792-a09ab1016d6e
 created: 2026-12-27
 entry_kind: bug
 log:
 - '2026-12-27 open created codescout:d232d37f-fb13-4d7f-9929-f42d7324dd25'
+- '2026-12-28 open -> taken codescout:a703132e-7c6c-4bb0-a792-a09ab1016d6e'
+- '2026-12-28 edited:claimed_by codescout:a703132e-7c6c-4bb0-a792-a09ab1016d6e'
 severity: low
-status_since: 2026-12-27
+status_since: 2026-12-28
 ---
 
 **Seen 2026-12-28:** `/tmp` held 2,386 `review-range-*` folders, 299 MB in all, each a git repository. One whole suite run leaves 18 of them. `/tmp` is a tmpfs of 16 GB with a quota that all sessions share; it filled up on 2026-12-27 and a whole run of the suite went red with "Disk quota exceeded".

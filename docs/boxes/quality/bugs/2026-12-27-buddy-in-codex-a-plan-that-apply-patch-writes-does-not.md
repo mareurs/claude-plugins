@@ -1,13 +1,16 @@
 ---
 kind: entry
-status: open
+status: taken
 title: 'buddy in Codex: a plan that apply_patch writes does not become the active plan'
+claimed_by: a703132e-7c6c-4bb0-a792-a09ab1016d6e
 created: 2026-12-27
 entry_kind: bug
 log:
 - '2026-12-27 open created codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
+- '2026-12-28 open -> taken codescout:a703132e-7c6c-4bb0-a792-a09ab1016d6e'
+- '2026-12-28 edited:claimed_by codescout:a703132e-7c6c-4bb0-a792-a09ab1016d6e'
 severity: low
-status_since: 2026-12-27
+status_since: 2026-12-28
 ---
 
 **Seen (run):** `detect_plan_touch` answers nothing for a recorded `apply_patch` that adds `docs/superpowers/plans/p.md`, and the path for an `Edit` of the same file.
