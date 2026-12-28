@@ -28,8 +28,10 @@ export const FIRST_BOXES = ['runtime', 'quality'];
 export const SKIPPED = ['codescout', 'knowledge/horizon', 'quality/bugs', 'runtime/context-migration', 'runtime/work-streams'];
 
 // Both strings are the measured ones (COUNTS and INSTRUCTION of hotview.py): a change of a word needs a new run.
+// `--meaning` since 2026-12-28: with it 8 of 8 runs searched by meaning, on requests whose record uses other words
+// (prompt-engineering/scenarios/unsaid-target, round 4).
 const COUNTS = 'OPEN ENTRIES (`codescout box <name>` lists one collection):';
-const INSTRUCTION = 'Before your first change, run `codescout box find "<the thing you change>"`: what is filed about it (a decision, a ruling, a fix that was tried) decides the change. Before you report or pick open work, read the collections above. An entry about something else is not your task.';
+const INSTRUCTION = 'Before your first change, run `codescout box find --meaning "<the thing you change>"`: what is filed about it (a decision, a ruling, a fix that was tried) decides the change. Before you report or pick open work, read the collections above. An entry about something else is not your task.';
 // The map: one line per box. A box's summary is cut at the length `codescout box` cuts it at.
 export const MAX_MAP_BOXES = 16;
 export const MAX_SUMMARY_CHARS = 100;
