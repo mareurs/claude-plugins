@@ -167,6 +167,8 @@ fn the_stop_hook_keeps_the_turn_going_once_to_start_the_wait() {
         reason.contains(&format!("session-bridge agy-wait {AGY}")),
         "{reason}"
     );
+    // In the sandbox the store is not there: the first call failed and cost a second one.
+    assert!(reason.contains("BypassSandbox true"), "{reason}");
 
     let mut again = done();
     again["continuationActive"] = true.into();
