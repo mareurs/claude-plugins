@@ -86,7 +86,7 @@ both sides: *"declared X; observed Y"*.
 | **D3** | stale-active | A tracker row with `archive` `idle-no-reader`: no work in N days (a commit over many trackers is no work), no live reader | joins the archive batch, archived whole under the name rule of `references/d10-distill.md` step 5 | medium |
 | **D4** | frontmatter-catalog-mismatch | Catalog row disagrees with file frontmatter, or file has no catalog row / no `kind:` | reconcile via `doc(update)`; `librarian(action="reindex")` for orphans. When a script writes the file (`git grep` its name), repair the script: its next run removes a hand edit. No `kind:` line while the catalog row holds the right kind is no finding: a ledger refuses that edit | high |
 | **D5** | canonical-conflict | Two live trackers claim one topic (tag/topic overlap + index cluster), or a child restates its canonical's status | judgment call — merge, link, or bless the fork | low |
-| **D7** | entry-defect | The doctor's `violations` hold a row of `entry_defined_twice`, `validity_unparseable`, `cited_prefix_with_no_definer` or `entry_conditional_past_due` outside the folders never swept, or an inventory row has `defects` | read the lines it names first: a prefix can be prose (`GPT-4`) and is then no finding. Renumber the entry nobody cites, repair the `Valid` line, define or qualify the prefix; for a condition, find out whether it came true and bring that evidence and the citers. `line N`: a heading or field glued to the text before it: split the line. `uncommitted`: ask whose edit it is, and leave the file out of the sweep until it is committed | high for the first two; low otherwise |
+| **D7** | entry-defect | The doctor's `violations` hold a row of `entry_defined_twice`, `validity_unparseable`, `cited_prefix_with_no_definer` or `entry_conditional_past_due` outside the folders never swept, or an inventory row has `defects` | read the lines it names first: a prefix can be prose (`GPT-4`) and is then no finding. The repair of each check: `references/d7-entry-defects.md`. `uncommitted`: ask whose edit it is, and leave the file out of the sweep until it is committed | high for the first two; low otherwise |
 | **D8** | bug-file discipline | An inventory row of a bug file with `archive` `terminal-status` (`fixed`, `closed`, `wontfix` and kin) | joins the archive batch; moves to `docs/issues/archive/` with its status and name unchanged, so only step 5c (citation repair) of `references/d10-distill.md` applies. A bug file with `status: template` is never archived | high |
 | **D10** | session-log-decay | A `session-log` row idle 21 days with no reader (`archive` `idle-no-reader`), or one D12 fires on | joins the archive batch, archived whole; distill-then-archive (`references/d10-distill.md`) only for a log the operator picks there | medium; low for a distill |
 | **D11** | promotion-pointer drift | An **active** entry claims, in a field or in prose, a promotion that does not hold at the target: no destination named, a destination heading absent, or a destination text that no longer carries the claim | **repoint** / **absorbed** / **retire**; never a blanket relink, never a `Status:` downgrade (`references/d11-promotion.md`) | high for "heading absent"; **low by design** otherwise |
@@ -157,8 +157,7 @@ trust table in Phase 5.
 - After a `doc(move)`, run no `link_scan` with `write=true`: it is refused; edges are read from the files.
 - File the sweep entry and set the due date in one call. The body is the sweep entry of
   `references/tracker-hygiene-log-template.md`, ending with the trust table after this sweep.
-  `next_sweep_due` is today plus 30 days, as `YYYY-MM-DD` (the box takes any text; the hook
-  ignores a value that is not a date):
+  `next_sweep_due` is today plus 30 days, as `YYYY-MM-DD` (the hook ignores any other text):
 
   ```bash
   codescout box hygiene add --kind sweep --status done --title "Sweep YYYY-MM-DD" --text body - '{"fields":{"next_sweep_due":"YYYY-MM-DD"}}' <<'EOF'
@@ -169,11 +168,10 @@ trust table in Phase 5.
   The call commits the entry and prints its key.
 - **A note about this skill** (a drift no detector sees, a reject reason that comes back, a change
   you propose) is a friction of the repository that develops the skill, never an entry of this
-  project's hygiene box. When that repository, `claude-plugins`, has a checkout on this machine,
-  follow `references/finding-owner.md`: search its `quality/frictions` first, add this sweep to a
-  live entry that already covers it, and write there only after the operator's yes, with
-  `codescout box --project <owner> quality/frictions add`. With no checkout, use
-  `codescout box scratch add --kind friction`.
+  project's hygiene box. With a checkout of that repository, `claude-plugins`, on this machine,
+  search its `quality/frictions` first, add this sweep to a live entry that covers it, and
+  write there only after the operator's yes (`references/finding-owner.md` step 3). With no
+  checkout: `codescout box scratch add --kind friction`.
 - One commit for the whole sweep, its message naming the sweep entry. In the entry, write "this
   commit" for it.
 
