@@ -34,12 +34,12 @@ done
 if grep -qi "VERIFY" "$TPL"; then ok "verify-before-trust gate present"; else bad "verify gate" "missing VERIFY step in Next actions"; fi
 
 CLAUDEMD="$ROOT/CLAUDE.md"
-# 5. discovery query documented verbatim in CLAUDE.md (drift guard)
-#    Assert the query as CLAUDE.md gives it.
-if grep -qF '{"tags":{"contains":"passover"}}' "$CLAUDEMD"; then
-  ok "CLAUDE.md documents the discovery query"
+# 5. the session start finds a copy of the template once it is active (drift guard)
+HOOKMJS="$ROOT/codescout-companion/hooks/session-start.mjs"
+if grep -qF 'passoverLine(' "$HOOKMJS" && grep -qF '{"tags":{"contains":"passover"}}' "$ROOT/.codescout/memories/session-passover.md"; then
+  ok "the start hook names active threads, and the memory documents the query"
 else
-  bad "CLAUDE.md discovery query" "marker {\"tags\":{\"contains\":\"passover\"}} not found"
+  bad "passover discovery" "no passoverLine in session-start.mjs, or no query in the memory session-passover"
 fi
 # 6. CLAUDE.md points at the template path
 if grep -qF 'docs/templates/passover-template.md' "$CLAUDEMD"; then

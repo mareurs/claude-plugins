@@ -1,7 +1,7 @@
 // SessionStart hook — inject codescout tool guidance into the main agent.
 // Port of session-start.sh. No-op if codescout is not configured. Composes one
 // additionalContext message from: project-bootstrap nudge (startup only),
-// onboarding/memory hints, skills, tracker-hygiene nudge, auto-reindex (bg),
+// onboarding/memory hints, skills, passover line, tracker-hygiene nudge, auto-reindex (bg),
 // hot view (collections that declare hot_cap),
 // connectivity note,
 // post-compact flush, worktree reminder + symlink, Iron Laws, tool guide.
@@ -239,6 +239,41 @@ if (memoryCollections.length > 0) {
 
 `;
 }
+
+// Passover: threads that an earlier session handed over, tracker files `docs/trackers/passover-<name>.md`
+// with the tag `passover` and `status: active`. Read from the frontmatter, so a repository without such
+// files pays one readdir. Not on `resume` and not on `compact`: that session is in its thread already.
+// The line gives an instruction tied to the first change, because a listed title alone is not acted on
+// (memory `where-agents-listen`).
+const PASSOVER_NAMES_SHOWN = 3;
+const passoverLine = (root) => {
+  const dir = join(root, 'docs', 'trackers');
+  let files = [];
+  try {
+    // Only plain names reach the text: a file name is repository content.
+    files = readdirSync(dir).filter((f) => /^passover-[\w.-]{1,100}\.md$/.test(f));
+  } catch {
+    return '';
+  }
+  const open = files.filter((f) => {
+    try {
+      const fm = readFileSync(join(dir, f), 'utf8').match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? '';
+      return /^status:[ \t]*active[ \t]*$/m.test(fm) && /^[ \t]*-[ \t]*passover[ \t]*$|^tags:[ \t]*\[[^\]]*\bpassover\b[^\]]*\]/m.test(fm);
+    } catch {
+      return false;
+    }
+  }).map((f) => f.slice('passover-'.length, -'.md'.length));
+  if (open.length === 0) return '';
+  const dateOf = (n) => n.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? '';
+  open.sort((a, b) => dateOf(b).localeCompare(dateOf(a)) || a.localeCompare(b));
+  const more = open.length - PASSOVER_NAMES_SHOWN;
+  const names = open.slice(0, PASSOVER_NAMES_SHOWN).join(', ') + (more > 0 ? ` and ${more} more` : '');
+  const one = open.length === 1;
+  return `PASSOVER: ${one ? '1 thread of an earlier session waits' : `${open.length} threads of earlier sessions wait`} in docs/trackers/ (passover-<name>.md): ${names}. If the request continues ${one ? 'it' : 'one'}, read its file and check the state it gives before your first change.
+
+`;
+};
+if (source !== 'resume' && source !== 'compact') msg += passoverLine(git(cwd, ['rev-parse', '--show-toplevel']) || cwd);
 
 // Tracker-hygiene overdue nudge (ISO date; due-today counts; local date to match `date +%F`).
 // The due date is the greatest `next_sweep_due` in the frontmatter of the entries of the

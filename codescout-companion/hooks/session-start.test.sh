@@ -353,6 +353,30 @@ jq -e '.session == null and .hook_at == null' "$LATE_RV/999131.json" >/dev/null 
   && pass "rendezvous (late slot): another Claude's late server is left alone" \
   || fail "rendezvous (late slot): the late stamper stamped another Claude's server"
 
+# --- Passover: threads that earlier sessions handed over ---
+PASSDIR="$TMP/docs/trackers"; mkdir -p "$PASSDIR"
+passover() { printf -- '---\nkind: tracker\nstatus: %s\ntitle: T\ntags:\n- %s\n---\n# T\nstatus: active\n' "$2" "$3" > "$PASSDIR/$1"; }
+ctx startup | grep -q "PASSOVER" \
+  && fail "passover: a repository with no thread must stay silent" || pass "passover: no thread, no line"
+passover passover-old-2026-01-02.md active passover
+passover passover-done-2026-03-01.md archived passover
+passover passover-other-2026-03-02.md active other
+ctx startup | grep -q "^PASSOVER: 1 thread of an earlier session waits in docs/trackers/ (passover-<name>.md): old-2026-01-02\. If the request continues it" \
+  && pass "passover: the active thread is named; an archived one and one without the tag are not" \
+  || fail "passover: want exactly the active thread (got: $(ctx startup | grep PASSOVER))"
+passover passover-b-2026-02-01.md active passover
+passover passover-c-2026-02-03.md active passover
+passover passover-a-2026-02-02.md active passover
+ctx startup | grep -q "^PASSOVER: 4 threads .*): c-2026-02-03, a-2026-02-02, b-2026-02-01 and 1 more\. If the request continues one" \
+  && pass "passover: newest three by date, the rest counted" \
+  || fail "passover: order or count (got: $(ctx startup | grep PASSOVER))"
+passover 'passover-x `run me` 2026-02-09.md' active passover
+ctx startup | grep "PASSOVER" | grep -q "run me" \
+  && fail "passover: a file name with spaces or backticks must not reach the text" || pass "passover: only plain file names are shown"
+{ ctx resume; ctx compact; } | grep -q "PASSOVER" \
+  && fail "passover: a resumed or compacted session is already in its thread" || pass "passover: silent on resume and compact"
+rm -rf "$PASSDIR"
+
 # --- Tracker-hygiene overdue nudge ---
 # Ledger absent (all earlier ctx calls ran without it): no nudge.
 if echo "$STARTUP" | grep -q "TRACKER HYGIENE"; then

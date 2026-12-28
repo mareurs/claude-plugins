@@ -100,9 +100,3 @@ Commit your own finished work at once; do not ask. Several sessions share this c
 Push only when asked, and to `experiments-micurs`, not to `main`: `git push origin <sha>:refs/heads/experiments-micurs`.
 
 Every text of this repository is in English.
-
-## Session Passover
-
-Early in a session, look for a thread handed to you:
-
-    codescout call doc '{"action":"find","kind":"tracker","filter":{"and":[{"tags":{"contains":"passover"}},{"status":{"eq":"active"}}]}}'
