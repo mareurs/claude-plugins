@@ -183,6 +183,8 @@ RECORDED_PATCH = json.loads((Path(__file__).resolve().parents[2] / "tests/fixtur
     ("", [f"*** Update File: {PLAN}", "*** Move to: old.md", "@@", "-a", "+b"], None),
     ("", [f"*** Delete File: {PLAN}"], None),
     ("", ["*** Update File: a.md", "@@", f" *** Add File: {PLAN}", "-a", "+b"], None),
+    ("", ["*** Update File: a.md", "*** Move to: b.md", "@@", f" *** Add File: {PLAN}", "-a", "+b"], None),
+    ("", [f"  *** Add File: {PLAN}", "+x"], PLAN),
     ("", ["*** Add File: a.md", f"+*** Add File: {PLAN}"], None),
     ("", [f"*** Add File: /elsewhere/{PLAN}", "+x"], None),
 ])
@@ -191,3 +193,11 @@ def test_codex_patch_plan_path(cwd, lines, touched):
     patch = "\n".join(["*** Begin Patch", *lines, "*** End Patch"])
     event = {**RECORDED_PATCH, "cwd": str(PROJECT_ROOT / cwd), "tool_input": {"command": patch}}
     assert detect_plan_touch(event, PROJECT_ROOT) == touched
+
+
+def test_codex_patch_in_a_session_started_through_a_link(tmp_path):
+    root = tmp_path / "real"
+    root.mkdir()
+    (tmp_path / "link").symlink_to(root)
+    event = {**RECORDED_PATCH, "cwd": str(tmp_path / "link"), "tool_input": {"command": f"*** Begin Patch\n*** Add File: {PLAN}\n+x\n*** End Patch"}}
+    assert detect_plan_touch(event, root.resolve()) == PLAN

@@ -139,7 +139,7 @@ def detect_plan_touch(event: dict, project_root: Path) -> str | None:
         tool = event.get("tool_name", "")
         given = event.get("tool_input") or {}
         if tool == "apply_patch":
-            paths = _patched_files(given.get("command") or "", event.get("cwd") or str(project_root))
+            paths = _patched_files(given["command"], os.path.realpath(event["cwd"]))
             touched = (_plan_path(path, project_root) for path in paths)
             return next(filter(None, touched), None)
         path_str = given.get(PLAN_TOOL_PATH_KEYS.get(tool))
@@ -496,7 +496,7 @@ def handle_post_tool_use(event: dict, path: Path) -> None:
 
         result = read_tool_result(event)
         error = result["error"]
-        no_exit_code = isinstance(event.get("tool_response"), str)
+        no_exit_code = isinstance(event.get("tool_response"), str) and "tool_output" not in event  # Codex; OpenCode sends both
         if tool_name in ("Bash", "mcp__codescout__run_command"):
             command = (event.get("tool_input") or {}).get("command", "")
             if re.search(r"\bgit\s+commit\b", command) and not error and not event.get("is_interrupt"):
@@ -540,10 +540,14 @@ def handle_user_prompt_submit(event: dict, path: Path) -> None:
 
 
 def _shows_a_commit(command: str, printed: str) -> bool:
-    """Did `git commit` make a commit, by what it printed? A quiet commit prints nothing, so it is taken as made."""
-    if re.search(r"\bgit\s+commit\b[^;&|\n]*\s(?:-[a-zA-Z]*q[a-zA-Z]*|--quiet)\b", command):
+    """Did `git commit` make a commit, by what it printed? One that printed nothing, or was told to, is taken as made."""
+    if re.search(r"^(?:\[[^\]\n]+ [0-9a-f]{7,}\] | \d+ files? changed| (?:create|delete) mode | mode change | rename )", printed, re.MULTILINE):
         return True
-    return bool(re.search(r"^(?:\[[^\]\n]+ [0-9a-f]{7,}\] | \d+ files? changed| (?:create|delete) mode )", printed, re.MULTILINE))
+    if not printed.strip():
+        return True
+    bare = re.sub(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"", "''", command)  # a message can hold any word
+    silenced = re.search(r"\bgit\s+commit\b[^;&|\n]*(?:\s-[a-zA-Z]*q[a-zA-Z]*\b|\s--quiet\b|>\s*/dev/null)", bare)
+    return bool(silenced) and not re.search(r"^(?:fatal|error): ", printed, re.MULTILINE)
 
 
 def _looks_like_test_run(command: str) -> bool:

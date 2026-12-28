@@ -129,7 +129,16 @@ def test_a_test_run_in_codex_is_recorded(tmp_path, event, passed, failed):
     ("git commit -m x", "[detached HEAD 1a2b3c4d5] x\n", True),
     ("git init && git commit -m x", "[main (root-commit) 1a2b3c4] x\n create mode 100644 a\n", True),
     ("git commit -m x 2>&1 | tail -1", " 2 files changed, 1 insertion(+)\n", True),
+    ("git commit -m x | tail -1", " rename a => b (100%)\n", True),
+    ("git commit -m x | tail -1", " mode change 100644 => 100755 b\n", True),
+    ("git commit -m x | tail -1", " create mode 100644 b\n", True),
+    ("git commit -m x > /dev/null", "", True),
+    ("git commit -m x >/dev/null && git push", "Everything up-to-date\n", True),
     ("git commit -qm x", "", True),
+    ("git commit -m 'a; b' -q && git status", "On branch main\n", True),
+    ('git commit -m "one\n\ntwo" -q && git status', "On branch main\n", True),
+    ("git commit -qm x", "fatal: failed to write commit object\n", False),
+    ("git commit -m 'add the -q flag'", "nothing to commit, working tree clean\n", False),
     ("git commit --quiet -m x && git status", "nothing to commit, working tree clean\n", True),
     ("git commit -m x", "On branch main\nnothing to commit, working tree clean\n", False),
     ("git commit -m x", "npm ERR! the pre-commit hook failed\n", False),
@@ -139,6 +148,18 @@ def test_codex_a_commit_is_what_git_printed(tmp_path, command, printed, committe
     """Codex sends no exit code for a shell command."""
     event = codex("bash-pass", tool_input={"command": command}, tool_response=printed)
     assert signals_after(tmp_path, event)["last_commit_ts"] == (1000 if committed else 0)
+
+
+def test_only_codex_leaves_the_exit_code_to_the_text(tmp_path):
+    """The adapter of OpenCode sends text too, and `tool_output` beside it; Claude Code sends the streams."""
+    text = "== 1 failed, 3 passed in 0.10s ==\n"
+    opencode = {"tool_name": "Bash", "timestamp": 1000, "tool_response": text, "tool_output": text}
+    claude = payload("bash-pass", tool_response={"stdout": text, "stderr": ""})
+    for event in (opencode, claude):
+        signals = signals_after(tmp_path, {**event, "tool_input": {"command": "pytest | tail -1; git commit -m x"}})
+        assert signals["last_test_result"]["failed"] == 1
+        assert signals["recent_errors"] == []
+        assert signals["last_commit_ts"] == 1000
 
 
 def test_codex_a_test_run_with_failures_is_an_error(tmp_path):
