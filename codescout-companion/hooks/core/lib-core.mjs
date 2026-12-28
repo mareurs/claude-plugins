@@ -382,8 +382,8 @@ function serverNameFromMcpConfig(cfg) {
 }
 
 /**
- * The MCP configs that can name the codescout server, in the order of detect.mjs: config.toml in a
- * Codex session, the project's .mcp.json, then the user files of Claude Code. Each is read when the
+ * The MCP configs that can name the codescout server, as in detect.mjs: config.toml in a Codex
+ * session, else the project's .mcp.json, then the user files of Claude Code. Each is read when the
  * caller asks for it: ~/.claude.json can be large, and the guards run on every call.
  */
 async function* mcpConfigs(root, io) {
@@ -392,6 +392,7 @@ async function* mcpConfigs(root, io) {
   if (await isCodexHost(io)) {
     const toml = await io.read(join(io.env('CODEX_HOME') || join(home, '.codex'), 'config.toml'));
     if (toml !== null) yield codexMcpConfig(toml);
+    return;
   }
   for (const p of [
     join(root, '.mcp.json'),

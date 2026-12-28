@@ -91,9 +91,8 @@ function extractCommand(cfg, serverName) {
   return typeof cmd === 'string' ? cmd : '';
 }
 
-/** The servers of `<codexHome>/config.toml`, or null outside a Codex session. */
+/** The servers of `<codexHome>/config.toml`. */
 function loadCodexConfig(codexHome) {
-  if (!codexHome) return null;
   try {
     return codexMcpConfig(readFileSync(join(codexHome, 'config.toml'), 'utf8'));
   } catch {
@@ -101,7 +100,12 @@ function loadCodexConfig(codexHome) {
   }
 }
 
-/** `codexHome` is set in a Codex session only: its server name and command win there. */
+/**
+ * `codexHome` is set in a Codex session only, which starts the servers of its config.toml and none of
+ * the files of Claude Code. A server of a Codex plugin or of the project's .codex/config.toml (Codex
+ * reads that in a trusted project only, and the hooks run the binary it names) is not found: the
+ * `server_name` of the routing config names it.
+ */
 export function detect(cwd, home, claudeConfigDir, codexHome = null) {
   const projectDir = join(cwd, '.codescout');
   const memoriesDir = join(projectDir, 'memories');
@@ -125,10 +129,10 @@ export function detect(cwd, home, claudeConfigDir, codexHome = null) {
 
   const claudeDir = claudeConfigDir ? claudeConfigDir : join(home, '.claude');
   // Claude Code reads ${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json and no other .claude.json.
-  const configs = [
-    loadCodexConfig(codexHome),
-    ...[mcpJson, join(claudeConfigDir || home, '.claude.json'), join(claudeDir, 'settings.json')].map(loadJson),
-  ].filter(Boolean);
+  const configs = (codexHome
+    ? [loadCodexConfig(codexHome)]
+    : [mcpJson, join(claudeConfigDir || home, '.claude.json'), join(claudeDir, 'settings.json')].map(loadJson)
+  ).filter(Boolean);
 
   if (!hasCodescout) {
     for (const cfg of configs) {

@@ -12,6 +12,9 @@ pass() { echo "PASS: $1"; PASS=$((PASS+1)); }
 fail() { echo "FAIL: $1"; FAIL=$((FAIL+1)); }
 
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+# A hook under a `codex` process reads the servers of this config.toml.
+export CODEX_HOME="$TMP/codex-home"; mkdir -p "$CODEX_HOME"
+printf '[mcp_servers.codescout]\ncommand = "/usr/local/bin/codescout"\n' > "$CODEX_HOME/config.toml"
 
 # HAS_CODESCOUT is config-based (not per-project). If codescout isn't configured
 # on this machine the hook exits early and emits nothing — skip rather than fail.

@@ -17,6 +17,9 @@ fail() { echo "FAIL: $1${2:+ — $2}"; FAIL=$((FAIL+1)); }
 
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 export TMPDIR="$TMP/tmp"; mkdir -p "$TMPDIR"
+# A hook under a `codex` process reads the servers of this config.toml.
+export CODEX_HOME="$TMP/codex-home"; mkdir -p "$CODEX_HOME"
+printf '[mcp_servers.codescout]\ncommand = "/usr/local/bin/codescout"\n' > "$CODEX_HOME/config.toml"
 
 eval "$(CWD="$TMP" HOME="$HOME" CLAUDE_CONFIG_DIR="${CLAUDE_CONFIG_DIR-}" python3 "$SCRIPT_DIR/../scripts/detect.py")"
 if [ "${HAS_CODESCOUT:-false}" != "true" ]; then

@@ -76,7 +76,7 @@ The shared engine is opt in per profile; missing configuration keeps Claude lega
 The plugin auto-detects codescout by scanning (in order):
 
 1. `.claude/codescout-companion.json` (or `.claude/codescout-routing.json` for backwards compatibility) — explicit config override
-2. In a Codex session on Linux, `config.toml` in `$CODEX_HOME` (default `~/.codex`) — servers that are not disabled
+2. In a Codex session on Linux, `config.toml` in `$CODEX_HOME` (default `~/.codex`) — servers that are not disabled — and none of the files below. For a server of a Codex plugin or of the project's `.codex/config.toml`, set `server_name` in the config file
 3. `.mcp.json` — project-level MCP config
 4. `~/.claude.json` — servers added via `claude mcp add`; with `CLAUDE_CONFIG_DIR` set, `.claude.json` in that directory
 5. `~/.claude/settings.json`, or `settings.json` in `CLAUDE_CONFIG_DIR` — manually configured servers

@@ -17,7 +17,8 @@ with tempfile.TemporaryDirectory(prefix='cs-native-approval-', dir=os.environ.ge
     project.mkdir()
     (project / '.mcp.json').write_text(json.dumps({'mcpServers': {'codescout': {'command': 'codescout'}}}))
     home = root / 'home'
-    home.mkdir()
+    (home / '.codex').mkdir(parents=True)
+    (home / '.codex' / 'config.toml').write_text('[mcp_servers.codescout]\ncommand = "codescout"\n')
     cases = [
         ('native-escalation', 'Bash', {'command': 'true', 'sandbox_permissions': 'require_escalated', 'justification': 'Approval-flow test'}, False),
         ('native-escalation-no-justification', 'Bash', {'command': 'true', 'sandbox_permissions': 'require_escalated'}, False),
@@ -57,7 +58,7 @@ with tempfile.TemporaryDirectory(prefix='cs-native-approval-', dir=os.environ.ge
     for host, label, tool, ti, advisory in host_cases:
         scratch = root / label
         scratch.mkdir()
-        env = dict(os.environ, HOME=str(home), CLAUDE_CONFIG_DIR=str(home / '.claude'), TMPDIR=str(scratch), XDG_STATE_HOME=str(scratch / 'state'))
+        env = dict(os.environ, HOME=str(home), CLAUDE_CONFIG_DIR=str(home / '.claude'), CODEX_HOME=str(home / '.codex'), TMPDIR=str(scratch), XDG_STATE_HOME=str(scratch / 'state'))
         payload = {'hook_event_name': 'PreToolUse', 'tool_name': tool, 'cwd': str(project), 'session_id': 'approval-fixture', 'tool_input': ti}
         if host == 'codex':
             payload['permission_mode'] = 'default'

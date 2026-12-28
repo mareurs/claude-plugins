@@ -78,7 +78,28 @@ test('the core detector reads config.toml under Codex only', async () => {
   assert.equal((await detectFacts(cwd, hosted('codex', { ...env, CODEX_HOME: moved }))).HAS_CODESCOUT, 'true');
 });
 
-test('detect: the name and the command of config.toml win over the files of Claude Code', () => {
+test('in a Codex session no file of Claude Code names a server', async () => {
+  const { home, cwd } = world();
+  const config = JSON.stringify({ mcpServers: { codescout: { command: join(home, 'bin', 'cs') } } });
+  rmSync(join(home, '.codex', 'config.toml'));
+  mkdirSync(join(home, '.claude'));
+  for (const file of [join(cwd, '.mcp.json'), join(home, '.claude.json'), join(home, '.claude', 'settings.json')]) {
+    writeFileSync(file, config);
+    const env = { HOME: home, PATH: '' };
+    assert.equal(detect(cwd, home, null, join(home, '.codex')).HAS_CODESCOUT, 'false', file);
+    assert.equal(detect(cwd, home, null).HAS_CODESCOUT, 'true', `control: ${file}`);
+    assert.equal((await detectFacts(cwd, hosted('codex', env))).HAS_CODESCOUT, 'false', file);
+    assert.equal((await detectFacts(cwd, hosted('claude', env))).HAS_CODESCOUT, 'true', `control: ${file}`);
+    assert.equal(await resolveCodescoutBinary(cwd, hosted('codex', env)), null, file);
+    rmSync(file);
+  }
+  mkdirSync(join(cwd, '.claude'));
+  writeFileSync(join(cwd, '.claude', 'codescout-companion.json'), '{"server_name": "codescout"}');
+  assert.equal(detect(cwd, home, null, join(home, '.codex')).HAS_CODESCOUT, 'true', 'server_name arms a server that config.toml does not name');
+  assert.equal((await detectFacts(cwd, hosted('codex', { HOME: home }))).HAS_CODESCOUT, 'true');
+});
+
+test('detect: a Codex session reads config.toml, a Claude Code session its own files', () => {
   const { home, cwd } = world();
   writeFileSync(join(home, '.claude.json'), JSON.stringify({ mcpServers: { codescout: { command: '/claude/codescout' } } }));
   const pick = ({ CS_SERVER_NAME, CS_PREFIX, CS_BINARY }) => [CS_SERVER_NAME, CS_PREFIX, CS_BINARY];

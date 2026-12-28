@@ -6,6 +6,9 @@ echo "── session-start ──"
 HOOK="$HOOK_DIR/session-start.mjs"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 make_hook_hosts "$T/bin"
+# A hook under a `codex` process reads the servers of this config.toml.
+export CODEX_HOME="$T/codex-home"; mkdir -p "$CODEX_HOME"
+printf '[mcp_servers.codescout]\ncommand = "/usr/local/bin/codescout"\n' > "$CODEX_HOME/config.toml"
 
 # write_mcp_json fixture uses fake-ce which doesn't match detect.mjs's
 # /codescout/ regex; write directly with a matching command (a real, exec-able

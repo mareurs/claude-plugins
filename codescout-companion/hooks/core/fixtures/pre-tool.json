@@ -2172,8 +2172,8 @@
         "git": "proj"
       },
       {
-        "file": "proj/.mcp.json",
-        "content": "{\"mcpServers\":{\"codescout\":{\"command\":\"/usr/local/bin/codescout\",\"args\":[\"serve\"]}}}"
+        "file": "home/.codex/config.toml",
+        "content": "[mcp_servers.codescout]\ncommand = \"/usr/local/bin/codescout\"\nargs = [\"serve\"]\n"
       }
     ],
     "steps": [
@@ -2200,8 +2200,8 @@
         "git": "proj"
       },
       {
-        "file": "proj/.mcp.json",
-        "content": "{\"mcpServers\":{\"codescout\":{\"command\":\"/usr/local/bin/codescout\",\"args\":[\"serve\"]}}}"
+        "file": "home/.codex/config.toml",
+        "content": "[mcp_servers.codescout]\ncommand = \"/usr/local/bin/codescout\"\nargs = [\"serve\"]\n"
       }
     ],
     "steps": [
@@ -2225,8 +2225,8 @@
         "git": "proj"
       },
       {
-        "file": "proj/.mcp.json",
-        "content": "{\"mcpServers\":{\"codescout\":{\"command\":\"/usr/local/bin/codescout\",\"args\":[\"serve\"]}}}"
+        "file": "home/.codex/config.toml",
+        "content": "[mcp_servers.codescout]\ncommand = \"/usr/local/bin/codescout\"\nargs = [\"serve\"]\n"
       }
     ],
     "steps": [
@@ -2253,8 +2253,8 @@
         "git": "proj"
       },
       {
-        "file": "proj/.mcp.json",
-        "content": "{\"mcpServers\":{\"codescout\":{\"command\":\"/usr/local/bin/codescout\",\"args\":[\"serve\"]}}}"
+        "file": "home/.codex/config.toml",
+        "content": "[mcp_servers.codescout]\ncommand = \"/usr/local/bin/codescout\"\nargs = [\"serve\"]\n"
       }
     ],
     "steps": [
@@ -2282,8 +2282,8 @@
         "git": "proj"
       },
       {
-        "file": "proj/.mcp.json",
-        "content": "{\"mcpServers\":{\"codescout\":{\"command\":\"/usr/local/bin/codescout\",\"args\":[\"serve\"]}}}"
+        "file": "home/.codex/config.toml",
+        "content": "[mcp_servers.codescout]\ncommand = \"/usr/local/bin/codescout\"\nargs = [\"serve\"]\n"
       }
     ],
     "steps": [
@@ -2309,8 +2309,8 @@
         "git": "proj"
       },
       {
-        "file": "proj/.mcp.json",
-        "content": "{\"mcpServers\":{\"codescout\":{\"command\":\"/usr/local/bin/codescout\",\"args\":[\"serve\"]}}}"
+        "file": "home/.codex/config.toml",
+        "content": "[mcp_servers.codescout]\ncommand = \"/usr/local/bin/codescout\"\nargs = [\"serve\"]\n"
       }
     ],
     "steps": [
@@ -2337,8 +2337,8 @@
         "git": "proj"
       },
       {
-        "file": "proj/.mcp.json",
-        "content": "{\"mcpServers\":{\"codescout\":{\"command\":\"/usr/local/bin/codescout\",\"args\":[\"serve\"]}}}"
+        "file": "home/.codex/config.toml",
+        "content": "[mcp_servers.codescout]\ncommand = \"/usr/local/bin/codescout\"\nargs = [\"serve\"]\n"
       }
     ],
     "steps": [
@@ -2756,8 +2756,8 @@
         "git": "proj"
       },
       {
-        "file": "proj/.mcp.json",
-        "content": "{\"mcpServers\":{\"codescout\":{\"command\":\"/usr/local/bin/codescout\",\"args\":[\"serve\"]}}}"
+        "file": "home/.codex/config.toml",
+        "content": "[mcp_servers.codescout]\ncommand = \"/usr/local/bin/codescout\"\nargs = [\"serve\"]\n"
       }
     ],
     "steps": [
