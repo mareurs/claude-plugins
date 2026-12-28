@@ -174,7 +174,7 @@ chmod +x "$T/sbin/codescout"
 SCR_PATH="$T/sbin:$(clean_path)"
 ctx_of() { printf '%s' "$1" | jq -r '.hookSpecificOutput.additionalContext' 2>/dev/null; }
 
-printf '%s' '{"shown":true,"key":"scratch","entries":[{"status":"open"},{"status":"open"},{"status":"open"}]}' > "$SF/answer.json"; rm -f "$SF/env.log"
+printf '%s' '{"shown":true,"key":"scratch","entries":[{"kind":"todo","status":"open"},{"kind":"question","status":"open"},{"kind":"ruling","status":"open"},{"kind":"residual","status":"open"}]}' > "$SF/answer.json"; rm -f "$SF/env.log"
 OUTS=$(HOOK_PATH="$SCR_PATH" run_hook "$T/scrproj" "general-purpose")
 CTX=$(ctx_of "$OUTS"); BEFORE_LINE=${CTX%%parent session\'s scratch box*}; BEFORE_STEP1=${CTX%%STEP 1*}
 if assert_context_contains "$OUTS" "STEP 0 — Before anything else, run \`codescout box scratch list\`: the parent session's scratch box has 3 open entries" \
@@ -188,11 +188,11 @@ if [ "${#OUTS}" -gt 0 ] && [ "${#OUTS}" -lt 5000 ]; then
   pass "scratch: with the line the payload is ${#OUTS} B, under the 5000 B cap"
 else fail "scratch: payload with the line" "${#OUTS} B"; fi
 
-printf '%s' '{"shown":true,"key":"scratch","entries":[]}' > "$SF/answer.json"
+printf '%s' '{"shown":true,"key":"scratch","entries":[{"kind":"residual","status":"open"},{"kind":"friction","status":"open"}]}' > "$SF/answer.json"
 OUTS=$(HOOK_PATH="$SCR_PATH" run_hook "$T/scrproj" "general-purpose")
 if ! assert_context_contains "$OUTS" "scratch box" && assert_context_contains "$OUTS" "STEP 4"; then
-  pass "scratch: an empty parent box gives no line"
-else fail "scratch: an empty parent box gives no line" "$OUTS"; fi
+  pass "scratch: a parent box with nothing for a subagent gives no line"
+else fail "scratch: a parent box with nothing for a subagent gives no line" "$OUTS"; fi
 
 rm -f "$SF/answer.json"
 OUTS=$(HOOK_PATH="$SCR_PATH" run_hook "$T/scrproj" "general-purpose")
