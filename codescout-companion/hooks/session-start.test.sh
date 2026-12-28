@@ -672,10 +672,9 @@ HV_POS_RULES=$(echo "$HV_START" | grep -n "CODESCOUT RULES" | head -1 | cut -d: 
   && pass "hot view: the block comes last, after the connectivity note and the rules" \
   || fail "hot view: block is not last (view $HV_POS_VIEW, connectivity $HV_POS_CONN, rules $HV_POS_RULES)"
 # The agent reads whole only what lies inside the 2 KB preview, so the head (everything before
-# the view) must stay small. The fixture has no memories or skills; the limit leaves the rest of
-# the 2 KB for the lines a project adds (memory names, skills: 1995 bytes in all, measured in
-# codescout on 2026-11-27).
-HV_HEAD_LIMIT=1500  # fixture head is 1428 bytes (2026-11-27)
+# the view) must stay small. The fixture has no memories; the limit leaves the rest of
+# the 2 KB for the lines a project adds (memory names, hygiene).
+HV_HEAD_LIMIT=1100  # fixture head is 1023 bytes (2026-12-28)
 HV_HEAD_BYTES=$(printf '%s\n' "$HV_START" | awk '/^OPEN ENTRIES \(/ {exit} {print}' | wc -c)
 [ "$HV_HEAD_BYTES" -le "$HV_HEAD_LIMIT" ] \
   && pass "hot view: the head before the view is $HV_HEAD_BYTES bytes, within $HV_HEAD_LIMIT" \

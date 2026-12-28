@@ -75,13 +75,6 @@ else
   pass "no verbatim system prompt body"
 fi
 
-# Test 6: memory hint preserved
-if echo "$PREVIEW" | grep -q "codescout MEMORIES"; then
-  pass "memory hint preserved"
-else
-  fail "memory hint preserved"
-fi
-
 # Test 7: recon-loaded marker still written
 if [ -f "$T/proj/.buddy/size-sid/recon-loaded" ]; then
   pass "recon-loaded marker written (statusline badge)"

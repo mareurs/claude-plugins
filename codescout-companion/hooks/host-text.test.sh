@@ -83,6 +83,7 @@ for host in codex claude none; do
       check "session-start/$host: block_reads false offers symbols too" "$unpinned" has "select:mcp__codescout__symbols,mcp__codescout__references"
     fi
   fi
+  check "session-start/$host: holds the rules" "$out" has "CODESCOUT RULES:"
   check "session-start/$host: no Skill() advice" "$out" not "Skill('codescout-companion"
   check "session-start/$host: no context-miner block" "$out" not "context-miner"
   check "session-start/$host: names no renamed tool" "$out" not "semantic_search"
@@ -94,6 +95,7 @@ for parent in claude codex; do
   n=$((n+1))
   out="$(CS_COMPANION_HARNESS=agy run $parent session-start.mjs "{\"cwd\":\"$PROJ\",\"source\":\"startup\",\"session_id\":\"h$n\"}" | jq -r '.hookSpecificOutput.additionalContext // ""')"
   if [ -z "$out" ]; then fail "session-start/agy(under $parent) emits context"; continue; fi
+  check "session-start/agy($parent): holds the rules" "$out" has "CODESCOUT RULES:"
   check "session-start/agy($parent): no Skill() advice" "$out" not "Skill('codescout-companion"
   check "session-start/agy($parent): no ToolSearch" "$out" not "ToolSearch"
   check "session-start/agy($parent): no claude mcp list" "$out" not "claude mcp list"
