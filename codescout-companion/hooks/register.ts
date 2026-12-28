@@ -52,11 +52,12 @@ const SERVER = 'codescout'
 // there, and a write elsewhere (outside the project root codescout waits for an approval) is untested
 // (docs/superpowers/specs/2026-11-24-codescout-redirect-mod-design.md). Elsewhere the guard decides.
 const SANDBOX_RE = /\/claude-plugins\/redirect-probe-sandbox\//
-// A REPL script (tool_use_id repl_<uuid>) reads and writes files through the native tools, and the guard would
+// A REPL script reads and writes files through the native tools, and the guard would
 // refuse them. Its Read, Write and Edit are answered on any path: Read with the file's own bytes, Write and Edit
 // through codescout, and a pending_ack (a folder outside the project root) is acknowledged at once. codescout
 // still refuses a protected path (~/.ssh): its error goes on to the guard. The model's own call is not touched.
-const isRepl = (e: { tool_use_id?: string }) => String(e.tool_use_id ?? '').startsWith('repl_')
+// Its call is known by its id only: toolu_cc_<hex> in 2.1.358, repl_<uuid> until 2.1.352 (a model's own: toolu_01…).
+const isRepl = (e: { tool_use_id?: string }) => /^(repl_|toolu_cc_)/.test(String(e.tool_use_id ?? ''))
 
 // The project a subagent activated for itself, else null (the main agent, and a subagent that activated none).
 async function subagentRoot($: any, e: any): Promise<string | null> {
@@ -781,7 +782,7 @@ export const register: Register = on => {
   registerSddCleanupGuard(on)
 
   // ---- Bash -> codescout run_command (every command) --------
-  // A REPL script's call (tool_use_id repl_<uuid>) is run for the script, with its whole output (runForScript).
+  // A REPL script's call is run for the script, with its whole output (runForScript).
   // A subagent with its own project gets a deny wherever another caller's call is passed on.
   // A call that was sent may have run, so its failure is answered here: the guard would say that it was not run.
   // Whether run_command is there is asked before the call: asked after a failure, a server that died with the
@@ -791,7 +792,7 @@ export const register: Register = on => {
     let command = e.command
     // The guard's text repeats the command, so it gets the one that names the subagent's folder.
     const pass = async () => (root ? { deny: rootedBashDeny(root) } : next(command === e.command ? e : { ...e, command }))
-    const script = String((e as { tool_use_id?: string }).tool_use_id ?? '').startsWith('repl_')
+    const script = isRepl(e as { tool_use_id?: string })
     const answer = (code: number, text: string) => ({ deny: script ? `Exit code ${code}\n${text}` : `[codescout-redirect] ${text}` })
     let sent = ''
     const unknown = (why: string) =>
@@ -851,12 +852,11 @@ export const register: Register = on => {
       const stdout = String(out.stdout ?? '')
       const stderr = String(out.stderr ?? '')
       const call = fmtCall('run_command', args)
-      // A REPL script's call (tool_use_id repl_<uuid>) reads `$` as text: it gets the command's own stdout.
-      const nested = String((e as { tool_use_id?: string }).tool_use_id ?? '').startsWith('repl_')
+      // A REPL script's call reads `$` as text: it gets the command's own stdout.
       // A script's `$` reads a long output as text, and the text is the whole of it or an error: a buffered reply is the
       // second, so the script cannot go on with a cut text as if it were complete. The model's own call keeps the reply.
       // A buffered reply is read to the end, page by page, so a script gets the whole output as native Bash gives it.
-      if (nested && out.output_id) {
+      if (script && out.output_id) {
         const whole = await pageBuffer($, e, out.output_id)
         if (whole !== null) {
           return out.exit_code === 0
@@ -864,12 +864,12 @@ export const register: Register = on => {
             : { deny: `Exit code ${out.exit_code}\n${whole}${stderr}` }
         }
       }
-      if (out.exit_code !== 0 || (nested && out.output_id)) {
+      if (out.exit_code !== 0 || (script && out.output_id)) {
         // Native Bash reports a non-zero exit as an error result, "Exit code N" and then the output. A script's
         // `$` reads that shape; the model's own call keeps the redirect's prefix and the call it ran.
         const code = out.exit_code !== 0 ? out.exit_code : 1
         return {
-          deny: nested
+          deny: script
             ? `Exit code ${code}\n${stdout}${stderr}` +
               (out.output_id
                 ? `\n[output cut: the text above is the start of it (a line wider than the inline budget, or an output past 60 pages), the full output is buffered as ${out.output_id}. Redirect to a file and read it (await $\`COMMAND > /tmp/out.txt\`, then file('/tmp/out.txt').text()), page the buffer with tools.mcp__codescout__read_file({path: '${out.output_id}', start_line: 1, end_line: 1500}), or filter it with tools.mcp__codescout__run_command({command: 'grep PAT ${out.output_id}'})]`
@@ -891,7 +891,7 @@ export const register: Register = on => {
       // stdout carries codescout's own reply, so the agent sees what run_command returns.
       // A buffered reply stays whole for the model's own call: its stdout is the head, and the model needs the output_id.
       return {
-        result: { stdout: nested ? stdout : text, stderr: '', interrupted: false },
+        result: { stdout: script ? stdout : text, stderr: '', interrupted: false },
         context: [
           note('Bash', call) +
             (out.output_id
