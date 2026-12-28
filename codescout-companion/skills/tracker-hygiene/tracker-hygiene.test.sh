@@ -210,6 +210,36 @@ for c in entry_defined_twice validity_unparseable cited_prefix_with_no_definer e
   row_has D7 "$c" "D7 reads the doctor check $c"
 done
 row_has D7 'a prefix can be prose' "D7 reads the line before it calls a prefix undefined"
+row_has D7 'an inventory row has `defects`' "D7 takes the defects of the inventory"
+row_has D7 'ask whose edit it is' "D7 does not commit a peer's edit"
+row_has D3 'a commit over many trackers is no work' "D3 says what the idle clock leaves out"
+row_has D4 'repair the script' "D4 repairs the script that writes a generated file"
+row_has D11 'no destination named' "D11 fires on a promoted status that names no place"
+row_has D7 'leave the file out of the sweep until it is committed' "a sweep does not move a file with an open edit"
+row_has D11 'in a field or in prose' "D11 reads a promotion claim written in prose"
+skill_has "read the tracker index once and run one \`git grep\`" "a finding is checked once for a reason before it is shown"
+skill_has 'the operator still decides' "a reason does not drop the finding"
+# Run the search that the reference gives: it finds the bare field and a claim in prose, not the archive.
+PR_TMP=$(mktemp -d); mkdir -p "$PR_TMP/docs/trackers/archive"
+printf '%s\n' '**Promoted-to:** docs/x.md § Rule' '**Promote-when:** twice. REACHED, written to memory' \
+  '**Status:** open, landed 2026-01-01' 'Promoted into `CLAUDE.md` § Tests' '**Promoted to:** docs/y.md' \
+  '**Status:** open' '**Promote-when:** seen twice' > "$PR_TMP/docs/trackers/t.md"
+cp "$PR_TMP/docs/trackers/t.md" "$PR_TMP/docs/trackers/archive/a.md"
+git -C "$PR_TMP" init -q && git -C "$PR_TMP" add docs
+PR_CMD="$(grep -m1 '^git grep' "$SCRIPT_DIR/references/d11-promotion.md")"
+PR_GOT="$(cd "$PR_TMP" && bash -c "$PR_CMD" | cut -d: -f1,2 | tr '\n' ' ')"
+PR_WANT="$(printf 'docs/trackers/t.md:%s ' 1 2 3 4 5)"
+[ "$PR_GOT" = "$PR_WANT" ] && pass "d11-promotion.md: its search finds each form of a claim" \
+  || fail "d11-promotion.md: its search finds each form of a claim" "got $PR_GOT"
+rm -rf "$PR_TMP"
+for needle in 'how many carry `Promoted-to:`' 'never `docs/boxes/`'; do
+  grep -qF -- "$needle" "$SCRIPT_DIR/references/d11-promotion.md" && pass "d11-promotion.md: $needle" \
+    || fail "d11-promotion.md: $needle" "missing"
+done
+grep -qF '**Promotions (D11):**' "$TPL" && pass "the sweep template counts the promotion claims" \
+  || fail "the sweep template counts the promotion claims" "missing"
+grep -qF 'quality/frictions add --kind friction --severity low' "$SCRIPT_DIR/references/finding-owner.md" \
+  && pass "finding-owner.md gives the call for a note about the skill" || fail "finding-owner.md gives the call for a note about the skill" "missing"
 row_has D12 '`bytes` ≥ 150000 or `records` ≥ 300' "D12 reads the sizes of the inventory"
 [ ! -e "$SCRIPT_DIR/d12_sizes.py" ] && pass "one size measure: no d12_sizes.py" || fail "one size measure: no d12_sizes.py" "still there"
 row_has D1 'An untracked or ignored file is no finding' "D1 leaves a local file out of a published index"

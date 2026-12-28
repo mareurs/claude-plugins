@@ -13,6 +13,18 @@ historical record, not drift — the same rule `audit_doc_refs`' `archive_drop` 
 applies. Rewriting one falsifies the record to
 satisfy a linter meant to ignore it.
 
+**A claim is what the entry says, in any line.** Some repositories write it in prose, for example
+`**Promote-when:** REACHED, written to memory gotchas`, and have no `Promoted-to:` field at all.
+Find the candidates in the flat trackers (never `docs/boxes/`); a negation ("not promoted") is no claim:
+
+```bash
+git grep -nEi '\*\*promoted[- ]to:|^[^|]*promoted into|^[-* ]*\*\*(status|promote[a-z-]*).*(promoted|reached|written to|fired|landed)' -- docs/trackers ':!docs/trackers/archive'
+```
+
+Read each active entry that has a hit to its end. The sweep entry says how many active entries
+there are, how many you read, how many carry `Promoted-to:` and how many claim a promotion in prose: a zero with no
+field and no count says nothing.
+
 **Three verdicts, because "fix the link" gets two of them wrong.**
 
 - **repoint** — the rule survived a refactor at a new location. Rewrite the pointer.

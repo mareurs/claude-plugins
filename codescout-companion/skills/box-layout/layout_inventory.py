@@ -11,10 +11,14 @@ Sources are the `*.md` files directly in REPO/docs/trackers/ and REPO/docs/issue
   bytes      file size
   statuses   {first status token: count}; a bug file holds its own status token
   status     frontmatter `status:` value or null
-  last_touch YYYY-MM-DD of the last commit, or "untracked"
-  days_idle  whole days since last_touch (0 when untracked)
+  last_touch YYYY-MM-DD of the last work on the file, or "untracked": the newest of the commit
+             that added it, the last commit that touched at most 5 files of docs/trackers/ and
+             docs/issues/, and a date in its text no later than its last commit
+  days_idle  whole days since last_touch (0 when untracked or uncommitted)
   readers    repo paths and `skill:<path under DIR>` entries that name the file
   archive    "idle-no-reader" | "terminal-status" | null
+  defects    "uncommitted" (an edit of a tracked file), and "line N" for a heading or bold field
+             that no parser reads: glued to a sentence, or after a literal `\\n`
 TSV is the default output (one header line); --json prints a list of row objects.
 Exit 0 on a readable repo, 2 on a usage error.
 """
@@ -29,7 +33,7 @@ import sys
 from pathlib import Path
 
 HEADING = re.compile(r"^#{2,4} [A-Za-z]+-\d+ — ")
-FENCE = re.compile(r"^(`{3,}|~{3,})(.*)$")
+FENCE = re.compile(r"^\s*(?:(?:[-*+]|\d+[.)])\s+)?(`{3,}|~{3,})(.*)$")
 SOURCE_DIRS = ("docs/trackers", "docs/issues")
 EXCLUDED_READER_PREFIXES = (
     "docs/trackers/archive/",
@@ -38,14 +42,22 @@ EXCLUDED_READER_PREFIXES = (
     "docs/plans/",
 )
 TERMINAL = {"fixed", "fixed-verified", "closed", "wontfix", "resolved", "done"}
-KEYS = ["path", "shape", "records", "bytes", "statuses", "status", "last_touch", "days_idle", "readers", "archive"]
+KEYS = ["path", "shape", "records", "bytes", "statuses", "status", "last_touch", "days_idle", "readers", "archive", "defects"]
+BULK_FILES = 5  # a commit that touches more tracker and bug files than this is no work on one of them
+ISO_DATE = re.compile(r"(?<![\w-])20\d\d-\d\d-\d\d(?!\d|-\w|\.md)")  # not the date of a file name
+CODE_SPAN = re.compile(r"(`+)(?!`).*?(?<!`)\1(?!`)")
+UNREAD = re.compile(r"^#{1,6} .*\\n(?![a-z])|\\n(?:#{1,6} |\*\*[A-Z])|[.!?;)]#{2,6} [A-Z0-9]")
 TOKEN_SPLIT = re.compile(r"\s+|[—–:(,;]|-(?=\s)")
 
 
-def count_entries(text):
-    """Entry headings outside a code fence; template headings (`F-N`) do not match."""
-    n, fence = 0, None
-    for line in text.split("\n"):
+def prose_lines(text):
+    """(line number, line) of each line outside the frontmatter and the code fences."""
+    lines = text.split("\n")
+    start = 0
+    if lines[0].strip() == "---" and re.match(r"[\w-]+:", "".join(lines[1:2])):
+        start = next((i + 1 for i, ln in enumerate(lines[1:], 1) if ln.strip() == "---"), 0)
+    fence = None
+    for n, line in enumerate(lines[start:], start + 1):
         fm = FENCE.match(line)
         if fence is None:
             if fm and "`" not in fm[2]:
@@ -54,9 +66,18 @@ def count_entries(text):
         elif fm and fm[1][0] == fence[0] and len(fm[1]) >= len(fence) and not fm[2].strip():
             fence = None
             continue
-        if fence is None and HEADING.match(line):
-            n += 1
-    return n
+        if fence is None:
+            yield n, line
+
+
+def count_entries(text):
+    """Entry headings outside a code fence; template headings (`F-N`) do not match."""
+    return sum(1 for _, line in prose_lines(text) if HEADING.match(line))
+
+
+def unread_lines(text):
+    """`line N` for each line that holds a heading or bold field no parser reads."""
+    return [f"line {n}" for n, line in prose_lines(text) if UNREAD.search(CODE_SPAN.sub("`x`", line))]
 
 
 def frontmatter_status(text):
@@ -100,10 +121,40 @@ def token_re(base):
     return re.compile(r"(?<![\w.-])" + re.escape(base) + r"(?![\w-])")
 
 
-def last_touch(repo, rel):
-    r = run(GIT + ["-C", repo, "log", "-1", "--format=%cs", "--", rel])
-    date = r.stdout.strip() if r and r.returncode == 0 else ""
-    return date if re.fullmatch(r"\d{4}-\d{2}-\d{2}", date) else "untracked"
+def tracker_commits(repo):
+    """{path: [(date, files of SOURCE_DIRS in that commit)]}, newest commit first."""
+    p = run(GIT + ["-C", repo, "rev-parse", "--show-prefix"])
+    prefix = p.stdout.rstrip("\n") if p else ""  # git log -c ignores --relative
+    r = run(GIT + ["-C", repo, "log", "-c", "-z", "--name-only", "--format=%x01%cs", "--", *SOURCE_DIRS])
+    out = {}
+    for commit in r.stdout.split("\1")[1:] if r and r.returncode == 0 else []:
+        date, *names = [part.strip("\n") for part in commit.split("\0") if part.strip("\n")]
+        for name in names:
+            out.setdefault(name.removeprefix(prefix), []).append((date, len(names)))
+    return out
+
+
+def uncommitted_files(repo):
+    """(paths with an edit that is not committed, ok). ok is False when git gave no answer."""
+    r = run(GIT + ["-C", repo, "diff", "-z", "--relative", "--name-only", "HEAD", "--", *SOURCE_DIRS])
+    ok = bool(r and r.returncode == 0)
+    return set(r.stdout.split("\0")) if ok else set(), ok
+
+
+def last_touch(commits, text):
+    """The date of the last work on a file; a bulk commit (a repoint in every log) is none."""
+    if not commits:
+        return "untracked"
+    last = max(date for date, _ in commits)
+    stated = {d for _, line in prose_lines(text) for d in ISO_DATE.findall(line) if d <= last and is_date(d)}
+    return max({commits[-1][0]} | {date for date, files in commits if files <= BULK_FILES} | stated)
+
+
+def is_date(value):
+    try:
+        return bool(datetime.date.fromisoformat(value))
+    except ValueError:
+        return False
 
 
 def days_idle(date):
@@ -235,6 +286,8 @@ def skill_readers(skill_files, rel):
 
 def survey(repo, profile_dir, stale_days, log_days):
     skill_files, skills_ok = load_skill_files(profile_dir)
+    commits = tracker_commits(repo)
+    uncommitted, diff_ok = uncommitted_files(repo)
     rows = []
     for d in SOURCE_DIRS:
         for p in sorted(Path(repo, d).glob("*.md")):
@@ -262,8 +315,9 @@ def survey(repo, profile_dir, stale_days, log_days):
             elif shape in ("ledger", "session-log"):
                 got = codescout_records(repo, rel)
                 records, statuses = got if got else (headings, {})
-            touched = last_touch(repo, rel)
-            idle = days_idle(touched)
+            touched = last_touch(commits.get(rel), text)
+            defects = (["uncommitted"] if rel in uncommitted else []) + unread_lines(text)
+            idle = 0 if rel in uncommitted else days_idle(touched)
             repo_hits, repo_ok = repo_readers(repo, rel)
             readers = repo_hits + skill_readers(skill_files, rel)
             stok = first_token(status)
@@ -271,12 +325,12 @@ def survey(repo, profile_dir, stale_days, log_days):
             if shape == "bug-file":
                 if stok in TERMINAL:
                     archive = "terminal-status"
-            elif (repo_ok and skills_ok and not readers and touched != "untracked" and stok != "template"
+            elif (repo_ok and skills_ok and diff_ok and not readers and touched != "untracked" and stok != "template"
                   and idle >= (log_days if shape == "session-log" else stale_days)):
                 archive = "idle-no-reader"
             rows.append({"path": rel, "shape": shape, "records": records, "bytes": p.stat().st_size, "statuses": statuses,
                          "status": status, "last_touch": touched, "days_idle": idle,
-                         "readers": readers, "archive": archive})
+                         "readers": readers, "archive": archive, "defects": defects})
     return rows
 
 

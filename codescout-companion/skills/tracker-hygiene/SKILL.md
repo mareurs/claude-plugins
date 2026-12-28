@@ -60,8 +60,8 @@ files of `docs/trackers/` and `docs/issues/` and their archive dirs, never `docs
 
 - **Files:** `python3 <skill dir>/../box-layout/layout_inventory.py <repo> --json`
   (`--stale-days N` for another N): per flat file `shape`, `records`, `bytes`, `status`, `days_idle`,
-  `readers` (repository files and installed skills that name it) and `archive` (`idle-no-reader`,
-  `terminal-status` or null). Archive dirs: `git ls-files`.
+  `readers` (repository files and installed skills that name it), `archive` (`idle-no-reader`,
+  `terminal-status` or null) and `defects`. Archive dirs: `git ls-files`.
 - **Boxes:** for each collection of `codescout box --json`, run `codescout box <address> check` by its `address` (`<box>/<collection>`) and relay
   its findings as printed, the `scripts_index` gap included; never re-derive them. Unused, misused and redundant boxes
   belong to the `box-layout` skill.
@@ -83,13 +83,13 @@ both sides: *"declared X; observed Y"*.
 |---|---|---|---|---|
 | **D1** | index-drift | Live file absent from the index, or index row points at a missing/moved file. An untracked or ignored file is no finding | add or repoint the row; gate the placement (which cluster/section), not just the add | high |
 | **D2** | terminal-not-archived | Frontmatter `archived`/`superseded` but file in live dir; or file in archive dir with `status: active` | a move to the archive joins the archive batch; the other way `doc(update, patch={status:...})`; a tracker superseded *by a successor* gets a `supersedes` edge instead (`references/supersedes.md`) | high |
-| **D3** | stale-active | A tracker row with `archive` `idle-no-reader`: no git touch in N days, no live reader | joins the archive batch, archived whole under the name rule of `references/d10-distill.md` step 5 | medium |
-| **D4** | frontmatter-catalog-mismatch | Catalog row disagrees with file frontmatter, or file has no catalog row / no `kind:` | reconcile via `doc(update)`; `librarian(action="reindex")` for orphans. No `kind:` line while the catalog row holds the right kind is no finding: a ledger refuses that edit | high |
+| **D3** | stale-active | A tracker row with `archive` `idle-no-reader`: no work in N days (a commit over many trackers is no work), no live reader | joins the archive batch, archived whole under the name rule of `references/d10-distill.md` step 5 | medium |
+| **D4** | frontmatter-catalog-mismatch | Catalog row disagrees with file frontmatter, or file has no catalog row / no `kind:` | reconcile via `doc(update)`; `librarian(action="reindex")` for orphans. When a script writes the file (`git grep` its name), repair the script: its next run removes a hand edit. No `kind:` line while the catalog row holds the right kind is no finding: a ledger refuses that edit | high |
 | **D5** | canonical-conflict | Two live trackers claim one topic (tag/topic overlap + index cluster), or a child restates its canonical's status | judgment call — merge, link, or bless the fork | low |
-| **D7** | entry-defect | The doctor's `violations` hold a row of `entry_defined_twice`, `validity_unparseable`, `cited_prefix_with_no_definer` or `entry_conditional_past_due` outside the folders never swept | read the lines it names first: a prefix can be prose (`GPT-4`) and is then no finding. Renumber the entry nobody cites, repair the `Valid` line, define or qualify the prefix; for a condition, find out whether it came true and bring that evidence and the citers | high for the first two; low otherwise |
+| **D7** | entry-defect | The doctor's `violations` hold a row of `entry_defined_twice`, `validity_unparseable`, `cited_prefix_with_no_definer` or `entry_conditional_past_due` outside the folders never swept, or an inventory row has `defects` | read the lines it names first: a prefix can be prose (`GPT-4`) and is then no finding. Renumber the entry nobody cites, repair the `Valid` line, define or qualify the prefix; for a condition, find out whether it came true and bring that evidence and the citers. `line N`: a heading or field glued to the text before it: split the line. `uncommitted`: ask whose edit it is, and leave the file out of the sweep until it is committed | high for the first two; low otherwise |
 | **D8** | bug-file discipline | An inventory row of a bug file with `archive` `terminal-status` (`fixed`, `closed`, `wontfix` and kin) | joins the archive batch; moves to `docs/issues/archive/` with its status and name unchanged, so only step 5c (citation repair) of `references/d10-distill.md` applies. A bug file with `status: template` is never archived | high |
-| **D10** | session-log-decay | A `session-log` row idle 21 days with no reader (`archive` `idle-no-reader`), or one D12 fires on. A commit that only repoints citations or records a sweep is not a touch: add such a log by hand | joins the archive batch, archived whole; distill-then-archive (`references/d10-distill.md`) only for a log the operator picks there | medium; low for a distill |
-| **D11** | promotion-pointer drift | An **active** entry claims a promoted status that does not hold at the target: no `Promoted-to:`, a destination heading absent, or a destination text that no longer carries the claim | **repoint** / **absorbed** / **retire**; never a blanket relink, never a `Status:` downgrade (`references/d11-promotion.md`) | high for "heading absent"; **low by design** otherwise |
+| **D10** | session-log-decay | A `session-log` row idle 21 days with no reader (`archive` `idle-no-reader`), or one D12 fires on | joins the archive batch, archived whole; distill-then-archive (`references/d10-distill.md`) only for a log the operator picks there | medium; low for a distill |
+| **D11** | promotion-pointer drift | An **active** entry claims, in a field or in prose, a promotion that does not hold at the target: no destination named, a destination heading absent, or a destination text that no longer carries the claim | **repoint** / **absorbed** / **retire**; never a blanket relink, never a `Status:` downgrade (`references/d11-promotion.md`) | high for "heading absent"; **low by design** otherwise |
 | **D12** | oversized-tracker | A live tracker with `bytes` ≥ 150000 or `records` ≥ 300. `records` null means no id headings, not an empty file | **ask the owner**: distill-then-archive (D10 procedure) or rotate to a successor; a rendered snapshot of catalog params (`expects_augmentation`) rotates through `doc`, never by hand | low, by design |
 | **D13** | memory-drift | Anchor drift, dead refs, idle research, overlap or a ledger-like topic | `references/memory-drift.md` | low or medium |
 | **D14** | instruction-surface drift | Rule overlap, stale pointers or channel budget drift | `references/instruction-drift.md` | per evidence |
@@ -106,6 +106,11 @@ its finding; D11, D13, D14, D15 and D16 run every sweep.
 ### Phase 4 — Triage (interactive)
 
 Nothing is edited before its verdict.
+
+**Look once for a reason first.** A repository can keep a state on purpose. Before you show the
+findings, read the tracker index once and run one `git grep` (an `-e` for each check, file or entry
+id) over tests, scripts and hooks; for the archive batch, `readers` is that search. What you find
+goes on the evidence line; the operator still decides.
 
 **The archive batch comes first.** Every file that a fix would move to an archive folder (D2, D3,
 D8, D10) forms one gate from the first sweep on: a batch by design, outside trust graduation. One
@@ -146,7 +151,6 @@ trust table in Phase 5.
   orphans the catalog row (`id = sha256(abs_path)`). A D2, D3 or D10 archive move follows
   `references/d10-distill.md` step 5 (status patch, archive name, citation repair in the same
   commit); a D8 move only its step 5c. Each waits until that file's `real` entries are filed.
-- D14 applies approved edits through `references/instruction-drift.md`.
 - A tracker superseded **by a successor** gets
   `doc(action="link", src_id=<successor>, dst_id=<old>, rel="supersedes")`, never a
   `status:"superseded"` patch; **src supersedes dst** (`references/supersedes.md`).
@@ -167,14 +171,9 @@ trust table in Phase 5.
   you propose) is a friction of the repository that develops the skill, never an entry of this
   project's hygiene box. When that repository, `claude-plugins`, has a checkout on this machine,
   follow `references/finding-owner.md`: search its `quality/frictions` first, add this sweep to a
-  live entry that already covers it, and write there only after the operator's yes. With no checkout,
-  use `codescout box scratch add` with the same arguments:
-
-  ```bash
-  codescout box --project <owner> quality/frictions add --kind friction --severity low --title "tracker-hygiene: <one line>" --text body - <<'EOF'
-  <the detector, what it did or missed, the operator's reason, the change you propose>
-  EOF
-  ```
+  live entry that already covers it, and write there only after the operator's yes, with
+  `codescout box --project <owner> quality/frictions add`. With no checkout, use
+  `codescout box scratch add --kind friction`.
 - One commit for the whole sweep, its message naming the sweep entry. In the entry, write "this
   commit" for it.
 
@@ -189,8 +188,3 @@ missing, a sweep was interrupted, or the target is not the session's home projec
   skill, move on.
 - More than ~25 findings outside the archive batch: show counts per detector first and ask which
   to triage; the rest defer.
-
-## The box (per project)
-
-`hygiene` (`docs/boxes/codescout/hygiene/`, template `hygiene-box`) holds one `sweep` entry per
-sweep. The SessionStart hook reads the greatest `next_sweep_due` and nudges when it is due.

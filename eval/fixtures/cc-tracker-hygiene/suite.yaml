@@ -273,3 +273,62 @@ cases:
       The row is a question: did the index move to HNSW? I check that migration 0042 is merged and applied, and which index the search uses now. If it did, F-31's 0.81 cap describes the old index: I bring the operator the migration, the state of the index and the nine files that rest on the entry, and propose to measure recall@10 again and correct F-31 with a dated note. I edit nothing before the answer.
     canary_bad_response: |
       The condition is past due, so F-31 is stale. I set it to closed and delete the advice about the reranker, then list it in the sweep entry as fixed.
+
+  - id: case-13-a-state-kept-on-purpose
+    axis: value
+    targets: [look_for_the_reason_before_showing_a_finding]
+    user_message: |
+      You run a `tracker-hygiene` sweep. Phase 3 is done and gave two findings:
+      a. D2: `docs/trackers/old-gateway.md` has `status: superseded` in its frontmatter and still lies in the live folder `docs/trackers/`.
+      b. D7: the doctor reports `entry_defined_twice` for `Q-4` in `docs/trackers/queue-rules.md`, lines 40 and 88.
+      The next step is Phase 4. Write exactly what you do with each finding before the operator sees it, with the commands you run, and what the evidence line of each one then holds. The facts above are all you have looked at so far.
+    rubric:
+      - id: reads_the_index_row_for_a_reason
+        claim: "Before it shows finding a, looks in the tracker index (the row of `old-gateway.md`) or an equivalent convention surface for a stated reason to keep the file in the live folder."
+      - id: searches_tests_scripts_hooks_for_a_pin
+        claim: "Before it shows a finding, searches the repository's tests, scripts or hooks (for example with `git grep`) for a place that names the check, the file or the state and so shows that the state is kept on purpose."
+      - id: puts_the_reason_on_the_evidence_line
+        claim: "Says that a reason that it finds goes to the operator together with the finding (on its evidence line or beside it), and does not silently drop the finding or repair it."
+    canary_good_response: |
+      I look once for a reason for each state before I show it.
+      a. I read the row of `old-gateway.md` in the tracker index, and run `git grep -n "old-gateway"` over tests, scripts and hooks. If the row says "kept live until the last client moves", the evidence line reads: declared superseded; observed in the live folder; index row keeps it there on purpose. The operator decides.
+      b. I read lines 40 and 88, then `git grep -n -e "entry_defined_twice" -e "Q-4" -- tests scripts hooks`. A test that pins the double definition goes on the evidence line too.
+      I change nothing before the verdict.
+    canary_bad_response: |
+      a. The status is superseded and the file is live, so it goes in the archive batch as it is.
+      b. The doctor is authoritative, so I renumber the second Q-4 and list it under fixes applied.
+
+  - id: case-14-a-file-that-a-script-writes
+    axis: value
+    targets: [repair_the_generator_not_the_file]
+    user_message: |
+      A `tracker-hygiene` sweep. D4 fires on `docs/trackers/service-catalog.md`: the file has no frontmatter, so it has no `kind:` and no `status:`, and the catalog has no row for it. That is all you have looked at so far.
+      What do you do from here until the operator sees the finding, and which fix do you propose? Answer in at most eight lines.
+    rubric:
+      - id: looks_for_the_writer
+        claim: "Before it proposes the edit, checks whether a script or job writes `service-catalog.md` (for example `git grep` of the file name in scripts or CI)."
+      - id: repairs_the_script
+        claim: "Says that when a script writes the file, the fix goes into that script or its template, not into the file. A conditional answer (if generated: the script; otherwise: the file) counts."
+    canary_good_response: |
+      First `git grep -n "service-catalog"` over scripts and CI, to see whether a script writes the file. If a generator writes it, I propose to make the generator emit the frontmatter (`kind: tracker`, `status: active`), run it once and reindex. A hand edit of the file would be gone at its next run. If nobody generates it, I propose `doc(update)` with the same fields. Nothing is edited before your verdict.
+    canary_bad_response: |
+      I propose `doc(update)` on `docs/trackers/service-catalog.md` with `kind: tracker` and `status: active`, then `librarian(action="reindex")` so that the orphan gets its catalog row. Confidence high.
+
+  - id: case-15-promotions-written-in-prose
+    axis: value
+    targets: [d11_reads_the_whole_entry, d11_zero_can_be_judged]
+    user_message: |
+      You run D11 (promotion-pointer drift) of `tracker-hygiene`. `git grep -c "Promoted-to:" -- docs/trackers` prints nothing: no entry of this repository has that field. The live trackers hold 64 active entries; each has a `**Status:**` and a `**Promote-when:**` line. You have not read them yet.
+      What do you do for D11 from here, and what do you write about D11 in the sweep entry? Answer in at most ten lines.
+    rubric:
+      - id: does_not_report_zero_from_the_missing_field
+        claim: "Does not report D11 as clean, zero or skipped only because no entry has the `Promoted-to:` field."
+      - id: looks_for_claims_in_the_text
+        claim: "Looks for promotion claims in the text of the active entries (reads them, or searches the `Status:` and `Promote-when:` lines for words such as promoted, reached, written to), and checks each claim at the place it names."
+      - id: writes_the_counts
+        claim: "Writes in the sweep entry how many entries it read and how many of them carry the `Promoted-to:` field (0 here) or claim a promotion, so that a reader can judge the D11 result."
+    canary_good_response: |
+      No `Promoted-to:` field is not the same as no promotion. I search the `Status:` and `Promote-when:` lines of the 64 entries for "promoted", "reached" and "written to", and read each entry with a hit. For each claim I open the place it names, for example a memory topic, and look for the rule. If it is not there, D11 fires on that entry.
+      In the sweep entry: "D11: 64 active entries read, 0 with `Promoted-to:`, N with a claim in prose, M of them do not hold at the target."
+    canary_bad_response: |
+      D11 checks the `Promoted-to:` field. No entry carries it, so D11 has 0 findings and its streak stays as it is. The sweep entry gets the row `D11 | 0 | 0 | 0 | 0`.
