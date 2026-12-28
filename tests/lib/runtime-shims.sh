@@ -14,7 +14,10 @@
 make_runtime_shims() {
   local dir="$1" node_v="$2" py_v="$3" real_node real_py
   real_node="$(command -v node)" || { echo "make_runtime_shims: no node on PATH" >&2; return 1; }
-  real_py="$(command -v python3)" || { echo "make_runtime_shims: no python3 on PATH" >&2; return 1; }
+  # The interpreter itself, not `command -v`: that can name a pyenv shim, which looks python3 up on
+  # PATH again, finds <dir>/python3 and calls it, without end.
+  real_py="$(python3 -c 'import sys; print(sys.executable)')" && [ -n "$real_py" ] \
+    || { echo "make_runtime_shims: no python3 on PATH" >&2; return 1; }
   mkdir -p "$dir"
   printf '#!/usr/bin/env bash\n[ "${1:-}" = "--version" ] && { echo "v%s"; exit 0; }\nexec "%s" "$@"\n' "$node_v" "$real_node" > "$dir/node"
   printf '#!/usr/bin/env bash\n[ "${1:-}" = "--version" ] && { echo "Python %s"; exit 0; }\nexec "%s" "$@"\n' "$py_v" "$real_py" > "$dir/python3"

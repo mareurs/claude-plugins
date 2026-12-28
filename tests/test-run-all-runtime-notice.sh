@@ -157,5 +157,22 @@ echo "$LIST" | grep -q "background-wake suites need" \
   && fail "--list: prints no notice" \
   || ok "--list: prints no notice"
 
+# 10. A python3 that is a version-manager shim (pyenv) looks python3 up on PATH without its own
+# directory. The pinned shim must forward to the interpreter, or the two call each other without
+# end. The fake shim gives up at the third call, so a regression fails and does not hang.
+mkdir -p "$TMP/pyenv"
+cat > "$TMP/pyenv/python3" <<EOF
+#!/usr/bin/env bash
+export FAKE_PYENV_DEPTH=\$(( \${FAKE_PYENV_DEPTH:-0} + 1 ))
+[ "\$FAKE_PYENV_DEPTH" -lt 3 ] || exit 99
+PATH="\${PATH//"$TMP/pyenv:"/}" exec python3 "\$@"
+EOF
+chmod +x "$TMP/pyenv/python3"
+GOT="$(PATH="$TMP/pyenv:$PATH"; make_runtime_shims "$TMP/shims-pyenv" 22.0.0 3.12.0
+       PATH="$TMP/shims-pyenv:$PATH" python3 -c 'print("RAN_PY")' 2>&1)"
+[ "$GOT" = "RAN_PY" ] \
+  && ok "python3 is a pyenv shim: the pinned python3 reaches the interpreter" \
+  || fail "python3 is a pyenv shim: the pinned python3 reaches the interpreter (got: $GOT)"
+
 echo "  ── run-all runtime notice: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
