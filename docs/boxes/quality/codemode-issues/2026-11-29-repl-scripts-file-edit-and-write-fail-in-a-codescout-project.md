@@ -1,14 +1,16 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: 'REPL scripts: file(), edit() and write() fail in a codescout project (Read answers an outline, Write and Edit are sandbox-only)'
+closed: 2026-12-28
 created: 2026-11-29
 entry_kind: bug
 log:
 - '2026-11-29 open created codescout:4aeeff76-6307-4a32-9bea-c0cf4ee12151'
 - '2026-12-08 edited:severity codescout:7e1e8036-5985-4b9b-8ddd-1812f9cf971c'
+- '2026-12-28 open -> fixed codescout:a703132e-7c6c-4bb0-a792-a09ab1016d6e'
 severity: medium
-status_since: 2026-11-29
+status_since: 2026-12-28
 ---
 
 **Problem.** In a codescout project the three file helpers of a Code Mode REPL script do not work: `file(path).text()` returns a codescout outline or a text with a stray newline, `edit()` fails, `write()` is refused. A script has no way to read or change a file except by calling `tools.mcp__codescout__read_file / edit_file / create_file` itself. The user wants them to work, even if the redirect contract of Read, Write and Edit is rewritten for scripts.
@@ -35,3 +37,10 @@ status_since: 2026-11-29
 **Decisions to settle:** (1) raw `$.fs.read` gives scripts the whole file and bypasses the outline policy for them; the user accepted rewriting the contract. (2) `create_file` outside the project root needs an @ack per new folder (box entry "writing a dev-mods file from a codescout session"): a script then gets the guard's deny, so say so in the note. (3) Update docs/superpowers/specs/2026-11-24-codescout-redirect-mod-design.md: its Bash, Write and Edit scope lines (65, 45) no longer match the code.
 
 **Workaround today:** call `tools.mcp__codescout__read_file / edit_file / create_file` from the script.
+
+## Closed
+
+Seen live on 2026-12-28 in a headless Code Mode script (build 2.1.358, codescout connected, one run each with the same prompt). Before d72f273f every fix below was dead: Claude Code had changed the id of a script's call and the redirect no longer knew it. After it: `file(p).text()` of a file of 1200 lines and 30186 bytes gave 30186 characters (before: an outline of 257); `write()` and `edit()` changed their files.
+
+- **SHA:** d72f273fa025c00c29860f7f2f298a70d37b7a02 (main)
+- **patch-id:** dd4df8716207e9795f7270f046dff813d54005bb
