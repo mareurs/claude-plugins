@@ -279,9 +279,11 @@ def strip_description(lines):
 
 def skill_readers(skill_files, rel):
     """Skill files that name the basename on a line that is not a migration pointer."""
-    tok = token_re(posixpath.basename(rel))
+    base = posixpath.basename(rel)
+    tok = token_re(base)
+    # The substring test is first: the regex alone costs 0.5 s a tracker over the installed skills.
     return sorted("skill:" + p for p, lines in skill_files
-                  if any(tok.search(ln) and "references/migration.md" not in ln for ln in lines))
+                  if any(base in ln and tok.search(ln) and "references/migration.md" not in ln for ln in lines))
 
 
 def survey(repo, profile_dir, stale_days, log_days):
