@@ -72,7 +72,7 @@
             "type": "command",
             "command": "node ${CLAUDE_PLUGIN_ROOT}/hooks/wake-on-job-end.mjs",
             "asyncRewake": true,
-            "timeout": 7200
+            "timeout": 7500
           }
         ]
       }

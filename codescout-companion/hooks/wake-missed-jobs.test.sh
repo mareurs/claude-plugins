@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Test for wake-missed-jobs.mjs: the UserPromptSubmit / SessionStart hook that
 # reports a codescout background job which ended while no watcher was alive
-# (the 30-minute heartbeat ends the only watcher; see
+# (the 120-minute heartbeat ends the only watcher; see
 # docs/issues/2026-11-11-background-job-past-30-minutes-loses-its-end-wake-...).
 #
 # Contract: stdout is one JSON object with hookSpecificOutput.additionalContext
@@ -63,6 +63,7 @@ run_hook c1 UserPromptSubmit sess-1
 C=$(ctx c1)
 [ "$CODE" = 0 ] && pass "missed end: exit 0" || fail "missed end: exit" "exit $CODE"
 case "$C" in *"@bg_00000001"*"exited 0"*) pass "missed end: names the handle and the exit code" ;; *) fail "missed end: message" "got: $C" ;; esac
+case "$C" in *"the watcher ended at the 120-minute heartbeat"*) pass "missed end: names the watcher's limit" ;; *) fail "missed end: limit" "got: $C" ;; esac
 case "$C" in *'run_command("tail -50 @bg_00000001")'*) pass "missed end: live server, offers the read" ;; *) fail "missed end: read hint" "got: $C" ;; esac
 [ "$(evname c1)" = "UserPromptSubmit" ] && pass "missed end: hookEventName echoes the event" || fail "hookEventName" "got '$(evname c1)'"
 

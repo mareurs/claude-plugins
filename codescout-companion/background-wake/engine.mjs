@@ -3,7 +3,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {eventId,jobKey,validateWatchRequest} from './model.mjs';
 import {readCurrentWatch} from './watch-map.mjs';
 
-export const defaultPolicy=Object.freeze({pollMs:1000,recordGraceMs:5000,deadlineMs:1800000,leaseMs:30000,renewMs:10000,retryDelaysMs:[1000,2000,4000]});
+export const defaultPolicy=Object.freeze({pollMs:1000,recordGraceMs:5000,deadlineMs:7200000,leaseMs:30000,renewMs:10000,retryDelaysMs:[1000,2000,4000]});
 const realClock={now:()=>Date.now(),sleep:(ms,signal)=>delay(ms,undefined,{signal})};
 const resultOf=(tx)=>({state:tx.receipt?.state||'failed',eventId:tx.receipt?.event.eventId,reason:tx.reason});
 
@@ -11,7 +11,7 @@ const resultOf=(tx)=>({state:tx.receipt?.state||'failed',eventId:tx.receipt?.eve
 export async function runWatch(input,{store,platform,adapter,clock=realClock,signal,policy={}}){
   const request=validateWatchRequest(input);
   const p={...defaultPolicy,...policy};
-  if(![p.pollMs,p.leaseMs,p.renewMs,p.deadlineMs].every(n=>Number.isSafeInteger(n)&&n>0)||p.deadlineMs>7000000||p.renewMs>=p.leaseMs)throw new Error('invalid watcher policy');
+  if(![p.pollMs,p.leaseMs,p.renewMs,p.deadlineMs].every(n=>Number.isSafeInteger(n)&&n>0)||p.deadlineMs>7300000||p.renewMs>=p.leaseMs)throw new Error('invalid watcher policy');
   const started=clock.now();
   let absentSince;
   const tx=(event,op,fields={})=>store.transact({op,eventId:event.eventId,nowMs:clock.now(),...fields});

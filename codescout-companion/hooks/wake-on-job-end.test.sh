@@ -333,9 +333,43 @@ printf '%s' "$(mkinput spawn "$R")" | env "$PD" node --import 'data:text/javascr
 ERR=$(cat "$TMP/c21c.err")
 expect "uncaught exception in a timer exits 0, not 1" 0 ""
 
-# 22. CODESCOUT_WAKE_DEADLINE_SECS: clamped below the 7200 s hook timeout; junk -> 1800
-DL=$(node -e 'import(process.argv[1]).then(m => console.log([m.deadlineSecsOf("7200"), m.deadlineSecsOf("99999"), m.deadlineSecsOf("60"), m.deadlineSecsOf("abc"), m.deadlineSecsOf("-5"), m.deadlineSecsOf("0"), m.deadlineSecsOf(undefined)].join(",")))' "file://$HOOK" 2>&1)
-[ "$DL" = "7000,7000,60,1800,1800,1800,1800" ] && pass "deadline: clamped to 7000, junk defaults to 1800" || fail "deadline parsing" "got '$DL'"
+# 22. CODESCOUT_WAKE_DEADLINE_SECS: clamped to 7300; junk -> 7200
+DL=$(node -e 'import(process.argv[1]).then(m => console.log([m.deadlineSecsOf("7300"), m.deadlineSecsOf("99999"), m.deadlineSecsOf("60"), m.deadlineSecsOf("abc"), m.deadlineSecsOf("-5"), m.deadlineSecsOf("0"), m.deadlineSecsOf(undefined)].join(",")))' "file://$HOOK" 2>&1)
+[ "$DL" = "7300,7300,60,7200,7200,7200,7200" ] && pass "deadline: clamped to 7300, junk defaults to 7200" || fail "deadline parsing" "got '$DL'"
+
+# 22b. Claude Code kills the watcher at the hook timeout, silently: it must be above the cap.
+HT=$(node -e 'const h=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));console.log(h.hooks.PostToolUse.flatMap(e=>e.hooks).filter(x=>x.command.includes("wake-on-job-end")).map(x=>x.timeout).join(","))' "$SCRIPT_DIR/hooks.json" 2>&1)
+[ "$HT" = "7500" ] && pass "hooks.json: the watcher's timeout is 7500 s, above the 7300 s cap" || fail "hooks.json watcher timeout" "got '$HT'"
+
+# 22c. the default limit of watch() on a simulated clock: a job of 100 minutes gets its end wake
+# from the first watcher; one of 125 minutes gets "still running" at 120, and a second watcher its end.
+cat >"$TMP/clock.mjs" <<'JS'
+import { readFileSync, writeFileSync } from 'node:fs';
+const [hook, record, minutes] = process.argv.slice(2);
+const { watch } = await import(hook);
+const start = Date.now();
+let now = start;
+Date.now = () => now;
+globalThis.setTimeout = (fn, ms) => {
+  now += ms;
+  const rec = JSON.parse(readFileSync(record, 'utf8'));
+  if (rec.state === 'running' && now - start >= minutes * 60000)
+    writeFileSync(record, JSON.stringify({ ...rec, state: 'exited', exit_code: 0, finished_at: new Date(now).toISOString() }));
+  queueMicrotask(fn);
+};
+writeFileSync(record, JSON.stringify({ ...JSON.parse(readFileSync(record, 'utf8')), started_at: new Date(start).toISOString() }));
+for (let n = 1; n <= 2; n++) {
+  const r = await watch({ handle: '@bg_00000001', record, pollMs: 10000 });
+  console.log(`${n} at ${Math.round((now - start) / 60000)} min: exit ${r.exit}: ${r.message}`);
+  if (/ended: exited/.test(r.message)) break;
+}
+JS
+R="$TMP/r22c.json"; mkrec "$R" running "$$" null
+OUT=$(node "$TMP/clock.mjs" "file://$HOOK" "$R" 100 2>&1)
+case "$OUT" in "1 at 100 min: exit 2: "*"ended: exited 0"*) pass "100-minute job: the first watcher sends the end wake" ;; *) fail "100-minute job" "got: $OUT" ;; esac
+R="$TMP/r22d.json"; mkrec "$R" running "$$" null
+OUT=$(node "$TMP/clock.mjs" "file://$HOOK" "$R" 125 2>&1)
+case "$OUT" in "1 at 120 min: exit 2: "*"still running after 120 min"*"2 at 125 min: exit 2: "*"ended: exited 0"*) pass "125-minute job: still running at 120, then the end wake" ;; *) fail "125-minute job" "got: $OUT" ;; esac
 
 # 23. the heartbeat reports the job's real age (record started_at), not the watcher's deadline
 R="$TMP/r23.json"; mkrec "$R" running "$$" null 'rec.started_at = new Date(Date.now() - 100*60000).toISOString()'

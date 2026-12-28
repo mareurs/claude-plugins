@@ -1,7 +1,7 @@
 // UserPromptSubmit + SessionStart hook — report a codescout background job whose
 // end wake never reached this session.
 //
-// wake-on-job-end.mjs ends its only watcher at the 30-minute heartbeat. A job that
+// wake-on-job-end.mjs ends its only watcher at the 120-minute heartbeat. A job that
 // ends later wakes nobody unless the session read the job after the heartbeat.
 // This hook is the safety net that does not depend on the model: at the next
 // prompt (or session start) it looks at the jobs THIS session armed (the map
@@ -138,7 +138,7 @@ async function main() {
   const context = [];
   if (lines.length > 0) {
     context.push(
-      'No end wake reached this session for these background jobs (the watcher ended at the 30-minute heartbeat, or the session was closed). ' +
+      'No end wake reached this session for these background jobs (the watcher ended at the 120-minute heartbeat, or the session was closed). ' +
         lines.join(' '),
     );
   }
