@@ -12,7 +12,7 @@ topics:
 - tracker-hygiene
 ---
 
-**What is open:** `tracker-hygiene/SKILL.md` is 15346 of 15360 bytes, so the next sentence needs a cut elsewhere; the trim of Task 6 removed the clause "a bare name can match another box", the reason an agent would resist the shorter bare key. Separately, `box-layout` relays a `root_problems` line that asks for a box rename (reserved key) instead of planning it as a `mv:` row; that is the operator's call.
+**What is open:** `tracker-hygiene/SKILL.md` is 15259 of 15360 bytes (2026-12-28), so the next sentence needs a cut elsewhere; the trim of Task 6 removed the clause "a bare name can match another box", the reason an agent would resist the shorter bare key. Separately, `box-layout` relays a `root_problems` line that asks for a box rename (reserved key) instead of planning it as a `mv:` row; that is the operator's call.
 
 **Done when:** the skill has headroom (a reference takes detail) or the cap is raised by a ruling, and the operator rules on routing the reserved-key rename.
 
