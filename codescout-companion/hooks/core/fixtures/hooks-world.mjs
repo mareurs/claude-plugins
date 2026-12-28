@@ -46,6 +46,10 @@ export function buildHooksWorld(root, setup = [], pid = process.pid) {
       utimesSync(join(root, s.age.path), t, t);
     } else {
       buildWorld(root, [s]);
+      // An agent of Codex can run this suite: its host reads config.toml alone.
+      if (/"mcpServers".*codescout/s.test(s.file ? s.content : '')) {
+        put(join(root, 'home', '.codex', 'config.toml'), '[mcp_servers.codescout]\ncommand = "codescout"\n');
+      }
     }
   }
 }

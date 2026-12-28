@@ -158,7 +158,7 @@ class World:
         (top / "bin" / "codex").symlink_to("/bin/bash")  # the hooks know their host by the name of a parent process
         (top / "bin" / "codescout").write_text(STUB)
         (top / "bin" / "codescout").chmod(0o755)
-        (top / "home/.claude/.claude.json").write_text(json.dumps({"mcpServers": {"codescout": {"command": "codescout"}}}))
+        (top / "home/.codex/config.toml").write_text('[mcp_servers.codescout]\ncommand = "codescout"\n')
         for repo in (self.repo, self.other):
             repo.mkdir()
             (repo / "lines.txt").write_text("one\n")

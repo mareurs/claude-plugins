@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { nodeIo } from '../io-node.mjs';
 import * as legacy from '../lib.mjs';
+import { detect } from '../detect.mjs';
 import {
   resolveProjectRoot, gitLayout, isCodescoutTool, isWriteOperation, inputPath, callPaths, normalizedToolName,
   breakerFile, refreshLivenessStamp, resolveCodescoutBinary, detectFacts, ownAncestry, isCodexHost,
@@ -25,7 +26,8 @@ const initRepo = (dir) => {
   git(dir, 'add', 'f');
   git(dir, 'commit', '-qm', 'i');
 };
-const withEnv = (extra) => ({ ...io, env: (n) => (n in extra ? extra[n] : io.env(n)) });
+// No pid: the host is not the agent that runs this suite.
+const withEnv = (extra) => ({ ...io, pid: undefined, env: (n) => (n in extra ? extra[n] : io.env(n)) });
 const withEnvPid = (extra) => ({ ...withEnv(extra), pid: process.pid });
 
 test('resolveProjectRoot', async () => {
@@ -156,10 +158,10 @@ test('detectFacts finds a server by its key when a wrapper hides the word from c
     writeFileSync(join(wrapped, '.mcp.json'), JSON.stringify({ mcpServers: { codescout: { command: '/opt/cs/bin/cs-mcp', args: ['start'] } } }));
     const other = tmp();
     writeFileSync(join(other, '.mcp.json'), JSON.stringify({ mcpServers: { files: { command: '/opt/bin/fs-mcp', args: ['start'] } } }));
-    assert.equal((await detectFacts(wrapped, io)).HAS_CODESCOUT, 'true');
-    assert.equal(legacy.detectFor(wrapped).HAS_CODESCOUT, 'true');
-    assert.equal((await detectFacts(other, io)).HAS_CODESCOUT, 'false');
-    assert.equal(legacy.detectFor(other).HAS_CODESCOUT, 'false');
+    assert.equal((await detectFacts(wrapped, withEnv({}))).HAS_CODESCOUT, 'true');
+    assert.equal(detect(wrapped, home, null).HAS_CODESCOUT, 'true');
+    assert.equal((await detectFacts(other, withEnv({}))).HAS_CODESCOUT, 'false');
+    assert.equal(detect(other, home, null).HAS_CODESCOUT, 'false');
   } finally {
     for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];
     Object.assign(process.env, saved);
