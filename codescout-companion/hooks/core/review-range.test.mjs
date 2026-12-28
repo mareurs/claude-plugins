@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { nodeIo } from '../io-node.mjs';
@@ -13,11 +13,14 @@ import { postTool } from './post-tool.mjs';
 const ME = 'f42df70a-0593-4712-9136-c96c5b3e4928';
 const PEER = '097928bc-cddd-4b86-94ea-4b1edcde9ae7';
 const AGY = '9bb52739-139c-415c-b94d-93334dcc2d2c';
+const dirs = [];
+process.on('exit', () => { for (const d of dirs) rmSync(d, { recursive: true, force: true }); });
 const noFacts = async () => assert.fail('no detection for this check');
 
 /** A repository with one base commit, then one commit per `[subject, trailer value, body?]`. */
 function packageOf(commits, { name = 'review-aaaaaaa..bbbbbbb.diff', log = [] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'review-range-'));
+  dirs.push(dir);
   const git = (...a) =>
     execFileSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@example.com', '-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', ...a], { cwd: dir, encoding: 'utf8' });
   git('init', '-q');

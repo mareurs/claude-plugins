@@ -247,8 +247,9 @@ test('the miner payload has no write scope, no scratch line and no way out of th
       for (const cwd of [root, wt]) {
         const where = `${isolated ? 'isolated' : 'shared'} ${cwd === wt ? 'worktree' : 'main'}`;
         const miner = runHook(dir, { cwd, agent_type: 'context-miner', session_id: 's1' });
+        const text = miner.replaceAll(dir, ''); // the path of the temporary folder can hold any word
         for (const gone of ['Exception: if your task names a different project root', 'edit_code', 'edit_file', 'create_file', 'scratch', 'STEP 0', 'Add mcp__codescout__', "call doc '<json>'", 'your brief names']) {
-          assert.ok(!miner.includes(gone), `${where}: miner payload must not hold ${gone}`);
+          assert.ok(!text.includes(gone), `${where}: miner payload must not hold ${gone}`);
         }
         assert.ok(miner.includes('ToolSearch call: select:mcp__codescout__symbols,'), where);
         assert.ok(miner.includes('Do this even when the prompt you were sent names only Read and Write.'), where);
