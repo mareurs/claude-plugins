@@ -1,14 +1,16 @@
 ---
 kind: entry
-status: inbox
+status: fixed-verified
 title: 'A subagent pays 14 to 31 calls to read one 83 to 175 KB text file: native `Read` is blocked outside four exemptions and `read_file` returns about 9 KB per call'
+closed: 2026-12-28
 created: 2026-12-20
 entry_kind: friction
 friction_kind: gate-too-strict
 log:
 - '2026-12-20 inbox created codescout:ed4fc7b4-ee55-4681-b51b-c8fc01684e32'
+- '2026-12-28 inbox -> fixed-verified codescout:a703132e-7c6c-4bb0-a792-a09ab1016d6e'
 severity: med
-status_since: 2026-12-20
+status_since: 2026-12-28
 tool: read_file
 ---
 
@@ -33,3 +35,12 @@ tool: read_file
 **Dispatch defect on my side, recorded so the number is read correctly:** I tested the brief's read path in the main session only, never as a subagent. The reports are the first time I saw the block.
 
 **Moved from:** codescout `quality/frictions` entry `2026-11-21-a-subagent-pays-14-to-31-calls-to-read-one-83-to-175-kb-text` (2026-12-20): the text or hook named here lives in this repository.
+
+## Closed
+
+Native `Read` of the Claude Code session scratchpad passes the guard (`isScratchpad` in `hooks/core/guard-rules.mjs`, the engine's own path rule). A session that works inside a scratchpad keeps the guard. Released in codescout-companion 1.30.9.
+
+**Seen live, 2026-12-28 (one run, 0.42 USD):** a sonnet subagent of a headless session read a file of 124 KB with 2 native `Read` calls and no refusal.
+
+- **SHA:** 593699dde5f4e2832b95b8cd4448e458c786117c, 1808aa001733757a1689ff9e51db3cd3ae684a66 (main)
+- **patch-id:** 373b879cb75fe8f0ceacaef28f9471ee5c3274c5, 0e53d96479a1bc8d0255a04e234e94b0fcc58be5
