@@ -37,7 +37,7 @@ import { briefed, registerBoxTool, startBoxTool } from './box-tool.ts'
 //   Read, Grep, Glob - every call the guard would deny (exemptReason of guard-rules.mjs says which
 //                      calls it lets through: images, skill payloads, harness output, config dirs)
 //   Write, Edit      - only inside claude-plugins/redirect-probe-sandbox/
-//   Bash             - every command except a background one (SAFE_BASH below only sets `effect`)
+//   Bash             - every command except a background one
 //   Monitor          - a refusal that names the fix, when the pool holds run_command (monitorRefused)
 // The mod stands aside, and the next hook (the guard) decides, when:
 //   - block_reads is false in .claude/codescout-companion.json (or codescout-routing.json) and the
@@ -126,7 +126,7 @@ async function readRaw($: any, e: { file_path: string; offset?: number; limit?: 
 const sq = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`
 async function shellOut($: any, e: any, command: string): Promise<{ exit_code: number; stdout: string } | null> {
   try {
-    const res = await callCs($, e, 'run_command', { command, effect: 'read' })
+    const res = await callCs($, e, 'run_command', { command })
     const out = JSON.parse(blocksOf(res)[0] ?? '')
     if (res.isError || typeof out.exit_code !== 'number' || out.output_id || out.pending_ack) return null
     return { exit_code: out.exit_code, stdout: String(out.stdout ?? '') }
@@ -216,8 +216,6 @@ async function readViaShell($: any, e: { file_path: string; offset?: number; lim
     },
   }
 }
-// One simple read-only command: no chaining, redirection, pipes or substitution. Sets `effect: 'read'`.
-const SAFE_BASH = /^(ls|pwd|echo|date|wc|git (status|log|diff|branch))(\s[^;&|<>`$\n]*)?$/
 
 type Env = { home: string; configDir: string }
 
@@ -780,7 +778,7 @@ export const register: Register = on => {
   // Archive checks must run before Bash can execute through the redirect.
   registerSddCleanupGuard(on)
 
-  // ---- Bash -> codescout run_command (every command; SAFE_BASH only picks `effect`) --------
+  // ---- Bash -> codescout run_command (every command) --------
   // A REPL script's call (tool_use_id repl_<uuid>) is run for the script, with its whole output (runForScript).
   // A subagent with its own project gets a deny wherever another caller's call is passed on.
   // A call that was sent may have run, so its failure is answered here: the guard would say that it was not run.
@@ -813,7 +811,6 @@ export const register: Register = on => {
       const args: Record<string, unknown> = {
         command,
         timeout_secs: Math.ceil((e.timeout ?? 120000) / 1000),
-        effect: SAFE_BASH.test(e.command.trim()) ? 'read' : 'write',
       }
       sent = fmtCall('run_command', args)
       const res = await callCs($, e, 'run_command', args)

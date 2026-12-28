@@ -119,7 +119,7 @@ export const register: Register = on => {
       await put($, 'host', {
         'tool.list': (await $.tool.list()).filter((t: any) => ['Bash', 'mcp__codescout__run_command'].includes(t.name)).map(brief),
         'mcp.call': {
-          run_command: await mcp('run_command', { command: "echo '== 4 passed in 0.10s =='", effect: 'read' }),
+          run_command: await mcp('run_command', { command: "echo '== 4 passed in 0.10s =='" }),
           read_file: await mcp('read_file', { path: e.file_path }),
           read_file_range: await mcp('read_file', { path: e.file_path, offset: 2, limit: 2 }),
           read_file_head: await mcp('read_file', { path: 'n300.txt' }),

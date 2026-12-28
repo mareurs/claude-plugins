@@ -373,7 +373,7 @@ test('Bash: a simple read-only command shows codescout run_command and its own r
   const a: any = await $.tool.call({ tool: 'Bash', command: 'echo hello' })
 
   expect(a.result).toEqual({ stdout: reply, stderr: '', interrupted: false })
-  expect(a.context[0]).toContain('native Bash ran as codescout run_command(command="echo hello", timeout_secs=120, effect="read")')
+  expect(a.context[0]).toContain('native Bash ran as codescout run_command(command="echo hello", timeout_secs=120)')
   expect(a.context[0]).toContain('Bash is not used here')
 })
 
@@ -400,9 +400,9 @@ test('Bash: a review package that holds commits of another session is named on t
   expect(own.context.length).toBe(1)
 })
 
-// Any other command (chaining, pipes, jq, make) is answered by run_command too; effect is telemetry only.
+// Any other command (chaining, pipes, jq, make) is answered by run_command too.
 for (const command of ['echo a && echo b', 'echo a; uname -sr', 'jq -r .version package.json', 'ls | wc -l', 'make']) {
-  test(`Bash: ${command} is answered by run_command with effect write`, async ($, on) => {
+  test(`Bash: ${command} is answered by run_command`, async ($, on) => {
     const seen: Array<Record<string, unknown>> = []
     const reply = JSON.stringify({ exit_code: 0, stdout: 'x\n', stderr: '' })
     setup(on)
@@ -413,7 +413,7 @@ for (const command of ['echo a && echo b', 'echo a; uname -sr', 'jq -r .version 
 
     const r: any = await $.tool.call({ tool: 'Bash', command })
 
-    expect(seen).toEqual([{ tool: 'run_command', command, timeout_secs: 120, effect: 'write' }])
+    expect(seen).toEqual([{ tool: 'run_command', command, timeout_secs: 120 }])
     expect(r.result).toEqual({ stdout: reply, stderr: '', interrupted: false })
   })
 }
@@ -695,7 +695,6 @@ for (const [who, call, folder, own] of [
 
     const [run, ...rest] = seen
     expect(run.args.command).toBe(own ? `cd ${OWN} || exit 1; git status` : 'git status')
-    expect(run.args.effect).toBe('read')
     expect(rest.map(e => e.args.path)).toEqual([own ? OWN : undefined, own ? `${OWN}/src` : 'src', '/x/y', '~/z'].flatMap(p => [p, p]))
     expect(bash.context[0].includes(`cd ${OWN}`)).toBe(own)
   })

@@ -104,7 +104,7 @@ AUTO=$(jq -n '{
   session_id: "sess-1",
   agent_id: "agent-a",
   permission_mode: "auto",
-  tool_input: {command: "echo ok", effect: "read"}
+  tool_input: {command: "echo ok"}
 }')
 check "auto-mode-silent" "" "$(run "$AUTO")"
 # The skip is keyed on "auto" alone: every other mode keeps the stamp.
