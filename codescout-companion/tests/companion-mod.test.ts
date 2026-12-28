@@ -428,6 +428,21 @@ for (const command of ['echo a && echo b', 'echo a; uname -sr', 'jq -r .version 
   })
 }
 
+// Claude Code 2.1.358 names a script's call toolu_cc_<32 hex>; until 2.1.352 it was repl_<uuid>. The model's own is toolu_01….
+test('a script call is known by both ids of Claude Code, and the call of the model is not one', async ($, on) => {
+  setup(on, { run: () => ({ exitCode: 0, stdout: 'whole\n' }) })
+  on('mcp.call', () => ok('1 line\n\nx'))
+
+  for (const id of ['repl_0f', 'toolu_cc_a648f60549514b1']) {
+    const b: any = await $.tool.call({ tool: 'Bash', command: 'git log', tool_use_id: id } as any)
+    expect(b.result?.stdout, id).toBe('whole\n')
+    const w: any = await $.tool.call({ tool: 'Write', file_path: '/x/new.txt', content: 'x', tool_use_id: id } as any)
+    expect(w.deny, id).toBe(undefined)
+  }
+  const w: any = await $.tool.call({ tool: 'Write', file_path: '/x/new.txt', content: 'x', tool_use_id: 'toolu_015C7aEazLEcHnq1Pj' } as any)
+  expect(w.deny).toBe(FALLTHROUGH)
+})
+
 // A call made by a REPL script (tool_use_id repl_<uuid>) is run in a process of its own, and `$` reads the whole output:
 // run_command would cut a long one into a buffer, and a script that splits the text would go on with the head.
 // The model's own call goes through run_command, as before.
