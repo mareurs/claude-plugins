@@ -11,7 +11,7 @@ PASS=0; FAIL=0
 pass() { echo "PASS: $1"; PASS=$((PASS+1)); }
 fail() { echo "FAIL: $1 -- $2"; FAIL=$((FAIL+1)); }
 
-for f in catalog-repair d10-distill d11-promotion supersedes memory-drift degradation layout-notes; do
+for f in catalog-repair d7-entry-defects d10-distill d11-promotion supersedes memory-drift degradation layout-notes; do
   [ -f "$SCRIPT_DIR/references/$f.md" ] && pass "references/$f.md exists" \
     || fail "references/$f.md exists" "missing file"
   grep -q "references/$f.md" "$SKILL" && pass "SKILL.md names references/$f.md" \
@@ -37,6 +37,7 @@ while IFS='|' read -r f needle; do
 done <<'NEEDLES'
 catalog-repair|### Why the sweep is invalid until then
 supersedes|The direction is the trap
+d7-entry-defects|Renumber the entry
 d10-distill|D10 distill-then-archive — the session-log decay policy
 d11-promotion|D11 promotion-pointer drift — check the target, never the entry
 degradation|a pinned-not-activated sweep silently runs at most half the detectors
@@ -212,6 +213,10 @@ done
 row_has D7 'a prefix can be prose' "D7 reads the line before it calls a prefix undefined"
 row_has D7 'an inventory row has `defects`' "D7 takes the defects of the inventory"
 row_has D7 'ask whose edit it is' "D7 does not commit a peer's edit"
+for c in entry_defined_twice validity_unparseable cited_prefix_with_no_definer entry_conditional_past_due 'line N' uncommitted; do
+  grep -qF "| \`$c\`" "$SCRIPT_DIR/references/d7-entry-defects.md" && pass "d7-entry-defects.md repairs $c" \
+    || fail "d7-entry-defects.md repairs $c" "no row"
+done
 row_has D3 'a commit over many trackers is no work' "D3 says what the idle clock leaves out"
 row_has D4 'repair the script' "D4 repairs the script that writes a generated file"
 row_has D11 'no destination named' "D11 fires on a promoted status that names no place"
