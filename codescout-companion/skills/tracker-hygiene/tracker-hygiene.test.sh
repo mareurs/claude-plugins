@@ -247,7 +247,7 @@ row_has D2 'joins the archive batch' "a D2 move into the archive shows its open 
 skill_has 'archive moves, then the other edits, then the index, once, against the final paths' "Phase 5 has one order of edits"
 skill_has 'judge D3 and D10 by the `days_idle` of Phase 2' "the sweep's own edits do not reset the idle clock"
 skill_has 'tracker table in `CLAUDE.md` or `AGENTS.md`' "the index can live in the agent file"
-for d in D1 D2 D3 D4 D5 D7 D8 D10 D11 D12 D13 D14; do
+for d in D1 D2 D3 D4 D5 D7 D8 D10 D11 D12 D13 D14 D15 D16; do
   [ "$(grep -cE "^\| $d " "$TPL")" = 2 ] && pass "$d is in the trust table and in the sweep table" \
     || fail "$d is in the trust table and in the sweep table" "$(grep -cE "^\| $d " "$TPL") rows"
 done

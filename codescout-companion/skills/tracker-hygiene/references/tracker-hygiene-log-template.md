@@ -20,6 +20,8 @@ Batch-approval graduation is per detector, earned from this table. A detector en
 | D12 oversized-tracker | individual | 0 | — |
 | D13 memory-drift | individual | 0 | — |
 | D14 instruction-surface drift | individual | — | — |
+| D15 layout-note | individual | 0 | — |
+| D16 stale-collection | individual | 0 | — |
 
 D3, D8, D10 and the D2 moves into the archive form the archive batch from the first sweep, outside graduation. A D10 distill the operator picks runs its own gates, one per step. D14 always uses one decision per finding.
 
@@ -42,6 +44,8 @@ D3, D8, D10 and the D2 moves into the archive form the archive batch from the fi
 | D12 oversized-tracker | 0 | 0 | 0 | 0 |
 | D13 memory-drift | 0 | 0 | 0 | 0 |
 | D14 instruction-surface drift | 0 | 0 | 0 | 0 |
+| D15 layout-note | 0 | 0 | 0 | 0 |
+| D16 stale-collection | 0 | 0 | 0 | 0 |
 
 **Archive batch** (D2, D3, D8, D10; decision `archive`, `reject: <reason>`, `defer` or `distill`; open entries filed: the bug keys or files, or `none`):
 
