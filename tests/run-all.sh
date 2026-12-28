@@ -8,6 +8,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 FAILED=()
+DISK_FULL=()
 
 # Test isolation: one codescout state sandbox for the whole suite, removed on
 # exit. Without it, any test piping a synthetic session_id into
@@ -199,14 +200,22 @@ for f in "${SUITES[@]}"; do
     fi
   fi
   echo "▶ $base"
-  if case "$f" in
+  # awk passes each line on at once and exits 3 when one says that the disk is full. It writes no file: the
+  # disk may be full. Wordings: bash and coreutils, node's ENOSPC, and EDQUOT, which node cannot name.
+  # Tests: tests/test-run-all-disk-full.sh.
+  set +e
+  case "$f" in
     *.mjs) node --experimental-strip-types "$f" ;;
     *) bash "$f" ;;
-  esac
-  then
-    :
-  else
+  esac 2>&1 | LC_ALL=C awk '
+    { print; fflush() }
+    tolower($0) ~ /no space left on device|disk quota exceeded|unknown system error -122/ { full = 1 }
+    END { exit full ? 3 : 0 }'
+  codes=("${PIPESTATUS[@]}")
+  set -e
+  if [ "${codes[0]}" -ne 0 ]; then
     FAILED+=("$base")
+    [ "${codes[1]}" -ne 3 ] || DISK_FULL+=("$base")
   fi
   echo ""
 done
@@ -247,6 +256,10 @@ if [ "${#FAILED[@]}" -eq 0 ]; then
 else
   echo "✗ Failed suites: ${FAILED[*]}"
   [ -n "$WS_NOTICE" ] && { echo ""; echo "$WS_NOTICE"; }
+  if [ "${#DISK_FULL[@]}" -ne 0 ]; then
+    echo ""
+    echo "⚠ The disk was full in: ${DISK_FULL[*]}. Free space in ${TMPDIR:-/tmp}, then run them again."
+  fi
   exit 1
 fi
 }
