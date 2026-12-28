@@ -9,7 +9,7 @@ import { fetchRootView, findHotCollections, hotViewBlock } from './hot-view.mjs'
 // a change of a word must fail this file, because it needs a new run.
 const COUNTS = 'OPEN ENTRIES (`codescout box <name>` lists one collection):';
 const INSTRUCTION =
-  'Before your first change, run `codescout box find "<the thing you change>"`: what is filed about it (a decision, a ruling, ' +
+  'Before your first change, run `codescout box find --meaning "<the thing you change>"`: what is filed about it (a decision, a ruling, ' +
   'a fix that was tried) decides the change. Before you report or pick open work, read the collections above. ' +
   'An entry about something else is not your task.';
 const block = (counts) => `${COUNTS} ${counts}.\n${INSTRUCTION}\n\n`;

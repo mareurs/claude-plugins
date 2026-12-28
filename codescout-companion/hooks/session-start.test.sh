@@ -680,7 +680,7 @@ printf '{"pid":%s,"sessionId":"hv-startup"}' "$$" > "$HV_CFG/sessions/$$.json"
 HV_START=$(CS_COMPANION_HARNESS= hv_ctx startup)
 rm -f "$HV_CFG/sessions/$$.json"
 echo "$HV_START" | grep -q -x -F -- "$HV_LINE" \
-  && echo "$HV_START" | grep -q -F 'Before your first change, run `codescout box find "<the thing you change>"`' \
+  && echo "$HV_START" | grep -q -F 'Before your first change, run `codescout box find --meaning "<the thing you change>"`' \
   && pass "hot view: startup injects the count of a collection that declares hot_cap, and the instruction" \
   || fail "hot view: startup context lacks the OPEN ENTRIES block"
 grep -q -x -F "box --project $HV_REPO --json" "$HV_LOG" && ! grep -q "^hot-view" "$HV_LOG" \

@@ -91,7 +91,7 @@ A bug found in a review or while debugging gets a test together with its fix.
 
 ## Decision Conflicts — an Opus subagent proposes
 
-The decisions of codescout bind here too. Before a fix or a change that needs a decision, search both: `codescout box find --meaning "<words>"; codescout box --project ../codescout find --meaning "<words>"`. On a conflict with one of them or with a rule of this file, do not pick a side: a subagent with `model: "opus"` proposes to keep, amend or supersede the decision, and the user sees the proposal before the fix lands.
+The decisions of codescout bind here too. Before a fix or a change that needs a decision, search there too: `codescout box --project ../codescout find --meaning "<words>"`. On a conflict with one of them or with a rule of this file, do not pick a side: a subagent with `model: "opus"` proposes to keep, amend or supersede the decision, and the user sees the proposal before the fix lands.
 
 ## Git Workflow
 
