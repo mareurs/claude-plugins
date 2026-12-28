@@ -1,7 +1,7 @@
 ---
 id: '40b11eb5ae97a839'
 kind: tracker
-status: active
+status: archived
 title: Passover — harness-neutral session identity — 2026-10-10
 tags:
 - passover
@@ -9,6 +9,7 @@ tags:
 - provenance
 topic: harness-neutral-session-identity
 time_scope: dated:2026-10-10
+archived_on: 2026-12-28
 branch: main
 origin_session_id: 01a12505-eb95-76a1-911a-4610c7b95ab3
 ---
@@ -29,7 +30,7 @@ Fresh Claude Code 2.1.296 processes were launched under all three existing profi
 
 
 
-> **Current checkpoint — 2026-11-07.** The older implementation/integration notes below are historical. Fresh installed Codex 0.167.0 native write and same-root resume succeeded; actual `fmt-mine.sh` exited 1 with UNKNOWN because opaque wrappers still prevent complete execution evidence. Independent before/after hashes match. See [normalized evidence](../evidence/2026-11-07-native-identity.json) and the [[2026-11-07-native-execution-provenance-design|draft follow-up design]]. The follow-up requires a native execution stream plus a cooperative checkout write fence, and has no remaining Important design-review findings. It is awaiting user design approval; no follow-up product implementation, release or profile change has been made. Before resuming, verify current working trees and the parent issue rather than applying the historical patch instructions below.
+> **Current checkpoint — 2026-11-07.** The older implementation/integration notes below are historical. Fresh installed Codex 0.167.0 native write and same-root resume succeeded; actual `fmt-mine.sh` exited 1 with UNKNOWN because opaque wrappers still prevent complete execution evidence. Independent before/after hashes match. See [normalized evidence](../../evidence/2026-11-07-native-identity.json) and the [[2026-11-07-native-execution-provenance-design|draft follow-up design]]. The follow-up requires a native execution stream plus a cooperative checkout write fence, and has no remaining Important design-review findings. It is awaiting user design approval; no follow-up product implementation, release or profile change has been made. Before resuming, verify current working trees and the parent issue rather than applying the historical patch instructions below.
 
 ## Next actions
 

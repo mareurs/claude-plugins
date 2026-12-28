@@ -1,17 +1,18 @@
 ---
 id: '399f21aefc4471d3'
 kind: tracker
-status: draft
+status: archived
 title: Session Log — harness identification and project migration
 tags:
 - session-log
 - harnesses
 topic: harness-identification
+archived_on: 2026-12-28
+entry_high_water_F: 5
+entry_high_water_W: 2
 entry_prefix:
 - F
 - W
-entry_high_water_F: 5
-entry_high_water_W: 2
 ---
 
 # Session Log — harness identification and project migration
@@ -24,10 +25,10 @@ entry_high_water_W: 2
 | ID | Date | Sev | Cat | Status | Title |
 |---|---|---|---|---|---|
 | F-5 | 2026-11-14 | low | instrument | mitigated | **No OpenCode instruction-file rule is measured; README is for 2.1.3, host is 2.2.7** — `debug config` does not show them |
-| F-4 | 2026-11-14 | med | substrate | open | **OpenCode plugins are symlinked into a worktree on branch pr11-local, not main** — content equal today, link fragile |
-| F-3 | 2026-11-14 | med | architectural | open | **The D3 generator for CLAUDE.local.md and AGENTS.override.md is designed, not built** — a routing design must not duplicate it |
-| F-2 | 2026-11-14 | med | drift | open | **Root AGENTS.md is a stale hand-kept copy of CLAUDE.md** — contradicts itself on profile count |
-| F-1 | 2026-11-14 | low | scope | open | **Install scripts for pi, opencode and copilot already exist** — the issue gap is project instruction files only |
+| F-4 | 2026-11-14 | med | substrate | closed | **OpenCode plugins are symlinked into a worktree on branch pr11-local, not main** — content equal today, link fragile |
+| F-3 | 2026-11-14 | med | architectural | fixed | **The D3 generator for CLAUDE.local.md and AGENTS.override.md is designed, not built** — a routing design must not duplicate it |
+| F-2 | 2026-11-14 | med | drift | fixed | **Root AGENTS.md is a stale hand-kept copy of CLAUDE.md** — contradicts itself on profile count |
+| F-1 | 2026-11-14 | low | scope | closed | **Install scripts for pi, opencode and copilot already exist** — the issue gap is project instruction files only |
 
 ## Wins Index
 
@@ -38,7 +39,7 @@ entry_high_water_W: 2
 
 ## F-1 — Install scripts for pi, opencode and Copilot already exist
 
-**Status:** open
+**Status:** closed 2026-12-28 — a remark on the scope of the issue, which is closed `mitigated`
 
 **Valid:** dated 2026-11-14
 
@@ -52,7 +53,7 @@ entry_high_water_W: 2
 
 **Valid:** dated 2026-11-14
 
-**Status:** open
+**Status:** fixed 2026-12-28 (verified) — `AGENTS.md` is a 335-byte pointer to `CLAUDE.md`
 
 **Observed:** The root `AGENTS.md` is a regular file of 16,647 bytes, next to a `CLAUDE.md` of 32,899 bytes. It is a hand-kept copy that has fallen behind. Its heading map still has `## This Machine (verified 2026-08-05)`, which `CLAUDE.md` replaced with a measured Linux section. It still says "Zero active Claude Code profiles exist now" (line 46) and "the three Claude Code profile dirs" (line 55), but line 130 says "four profiles" and line 174 says "all four Claude Code instances". So the file contradicts itself.
 
@@ -64,7 +65,7 @@ entry_high_water_W: 2
 
 **Valid:** dated 2026-11-14
 
-**Status:** open
+**Status:** fixed 2026-12-28 (verified) — `scripts/gen-local-instructions.sh` exists, pinned by `tests/test-gen-local-instructions.sh`
 
 **Observed:** `docs/superpowers/specs/2026-11-12-private-setup-separation-design.md` (D3) plans one local source, `.codescout/private-facts.md`, and a script `scripts/gen-local-instructions.sh` that writes `CLAUDE.local.md` and `AGENTS.override.md`. None of the three exists. `ls` found no `scripts/gen-local-instructions.sh`, no `AGENTS.override.md` and no `CLAUDE.local.md` in the repo root. D3 is a design, not a build.
 
@@ -88,7 +89,7 @@ entry_high_water_W: 2
 
 **Valid:** dated 2026-11-14
 
-**Status:** open
+**Status:** closed 2026-12-28 — OpenCode is not installed on this machine; the links and the worktree are gone
 
 **Observed:** OpenCode `v2.2.7` is installed at `/usr/bin/opencode`. Every plugin and two commands under `~/.config/opencode/` are symlinks into a worktree, `/home/marius/work/claude/claude-plugins.worktrees/opencode-harness`. `git worktree list` shows that worktree on the local branch `pr11-local` (`fe94cee`), not on `main` (`1448818`). `diff -rq` of `harnesses/opencode` between `main` and that worktree reports one differing file, `tests/test-codescout-companion.mjs`. The plugin files, `lib/host.mjs` and the commands are identical. `sdd-init.md` and `sdd-review.md` in the commands directory are regular files, not links. I did not compare them with a source.
 
