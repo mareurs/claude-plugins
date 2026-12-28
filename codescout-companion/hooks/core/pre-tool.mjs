@@ -766,7 +766,7 @@ export async function preToolGuard(input, io, facts) {
   // from a subagent have it, the main thread's calls do not). Measured over 6,038 transcripts: in the one
   // checkout that sets block_reads=false, 97% of the native source reads that succeeded (2,098 of 2,159
   // since 2026-09-23) were a subagent's, each a call this guard refuses in every other directory.
-  // Every other exemption below (images, skill payloads, tool-results, config dirs) still applies to both.
+  // Every other exemption below (images, skill payloads, tool-results, the scratchpad, config dirs) still applies to both.
   if (d.BLOCK_READS === 'false' && !input.agent_id) return {};
 
   // --- Exemptions ---

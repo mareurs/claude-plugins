@@ -187,11 +187,11 @@ test('Read: a block codescout adds after its reply goes to the context, never in
   expect(r.context.join('\n')).toContain('Guide text that is not the file.')
 })
 
-test('Read of an exempt path goes on: config dir, image, skill payload, harness output', async ($, on) => {
+test('Read of an exempt path goes on: config dir, image, skill payload, harness output, scratchpad', async ($, on) => {
   setup(on)
   on('mcp.call', () => ok('never'))
 
-  for (const p of ['/home/u/.claude/settings.json', '/x/a.png', '/x/skills/foo/SKILL.md', '/t/tool-results/a']) {
+  for (const p of ['/home/u/.claude/settings.json', '/x/a.png', '/x/skills/foo/SKILL.md', '/t/tool-results/a', '/tmp/claude-1000/s/593910243387/scratchpad/a.txt']) {
     const r: any = await $.tool.call({ tool: 'Read', file_path: p })
     expect(r.deny, p).toBe(FALLTHROUGH)
   }

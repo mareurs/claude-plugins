@@ -5,6 +5,7 @@ import {
   isBinaryImage,
   isSkillPayload,
   isHarnessOutput,
+  isScratchpad,
   isConfigDir,
   isSandboxEscalation,
   exemptReason,
@@ -44,6 +45,22 @@ test('isHarnessOutput: a tool-results directory', () => {
   assert.equal(isHarnessOutput('/tmp/s/tool-result/abc.txt'), false);
 });
 
+test('isScratchpad: both layouts of the session scratchpad, and no other folder of that name', () => {
+  for (const p of [
+    '/home/u/.cache/cc-tmp/claude-1000/s/593910243387/scratchpad/out/digest.txt',
+    '/tmp/claude-1000/-home-u-work-repo/677dd210-1471/scratchpad/a.md',
+    '/private/tmp/claude-501/-Users-u-repo/677dd210-1471/scratchpad/a.md',
+  ])
+    assert.equal(isScratchpad(p), true, p);
+  for (const p of [
+    '/repo/scratchpad/a.md',
+    '/repo/docs/boxes/claude-mod/scratchpad/a.md',
+    '/tmp/claude-1000/s/593910243387/other/a.md',
+    '/tmp/claude-1000/s/593910243387/scratchpad-old/a.md',
+  ])
+    assert.equal(isScratchpad(p), false, p);
+});
+
 test('isConfigDir: profile dirs under home, and CLAUDE_CONFIG_DIR', () => {
   assert.equal(isConfigDir('/home/u/.claude/settings.json', ENV), true);
   assert.equal(isConfigDir('/home/u/.claude-stef/settings.json', ENV), true);
@@ -70,6 +87,12 @@ test('exemptReason: Read lets through images, skill payloads, harness output and
   assert.equal(exemptReason('Read', '/repo/src/a.rs', ENV), null);
   assert.equal(exemptReason('Read', '/repo/notes.txt', ENV), null, 'the extension never exempts: only the message differs');
   assert.equal(exemptReason('Read', '/repo/README.md', ENV), null);
+});
+
+test('exemptReason: the session scratchpad is exempt for Read only', () => {
+  const p = '/tmp/claude-1000/s/593910243387/scratchpad/digest.txt';
+  assert.equal(exemptReason('Read', p, ENV), 'scratchpad');
+  for (const tool of ['Edit', 'Write', 'Grep']) assert.equal(exemptReason(tool, p, ENV), null, tool);
 });
 
 test('exemptReason: Edit and Write exempt only an image', () => {

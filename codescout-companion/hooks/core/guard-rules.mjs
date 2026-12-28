@@ -23,6 +23,11 @@ export function isSkillPayload(p) {
 
 export const isHarnessOutput = (p) => /\/tool-results\//.test(p);
 
+// The session scratchpad of Claude Code: `<tmp>/claude-<uid>/s/<id>/scratchpad/` or
+// `<tmp>/claude-<uid>/<project>/<session>/scratchpad/`. It holds work files, not project source, and a
+// long one costs a subagent 14 to 31 `read_file` calls. A project's own `scratchpad/` folder does not match.
+export const isScratchpad = (p) => /\/claude-\d+\/[^/]+\/[^/]+\/scratchpad\//.test(p);
+
 // `env.home` is the normalized home directory; `env.configDir` is CLAUDE_CONFIG_DIR as set ('' when unset).
 export function isConfigDir(p, env) {
   const { home, configDir } = env;
@@ -49,6 +54,7 @@ export function exemptReason(tool, target, env) {
       if (isBinaryImage(target)) return 'image';
       if (isSkillPayload(target)) return 'skill-payload';
       if (isHarnessOutput(target)) return 'harness-output';
+      if (isScratchpad(target)) return 'scratchpad';
       if (isConfigDir(target, env)) return 'config-dir';
       return env.nativeTools ? 'native-tools' : null;
     case 'Edit':

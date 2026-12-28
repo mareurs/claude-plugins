@@ -35,7 +35,7 @@ import { briefed, registerBoxTool, startBoxTool } from './box-tool.ts'
 //
 // The redirect's scope:
 //   Read, Grep, Glob - every call the guard would deny (exemptReason of guard-rules.mjs says which
-//                      calls it lets through: images, skill payloads, harness output, config dirs)
+//                      calls it lets through: images, skill payloads, harness output, the scratchpad, config dirs)
 //   Write, Edit      - only inside claude-plugins/redirect-probe-sandbox/
 //   Bash             - every command except a background one
 //   Monitor          - a refusal that names the fix, when the pool holds run_command (monitorRefused)

@@ -160,6 +160,11 @@ assert_file "read-tool-results-allow2" "Read"  "$ACTIVE_CWD/.codescout/tool-resu
 assert_file "edit-tool-results-deny"   "Edit"  "$HOME/.claude/projects/x/uuid/tool-results/hook-9-stdout.txt"                 "deny"
 assert_file "write-tool-results-deny"  "Write" "$HOME/.claude/projects/x/uuid/tool-results/hook-9-stdout.txt"                 "deny"
 
+# --- Read: session scratchpad exemption (work files of the session, not project source) ---
+assert_file "read-scratchpad-allow"  "Read" "/tmp/claude-1000/s/593910243387/scratchpad/digest.txt" "allow"
+assert_file "edit-scratchpad-deny"   "Edit" "/tmp/claude-1000/s/593910243387/scratchpad/digest.txt" "deny"
+assert_file "read-other-scratchpad-deny" "Read" "$ACTIVE_CWD/scratchpad/digest.txt"                 "deny"
+
 # --- Read: profile config-dir exemption (plans/skills/settings under ~/.claude*) ---
 # Content under a CC config dir is not project source — native read passes through.
 assert_file "read-config-plan-allow"     "Read" "$HOME/.claude-sdd/plans/my-plan.md"        "allow"
