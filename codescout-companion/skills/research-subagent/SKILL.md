@@ -32,7 +32,8 @@ low-cost model; if none is known, report the limitation.
 2. Find the callable researcher tool in the live tool list. The current API is one
    `research(query, target?, ...)` dispatcher, usually `mcp__researcher__research`
    (pi: `researcher_research`). Use its actual name and schema.
-   If absent, report the unavailable server before spawning.
+   If absent, report the unavailable server, do not spawn this worker, and leave this
+   skill: the harness's own web search is the fallback.
 3. Pass the brief, concrete tool name/arguments, and the worker prompt below.
    Pass only relevant context, not the conversation history or repository instructions.
    The worker does not need to load this skill or another reference guide.
