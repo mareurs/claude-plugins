@@ -59,6 +59,11 @@ WAKE_TEXT=$(jq -c '[.hooks.PostToolUse[]?.hooks[]? | select(.asyncRewake) | [.re
 if [[ "$WAKE_TEXT" == '[["A background job reports:","Background job"]]' ]]; then pass "the wake of a job names a job, not a blocking error"
 else fail "the wake of a job names a job, not a blocking error" "got: $WAKE_TEXT"; fi
 
+# The same for the notices of session-bridge: every wake hook of the plugin, whatever the event, names its own text.
+BRIDGE_TEXT=$(jq -c '[.hooks | to_entries[] | .key as $e | .value[].hooks[] | select(.asyncRewake) | [$e, .rewakeMessage, .rewakeSummary]]' "$REPO_ROOT/session-bridge/hooks/hooks.json" 2>/dev/null)
+if [[ "$BRIDGE_TEXT" == '[["SessionStart","session-bridge delivers:","session-bridge notice"],["Stop","session-bridge delivers:","session-bridge notice"]]' ]]; then pass "the wake of a notice names session-bridge, not a blocking error"
+else fail "the wake of a notice names session-bridge, not a blocking error" "got: $BRIDGE_TEXT"; fi
+
 # The Stop hook can hold for 1,780 seconds while a Copilot job is pending.
 STOP_TIMEOUTS=$(jq -c '[.hooks.Stop[]?.hooks[]? | select(.command | endswith("/wake-vs-agent-stop.mjs")) | .timeout]' "$LIVE_HOOKS")
 if [[ "$STOP_TIMEOUTS" == '[1800]' ]]; then pass "hooks.json gives wake-vs-agent-stop 1800 seconds"
