@@ -184,6 +184,16 @@ pub fn advised_note(title: &str, body: &str) -> Option<String> {
     }
 }
 
+/// `path` as an SQLite URI that opens the file as immutable.
+fn immutable_uri(path: &Path) -> String {
+    let path = path
+        .to_string_lossy()
+        .replace('%', "%25")
+        .replace('?', "%3f")
+        .replace('#', "%23");
+    format!("file:{path}?immutable=1")
+}
+
 impl Store {
     pub fn open(path: &Path) -> Result<Store> {
         let conn = Connection::open(path)?;
@@ -209,11 +219,34 @@ impl Store {
 
     /// Opens an existing notice store in read-only mode without creating the file,
     /// changing journal mode, or running migrations.
+    ///
+    /// Open it for one read, not to keep. SQLite reads a WAL store through its `-wal` and `-shm`
+    /// files, and the last connection that closes deletes them. A reader that cannot write in the
+    /// folder (a command in Codex's sandbox) cannot make them again, so the open fails. Without a
+    /// `-wal` file the store file holds everything, and it is read as `immutable`: that connection
+    /// takes no lock and sees no later write.
     pub fn open_read_only(path: &Path) -> Result<Store> {
-        let flags =
-            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX;
+        use rusqlite::{ErrorCode, OpenFlags};
+        let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
         let conn = Connection::open_with_flags(path, flags)?;
         conn.busy_timeout(Duration::from_secs(5))?;
+        // The open itself is lazy: the first read is what fails.
+        let probe = conn.query_row("PRAGMA schema_version", [], |r| r.get::<_, i64>(0));
+        let blocked = matches!(
+            &probe,
+            Err(rusqlite::Error::SqliteFailure(e, _))
+                if matches!(e.code, ErrorCode::CannotOpen | ErrorCode::ReadOnly)
+        );
+        let mut wal = path.as_os_str().to_owned();
+        wal.push("-wal");
+        if blocked && !Path::new(&wal).exists() {
+            let conn = Connection::open_with_flags(
+                immutable_uri(path),
+                flags | OpenFlags::SQLITE_OPEN_URI,
+            )?;
+            return Ok(Store { conn });
+        }
+        probe?;
         Ok(Store { conn })
     }
 
