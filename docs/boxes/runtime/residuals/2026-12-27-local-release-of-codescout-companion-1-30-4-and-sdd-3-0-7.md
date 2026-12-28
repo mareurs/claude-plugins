@@ -25,3 +25,5 @@ Design `docs/superpowers/specs/2026-12-27-codex-recordings-and-ways-out-design.m
 - Then one real Codex helper on a foreign repository, to see if its brief is readable: the schema marks `message` as encrypted for gpt-6.3-astra. If it is not readable, `explore-inject` does nothing for that model.
 
 **No live check possible here:** Glob with an absolute pattern; the build of 2026-12-27 offers no Glob tool. The mod test covers it.
+
+**Seen 2026-12-28, at the release of companion 1.30.6:** `sync-codex.py` reports 14 companion hooks trusted, 0 to review, so no approval of the companion is left. The real Codex helper is still not checked.
