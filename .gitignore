@@ -65,3 +65,6 @@ node_modules/
 
 # Workspace of the superpowers subagent-driven-development skill: scratch, never committed
 /.superpowers/
+
+# Linked worktrees that a session keeps inside the checkout
+/.worktrees/
