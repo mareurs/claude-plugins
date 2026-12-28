@@ -32,6 +32,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -338,6 +339,7 @@ HYGIENE_DIR = ROOT / "codescout-companion" / "skills" / "tracker-hygiene"
 HYGIENE_SKILL = HYGIENE_DIR / "SKILL.md"
 HYGIENE_TEMPLATE = HYGIENE_DIR / "references" / "tracker-hygiene-log-template.md"
 HYGIENE_MIGRATION = HYGIENE_DIR / "references" / "migration.md"
+HYGIENE_OWNER = HYGIENE_DIR / "references" / "finding-owner.md"
 HYGIENE_HOOK = ROOT / "codescout-companion" / "hooks" / "session-start.mjs"
 INDENTED_BASH_RE = re.compile(r"^[ ]*```bash\n(.*?)\n[ ]*```", re.DOTALL | re.MULTILINE)
 
@@ -347,7 +349,7 @@ def hygiene_blocks(prefix: str, source: Path | None = None) -> list[tuple[list[s
     `prefix`, as (argv after `codescout`, heredoc body). A block without a heredoc has an empty body."""
     out = []
     for raw in INDENTED_BASH_RE.findall((source or HYGIENE_SKILL).read_text()):
-        block = "\n".join(line.strip() if i == 0 else line.removeprefix("  ") for i, line in enumerate(raw.split("\n")))
+        block = textwrap.dedent(raw)
         if not block.startswith(prefix):
             continue
         head, _, rest = block.partition("<<'EOF'\n")
@@ -372,7 +374,7 @@ def case_hygiene_box(binary: str, env: dict, sandbox: Path) -> None:
 
     news = hygiene_blocks("codescout box new <skill dir>/hygiene-box --title", HYGIENE_MIGRATION)
     sweeps = hygiene_blocks("codescout box hygiene add --kind sweep")
-    notes = hygiene_blocks("codescout box --project <owner> quality/frictions add")
+    notes = hygiene_blocks('codescout box --project "$owner" quality/frictions add', HYGIENE_OWNER)
     if len(news) != 1 or len(sweeps) != 1 or len(notes) != 1:
         return bad(f"{label} extracted", f"want 1 new, 1 sweep and 1 note block, got {len(news)}, {len(sweeps)}, {len(notes)}")
     ok(f"{label} extracted: 1 `box new`, 1 sweep `add`, 1 note `add`")
@@ -414,7 +416,7 @@ def case_hygiene_box(binary: str, env: dict, sandbox: Path) -> None:
     if "- friction" not in text:
         owner_readme.write_text(re.sub(r"^entry_kinds:\n(?:- .*\n)+", "entry_kinds:\n- friction\n", text, flags=re.M))
     note_args, note_body = notes[0]
-    note_args = [str(owner) if a == "<owner>" else a for a in note_args]
+    note_args = [str(owner) if a == "$owner" else a for a in note_args]
     for where, (args, body) in (("sweep", (sweep_args, sweep_body)), ("note", (note_args, note_body))):
         done = box(args, body)
         key = done.stdout.strip().splitlines()[-1] if done.stdout.strip() else ""
