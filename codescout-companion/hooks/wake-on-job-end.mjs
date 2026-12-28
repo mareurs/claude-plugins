@@ -137,15 +137,15 @@ function claimDelivery(record) {
   }
 }
 
-// The watcher's deadline. Kept under the 7200 s hook timeout in hooks.json: past
+// The watcher's deadline. Kept under the 7500 s hook timeout in hooks.json: past
 // it Claude Code kills the watcher before it can send a heartbeat.
 export function deadlineSecsOf(v) {
   const n = Number(v);
-  const secs = Number.isFinite(n) && n > 0 ? n : 1800;
-  return Math.min(secs, 7000);
+  const secs = Number.isFinite(n) && n > 0 ? n : 7200;
+  return Math.min(secs, 7300);
 }
 
-export async function watch({ handle, record, deadlineSecs = 1800, pollMs = 1000 }) {
+export async function watch({ handle, record, deadlineSecs = 7200, pollMs = 1000 }) {
   const startedAt = Date.now();
   const deadline = startedAt + deadlineSecs * 1000;
   const minutes = Math.max(1, Math.round(deadlineSecs / 60));
