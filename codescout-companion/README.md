@@ -5,8 +5,8 @@ Companion plugin for [codescout](https://github.com/mareurs/codescout) MCP serve
 Routes Claude Code, Codex, and Pi agents to use codescout's
 symbol-aware tools instead of falling back to native source inspection. The
 portable skills live in `skills/`; host-specific routing lives in the hook and
-Pi adapters. Auto-detects codescout from `.mcp.json`, `~/.claude/.claude.json`,
-or `~/.claude/settings.json`.
+Pi adapters. Auto-detects codescout from the
+MCP configuration of the host ([Auto-detection](#auto-detection)).
 
 ## Quick Install
 
@@ -75,12 +75,13 @@ The shared engine is opt in per profile; missing configuration keeps Claude lega
 
 The plugin auto-detects codescout by scanning (in order):
 
-1. `.claude/codescout-companion.json` (or `.claude/codescout-routing.json` / `.claude/codescout-routing.json` for backwards compatibility) — explicit config override
-2. `.mcp.json` — project-level MCP config
-3. `~/.claude/.claude.json` — servers added via `claude mcp add`
-4. `~/.claude/settings.json` — manually configured servers
+1. `.claude/codescout-companion.json` (or `.claude/codescout-routing.json` for backwards compatibility) — explicit config override
+2. In a Codex session on Linux, `config.toml` in `$CODEX_HOME` (default `~/.codex`) — servers that are not disabled
+3. `.mcp.json` — project-level MCP config
+4. `~/.claude.json` — servers added via `claude mcp add`; with `CLAUDE_CONFIG_DIR` set, `.claude.json` in that directory
+5. `~/.claude/settings.json`, or `settings.json` in `CLAUDE_CONFIG_DIR` — manually configured servers
 
-Detection matches any server whose `command` or `args` contain `codescout` or `codescout`.
+Detection matches any server whose name, `command` or `args` contain `codescout`.
 
 ### Config file
 
@@ -286,16 +287,8 @@ Run index
 
 ### "codescout not detected"
 
-The plugin scans these locations for a codescout server entry (in order):
-
-1. `.claude/codescout-companion.json` (or `.claude/codescout-routing.json` for backwards compat)
-2. `.mcp.json` in the project root
-3. `~/.claude/.claude.json`
-4. `~/.claude/settings.json`
-
-It matches any server whose `command` or `args` contain `codescout` or `codescout`.
-
-If auto-detection fails, force it with `.claude/codescout-companion.json`:
+Compare your configuration with the places in [Auto-detection](#auto-detection). If none
+names codescout, force it with `.claude/codescout-companion.json`:
 
 ```json
 { "server_name": "codescout" }

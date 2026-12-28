@@ -45,7 +45,7 @@ Only the mod: answering a native call from codescout before the guards run (the 
 Traps:
 
 - The guard scripts that `pre-edit-guards.mjs`, `cs-post-tool.mjs` and `pre-tool-guard.mjs` merged (`constitution-guard.mjs`, `git-worktree-guard.mjs`, …) still run standalone, for their tests. Wiring one again runs its check twice.
-- In `hooks/` but not wired: `worktree-activate.mjs` (the entry of its tests; the mod runs the core), `il3-deny-hook.sh`, `scribe-nudge.mjs`, `codex-observation.mjs` (`scripts/render-codex-observation-hooks.mjs` prints its hooks for a review and installs nothing), and `detect-tools.sh` (a shell shim over `scripts/detect.py` that only tests source). `detect.mjs` and `detect.py` must give the same output (`detect.test.sh`).
+- In `hooks/` but not wired: `worktree-activate.mjs` (the entry of its tests; the mod runs the core), `il3-deny-hook.sh`, `scribe-nudge.mjs`, `codex-observation.mjs` (`scripts/render-codex-observation-hooks.mjs` prints its hooks for a review and installs nothing), and `detect-tools.sh` (a shell shim over `scripts/detect.py` that only tests source). `detect.mjs` and `detect.py` must give the same output (`detect.test.sh`), except that only `detect.mjs` and `core/lib-core.mjs` read the `config.toml` of Codex (`core/codex-config.mjs`).
 - **Never add a hook that copies a rule of the codescout server.** Two such hooks existed for `run_command` and `read_file`. The copy went stale, and the second one refused the only tool that could read Markdown.
 - Worktree writes: `EnterWorktree` leaves `.cs-worktree-pending` in the worktree; codescout writes are refused until `workspace(action="activate")` removes it.
 

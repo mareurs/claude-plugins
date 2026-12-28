@@ -119,7 +119,7 @@ export function breakerFile(sessionId) {
 export function detectFor(cwd) {
   const home = process.env.HOME || process.env.USERPROFILE || homedir();
   try {
-    const d = detect(cwd || process.cwd(), home, process.env.CLAUDE_CONFIG_DIR || null);
+    const d = detect(cwd || process.cwd(), home, process.env.CLAUDE_CONFIG_DIR || null, codexHome());
     if (process.env.CS_COMPANION_HOST_ARMED === '1' && d.HAS_CODESCOUT !== 'true') {
       // Presence only. BLOCK_READS stays whatever detect.mjs computed from the project's
       // .claude/codescout-companion.json — it is resolved independently of detection, so a
@@ -237,7 +237,7 @@ export function resolveCodescoutBinary(cwd) {
   const root = cwd || process.cwd();
   let detected = '';
   try {
-    detected = detect(root, home, process.env.CLAUDE_CONFIG_DIR || null).CS_BINARY || '';
+    detected = detect(root, home, process.env.CLAUDE_CONFIG_DIR || null, codexHome()).CS_BINARY || '';
   } catch {
     /* fall through to fixed fallbacks */
   }
@@ -663,6 +663,11 @@ function hasComm(pid, name) {
 export function profileDir(env = process.env) {
   if (isCodexHost()) return env.CODEX_HOME || join(homedir(), '.codex');
   return env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude');
+}
+
+// The profile directory when Codex runs this hook, else null.
+function codexHome() {
+  return isCodexHost() ? profileDir() : null;
 }
 
 // Does the marker file `name` exist in the profile directory? False on any error (fail open).

@@ -15,6 +15,7 @@ Companion plugin for the [codescout](https://github.com/mareurs/codescout) MCP s
 - **Claude Code tool hooks run in a mod on `tool.call`** (`hooks/register.ts`): no process per tool call in Claude Code.
 - **Codex** reads `.codex-plugin/plugin.json` and `hooks/codex-hooks.json`: every Codex user approves the 20 companion hooks again once.
 - **`codescout-redirect` is part of the companion's mod.** Uninstall the `codescout-redirect` plugin (if installed) after updating.
+- **Codex:** codescout configured only in `$CODEX_HOME/config.toml` is detected, so the guards and the guidance work without a Claude Code configuration (Linux).
 - **GitHub Copilot** is no longer supported for the companion's tool hooks.
 - **A Claude Code session whose mod did not load** has the guards off, and the session says so.
 

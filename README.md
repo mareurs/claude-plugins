@@ -203,7 +203,7 @@ See [sdd/README.md](./sdd/) for full documentation.
 
 ### codescout-companion
 
-Companion plugin for [codescout](https://github.com/mareurs/codescout) MCP server. Routes Claude to use codescout's symbol-aware tools instead of Read/Grep/Glob. Auto-detects codescout from `.mcp.json`, `~/.claude/.claude.json`, `~/.claude/settings.json`, or `~/.claude.json`.
+Companion plugin for [codescout](https://github.com/mareurs/codescout) MCP server. Routes Claude to use codescout's symbol-aware tools instead of Read/Grep/Glob. Auto-detects codescout from the MCP configuration of Claude Code or Codex.
 
 **Hooks:**
 - **session-start** -- Tool guidance, memory hints, onboarding nudge, scratch box, auto-reindex

@@ -1,7 +1,8 @@
 // codescout-companion/hooks/detect.mjs
 // JS port of scripts/detect.py — the codescout detection foundation shared by the
 // Node hooks. Node-only (no Python needed on Windows). Kept byte-parity with
-// detect.py (compared via --json) by hooks/detect.test.sh.
+// detect.py (compared via --json) by hooks/detect.test.sh, except for `codexHome`: no hook runs
+// detect.py, so it does not read the configuration of Codex.
 //
 // Parity caveat: Python json.dump defaults to ensure_ascii=True; JSON.stringify
 // emits UTF-8. Parity holds for ASCII values (which the tests use); non-ASCII
@@ -10,6 +11,7 @@ import { readFileSync, statSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { codexMcpConfig } from './core/codex-config.mjs';
 import { SOURCE_EXT_PATTERN } from './core/source-ext.mjs';
 
 // The constant lives in core/source-ext.mjs (a pure module); importers of detect.mjs keep this export.
@@ -89,7 +91,18 @@ function extractCommand(cfg, serverName) {
   return typeof cmd === 'string' ? cmd : '';
 }
 
-export function detect(cwd, home, claudeConfigDir) {
+/** The servers of `<codexHome>/config.toml`, or null outside a Codex session. */
+function loadCodexConfig(codexHome) {
+  if (!codexHome) return null;
+  try {
+    return codexMcpConfig(readFileSync(join(codexHome, 'config.toml'), 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+/** `codexHome` is set in a Codex session only: its server name and command win there. */
+export function detect(cwd, home, claudeConfigDir, codexHome = null) {
   const projectDir = join(cwd, '.codescout');
   const memoriesDir = join(projectDir, 'memories');
   const configFile = join(projectDir, 'project.toml');
@@ -110,26 +123,15 @@ export function detect(cwd, home, claudeConfigDir) {
     }
   }
 
-  if (!hasCodescout && isFile(mcpJson)) {
-    const cfg = loadJson(mcpJson);
-    if (cfg) {
-      const name = serverNameFromMcpConfig(cfg);
-      if (name) {
-        hasCodescout = true;
-        serverName = name;
-      }
-    }
-  }
-
   const claudeDir = claudeConfigDir ? claudeConfigDir : join(home, '.claude');
   // Claude Code reads ${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json and no other .claude.json.
-  const userConfigs = [join(claudeConfigDir || home, '.claude.json'), join(claudeDir, 'settings.json')];
+  const configs = [
+    loadCodexConfig(codexHome),
+    ...[mcpJson, join(claudeConfigDir || home, '.claude.json'), join(claudeDir, 'settings.json')].map(loadJson),
+  ].filter(Boolean);
 
   if (!hasCodescout) {
-    for (const cfgPath of userConfigs) {
-      if (!isFile(cfgPath)) continue;
-      const cfg = loadJson(cfgPath);
-      if (!cfg) continue;
+    for (const cfg of configs) {
       const name = serverNameFromMcpConfig(cfg);
       if (name) {
         hasCodescout = true;
@@ -143,10 +145,7 @@ export function detect(cwd, home, claudeConfigDir) {
 
   let binary = '';
   if (hasCodescout && serverName) {
-    for (const cfgPath of [mcpJson, ...userConfigs]) {
-      if (!isFile(cfgPath)) continue;
-      const cfg = loadJson(cfgPath);
-      if (!cfg) continue;
+    for (const cfg of configs) {
       const cmd = extractCommand(cfg, serverName);
       if (cmd) {
         binary = expandHome(cmd, home);

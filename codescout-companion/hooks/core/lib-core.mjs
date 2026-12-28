@@ -2,6 +2,7 @@
 // Async ports of the sync helpers in hooks/lib.mjs and the detection of hooks/detect.mjs.
 // No `node:` import here: the cores run in a Node command hook and in a Claude Code mod.
 import { join, dirname, isAbsolute, normalize } from './io.mjs';
+import { codexMcpConfig } from './codex-config.mjs';
 
 /** The user's home as the hooks resolve it: HOME, then USERPROFILE, then the port's home. */
 function homeOf(io) {
@@ -380,6 +381,28 @@ function serverNameFromMcpConfig(cfg) {
   return '';
 }
 
+/**
+ * The MCP configs that can name the codescout server, in the order of detect.mjs: config.toml in a
+ * Codex session, the project's .mcp.json, then the user files of Claude Code. Each is read when the
+ * caller asks for it: ~/.claude.json can be large, and the guards run on every call.
+ */
+async function* mcpConfigs(root, io) {
+  const home = homeOf(io);
+  const claudeConfigDir = io.env('CLAUDE_CONFIG_DIR');
+  if (await isCodexHost(io)) {
+    const toml = await io.read(join(io.env('CODEX_HOME') || join(home, '.codex'), 'config.toml'));
+    if (toml !== null) yield codexMcpConfig(toml);
+  }
+  for (const p of [
+    join(root, '.mcp.json'),
+    join(claudeConfigDir || home, '.claude.json'),
+    join(claudeConfigDir || join(home, '.claude'), 'settings.json'),
+  ]) {
+    const cfg = await loadJson(p, io);
+    if (cfg) yield cfg;
+  }
+}
+
 /** The project routing config: the first of the two files that exists, unless a test opts out. */
 async function findRoutingConfig(cwd, io) {
   if (io.env('CS_COMPANION_IGNORE_PROJECT_CONFIG')) return null;
@@ -401,10 +424,6 @@ async function findRoutingConfig(cwd, io) {
 export async function detectFacts(cwd, io) {
   try {
     const root = cwd || '';
-    const home = homeOf(io);
-    const claudeConfigDir = io.env('CLAUDE_CONFIG_DIR') || null;
-    const mcpJson = join(root, '.mcp.json');
-
     let hasCodescout = false;
     let routingCfg = {};
     const routingPath = await findRoutingConfig(root, io);
@@ -414,18 +433,8 @@ export async function detectFacts(cwd, io) {
       if (typeof override === 'string' && override) hasCodescout = true;
     }
 
-    if (!hasCodescout && (await isFile(mcpJson, io))) {
-      const cfg = await loadJson(mcpJson, io);
-      if (cfg && serverNameFromMcpConfig(cfg)) hasCodescout = true;
-    }
-
     if (!hasCodescout) {
-      const claudeDir = claudeConfigDir ? claudeConfigDir : join(home, '.claude');
-      const userConfigs = [join(claudeConfigDir || home, '.claude.json'), join(claudeDir, 'settings.json')];
-      for (const cfgPath of userConfigs) {
-        if (!(await isFile(cfgPath, io))) continue;
-        const cfg = await loadJson(cfgPath, io);
-        if (!cfg) continue;
+      for await (const cfg of mcpConfigs(root, io)) {
         if (serverNameFromMcpConfig(cfg)) {
           hasCodescout = true;
           break;
@@ -464,37 +473,19 @@ function commandOf(cfg, serverName) {
 
 /** The binary configured for the codescout server, as detect.mjs CS_BINARY resolves it. */
 async function configuredBinary(root, io) {
-  const home = homeOf(io);
-  const claudeConfigDir = io.env('CLAUDE_CONFIG_DIR') || null;
-  const claudeDir = claudeConfigDir ? claudeConfigDir : join(home, '.claude');
-  const mcpJson = join(root, '.mcp.json');
   let serverName = '';
   const routingPath = await findRoutingConfig(root, io);
   if (routingPath) {
     const o = ((await loadJson(routingPath, io)) || {}).server_name;
     if (typeof o === 'string' && o) serverName = o;
   }
-  if (!serverName && (await isFile(mcpJson, io))) {
-    const cfg = await loadJson(mcpJson, io);
-    if (cfg) serverName = serverNameFromMcpConfig(cfg);
-  }
-  if (!serverName) {
-    const userConfigs = [join(claudeConfigDir || home, '.claude.json'), join(claudeDir, 'settings.json')];
-    for (const p of userConfigs) {
-      if (!(await isFile(p, io))) continue;
-      const cfg = await loadJson(p, io);
-      if (!cfg) continue;
-      serverName = serverNameFromMcpConfig(cfg);
-      if (serverName) break;
-    }
-  }
+  const configs = [];
+  for await (const cfg of mcpConfigs(root, io)) configs.push(cfg);
+  for (const cfg of configs) serverName ||= serverNameFromMcpConfig(cfg);
   if (!serverName) return '';
-  for (const p of [mcpJson, join(claudeConfigDir || home, '.claude.json'), join(claudeDir, 'settings.json')]) {
-    if (!(await isFile(p, io))) continue;
-    const cfg = await loadJson(p, io);
-    if (!cfg) continue;
+  for (const cfg of configs) {
     const cmd = commandOf(cfg, serverName);
-    if (cmd) return expandHome(cmd, home);
+    if (cmd) return expandHome(cmd, homeOf(io));
   }
   return '';
 }
