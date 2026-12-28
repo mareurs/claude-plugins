@@ -127,7 +127,7 @@ test('without io.create the claim falls back to exists and write', async () => {
 });
 
 // The two Bash guards are isolated: a throw in one never hides the other (fail open per guard).
-const BOTH = 'git commit -m x && codescout call doc \'{"a":1}\' <<EOF\nbody\nEOF';
+const BOTH = 'git commit -m x && codescout call doc \'{"a":1}\' <<EOF\n`true`\nEOF';
 test('a worktree guard that throws leaves the door-shell refusal', async () => {
   const root = mkRoot();
   buildWorld(root, [{ git: 'main' }, { worktree: 'main/wt', of: 'main' }]);

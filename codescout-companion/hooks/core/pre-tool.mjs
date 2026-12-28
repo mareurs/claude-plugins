@@ -385,6 +385,59 @@ function doorRefusal(hazard) {
   return `${error}\n\n${hint}`;
 }
 
+// ---- The exemption: a refused command whose text the shell only fills with its own names ----------
+// It reads the raw command and needs no heredoc body boundary: everything from the first place that
+// can be judged to the end is scanned. The rule: the header of ../door-shell-guard.mjs.
+
+// The first place that can be judged, quoted or not: a `<<` not visibly quoted, an opener split by
+// backslash-newline, a `"{`, a `--body "`. The last two `<` of `<<<` count: in `\<<<X` they open.
+const TAIL_START = /<<(?!<)(?!-?[ \t]*(?:['"]|\\[^\n]))|<\\\n|"\{|--body[=\s]\s*"/;
+// A name set at command position. `read` comes first, so that `IFS= read x` names x.
+const NAME_SET =
+  /(?:^|[;&|({\n]|\b(?:do|then|else|export|local)[ \t])[ \t]*(?:(?:while[ \t]+)?(?:IFS=\S*[ \t]+)?read[ \t]+((?:-\w+[ \t]+)*[A-Za-z_][\w \t]*)|for[ \t]+([A-Za-z_]\w*)[ \t]+in\b|([A-Za-z_]\w*)\+?=)/g;
+// `$NAME`, or exactly `${NAME}`.
+const NAMED_AT = /\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))/y;
+
+function namesSet(text) {
+  const names = new Set();
+  for (const [, read, loop, assigned] of text.matchAll(NAME_SET)) {
+    for (const word of (read ?? loop ?? assigned).split(/[ \t]+/)) {
+      if (word && !word.startsWith('-')) names.add(word);
+    }
+  }
+  return names;
+}
+
+// The text from the first live expansion on (one line, 40 characters), or null: the command is
+// exempt.
+function liveExpansion(command) {
+  const start = Math.max(command.search(TAIL_START), 0);
+  const names = namesSet(command.slice(0, start));
+  const tail = command.slice(start);
+  const live = (at) => firstChars(tail.slice(at).split('\n')[0], 40);
+  let i = 0;
+  while (i < tail.length) {
+    if (tail[i] === '\\') {
+      i += 2;
+      continue;
+    }
+    if (tail[i] === '`') return live(i);
+    if (tail[i] === '$') {
+      NAMED_AT.lastIndex = i;
+      const m = NAMED_AT.exec(tail);
+      if (m) {
+        // A backslash-newline after the name joins it to what follows: another name.
+        if (!names.has(m[1] ?? m[2]) || tail.startsWith('\\\n', i + m[0].length)) return live(i);
+        i += m[0].length;
+        continue;
+      }
+      if (/[({[0-9@*#?$!\-\\]/.test(tail.charAt(i + 1))) return live(i);
+    }
+    i += 1;
+  }
+  return null;
+}
+
 // The decision as a function, so the pre-tool core can run it. Returns the refusal text, or null
 // to allow. `_io` is unused: the check is pure text logic, and `io` stays last like the other guards.
 export async function doorDenyReason(input, _io) {
@@ -397,12 +450,19 @@ export async function doorDenyReason(input, _io) {
 
   // Fail open: a hook must exit 0 even on error (lib.mjs FAIL-OPEN CONTRACT).
   let hazard = null;
+  let live = null;
   try {
     hazard = doorShellHazard(cmd);
+    if (hazard) live = liveExpansion(cmd);
   } catch {
     return null;
   }
-  return hazard ? doorRefusal(hazard) : null;
+  if (live === null) return null;
+  return (
+    `${doorRefusal(hazard)} To expand on purpose, set every value at the start of the command ` +
+    '(`V=$(…)`), before the first heredoc, JSON or --body, and use only `$V` after it; ' +
+    `move other commands to their own call. Found: ${live}`
+  );
 }
 
 

@@ -187,7 +187,11 @@ const companion = [
   { name: 'git in a repository with worktrees, through run_command', from: 'worktree guard with codescout present' },
   ...['door guard: unquoted heredoc into codescout call', 'door guard: double-quoted JSON with a backtick', 'door guard: double-quoted --body with a dollar',
     'door guard: call and doc together name both examples'].map((from) => ({ name: from, from, before: withDoc,
-    ways: [[/To run it as written anyway, use run_command with acknowledge_risk=true/, async (w) => {
+    ways: [[/To expand on purpose, set every value at the start of the command \(`V=\$\(…\)`\), before the first heredoc, JSON or --body, and use only `\$V` after it; move other commands to their own call\./, async (w) => {
+      const command = `V=$(printf set-first); codescout doc update ${w.doc} --body "$V"`;
+      await w.passes({ ...w.input, tool_input: { command } });
+      if (await w.run(command) !== null) assert.match(w.read('docs/known.md'), /set-first/);
+    }], [/To run it as written anyway, use run_command with acknowledge_risk=true/, async (w) => {
       await w.passes({ ...w.input, tool_name: 'mcp__codescout__run_command', tool_input: { ...w.input.tool_input, acknowledge_risk: true } });
       // `codescout --version` after the text shows that the shell ran it.
       const answer = await w.call('run_command', { command: `${w.input.tool_input.command}\ncodescout --version`, acknowledge_risk: true });

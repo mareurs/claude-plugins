@@ -21,6 +21,25 @@
 // `codescout doc get|find|…`, and anything inside single quotes. `<<'EOF'`, `<<"EOF"` and
 // `<<\EOF` are safe; `<<<` takes no body; `--body -` and `--body '…'` are safe.
 //
+// One exemption: a command that the checks above refuse runs when, from the first place that can
+// be judged to its END, the only expansion is `$NAME` or `${NAME}` of a name that the command sets
+// before that place. The place is the first `<<` that is not visibly quoted (`<<'`, `<<"`, `<<\x`;
+// the last two `<` of `<<<` count, as `\<<<X` opens a heredoc), `<` + backslash-newline (a split
+// opener), `"{` or `--body "`, wherever it stands. A name is set at command position: `NAME=`,
+// `NAME+=`, `for NAME in`, `read NAME…`. In the scanned text `\` skips the next character; a
+// backtick, `$` before one of `( { [ 0-9 @ * # ? $ ! - \`, and a name followed by
+// backslash-newline are live. So no heredoc body boundary is read, and a later `$(…)` keeps the
+// refusal although it may be fine.
+//
+// Not protected by the exemption:
+//   - an assignment that did not run or ran in a subshell (`false && K=1`, `(K=1)`), or that is
+//     text in an earlier quoted string or quoted heredoc;
+//   - text that only looks like an assignment (an argument on a continued line, `echo export K=1`),
+//     or a prefix of an earlier command (`K=1 cmd; … $K`);
+//   - a prefix assignment, `K=v cmd <<EOF`, expands `$K` to the old value;
+//   - a name that is set but empty;
+//   - `\\` and backslash-newline in a body are still changed by the shell.
+//
 // The detection is a port, line for line, of the Rust: the two repositories cannot share a
 // file, so the table of the Rust unit test is repeated in door-shell-guard.test.sh.
 //

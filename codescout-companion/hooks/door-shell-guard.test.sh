@@ -6,10 +6,10 @@
 # src/tools/run_command/inner.rs): refuse a `codescout call` / `codescout box` command
 # line whose text the shell would expand before codescout reads it.
 #
-# The 17 rows of rows_json and the 17 rows of doc_rows_json below are copied from the Rust unit
-# test `door_shell_hazard_table` (the doc rows are its `codescout doc create|update` rows).
-# The two repositories cannot share a file, so the table is repeated; the command text is
-# written as the Rust table writes it (the JS string escapes \n \" \\ mean what the Rust ones do).
+# The 92 rows of rows_json and the 26 rows of doc_rows_json below are the table of the door gate,
+# which the Rust unit test `door_shell_hazard_table` also holds (the doc rows are its
+# `codescout doc create|update` rows). The two repositories cannot share a file, so the table is
+# repeated (the JS string escapes \n \" \\ mean what the Rust ones do).
 
 set -uo pipefail
 
@@ -25,13 +25,13 @@ const rows = [
   ["quoted heredoc delimiter is safe",
    "codescout call doc \x27{\"action\":\"update\",\"id\":\"x\"}\x27 --text body - <<\x27EOF\x27\nC:\\temp `x` $HOME\nEOF", "none"],
   ["bare <<EOF",
-   "codescout call doc \x27{\"action\":\"update\",\"id\":\"x\"}\x27 --text body - <<EOF\nbody\nEOF", "heredoc"],
+   "codescout call doc \x27{\"action\":\"update\",\"id\":\"x\"}\x27 --text body - <<EOF\nbody\nEOF", "none"],
   ["bare <<-END",
-   "codescout call doc \x27{\"action\":\"update\",\"id\":\"x\"}\x27 --text body - <<-END\nbody\nEND", "heredoc"],
+   "codescout call doc \x27{\"action\":\"update\",\"id\":\"x\"}\x27 --text body - <<-END\nbody\nEND", "none"],
   ["cat <<EOF piped into call",
-   "cat <<EOF | codescout call doc -\n{}\nEOF", "heredoc"],
+   "cat <<EOF | codescout call doc -\n{}\nEOF", "none"],
   ["heredoc into a file, then a call on a later line",
-   "cat > d.md <<EOF\nx\nEOF\ncodescout call doc \x27{\"action\":\"update\",\"id\":\"x\"}\x27 --text body d.md", "heredoc"],
+   "cat > d.md <<EOF\nx\nEOF\ncodescout call doc \x27{\"action\":\"update\",\"id\":\"x\"}\x27 --text body d.md", "none"],
   ["double-quoted JSON with a backtick",
    "codescout call doc \"{\\\"action\\\":\\\"create\\\",\\\"body\\\":\\\"run `ls`\\\"}\"", "json"],
   ["double-quoted JSON with $",
@@ -39,9 +39,9 @@ const rows = [
   ["double-quoted --project $PWD is not JSON",
    "codescout call doc \x27{\"action\":\"find\"}\x27 --project \"$PWD\"", "none"],
   ["box verb with a bare heredoc",
-   "codescout box horizon add \x27{\"title\":\"x\"}\x27 --text body - <<EOF\nb\nEOF", "heredoc"],
+   "codescout box horizon add \x27{\"title\":\"x\"}\x27 --text body - <<EOF\nb\nEOF", "none"],
   ["path-prefixed binary",
-   "./target/debug/codescout call doc - <<EOF\n{}\nEOF", "heredoc"],
+   "./target/debug/codescout call doc - <<EOF\n{}\nEOF", "none"],
   ["<<EOF inside single quotes",
    "codescout call doc \x27{\"body\":\"write <<EOF here\"}\x27", "none"],
   ["a mention in a heredoc body is not a door call",
@@ -56,6 +56,156 @@ const rows = [
    "codescout call doc - <<\"EOF\"\n{}\nEOF", "none"],
   ["the words inside a quoted echo are not an invocation",
    "echo \"see codescout box docs\"; cat <<EOF >f\nx\nEOF", "none"],
+  ["a body line that ends in a backslash before the terminator",
+   "codescout call doc - <<EOF\nfoo \\\nEOF\n`date`\nEOF", "heredoc"],
+  ["the same with <<-",
+   "codescout call doc - <<-EOF\nfoo \\\nEOF\n`date`\nEOF", "heredoc"],
+  ["$, backslash-newline, then ( in a body",
+   "codescout call doc - <<EOF\n$\\\n(date)\nEOF", "heredoc"],
+  ["the same in a JSON word",
+   "codescout call doc \"{$\\\n(date)}\"", "json"],
+  ["a known name followed by backslash-newline",
+   "K=1; codescout call doc - <<EOF\n$K\\\nB\nEOF", "heredoc"],
+  ["an opener line left open by $(",
+   "codescout box b add --text body - <<EOF --title $(echo a\nEOF\n)\n`date`\nEOF", "heredoc"],
+  ["<<=A is an opener",
+   "cat <<=A - <<EOF | codescout call doc -\nEOF\n=A\n`date`\nEOF", "heredoc"],
+  ["a quoted opener continued, then a bare one",
+   "cat <<\\A \\\n - <<EOF | codescout call doc -\nx\nA\n`date`\nEOF", "heredoc"],
+  ["an indented EOF does not end the body",
+   "codescout call doc - <<EOF\n    EOF\n`date`\nEOF", "heredoc"],
+  ["EOF with a trailing space does not end the body",
+   "codescout call doc - <<EOF\nEOF \n$(date)\nEOF", "heredoc"],
+  ["a delimiter with a dash",
+   "codescout call doc - <<EOF-1\nEOF\n$(date)\nEOF-1", "heredoc"],
+  ["quotes nested in ${K:+} in a JSON word",
+   "K=1; codescout call doc \"{\\\"a\\\":\\\"${K:+\" `date` \"}\\\"}\"", "json"],
+  ["an opener line that leaves a quote open",
+   "codescout box b add --text body - <<EOF --title \"a\nEOF\nb\"\n$(date)\nEOF", "heredoc"],
+  ["a carriage return in the delimiter",
+   "codescout call doc - <<EOF\r\nEOF\n$(date)\nEOF\r\n", "heredoc"],
+  ["$[ ] arithmetic",
+   "codescout call doc - <<EOF\n$[1+1]\nEOF", "heredoc"],
+  ["a delimiter that is a digit",
+   "cat <<1 | codescout call doc -\n`date`\n1\ncat <<EOF\nx\nEOF", "heredoc"],
+  ["<< and backslash-newline: the old gate sees no heredoc, as before this change",
+   "codescout call doc - <<\\\nEOF\n`date`\nEOF", "none"],
+  ["a name set only in a comment",
+   "# K=1\ncodescout call doc - <<EOF\n$K\nEOF", "heredoc"],
+  ["a name set only as an argument",
+   "echo K=1; codescout call doc - <<EOF\n$K\nEOF", "heredoc"],
+  ["a name set only as an option value",
+   "awk -v K=3 x; codescout call doc - <<EOF\n$K\nEOF", "heredoc"],
+  ["read only as an argument",
+   "echo read K; codescout call doc - <<EOF\n$K\nEOF", "heredoc"],
+  ["a name set only in the body",
+   "codescout call doc - <<EOF\nK=1\necho $K\nEOF", "heredoc"],
+  ["a body with nothing to expand",
+   "codescout call doc - <<EOF\nbody\nEOF", "none"],
+  ["a known name and escaped backticks",
+   "K=x; codescout box b close $K done --text reason - <<EOF\n$K \\`a\\`\nEOF", "none"],
+  ["a name set by $(\u2026) before the heredoc, and a lone $",
+   "S=$(git rev-parse HEAD)\ncodescout box b edit --text body - <<EOF\nat $S, 5 $ each\nEOF", "none"],
+  ["a known name in a JSON word",
+   "ID=x; codescout call doc \"{\\\"id\\\":\\\"$ID\\\"}\"", "none"],
+  ["the name of a for loop, after do",
+   "for f in a b; do codescout call doc \"{\\\"id\\\":\\\"$f\\\"}\"; done", "none"],
+  ["known name and a raw backtick",
+   "K=x; codescout box b close $K done --text reason - <<EOF\n$K `q`\nEOF", "heredoc"],
+  ["a name set only after the heredoc",
+   "codescout call doc - <<EOF\n$K\nEOF\nK=x", "heredoc"],
+  ["a name set only inside a quoted echo",
+   "echo \"set K=1\"; codescout call doc - <<EOF\n$K\nEOF", "heredoc"],
+  ["command substitution in the body",
+   "codescout call doc - <<EOF\n$(git rev-parse HEAD)\nEOF", "heredoc"],
+  ["a positional parameter in the body",
+   "codescout call doc - <<EOF\ncost $5\nEOF", "heredoc"],
+  ["a lone $ in the body",
+   "codescout call doc - <<EOF\n5 $ each\nEOF", "none"],
+  ["a literal $ does not skip the backtick after it",
+   "codescout call doc - <<EOF\na $`date`\nEOF", "heredoc"],
+  ["$@ in the body",
+   "codescout call doc - <<EOF\na $@\nEOF", "heredoc"],
+  ["$* in the body",
+   "codescout call doc - <<EOF\na $*\nEOF", "heredoc"],
+  ["$# in the body",
+   "codescout call doc - <<EOF\na $#\nEOF", "heredoc"],
+  ["$? in the body",
+   "codescout call doc - <<EOF\na $?\nEOF", "heredoc"],
+  ["$$ in the body",
+   "codescout call doc - <<EOF\na $$\nEOF", "heredoc"],
+  ["$! in the body",
+   "codescout call doc - <<EOF\na $!\nEOF", "heredoc"],
+  ["$- in the body",
+   "codescout call doc - <<EOF\na $-\nEOF", "heredoc"],
+  ["${K} with K set",
+   "K=1; codescout call doc - <<EOF\n${K}\nEOF", "none"],
+  ["${K:-$(date)} with K set",
+   "K=1; codescout call doc - <<EOF\n${K:-$(date)}\nEOF", "heredoc"],
+  ["${K:-x} with K set",
+   "K=1; codescout call doc - <<EOF\n${K:-x}\nEOF", "heredoc"],
+  ["${K} followed by backslash-newline",
+   "K=1; codescout call doc - <<EOF\n${K}\\\nB\nEOF", "heredoc"],
+  ["arithmetic in the body",
+   "codescout call doc - <<EOF\n$((1+1))\nEOF", "heredoc"],
+  ["names set after then, else, export and local",
+   "if true; then A=1; else B=2; fi; export C=3; f() { local D=4; codescout call doc \"{$A $B $C $D}\"; }", "none"],
+  ["read and += set a name",
+   "read -r g h; i+=1; codescout call doc - <<EOF\n$g $h $i\nEOF", "none"],
+  ["a literal $ before one backtick",
+   "codescout call doc - <<EOF\n5 $`\nEOF", "heredoc"],
+  ["a name set after quoted heredocs",
+   "cat <<\x27A\x27\nx\nA\ncat <<\"B\"\ny\nB\ncat <<\\C\nz\nC\nK=1; codescout call doc - <<EOF\n$K\nEOF", "none"],
+  ["an opener split by backslash-newline, before a JSON word with a known name",
+   "K=1\ncodescout call doc - <\\\n<EOF\n`date`\nEOF\ncodescout call doc \"{$K}\"", "json"],
+  ["IFS= read at the start sets a name",
+   "IFS= read -r line <f; codescout call doc \"{$line}\"", "none"],
+  ["while IFS= read sets a name",
+   "while IFS= read -r line; do codescout call doc \"{$line}\"; done <f", "none"],
+  ["read takes names from its own line only",
+   "read a\nK b; codescout call doc - <<EOF\n$K\nEOF", "heredoc"],
+  ["a name set after a quoted mention of an opener",
+   "codescout box b add --title \x27about <<X\x27; K=1; codescout call doc - <<EOF\n$K\nEOF", "heredoc"],
+  ["a later $(\u2026) keeps the refusal",
+   "codescout call doc - <<-EOF\n\tb\n\tEOF\necho `date`", "heredoc"],
+  ["a tab-indented EOF does not end a << body",
+   "codescout call doc - <<EOF\n\tEOF\n$(date)\nEOF", "heredoc"],
+  ["a space-indented EOF does not end a <<- body",
+   "codescout call doc - <<-EOF\n  EOF\n$(date)\nEOF", "heredoc"],
+  ["a live heredoc of another command, then a box verb",
+   "git commit -F - <<EOF\nrun `date`\nEOF\ncodescout box list", "heredoc"],
+  ["<<\\A and a bare opener on one line",
+   "cat <<\\A <<EOF | codescout call doc -\na\nA\n$(date)\nEOF", "heredoc"],
+  ["a pipe at the end of the opener line",
+   "cat <<EOF |\n$(date)\nEOF\ncodescout call doc -", "heredoc"],
+  ["a second opener whose delimiter is a digit",
+   "cat <<1 - <<EOF | codescout call doc -\nEOF\n1\n$(date)\nEOF", "heredoc"],
+  ["no terminator and nothing to expand",
+   "codescout call doc - <<EOF\nbody", "none"],
+  ["a continued opener line and nothing to expand",
+   "codescout call doc - <<EOF \\\n--json\nbody\nEOF", "none"],
+  ["two bare openers and nothing to expand",
+   "cat <<A - <<B | codescout call doc -\na\nA\nb\nB", "none"],
+  ["a here-string beside the opener, nothing to expand",
+   "codescout call doc - <<EOF <<< x\nbody\nEOF", "none"],
+  ["a two-line --title before the opener",
+   "codescout box b add --title \"a\nb\" --text body - <<EOF\nplain\nEOF", "none"],
+  ["a known name in a JSON word, set on an earlier line",
+   "ID=x\ncodescout call doc \"{\\\"id\\\":\\\"${ID}\\\"}\"", "none"],
+  ["a name set only in a comment, JSON word",
+   "# K=1\ncodescout call doc \"{$K}\"", "json"],
+  ["a name set only as an argument, JSON word",
+   "echo K=1; codescout call doc \"{$K}\"", "json"],
+  ["a known name followed by backslash-newline, JSON word",
+   "K=1; codescout call doc \"{$K\\\nB}\"", "json"],
+  ["$[ ] arithmetic, JSON word",
+   "codescout call doc \"{$[1+1]}\"", "json"],
+  ["an escaped < before <<EOF",
+   "K=1; codescout call doc - \\<<<EOF\n`date`\nEOF\ncodescout call doc \"{$K}\"", "heredoc"],
+  ["echo undo sets nothing: do is a whole word",
+   "echo undo K=1; codescout call doc - <<EOF\n$K\nEOF", "heredoc"],
+  ["a <<- quoted heredoc before the name is set",
+   "cat <<-\x27A\x27\nx\nA\nK=1; codescout call doc - <<EOF\n$K\nEOF", "none"],
 ];
 process.stdout.write(JSON.stringify(rows.map(([name, cmd, want]) => ({ name, cmd, want }))));
 '
@@ -70,7 +220,7 @@ const rows = [
   ["doc create, bare <<EOF",
    "codescout doc create --kind spec --title t --rel-path docs/x.md --body - <<EOF\nb `x` $y\nEOF", "heredoc"],
   ["doc update, path-prefixed binary, bare <<EOF",
-   "./target/debug/codescout doc update ID --body - <<EOF\nb\nEOF", "heredoc"],
+   "./target/debug/codescout doc update ID --body - <<EOF\nb\nEOF", "none"],
   ["doc update, --body double-quoted with a backtick",
    "codescout doc update ID --body \"run `ls`\"", "body"],
   ["doc update, --body= double-quoted with $",
@@ -99,6 +249,24 @@ const rows = [
    "codescout doc update ID --body \"{$x}\"", "body"],
   ["doc create, --body double-quoted with a backtick",
    "codescout doc create --kind spec --title t --rel-path docs/x.md --body \"a `x`\"", "body"],
+  ["--body quotes a heredoc example, then a backtick",
+   "codescout doc update ID --body \"Example:\n    cat <<EOF > f\n    x\n    EOF\nthen `date`\n\"", "body"],
+  ["the same with a quoted delimiter",
+   "codescout doc update ID --body \"Example:\n    cat <<\x27EOF\x27 > f\n    x\n    EOF\nthen `date`\n\"", "body"],
+  ["doc update, a known name in a double-quoted --body",
+   "B=x; codescout doc update ID --body \"$B\"", "none"],
+  ["doc update, $, backslash-newline, then ( in --body",
+   "codescout doc update ID --body \"$\\\n(date)\"", "body"],
+  ["doc update, a known name followed by backslash-newline in --body",
+   "K=1; codescout doc update ID --body \"$K\\\nB\"", "body"],
+  ["doc update, a name set only in a comment",
+   "# K=1\ncodescout doc update ID --body \"$K\"", "body"],
+  ["doc update, a name set only as an argument",
+   "echo K=1; codescout doc update ID --body=\"$K\"", "body"],
+  ["doc update, $[ ] arithmetic in --body",
+   "codescout doc update ID --body \"$[1+1]\"", "body"],
+  ["doc update, a live --body= before a JSON word with a known name",
+   "K=1; codescout doc update I --body=\"`date`\"\ncodescout call doc \"{$K}\"", "body"],
 ];
 process.stdout.write(JSON.stringify(rows.map(([name, cmd, want]) => ({ name, cmd, want }))));
 '
@@ -146,17 +314,17 @@ check() {
             if [[ "$decision" != "deny" ]]; then bad "$label" "expected deny, got: ${body:-<empty>}"; return; fi
             if [[ "$reason" != *"$needle"* ]]; then bad "$label" "reason lacks '$needle': $reason"; return; fi
             if [[ "$reason" != *"$hint"* ]]; then bad "$label" "reason lacks the example '$hint': $reason"; return; fi
-            if [[ "$reason" != *"use run_command with acknowledge_risk=true"* ]]; then bad "$label" "reason lacks the run_command acknowledge_risk sentence: $reason"; return; fi
+            if [[ "$reason" != *"use run_command with acknowledge_risk=true. To expand on purpose, set every value "*". Found: "* ]]; then bad "$label" "reason lacks the acknowledge_risk and expand-on-purpose sentences: $reason"; return; fi
             ok "$label"
             ;;
     esac
 }
 
-# --- The 17-row table -------------------------------------------------------------
+# --- The 92-row table -------------------------------------------------------------
 ROWS=$(rows_json)
 N=$(printf '%s' "$ROWS" | jq 'length')
-if [[ "$N" != "17" ]]; then
-    bad "table has 17 rows" "got $N"
+if [[ "$N" != "92" ]]; then
+    bad "table has 92 rows" "got $N"
 fi
 for ((i = 0; i < N; i++)); do
     name=$(printf '%s' "$ROWS" | jq -r ".[$i].name")
@@ -168,8 +336,8 @@ done
 # --- The doc create|update rows of the Rust table -----------------------------------
 DOC_ROWS=$(doc_rows_json)
 DN=$(printf '%s' "$DOC_ROWS" | jq 'length')
-if [[ "$DN" != "17" ]]; then
-    bad "doc table has 17 rows" "got $DN"
+if [[ "$DN" != "26" ]]; then
+    bad "doc table has 26 rows" "got $DN"
 fi
 for ((i = 0; i < DN; i++)); do
     name=$(printf '%s' "$DOC_ROWS" | jq -r ".[$i].name")
@@ -179,7 +347,7 @@ for ((i = 0; i < DN; i++)); do
 done
 
 # --- Refusal text, ported exactly from run_command step 2.6b ----------------------
-HEREDOC_CMD=$'codescout call doc \'{"action":"update","id":"x"}\' --text body - <<EOF\nbody\nEOF'
+HEREDOC_CMD=$'codescout call doc \'{"action":"update","id":"x"}\' --text body - <<EOF\nrun `ls` here\nEOF'
 JSON_CMD='codescout call doc "{\"body\":\"run `ls`\"}"'
 out=$(run_hook Bash "$HEREDOC_CMD" | sed '$d')
 reason=$(printf '%s' "$out" | jq -r '.hookSpecificOutput.permissionDecisionReason // ""')
@@ -207,10 +375,25 @@ want_body_err='the --body text is in double quotes, so the shell runs backticks 
 want_doc_hint="codescout doc update <id> --body - <<'EOF'"
 if [[ "$reason" == *"$want_body_err"* && "$reason" != *"run \`ls\`\""* ]]; then ok "body refusal names the body word, cut at the closing quote"; else bad "body refusal names the body word, cut at the closing quote" "$reason"; fi
 if [[ "$reason" == *"$want_doc_hint"* && "$reason" != *"codescout call doc"* ]]; then ok "doc-only refusal carries the doc example, not the call one"; else bad "doc-only refusal carries the doc example, not the call one" "$reason"; fi
-MIXED_CMD=$'codescout call doc \'{}\' --text body - <<EOF\nb\nEOF\ncodescout doc update ID --body -'
+MIXED_CMD=$'codescout call doc \'{}\' --text body - <<EOF\nb `x`\nEOF\ncodescout doc update ID --body -'
 out=$(run_hook Bash "$MIXED_CMD" | sed '$d')
 reason=$(printf '%s' "$out" | jq -r '.hookSpecificOutput.permissionDecisionReason // ""')
 if [[ "$reason" == *"codescout call doc"* && "$reason" == *"$want_doc_hint"* ]]; then ok "call plus doc refusal carries both examples"; else bad "call plus doc refusal carries both examples" "$reason"; fi
+
+# --- The sentence that says how to expand on purpose, and the live text it names ------------------
+SENTENCE='To expand on purpose, set every value at the start of the command (`V=$(…)`), before the first heredoc, JSON or --body, and use only `$V` after it; move other commands to their own call. Found: '
+# $1 label, $2 command, $3 the live text: the reason must end with the sentence and that text.
+found() {
+    local reason
+    reason=$(run_hook Bash "$2" | sed '$d' | jq -r '.hookSpecificOutput.permissionDecisionReason // ""')
+    if [[ "$reason" == *"acknowledge_risk=true. $SENTENCE$3" ]]; then ok "$1"; else bad "$1" "$reason"; fi
+}
+found "heredoc: the live text stops at the line break" "$HEREDOC_CMD" '`ls` here'
+found "heredoc: the live text is cut at 40 characters" \
+    $'codescout call doc - <<EOF\nsee $(printf 0123456789012345678901234567890123456789)\nEOF' '$(printf 0123456789012345678901234567890'
+found "heredoc: a name the command does not set" $'codescout call doc - <<EOF\nat $SHA now\nEOF' '$SHA now'
+found "JSON: the live text" "$JSON_CMD" '`ls`\"}"'
+found "--body: the live text" 'codescout doc update ID --body "run `ls`" --json' '`ls`" --json'
 
 # --- Not a Bash call, or nothing to judge: the hook stays silent -------------------
 check "non-Bash tool is ignored" Read "$HEREDOC_CMD" none

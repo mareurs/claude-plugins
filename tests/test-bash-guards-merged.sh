@@ -26,7 +26,7 @@ make_worktree "$MAIN" "$MAIN/.worktrees/feature"
 SOLO="$TMP/solo"
 make_git_repo "$SOLO"
 
-HEREDOC_CALL=$'codescout call doc \'{"action":"update"}\' --text body - <<EOF\nbody\nEOF'
+HEREDOC_CALL=$'codescout call doc \'{"action":"update"}\' --text body - <<EOF\nrun `true`\nEOF'
 
 # 1. A worktree-ambiguous mutation is refused by pre-tool-guard.
 OUT=$(guard_input Bash "$MAIN" "git commit -m x" | node "$HOOK" 2>/dev/null)
