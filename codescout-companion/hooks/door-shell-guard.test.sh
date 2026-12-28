@@ -6,7 +6,7 @@
 # src/tools/run_command/inner.rs): refuse a `codescout call` / `codescout box` command
 # line whose text the shell would expand before codescout reads it.
 #
-# The 92 rows of rows_json and the 26 rows of doc_rows_json below are the table of the door gate,
+# The 93 rows of rows_json and the 26 rows of doc_rows_json below are the table of the door gate,
 # which the Rust unit test `door_shell_hazard_table` also holds (the doc rows are its
 # `codescout doc create|update` rows). The two repositories cannot share a file, so the table is
 # repeated (the JS string escapes \n \" \\ mean what the Rust ones do).
@@ -206,6 +206,8 @@ const rows = [
    "echo undo K=1; codescout call doc - <<EOF\n$K\nEOF", "heredoc"],
   ["a <<- quoted heredoc before the name is set",
    "cat <<-\x27A\x27\nx\nA\nK=1; codescout call doc - <<EOF\n$K\nEOF", "none"],
+  ["a here-string with a quoted word is no opener, so K is set before the tail",
+   "cat <<<\x27x\x27; K=1; codescout call doc \"{$K}\"", "none"],
 ];
 process.stdout.write(JSON.stringify(rows.map(([name, cmd, want]) => ({ name, cmd, want }))));
 '
@@ -320,11 +322,11 @@ check() {
     esac
 }
 
-# --- The 92-row table -------------------------------------------------------------
+# --- The 93-row table -------------------------------------------------------------
 ROWS=$(rows_json)
 N=$(printf '%s' "$ROWS" | jq 'length')
-if [[ "$N" != "92" ]]; then
-    bad "table has 92 rows" "got $N"
+if [[ "$N" != "93" ]]; then
+    bad "table has 93 rows" "got $N"
 fi
 for ((i = 0; i < N; i++)); do
     name=$(printf '%s' "$ROWS" | jq -r ".[$i].name")
