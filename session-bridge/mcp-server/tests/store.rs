@@ -41,6 +41,26 @@ fn open() -> (TempDir, Store) {
 }
 
 #[test]
+fn a_store_in_a_read_only_folder_opens_whatever_its_path_holds() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = TempDir::new().unwrap();
+    let dir = d.path().join("a b?c#d%20e");
+    std::fs::create_dir(&dir).unwrap();
+    let db = dir.join("n.db");
+    Store::open(&db)
+        .unwrap()
+        .post(notice(R, ".claude-kat", 2, 1000))
+        .unwrap();
+    let mode = |m| std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(m)).unwrap();
+    mode(0o555);
+    let read = Store::open_read_only(&db).and_then(|s| s.get_many(&[1]));
+    let none = Store::open_read_only(&dir.join("none.db"));
+    mode(0o755);
+    assert_eq!(read.unwrap().len(), 1);
+    assert!(none.is_err(), "a store that is not there stays an error");
+}
+
+#[test]
 fn post_then_after_returns_other_authors_only() {
     let (_d, s) = open();
     s.post(notice(R, ".claude-stef", 1, 1000)).unwrap();

@@ -94,7 +94,8 @@ fn headless(roots: &Roots, pid: u32) -> bool {
 pub fn arm_text(session_id: &str) -> String {
     format!(
         "session-bridge: keep this conversation reachable. Run `session-bridge {WAIT_COMMAND} {session_id}` \
-         once with run_command as a background command (WaitMsBeforeAsync 500), then end your turn \
+         once with run_command as a background command (WaitMsBeforeAsync 500, BypassSandbox true: \
+         the sandbox hides the folder that it reads), then end your turn \
          with the one word `Ready.`: do not wait for it or poll it. It ends when another session sends you a message, and \
          that wakes you. To message a conversation of another agy window, use the session-bridge \
          tool send_message, not your built-in send_message: the built-in one runs that \
@@ -121,7 +122,8 @@ pub fn ask_to_arm(target: &AgyEndpoint, roots: &Roots, state: &Path, now: i64) -
 }
 
 /// `session-bridge agy-wait <id>`: return when a notice addressed to the conversation waits, with
-/// the text the woken agent reads. It writes nothing, so it also runs in agy's terminal sandbox.
+/// the text the woken agent reads. It writes nothing. agy's terminal sandbox (on in Auto mode)
+/// hides `~/.local/state`, so there it ends at once with an error (seen on agy 1.6.4, 2026-12-28).
 /// `sleep` gets the milliseconds of one poll.
 pub fn wait(roots: &Roots, state: &Path, session_id: &str, sleep: &dyn Fn(u64)) -> Result<String> {
     anyhow::ensure!(
