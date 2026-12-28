@@ -931,9 +931,9 @@ export const register: Register = on => {
   // dirty check records each path once per session (a refused call would use up its advice).
   // A script's Bash belongs to the native tool: with no codescout in the facts only the git worktree and door guards judge it.
   on('tool.call', { tool: /^(Grep|Glob|Read|Bash|Edit|Write)$/ }, async ($, e, next) =>
-    e.tool === 'Bash' && isRepl(e as { tool_use_id?: string })
-      ? guard($, e, next, scriptBashGuard)
-      : guard($, e, next, preToolGuard),
+    e.tool !== 'Bash' || !isRepl(e as { tool_use_id?: string })
+      ? guard($, e, next, preToolGuard)
+      : guard($, e, next, scriptBashGuard),
   ).catch(($, e, next) => next(e))
 
   // ---- Edit, Write, codescout tools: worktree write guard, constitution, dirty check, principal stamp
