@@ -23,6 +23,8 @@ export const HOOK_GROUP = {
   'cs-post-tool.mjs': 'post',
 }
 const EXEMPT = new Set(['wake-on-job-end.mjs'])
+// What the mod must cover although the Codex file does not register it: Codex has no such tool.
+const MOD_ONLY = { PostToolUse: [{ matcher: 'EnterWorktree', hooks: [{ command: 'worktree-activate.mjs' }] }] }
 // Tool names that the Claude Code mod never sees, so register.ts owes no group for them: VS Code spells
 // a codescout tool `codescout-<tool>`, and Codex has `collaborationspawn_agent` for `Agent`.
 const OTHER_HOST_NAME = /^(codescout-|collaborationspawn_agent$)/
@@ -79,7 +81,7 @@ export function check(hooksFile, src) {
   const problems = []
   if (groups.length === 0) return ['register.ts has no tool.call registration']
   for (const event of ['PreToolUse', 'PostToolUse']) {
-    for (const entry of hooks[event] ?? []) {
+    for (const entry of [...(hooks[event] ?? []), ...(MOD_ONLY[event] ?? [])]) {
       const matcher = entry.matcher ?? ''
       for (const h of entry.hooks ?? []) {
         const script = (h.command ?? '').replace(/^.*\//, '')
@@ -132,6 +134,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     mut('D2: the exploreInjectInput call commented out', s => s.replace(/^.*await exploreInjectInput\(.*$/m, '// $&'))
     mut('E: the post group stops building PostToolUse input', s => once(s, "toHookInput($, e, 'PostToolUse')", "toHookInput($, e, 'PostTool')"))
     mut('F: the post group loses Bash', s => once(s, 'tool: /^(Bash|Read|Edit|Write|EnterWorktree|', 'tool: /^(Read|Edit|Write|EnterWorktree|'))
+    mut('G: the post group loses EnterWorktree', s => once(s, 'tool: /^(Bash|Read|Edit|Write|EnterWorktree|', 'tool: /^(Bash|Read|Edit|Write|'))
     const hookWith = (event, matcher, script) => ({ hooks: { [event]: [{ matcher, hooks: [{ type: 'command', command: `node \${CLAUDE_PLUGIN_ROOT}/hooks/${script}` }] }] } })
     const extra = [
       ['a tool no group names (NoSuchTool)', hookWith('PreToolUse', 'NoSuchTool', 'pre-tool-guard.mjs')],

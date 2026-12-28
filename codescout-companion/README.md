@@ -109,7 +109,7 @@ Create `.claude/codescout-companion.json` (or `codescout-routing.json`) in your 
 
 **This table is a selection, not an inventory.** Three files wire the hooks:
 
-- `hooks/codex-hooks.json` holds the 20 command hooks Codex runs (`.codex-plugin/plugin.json` points at it).
+- `hooks/codex-hooks.json` holds the 14 command hooks Codex runs (`.codex-plugin/plugin.json` points at it).
 - `hooks/register.ts` is the Claude Code mod: it runs the tool hooks (`PreToolUse` and `PostToolUse` rows) on `tool.call`, with no process per call.
 - `hooks/hooks.json` is what Claude Code reads: `modules` (the mod) plus the command hooks of the other events and wake-on-job-end.
 
@@ -133,7 +133,7 @@ Code the same checks run in the mod.
 | `tool.call` (`mcp__codescout__.*`, subagent only) | `register.ts` (mod) | Name the calling subagent to the server: write `<state home>/codescout/agent_calls/<tool_use_id>` holding `session_id/agent_id` before the call. No input rewrite; a failed write lets the call pass. A call the redirect makes for a subagent carries the `dev.codescout.mcp/agentId` argument instead. The OpenCode bridge writes `agent_links/<sessionID>` (the parent session id) for a child session. |
 | `PostToolUse` (`mcp__codescout__.*`) | `cs-verified-relocate.mjs` (runs inside `cs-post-tool.mjs`, with `cs-liveness.mjs`) | Move a server-verified `advice` out of a codescout result into `[cs-verified]` hook context. Fail-open, 5 s timeout. Released in 1.21.0; see the section below. |
 | `tool.call`, after it (Bash, `run_command`; Claude Code only) | `core/review-range.mjs` (mod) | After `review-package` of superpowers: name the commits of other sessions in the package, read from their `Session-Id` trailers. Silent when no commit is of this session, and in a repository whose commits carry no trailer. |
-| `PostToolUse` (EnterWorktree) | `worktree-activate.mjs` | Symlink .codescout/ and inject workspace guidance |
+| `tool.call`, after it (EnterWorktree; Claude Code only) | `core/post-tool.mjs` (mod) | Symlink .codescout/ and inject workspace guidance |
 | `PreToolUse` (Edit/Write/edit_code/edit_file/create_file) | `constitution-guard.mjs` (runs inside `pre-edit-guards.mjs`) | Deny-once-per-epoch enforcement of path-scoped "constitution" tracker rules — shells into `codescout constitution-check --path` |
 | `UserPromptSubmit` | `constitution-brief.mjs` | Surface global (path-less) "constitution" tracker rules once per epoch via `additionalContext` |
 | `PreCompact` | `constitution-epoch-bump.mjs` | Bump the per-session constitution "epoch" so rules re-surface after compaction |

@@ -2,7 +2,6 @@
  "PostToolUse Bash": [
   "Bash"
  ],
- "PostToolUse EnterWorktree": [],
  "PostToolUse mcp__.*__(symbols|run_command|read_file|create_file|grep|semantic_search|search_by_description|edit_code|edit_file|tree|references|symbol_at|workspace|memory)|mcp__codescout__.*|codescout-.*": [
   "mcp__codescout__edit_file",
   "mcp__codescout__read_file",
@@ -11,9 +10,6 @@
  ],
  "PostToolUse mcp__.*__workspace|codescout-workspace": [
   "mcp__codescout__workspace"
- ],
- "PostToolUse mcp__codescout__run_command": [
-  "mcp__codescout__run_command"
  ],
  "PreToolUse Agent|collaborationspawn_agent": [
   "collaborationspawn_agent"

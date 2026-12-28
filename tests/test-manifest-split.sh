@@ -55,20 +55,23 @@ if [[ "$WAKE" == "[true]" ]]; then pass "wake-on-job-end stays a command hook on
 else fail "wake-on-job-end stays a command hook on mcp__codescout__run_command with asyncRewake" "got: $WAKE"; fi
 
 # The Stop hook can hold for 1,780 seconds while a Copilot job is pending.
-for manifest in "$CODEX_HOOKS" "$LIVE_HOOKS"; do
-  file="${manifest##*/}"
-  STOP_TIMEOUTS=$(jq -c '[.hooks.Stop[]?.hooks[]? | select(.command | endswith("/wake-vs-agent-stop.mjs")) | .timeout]' "$manifest")
-  if [[ "$STOP_TIMEOUTS" == '[1800]' ]]; then pass "$file gives wake-vs-agent-stop 1800 seconds"
-  else fail "$file gives wake-vs-agent-stop 1800 seconds" "got: $STOP_TIMEOUTS"; fi
-done
+STOP_TIMEOUTS=$(jq -c '[.hooks.Stop[]?.hooks[]? | select(.command | endswith("/wake-vs-agent-stop.mjs")) | .timeout]' "$LIVE_HOOKS")
+if [[ "$STOP_TIMEOUTS" == '[1800]' ]]; then pass "hooks.json gives wake-vs-agent-stop 1800 seconds"
+else fail "hooks.json gives wake-vs-agent-stop 1800 seconds" "got: $STOP_TIMEOUTS"; fi
 
-# Every command entry of the live file is also in the Codex file with the same event, matcher and command.
+# Codex ignores asyncRewake, so wake-on-job-end can wake nobody there and the other two wake hooks have no map to
+# read; and Codex has no EnterWorktree. Each of the four would only cost a process or an approval.
+IDLE=$(jq -r '[.hooks[][].hooks[].command | sub("^.*/"; "") | select(test("^(wake-|worktree-activate)"))] | join(",")' "$CODEX_HOOKS" 2>&1)
+if [[ -z "$IDLE" ]]; then pass "codex-hooks.json registers no hook that can do nothing in Codex"
+else fail "codex-hooks.json registers no hook that can do nothing in Codex" "got: $IDLE"; fi
+
+# Every command entry of the live file but the wake hooks is also in the Codex file with the same event, matcher and command.
 TRIPLES='[.hooks | to_entries[] | .key as $e | .value[] | (.matcher // "") as $m | .hooks[] | {e: $e, m: $m, c: .command}]'
 MISSING=$(jq -n -r --slurpfile live "$LIVE_HOOKS" --slurpfile codex "$CODEX_HOOKS" "
   (\$live[0] | $TRIPLES) as \$l | (\$codex[0] | $TRIPLES) as \$c
-  | [\$l[] | select(. as \$x | \$c | index(\$x) | not) | \"\(.e) [\(.m)] \(.c)\"] | .[]" 2>&1)
-if [[ -z "$MISSING" ]]; then pass "every command entry of hooks.json appears in codex-hooks.json (same event, matcher, command)"
-else fail "every command entry of hooks.json appears in codex-hooks.json" "$MISSING"; fi
+  | [\$l[] | select(.c | test(\"/wake-\") | not) | select(. as \$x | \$c | index(\$x) | not) | \"\(.e) [\(.m)] \(.c)\"] | .[]" 2>&1)
+if [[ -z "$MISSING" ]]; then pass "every command entry of hooks.json but the wake hooks appears in codex-hooks.json (same event, matcher, command)"
+else fail "every command entry of hooks.json but the wake hooks appears in codex-hooks.json" "$MISSING"; fi
 
 # ---- every tool hook of the Codex file is covered by the mod ---------------------------------
 UNCOVERED=$(node "$COVERAGE" "$CODEX_HOOKS" "$REGISTER" 2>&1)

@@ -22,16 +22,12 @@ RECORD = "run scripts/record-hook-payloads.py --codex (free, 20 seconds)"
 
 # ---- the recordings against what is registered
 
-# A registered matcher for which Codex ran no hook, and why it stays.
-MATCHES_NOTHING = {"PostToolUse EnterWorktree": "Codex has no tool that enters a worktree"}
-
-
 def test_every_matcher_is_recorded():
     assert set(SAID["matches"]) == codex.registered_matchers(), RECORD
 
 
 def test_every_matcher_matches_a_tool_of_codex():
-    assert {name for name, tools in SAID["matches"].items() if not tools} == set(MATCHES_NOTHING)
+    assert not {name for name, tools in SAID["matches"].items() if not tools}
 
 
 def test_the_recordings_are_whole_and_clean():
@@ -46,10 +42,6 @@ NOT_SENT = {
        for field in ("error", "is_interrupt", "tool_error", "tool_output")},
     ("buddy/scripts/hook_entry.py", "timestamp"): "buddy adds it",
     ("buddy/scripts/hook_helpers.py", "timestamp"): "buddy adds it",
-    ("codescout-companion/hooks/wake-on-job-end.mjs", "tool_result"): "VS Code and Copilot",
-    ("codescout-companion/hooks/wake-on-job-end.mjs", "toolResult"): "VS Code and Copilot",
-    ("codescout-companion/hooks/wake-missed-jobs.mjs", "agent_id"): "a net: only from inside a subagent",
-    ("codescout-companion/hooks/wake-vs-agent-stop.mjs", "agent_id"): "a net: only from inside a subagent",
 }
 
 
@@ -295,14 +287,11 @@ SPEAKS = {"SessionStart session-start.mjs": session_start, "SessionStart run.mjs
           "PreToolUse pre-edit-guards.mjs": stamp, "PreToolUse explore-inject.mjs": spawn, "PostToolUse suspicious-zero-hint.mjs": no_match,
           "PostToolUse cs-activate-project.mjs": activate, "Stop goal-stop-hook.mjs": open_goal,
           "Stop box-flush-stop.mjs": failed_flush}
-MAPS = "reads the maps of wake-on-job-end.mjs"
 BRIDGE = "session-bridge: a Rust binary, which this suite does not build"
 SILENT = {
     "SubagentStart agent-guide-snapshot.mjs": "prints {}", "SubagentStop agent-guide-restore.mjs": "prints {}",
     "PreCompact constitution-epoch-bump.mjs": "writes its state only",
     "PostToolUse cs-post-tool.mjs": "speaks in Claude Code only (hostGate of core/verified-relocate.mjs)",
-    "PostToolUse worktree-activate.mjs": "see MATCHES_NOTHING", "PostToolUse wake-on-job-end.mjs": "ends at once: Codex ignores asyncRewake",
-    "SessionStart wake-missed-jobs.mjs": MAPS, "UserPromptSubmit wake-missed-jobs.mjs": MAPS, "Stop wake-vs-agent-stop.mjs": MAPS,
     "SessionEnd run.mjs": "writes its state only", "PostToolUse run.mjs": "writes its state only", "PostToolUseFailure run.mjs": "Codex has no such event",
     "SessionStart run.sh": BRIDGE, "UserPromptSubmit run.sh": BRIDGE, "PostToolUse run.sh": BRIDGE,
 }

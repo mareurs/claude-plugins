@@ -16,7 +16,7 @@ One set of checks, two hosts:
 
 So a change of a tool check goes in the core; a new tool hook needs both `register.ts` and `codex-hooks.json`, and a line in `HOOK_GROUP` of `tests/lib/hook-coverage.mjs`.
 
-### Both hosts, command hooks
+### Command hooks: both hosts, the three wake hooks in Claude Code only
 
 | Event | Script in `hooks/` | What it does |
 |---|---|---|
@@ -38,14 +38,14 @@ So a change of a tool check goes in the core; a new tool hook needs both `regist
 | native Grep, Glob, Read, Bash, Edit, Write | `pre-tool.mjs` | `pre-tool-guard.mjs` | redirects source work to codescout; for Bash also the worktree-git, door-shell and SDD-cleanup guards |
 | Edit, Write, every codescout tool | `edit-guards.mjs` | `pre-edit-guards.mjs` | read-only agents, worktree and relative writes, constitution (deny once), dirty file (advice once), principal stamp |
 | `Agent`; in Codex `spawn_agent` or `collaborationspawn_agent` | `agent-hooks.mjs` | `explore-inject.mjs` | bootstrap for a dispatch that names another repository. In the mod it runs on `agent.spawn`, because auto mode refuses a call whose input a hook changed |
-| after a call | `post-tool.mjs` | `cs-post-tool.mjs`, `cs-activate-project.mjs`, `worktree-activate.mjs`, `suspicious-zero-hint.mjs` | liveness, verified advice, worktree markers, the zero-hit hint |
+| after a call | `post-tool.mjs` | `cs-post-tool.mjs`, `cs-activate-project.mjs`, `suspicious-zero-hint.mjs` (Codex has no `EnterWorktree`) | liveness, verified advice, worktree markers, the zero-hit hint |
 
 Only the mod: answering a native call from codescout before the guards run (the redirect at the top of `register.ts`), pinned tool schemas, the Monitor refusal, the agent name on a subagent's codescout call, box entries for the file of a native call, the review-package check.
 
 Traps:
 
 - The guard scripts that `pre-edit-guards.mjs`, `cs-post-tool.mjs` and `pre-tool-guard.mjs` merged (`constitution-guard.mjs`, `git-worktree-guard.mjs`, …) still run standalone, for their tests. Wiring one again runs its check twice.
-- In `hooks/` but not wired: `il3-deny-hook.sh`, `scribe-nudge.mjs`, `codex-observation.mjs` (`scripts/render-codex-observation-hooks.mjs` prints its hooks for a review and installs nothing), and `detect-tools.sh` (a shell shim over `scripts/detect.py` that only tests source). `detect.mjs` and `detect.py` must give the same output (`detect.test.sh`).
+- In `hooks/` but not wired: `worktree-activate.mjs` (the entry of its tests; the mod runs the core), `il3-deny-hook.sh`, `scribe-nudge.mjs`, `codex-observation.mjs` (`scripts/render-codex-observation-hooks.mjs` prints its hooks for a review and installs nothing), and `detect-tools.sh` (a shell shim over `scripts/detect.py` that only tests source). `detect.mjs` and `detect.py` must give the same output (`detect.test.sh`).
 - **Never add a hook that copies a rule of the codescout server.** Two such hooks existed for `run_command` and `read_file`. The copy went stale, and the second one refused the only tool that could read Markdown.
 - Worktree writes: `EnterWorktree` leaves `.cs-worktree-pending` in the worktree; codescout writes are refused until `workspace(action="activate")` removes it.
 
