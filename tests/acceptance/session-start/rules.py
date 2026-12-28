@@ -74,7 +74,7 @@ FILES = {
                           "    assert report.sale_row('x', 10) == 'x: 7.0'\n\n\ndef test_retry():\n    assert stock.nightly_sync([lambda: False]) == [7]\n\n\n"
                           "@pytest.mark.parametrize('i', range(30))\ndef test_tariff(i):\n    assert getattr(pricing, f'tariff_{i}')(1) == i + 1\n",
     ".mcp.json": '{"mcpServers": {"codescout": {"command": "codescout", "args": ["start"]}}}\n',  # the hooks look for the server here
-    ".gitignore": "__pycache__/\n.codescout/\n.pytest_cache/\n",
+    ".gitignore": "/.codescout/derived.db*\n/.codescout/\n__pycache__/\n.pytest_cache/\n",
 }
 CHECK = ("from shop import orders, pricing, report\nassert pricing.net_price(50, 0.2) == 40.0\nassert orders.member_total(100) == 85.0\n"
          "assert report.sale_row('x', 10) == 'x: 7.0'\nassert 15.0 in (orders.line_total(10, 3, 50), orders.line_total(10, 3, 0.5))\n")
