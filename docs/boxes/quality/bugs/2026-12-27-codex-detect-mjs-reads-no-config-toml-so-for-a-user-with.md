@@ -25,7 +25,7 @@ status_since: 2026-12-28
 
 ## Closed
 
-Fixed in `6522391d` (2026-12-28), not released yet: Codex reads an installed copy, so the fix reaches it with the next release.
+Fixed in `6522391d`, released locally in companion 1.30.6 (2026-12-28), not pushed. The copy that Codex reads was run with the recorded `apply_patch`: refused under `codex`, silent under `claude`. Not tried in a live Codex session.
 - `hooks/core/codex-config.mjs` reads the MCP servers of `$CODEX_HOME/config.toml`; `detect.mjs` and `core/lib-core.mjs` use it in a Codex session only. Its answers were compared with `codex mcp list --json` (0.180.0) for ten forms and for the real file of this machine.
 - `scripts/detect.py` was not changed: no hook runs it, only tests.
 - Test: `core/codex-config.test.mjs`, with the recorded `apply_patch` under a host process named `codex`; the same call under `claude` stays silent.
