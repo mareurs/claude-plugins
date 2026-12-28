@@ -323,9 +323,7 @@ def handle_session_start(event: dict, path: Path) -> None:
             # loaded it, codescout-companion is the backend and the harness does not
             # bring it back (`_restores_invoked_skills`). Detect the backend via the onboarding
             # convention (.codescout/project.toml), matching detect.py's
-            # _find_project_dir resolution. (We avoid the .buddy/$SID/recon-loaded
-            # marker because hook ordering is alphabetical: buddy runs before
-            # codescout-companion, so the marker isn't present yet.)
+            # _find_project_dir resolution.
             cs_project_dir = project_root / ".codescout"
             from scripts.skill_ledger import loaded_skills, scan_from_event
             scan_from_event(event)  # the ledger is otherwise a prompt behind

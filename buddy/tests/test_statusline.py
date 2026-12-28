@@ -1,5 +1,6 @@
 """Golden-file tests for statusline rendering."""
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -186,8 +187,8 @@ def test_render_shows_recon_badge_when_marker_fresh(tmp_path):
     assert "[recon•]" in output
 
 
-def test_render_shows_loaded_recon_badge_when_only_loaded(tmp_path):
-    """Loaded-only marker → [recon] dim."""
+def test_render_ignores_the_loaded_marker(tmp_path):
+    """The recon-loaded marker of an older companion says nothing about use → no badge."""
     sid = "sid-test"
     loaded = tmp_path / ".buddy" / sid / "recon-loaded"
     loaded.parent.mkdir(parents=True)
@@ -200,38 +201,16 @@ def test_render_shows_loaded_recon_badge_when_only_loaded(tmp_path):
     output = render(identity=identity, state=default_state(),
                     bodhisattvas=BODHIS, env=ENV, now=1000000, local_hour=14,
                     session_id=sid, project_root=tmp_path)
-    assert "[recon]" in output
-    assert "[recon•]" not in output
+    assert "[recon" not in output
 
 
-def test_render_active_wins_over_loaded(tmp_path):
-    """Both markers present, active fresh → [recon•] (active wins)."""
-    sid = "sid-test"
-    session_dir = tmp_path / ".buddy" / sid
-    session_dir.mkdir(parents=True)
-    (session_dir / "recon-loaded").write_text("")
-    active = session_dir / "recon-active"
-    active.write_text("")
-    identity = {
-        "version": 1, "form": "owl-of-clear-seeing", "name": "Lin",
-        "personality": "", "hatched_at": 0, "soul_model": "fallback",
-        "hatched": False,
-    }
-    now = int(active.stat().st_mtime) + 60
-    output = render(identity=identity, state=default_state(),
-                    bodhisattvas=BODHIS, env=ENV, now=now, local_hour=14,
-                    session_id=sid, project_root=tmp_path)
-    assert "[recon•]" in output
-
-
-def test_render_falls_back_to_loaded_when_active_stale(tmp_path, monkeypatch):
-    """Both markers, but active mtime expired → [recon] (loaded only)."""
+def test_render_dims_the_badge_when_the_scout_is_old(tmp_path, monkeypatch):
+    """recon-active older than the fresh window → [recon]: used in this session, not now."""
     import scripts.statusline as sl
     monkeypatch.setattr(sl, "RECON_FRESH_SECS", 60)
     sid = "sid-test"
     session_dir = tmp_path / ".buddy" / sid
     session_dir.mkdir(parents=True)
-    (session_dir / "recon-loaded").write_text("")
     active = session_dir / "recon-active"
     active.write_text("")
     now = int(active.stat().st_mtime) + 3600
@@ -256,25 +235,6 @@ def test_render_no_recon_badge_when_marker_missing(tmp_path):
     output = render(identity=identity, state=default_state(),
                     bodhisattvas=BODHIS, env=ENV, now=1000000, local_hour=14,
                     session_id="sid-test", project_root=tmp_path)
-    assert "[recon]" not in output
-
-
-def test_render_no_recon_badge_when_marker_stale(tmp_path, monkeypatch):
-    import scripts.statusline as sl
-    sid = "sid-test"
-    marker = tmp_path / ".buddy" / sid / "recon-active"
-    marker.parent.mkdir(parents=True)
-    marker.write_text("")
-    monkeypatch.setattr(sl, "RECON_FRESH_SECS", 60)
-    now = int(marker.stat().st_mtime) + 3600
-    identity = {
-        "version": 1, "form": "owl-of-clear-seeing", "name": "Lin",
-        "personality": "", "hatched_at": 0, "soul_model": "fallback",
-        "hatched": False,
-    }
-    output = render(identity=identity, state=default_state(),
-                    bodhisattvas=BODHIS, env=ENV, now=now, local_hour=14,
-                    session_id=sid, project_root=tmp_path)
     assert "[recon]" not in output
 
 
@@ -419,12 +379,18 @@ def test_identity_path_under_buddy_home(monkeypatch, tmp_path):
     assert statusline.IDENTITY_PATH == tmp_path / "bh" / "identity.json"
 
 
-def test_render_recon_counts_on_loaded(tmp_path):
-    """recon-loaded + counts → [recon F3/W4] (dim, counts shown)."""
+def _old_scout(sd):
+    """A scout that ended long before the `now=1000000` of these tests' render calls."""
+    (sd / "recon-active").write_text("")
+    os.utime(sd / "recon-active", (900000, 900000))
+
+
+def test_render_recon_counts_on_an_old_scout(tmp_path):
+    """old recon-active + counts → [recon F3/W4] (dim, counts shown)."""
     sid = "sid-test"
     sd = tmp_path / ".buddy" / sid
     sd.mkdir(parents=True)
-    (sd / "recon-loaded").write_text("")
+    _old_scout(sd)
     (sd / "recon-counts.json").write_text('{"F": 3, "W": 4}')
     identity = {"version": 1, "form": "owl-of-clear-seeing", "name": "Lin",
                 "personality": "", "hatched_at": 0, "soul_model": "fallback",
@@ -458,7 +424,7 @@ def test_render_recon_counts_omit_zero_friction(tmp_path):
     sid = "sid-test"
     sd = tmp_path / ".buddy" / sid
     sd.mkdir(parents=True)
-    (sd / "recon-loaded").write_text("")
+    _old_scout(sd)
     (sd / "recon-counts.json").write_text('{"F": 0, "W": 2}')
     identity = {"version": 1, "form": "owl-of-clear-seeing", "name": "Lin",
                 "personality": "", "hatched_at": 0, "soul_model": "fallback",
@@ -475,7 +441,7 @@ def test_render_recon_counts_omit_zero_win(tmp_path):
     sid = "sid-test"
     sd = tmp_path / ".buddy" / sid
     sd.mkdir(parents=True)
-    (sd / "recon-loaded").write_text("")
+    _old_scout(sd)
     (sd / "recon-counts.json").write_text('{"F": 1, "W": 0}')
     identity = {"version": 1, "form": "owl-of-clear-seeing", "name": "Lin",
                 "personality": "", "hatched_at": 0, "soul_model": "fallback",
@@ -492,7 +458,7 @@ def test_render_recon_counts_both_zero_no_suffix(tmp_path):
     sid = "sid-test"
     sd = tmp_path / ".buddy" / sid
     sd.mkdir(parents=True)
-    (sd / "recon-loaded").write_text("")
+    _old_scout(sd)
     (sd / "recon-counts.json").write_text('{"F": 0, "W": 0}')
     identity = {"version": 1, "form": "owl-of-clear-seeing", "name": "Lin",
                 "personality": "", "hatched_at": 0, "soul_model": "fallback",
@@ -509,7 +475,7 @@ def test_render_recon_counts_corrupt_file_degrades(tmp_path):
     sid = "sid-test"
     sd = tmp_path / ".buddy" / sid
     sd.mkdir(parents=True)
-    (sd / "recon-loaded").write_text("")
+    _old_scout(sd)
     (sd / "recon-counts.json").write_text("{ not json")
     identity = {"version": 1, "form": "owl-of-clear-seeing", "name": "Lin",
                 "personality": "", "hatched_at": 0, "soul_model": "fallback",

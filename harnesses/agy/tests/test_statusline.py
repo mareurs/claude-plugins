@@ -91,6 +91,18 @@ class StatuslineTests(unittest.TestCase):
         self.assertIn(" non-git\n", rendered)
         self.assertNotIn("⎇", rendered)
 
+    def test_the_recon_badge_needs_a_scout_in_this_session(self):
+        cwd = self.root / "p"
+        session = cwd / ".buddy" / "sid"
+        session.mkdir(parents=True)
+        payload = {"workspace": {"project_dir": str(cwd)}, "session_id": "sid"}
+        (session / "recon-loaded").touch()
+        self.assertNotIn("[recon", self.render(payload))
+        (session / "recon-active").touch()
+        self.assertIn("[recon•]", self.render(payload))
+        os.utime(session / "recon-active", (0, 0))
+        self.assertIn("[recon]", self.render(payload))
+
     def test_invalid_input_falls_back_to_the_default_display(self):
         self.assertIn("Antigravity", self.render_input("{"))
 

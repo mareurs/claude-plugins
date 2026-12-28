@@ -81,10 +81,9 @@ export default function (pi: ExtensionAPI) {
     try {
       const stat = fs.statSync(path.join(dir, "recon-active"));
       activeFresh = now - Math.floor(stat.mtimeMs / 1000) <= RECON_FRESH_SECS;
-    } catch {}
-
-    const loaded = fs.existsSync(path.join(dir, "recon-loaded"));
-    if (!activeFresh && !loaded) return "";
+    } catch {
+      return "";
+    }
 
     let suffix = "";
     try {

@@ -9,7 +9,7 @@ Codex loads this repository's plugins directly (`.agents/plugins/marketplace.jso
 ```
  ● GPT-6.3-Astra (medium)  │ claude-plugins │ ctx ▰▰▱▱▱ 34% 68k/200k │ 7d ▱▱▱▱▱ 5% ↻1d4h │ ⏱ 2h14 │  codex
  buddies: yeti
- cs: reconnaissance [recon] ⎇ main ✱1 ↑1
+ cs: reconnaissance ⎇ main ✱1 ↑1
  skills: brainstorming
 ```
 
@@ -20,7 +20,7 @@ Codex loads this repository's plugins directly (`.agents/plugins/marketplace.jso
 | `5h`, `7d` | The account's windows, named by their length. A window the account does not have, or one past its reset, is left out. Another limit shows its name and percentage only |
 | `⏱` | The age of the thread, from its id (UUIDv7) |
 | Badge at the end | The Codex profile, else `codex` |
-| `buddies:`, `cs:`, recon badge, `skills:` | The `buddy` plugin's state in `<folder>/.buddy/<thread id>/`, read with buddy's own code. `skills:` holds the skills the user selected |
+| `buddies:`, `cs:`, `skills:` | The `buddy` plugin's state in `<folder>/.buddy/<thread id>/`, read with buddy's own code. `skills:` holds the skills the user selected |
 | Branch, `✱` changed paths, `↑` ahead, `↓` behind | `git status`, read by the helper of `../agy/statusline.py` |
 
 A narrow terminal wraps the row between segments: Codex does not tell a provider the width, so nothing is dropped.

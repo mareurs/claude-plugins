@@ -26,7 +26,7 @@ A **seam** is a place where your next action depends on the current shape of cod
 ### Phase 1 — Scout
 
 1. **Read the lessons first.** `codescout box recon lessons` (linked worktree: `codescout box --project <main> recon lessons`) prints each open lesson as `<Applies when>: <Rule> [[key]]`. Apply the ones that match your seam and cite the key when one changes what you do. `NOT DONE` or `NOT SHOWN`, no collection "recon": there is no box yet, go on. A `box migrate` refusal: the box exists, no `box new`.
-2. **Set the statusline marker** (Claude Code only; the Codex status line has no recon marker). It shows `[recon]` for 30 minutes; skip it silently if it fails:
+2. **Set the statusline marker** (Claude Code only; the Codex status line has no recon marker). It shows `[recon]`; skip it silently if it fails:
 
 ```bash
 [ -z "${CODEX_SESSION_ID:-}${CODEX_THREAD_ID:-}" ] && SID="${CLAUDE_CODE_SESSION_ID:-$(cat .buddy/.current_session_id 2>/dev/null)}" && \

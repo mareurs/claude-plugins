@@ -345,16 +345,6 @@ const staleCollectionsLine = (root, today, last) => {
   }
 }
 
-// recon-loaded marker (feeds buddy [recon] badge).
-if (sessionId && cwd) {
-  try {
-    mkdirSync(join(cwd, '.buddy', sessionId), { recursive: true });
-    writeFileSync(join(cwd, '.buddy', sessionId, 'recon-loaded'), '');
-  } catch {
-    /* best-effort */
-  }
-}
-
 // Auto-reindex config.
 let autoIndex = true;
 let hotView = true;

@@ -205,16 +205,17 @@ if [ "$(uname -s)" = Linux ]; then
   fi
 fi
 
-# --- Test 13: reconnaissance recon-loaded marker is dropped at SessionStart ---
+# --- Test 13: SessionStart writes no recon marker: the skill writes its own when it is used ---
 make_git_repo "$T/t13"
 write_ce_mcp_json "$T/t13"
 make_ce_dir "$T/t13"
 SID_T13="sid-recon-marker-test"
 OUT=$(printf '{"session_id":"%s","cwd":"%s"}' "$SID_T13" "$T/t13" | node "$HOOK" 2>/dev/null)
-if [ -f "$T/t13/.buddy/$SID_T13/recon-loaded" ]; then
-  pass "reconnaissance: recon-loaded marker dropped under .buddy/<sid>/"
+RECON_T13="$(find "$T/t13" -name 'recon-*')"
+if [ -z "$RECON_T13" ]; then
+  pass "reconnaissance: SessionStart writes no recon marker"
 else
-  fail "reconnaissance: recon-loaded marker dropped" "marker absent at $T/t13/.buddy/$SID_T13/recon-loaded; .buddy contents: $(ls -la "$T/t13/.buddy" 2>/dev/null)"
+  fail "reconnaissance: SessionStart writes no recon marker" "$RECON_T13"
 fi
 
 # --- Test 14: the scratch box pointer (docs/superpowers/specs/2026-11-29-scratch-box-pointer-design.md).

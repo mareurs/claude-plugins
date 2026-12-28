@@ -366,9 +366,8 @@ def read_buddy_session(cwd: str, session_id: str, now: float) -> dict:
 
     try:
         active_marker = buddy_dir / "recon-active"
-        loaded_marker = buddy_dir / "recon-loaded"
-        active_fresh = active_marker.is_file() and (now - active_marker.stat().st_mtime <= RECON_FRESH_SECS)
-        if active_fresh or loaded_marker.is_file():
+        if active_marker.is_file():
+            active_fresh = now - active_marker.stat().st_mtime <= RECON_FRESH_SECS
             glyph = "recon•" if active_fresh else "recon"
             color = BRIGHT_PURPLE if active_fresh else PURPLE
             suffix = ""

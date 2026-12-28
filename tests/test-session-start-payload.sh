@@ -75,13 +75,6 @@ else
   pass "no verbatim system prompt body"
 fi
 
-# Test 7: recon-loaded marker still written
-if [ -f "$T/proj/.buddy/size-sid/recon-loaded" ]; then
-  pass "recon-loaded marker written (statusline badge)"
-else
-  fail "recon-loaded marker written" "missing $T/proj/.buddy/size-sid/recon-loaded"
-fi
-
 # Test 8: the scratch start text. A fake codescout first on PATH answers the gate, so the size does not depend on
 # the installed binary.
 mkdir -p "$T/fakebin"

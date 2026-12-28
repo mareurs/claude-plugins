@@ -243,7 +243,7 @@ The widget extension in `harnesses/pi/extensions/codescout-companion.ts`.
 
 - Skill loads — intercepts `read` / `codescout_read_file`
   calls on `SKILL.md` files, and `/skill:<name>` inputs
-- Recon badge — reads `.buddy/<session_id>/recon-{loaded,active,counts.json}` marker
+- Recon badge — reads `.buddy/<session_id>/recon-{active,counts.json}` marker
   files written by the reconnaissance skill
 - Session bridge — writes pi's session ID to `.buddy/.current_session_id` so the
   recon skill's bash snippets find the right marker directory

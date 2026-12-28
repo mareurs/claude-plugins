@@ -34,15 +34,12 @@ equals CC's `session_id`), which the codescout-side writers read to resolve `<se
 
 | Marker file | Writer | Statusline effect (`scripts/statusline.py`) |
 |---|---|---|
-| `recon-loaded` | `codescout-companion/hooks/session-start.mjs` (every session) | dim `[recon]` — recon skill in scope |
-| `recon-active` | recon `SKILL.md` Phase 1 touch (30-min mtime freshness) | bright `[recon•]` — scout in progress |
+| `recon-active` | recon `SKILL.md` Phase 1 touch (30-min mtime freshness) | bright `[recon•]` — scout in progress; older, dim `[recon]` — scouted in this session |
 | `recon-counts.json` | `codescout-companion/.../recon_count.py` (Phase 3 bump) | `F<n>/W<n>` suffix inside the badge |
 | `loaded_skills.json` | buddy `scripts/skill_ledger.py` (transcript scan on UserPromptSubmit) | `cs: …` line (slot 4, codescout skills) + `skills: …` line (slot 5, other skills) |
 
 - **Renaming a marker or changing the `.buddy/<sid>/` path on either side silently breaks
   the badge** — no error, the badge just never appears. Change both plugins together.
-- dim `[recon]` means "recon skill is available," **not** "recon was used" — `recon-loaded`
-  is dropped on every codescout session start.
 - The recon writers (`recon-active` touch, `recon_count.py --root .`) assume the agent's
   cwd is the project root (relative paths) — same assumption as buddy's `.current_session_id`.
 - Tests: `tests/test_statusline.py` (badge state machine + skills render path),

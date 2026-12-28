@@ -275,17 +275,16 @@ def _render_recon_badge(project_root, now, session_id=None):
     """Reconnaissance badge with session F/W counters.
 
     Markers under <project_root>/.buddy/<session_id>/:
-      - recon-loaded : SessionStart dropped it; recon SKILL.md in scope.
-                       No freshness check — lives for the session.
       - recon-active : LLM touched during a scout. Fresh-mtime (<30 min)
-                       indicates scout in progress.
+                       indicates scout in progress; older, a scout of this
+                       session that is over.
       - recon-counts.json : {"F": n, "W": n} session-scoped entry counts,
                        bumped by recon_count.py at SKILL.md Phase 3.
 
     Display:
       - active fresh   → "[recon•]" (bright purple)
-      - loaded only    → "[recon]" (dim purple)
-      - neither        → empty
+      - active older   → "[recon]" (dim purple)
+      - no marker      → empty
     A non-zero count suffix (" F<n>/W<n>", omitting a zero side) is appended
     inside the brackets in both the dim and bright states.
     """
@@ -293,24 +292,14 @@ def _render_recon_badge(project_root, now, session_id=None):
         if not project_root or not session_id or session_id == "unknown":
             return ""
         session_dir = Path(project_root) / ".buddy" / session_id
-        loaded = session_dir / "recon-loaded"
-        active = session_dir / "recon-active"
-        now_ts = now or int(time.time())
-
-        active_fresh = False
-        if active.is_file():
-            try:
-                if now_ts - int(active.stat().st_mtime) <= RECON_FRESH_SECS:
-                    active_fresh = True
-            except OSError:
-                pass
-
-        if active_fresh:
-            color, glyph = "\033[95m", "recon•"  # bright purple, scout in progress
-        elif loaded.is_file():
-            color, glyph = "\033[35m", "recon"   # purple, in scope
-        else:
+        try:
+            scouted_at = int((session_dir / "recon-active").stat().st_mtime)
+        except OSError:
             return ""
+        if (now or int(time.time())) - scouted_at <= RECON_FRESH_SECS:
+            color, glyph = "\033[95m", "recon•"  # bright purple, scout in progress
+        else:
+            color, glyph = "\033[35m", "recon"   # purple, scouted earlier in this session
 
         suffix = ""
         try:

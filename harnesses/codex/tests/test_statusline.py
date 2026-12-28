@@ -2,6 +2,7 @@
 import copy
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -169,7 +170,8 @@ class Project(unittest.TestCase):
         session.mkdir(parents=True)
         (self.root / ".gitignore").write_text(".buddy\n")
         (session / "state.json").write_text(json.dumps({"version": 1, "active_specialists": ["debugging-yeti"]}))
-        (session / "recon-loaded").touch()
+        (session / "recon-active").touch()
+        os.utime(session / "recon-active", (0, 0))
         (session / "loaded_skills.json").write_text(json.dumps({
             "version": 1, "transcript_offset": 0,
             "skills": {"codescout-companion:reconnaissance": {}, "superpowers:brainstorming": {}}}))
