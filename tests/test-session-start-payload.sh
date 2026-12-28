@@ -37,20 +37,20 @@ CTX=$(echo "$OUT" | jq -r '.hookSpecificOutput.additionalContext // empty')
 payload_size() { local s=${1//"$T/proj"//home/user/work/some-group/a-project-name}; printf '%s' "$s" | wc -c; }
 SIZE=$(payload_size "$CTX")
 
-# Test 1: total payload size budget. 2950 B, not 2048: the start text of the scratch box alone takes up to
+# Test 1: total payload size budget. 2540 B, not 2048: the start text of the scratch box alone takes up to
 # 1250 B; Test 8 measures the payload that holds it with a fake binary. The 2 KB preview guard is Test 2.
-if [ "$SIZE" -le 2950 ]; then
-  pass "payload size $SIZE B ≤ 2950"
+if [ "$SIZE" -le 2540 ]; then
+  pass "payload size $SIZE B ≤ 2540"
 else
-  fail "payload size $SIZE B exceeds the 2950 B budget"
+  fail "payload size $SIZE B exceeds the 2540 B budget"
 fi
 
-# Test 2: recon pointer present in first 2 KB
+# Test 2: the memory line sits in the first 2 KB
 PREVIEW=$(printf '%s' "$CTX" | head -c 2048)
-if echo "$PREVIEW" | grep -q "codescout-companion:reconnaissance"; then
-  pass "recon pointer in first 2 KB"
+if echo "$PREVIEW" | grep -q "^codescout MEMORIES:"; then
+  pass "memory line in first 2 KB"
 else
-  fail "recon pointer in first 2 KB"
+  fail "memory line in first 2 KB"
 fi
 
 # Test 3: system-prompt pointer REMOVED (main agent gets it from codescout's
@@ -73,13 +73,6 @@ if echo "$CTX" | grep -q "SYSTEM PROMPT CONTENT"; then
   fail "verbatim system prompt still present"
 else
   pass "no verbatim system prompt body"
-fi
-
-# Test 6: memory hint preserved
-if echo "$PREVIEW" | grep -q "codescout MEMORIES"; then
-  pass "memory hint preserved"
-else
-  fail "memory hint preserved"
 fi
 
 # Test 7: recon-loaded marker still written
@@ -105,12 +98,11 @@ run_fake_hook() {
     | jq -r '.hookSpecificOutput.additionalContext // empty'
 }
 check_scratch_payload() { # <label> <text the payload must hold> <context> [<budget in bytes>]
-  local size budget="${4:-2950}"; size=$(payload_size "$3")
-  if [ "$size" -le "$budget" ] && printf '%s' "$3" | grep -qF "$2" \
-     && printf '%s' "$3" | head -c 2048 | grep -q "codescout-companion:reconnaissance"; then
-    pass "$1: payload $size B <= $budget, recon pointer in first 2 KB"
+  local size budget="${4:-2540}"; size=$(payload_size "$3")
+  if [ "$size" -le "$budget" ] && printf '%s' "$3" | head -c 2048 | grep -qF "$2"; then
+    pass "$1: payload $size B <= $budget, its text in the first 2 KB"
   else
-    fail "$1: payload $size B (budget $budget), text and recon pointer" "holds text: $(printf '%s' "$3" | grep -cF "$2")"
+    fail "$1: payload $size B (budget $budget), its text in the first 2 KB" "holds text: $(printf '%s' "$3" | grep -cF "$2")"
   fi
 }
 
@@ -122,7 +114,7 @@ mkdir -p "$T/proj/.codescout/memories.keep"; cp -r "$T/proj/.codescout/memories/
 for i in $(seq 1 300); do echo "# t" > "$T/proj/.codescout/memories/a-rather-long-topic-name-$i.md"; done
 for i in $(seq 1 40); do mkdir -p "$T/proj/.codescout/memories/space-$i"; echo "# t" > "$T/proj/.codescout/memories/space-$i/x.md"; done
 MANY_CTX="$(run_fake_hook)"
-check_scratch_payload "342 memory topics" 'more; memory(action="list") names them)' "$MANY_CTX" 3350
+check_scratch_payload "342 memory topics" 'more; memory(action="list") names them)' "$MANY_CTX" 2940
 MANY_LINE="$(printf '%s' "$MANY_CTX" | grep '^codescout MEMORIES:')"
 MANY_SHOWN=$(printf '%s' "$MANY_LINE" | sed 's/^codescout MEMORIES: //; s/ (+.*//' | wc -w)
 if [ "$MANY_SHOWN" -gt 5 ] && printf '%s' "$MANY_LINE" | grep -qF "(+ $((342 - MANY_SHOWN)) more;"; then
@@ -133,7 +125,7 @@ fi
 rm -rf "$T/proj/.codescout/memories"; mv "$T/proj/.codescout/memories.keep" "$T/proj/.codescout/memories"
 
 # Test 9: >6 deep nested docs/boxes/memories/* collections + extra legacy topics + scratch start text
-# must stay within the 2,950 B budget, keep recon in the first 2 KB, truncate with (+N more), and direct
+# must stay within the 2,540 B budget, keep its text in the first 2 KB, truncate with (+N more), and direct
 # to `codescout box memories list`.
 echo "# onboarding" > "$T/proj/.codescout/memories/onboarding.md"
 for col in core context-engineering/composition context-engineering/context-map \

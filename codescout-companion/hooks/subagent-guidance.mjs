@@ -207,13 +207,13 @@ STEP 4 — read what the project already wrote, on demand:`;
 • Tracking work (bugs, decisions, notes): run \`codescout box\` for the boxes of this project and \`codescout box find "<words>"\` before you file.`;
 }
 
-// The parent's scratch box, only when it holds open entries: a subagent shares its parent's session id. The line
+// The parent's scratch box, only when it holds something for a subagent: a subagent shares its parent's session id. The line
 // goes first (STEP 0): a subagent runs the numbered steps in order, and a line in STEP 4 was not read.
 // Spec: docs/superpowers/specs/2026-11-29-scratch-box-pointer-design.md
 // The miner writes nothing, so its payload has no scratch line (and no call that reads the box).
 const scratchLine = miner
   ? ''
-  : scratchSubagentLine(scratchOpenCount({ root, binary, sessionId: input.session_id || '', codex: isCodexHost() }));
+  : scratchSubagentLine(scratchOpenCount({ root, binary, sessionId: input.session_id || '', codex: isCodexHost(), forSubagent: true }));
 if (scratchLine) msg = `STEP 0 — ${scratchLine}
 
 ` + msg;

@@ -23,3 +23,5 @@ tool: SessionStart / first-call hooks
 **Worth keeping:** one fact, one carrier; a hook that restates CLAUDE.md should point to it.
 
 **Moved from:** codescout `quality/frictions` entry `2026-11-26-injected-context-repeats-itself-memory-list-twice-custom` (2026-12-20): the text or hook named here lives in this repository.
+
+**Done on 2026-12-28:** the reconnaissance pointer of SessionStart is deleted (the one before an Agent call went on 2026-12-26), and so is the CONTEXT MINER block. `CODESCOUT RULES` repeats the server instructions and stays: it is measured (`tests/acceptance/session-start/rules.py`). **Left:** the memory list that arrives twice, the custom instructions that repeat CLAUDE.md, the reconnaissance line of the activation guide; the last two texts come from the codescout server.

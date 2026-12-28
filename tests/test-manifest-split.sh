@@ -54,6 +54,16 @@ WAKE=$(jq -c '[.hooks.PostToolUse[]? | select(.matcher == "mcp__codescout__run_c
 if [[ "$WAKE" == "[true]" ]]; then pass "wake-on-job-end stays a command hook on mcp__codescout__run_command with asyncRewake"
 else fail "wake-on-job-end stays a command hook on mcp__codescout__run_command with asyncRewake" "got: $WAKE"; fi
 
+# Without a text of its own Claude Code calls each wake "Stop hook blocking error from command …", also for a job that exited 0.
+WAKE_TEXT=$(jq -c '[.hooks.PostToolUse[]?.hooks[]? | select(.asyncRewake) | [.rewakeMessage, .rewakeSummary]]' "$LIVE_HOOKS" 2>/dev/null)
+if [[ "$WAKE_TEXT" == '[["A background job reports:","Background job"]]' ]]; then pass "the wake of a job names a job, not a blocking error"
+else fail "the wake of a job names a job, not a blocking error" "got: $WAKE_TEXT"; fi
+
+# The same for the notices of session-bridge: every wake hook of the plugin, whatever the event, names its own text.
+BRIDGE_TEXT=$(jq -c '[.hooks | to_entries[] | .key as $e | .value[].hooks[] | select(.asyncRewake) | [$e, .rewakeMessage, .rewakeSummary]]' "$REPO_ROOT/session-bridge/hooks/hooks.json" 2>/dev/null)
+if [[ "$BRIDGE_TEXT" == '[["SessionStart","session-bridge delivers:","session-bridge notice"],["Stop","session-bridge delivers:","session-bridge notice"]]' ]]; then pass "the wake of a notice names session-bridge, not a blocking error"
+else fail "the wake of a notice names session-bridge, not a blocking error" "got: $BRIDGE_TEXT"; fi
+
 # The Stop hook can hold for 1,780 seconds while a Copilot job is pending.
 STOP_TIMEOUTS=$(jq -c '[.hooks.Stop[]?.hooks[]? | select(.command | endswith("/wake-vs-agent-stop.mjs")) | .timeout]' "$LIVE_HOOKS")
 if [[ "$STOP_TIMEOUTS" == '[1800]' ]]; then pass "hooks.json gives wake-vs-agent-stop 1800 seconds"

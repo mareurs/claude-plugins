@@ -72,6 +72,8 @@
             "type": "command",
             "command": "node ${CLAUDE_PLUGIN_ROOT}/hooks/wake-on-job-end.mjs",
             "asyncRewake": true,
+            "rewakeMessage": "A background job reports:",
+            "rewakeSummary": "Background job",
             "timeout": 7500
           }
         ]

@@ -191,6 +191,17 @@ const tests = {
     assert.deepEqual(state(root), 1);
     assert.equal(state(root, { plans: true }), 2, 'a text to the session that wrote the plan counts it');
   },
+  a_subagent_counts_only_what_it_can_act_on() {
+    const root = mkRoot();
+    const open = (...kinds) => answer(root, { shown: true, key: 'scratch', entries: kinds.map((kind) => ({ kind, status: 'open' })) });
+    open('note', 'plan', 'friction', 'residual');
+    assert.equal(state(root, { forSubagent: true }), 0);
+    assert.equal(state(root), 3, 'control: the session itself counts them');
+    open('todo', 'question', 'ruling', 'residual');
+    assert.equal(state(root, { forSubagent: true }), 3);
+    answer(root, { shown: true, key: 'scratch', entries: [{ kind: 'todo', status: 'done' }] });
+    assert.equal(state(root, { forSubagent: true }), 0);
+  },
   session_text_follows_the_count_and_the_source() {
     assert.equal(scratchSessionText(null, 'startup'), '');
     assert.equal(scratchSessionText(0, 'startup'), SCRATCH_SESSION_TEXT);
@@ -228,7 +239,7 @@ const tests = {
     assert.equal(scratchSubagentLine(0), '');
     assert.equal(
       scratchSubagentLine(2),
-      "Before anything else, run `codescout box scratch list`: the parent session's scratch box has 2 open entries (its notes, todos, questions, rulings, plans, frictions and residuals); a ruling is a rule the parent fixed for this project. When you finish a listed todo, run `codescout box scratch close <entry> done`; a ruling stays open. When you meet something the parent or the next session must decide, run `codescout box scratch add --kind question --title T`.",
+      "Before anything else, run `codescout box scratch list`: the parent session's scratch box has 2 open entries (its todos, questions and rulings); a ruling is a rule the parent fixed for this project. When you finish a listed todo, run `codescout box scratch close <entry> done`; a ruling stays open. When you meet something the parent or the next session must decide, run `codescout box scratch add --kind question --title T`.",
     );
     assert.ok(scratchSubagentLine(1).includes('has 1 open entry ('));
   },
