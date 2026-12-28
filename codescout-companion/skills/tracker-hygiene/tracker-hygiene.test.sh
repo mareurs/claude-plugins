@@ -210,6 +210,21 @@ for c in entry_defined_twice validity_unparseable cited_prefix_with_no_definer e
   row_has D7 "$c" "D7 reads the doctor check $c"
 done
 row_has D7 'a prefix can be prose' "D7 reads the line before it calls a prefix undefined"
+row_has D7 'an inventory row has `defects`' "D7 takes the defects of the inventory"
+row_has D7 'ask whose edit it is' "D7 does not commit a peer's edit"
+row_has D3 'a commit over many trackers is no work' "D3 says what the idle clock leaves out"
+row_has D4 'repair the script' "D4 repairs the script that writes a generated file"
+row_has D11 'in a field or in prose' "D11 reads a promotion claim written in prose"
+skill_has "read the file's index row and run \`git grep\`" "a finding is checked once for a reason before it is shown"
+skill_has 'the operator still decides' "a reason does not drop the finding"
+for needle in 'how many carry `Promoted-to:`' '(promoted|reached|written to|fired)'; do
+  grep -qF -- "$needle" "$SCRIPT_DIR/references/d11-promotion.md" && pass "d11-promotion.md: $needle" \
+    || fail "d11-promotion.md: $needle" "missing"
+done
+grep -qF '**Promotions (D11):**' "$TPL" && pass "the sweep template counts the promotion claims" \
+  || fail "the sweep template counts the promotion claims" "missing"
+grep -qF 'quality/frictions add --kind friction --severity low' "$SCRIPT_DIR/references/finding-owner.md" \
+  && pass "finding-owner.md gives the call for a note about the skill" || fail "finding-owner.md gives the call for a note about the skill" "missing"
 row_has D12 '`bytes` ≥ 150000 or `records` ≥ 300' "D12 reads the sizes of the inventory"
 [ ! -e "$SCRIPT_DIR/d12_sizes.py" ] && pass "one size measure: no d12_sizes.py" || fail "one size measure: no d12_sizes.py" "still there"
 row_has D1 'An untracked or ignored file is no finding' "D1 leaves a local file out of a published index"

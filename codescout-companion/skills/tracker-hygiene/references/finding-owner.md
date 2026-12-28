@@ -33,9 +33,16 @@ owner-side command. Read the current evidence before treating an old report as a
    codescout box --project "$owner" "$bug_box" add --title "$title" --severity "$severity" --text body "$body_file"
    ```
 
-   A note about the skill itself goes to `quality/frictions` of the `claude-plugins` checkout with
-   `--kind friction --severity <low|med|high>`, by the same search and the same approval. Name the source repository in it only
-   when the operator agrees: that repository is published.
+   A note about the skill itself goes to `quality/frictions` of the `claude-plugins` checkout, by
+   the same search and the same approval. Name the source repository in it only when the operator
+   agrees: that repository is published. With no checkout, give the same arguments to
+   `codescout box scratch add`.
+
+   ```bash
+   codescout box --project "$owner" quality/frictions add --kind friction --severity low --title "tracker-hygiene: <one line>" --text body - <<'EOF'
+   <the detector, what it did or missed, the operator's reason, the change you propose>
+   EOF
+   ```
 
    For an owner with flat issues, follow its issue-file conventions. Verify the saved entry in the
    owner checkout and satisfy that repository's commit rule. Record the owner and entry key or path
