@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: done
 title: 'Operator decides: may the $ of a Code Mode script run in native Bash instead of through the companion'
+closed: 2026-12-28
 created: 2026-12-28
 entry_kind: residual
 log:
 - '2026-12-28 open created codescout:a703132e-7c6c-4bb0-a792-a09ab1016d6e'
+- '2026-12-28 open -> done codescout:a703132e-7c6c-4bb0-a792-a09ab1016d6e'
 status_since: 2026-12-28
 ---
 
@@ -77,3 +79,10 @@ Commit 39c2f28c and the one after it. Seen live (build 2.1.358, Sonnet, headless
 - After an empty `rg "two words"` the model, not the script, gets the zero-hint text.
 
 Not seen: Windows; a script that loses the end of a failing output in real work.
+
+## Closed
+
+The operator said yes on 2026-12-28; built, reviewed by an Opus subagent, seen live and merged. The section "Built" holds what was seen.
+
+- **SHA:** 39c2f28c68c59b5b1d77dec0d5173dfe96b3fcb5 (main)
+- **patch-id:** 28412e76012972d526887d1ae74211481a531781

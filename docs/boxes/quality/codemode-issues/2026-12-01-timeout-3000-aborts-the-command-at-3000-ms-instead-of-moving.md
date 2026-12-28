@@ -1,13 +1,15 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: '`$.timeout(3000)` aborts the command at 3000 ms instead of moving it to the background'
+closed: 2026-12-28
 created: 2026-12-01
 entry_kind: bug
 log:
 - '2026-12-01 open created codescout:anonymous'
+- '2026-12-28 open -> fixed codescout:a703132e-7c6c-4bb0-a792-a09ab1016d6e'
 severity: medium
-status_since: 2026-12-01
+status_since: 2026-12-28
 ---
 
 **Summary:** `$.timeout(3000)` aborts the command at 3000 ms instead of moving it to the background.
@@ -23,3 +25,10 @@ status_since: 2026-12-01
 **Cause:** `runForScript` (`hooks/register.ts`) runs the command with `$.process.run`, which stops it at `timeoutMs` and has no background.
 
 **Next step (owner: a session in claude-plugins):** propose to let the native tool run a script's `$`. On 2.1.358 it already gives the whole behaviour that `runForScript` imitates: background at the timeout, and exit 1 of `rg` as an outcome. That conflicts with the decision `knowledge/codemode` 2026-11-29-every-repl-read-write-and-edit-is-answered-by-the-companion (calls are logged by codescout), so an Opus subagent proposes first and the operator decides.
+
+## Closed
+
+A script's `$` runs in Claude Code's own Bash tool. Seen live on 2026-12-28 (build 2.1.358, companion and codescout on): with a timeout of 3000 ms the command moved to the background, `exitCode` was null, `running` named the task, and the file it writes was there 10 seconds later.
+
+- **SHA:** 39c2f28c68c59b5b1d77dec0d5173dfe96b3fcb5 (main)
+- **patch-id:** 28412e76012972d526887d1ae74211481a531781
