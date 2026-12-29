@@ -508,15 +508,6 @@ fn trigger_output(raw: &str, event: &str) -> Option<String> {
 /// exits. The OpenCode plugin's SIGTERM-to-SIGKILL grace is longer than this.
 const SIGNAL_CLEANUP: std::time::Duration = std::time::Duration::from_secs(3);
 
-/// The end of a server that got a signal, once its calls are cancelled: each running ask kills its
-/// fork and writes its row first. Then `exit`, because a return would wait for the thread that
-/// still reads stdin.
-async fn end_asks_and_exit() -> ! {
-    session_bridge_mcp::ask::await_open_asks(SIGNAL_CLEANUP).await;
-    session_bridge_mcp::opencode_ask::await_fork_cleanups(SIGNAL_CLEANUP).await;
-    std::process::exit(0)
-}
-
 /// `call_output`, raced against SIGTERM and SIGINT (the OpenCode plugin sends SIGTERM on Esc
 /// and on its own timeout). On a signal the tool future is dropped, which arms the OpenCode
 /// ask's fork cleanup (interrupt, then remove), and that cleanup is awaited, at most
@@ -681,16 +672,18 @@ async fn run() -> anyhow::Result<()> {
             let mut term = signal(SignalKind::terminate())?;
             let mut int = signal(SignalKind::interrupt())?;
             let stop = server.cancellation_token();
-            tokio::select! {
-                r = server.waiting() => { r?; }
-                _ = term.recv() => {
-                    stop.cancel();
-                    end_asks_and_exit().await;
-                }
-                _ = int.recv() => {
-                    stop.cancel();
-                    end_asks_and_exit().await;
-                }
+            let signalled = tokio::select! {
+                r = server.waiting() => { r?; false }
+                _ = term.recv() => true,
+                _ = int.recv() => true,
+            };
+            // Each running ask stops its fork before the process ends.
+            stop.cancel();
+            session_bridge_mcp::ask::await_running_asks(SIGNAL_CLEANUP).await;
+            session_bridge_mcp::opencode_ask::await_fork_cleanups(SIGNAL_CLEANUP).await;
+            if signalled {
+                // A return would wait for the thread that still reads stdin.
+                std::process::exit(0);
             }
         }
         Command::Sessions { json } => {

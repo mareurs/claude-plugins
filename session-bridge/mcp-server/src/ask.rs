@@ -494,13 +494,40 @@ fn log_entry(
     append_log(state, &v)
 }
 
-/// The asks of this process whose fork may still run: `await_open_asks` waits for zero.
-static OPEN_ASKS: AtomicUsize = AtomicUsize::new(0);
+/// The `ask_session` calls of this process that have not ended, of every harness.
+static RUNNING_ASKS: AtomicUsize = AtomicUsize::new(0);
+
+/// Held by an `ask_session` call from its start until its ask is dropped, so that
+/// `await_running_asks` sees a call that has no fork yet too.
+pub struct RunningAsk(());
+
+impl RunningAsk {
+    pub fn start() -> Self {
+        RUNNING_ASKS.fetch_add(1, Ordering::SeqCst);
+        Self(())
+    }
+}
+
+impl Drop for RunningAsk {
+    fn drop(&mut self) {
+        RUNNING_ASKS.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// Wait, for at most `within`, until every cancelled ask of this process has ended and killed its
+/// fork. For a server that stops: `exit` runs no destructor.
+pub async fn await_running_asks(within: Duration) {
+    let _ = tokio::time::timeout(within, async {
+        while RUNNING_ASKS.load(Ordering::SeqCst) > 0 {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await;
+}
 
 /// Writes the row of an ask whose future is dropped while its fork runs: the client cancelled the
 /// call, or the server ends. The fork is killed then, but what it spent is spent, so the ask is
-/// charged like a timeout. Made before the child: it drops after it, so once `OPEN_ASKS` is zero
-/// every fork has its kill signal.
+/// charged like a timeout.
 struct AskMeter<'a> {
     state: &'a Path,
     asker: &'a str,
@@ -511,7 +538,6 @@ struct AskMeter<'a> {
 
 impl<'a> AskMeter<'a> {
     fn new(state: &'a Path, asker: &'a str, target: &'a Endpoint) -> Self {
-        OPEN_ASKS.fetch_add(1, Ordering::SeqCst);
         Self {
             state,
             asker,
@@ -543,19 +569,7 @@ impl<'a> AskMeter<'a> {
 impl Drop for AskMeter<'_> {
     fn drop(&mut self) {
         self.failed("cancelled");
-        OPEN_ASKS.fetch_sub(1, Ordering::SeqCst);
     }
-}
-
-/// Wait, for at most `within`, until no ask of this process has a running fork. For a process that
-/// exits on a signal: `exit` runs no destructor, so the cancelled asks must end first.
-pub async fn await_open_asks(within: Duration) {
-    let _ = tokio::time::timeout(within, async {
-        while OPEN_ASKS.load(Ordering::SeqCst) > 0 {
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
-    })
-    .await;
 }
 
 /// Fork `target`'s session, ask it `question`, return the answer with its cost.

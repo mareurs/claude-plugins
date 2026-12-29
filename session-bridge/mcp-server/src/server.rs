@@ -319,6 +319,9 @@ impl Bridge {
         Parameters(args): Parameters<AskArgs>,
         ctx: RequestContext<RoleServer>,
     ) -> Result<String, ErrorData> {
+        // Declared first, so it drops last: after the ask and its fork.
+        let _running = crate::ask::RunningAsk::start();
+        let cancelled = || Err(internal("the ask was cancelled; its fork is stopped"));
         let roots = Roots::system();
         // OpenCode is discovered (and its service possibly started) only for a target that
         // needs it; a Claude or Codex target never depends on OpenCode.
@@ -326,6 +329,10 @@ impl Bridge {
             sessions_for_target(&roots, &|k| std::env::var(k).ok(), &args.target).await;
         let caller = required_caller(&sessions, &roots, &ctx)?;
         let state = state_dir(&|k| std::env::var(k).ok()).map_err(to_error)?;
+        // Cancelled while the sessions were read: no fork yet, so nothing to pay.
+        if ctx.ct.is_cancelled() {
+            return cancelled();
+        }
         // rmcp only marks a cancelled call: without this race the fork runs on, paid, and its
         // answer goes nowhere. The dropped ask kills its fork and writes its row.
         tokio::select! {
@@ -333,7 +340,7 @@ impl Bridge {
             r = tools::ask_session(&caller, &sessions, &notes, args, &roots, &state) => {
                 r.map_err(internal)
             }
-            () = ctx.ct.cancelled() => Err(internal("the ask was cancelled and its fork stopped")),
+            () = ctx.ct.cancelled() => cancelled(),
         }
     }
 

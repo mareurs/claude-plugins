@@ -43,30 +43,89 @@ fn start_ticks(pid: u32) -> String {
     rest.split_whitespace().nth(22 - 3).unwrap().to_string()
 }
 
+/// A number of its own for each temporary directory: the tests run at the same time.
+fn dir_number(dir: &Path) -> u64 {
+    use std::os::unix::fs::MetadataExt;
+    std::fs::metadata(dir).unwrap().ino() % 1_000_000_000_000
+}
+
 fn running(pid: &str) -> bool {
     std::fs::read_to_string(format!("/proc/{pid}/status")).is_ok_and(|s| !s.contains("State:\tZ"))
 }
 
+/// A live Codex thread for discovery: an `app-server` process that holds the rollout open.
+const CODEX_HOST: &str = "import sys; f = open(sys.argv[2], 'a'); sys.stdin.read()";
+
+#[derive(Clone, Copy, PartialEq)]
+enum Harness {
+    Claude,
+    Codex,
+}
+
 impl World {
     /// A live target session, a server, and an `ask_session` call whose fork runs (and sleeps).
-    fn asking() -> Self {
+    fn asking(harness: Harness) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let cfg = dir.path().join(".claude-target");
         std::fs::create_dir_all(cfg.join("sessions")).unwrap();
         std::fs::write(cfg.join(".sb-test-config"), "").unwrap();
         std::fs::write(cfg.join("fake-sleep"), "30").unwrap();
-        // Discovery takes a process whose program name is `claude` and that is registered.
-        let target = Command::new("/bin/sleep")
-            .arg0("claude")
-            .arg("60")
-            .env("CLAUDE_CONFIG_DIR", &cfg)
-            .env_remove("SESSION_BRIDGE_CHILD")
-            .current_dir(dir.path())
-            .spawn()
+        let codex_home = dir.path().join(".codex");
+        let codex_bin = dir.path().join("codex");
+        let thread = format!("0a5c0000-0000-7000-8000-{:012}", dir_number(dir.path()));
+        let target = if harness == Harness::Claude {
+            // Discovery takes a process whose program name is `claude` and that is registered.
+            Command::new("/bin/sleep")
+                .arg0("claude")
+                .arg("60")
+                .env("CLAUDE_CONFIG_DIR", &cfg)
+                .env_remove("SESSION_BRIDGE_CHILD")
+                .current_dir(dir.path())
+                .spawn()
+                .unwrap()
+        } else {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::create_dir_all(&codex_home).unwrap();
+            let rollout = codex_home.join(format!("rollout-2026-11-16T10-00-00-{thread}.jsonl"));
+            let meta = serde_json::json!({
+                "type": "session_meta", "payload": { "id": thread, "cwd": dir.path() },
+            });
+            std::fs::write(&rollout, format!("{meta}\n")).unwrap();
+            let pid_file = cfg.join("fake-pid");
+            std::fs::write(
+                &codex_bin,
+                format!(
+                    "#!/bin/sh\necho $$ > '{}'\nexec sleep 30\n",
+                    pid_file.display()
+                ),
+            )
             .unwrap();
+            std::fs::set_permissions(&codex_bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+            let host = Command::new("python3")
+                .args(["-c", CODEX_HOST, "app-server"])
+                .arg(&rollout)
+                .env("CODEX_HOME", &codex_home)
+                .env_remove("SESSION_BRIDGE_CHILD")
+                .stdin(Stdio::piped())
+                .current_dir(dir.path())
+                .spawn()
+                .unwrap();
+            let fds = format!("/proc/{}/fd", host.id());
+            wait_for(Duration::from_secs(10), "the thread's host", || {
+                std::fs::read_dir(&fds)
+                    .ok()?
+                    .flatten()
+                    .any(|fd| std::fs::read_link(fd.path()).is_ok_and(|p| p == rollout))
+                    .then_some(())
+            });
+            host
+        };
         // Its own id for each world: the tests run at the same time, and one id on two live
         // sessions is refused as ambiguous.
-        let session = format!("0a5c0000-0000-4000-8000-{:012}", target.id());
+        let session = match harness {
+            Harness::Claude => format!("0a5c0000-0000-4000-8000-{:012}", target.id()),
+            Harness::Codex => thread,
+        };
         let reg = serde_json::json!({
             "pid": target.id(), "sessionId": session, "procStart": start_ticks(target.id()),
         });
@@ -83,7 +142,8 @@ impl World {
             .stderr(Stdio::null())
             .env("SESSION_BRIDGE_CLAUDE_BIN", &fake)
             .env("XDG_STATE_HOME", dir.path().join("state"))
-            .env("CODEX_HOME", "/nonexistent")
+            .env("SESSION_BRIDGE_CODEX_BIN", &codex_bin)
+            .env("CODEX_HOME", &codex_home)
             .env_remove("CODEX_THREAD_ID")
             .env_remove("CLAUDE_CODE_SESSION_ID")
             .env_remove("ANTIGRAVITY_AGENT")
@@ -163,7 +223,7 @@ impl World {
 
 #[test]
 fn a_cancelled_call_stops_its_fork_and_is_metered() {
-    let mut w = World::asking();
+    let mut w = World::asking(Harness::Claude);
     writeln!(
         w.stdin.as_mut().unwrap(),
         r#"{{"jsonrpc":"2.0","method":"notifications/cancelled","params":{{"requestId":1,"reason":"user"}}}}"#
@@ -181,7 +241,7 @@ fn a_cancelled_call_stops_its_fork_and_is_metered() {
 fn a_server_stopped_by_a_signal_stops_its_fork_and_meters_it() {
     use nix::sys::signal::{kill, Signal};
     for sig in [Signal::SIGTERM, Signal::SIGINT] {
-        let mut w = World::asking();
+        let mut w = World::asking(Harness::Claude);
         kill(nix::unistd::Pid::from_raw(w.server.id() as i32), sig).unwrap();
         w.cancelled_row(Duration::from_secs(3));
         w.fork_is_gone();
@@ -193,7 +253,7 @@ fn a_server_stopped_by_a_signal_stops_its_fork_and_meters_it() {
 
 #[test]
 fn a_server_whose_client_closes_stdin_stops_its_fork_and_meters_it() {
-    let mut w = World::asking();
+    let mut w = World::asking(Harness::Claude);
     drop(w.stdin.take());
     // rmcp gives running calls 5 s to answer after the end of stdin, then cancels them.
     w.cancelled_row(Duration::from_secs(9));
@@ -201,4 +261,21 @@ fn a_server_whose_client_closes_stdin_stops_its_fork_and_meters_it() {
     wait_for(Duration::from_secs(3), "the server to end", || {
         w.server.try_wait().unwrap()
     });
+}
+
+/// Every harness, not only the metered one: a Codex fork has a process group of its own, so
+/// nothing else ends it.
+#[test]
+fn a_server_stopped_by_a_signal_stops_a_codex_fork() {
+    use nix::sys::signal::{kill, Signal};
+    let mut w = World::asking(Harness::Codex);
+    kill(
+        nix::unistd::Pid::from_raw(w.server.id() as i32),
+        Signal::SIGTERM,
+    )
+    .unwrap();
+    wait_for(Duration::from_secs(3), "the server to end", || {
+        w.server.try_wait().unwrap()
+    });
+    w.fork_is_gone();
 }
