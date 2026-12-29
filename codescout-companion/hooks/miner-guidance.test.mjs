@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, join } from 'node:path';
+import { dirname, delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isMinerAgent, minerGuide, minerLessons, MINER_LESSON_CAP } from './miner-guidance.mjs';
 
@@ -247,7 +247,8 @@ test('the miner payload has no write scope, no scratch line and no way out of th
       for (const cwd of [root, wt]) {
         const where = `${isolated ? 'isolated' : 'shared'} ${cwd === wt ? 'worktree' : 'main'}`;
         const miner = runHook(dir, { cwd, agent_type: 'context-miner', session_id: 's1' });
-        const text = miner.replaceAll(dir, ''); // the path of the temporary folder can hold any word
+        // the paths of the temporary folder and of the checkout can hold any word
+        const text = miner.replaceAll(dir, '').replaceAll(dirname(dirname(hook)), '');
         for (const gone of ['Exception: if your task names a different project root', 'edit_code', 'edit_file', 'create_file', 'scratch', 'STEP 0', 'Add mcp__codescout__', "call doc '<json>'", 'your brief names']) {
           assert.ok(!text.includes(gone), `${where}: miner payload must not hold ${gone}`);
         }
