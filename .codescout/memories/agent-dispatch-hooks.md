@@ -39,6 +39,7 @@ Where to place and how to word an instruction: memory `where-agents-listen`. Thi
 - `permissionDecision: "allow"` from the hook is no way out: by a server flag it either skips the safety review or goes back to the classifier.
 - `updatedInput` replaces the whole `tool_input`: copy the fields you do not change.
 - **So in Claude Code the companion rewrites no input.** `register.ts` puts the foreign-project bootstrap on the prompt in `agent.spawn`, and names the calling subagent to codescout in a file, `<state home>/codescout/agent_calls/<tool_use_id>`. Codex runs `explore-inject.mjs` (`PreToolUse:Agent`) and `principal-stamp.mjs`, which use `updatedInput`.
+- **On gpt-6.3-astra `explore-inject` does nothing:** the brief of `spawn_agent` is ciphertext (`gAAAA…`) in the rollout of the parent and of the helper, so no path can be read from it (real runs of 2026-12-24). The scripted model of the recordings sends plain text.
 - To read the binary: `LC_ALL=C grep -a -o -b -F '<literal>'` for offsets, then a small Python seek and read. A regex with context runs for more than 90 s.
 
 ## Hook CONTENT vs hook REGISTRATION

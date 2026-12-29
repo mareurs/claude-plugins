@@ -1,14 +1,16 @@
 ---
 kind: entry
-status: open
+status: done
 title: 'Operator: approve three companion hooks in Codex /hooks, then check one real Codex helper'
+closed: 2026-12-29
 created: 2026-12-27
 entry_kind: residual
 log:
 - '2026-12-27 open created codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
 - '2026-12-27 edited:title codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
 - '2026-12-28 edited:title codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
-status_since: 2026-12-27
+- '2026-12-29 open -> done codescout:f0c65e78-2121-4078-ae91-2c891d4c5fc0'
+status_since: 2026-12-29
 ---
 
 Design `docs/superpowers/specs/2026-12-27-codex-recordings-and-ways-out-design.md` is built and merged in local `main` (3014825e, bc93b390, and the merge of fix/codex-patch-paths), all suites green, not pushed, not released.
@@ -27,3 +29,7 @@ Design `docs/superpowers/specs/2026-12-27-codex-recordings-and-ways-out-design.m
 **No live check possible here:** Glob with an absolute pattern; the build of 2026-12-27 offers no Glob tool. The mod test covers it.
 
 **Seen 2026-12-28, at the release of companion 1.30.6:** `sync-codex.py` reports 14 companion hooks trusted, 0 to review, so no approval of the companion is left. The real Codex helper is still not checked.
+
+## Closed
+
+Both points are answered. The hooks: `sync-codex.py` reported all companion hooks trusted at 1.30.6, none to review. The helper: read on 2026-12-29 in real rollouts of 2026-12-24 with gpt-6.3-astra, the `message` of `spawn_agent` is ciphertext for the parent and for the helper, so `explore-inject` finds no path and does nothing for that model. The fact is in memory `agent-dispatch-hooks`.

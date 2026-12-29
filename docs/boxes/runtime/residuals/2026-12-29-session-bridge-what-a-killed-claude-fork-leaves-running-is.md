@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: done
 title: 'session-bridge: what a killed Claude fork leaves running is not measured (kill_on_drop ends its own process only)'
+closed: 2026-12-29
 created: 2026-12-29
 entry_kind: residual
 log:
 - '2026-12-29 open created codescout:2d43e75a-5070-4d55-8c8a-b57c1efe586a'
+- '2026-12-29 open -> done codescout:f0c65e78-2121-4078-ae91-2c891d4c5fc0'
 status_since: 2026-12-29
 ---
 
@@ -18,3 +20,7 @@ status_since: 2026-12-29
 **Next:** one ask of a session, cancelled while the fork runs a `sleep`; list the processes whose parent is gone. If any is left, start the Claude fork in a process group of its own and kill the group, as the Codex road does.
 
 related: quality/bugs/2026-12-28-session-bridge-an-ask-that-is-dropped-before-its-fork-ends
+
+## Closed
+
+Measured 2026-12-29 on Claude Code 2.1.358 with the argv of `fork_argv`; no fix is needed. `fork-guard` lets a fork call Read, Grep and Glob only, and `--strict-mcp-config` starts no MCP server, so a shell command cannot be left. The one child is the `rg` of a Grep. It runs in a session and process group of its own, so the group kill proposed above would miss it. Killed in the middle of a Grep over /usr, the fork left an `rg` that ended by itself 0.66 s later. Claude Code refuses a Grep on a named pipe, so a search that never ends was not reached. A comment in `ask.rs` holds the fact (d4a3d335).
