@@ -1,7 +1,7 @@
 ---
 kind: entry
 status: open
-title: 'Operator decides: transcripts-miner is not loaded (0 of 34 sessions that wrote such a script); retire it or reword its description'
+title: 'transcripts-miner stays: give session the agent''s text and a time window, then promote the skill and measure again'
 created: 2026-12-25
 entry_kind: residual
 log:
@@ -22,8 +22,14 @@ codescout-companion 1.28.0 holds the skill: released locally on 2026-12-25 (626c
 
 ## Now
 
-**Measured 2026-12-29, over seven profiles, sessions typed by a person since 2026-12-26:** 34 sessions ran a script of their own over `~/.claude*/projects/*.jsonl`, and none of them loaded the skill. One other session loaded it. So the description does not load it, also in this repository, whose scripts would have served. The eval had shown no gain either: 6 of 6 right with and without it, 11.8 calls against 8.7.
+**Ruling of the operator, 2026-12-29:** the skill is not retired. It is not used because it is not promoted.
 
-**Operator decides:** retire the skill and keep the scripts of the box `codescout/transcripts` (recommended: it costs its description in every session, has no measured gain and is not used), or reword the description and count again after a week.
+**Measured the same day** (run entry of 2026-12-29 in `codescout/transcripts`): 35 sessions wrote 224 scripts of their own. The one session that loaded the skill had it named in its brief. Counts over two weeks or more gain from the skill, because copies made 5 of 18 numbers 17 to 20% too high. The largest class (96 scripts: what did session X say or do) gains nothing yet, because `session` prints no text of the agent and has no time window.
 
-Released and pushed; nothing else is open here. macOS was never tried.
+**Proposed order, waits for the operator:**
+1. `session`: the agent's text, `--from`, `--to`, no cut on request, every copy of the session read. It should run with no box in the repository: most of these sessions work where there is none.
+2. `tx.records()`: the path, the agent and the records without a `uuid`.
+3. Promotion: an instruction that is read before the work starts (memory `where-agents-listen`), and a description that names the question "what did session X say or do". Measure the floor first, then the text.
+4. Count again after a week.
+
+macOS was never tried.
