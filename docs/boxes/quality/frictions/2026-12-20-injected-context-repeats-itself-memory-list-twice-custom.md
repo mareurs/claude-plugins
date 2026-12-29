@@ -1,14 +1,16 @@
 ---
 kind: entry
-status: inbox
+status: duplicate
 title: 'Injected context repeats itself: memory list twice, custom instructions repeat CLAUDE.md and the server instructions, reconnaissance is nudged three times'
+closed: 2026-12-29
 created: 2026-12-20
 entry_kind: friction
 friction_kind: other
 log:
 - '2026-12-20 inbox created codescout:ed4fc7b4-ee55-4681-b51b-c8fc01684e32'
+- '2026-12-29 inbox -> duplicate codescout:e617abb0-2813-43ef-9fc7-99fef57f2ad2'
 severity: low
-status_since: 2026-12-20
+status_since: 2026-12-29
 tool: SessionStart / first-call hooks
 ---
 
@@ -25,3 +27,7 @@ tool: SessionStart / first-call hooks
 **Moved from:** codescout `quality/frictions` entry `2026-11-26-injected-context-repeats-itself-memory-list-twice-custom` (2026-12-20): the text or hook named here lives in this repository.
 
 **Done on 2026-12-28:** the reconnaissance pointer of SessionStart is deleted (the one before an Agent call went on 2026-12-26), and so is the CONTEXT MINER block. `CODESCOUT RULES` repeats the server instructions and stays: it is measured (`tests/acceptance/session-start/rules.py`). **Left:** the memory list that arrives twice, the custom instructions that repeat CLAUDE.md, the reconnaissance line of the activation guide; the last two texts come from the codescout server.
+
+## Closed
+
+The part of this repository was done on 2026-12-28. The rest (the memory names twice, the custom instructions repeated) is text of the codescout server, filed there as `quality/frictions/2026-12-29-every-workspace-activate-repeats-operator-chores-and-the`.

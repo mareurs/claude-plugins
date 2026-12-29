@@ -17,3 +17,7 @@ topics:
 **Done when:** the operator confirms the name, `codescout onboard --repo-name <name>` has run, its file is committed, and activate gives no such warning.
 
 **From:** the Codex setup of 2026-12-23
+
+## Now
+
+2026-12-29: `.codescout/repo.toml` exists on the Linux workstation (`name = "claude-plugins"`) and `activate` prints no warning there. The file is git-ignored (`git check-ignore` names it), so another clone still gets the warning. Left: un-ignore it and commit it, or say that each clone confirms its own name.
