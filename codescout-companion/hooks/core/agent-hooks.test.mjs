@@ -185,6 +185,7 @@ test('explore-inject follows the first repository that the brief names', async (
   buildHooksWorld(root, sub([
     { git: 'home' }, { git: 'aaa' }, { git: 'zzz' }, { worktree: 'home-wt', of: 'home' },
     { file: 'home/.mcp.json', content: MCP }, { mkdir: 'plain' }, { git: 'plain/inner' },
+    { git: 'outer' }, { git: 'outer/zzz' },
   ], root));
   const io = worldIo(root);
   const directive = async (prompt, cwd = 'home') => {
@@ -211,6 +212,9 @@ test('explore-inject follows the first repository that the brief names', async (
   // a path that ends a sentence still counts where it stands
   const dot = await directive(`Work in ${root}/zzz. See also ${root}/aaa.`);
   assert.ok(dot.includes(`${root}/zzz`) && !dot.includes(`${root}/aaa`), dot);
+  // and it names that repository, not the one around it
+  const inner = await directive(`Work in ${root}/outer/zzz.`);
+  assert.ok(inner.includes(`${root}/outer/zzz`), inner);
 });
 
 test('explore-inject prefers docs/boxes/memories/* (ADR 2026-12-21) on migrated foreign repos, skipping ended collections', async () => {
