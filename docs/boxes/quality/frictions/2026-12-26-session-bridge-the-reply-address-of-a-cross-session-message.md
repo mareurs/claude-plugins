@@ -23,4 +23,4 @@ status_since: 2026-12-29
 
 ## Now
 
-2026-12-29: dee9b864 on local `main`: the hint also names the call `session-bridge send_message(target="<session id>", ...)` for when the socket is gone. Tests: `tests/dm.test.ts`, `mcp-server/tests/hook_live.rs`. Close as fixed-verified when a reply to a restarted sender was seen to arrive; the Rust half needs `session-bridge/scripts/build.sh` first.
+2026-12-29: dee9b864 on local `main`, and the binary with it is installed on the Linux workstation (`build.sh`, 2026-12-29); a session that ran before keeps its old server until it reconnects. The hint also names the call `session-bridge send_message(target="<session id>", ...)` for when the socket is gone. Tests: `tests/dm.test.ts`, `mcp-server/tests/hook_live.rs`. Close as fixed-verified when a reply to a restarted sender was seen to arrive.
