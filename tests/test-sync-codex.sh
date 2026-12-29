@@ -21,7 +21,8 @@ trap 'rm -rf "$H"' EXIT
 
 echo '{"codex": []}' > "$H/none.json"
 echo "{\"codex\": [\"$PLUGIN\"]}" > "$H/want.json"
-# Use only the scratch profile unless a case supplies its own profile roster.
+# Use only the scratch profile unless a case supplies its own profile roster. `true` stands in for
+# the binary: these cases need one on PATH and never call it.
 unset CODEX_PROFILES
 run() { CODEX_HOME="$H/home" HARNESS_TARGETS="${TARGETS:-$H/none.json}" "$@"; }
 sync() { run python3 "$SYNC" "$PLUGIN" "$@"; }
@@ -32,7 +33,7 @@ out="$(sync "$VER" 2>&1)"; rc=$?
 [ "$rc" = 0 ] && printf '%s' "$out" | grep -q "no Codex install" && pass "no config.toml: skips with exit 0" \
   || fail "no config.toml: skips with exit 0" "rc=$rc $out"
 echo '[plugins."other@sdd-misc-plugins"]' > "$H/home/config.toml"
-out="$(sync "$VER" 2>&1)"; rc=$?
+out="$(CODEX_BIN=true sync "$VER" 2>&1)"; rc=$?
 [ "$rc" = 0 ] && printf '%s' "$out" | grep -q "is not installed in Codex" && pass "plugin absent from config: skips, installs nothing" \
   || fail "plugin absent from config: skips, installs nothing" "rc=$rc $out"
 [ ! -e "$H/home/plugins" ] && pass "plugin absent from config: no cache created" || fail "plugin absent from config: no cache created"
@@ -41,7 +42,7 @@ out="$(CODEX_BIN=no-such-codex-binary sync "$VER" 2>&1)"; rc=$?
   || fail "no codex binary: skips with exit 0" "rc=$rc $out"
 
 # --- a plugin listed in harness-targets.json is MISSING under --check, installed otherwise ---
-out="$(TARGETS="$H/want.json" sync "$VER" --check 2>&1)"; rc=$?
+out="$(CODEX_BIN=true TARGETS="$H/want.json" sync "$VER" --check 2>&1)"; rc=$?
 [ "$rc" = 1 ] && printf '%s' "$out" | grep -q "^MISSING: $PLUGIN" && pass "listed and absent: --check reports MISSING, exit 1" \
   || fail "listed and absent: --check reports MISSING, exit 1" "rc=$rc $out"
 [ ! -e "$H/home/plugins" ] && pass "listed and absent: --check installs nothing" || fail "listed and absent: --check installs nothing"
@@ -63,7 +64,7 @@ fi
 
 if ! command -v codex >/dev/null 2>&1; then
   echo "  SKIP: codex not on PATH; the app-server cases need it"
-  print_summary "sync-codex"; exit 0
+  print_summary "sync-codex"; exit
 fi
 
 # --- real codex, scratch home and local marketplace ---
