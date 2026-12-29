@@ -1,11 +1,13 @@
 ---
 kind: entry
-status: open
+status: done
 title: Four runtime entries need a correction, found by a D16 check of 2026-12-29; the operator decides at the next hygiene sweep
+closed: 2026-12-29
 created: 2026-12-29
 entry_kind: residual
 log:
 - '2026-12-29 open created codescout:e617abb0-2813-43ef-9fc7-99fef57f2ad2'
+- '2026-12-29 open -> done codescout:e617abb0-2813-43ef-9fc7-99fef57f2ad2'
 status_since: 2026-12-29
 ---
 
@@ -17,3 +19,7 @@ A read-only D16 check on the Linux workstation, by a subagent. An edit of these 
 - `runtime/runtime/2026-11-26-codex-on-this-machine-codex-plugin-add-session-bridge-copies`: the rule is in `session-bridge/scripts/build.sh` and `tests/test-session-bridge-build-target.sh`; proposal `promoted`.
 
 **Done when:** the operator said yes or no to each, and the entries say so.
+
+## Closed
+
+The four corrections were approved on 2026-12-29 and are made: two entries closed (`dropped`, `promoted`), two corrected. Left as it is: the entry on which plugins each profile enables. It is dated 2026-11-12 and speaks of four profiles; the next hygiene sweep measures it again.

@@ -22,6 +22,6 @@ topics:
 
 ## Now
 
-**Host:** the AMD desktop (compose profile `amd`, container names `-amd`). The body was not checked again on 2026-12-25.
+**Host:** the AMD desktop (compose profile `amd`, container names `-amd`). Checked 2026-12-29: the three containers are healthy. `codescout-dense-amd` was made again on 2026-12-15, and its label names the current `docker-compose.yml` of the codescout checkout; only `codescout-qdrant` still names the missing one. The warning against `down` and `up` holds: by config hash only the sparse container matches the file. The hang of an index build was not tried again.
 
 On the NVIDIA laptop (compose profile `gpu`), measured 2026-12-25: four containers, `codescout-qdrant`, `codescout-dense-gpu` (48081), `codescout-sparse-gpu` (48084) and `codescout-reranker-gpu` (48083), all healthy, restart policy `unless-stopped`, all made from the current `docker-compose.yml` of the codescout checkout. The units `codescout-gate-ram-pool.service` and `mcpo-codescout.service`, and the private memory `local-environment`, do not exist there.
