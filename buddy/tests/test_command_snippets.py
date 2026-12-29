@@ -8,6 +8,8 @@ import re
 import subprocess
 import sys
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -38,6 +40,35 @@ def test_focus_save_active_plan_snippet_executes_without_quoting_syntax_error(tm
     saved = json.loads(active_plan_file.read_text(encoding="utf-8"))
     assert saved["path"] == "docs/plans/2026-12-24-auth.md"
     assert saved["source"] == "explicit"
+
+
+@pytest.mark.parametrize("command", sorted((ROOT / "commands").glob("*.md")), ids=lambda p: p.name)
+def test_python_c_code_starts_at_column_zero(command: Path):
+    """Python 3.13 refuses indented `-c` code; 3.14 dedents it, so a run there does not show the error."""
+    text = command.read_text(encoding="utf-8")
+    indented = re.findall(r"python3 -c ['\"]\n([ \t]+\S.*)", text)
+    assert not indented, f"{command.name}: put the code on the line of `python3 -c`: {indented}"
+
+
+def test_focus_snippets_resolve_and_normalize_the_path(tmp_path: Path):
+    text = (ROOT / "commands" / "focus.md").read_text(encoding="utf-8")
+    blocks = [b for b in re.findall(r"```bash\n(.*?)```", text, re.DOTALL) if re.search(r"export BUDDY_FOCUS_(ABS|REL)=", b)]
+    assert len(blocks) == 2
+    project = tmp_path / "project"
+    (project / "docs").mkdir(parents=True)
+
+    def rel(raw: str) -> str:
+        env = {**os.environ, "BUDDY_FOCUS_RAW": raw, "BUDDY_FOCUS_PROJECT_DIR": str(project)}
+        script = "\n".join([*blocks, 'printf %s "$BUDDY_FOCUS_REL"'])
+        proc = subprocess.run(["bash", "-euo", "pipefail", "-c", script], env=env, capture_output=True, text=True, timeout=30)
+        assert proc.returncode == 0, proc.stderr
+        return proc.stdout
+
+    assert rel("docs/it's a plan.md") == "docs/it's a plan.md"
+    assert rel(str(project / "docs" / "plan.md")) == "docs/plan.md"
+    assert rel("docs/../docs/plan.md") == "docs/plan.md"
+    assert rel("../plan.md") == "OUTSIDE"
+    assert rel(f"{project}-other/plan.md") == "OUTSIDE"
 
 
 def test_legend_snippet_prefers_caller_session_over_stale_last_writer_pointer(tmp_path: Path):

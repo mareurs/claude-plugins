@@ -73,14 +73,7 @@ Four sub-steps:
    `BUDDY_FOCUS_PROJECT_DIR` (not the process cwd)**:
 
    ```bash
-   export BUDDY_FOCUS_ABS=$(python3 -c '
-   import os
-   from pathlib import Path
-   raw = os.environ["BUDDY_FOCUS_RAW"]
-   base = Path(os.environ["BUDDY_FOCUS_PROJECT_DIR"])
-   p = Path(raw)
-   print(str(p.resolve()) if p.is_absolute() else str((base / raw).resolve()))
-   ')
+   export BUDDY_FOCUS_ABS=$(python3 -c 'import os, pathlib; print(pathlib.Path(os.environ["BUDDY_FOCUS_PROJECT_DIR"], os.environ["BUDDY_FOCUS_RAW"]).resolve())')
    ```
 
 2. **Verify existence.** If `BUDDY_FOCUS_ABS` does not exist as a file,
@@ -93,14 +86,7 @@ Four sub-steps:
 3. **Normalize to project-relative.**
 
    ```bash
-   export BUDDY_FOCUS_REL=$(python3 -c '
-   import os
-   from pathlib import Path
-   try:
-       print(Path(os.environ["BUDDY_FOCUS_ABS"]).relative_to(os.environ["BUDDY_FOCUS_PROJECT_DIR"]))
-   except ValueError:
-       print("OUTSIDE")
-   ')
+   export BUDDY_FOCUS_REL=$(python3 -c 'import os, pathlib; p = pathlib.Path(os.environ["BUDDY_FOCUS_ABS"]); base = os.environ["BUDDY_FOCUS_PROJECT_DIR"]; print(p.relative_to(base) if p.is_relative_to(base) else "OUTSIDE")')
    ```
 
    If `BUDDY_FOCUS_REL == OUTSIDE`, print "Plan path outside project —
@@ -109,18 +95,7 @@ Four sub-steps:
 4. **Save.** Call `save_active_plan`:
 
    ```bash
-   python3 -c '
-   import os, sys, time
-   sys.path.insert(0, "${CLAUDE_PLUGIN_ROOT}")
-   from pathlib import Path
-   from scripts.state import save_active_plan
-   save_active_plan(
-       session_dir=Path(os.environ["BUDDY_FOCUS_SESSION_DIR"]),
-       path=os.environ["BUDDY_FOCUS_REL"],
-       source="explicit",
-       now=int(time.time()),
-   )
-   '
+   python3 -c 'import os, sys, time, pathlib; sys.path.insert(0, "${CLAUDE_PLUGIN_ROOT}"); from scripts.state import save_active_plan; save_active_plan(session_dir=pathlib.Path(os.environ["BUDDY_FOCUS_SESSION_DIR"]), path=os.environ["BUDDY_FOCUS_REL"], source="explicit", now=int(time.time()))'
    ```
 
    Print: `Focused on: $BUDDY_FOCUS_REL`.

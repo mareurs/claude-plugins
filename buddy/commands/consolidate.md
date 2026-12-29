@@ -90,12 +90,7 @@ plan = parse_plan(raw_yaml)
 
 - **`apply`:** execute cached `.consolidation-plan.yaml` plans across both channel roots:
   ```bash
-  python3 -c "
-  import sys
-  sys.path.insert(0, '${CLAUDE_PLUGIN_ROOT}')
-  from scripts.consolidate import apply_plan_from_cache
-  print(apply_plan_from_cache())
-  "
+  python3 -c "import sys; sys.path.insert(0, '${CLAUDE_PLUGIN_ROOT}'); from scripts.consolidate import apply_plan_from_cache; print(apply_plan_from_cache())"
   ```
 - **`revise <text>`:** re-run Steps 3–5 appending `## User feedback (consider before plan)` + `<text>` verbatim to the candidate brief.
 - **`cancel`:** delete **both** `.consolidation-plan.md` **and** `.consolidation-plan.yaml` under both global (`${BUDDY_HOME:-~/.buddy}/memory/`) and project (`<project_root>/.buddy/memory/`) channel roots, then confirm cancellation. Deleting both files ensures a subsequent `/buddy:consolidate apply` cannot execute a cancelled plan.
