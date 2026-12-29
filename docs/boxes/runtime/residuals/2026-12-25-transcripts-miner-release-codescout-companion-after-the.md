@@ -1,7 +1,7 @@
 ---
 kind: entry
 status: open
-title: 'transcripts-miner: release the new scripts and description, then count again from 2027-01-05 on'
+title: 'transcripts-miner: release the new description, then count again from 2027-01-05 on'
 created: 2026-12-25
 entry_kind: residual
 log:
@@ -26,12 +26,12 @@ codescout-companion 1.28.0 holds the skill: released locally on 2026-12-25 (626c
 
 **Measured the same day** (run entry of 2026-12-29 in `codescout/transcripts`): 35 sessions wrote 224 scripts of their own. The one session that loaded the skill had it named in its brief. Counts over two weeks or more gain from the skill, because copies made 5 of 18 numbers 17 to 20% too high. The largest class (96 scripts: what did session X say or do) gains nothing yet, because `session` prints no text of the agent and has no time window.
 
-**Done on 2026-12-29** (74f58b61, on local `main`, in no release): `session.py` prints the agent's text in a window of time; `grep.py`, `calls.py` and `records.py` answer the other classes; the scripts run from the skill with no box. Of 68 comparable scripts `session` covers 21 by default and 47 with every flag, 14 before.
+**Done on 2026-12-29** (74f58b61, released in codescout-companion 1.32.0 and pushed to `experiments-micurs` the same day): `session.py` prints the agent's text in a window of time; `grep.py`, `calls.py` and `records.py` answer the other classes; the scripts run from the skill with no box. Of 68 comparable scripts `session` covers 21 by default and 47 with every flag, 14 before.
 
-**Promoted on 2026-12-29, by the description alone:** 120 headless runs (16.83 USD). With the old description 8 of 16 sessions loaded the skill for a question about one earlier session, with the new one 16 of 16, and 0 of 8 for a question about code. A line in the SessionStart text did no better, so none was added. Harness and limits: `tests/acceptance/session-start/transcripts.py`.
+**Promoted on 2026-12-29, by the description alone:** 120 headless runs (16.83 USD). For a question about one earlier session the old description loaded the skill in 2 of 8 sessions, the new one in 8 of 8; for the same in other words 6 and 8 of 8. For two counting questions both loaded it in 16 of 16, and for a question about code in 0 of 8. A line in the SessionStart text did no better than the new description, so none was added. All answers were right with and without the skill. The second bar was written after the first result. Harness and limits: `tests/acceptance/session-start/transcripts.py`.
 
 **Left:**
-1. Release codescout-companion, on the operator's word. Claude Code on this machine reads the checkout, so new sessions have it already.
+1. Release the new description (2269ba99, not in 1.32.0), on the operator's word. Claude Code on this machine reads the checkout, so new sessions have it already.
 2. Count from 2027-01-05 on, with the method of the run entry: how many sessions write a transcript parser (35 in 4 days before), how many load the skill (1 before). The runs had 31 skills in the list and one request each; a real session has more of both.
 
 macOS was never tried.

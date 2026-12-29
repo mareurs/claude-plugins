@@ -18,13 +18,16 @@ Each run has a made-up machine: HOME with two profiles of made-up transcripts (m
 more), and a repository. The run itself uses the login of CLAUDE_CONFIG_DIR, without its plugins, and saves no session.
 Result 1 (2026-12-29, 64 runs on sonnet, 8.47 USD, every run passed): loaded 18 of 24 without the line (T 2, C 8, H 8 of 8) and 24 of 24
 with it; N 0 of 8 in both. By the last sentence of the bar no line ships. But the sum hid the task of the largest real class: in 6 of 8
-runs of Ta the agent opened ~/.claude*/projects itself, with `ls` and `jq`; the description spoke of a script that one writes.
-Bar 2, written before the first run of V and c: the description ships alone when T and V with it load the skill in at least 14 of 16 runs,
+runs of Ta the agent opened ~/.claude*/projects itself, with `ls`, `grep` and `jq`, and in 3 of them with a Python parser, the step that OLD named.
+Bar 2, written after result 1 (so with Ta and Tb known) and before the first run of V and c: the description ships alone when T and V with it load the skill in at least 14 of 16 runs,
 C and H in at least 14 of 16, and N at most once of 8. When it fails and b has 14 of 16 on T and V, the line ships.
-Result 2 (same day, 56 runs more, 8.36 USD, every run passed): T and V loaded 8 of 16 (a), 16 of 16 (b), 16 of 16 (c); C and H 16 of 16 in
-each arm; N 0 of 8 in each. The description shipped alone. Every arm answered right each time, so the gain is in the work: T took 8.3 calls
-and 0.18 USD in a, 6.4 and 0.12 in c.
-  Limits: sonnet, headless, one request a session, 31 skills in the list (a real session has more), small clean transcripts.
+Result 2 (same day, 56 runs more, 8.36 USD, every run passed): T loaded 2 of 8 (a), 8 (b), 8 (c); V 6 of 8 (a), 8 (b), 8 (c); C and H 8 of 8 in
+each arm; N 0 of 8 in each. The description shipped alone. What it shows: T rose (2 to 8 of 8), and V, C, H and N lost nothing. V alone is no
+proof (6 against 8). The new description changed several things at once, and some of its words are those of T, so which one did it is not known.
+Every arm answered right each time. Work, a against c: T 8.3 calls and 0.18 USD, 6.4 and 0.12; V 11.3 and 0.20, 10.8 and 0.19. Four of the six
+runs of Ta that did not load it lost calls in the real profiles (next line), so the gain of T is smaller than it looks.
+  Limits: HOME is made up, but CLAUDE_CONFIG_DIR and the absolute path of the real home are not: some runs listed real transcripts, one read
+real compaction records. So keep the streams private. "transcripts-acc" stands in the path of every arm and can raise the floor. Sonnet, headless, one request a session, 31 skills in the list (a real session has more), small clean transcripts.
 A run costs about 0.14 USD, at most RUN_BUDGET. Not part of tests/run-all.sh.
 """
 import importlib.util
