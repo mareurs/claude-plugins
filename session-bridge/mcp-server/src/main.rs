@@ -166,11 +166,13 @@ fn operator_ask_args(args: OperatorArgs) -> session_bridge_mcp::tools::AskArgs {
 async fn operator_output(action: OperatorAction) -> anyhow::Result<String> {
     use anyhow::Context;
     use session_bridge_mcp::{server::state_dir, sessions::discover_sessions, tools};
+    use tokio::io::AsyncReadExt as _;
 
     let mut raw = String::new();
-    std::io::stdin()
-        .take(MAX_OPERATOR_INPUT + 1)
-        .read_to_string(&mut raw)?;
+    // Not the blocking read: it would hold back `until_signal`.
+    tokio::io::AsyncReadExt::take(tokio::io::stdin(), MAX_OPERATOR_INPUT + 1)
+        .read_to_string(&mut raw)
+        .await?;
     anyhow::ensure!(
         raw.len() as u64 <= MAX_OPERATOR_INPUT,
         "operator input exceeds 128 KiB"
@@ -508,19 +510,34 @@ fn trigger_output(raw: &str, event: &str) -> Option<String> {
 /// exits. The OpenCode plugin's SIGTERM-to-SIGKILL grace is longer than this.
 const SIGNAL_CLEANUP: std::time::Duration = std::time::Duration::from_secs(3);
 
-/// `call_output`, raced against SIGTERM and SIGINT (the OpenCode plugin sends SIGTERM on Esc
-/// and on its own timeout). On a signal the tool future is dropped, which arms the OpenCode
-/// ask's fork cleanup (interrupt, then remove), and that cleanup is awaited, at most
-/// `SIGNAL_CLEANUP`, before the error return makes the process exit non-zero.
-async fn call_until_signal(tool: &str, opencode_caller: &str) -> anyhow::Result<String> {
+/// The signals that ask this process to end; SIGHUP is a closed terminal. They are caught from
+/// this call on. The future gives the name of the first one.
+fn stop_signal() -> std::io::Result<impl std::future::Future<Output = &'static str>> {
     use tokio::signal::unix::{signal, SignalKind};
     let mut term = signal(SignalKind::terminate())?;
     let mut int = signal(SignalKind::interrupt())?;
-    let mut work = Box::pin(call_output(tool, opencode_caller));
+    let mut hup = signal(SignalKind::hangup())?;
+    Ok(async move {
+        tokio::select! {
+            _ = term.recv() => "SIGTERM",
+            _ = int.recv() => "SIGINT",
+            _ = hup.recv() => "SIGHUP",
+        }
+    })
+}
+
+/// `work`, raced against `stop_signal` (the OpenCode plugin sends SIGTERM on Esc and on its own
+/// timeout). On a signal the future is dropped, which stops the fork of an ask and writes its
+/// row. For an OpenCode ask it arms the fork cleanup (interrupt, then remove), and that cleanup
+/// is awaited, at most `SIGNAL_CLEANUP`, before the error return makes the process exit non-zero.
+async fn until_signal(
+    work: impl std::future::Future<Output = anyhow::Result<String>>,
+) -> anyhow::Result<String> {
+    let stop = stop_signal()?;
+    let mut work = Box::pin(work);
     let outcome = tokio::select! {
         r = &mut work => r,
-        _ = term.recv() => Err(anyhow::anyhow!("stopped by SIGTERM")),
-        _ = int.recv() => Err(anyhow::anyhow!("stopped by SIGINT")),
+        name = stop => Err(anyhow::anyhow!("stopped by {name}")),
     };
     drop(work);
     // Normal timeout/error exit must drain late creation too, before runtime shutdown.
@@ -547,6 +564,7 @@ async fn call_output(tool: &str, opencode_caller: &str) -> anyhow::Result<String
     use session_bridge_mcp::{
         opencode, opencode_api, server::state_dir, sessions::discover_sessions_all, tools,
     };
+    use tokio::io::AsyncReadExt as _;
     anyhow::ensure!(
         [
             "list_sessions",
@@ -558,9 +576,10 @@ async fn call_output(tool: &str, opencode_caller: &str) -> anyhow::Result<String
         "unknown tool {tool:?}"
     );
     let mut raw = String::new();
-    std::io::stdin()
-        .take(1024 * 1024 + 1)
+    // Not the blocking read: it would hold back `until_signal`.
+    tokio::io::AsyncReadExt::take(tokio::io::stdin(), 1024 * 1024 + 1)
         .read_to_string(&mut raw)
+        .await
         .context("could not read tool arguments")?;
     anyhow::ensure!(raw.len() <= 1024 * 1024, "tool arguments exceed 1 MiB");
     let args: serde_json::Value = if raw.trim().is_empty() {
@@ -665,26 +684,25 @@ async fn run() -> anyhow::Result<()> {
                     }
                 }
             });
-            use tokio::signal::unix::{signal, SignalKind};
             let (_, stdout) = stdio();
             let server = Bridge::new().serve((server_read, stdout)).await?;
             // After the handshake: until then a signal ends the process by its default action.
-            let mut term = signal(SignalKind::terminate())?;
-            let mut int = signal(SignalKind::interrupt())?;
+            let signal = stop_signal()?;
             let stop = server.cancellation_token();
-            let signalled = tokio::select! {
-                r = server.waiting() => { r?; false }
-                _ = term.recv() => true,
-                _ = int.recv() => true,
+            let ended = tokio::select! {
+                r = server.waiting() => r.map(drop),
+                _ = signal => Ok(()),
             };
             // Each running ask stops its fork before the process ends.
             stop.cancel();
             session_bridge_mcp::ask::await_running_asks(SIGNAL_CLEANUP).await;
             session_bridge_mcp::opencode_ask::await_fork_cleanups(SIGNAL_CLEANUP).await;
-            if signalled {
-                // A return would wait for the thread that still reads stdin.
-                std::process::exit(0);
+            // A return would wait for the thread that still reads stdin, with the signals caught.
+            if let Err(e) = ended {
+                eprintln!("session-bridge serve: {e}");
+                std::process::exit(1);
             }
+            std::process::exit(0);
         }
         Command::Sessions { json } => {
             let (sessions, notes) =
@@ -749,14 +767,14 @@ async fn run() -> anyhow::Result<()> {
         Command::Call {
             tool,
             opencode_caller,
-        } => match call_until_signal(&tool, &opencode_caller).await {
+        } => match until_signal(call_output(&tool, &opencode_caller)).await {
             Ok(out) => println!("{out}"),
             Err(e) => {
                 eprintln!("session-bridge call: {e:#}");
                 std::process::exit(2);
             }
         },
-        Command::Operator { action } => match operator_output(action).await {
+        Command::Operator { action } => match until_signal(operator_output(action)).await {
             Ok(out) => println!("{out}"),
             Err(e) => {
                 eprintln!("session-bridge operator: {e:#}");

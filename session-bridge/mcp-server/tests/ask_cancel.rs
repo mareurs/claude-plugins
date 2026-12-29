@@ -14,7 +14,7 @@ struct World {
     target: Child,
     server: Child,
     stdin: Option<ChildStdin>,
-    _stdout: BufReader<ChildStdout>,
+    _stdout: Option<BufReader<ChildStdout>>,
 }
 
 impl Drop for World {
@@ -101,6 +101,11 @@ enum Harness {
 impl World {
     /// A live target session, a server, and an `ask_session` call whose fork runs (and sleeps).
     fn asking(harness: Harness) -> Self {
+        Self::asking_with(harness, false)
+    }
+
+    /// The same; with `operator`, the process is `session-bridge operator ask` and no server.
+    fn asking_with(harness: Harness, operator: bool) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let cfg = dir.path().join(".claude-target");
         std::fs::create_dir_all(cfg.join("sessions")).unwrap();
@@ -128,10 +133,11 @@ impl World {
             });
             std::fs::write(&rollout, format!("{meta}\n")).unwrap();
             let pid_file = cfg.join("fake-pid");
+            // The recorded process is a child: `codex` can be a wrapper around the real program.
             std::fs::write(
                 &codex_bin,
                 format!(
-                    "#!/bin/sh\necho $$ > '{}'\nexec sleep 30\n",
+                    "#!/bin/sh\nsleep 30 &\necho $! > '{}'\nwait\n",
                     pid_file.display()
                 ),
             )
@@ -172,7 +178,11 @@ impl World {
         .unwrap();
         let fake = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fake-claude.sh");
         let mut server = Command::new(env!("CARGO_BIN_EXE_session-bridge"))
-            .arg("serve")
+            .args(if operator {
+                &["operator", "ask"][..]
+            } else {
+                &["serve"]
+            })
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -186,13 +196,21 @@ impl World {
             .env_remove("ANTIGRAVITY_CONVERSATION_ID")
             .spawn()
             .unwrap();
-        let (stdin, stdout) = handshake_and_ask(&mut server, &session);
+        let (stdin, stdout) = if operator {
+            let key = format!("target:{}", target.id());
+            let args = json!({ "key": key, "sessionId": session, "text": "q" });
+            write!(server.stdin.take().unwrap(), "{args}").unwrap();
+            (None, BufReader::new(server.stdout.take().unwrap()))
+        } else {
+            let (stdin, stdout) = handshake_and_ask(&mut server, &session);
+            (Some(stdin), stdout)
+        };
         let world = World {
             dir,
             target,
             server,
-            stdin: Some(stdin),
-            _stdout: stdout,
+            stdin,
+            _stdout: Some(stdout),
         };
         wait_for(Duration::from_secs(10), "the fork to start", || {
             world.fork_pid()
@@ -255,8 +273,13 @@ fn a_cancelled_call_stops_its_fork_and_is_metered() {
 #[test]
 fn a_server_stopped_by_a_signal_stops_its_fork_and_meters_it() {
     use nix::sys::signal::{kill, Signal};
-    for sig in [Signal::SIGTERM, Signal::SIGINT] {
-        let mut w = World::asking(Harness::Claude);
+    for (sig, operator) in [
+        (Signal::SIGTERM, false),
+        (Signal::SIGINT, false),
+        (Signal::SIGHUP, false),
+        (Signal::SIGTERM, true),
+    ] {
+        let mut w = World::asking_with(Harness::Claude, operator);
         kill(nix::unistd::Pid::from_raw(w.server.id() as i32), sig).unwrap();
         w.cancelled_row(Duration::from_secs(3));
         w.fork_is_gone();
@@ -276,6 +299,24 @@ fn a_server_whose_client_closes_stdin_stops_its_fork_and_meters_it() {
     wait_for(Duration::from_secs(3), "the server to end", || {
         w.server.try_wait().unwrap()
     });
+}
+
+/// The signals are caught, so a server that waits for its open stdin would swallow them.
+#[test]
+fn a_server_whose_service_ends_does_not_wait_for_stdin() {
+    let mut w = World::asking(Harness::Claude);
+    drop(w._stdout.take());
+    // The answer to this line cannot be written, and that ends the service.
+    writeln!(
+        w.stdin.as_mut().unwrap(),
+        "{{\"jsonrpc\":\"2.0\",\"id\":2}}"
+    )
+    .unwrap();
+    wait_for(Duration::from_secs(9), "the server to end", || {
+        w.server.try_wait().unwrap()
+    });
+    w.fork_is_gone();
+    w.cancelled_row(Duration::from_secs(1));
 }
 
 /// A Codex fork has a process group of its own, so nothing else ends it.

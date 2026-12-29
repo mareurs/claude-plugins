@@ -304,8 +304,10 @@ The file `session-bridge-ask-bound-usd` in the profile directory changes the bou
 
 `asks.jsonl` records every ask that started a fork and ended: answered, a fork-reported error, a
 timeout, unreadable output, or `cancelled`. An ask is cancelled when the client cancels the call or
-the server ends (its stdin closes, SIGTERM, SIGINT): its fork is killed and it is charged like a
-timeout. Only a SIGKILL of the server leaves no row. A refusal (budget, self, no match, ambiguous target, relative
+the server ends (its stdin closes, SIGTERM, SIGINT, SIGHUP): its fork is killed and it is charged like a
+timeout. Only a SIGKILL of the server leaves no row. Claude Code sends one about 0.4 s after its
+SIGTERM (measured on 2.1.358): the fork of an OpenCode target is then interrupted, but it can stay in
+the session list. A refusal (budget, self, no match, ambiguous target, relative
 `claude` path) and a fork that could not be spawned are not recorded.
 
 `codex-asks.jsonl` holds one row for each ask of a Codex thread, with `ok` and, when there is no answer, `error`: `no output` (the fork did not start, or its output passed the bound), `failed`, `no answer`, `no fork`, `timeout` or `cancelled`. Codex reports no cost for the fork alone, so `cost_usd` is null and the bound does not count these asks.
