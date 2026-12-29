@@ -25,3 +25,5 @@ status_since: 2026-12-29
 ## Closed
 
 Fixed by 48cc48b4: the three thread ids of `tests/fixtures/mcp-codex.py` end with the pid of the run. Red first: two runs of the fixture at the same time both failed with the same message. After the change three runs at the same time passed, and `cargo test --test mcp_codex` passed. Left, not read: 14 other test files hold a fixed session or thread id (codex.rs, codex_process.rs, cli_codex.rs, sessions.rs, send.rs, agy*.rs and others). None of them failed in the overlapped run of 09:13, which says little: read which of them discover live processes before trusting two runs at once.
+
+**Measured 2026-12-29, after the fix:** two `cargo test --no-fail-fast` of the whole suite at the same time: each 49 targets, 609 passed, 0 failed. So none of the 14 other files with a fixed id collided in that run. One overlapped run, so a collision that needs an exact timing is not ruled out.
