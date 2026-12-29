@@ -714,6 +714,18 @@ async fn timeout_is_metered_in_the_log() {
     assert_metered_failure(&f, "timeout");
 }
 
+/// The client cancels the call, or the server ends: the future is dropped while the fork runs.
+#[tokio::test]
+async fn a_dropped_ask_is_metered_in_the_log() {
+    let f = fx();
+    std::fs::write(f.cfg.join("fake-sleep"), "").unwrap();
+    let bin = fake_bin();
+    let asking = ask(&bin, &f.target, "main:1", "q", 20, &f.state);
+    let cut = tokio::time::timeout(std::time::Duration::from_millis(500), asking).await;
+    assert!(cut.is_err(), "the fork still ran: {cut:?}");
+    assert_metered_failure(&f, "cancelled");
+}
+
 #[tokio::test]
 async fn unparseable_output_is_metered() {
     let f = fx();

@@ -1,0 +1,204 @@
+//! An ask that ends early (the client cancels the call, or the server process stops) kills its
+//! fork and leaves its row in `asks.jsonl`. Checked on the real `serve` process with a stand-in
+//! target session and a stand-in `claude`.
+
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::process::CommandExt;
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::time::{Duration, Instant};
+
+struct World {
+    dir: tempfile::TempDir,
+    target: Child,
+    server: Child,
+    stdin: Option<ChildStdin>,
+    _stdout: BufReader<ChildStdout>,
+}
+
+impl Drop for World {
+    fn drop(&mut self) {
+        for child in [&mut self.server, &mut self.target] {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+}
+
+/// Wait until `f` gives a value, at most `within`.
+fn wait_for<T>(within: Duration, what: &str, mut f: impl FnMut() -> Option<T>) -> T {
+    let end = Instant::now() + within;
+    loop {
+        if let Some(v) = f() {
+            return v;
+        }
+        assert!(Instant::now() < end, "timed out waiting for {what}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+fn start_ticks(pid: u32) -> String {
+    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap();
+    let rest = &stat[stat.rfind(')').unwrap() + 1..];
+    rest.split_whitespace().nth(22 - 3).unwrap().to_string()
+}
+
+fn running(pid: &str) -> bool {
+    std::fs::read_to_string(format!("/proc/{pid}/status")).is_ok_and(|s| !s.contains("State:\tZ"))
+}
+
+impl World {
+    /// A live target session, a server, and an `ask_session` call whose fork runs (and sleeps).
+    fn asking() -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        let cfg = dir.path().join(".claude-target");
+        std::fs::create_dir_all(cfg.join("sessions")).unwrap();
+        std::fs::write(cfg.join(".sb-test-config"), "").unwrap();
+        std::fs::write(cfg.join("fake-sleep"), "30").unwrap();
+        // Discovery takes a process whose program name is `claude` and that is registered.
+        let target = Command::new("/bin/sleep")
+            .arg0("claude")
+            .arg("60")
+            .env("CLAUDE_CONFIG_DIR", &cfg)
+            .env_remove("SESSION_BRIDGE_CHILD")
+            .current_dir(dir.path())
+            .spawn()
+            .unwrap();
+        // Its own id for each world: the tests run at the same time, and one id on two live
+        // sessions is refused as ambiguous.
+        let session = format!("0a5c0000-0000-4000-8000-{:012}", target.id());
+        let reg = serde_json::json!({
+            "pid": target.id(), "sessionId": session, "procStart": start_ticks(target.id()),
+        });
+        std::fs::write(
+            cfg.join("sessions").join(format!("{}.json", target.id())),
+            reg.to_string(),
+        )
+        .unwrap();
+        let fake = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fake-claude.sh");
+        let mut server = Command::new(env!("CARGO_BIN_EXE_session-bridge"))
+            .arg("serve")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .env("SESSION_BRIDGE_CLAUDE_BIN", &fake)
+            .env("XDG_STATE_HOME", dir.path().join("state"))
+            .env("CODEX_HOME", "/nonexistent")
+            .env_remove("CODEX_THREAD_ID")
+            .env_remove("CLAUDE_CODE_SESSION_ID")
+            .env_remove("ANTIGRAVITY_AGENT")
+            .env_remove("ANTIGRAVITY_CONVERSATION_ID")
+            .spawn()
+            .unwrap();
+        let mut stdin = server.stdin.take().unwrap();
+        let mut stdout = BufReader::new(server.stdout.take().unwrap());
+        // The handshake of Claude Code; the caller mark gives the call an identity on a machine
+        // where no Claude Code process holds this test run.
+        writeln!(stdin, r#"{{"jsonrpc":"2.0","id":0,"method":"initialize","params":{{"protocolVersion":"2025-06-18","capabilities":{{}},"clientInfo":{{"name":"t","version":"0"}}}}}}"#).unwrap();
+        let mut line = String::new();
+        stdout.read_line(&mut line).unwrap();
+        assert!(line.contains("\"id\":0"), "{line}");
+        writeln!(
+            stdin,
+            r#"{{"jsonrpc":"2.0","method":"notifications/initialized"}}"#
+        )
+        .unwrap();
+        let call = serde_json::json!({
+            "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": {
+                "name": "ask_session",
+                "arguments": { "target": session, "question": "q" },
+                "_meta": { "io.github.mareurs/sessionBridgeCaller": "copilot-agent-host" },
+            },
+        });
+        writeln!(stdin, "{call}").unwrap();
+        let world = World {
+            dir,
+            target,
+            server,
+            stdin: Some(stdin),
+            _stdout: stdout,
+        };
+        wait_for(Duration::from_secs(10), "the fork to start", || {
+            world.fork_pid()
+        });
+        world
+    }
+
+    fn fork_pid(&self) -> Option<String> {
+        let pid = std::fs::read_to_string(self.dir.path().join(".claude-target/fake-pid")).ok()?;
+        (!pid.trim().is_empty()).then(|| pid.trim().to_string())
+    }
+
+    /// The one row of the ask log, there well before the fork's own end (30 s).
+    fn cancelled_row(&self, within: Duration) {
+        fn log_under(dir: &Path) -> Option<PathBuf> {
+            std::fs::read_dir(dir).ok()?.flatten().find_map(|e| {
+                let p = e.path();
+                if p.is_dir() {
+                    log_under(&p)
+                } else {
+                    (p.file_name()? == "asks.jsonl").then_some(p)
+                }
+            })
+        }
+        let text = wait_for(within, "the row of the ask", || {
+            let text = std::fs::read_to_string(log_under(&self.dir.path().join("state"))?).ok()?;
+            text.ends_with('\n').then_some(text)
+        });
+        assert_eq!(text.lines().count(), 1, "{text}");
+        let row: serde_json::Value = serde_json::from_str(text.trim()).unwrap();
+        assert_eq!(row["error"], "cancelled", "{row}");
+        assert_eq!(row["ok"], false, "{row}");
+        assert_eq!(row["cost_usd"], 0.10, "{row}");
+    }
+
+    fn fork_is_gone(&self) {
+        let pid = self.fork_pid().unwrap();
+        wait_for(Duration::from_secs(2), "the fork to end", || {
+            (!running(&pid)).then_some(())
+        });
+    }
+}
+
+#[test]
+fn a_cancelled_call_stops_its_fork_and_is_metered() {
+    let mut w = World::asking();
+    writeln!(
+        w.stdin.as_mut().unwrap(),
+        r#"{{"jsonrpc":"2.0","method":"notifications/cancelled","params":{{"requestId":1,"reason":"user"}}}}"#
+    )
+    .unwrap();
+    w.cancelled_row(Duration::from_secs(3));
+    w.fork_is_gone();
+    assert!(
+        w.server.try_wait().unwrap().is_none(),
+        "the server lives on"
+    );
+}
+
+#[test]
+fn a_server_stopped_by_a_signal_stops_its_fork_and_meters_it() {
+    use nix::sys::signal::{kill, Signal};
+    for sig in [Signal::SIGTERM, Signal::SIGINT] {
+        let mut w = World::asking();
+        kill(nix::unistd::Pid::from_raw(w.server.id() as i32), sig).unwrap();
+        w.cancelled_row(Duration::from_secs(3));
+        w.fork_is_gone();
+        wait_for(Duration::from_secs(3), "the server to end", || {
+            w.server.try_wait().unwrap()
+        });
+    }
+}
+
+#[test]
+fn a_server_whose_client_closes_stdin_stops_its_fork_and_meters_it() {
+    let mut w = World::asking();
+    drop(w.stdin.take());
+    // rmcp gives running calls 5 s to answer after the end of stdin, then cancels them.
+    w.cancelled_row(Duration::from_secs(9));
+    w.fork_is_gone();
+    wait_for(Duration::from_secs(3), "the server to end", || {
+        w.server.try_wait().unwrap()
+    });
+}

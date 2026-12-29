@@ -20,7 +20,9 @@ out="$CLAUDE_CONFIG_DIR/fake-out.txt"
 } > "$out"
 echo $$ > "$CLAUDE_CONFIG_DIR/fake-pid"
 if [ -e "$CLAUDE_CONFIG_DIR/fake-sleep" ]; then
-  exec sleep 5
+  # Its content is the number of seconds; an empty file means 5.
+  secs=$(cat "$CLAUDE_CONFIG_DIR/fake-sleep")
+  exec sleep "${secs:-5}"
 fi
 if [ -e "$CLAUDE_CONFIG_DIR/fake-garbage" ]; then
   echo 'this is not json'

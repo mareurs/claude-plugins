@@ -326,9 +326,15 @@ impl Bridge {
             sessions_for_target(&roots, &|k| std::env::var(k).ok(), &args.target).await;
         let caller = required_caller(&sessions, &roots, &ctx)?;
         let state = state_dir(&|k| std::env::var(k).ok()).map_err(to_error)?;
-        tools::ask_session(&caller, &sessions, &notes, args, &roots, &state)
-            .await
-            .map_err(internal)
+        // rmcp only marks a cancelled call: without this race the fork runs on, paid, and its
+        // answer goes nowhere. The dropped ask kills its fork and writes its row.
+        tokio::select! {
+            biased;
+            r = tools::ask_session(&caller, &sessions, &notes, args, &roots, &state) => {
+                r.map_err(internal)
+            }
+            () = ctx.ct.cancelled() => Err(internal("the ask was cancelled and its fork stopped")),
+        }
     }
 
     #[tool(

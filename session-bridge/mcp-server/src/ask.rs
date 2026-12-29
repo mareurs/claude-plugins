@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 use tokio::io::AsyncReadExt;
 use tokio::process::Command;
@@ -493,6 +494,70 @@ fn log_entry(
     append_log(state, &v)
 }
 
+/// The asks of this process whose fork may still run: `await_open_asks` waits for zero.
+static OPEN_ASKS: AtomicUsize = AtomicUsize::new(0);
+
+/// Writes the row of an ask whose future is dropped while its fork runs: the client cancelled the
+/// call, or the server ends. The fork is killed then, but what it spent is spent, so the ask is
+/// charged like a timeout. Made before the child: it drops after it, so once `OPEN_ASKS` is zero
+/// every fork has its kill signal.
+struct AskMeter<'a> {
+    state: &'a Path,
+    asker: &'a str,
+    target: &'a Endpoint,
+    /// When the fork started; `None` before that and after the row is written.
+    open: Option<Instant>,
+}
+
+impl<'a> AskMeter<'a> {
+    fn new(state: &'a Path, asker: &'a str, target: &'a Endpoint) -> Self {
+        OPEN_ASKS.fetch_add(1, Ordering::SeqCst);
+        Self {
+            state,
+            asker,
+            target,
+            open: None,
+        }
+    }
+
+    /// The row of an ask that ended without a readable cost. Never fails the call.
+    fn failed(&mut self, error: &str) {
+        let Some(started) = self.open.take() else {
+            return;
+        };
+        if let Err(e) = log_entry(
+            self.state,
+            self.asker,
+            self.target,
+            FAILED_ASK_CHARGE_USD,
+            (0, 0),
+            started.elapsed().as_secs_f64(),
+            false,
+            Some(error),
+        ) {
+            crate::diag::note(&format!("could not write the ask log: {e}"));
+        }
+    }
+}
+
+impl Drop for AskMeter<'_> {
+    fn drop(&mut self) {
+        self.failed("cancelled");
+        OPEN_ASKS.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// Wait, for at most `within`, until no ask of this process has a running fork. For a process that
+/// exits on a signal: `exit` runs no destructor, so the cancelled asks must end first.
+pub async fn await_open_asks(within: Duration) {
+    let _ = tokio::time::timeout(within, async {
+        while OPEN_ASKS.load(Ordering::SeqCst) > 0 {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await;
+}
+
 /// Fork `target`'s session, ask it `question`, return the answer with its cost.
 ///
 /// Refused before any spawn when `asker` has spent the daily bound or more today; the bound is
@@ -539,6 +604,7 @@ pub async fn ask_with_bound(
     // Read before the spawn: the fork restores this cost into its own total.
     let restored = restored_cost(target);
     let started = Instant::now();
+    let mut meter = AskMeter::new(state, asker, target);
     let mut cmd = Command::new(bin);
     cmd.args(fork_argv(&target.session_id, question, &settings))
         .current_dir(&target.launch_cwd)
@@ -560,31 +626,22 @@ pub async fn ask_with_bound(
             _ => BridgeError::Io(e),
         })
     })?;
+    meter.open = Some(started);
     let mut stdout = child.stdout.take().expect("stdout is piped");
     let run = async {
         let mut buf = Vec::new();
         let (read, _) = tokio::join!(stdout.read_to_end(&mut buf), child.wait());
         read.map(|_| buf)
     };
-    let failed = |error: &str| {
-        log_entry(
-            state,
-            asker,
-            target,
-            FAILED_ASK_CHARGE_USD,
-            (0, 0),
-            started.elapsed().as_secs_f64(),
-            false,
-            Some(error),
-        )
-    };
     let buf = match tokio::time::timeout(Duration::from_secs(timeout_s), run).await {
-        Ok(r) => r?,
+        Ok(Ok(buf)) => buf,
+        Ok(Err(e)) => {
+            meter.failed("unreadable output");
+            return Err(e.into());
+        }
         Err(_) => {
+            meter.failed("timeout");
             let _ = child.kill().await;
-            if let Err(e) = failed("timeout") {
-                crate::diag::note(&format!("could not write the ask log: {e}"));
-            }
             return Err(BridgeError::Timeout(timeout_s));
         }
     };
@@ -592,9 +649,7 @@ pub async fn ask_with_bound(
     let out = match parse_fork_output(&String::from_utf8_lossy(&buf)) {
         Ok(o) => o,
         Err(e) => {
-            if let Err(le) = failed("unparseable output") {
-                crate::diag::note(&format!("could not write the ask log: {le}"));
-            }
+            meter.failed("unparseable output");
             return Err(e);
         }
     };
@@ -612,6 +667,7 @@ pub async fn ask_with_bound(
         ));
         out.cost_usd
     };
+    meter.open = None;
     log_entry(
         state,
         asker,
