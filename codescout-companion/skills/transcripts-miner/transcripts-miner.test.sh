@@ -21,6 +21,7 @@ done
 for file in "$BOX"/scripts/*.py; do
   verb="$(basename "$file" .py)"
   [ "$verb" = tx ] || has "\`$verb"
+  grep -qF "\`$verb\`" "$BOX/readme.md" && pass "the box readme says who owns: $verb" || fail "the box readme says who owns: $verb" "absent"
 done
 while read -r verb; do
   case "$verb" in add|check|close|edit|list|promote|show) continue ;; esac

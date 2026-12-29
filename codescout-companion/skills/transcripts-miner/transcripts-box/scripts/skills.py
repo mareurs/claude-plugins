@@ -23,8 +23,8 @@ def main(argv):
     args = parser.parse_args(argv)
     print(tx.scope_line(args))
     where = tx.filters(args)
-    loads = Counter((call.input.get("skill") or "?", "tool") for call in tx.tool_calls(**where) if call.name == "Skill")
-    for prompt in tx.prompts(**where):
+    loads = Counter((call.input.get("skill") or "?", "tool") for call in tx.tool_calls(**where, contains="Skill") if call.name == "Skill")
+    for prompt in tx.prompts(**where, contains="<command-name>"):
         found = SLASH.search(prompt.text)
         if found:
             loads[found[1].strip(), "slash"] += 1

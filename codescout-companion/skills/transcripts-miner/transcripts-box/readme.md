@@ -28,9 +28,9 @@ Scripts that read the transcripts of past sessions, and what they found. The ski
 
 ## Scripts
 
-Every verb takes `--since 7d|24h|2026-12-01` (default `7d`), `--session <start of the id>` and `--all-projects` (default: this repository, all its worktrees). The first output line is the scope that was read.
+Every verb takes `--since` and `--until` (`7d`, `24h`, `2026-12-01`, `2026-12-01T10:30`, in UTC), `--session <start of the id>` and `--all-projects`. The default is 7 days of this repository, all its worktrees; a named session is read whole. The first output line is the scope that was read.
 
-- The skill owns `scripts/tx.py`, the reader, and replaces it when it has a newer one. Do not edit it here.
+- The skill owns the scripts that it ships (`tx`, the reader, and `calls`, `cost`, `errors`, `grep`, `records`, `session`, `skills`) and replaces them when it has newer ones. Do not edit them here.
 - The repository owns every other script. Add yours as `scripts/<verb>.py` with `scripts/tests/test_<verb>.py`; the first line of its docstring is the question it answers.
 
 ## What goes here

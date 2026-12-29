@@ -369,14 +369,104 @@ def test_a_linked_worktree_and_the_main_folder_are_one_repository(home, monkeypa
 
 
 def test_all_projects_drops_the_project_filter(home):
-    assert tx.filters(parse(["--all-projects", "--session", "ab"])) | {"since": 0} == {"since": 0, "project": None, "session": "ab"}
+    assert tx.filters(parse(["--all-projects", "--session", "ab"])) | {"since": 0} == {"since": 0, "until": None, "project": None, "session": "ab"}
 
 
 def test_the_scope_line_names_what_was_read(home, monkeypatch, tmp_path):
     (tmp_path / "a" / "projects").mkdir(parents=True)
     monkeypatch.chdir(tmp_path)
-    line = tx.scope_line(parse(["--since", "2026-12-01", "--session", "ab"]))
+    line = tx.scope_line(parse(["--since", "2026-12-01", "--until", "2026-12-02"]))
     assert "\n" not in line
-    for part in ("Claude Code", "1 profile", str(tmp_path), "2026-12-01", "session ab"):
+    for part in ("Claude Code", "1 profile", str(tmp_path), "since 2026-12-01", "until 2026-12-02", "UTC"):
         assert part in line
+    assert "session ab, times" in tx.scope_line(parse(["--session", "ab"]))
+    assert "session ab, since 24h" in tx.scope_line(parse(["--session", "ab", "--since", "24h"]))
     assert "all projects" in tx.scope_line(parse(["--all-projects"]))
+
+
+def when(text):
+    return tx.parse_since(text)
+
+
+def ids(found):
+    return [item.id for item in found]
+
+
+def test_until_is_the_end_of_the_window_and_is_not_in_it(home):
+    home.write("a", "s1", [said(f"u{i}", f"m{i}", [use(f"t{i}", "Bash")], second=i) for i in range(4)])
+    window = {"since": when("2026-12-20T10:00:01"), "until": when("2026-12-20T10:00:03")}
+    assert ids(tx.tool_calls(**window)) == ["t1", "t2"]
+    assert ids(tx.events(**window)) == ["t1", "t2"]
+    assert [m.id for m in tx.messages(**window)] == ["m1", "m2"]
+
+
+def test_a_result_that_comes_after_until_still_belongs_to_its_call(home):
+    home.write("a", "s1", [said("u1", "m1", [use("t1", "Bash")], second=1), result("u2", "t1", "Exit code 1", True, second=9)])
+    [call] = tx.tool_calls(until=when("2026-12-20T10:00:05"))
+    assert (call.result, call.failure) == ("Exit code 1", "exit")
+
+
+def test_a_named_session_opens_only_its_own_files(home):
+    home.write("a", "abc1", [said("u1", "m1", blocks("x"), session="abc1")])
+    home.write("b", "abc1", [said("u1", "m1", blocks("x"), session="abc1")])
+    home.write("a", "abc1", [said("u2", "m2", blocks("y"), session="abc1")], agent="agent-7")
+    home.write("a", "other", [said("u3", "m3", blocks("z"), session="other")])
+    assert sorted(path.stem for path in tx.files(session="abc")) == ["abc1", "abc1", "agent-7"]
+    assert [path.stem for path in tx.files(session="agent-7")] == ["agent-7"]
+
+
+def test_the_turns_of_a_session_whose_file_is_gone_are_read_from_its_fork(home):
+    home.write("a", "fork", [said("u1", "m1", blocks("x"), session="fork", forkedFrom={"sessionId": "gone", "messageUuid": "u0"})])
+    assert [event.text for event in tx.events(session="gone")] == ["x"]
+
+
+@pytest.mark.parametrize("text", ['say "hi"', "é", "a\\b", "x\ny"])
+def test_contains_is_the_text_and_not_its_json(home, text):
+    home.write("a", "s1", [said("u1", "m1", blocks(f"1 {text} 2")), said("u2", "m2", blocks("none"))])
+    assert [event.id for event in tx.events(contains=text)] == ["u1"]
+
+
+def test_contains_of_tool_calls_is_about_the_call_and_keeps_its_result(home):
+    home.write("a", "s1", [said("u1", "m1", [use("t1", "Bash", command="needle"), use("t2", "Bash", command="ls")]),
+                           result("u2", "t1", "found"), result("u3", "t2", "needle")])
+    assert [(call.id, call.result) for call in tx.tool_calls(contains="needle")] == [("t1", "found")]
+
+
+def test_records_keeps_the_line_with_no_uuid_out_until_it_is_asked_for(home):
+    line = {"type": "mode", "mode": "auto"}
+    rows = [said("u1", "m1", blocks("x")), line, line]
+    home.write("a", "s1", rows)
+    home.write("b", "s1", rows + [line])  # a copy that went on
+    assert [record["type"] for record in tx.records()] == ["assistant"]
+    assert sum(record["type"] == "mode" for record in tx.records(bookkeeping=True)) == 3
+
+
+def test_records_adds_where_each_came_from(home):
+    home.write("a", "s1", [said("u1", "m1", blocks("x"), second=3)], agent="agent-7")
+    [record] = tx.records()
+    assert (record["_session"], record["_agent"], record["_time"].second) == ("s1", "agent-7", 3)
+    assert record["_path"].endswith("agent-7.jsonl")
+
+
+def test_events_gives_every_part_once_with_the_tool_of_a_result(home):
+    rows = [row("u1", "user", {"content": "go"}, second=1, origin={"kind": "human"}), said("u2", "m1", blocks("ok"), second=2),
+            said("u3", "m1", [use("t1", "Bash", command="ls")], second=3), result("u4", "t1", "Exit code 2", True, second=4)]
+    home.write("a", "s1", rows)
+    home.write("b", "s1", rows)
+    assert [(e.kind, e.text, e.name, e.failure) for e in tx.events()] == [
+        ("human", "go", "", None), ("said", "ok", "", None), ("call", '{"command": "ls"}', "Bash", None),
+        ("result", "Exit code 2", "Bash", "exit")]
+
+
+def test_half_an_emoji_can_be_printed(home):
+    path = home.write("a", "s1", [])
+    home.write("a", "s1", [], raw_tail=json.dumps(said("u1", "m1", blocks("cut \ud83d"))) + "\n")
+    [event] = tx.events()
+    assert event.text.encode("utf-8").startswith(b"cut ")
+
+
+def test_a_named_session_is_read_whole_in_any_project(home):
+    found = tx.filters(parse(["--session", "ab"]))
+    assert found["since"] is None and found["project"] is None
+    assert tx.filters(parse([]))["since"] is not None
+    assert tx.filters(parse(["--session", "ab", "--since", "24h"]))["since"] is not None

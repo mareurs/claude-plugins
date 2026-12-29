@@ -35,4 +35,10 @@ A few MCP servers write `Error: …` as plain text with no flag (5 calls of one 
 
 ## Speed
 
-7 days are 2.2 GB in 1,047 files: about 10 s for messages and 20 s for tool calls when the files are in the disk cache, more when they are not.
+Measured on 2026-12-29: 7 days are 1.8 GB in 755 files, seven profiles, files in the disk cache, load of the machine 22 to 34.
+
+- To list 24,838 files takes 0.4 s. To read 7 days as bytes takes 0.4 s, and to parse the lines with a tool call 5.5 s. So `_read` tests the raw line first (`uuid`, marker, folder, `contains`) and parses what is left.
+- Of this repository: `session` 1 s, `grep` of plain words 3 s, of an expression with alternatives 8 s, `calls` 5 s, `errors` 5 s, `records` 10 s, with a plain `--kind` 2 s.
+- Of all projects: tool calls 10 s, messages 5 s, prompts 6 s.
+- To send parsed records between processes costs as much as to parse them (pickle 4.6 s, unpickle 2.7 s), so the reader has one process.
+- `files(session=)` goes by the name of the file or a folder above it. 30 of 20,045 subagents lie in the folder of another session and are missed.
