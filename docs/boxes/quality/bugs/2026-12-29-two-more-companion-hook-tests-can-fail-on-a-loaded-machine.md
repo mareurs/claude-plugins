@@ -1,0 +1,18 @@
+---
+kind: entry
+status: open
+title: 'Two more companion hook tests can fail on a loaded machine: wake case 9 and the dedupe burst'
+created: 2026-12-29
+entry_kind: bug
+log:
+- '2026-12-29 open created codescout:e617abb0-2813-43ef-9fc7-99fef57f2ad2'
+severity: low
+status_since: 2026-12-29
+---
+
+f69e752d repaired wake cases 14, 18, 19 and the six dedupe calls. The Opus review of 2026-12-29 found two of the same kind:
+
+- `codescout-companion/hooks/wake-on-job-end.test.sh` case 9 (two watchers race) keeps the 3 s deadline while the test writes the end of the job. With that write 4 s late it fails (`exit codes 2,2`). Fix: give both watchers `CODESCOUT_WAKE_DEADLINE_SECS="$PATIENT"`.
+- `codescout-companion/hooks/pre-tool-guard.test.sh`, the burst of five subagents, must fit in 3 s. With 0.7 s for each call it records 2 strikes. Fix: the timed loop that the six calls above it have.
+
+Neither fix was tried. Effect: a release can stop before the bump on a machine under heavy load; run it again.
