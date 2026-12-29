@@ -619,6 +619,8 @@ pub async fn ask_with_bound(
     let restored = restored_cost(target);
     let started = Instant::now();
     let mut meter = AskMeter::new(state, asker, target);
+    // No process group: Claude Code starts the `rg` of a Grep in a session of its own, so a kill of
+    // the group would miss it. A left `rg` only reads, and ends with its search (measured 2026-12-29).
     let mut cmd = Command::new(bin);
     cmd.args(fork_argv(&target.session_id, question, &settings))
         .current_dir(&target.launch_cwd)

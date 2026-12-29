@@ -308,6 +308,8 @@ the server ends (its stdin closes, SIGTERM, SIGINT): its fork is killed and it i
 timeout. Only a SIGKILL of the server leaves no row. A refusal (budget, self, no match, ambiguous target, relative
 `claude` path) and a fork that could not be spawned are not recorded.
 
+`codex-asks.jsonl` holds one row for each ask of a Codex thread, with `ok` and, when there is no answer, `error`: `no output` (the fork did not start, or its output passed the bound), `failed`, `no answer`, `no fork`, `timeout` or `cancelled`. Codex reports no cost for the fork alone, so `cost_usd` is null and the bound does not count these asks.
+
 ### The filter costs money too
 
 Every filter batch is a Haiku call run with the **receiving** session's `CLAUDE_CONFIG_DIR`, so
@@ -439,7 +441,8 @@ relative), nothing is stored anywhere: the hooks print nothing and write nothing
 | `notices.db` | SQLite store of all notices. |
 | `endpoints/` | One state file per endpoint, `<full profile>__<pid>.json` (for example `.claude-example__4242.json`, so the name starts with `.` and a plain `ls` hides it): queue, verdicts, delivered notices, worker pid, start time. Beside each: `<name>.lock` (the update lock, kept) and, during a write, `<name>.tmp` (renamed over the file). |
 | `cursors/` | The notice cursor of each session: `<full profile>__<session id>.json`, or `<full profile>__<session id>__<pid>.json` for a second live process on the same session id (names start with `.` too). A write goes through `<name>.<writer pid>.tmp`. |
-| `asks.jsonl` | Log and meter of every ask. |
+| `asks.jsonl` | Log and meter of every ask of a Claude Code session. |
+| `codex-asks.jsonl` | Log of every ask of a Codex thread. |
 | `verdicts.jsonl` | Log of every filter verdict, with `relevant`, quote and reason. The quotes are words copied from session transcripts (at most 200 characters each, `why` too): transcript text that stays in the state directory after the session ends. Nothing trims this file. |
 | `filter-cwd/` | An empty directory in which the filter runs, so it loads no project memory. |
 | `events.jsonl` | One JSON line per delivered item (`"event":"delivered"`, `at`, `kind` = `nudge`, `unfiltered`, `gap` or `start_view`, `endpoint`, `seq` or null) and per commit not posted because its patch-id was already stored (`"event":"dedup"`, `at`, `endpoint`, `repo`, `patch_id`). `at` is the wall-clock time in milliseconds since the epoch, an integer, on every line. A trigger that delivers nothing writes nothing. Nothing trims this file. |

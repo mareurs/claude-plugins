@@ -189,6 +189,9 @@ print(json.dumps({'type':'turn.completed','usage':{'input_tokens':176625,'cached
     let log_entry: serde_json::Value = serde_json::from_str(&log).unwrap();
     assert_eq!(response.get("usage"), Some(&serde_json::Value::Null));
     assert_eq!(log_entry.get("usage"), Some(&serde_json::Value::Null));
+    assert_eq!(log_entry["ok"], true);
+    assert_eq!(log_entry["fork_thread_id"], B);
+    assert_eq!(log_entry.get("error"), None);
     assert!(!d.path().join("BAD").exists());
 }
 
@@ -354,6 +357,43 @@ async fn successful_looking_output_with_nonzero_exit_is_failure() {
     )
     .await
     .is_err());
+}
+/// The rows of the Codex ask log.
+fn log_rows(state: &Path) -> Vec<serde_json::Value> {
+    fs::read_to_string(state.join("codex-asks.jsonl"))
+        .unwrap_or_default()
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect()
+}
+#[tokio::test]
+async fn a_failed_or_dropped_ask_leaves_one_row_with_its_error() {
+    let nonzero = format!("import sys\nprint({:?})\nsys.exit(3)", output("x"));
+    let same_thread = format!("print({:?})", output("x").replace(B, A));
+    for (body, timeout_s, error) in [
+        (nonzero.as_str(), 30, "failed"),
+        ("print('no json')", 30, "no answer"),
+        (same_thread.as_str(), 30, "no fork"),
+        ("print('x' * 2000000)", 30, "no output"),
+        ("import time\ntime.sleep(60)", 1, "timeout"),
+        ("import time\ntime.sleep(60)", 30, "cancelled"),
+    ] {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path();
+        let bin = exe(root, body);
+        let (target, roots) = (target(root), roots(root));
+        let ask = ask_codex(&bin, &target, &roots, "q", None, timeout_s, root);
+        let patience = if error == "cancelled" { 1 } else { 40 };
+        let ended = tokio::time::timeout(Duration::from_secs(patience), ask).await;
+        assert_eq!(ended.is_err(), error == "cancelled", "{body}");
+        assert!(!matches!(ended, Ok(Ok(_))), "{body}");
+        let rows = log_rows(root);
+        assert_eq!(rows.len(), 1, "{body}: {rows:?}");
+        assert_eq!(rows[0]["ok"], false, "{rows:?}");
+        assert_eq!(rows[0]["error"], error, "{rows:?}");
+        assert!(rows[0]["fork_thread_id"].is_null(), "{rows:?}");
+        assert!(rows[0]["cost_usd"].is_null(), "{rows:?}");
+    }
 }
 #[tokio::test]
 async fn refuses_same_thread_id_and_relative_program() {

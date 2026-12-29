@@ -1,6 +1,6 @@
 //! An ask that ends early (the client cancels the call, or the server process stops) kills its
-//! fork and leaves its row in `asks.jsonl`. Checked on the real `serve` process with a stand-in
-//! target session and a stand-in `claude`.
+//! fork and leaves its row in `asks.jsonl`, or in `codex-asks.jsonl` for a Codex fork. Checked on
+//! the real `serve` process with a stand-in target session and a stand-in `claude` or `codex`.
 
 use serde_json::json;
 use std::io::{BufRead, BufReader, Write};
@@ -213,7 +213,8 @@ impl World {
                 if p.is_dir() {
                     log_under(&p)
                 } else {
-                    (p.file_name()? == "asks.jsonl").then_some(p)
+                    let name = p.file_name()?;
+                    (name == "asks.jsonl" || name == "codex-asks.jsonl").then_some(p)
                 }
             })
         }
@@ -225,7 +226,10 @@ impl World {
         let row: serde_json::Value = serde_json::from_str(text.trim()).unwrap();
         assert_eq!(row["error"], "cancelled", "{row}");
         assert_eq!(row["ok"], false, "{row}");
-        assert_eq!(row["cost_usd"], 0.10, "{row}");
+        // A Codex fork reports no cost, so its row holds none.
+        let codex = row["target"].as_str().unwrap().starts_with("codex:");
+        let cost = if codex { None } else { Some(0.10) };
+        assert_eq!(row["cost_usd"].as_f64(), cost, "{row}");
     }
 
     fn fork_is_gone(&self) {
@@ -274,10 +278,9 @@ fn a_server_whose_client_closes_stdin_stops_its_fork_and_meters_it() {
     });
 }
 
-/// Every harness, not only the metered one: a Codex fork has a process group of its own, so
-/// nothing else ends it.
+/// A Codex fork has a process group of its own, so nothing else ends it.
 #[test]
-fn a_server_stopped_by_a_signal_stops_a_codex_fork() {
+fn a_server_stopped_by_a_signal_stops_a_codex_fork_and_logs_it() {
     use nix::sys::signal::{kill, Signal};
     let mut w = World::asking(Harness::Codex);
     kill(
@@ -289,6 +292,7 @@ fn a_server_stopped_by_a_signal_stops_a_codex_fork() {
         w.server.try_wait().unwrap()
     });
     w.fork_is_gone();
+    w.cancelled_row(Duration::from_secs(1));
 }
 
 /// A server with one live OpenCode session, on the fake `opencode` CLI, and an ask to it.
