@@ -179,6 +179,35 @@ test('over modIo the same dispatch gives the same answer', async () => {
   assert.deepEqual(back(delta({}, snapshot(rootM)), rootM), back(delta({}, snapshot(rootN)), rootN));
 });
 
+// The first repository that a brief names is the one its task is in; a later one is material to read.
+test('explore-inject follows the first repository that the brief names', async () => {
+  const root = mkRoot();
+  buildHooksWorld(root, sub([
+    { git: 'home' }, { git: 'aaa' }, { git: 'zzz' }, { worktree: 'home-wt', of: 'home' },
+    { file: 'home/.mcp.json', content: MCP }, { mkdir: 'plain' },
+  ], root));
+  const io = worldIo(root);
+  const directive = async (prompt) => {
+    const out = await exploreInjectInput({
+      tool_name: 'Agent', cwd: `${root}/home`, session_id: 's',
+      tool_input: { subagent_type: 'general-purpose', prompt },
+    }, io, { HAS_CODESCOUT: 'true', BLOCK_READS: 'true' });
+    return out && out.prompt.split('--- original task ---')[0];
+  };
+  // not the first in the alphabet
+  const two = await directive(`Settle one conflict in ${root}/zzz (read only). A twin of the gate is in ${root}/aaa .`);
+  assert.ok(two.includes(`${root}/zzz`) && !two.includes(`${root}/aaa`), two);
+  // the session's own repository first, also by a linked worktree: no directive
+  assert.equal(await directive(`Review the diff in ${root}/home . The producer is ${root}/aaa (read only).`), null);
+  assert.equal(await directive(`Review the diff in ${root}/home-wt . The producer is ${root}/aaa (read only).`), null);
+  // a path in no repository decides nothing
+  const plain = await directive(`Write the report to ${root}/plain . Work in ${root}/aaa on the task, not in ${root}/home .`);
+  assert.ok(plain && plain.includes(`${root}/aaa`), plain);
+  // a path that ends a sentence still counts where it stands
+  const dot = await directive(`Work in ${root}/zzz. See also ${root}/aaa.`);
+  assert.ok(dot.includes(`${root}/zzz`) && !dot.includes(`${root}/aaa`), dot);
+});
+
 test('explore-inject prefers docs/boxes/memories/* (ADR 2026-12-21) on migrated foreign repos, skipping ended collections', async () => {
   const root = mkRoot();
   buildHooksWorld(root, sub([

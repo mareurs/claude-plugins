@@ -61,20 +61,19 @@ export async function isForeign(cwd, p, io) {
   return pr !== '' && pr !== (await repoId(cwd, io));
 }
 
-// extract_paths(prompt) → absolute-ish paths named in the prompt, deduped+sorted.
+// extract_paths(prompt) → absolute-ish paths named in the prompt, deduped, in the order of the text.
 function extractPaths(prompt) {
   const re = /(~|\/(home|tmp|etc|data|mnt|opt|usr|var|root))(\/[A-Za-z0-9._-]+)+\/?/g;
   const out = new Set();
   for (const m of prompt.match(re) || []) {
-    out.add(m);
     // '.' is a path character, so a path ending a sentence ("…/repo.") is captured
-    // WITH the period, names no real dir, and the hook skips silently. Offer
-    // the dot-stripped form as an extra candidate: firstForeignRoot discards
-    // candidates that aren't real dirs, so this can only add hits, never lose one.
+    // WITH the period and names no real dir. Offer the dot-stripped form first:
+    // firstForeignRoot discards candidates that aren't real dirs.
     const stripped = m.replace(/\.+\/?$/, '');
-    if (stripped && stripped !== m) out.add(stripped);
+    if (stripped) out.add(stripped);
+    out.add(m);
   }
-  return [...out].sort();
+  return [...out];
 }
 
 // The work tree root holding `dir` (a real path), '' inside a git directory or outside a repository:
@@ -86,22 +85,23 @@ async function topLevelOf(dir, io) {
   return first === '.git' ? '' : lay.topLevel;
 }
 
-// first_foreign_root(cwd, prompt) → worktree root of the first foreign repo named
-// in the prompt, else ''.
+// first_foreign_root(cwd, prompt) → worktree root of the first repo that the prompt names, when it
+// is a foreign one, else ''. The first repo named is the one the task is in: a foreign repo named
+// after the session's own is material to read, and the directive would send the agent there.
 async function firstForeignRoot(cwd, prompt, io) {
   const home = homeOf(io);
+  const own = await repoId(cwd, io);
   for (const p of extractPaths(prompt)) {
-    if (!p) continue;
-    if (p === cwd || p.startsWith(`${cwd}/`)) continue; // short-circuit: under cwd
-    let exp = p;
-    if (exp.startsWith('~/')) exp = home + exp.slice(1);
+    const exp = p.startsWith('~/') ? home + p.slice(1) : p;
+    if (exp === cwd || exp.startsWith(`${cwd}/`)) return ''; // short-circuit: under cwd
     let dir = (await isDir(exp, io)) ? exp : dirname(exp);
     while (dir && dir !== '/' && !(await isDir(dir, io))) dir = dirname(dir);
     if (!(await isDir(dir, io))) continue;
-    if (await isForeign(cwd, exp, io)) {
-      const top = await topLevelOf(await io.realpath(dir), io);
-      if (top) return top;
-    }
+    const repo = await repoId(exp, io);
+    if (!repo) continue; // a path in no repository decides nothing
+    if (repo === own) return '';
+    const top = await topLevelOf(await io.realpath(dir), io);
+    if (top) return top;
   }
   return '';
 }
