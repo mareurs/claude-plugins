@@ -1,6 +1,6 @@
 {
   "name": "codescout-companion",
-  "version": "1.31.0",
+  "version": "1.31.1",
   "description": "Codescout workflows and harness adapters for coding agents",
   "type": "module",
   "keywords": [
