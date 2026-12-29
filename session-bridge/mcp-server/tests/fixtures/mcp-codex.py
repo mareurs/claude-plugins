@@ -1,8 +1,11 @@
 """Actual stdio MCP requests against fixture hosts with real /proc open FDs."""
 import json, os, pathlib, sqlite3, subprocess, sys, tempfile
-A = "f1111111-1111-7111-8111-111111111111"
-B = "f2222222-2222-7222-8222-222222222222"
-C = "f3333333-3333-7333-8333-333333333333"
+# Ids of this run only: discovery reads every live thread of the machine, and one id on two
+# live threads (two test runs at the same time) is refused as ambiguous.
+RUN = "%012d" % os.getpid()
+A = "f1111111-1111-7111-8111-" + RUN
+B = "f2222222-2222-7222-8222-" + RUN
+C = "f3333333-3333-7333-8333-" + RUN
 with tempfile.TemporaryDirectory(prefix="bridge-mcp-test-") as tmp:
     root = pathlib.Path(tmp)
     home = root / ".codex"
