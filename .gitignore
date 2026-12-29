@@ -25,6 +25,7 @@ test-detect.sh
 !/.codescout/system-prompt.md
 !/.codescout/harness.md
 !/.codescout/key-space.toml
+!/.codescout/repo.toml
 /.codescout/private-memories/
 .buddy/
 __pycache__/
