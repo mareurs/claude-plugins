@@ -398,3 +398,96 @@ def test_compare_bundles_distinguishes_regression_from_native_model_absorption(t
     assert any("FRICTION cells +2" in r for r in rep_reg["regressions"])
     md = matrix.render_comparison_markdown(rep_reg)
     assert "FAIL" in md and "REGRESSION" in md
+
+
+def test_generate_report_scores_current_run_arm_sha_on_cached_revert_and_keeps_arm_order(tmp_path: Path):
+    """Regression test for A -> B -> A cached revert and cached primary-treatment ordering."""
+    runs = [
+        {"arm": "without", "payload_sha256": "sha_0", "model_label": "sonnet-5.6", "case_id": "c1", "rep": 1, "response_words": 100, "input_tokens": 500, "cost_usd": 0.01},
+        {"arm": "with", "payload_sha256": "sha_a", "model_label": "sonnet-5.6", "case_id": "c1", "rep": 1, "response_words": 110, "input_tokens": 800, "cost_usd": 0.01},
+        {"arm": "with", "payload_sha256": "sha_b", "model_label": "sonnet-5.6", "case_id": "c1", "rep": 1, "response_words": 140, "input_tokens": 850, "cost_usd": 0.01},
+        {"arm": "old", "payload_sha256": "sha_old", "model_label": "sonnet-5.6", "case_id": "c1", "rep": 1, "response_words": 130, "input_tokens": 820, "cost_usd": 0.01},
+    ]
+    # Chronological grades: without, with=sha_a (1.0), then with=sha_b (0.0 -> FRICTION), then old=sha_old (0.5)
+    grades = [
+        {"specialist": "lens-sec", "arm": "without", "payload_sha256": "sha_0", "model_label": "sonnet-5.6", "canonical_model": "claude-sonnet-5-6", "case_id": "c1", "axis": "friction", "targets": [], "rep": 1, "deterministic": [], "criterion_scores": {"r1": 0.5}, "disagreements": [], "score": 0.5, "judge_cost_usd": 0.005},
+        {"specialist": "lens-sec", "arm": "with", "payload_sha256": "sha_a", "model_label": "sonnet-5.6", "canonical_model": "claude-sonnet-5-6", "case_id": "c1", "axis": "friction", "targets": [], "rep": 1, "deterministic": [], "criterion_scores": {"r1": 1.0}, "disagreements": [], "score": 1.0, "judge_cost_usd": 0.005},
+        {"specialist": "lens-sec", "arm": "with", "payload_sha256": "sha_b", "model_label": "sonnet-5.6", "canonical_model": "claude-sonnet-5-6", "case_id": "c1", "axis": "friction", "targets": [], "rep": 1, "deterministic": [], "criterion_scores": {"r1": 0.0}, "disagreements": [], "score": 0.0, "judge_cost_usd": 0.005},
+        {"specialist": "lens-sec", "arm": "old", "payload_sha256": "sha_old", "model_label": "sonnet-5.6", "canonical_model": "claude-sonnet-5-6", "case_id": "c1", "axis": "friction", "targets": [], "rep": 1, "deterministic": [], "criterion_scores": {"r1": 0.5}, "disagreements": [], "score": 0.5, "judge_cost_usd": 0.005},
+    ]
+    (tmp_path / "runs.jsonl").write_text("\n".join(json.dumps(r) for r in runs) + "\n", encoding="utf-8")
+    (tmp_path / "grades.jsonl").write_text("\n".join(json.dumps(g) for g in grades) + "\n", encoding="utf-8")
+
+    # 1. Reverted run A (`--arms without,with` with sha_a) persisted in arms.json must NOT report sha_b or old
+    (tmp_path / "arms.json").write_text(json.dumps({"without": "sha_0", "with": "sha_a"}) + "\n", encoding="utf-8")
+    reverted = matrix.generate_report(tmp_path)
+    assert reverted["arms"] == {"without": "sha_0", "with": "sha_a"}
+    assert reverted["rows"][0]["arm_means"] == {"without": 0.5, "with": 1.0}
+    assert reverted["rows"][0]["verdict"] == "EARNS_KEEP"
+
+    # 2. Multi-arm run `--arms without,old,with` where `with` was cached before `old` keeps `with` as primary treatment
+    compared = matrix.generate_report(
+        tmp_path,
+        arm_shas={"without": "sha_0", "old": "sha_old", "with": "sha_a"},
+    )
+    assert list(compared["arms"].keys()) == ["without", "old", "with"]
+    assert compared["rows"][0]["delta_primary"] == 0.5
+    assert compared["rows"][0]["verdict"] == "EARNS_KEEP"
+
+
+def test_cmd_run_cached_revert_skips_ungraded_reverted_sha_and_persists_arms(tmp_path: Path):
+    """End-to-end cmd_run regression test: A -> B -> A with 0 live calls and an ungraded B run row."""
+    import argparse
+    import hashlib
+
+    lens_a = tmp_path / "lens_a.md"
+    lens_a.write_text("Your lens: A.\n", encoding="utf-8")
+    sha_0 = hashlib.sha256(b"").hexdigest()[:12]
+    sha_a = hashlib.sha256(b"Your lens: A.").hexdigest()[:12]
+    sha_b = hashlib.sha256(b"Your lens: B.").hexdigest()[:12]
+
+    suite_file = tmp_path / "suite.yaml"
+    suite_file.write_text(
+        "specialist: prompt-hamsa\ngroup: buddy\nversion: 1\ncases:\n"
+        "  - id: c1\n    axis: friction\n    user_message: test\n"
+        "    rubric:\n      - id: r1\n        claim: ok\n",
+        encoding="utf-8",
+    )
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    judges_sig = "hydrogen,sonnet-5.6"
+    runs = [
+        {"arm": "without", "payload_sha256": sha_0, "model_label": "sonnet-5.6", "canonical_model": "claude-sonnet-5-6", "case_id": "c1", "rep": 1, "response": "r0", "response_words": 10, "input_tokens": 50, "cost_usd": 0.01},
+        {"arm": "with", "payload_sha256": sha_a, "model_label": "sonnet-5.6", "canonical_model": "claude-sonnet-5-6", "case_id": "c1", "rep": 1, "response": "ra", "response_words": 12, "input_tokens": 60, "cost_usd": 0.01},
+        # Ungraded orphan run from reverted text B (rep=2) must NOT trigger todo_grades during run A
+        {"arm": "with", "payload_sha256": sha_b, "model_label": "sonnet-5.6", "canonical_model": "claude-sonnet-5-6", "case_id": "c1", "rep": 1, "response": "rb", "response_words": 15, "input_tokens": 65, "cost_usd": 0.01},
+        {"arm": "with", "payload_sha256": sha_b, "model_label": "sonnet-5.6", "canonical_model": "claude-sonnet-5-6", "case_id": "c1", "rep": 2, "response": "rb2", "response_words": 15, "input_tokens": 65, "cost_usd": 0.01},
+    ]
+    grades = [
+        {"specialist": "prompt-hamsa", "arm": "without", "payload_sha256": sha_0, "model_label": "sonnet-5.6", "canonical_model": "claude-sonnet-5-6", "case_id": "c1", "axis": "friction", "targets": [], "rep": 1, "judges_sig": judges_sig, "deterministic": [], "criterion_scores": {"r1": 0.5}, "disagreements": [], "score": 0.5, "judge_cost_usd": 0.005},
+        {"specialist": "prompt-hamsa", "arm": "with", "payload_sha256": sha_a, "model_label": "sonnet-5.6", "canonical_model": "claude-sonnet-5-6", "case_id": "c1", "axis": "friction", "targets": [], "rep": 1, "judges_sig": judges_sig, "deterministic": [], "criterion_scores": {"r1": 1.0}, "disagreements": [], "score": 1.0, "judge_cost_usd": 0.005},
+        {"specialist": "prompt-hamsa", "arm": "with", "payload_sha256": sha_b, "model_label": "sonnet-5.6", "canonical_model": "claude-sonnet-5-6", "case_id": "c1", "axis": "friction", "targets": [], "rep": 1, "judges_sig": judges_sig, "deterministic": [], "criterion_scores": {"r1": 0.0}, "disagreements": [], "score": 0.0, "judge_cost_usd": 0.005},
+    ]
+    (run_dir / "runs.jsonl").write_text("\n".join(json.dumps(r) for r in runs) + "\n", encoding="utf-8")
+    (run_dir / "grades.jsonl").write_text("\n".join(json.dumps(g) for g in grades) + "\n", encoding="utf-8")
+
+    ns = argparse.Namespace(
+        suite=str(suite_file),
+        run_dir=str(run_dir),
+        models="sonnet-5.6",
+        model_spec=[],
+        arms=f"without,with={lens_a}",
+        judges="sonnet-5.6,hydrogen",
+        reps=1,
+        cases="",
+        claude_jobs=1,
+        agy_jobs=1,
+        codex_jobs=1,
+        max_usd=1.0,
+        operator_approved_over_30=False,
+    )
+    assert matrix.cmd_run(ns) == 0
+    summary = json.loads((run_dir / "summary.json").read_text(encoding="utf-8"))
+    assert summary["arms"] == {"without": sha_0, "with": sha_a}
+    assert summary["rows"][0]["verdict"] == "EARNS_KEEP"
+    assert json.loads((run_dir / "arms.json").read_text(encoding="utf-8")) == {"without": sha_0, "with": sha_a}

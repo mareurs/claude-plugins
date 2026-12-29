@@ -1130,9 +1130,11 @@ def cmd_run(args: argparse.Namespace) -> int:
     models = [resolve_model(m)[0] for m in models]
     judges = [resolve_model(j)[0] for j in judges]
     arms = [load_arm_payload(specialist, a, suite=suite) for a in arm_specs]
+    arm_shas = {arm_label: p_sha for arm_label, _, p_sha in arms}
 
     run_dir = Path(args.run_dir).resolve()
     run_dir.mkdir(parents=True, exist_ok=True)
+    (run_dir / "arms.json").write_text(json.dumps(arm_shas, indent=2) + "\n", encoding="utf-8")
     runs_file = run_dir / "runs.jsonl"
     grades_file = run_dir / "grades.jsonl"
     cache_root = Path(os.environ.get("BUDDY_EVAL_CACHE_DIR", str(Path.home() / ".cache" / "buddy-eval")))
@@ -1244,12 +1246,13 @@ def cmd_run(args: argparse.Namespace) -> int:
     }
 
     case_map = {c["id"]: c for c in suite["cases"]}
+    active_arm_pairs = {(arm_label, p_sha) for arm_label, _, p_sha in arms}
     todo_grades = []
     for key, r in run_by_key.items():
         arm_label, p_sha, m, cid, rep = key
         if cid not in case_map or (only_cases and cid not in only_cases):
             continue
-        if m not in models or arm_label not in {a[0] for a in arms} or rep > args.reps:
+        if m not in models or (arm_label, p_sha) not in active_arm_pairs or rep > args.reps:
             continue
         gkey = (arm_label, p_sha, m, cid, rep, judges_sig)
         if gkey not in done_grade_keys:
@@ -1310,36 +1313,76 @@ def cmd_run(args: argparse.Namespace) -> int:
             for fut in as_completed(futs):
                 fut.result()
 
-    generate_report(run_dir, suite)
+    generate_report(run_dir, suite, arm_shas=arm_shas)
     return 0
 
 
-def generate_report(run_dir: Path, suite: dict[str, Any] | None = None) -> dict[str, Any]:
+def _load_persisted_arm_shas(run_dir: Path) -> dict[str, str] | None:
+    """Read `{arm_label: payload_sha256}` written by the latest `run` or `fleet` in `run_dir`, if present."""
+    arms_file = run_dir / "arms.json"
+    if not arms_file.exists():
+        return None
+    try:
+        raw = json.loads(arms_file.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    if not isinstance(raw, dict) or not raw:
+        return None
+    out = {str(k): str(v) for k, v in raw.items() if isinstance(k, str) and isinstance(v, str)}
+    return out or None
+
+
+def generate_report(
+    run_dir: Path,
+    suite: dict[str, Any] | None = None,
+    arm_shas: dict[str, str] | None = None,
+) -> dict[str, Any]:
     """Compute exact summary tables from runs.jsonl + grades.jsonl and write SUMMARY.md + summary.json."""
     runs = read_jsonl(run_dir / "runs.jsonl")
     grades = read_jsonl(run_dir / "grades.jsonl")
     if not grades:
         raise RuntimeError(f"No grades found in {run_dir / 'grades.jsonl'}")
 
-    # Pick latest payload_sha256 per arm so multiple arm versions don't mix unless distinct arm labels were used
-    latest_sha_for_arm: dict[str, str] = {}
-    for g in grades:
-        latest_sha_for_arm[g["arm"]] = g["payload_sha256"]
+    requested_arm_shas = arm_shas if arm_shas is not None else _load_persisted_arm_shas(run_dir)
+    if requested_arm_shas:
+        graded_pairs = {(g["arm"], g["payload_sha256"]) for g in grades}
+        latest_sha_for_arm = {
+            arm: sha for arm, sha in requested_arm_shas.items() if (arm, sha) in graded_pairs
+        }
+        if not latest_sha_for_arm:
+            raise RuntimeError(
+                f"No grades found in {run_dir / 'grades.jsonl'} matching active arms {requested_arm_shas}"
+            )
+        arm_order = list(latest_sha_for_arm.keys())
+        arms_present = sorted(
+            arm_order,
+            key=lambda a: (0 if a == "without" else 1 + arm_order.index(a)),
+        )
+    else:
+        # Legacy fallback when no arms.json exists: pick latest payload_sha256 per arm in grades.jsonl.
+        latest_sha_for_arm = {}
+        for g in grades:
+            latest_sha_for_arm[g["arm"]] = g["payload_sha256"]
 
-    filtered_grades = [g for g in grades if g["payload_sha256"] == latest_sha_for_arm[g["arm"]]]
+    filtered_grades = [
+        g
+        for g in grades
+        if g["arm"] in latest_sha_for_arm and g["payload_sha256"] == latest_sha_for_arm[g["arm"]]
+    ]
     filtered_runs = [
         r for r in runs if r["arm"] in latest_sha_for_arm and r["payload_sha256"] == latest_sha_for_arm[r["arm"]]
     ]
 
-    # Preserve chronological arm order for primary treatment (latest non-without arm wins)
-    arm_seen_order: list[str] = []
-    for g in filtered_grades:
-        if g["arm"] not in arm_seen_order:
-            arm_seen_order.append(g["arm"])
-    arms_present = sorted(
-        latest_sha_for_arm.keys(),
-        key=lambda a: (0 if a == "without" else 1 + arm_seen_order.index(a)),
-    )
+    if not requested_arm_shas:
+        # Preserve chronological arm order for primary treatment when arm list was not persisted.
+        arm_seen_order: list[str] = []
+        for g in filtered_grades:
+            if g["arm"] not in arm_seen_order:
+                arm_seen_order.append(g["arm"])
+        arms_present = sorted(
+            latest_sha_for_arm.keys(),
+            key=lambda a: (0 if a == "without" else 1 + arm_seen_order.index(a)),
+        )
     models_present = []
     for r in filtered_grades:
         if r["model_label"] not in models_present:
@@ -1521,6 +1564,7 @@ def generate_fleet_report(
     run_root: Path,
     suites: list[tuple[str, Path, dict[str, Any]]],
     tag: str = "",
+    suite_arm_shas: dict[str, dict[str, str]] | None = None,
 ) -> dict[str, Any]:
     """Generate per-suite SUMMARY.md and an aggregated FLEET_SUMMARY.md across all suites."""
     fleet_rows: list[dict[str, Any]] = []
@@ -1532,7 +1576,11 @@ def generate_fleet_report(
         rdir = run_root / f"{slug}{suffix}"
         if not (rdir / "grades.jsonl").exists():
             continue
-        summary = generate_report(rdir, suite)
+        summary = generate_report(
+            rdir,
+            suite,
+            arm_shas=suite_arm_shas.get(slug) if suite_arm_shas else None,
+        )
         total_cand_usd += summary["spend_usd"]["candidates"]
         total_judge_usd += summary["spend_usd"]["judges"]
 
@@ -1663,6 +1711,7 @@ def cmd_fleet(args: argparse.Namespace) -> int:
     judges_sig = ",".join(sorted(judges))
 
     file_locks: dict[str, threading.Lock] = {}
+    suite_arm_shas: dict[str, dict[str, str]] = {}
     prior_spend = 0.0
     cand_tasks: list[tuple[Any, ...]] = []
     orphan_grade_tasks: list[tuple[Any, ...]] = []
@@ -1672,10 +1721,13 @@ def cmd_fleet(args: argparse.Namespace) -> int:
         arms: list[tuple[str, str, str]] = []
         for a in arm_specs:
             arms.append(load_arm_payload(specialist, a, suite=suite))
+        arm_shas = {arm_label: p_sha for arm_label, _, p_sha in arms}
+        suite_arm_shas[slug] = arm_shas
 
         suffix = f"-{args.tag}" if args.tag else ""
         rdir = run_root / f"{slug}{suffix}"
         rdir.mkdir(parents=True, exist_ok=True)
+        (rdir / "arms.json").write_text(json.dumps(arm_shas, indent=2) + "\n", encoding="utf-8")
         file_locks[slug] = threading.Lock()
 
         runs_file = rdir / "runs.jsonl"
@@ -1811,7 +1863,7 @@ def cmd_fleet(args: argparse.Namespace) -> int:
         for fut in as_completed(futs):
             fut.result()
 
-    generate_fleet_report(run_root, suites, tag=args.tag)
+    generate_fleet_report(run_root, suites, tag=args.tag, suite_arm_shas=suite_arm_shas)
     return 0
 
 
