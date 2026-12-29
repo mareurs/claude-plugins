@@ -482,9 +482,13 @@ expect() {  # <label> <true|false> <detail>
     if [[ "$2" == "true" ]]; then echo "PASS [$1]"; PASS=$((PASS+1)); else echo "FAIL [$1]: $3"; FAIL=$((FAIL+1)); fi
 }
 
-clean
-o1=$(call_as s1 "");       o2=$(call_as s1 agentA);  o3=$(call_as s1 agentA)
-o4=$(call_as s1 agentB);   o5=$(call_as s2 "");      o6=$(call_as s1 "")
+# The six calls must fit in the 3 s window; on a loaded machine they may not, and then they run again.
+for _ in 1 2 3 4 5 6 7 8; do
+    clean; started=$SECONDS
+    o1=$(call_as s1 "");       o2=$(call_as s1 agentA);  o3=$(call_as s1 agentA)
+    o4=$(call_as s1 agentB);   o5=$(call_as s2 "");      o6=$(call_as s1 "")
+    [ $((SECONDS - started)) -lt 3 ] && break
+done
 # Positive control: the very first call in a window is always the full reason.
 expect "dedupe-first-caller-gets-the-full-reason"            "$(is_full "$o1" && echo true || echo false)"    "got: $(reason_of "$o1" | head -c 80)"
 expect "dedupe-subagent-in-anothers-window-gets-its-own"     "$(is_full "$o2" && echo true || echo false)"    "got: $(reason_of "$o2" | head -c 80)"

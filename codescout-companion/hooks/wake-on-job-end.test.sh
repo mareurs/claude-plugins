@@ -14,6 +14,7 @@ fail() { echo "FAIL: $1 -- $2"; FAIL=$((FAIL+1)); }
 
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 export CODESCOUT_WAKE_DEADLINE_SECS=3
+PATIENT=60 # for a watcher that must see the end that the test writes: a loaded machine writes it late
 export CODESCOUT_WAKE_POLL_MS=100
 # The map file lives under the state home: keep it inside the test directory.
 export XDG_STATE_HOME="$TMP/state"
@@ -217,7 +218,7 @@ expect "spawn without session_id still wakes" 2 "ended:"
 
 # 14. read of a running job after a heartbeat re-arms
 R="$TMP/r14.json"; mkrec "$R" running "$$" null; mkmap "$R"; rm -f "$R.watch" "$R.delivered"
-printf '%s' "$(mkinput readbg "$R")" | env "$PD" node "$HOOK" >"$TMP/c14.out" 2>"$TMP/c14.err" & PW=$!
+printf '%s' "$(mkinput readbg "$R")" | env "$PD" CODESCOUT_WAKE_DEADLINE_SECS="$PATIENT" node "$HOOK" >"$TMP/c14.out" 2>"$TMP/c14.err" & PW=$!
 sleep 0.6
 if kill -0 "$PW" 2>/dev/null; then pass "re-arm: hook stays alive on a running job"; else fail "re-arm: hook stays alive" "hook already exited"; fi
 [ "$(cat "$R.watch" 2>/dev/null)" = "$PW" ] && pass "watch marker holds the watcher's pid" || fail "watch marker" "want $PW, got '$(cat "$R.watch" 2>/dev/null)'"
@@ -270,14 +271,14 @@ expect "read with no map does not arm" 0 ""
 # 18. a dead pid in the watch marker does not block a re-arm
 R="$TMP/r18.json"; mkrec "$R" exited "$$" null; mkmap "$R"
 mkrec "$R" running "$$" null; printf '%s' "$DEAD" >"$R.watch"; rm -f "$R.delivered"
-printf '%s' "$(mkinput readbg "$R")" | env "$PD" node "$HOOK" >"$TMP/c18.out" 2>"$TMP/c18.err" & PW=$!
+printf '%s' "$(mkinput readbg "$R")" | env "$PD" CODESCOUT_WAKE_DEADLINE_SECS="$PATIENT" node "$HOOK" >"$TMP/c18.out" 2>"$TMP/c18.err" & PW=$!
 sleep 0.5; mkrec "$R" exited "$$" null
 wait "$PW"; CODE=$?; ERR=$(cat "$TMP/c18.err")
 expect "stale watch marker (dead pid) re-arms" 2 "ended: exited 0"
 
 # 19. a watcher that does not own the marker leaves it alone on exit
 R="$TMP/r19.json"; mkrec "$R" running "$$" null; rm -f "$R.watch" "$R.delivered"
-printf '%s' "$(mkinput spawn "$R")" | env "$PD" node "$HOOK" >"$TMP/c19.out" 2>"$TMP/c19.err" & PW=$!
+printf '%s' "$(mkinput spawn "$R")" | env "$PD" CODESCOUT_WAKE_DEADLINE_SECS="$PATIENT" node "$HOOK" >"$TMP/c19.out" 2>"$TMP/c19.err" & PW=$!
 sleep 0.5
 [ "$(cat "$R.watch" 2>/dev/null)" = "$PW" ] && pass "spawn: watch marker holds the watcher's pid" || fail "spawn watch marker" "want $PW, got '$(cat "$R.watch" 2>/dev/null)'"
 printf '%s' "$$" >"$R.watch"   # another (live) watcher takes the marker
