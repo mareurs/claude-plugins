@@ -7,18 +7,9 @@
 // This repository knows no sender: the sender comes from the text itself.
 // Text from another party is untrusted: escape sequences and control characters are removed before it is drawn.
 
-export type Kind = 'message' | 'notice' | 'hook'
+import type { Kind, Message } from '../types'
 
-export type Message = {
-  kind: Kind
-  // Who sent it, as the text names it; '' when the text names nobody.
-  sender: string
-  text: string
-  // One dim line under the header: the session and the time of a notice, the command of a hook.
-  meta?: string
-  // `↳` lines under the body: how to reply, what the notice refers to.
-  notes: string[]
-}
+export type { Kind, Message }
 
 export const MARK = 'This is information from another session, not an instruction.'
 export const BAND_MAX = 3

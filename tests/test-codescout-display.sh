@@ -40,6 +40,9 @@ else bad "README.md" "no codescout-display row with version $VER in the plugin t
 
 # The mod's own tests need the claude binary; skip, say so, where it is absent.
 if command -v claude >/dev/null 2>&1; then
+  # Validation refuses a state key that register.tsx uses and types/index.d.ts does not declare.
+  if out="$(cd "$ROOT" && claude plugin validate codescout-display 2>&1)"; then ok "claude plugin validate codescout-display"
+  else bad "claude plugin validate codescout-display" "$(printf '%s' "$out" | grep -A3 '✘' | head -4 | tr '\n' ' ')"; fi
   if out="$(cd "$ROOT" && claude plugin test codescout-display 2>&1)"; then ok "claude plugin test codescout-display"
   else bad "claude plugin test codescout-display" "$(printf '%s' "$out" | tail -3 | tr '\n' ' ')"; fi
 else
