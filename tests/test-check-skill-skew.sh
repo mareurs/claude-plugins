@@ -63,12 +63,18 @@ out="$(run)"; rc=$?
 [ "$rc" = 1 ] && pass "new helper in the tree: exit 1" || fail "new helper in the tree: exit 1" "rc=$rc: $out"
 case "$out" in *"skills/greet/references/b.md"*) pass "new helper: names the file" ;; *) fail "new helper: names the file" "$out" ;; esac
 
-# --- 4. only a __pycache__ differs ---
-fresh_cache
-mkdir -p "$R/$PLUGIN/skills/greet/__pycache__"; echo x > "$R/$PLUGIN/skills/greet/__pycache__/m.cpython-313.pyc"
+# --- 4. local state that a release leaves out of the cache is no skew ---
+LOCAL_STATE=(__pycache__ .pytest_cache .mypy_cache .venv .buddy .codescout)
+for name in "${LOCAL_STATE[@]}"; do
+  mkdir -p "$R/$PLUGIN/skills/greet/$name"; echo x > "$R/$PLUGIN/skills/greet/$name/f"
+done
+echo x > "$R/$PLUGIN/skills/greet/.orphaned_at"
+rm -rf "$CACHE"; ( source "$ROOT/scripts/lib-copy-plugin.sh"; copy_plugin_tree "$R/$PLUGIN" "$CACHE" )
+[ -f "$CACHE/skills/greet/SKILL.md" ] && [ ! -e "$CACHE/skills/greet/.pytest_cache" ] \
+  && pass "local state: the release copy left it out" || fail "local state: the release copy left it out" "$(ls -A "$CACHE/skills/greet")"
 out="$(run)"; rc=$?
-[ "$rc" = 0 ] && pass "__pycache__ only: exit 0" || fail "__pycache__ only: exit 0" "rc=$rc: $out"
-rm -rf "$R/$PLUGIN/skills/greet/__pycache__"
+[ "$rc" = 0 ] && pass "local state only: exit 0" || fail "local state only: exit 0" "rc=$rc: $out"
+for name in "${LOCAL_STATE[@]}" .orphaned_at; do rm -rf "$R/$PLUGIN/skills/greet/$name"; done
 
 # --- 5. an edited command ---
 fresh_cache

@@ -11,8 +11,9 @@
 # so there the skew matters only for Codex and for older builds.
 #
 # Only skills/ and commands/ are compared. Hooks resolve through CLAUDE_PLUGIN_ROOT to the working
-# tree, so no skew exists for them. Python caches are ignored. Every element of a plugin's install
-# record is checked, because an element pinned to an older cache serves older text.
+# tree, so no skew exists for them. Local state that copy_plugin_tree (lib-copy-plugin.sh) leaves
+# out of a cache is ignored. Every element of a plugin's install record is checked, because an
+# element pinned to an older cache serves older text.
 #
 # This script DETECTS and FAILS; it never copies or rewrites anything. The fix is a release.
 #
@@ -35,6 +36,10 @@ else
     PLUGINS+=("$(basename "$(dirname "$(dirname "$pj")")")")
   done
 fi
+
+# The names that copy_plugin_tree excludes, its Rust target/ patterns apart.
+LOCAL_STATE=(-x __pycache__ -x '*.pyc' -x .pytest_cache -x .mypy_cache -x .venv
+  -x .orphaned_at -x .buddy -x .codescout)
 
 skewed=0
 checked=0
@@ -81,7 +86,7 @@ for PLUGIN in "${PLUGINS[@]}"; do
               ;;
           esac
           plugin_skewed=1
-        done < <(diff -rq -x __pycache__ -x '*.pyc' "$tree" "$cache" 2>/dev/null)
+        done < <(diff -rq "${LOCAL_STATE[@]}" "$tree" "$cache" 2>/dev/null)
       done
     done < <(jq -r --arg k "$key" '.plugins[$k][] | [.version, .installPath] | @tsv' "$rec")
   done
