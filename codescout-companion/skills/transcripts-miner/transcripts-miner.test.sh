@@ -1,32 +1,32 @@
 #!/usr/bin/env bash
-# Colocated test for the transcripts-miner skill: the pytest folder of the box template, and structure checks.
+# Colocated test for the transcripts-miner skill: the pytest folder of its scripts, and structure checks.
 # The structure checks match phrases: they prove that the text names what it must, not that an agent follows it.
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKILL="$SCRIPT_DIR/SKILL.md"
 BOX="$SCRIPT_DIR/transcripts-box"
+SCRIPTS="$SCRIPT_DIR/scripts"
 BOXES_MD="$SCRIPT_DIR/../box-layout/references/boxes.md"
 PASS=0; FAIL=0
 pass() { echo "PASS: $1"; PASS=$((PASS+1)); }
 fail() { echo "FAIL: $1 -- $2"; FAIL=$((FAIL+1)); }
 has() { grep -qF -- "$1" "$SKILL" 2>/dev/null && pass "SKILL.md names: $1" || fail "SKILL.md names: $1" "absent"; }
 
-for text in 'codescout transcripts search' 'codescout box new' '--project <main>' 'READER_VERSION' '--hidden' \
+for text in 'codescout transcripts search' 'codescout box new' '--project <main>' '--hidden' \
             '/.codescout/derived.db*' 'references/claude-code-linux.md' 'buddy:codescout-pika' \
             'tool_error' 'refused' 'timeout' 'exit'; do
   has "$text"
 done
 
-# every verb of the template is in SKILL.md, and every verb SKILL.md calls is in the template
-for file in "$BOX"/scripts/*.py; do
-  verb="$(basename "$file" .py)"
-  [ "$verb" = tx ] || has "\`$verb"
-  grep -qF "\`$verb\`" "$BOX/readme.md" && pass "the box readme says who owns: $verb" || fail "the box readme says who owns: $verb" "absent"
+# every script is in SKILL.md and in the box readme, and every script SKILL.md calls exists
+for file in "$SCRIPTS"/*.py; do
+  name="$(basename "$file" .py)"
+  [ "$name" = tx ] || has "\`$name.py"
+  grep -qF "\`$name\`" "$BOX/readme.md" && pass "the box readme names: $name" || fail "the box readme names: $name" "absent"
 done
-while read -r verb; do
-  case "$verb" in add|check|close|edit|list|promote|show) continue ;; esac
-  [ -f "$BOX/scripts/$verb.py" ] && pass "verb exists: $verb" || fail "verb exists: $verb" "no scripts/$verb.py"
-done < <(grep -oE 'codescout box codescout/transcripts [a-z]+' "$SKILL" 2>/dev/null | awk '{print $4}' | sort -u)
+while read -r name; do
+  [ -f "$SCRIPTS/$name" ] && pass "script exists: $name" || fail "script exists: $name" "no scripts/$name"
+done < <(grep -oE '`[a-z]+\.py' "$SKILL" 2>/dev/null | tr -d '`' | sort -u)
 
 lines=$(wc -l < "$SKILL" 2>/dev/null || echo 999)
 [ "$lines" -le 90 ] && pass "SKILL.md is at most 90 lines" || fail "SKILL.md is at most 90 lines" "$lines"
@@ -36,46 +36,52 @@ body=$(awk 'n>=2; /^---$/{n++}' "$BOX/readme.md" | wc -c)
 grep -qF '| `codescout-companion:transcripts-miner` | `transcripts-box` |' "$BOXES_MD" \
   && pass "box-layout lists the template" || fail "box-layout lists the template" "no row in references/boxes.md"
 
-# the example script of SKILL.md runs as written, and leaves nothing in the box, which git tracks
+# the example of SKILL.md and each script run from the skill, in a folder that has no box, and leave nothing behind
 tmp="$(mktemp -d)"
-mkdir -p "$tmp/docs/boxes/codescout/transcripts" "$tmp/profile/projects"
-cp -r "$BOX/scripts" "$tmp/docs/boxes/codescout/transcripts/scripts"
+mkdir -p "$tmp/repo" "$tmp/profile/projects"
+cp -r "$SCRIPTS" "$tmp/scripts"
 find "$tmp" -name __pycache__ -prune -exec rm -rf {} +
-example="$(awk "/^codescout py - <<'EOF'\$/{on=1; next} /^EOF\$/{on=0} on" "$SKILL")"
-if [ -n "$example" ] && out="$(cd "$tmp" && env -u PYTHONDONTWRITEBYTECODE TX_PROFILES="$tmp/profile" python3 - <<<"$example" 2>&1)"; then
+example="$(awk "/<<'EOF'\$/{on=1; print; next} /^EOF\$/{if (on) print; on=0} on" "$SKILL" | sed "s#<skill dir>/scripts#$tmp/scripts#")"
+in_repo() { (cd "$tmp/repo" && env -u PYTHONDONTWRITEBYTECODE TX_PROFILES="$tmp/profile" "$@" 2>&1); }
+if [ -n "$example" ] && out="$(in_repo bash -ec "$example")" && [ "$out" = "[]" ]; then
   pass "the example of SKILL.md runs"
 else
   fail "the example of SKILL.md runs" "${out:-no example found}"
 fi
-[ -z "$(find "$tmp" -name __pycache__)" ] && pass "the example leaves no __pycache__" || fail "the example leaves no __pycache__" "found one in the box"
+for call in "session.py ab" "grep.py x" calls.py records.py errors.py cost.py skills.py; do
+  out="$(in_repo python3 "$tmp/scripts/"$call)" && [[ "$out" == "scope: "* ]] \
+    && pass "runs with no box: $call" || fail "runs with no box: $call" "$out"
+done
+[ -z "$(find "$tmp" -name __pycache__)" ] && pass "no run leaves __pycache__" || fail "no run leaves __pycache__" "found one"
+
+# a script that a repository keeps in its box imports tx, as SKILL.md says
+if command -v codescout >/dev/null 2>&1; then
+  (cd "$tmp/repo" && git init -q . && printf '/.codescout/derived.db*\n' > .gitignore && git add . \
+    && git -c user.name=t -c user.email=t@t commit -qm init && codescout box new "$BOX" --title "Transcript mining") >/dev/null 2>&1
+  own="$tmp/repo/docs/boxes/codescout/transcripts/scripts"
+  mkdir -p "$own/tests"
+  printf '"""How many calls?"""\nimport tx\nprint("calls", len(list(tx.tool_calls())))\n' > "$own/own.py"
+  printf 'def test_own(): pass\n' > "$own/tests/test_own.py"
+  out="$(in_repo env PYTHONPATH="$tmp/scripts" codescout box codescout/transcripts own)"
+  [[ "$out" == *"calls 0"* ]] && pass "a script of the box imports tx" || fail "a script of the box imports tx" "$out"
+else
+  echo "SKIP: codescout not found; a script of the box was NOT run"
+fi
 rm -rf "$tmp"
 
-# `box new` refuses a template with a test that has no script
-for file in "$BOX"/scripts/tests/test_*.py; do
-  verb="$(basename "$file" .py)"; verb="${verb#test_}"
-  [ -f "$BOX/scripts/$verb.py" ] && pass "test_$verb has its script" || fail "test_$verb has its script" "box new refuses the template"
+for file in "$SCRIPTS"/*.py; do
+  name="$(basename "$file" .py)"
+  [ -f "$SCRIPTS/tests/test_$name.py" ] && pass "$name has its tests" || fail "$name has its tests" "no tests/test_$name.py"
 done
 
 if python3 -c 'import pytest' >/dev/null 2>&1; then
-  # the committed box stays out of the repository's own test run, also when both have a test_session.py
-  tmp="$(mktemp -d)"; box="docs/boxes/codescout/transcripts"
-  mkdir -p "$tmp/$box" "$tmp/tests"; cp -r "$BOX/scripts" "$tmp/$box/scripts"
-  echo 'def test_own(): pass' > "$tmp/tests/test_session.py"
-  collect() { (cd "$tmp" && python3 -B -m pytest -q -p no:cacheprovider --collect-only "$@" 2>&1); }
-  out="$(collect)"; [[ "$out" == *"1 test collected"* ]] \
-    && pass "a plain pytest does not collect the box" || fail "a plain pytest does not collect the box" "$out"
-  for named in "$box" "$box/scripts/tests/test_cost.py"; do
-    out="$(collect "$named")"; [[ "$out" == *test_nothing_found_says_so* ]] \
-      && pass "pytest $named collects its tests" || fail "pytest $named collects its tests" "$out"
-  done
-  rm -rf "$tmp"
-  if out="$(python3 -m pytest -q -p no:cacheprovider "$BOX/scripts/tests" 2>&1)"; then
-    pass "the scripts of the template: $(tail -1 <<<"$out")"
+  if out="$(python3 -m pytest -q -p no:cacheprovider "$SCRIPTS/tests" 2>&1)"; then
+    pass "the scripts: $(tail -1 <<<"$out")"
   else
-    echo "$out"; fail "the scripts of the template" "pytest failed"
+    echo "$out"; fail "the scripts" "pytest failed"
   fi
 else
-  echo "SKIP: pytest not found; the tests of the template's scripts were NOT run"
+  echo "SKIP: pytest not found; the tests of the scripts were NOT run"
 fi
 
 echo; echo "transcripts-miner: $PASS passed, $FAIL failed"

@@ -3,7 +3,7 @@
     calls.py [--tool run_command] [--input 'codescout box .* find'] [--by tool,agent]
 
 Counts tool calls, each once. --tool and --input are regular expressions on the name and on the input: lines of
-`<field>: <value>`, or its JSON. `grep --in call` prints the calls, `errors` tells why calls fail.
+`<field>: <value>`, or its JSON. `grep.py --in call` prints the calls, `errors.py` tells why calls fail.
 """
 import argparse
 import json

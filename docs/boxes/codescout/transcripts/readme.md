@@ -23,14 +23,11 @@ template_version: 1
 
 # Transcript mining
 
-Scripts that read the transcripts of past sessions, and what they found. The skill `codescout-companion:transcripts-miner` says how to use and extend them.
+What the transcripts of past sessions answered, and how a count can go wrong. The skill `codescout-companion:transcripts-miner` says how to use and extend them.
 
 ## Scripts
 
-Every verb takes `--since` and `--until` (`7d`, `24h`, `2026-12-01`, `2026-12-01T10:30`, in UTC), `--session <start of the id>` and `--all-projects`. The default is 7 days of this repository, all its worktrees; a named session is read whole. The first output line is the scope that was read.
-
-- The skill owns the scripts that it ships (`tx`, the reader, and `calls`, `cost`, `errors`, `grep`, `records`, `session`, `skills`) and replaces them when it has newer ones. Do not edit them here.
-- The repository owns every other script. Add yours as `scripts/<verb>.py` with `scripts/tests/test_<verb>.py`; the first line of its docstring is the question it answers.
+The skill's own scripts (`session`, `grep`, `calls`, `records`, `errors`, `cost`, `skills`) and `tx`, the reader, run from the folder of the skill. This box holds only scripts that this repository adds: `scripts/<verb>.py` with `scripts/tests/test_<verb>.py`. The first line of the docstring is the question it answers. A script imports `tx`, so run it with `PYTHONPATH=<skill dir>/scripts codescout box codescout/transcripts <verb>`.
 
 ## What goes here
 

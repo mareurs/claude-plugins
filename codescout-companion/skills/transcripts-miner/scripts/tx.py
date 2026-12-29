@@ -1,4 +1,4 @@
-"""The transcript reader that the other scripts import. The transcripts-miner skill owns this file: fix it there.
+"""The transcript reader that the other scripts import.
 
     import tx
     for call in tx.tool_calls(since=tx.parse_since("7d"), project=tx.repository()):
@@ -12,7 +12,7 @@ parsed.
 It reads Claude Code transcripts (`<profile>/projects/**/*.jsonl`) and writes nothing. Sessions are copied
 between profiles and forks repeat earlier turns, so a record counts once by `uuid`, usage once by message id,
 and a tool call once by its id. A turn that a fork repeats belongs to the session it came from.
-Run as a script, it prints its version, the profiles and the number of transcript files.
+Run as a script, it prints the profiles and the number of transcript files.
 """
 import argparse
 import json
@@ -24,7 +24,6 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-READER_VERSION = 3
 
 
 @dataclass
@@ -468,7 +467,7 @@ def scope_line(args):
 def widen(args):
     """What to add when nothing was found. A named session is read whole already."""
     if args.session:
-        return "Read more without --since and --until." if args.since or args.until else "Check the id: `cost --all-projects --since 30d` lists the sessions."
+        return "Read more without --since and --until." if args.since or args.until else "Check the id: `cost.py --all-projects --since 30d` lists the sessions."
     return "Read more with --since 30d" + " or --all-projects" * (not args.all_projects) + "."
 
 
@@ -521,7 +520,6 @@ def short(text, size=160):
 
 
 if __name__ == "__main__":
-    print(f"reader version {READER_VERSION}")
     for folder in profiles():
         print(folder)
     print(f"{len(files())} transcript files")

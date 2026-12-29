@@ -5,7 +5,7 @@
 Prints the conversation, in any project: its last 100 lines, or more with --last. `human` is a prompt that a person
 typed, `prompt` one that the harness sent or a command of the interface, `said` is text of the agent. The tool calls between two texts are
 one line with their counts; --calls lists them, --results adds what they answered. The id of a subagent
-(`agent-...`) prints its conversation; the last line names the subagents of a session. To find a text, use `grep`.
+(`agent-...`) prints its conversation; the last line names the subagents of a session. To find a text, use `grep.py`.
 """
 import argparse
 import sys
@@ -95,7 +95,7 @@ def main(argv):
     args = parser.parse_args(argv)
     ids = args.ids or [args.session] * bool(args.session)
     if not ids:
-        print("NOT DONE — name one session: `session <start of the session id>`; `cost` lists the ids")
+        print("NOT DONE — name one session: `session.py <start of the session id>`; `cost.py` lists the ids")
         return 2
     worst = 0
     for args.session in ids:

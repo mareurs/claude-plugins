@@ -2,6 +2,15 @@
 
 Date: 2026-12-25. Size: small to medium. The operator set the requirements (generic, for colleagues too, every agent can extend it, the skill makes the box and the scripts at its first run). The design was approved in the operator's name by a delegate, not by the operator in person.
 
+**Amended on 2026-12-29** (proposed by an Opus subagent, approved in the operator's name by a delegate): the shipped scripts run from the folder of the skill, `<skill dir>/scripts/`. The box holds entries and the scripts that the repository adds. This replaces approach A, "First run", "Update" and `READER_VERSION` below.
+
+- **Why:** an update had to replace all shipped scripts of a box, because new verbs need the new reader, so "verbs are never replaced" could not hold. A first run made 19 files to commit in each repository. The scripts ran from the skill folder with no change.
+- **Harder:** a script of the repository needs `PYTHONPATH=<skill dir>/scripts`, a change of `tx` can break it, and `codescout box` does not list the shipped scripts.
+- **Anti-goal, new text:** a second way to run the same script. The shipped ones run from the skill, the repository's as verbs of its box.
+- **Revisit when:** two repositories keep their own scripts and a change of `tx` breaks one, users without the plugin need the scripts, or a second harness needs a reader (approach C).
+
+The verbs are now `session`, `grep`, `calls`, `records`, `errors`, `cost` and `skills`.
+
 ## Intent
 
 An agent that needs a fact from past sessions runs one command or writes a few lines over a shared reader. Today it writes a new parser in its scratchpad, and the numbers of two parsers do not agree.
