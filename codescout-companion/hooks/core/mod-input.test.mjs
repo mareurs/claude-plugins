@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { mcpServerOf, toHookInput, toolResponseOf } from './mod-input.mjs';
+import { isScriptCall, mcpServerOf, toHookInput, toolResponseOf } from './mod-input.mjs';
 
 const DIR = new URL('../../../tests/fixtures/claude-code-payloads/', import.meta.url);
 const load = (name) => JSON.parse(readFileSync(new URL(`${name}.json`, DIR), 'utf8'));
@@ -83,4 +83,10 @@ test('the nouns the mod reads answer with the fields it reads', () => {
   for (const [noun, path, type] of READ) {
     assert.equal(typeof path.reduce((v, k) => v?.[k], said[noun]), type, `${noun} ${path.join('.')}`);
   }
+});
+
+test("a Code Mode script's call is known by its recorded id, and no other call is taken for one", () => {
+  assert.ok(isScriptCall(load('script-read')), `Claude Code sends ${load('script-read').tool_use_id}`);
+  for (const name of CASES) assert.ok(!isScriptCall(load(name)), name);
+  assert.ok(!isScriptCall({}));
 });

@@ -169,7 +169,7 @@ export const RECORDED: Record<string, any> = {
   "bash-fail": {
     "call": {
       "command": "echo '== 1 failed, 3 passed in 0.10s =='; exit 1",
-      "description": "Echo failing test summary line and exit 1",
+      "description": "Print failing test summary line and exit 1",
       "tool": "Bash",
       "tool_use_id": "toolu_4444444444444444"
     },
@@ -184,7 +184,7 @@ export const RECORDED: Record<string, any> = {
   "bash-pass": {
     "call": {
       "command": "echo '== 4 passed in 0.10s =='",
-      "description": "Echo passing test summary line",
+      "description": "Print passing test summary line",
       "tool": "Bash",
       "tool_use_id": "toolu_4444444444444444"
     },
@@ -469,7 +469,7 @@ export const RECORDED: Record<string, any> = {
     "agent.spawn": {
       "tool_use_id": "toolu_4444444444444444",
       "prompt": "Run this one Bash command and then stop: echo from-the-subagent",
-      "description": "Run a single echo command",
+      "description": "Run echo from subagent",
       "subagentType": "general-purpose",
       "provider": {
         "plugin": "engine",
@@ -519,10 +519,10 @@ export const RECORDED: Record<string, any> = {
       "result": [
         {
           "type": "text",
-          "text": "{\n  \"output_id\": \"@bg_00000000\",\n  \"record\": \"/probe/codescout-bg/job.json\",\n  \"hint\": \"Started; outcome not yet observed. If the codescout-companion hook is active, end your turn: a wake message arrives when the job ends. If the job runs past 30 minutes, a \\\"still running\\\" wake ends that watcher: then run one run_command that names @bg_00000000 (for example tail -1), or no end wake arrives. Without a wake, use your harness's timer if available and read the job with run_command(\\\"tail -50 @bg_00000000\\\") for its state. To be woken at a time or on a condition, start `sleep 300` or `timeout 600 sh -c 'until <test>; do sleep 5; done'` the same way (exit 124 means the time ran out); do not loop inside a script. You can also read `state` and `exit_code` in the `record` JSON.\"\n}"
+          "text": "{\n  \"output_id\": \"@bg_00000000\",\n  \"record\": \"/probe/codescout-bg/job.json\",\n  \"hint\": \"Started; outcome not yet observed. If the codescout-companion hook is active, end your turn: a wake message arrives when the job ends. If the job runs past 120 minutes, a \\\"still running\\\" wake ends that watcher: then run one run_command that names @bg_00000000 (for example tail -1), or no end wake arrives. Without a wake, use your harness's timer if available and read the job with run_command(\\\"tail -50 @bg_00000000\\\") for its state. To be woken at a time or on a condition, start `sleep 300` or `timeout 600 sh -c 'until <test>; do sleep 5; done'` the same way (exit 124 means the time ran out); do not loop inside a script. You can also read `state` and `exit_code` in the `record` JSON.\"\n}"
         }
       ],
-      "text": "{\n  \"output_id\": \"@bg_00000000\",\n  \"record\": \"/probe/codescout-bg/job.json\",\n  \"hint\": \"Started; outcome not yet observed. If the codescout-companion hook is active, end your turn: a wake message arrives when the job ends. If the job runs past 30 minutes, a \\\"still running\\\" wake ends that watcher: then run one run_command that names @bg_00000000 (for example tail -1), or no end wake arrives. Without a wake, use your harness's timer if available and read the job with run_command(\\\"tail -50 @bg_00000000\\\") for its state. To be woken at a time or on a condition, start `sleep 300` or `timeout 600 sh -c 'until <test>; do sleep 5; done'` the same way (exit 124 means the time ran out); do not loop inside a script. You can also read `state` and `exit_code` in the `record` JSON.\"\n}"
+      "text": "{\n  \"output_id\": \"@bg_00000000\",\n  \"record\": \"/probe/codescout-bg/job.json\",\n  \"hint\": \"Started; outcome not yet observed. If the codescout-companion hook is active, end your turn: a wake message arrives when the job ends. If the job runs past 120 minutes, a \\\"still running\\\" wake ends that watcher: then run one run_command that names @bg_00000000 (for example tail -1), or no end wake arrives. Without a wake, use your harness's timer if available and read the job with run_command(\\\"tail -50 @bg_00000000\\\") for its state. To be woken at a time or on a condition, start `sleep 300` or `timeout 600 sh -c 'until <test>; do sleep 5; done'` the same way (exit 124 means the time ran out); do not loop inside a script. You can also read `state` and `exit_code` in the `record` JSON.\"\n}"
     },
     "agent": null
   },
@@ -614,7 +614,7 @@ export const RECORDED: Record<string, any> = {
   "subagent-bash": {
     "call": {
       "command": "echo from-the-subagent",
-      "description": "Echo the requested test string",
+      "description": "Echo test string",
       "tool": "Bash",
       "tool_use_id": "toolu_4444444444444444",
       "agentId": "a3333333333333333"

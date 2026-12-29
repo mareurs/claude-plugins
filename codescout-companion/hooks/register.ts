@@ -14,7 +14,7 @@ import { postTool } from './core/post-tool.mjs'
 // @ts-expect-error TS7016: plain JavaScript
 import { reviewRangeContext } from './core/review-range.mjs'
 // @ts-expect-error TS7016: plain JavaScript
-import { mcpServerOf, toHookInput, toolResponseOf } from './core/mod-input.mjs'
+import { isScriptCall, mcpServerOf, toHookInput, toolResponseOf } from './core/mod-input.mjs'
 // @ts-expect-error TS7016: plain JavaScript
 import { fileOfReply } from './core/read-reply.mjs'
 // @ts-expect-error TS7016: plain JavaScript
@@ -57,8 +57,6 @@ const SANDBOX_RE = /\/claude-plugins\/redirect-probe-sandbox\//
 // refuse them. Its Read, Write and Edit are answered on any path: Read with the file's own bytes, Write and Edit
 // through codescout, and a pending_ack (a folder outside the project root) is acknowledged at once. codescout
 // still refuses a protected path (~/.ssh): its error goes on to the guard. The model's own call is not touched.
-// Its call is known by its id only: toolu_cc_<hex> in 2.1.358, repl_<uuid> until 2.1.352 (a model's own: toolu_01…).
-const isRepl = (e: { tool_use_id?: string }) => /^(repl_|toolu_cc_)/.test(String(e.tool_use_id ?? ''))
 
 // The project a subagent activated for itself, else null (the main agent, and a subagent that activated none).
 async function subagentRoot($: any, e: any): Promise<string | null> {
@@ -532,7 +530,7 @@ export const register: Register = on => {
       if (await nativeToolsOn($, cwd)) return next(e)
       const base = await gate($, e)
       const g = base && { ...base, cwd: norm(cwd) }
-      if (g && isRepl(e) && !exemptReason('Read', norm(e.file_path), g)) return (await readViaShell($, e)) as any
+      if (g && isScriptCall(e) && !exemptReason('Read', norm(e.file_path), g)) return (await readViaShell($, e)) as any
       if (!g || exemptReason('Read', norm(e.file_path), g)) return next(e)
       const args: Record<string, unknown> = { path: e.file_path }
       if (e.offset !== undefined) args.offset = e.offset
@@ -660,7 +658,7 @@ export const register: Register = on => {
     try {
       if (await nativeToolsOn($, await callCwd($, e))) return next(e)
       const g = await gate($, e)
-      if (!g || !(SANDBOX_RE.test(e.file_path) || isRepl(e))) return next(e)
+      if (!g || !(SANDBOX_RE.test(e.file_path) || isScriptCall(e))) return next(e)
       let original: string | null = null
       try {
         original = await $.fs.read(e.file_path)
@@ -672,11 +670,11 @@ export const register: Register = on => {
         args.overwrite = true
         args.force = true
       }
-      const res = await callAcked($, e, 'create_file', args, isRepl(e))
+      const res = await callAcked($, e, 'create_file', args, isScriptCall(e))
       const text = textOf(res)
       if (refused(res)) {
         // A script gets codescout's own reason (a protected path, a failed write); the model's call goes to the guard.
-        return isRepl(e) ? { deny: `[codescout-redirect] codescout ${fmtCall('create_file', args)} failed: ${text.slice(0, 400)}` } : next(e)
+        return isScriptCall(e) ? { deny: `[codescout-redirect] codescout ${fmtCall('create_file', args)} failed: ${text.slice(0, 400)}` } : next(e)
       }
       return {
         result: {
@@ -701,7 +699,7 @@ export const register: Register = on => {
     try {
       if (await nativeToolsOn($, await callCwd($, e))) return next(e)
       const g = await gate($, e)
-      if (!g || !(SANDBOX_RE.test(e.file_path) || isRepl(e))) return next(e)
+      if (!g || !(SANDBOX_RE.test(e.file_path) || isScriptCall(e))) return next(e)
       let original: string
       try {
         original = await $.fs.read(e.file_path)
@@ -714,11 +712,11 @@ export const register: Register = on => {
         new_string: e.new_string,
         replace_all: !!e.replace_all,
       }
-      const res = await callAcked($, e, 'edit_file', args, isRepl(e))
+      const res = await callAcked($, e, 'edit_file', args, isScriptCall(e))
       const text = textOf(res)
       if (refused(res)) {
         // A script gets codescout's own reason (an ambiguous or missing match); the model's call goes to the guard.
-        return isRepl(e) ? { deny: `[codescout-redirect] codescout ${fmtCall('edit_file', args)} failed: ${text.slice(0, 400)}` } : next(e)
+        return isScriptCall(e) ? { deny: `[codescout-redirect] codescout ${fmtCall('edit_file', args)} failed: ${text.slice(0, 400)}` } : next(e)
       }
       const idx = original.indexOf(e.old_string)
       const oldStart = idx < 0 ? 1 : original.slice(0, idx).split('\n').length
@@ -764,7 +762,7 @@ export const register: Register = on => {
   // command running would read as never called, and the native call would run the command again.
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
     const root = await subagentRoot($, e)
-    const script = isRepl(e as { tool_use_id?: string })
+    const script = isScriptCall(e as { tool_use_id?: string })
     if (script && !root) return next(e)
     let command = e.command
     // The guard's text repeats the command, so it gets the one that names the subagent's folder.
@@ -931,7 +929,7 @@ export const register: Register = on => {
   // dirty check records each path once per session (a refused call would use up its advice).
   // A script's Bash belongs to the native tool: with no codescout in the facts only the git worktree and door guards judge it.
   on('tool.call', { tool: /^(Grep|Glob|Read|Bash|Edit|Write)$/ }, async ($, e, next) =>
-    e.tool !== 'Bash' || !isRepl(e as { tool_use_id?: string })
+    e.tool !== 'Bash' || !isScriptCall(e as { tool_use_id?: string })
       ? guard($, e, next, preToolGuard)
       : guard($, e, next, scriptBashGuard),
   ).catch(($, e, next) => next(e))

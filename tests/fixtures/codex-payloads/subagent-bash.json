@@ -13,5 +13,5 @@
   "command": "echo from-the-subagent"
  },
  "tool_response": "from-the-subagent\n",
- "tool_use_id": "toolu_4444444444444444"
+ "tool_use_id": "4444444444444444"
 }

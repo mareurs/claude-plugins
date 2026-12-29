@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Record what Claude Code and Codex send to a hook, so that the tests of our hooks run on real payloads.
 
-usage: record-hook-payloads.py           one headless Haiku session in a throwaway repository, at most 0.25 USD; the recordings are
+usage: record-hook-payloads.py           two headless Haiku sessions in a throwaway repository, at most 0.25 USD each; the recordings are
                                          replaced and the changes of shape printed. exit 0 same shapes, 1 changes, 2 nothing written
        record-hook-payloads.py --codex   free: `codex exec` against a scripted model, no login; the same output and exit codes
        record-hook-payloads.py --check   free: one line for each host whose recordings are old and of another version than the installed one
@@ -13,6 +13,10 @@ Claude Code: the recordings are tests/fixtures/claude-code-payloads/<case>.json;
 only makes the tool calls that the prompt lists: what is recorded is written by Claude Code. Needs a logged-in `claude`, and `codescout`.
 Paths, ids and times are replaced; a payload that still holds the home directory, the user name or a mail address is refused.
 After a change of shape run the tests of the hooks: tests/test_hook_payloads.py names a hook that reads a field no recording holds.
+
+script-read.json is a Read that a Code Mode script made. Only its id tells it from a call of the model (isScriptCall in
+hooks/core/mod-input.mjs of the companion), so each id keeps its prefix, and a new prefix is a change. Code Mode is off behind a
+gateway: this first, small session needs a profile that is logged in to Claude itself.
 
 mod-<case>.json holds the same call as a mod sees it, mod-host.json the answers of `$` that the companion's mod reads.
 hooks/core/mod-input.test.mjs of the companion holds the two views against each other.
@@ -63,6 +67,8 @@ CASES = {
     "stop": ("Stop", None, "", False),
     "session-end": ("SessionEnd", None, "", False),
 }
+SCRIPT_CASE = "script-read"
+SCRIPT_PROMPT = "Call the REPL tool once, with exactly this code, and make no other call: self.log(await Read({file_path: 'lines.txt'}))"
 # Of these calls a mod saw the envelope and the result as well: mod-<case>.json holds {call, result, agent}.
 MOD_CASES = ("bash-pass", "bash-fail", "write", "read", "read-range", "edit", "mcp-buffered", "mcp-test-fail", "mcp-job-start", "mcp-refused", "subagent-bash")
 PROMPT = """This is a recording of tool calls. Make exactly these calls, in this order, one at a time, each once. Some of them fail on purpose: go on with the next one. Explain nothing.
@@ -148,7 +154,7 @@ IDS = {
     "prompt_id": "22222222-2222-4222-8222-222222222222",
     "turn_id": "55555555-5555-4555-8555-555555555555",
     "agent_id": "a3333333333333333",
-    "tool_use_id": "toolu_4444444444444444",
+    "tool_use_id": "4444444444444444",  # after the prefix of the real id
 }
 
 
@@ -197,9 +203,22 @@ def pick_mod(picked, mod):
     return {**got, "mod-host": host}
 
 
+def pick_script(events, said=""):
+    """The Read that a script made. Only a run of one Read and then its script counts: a Read of the model's own looks the same but for
+    its id, which is what this case records, so the id cannot be used to tell them apart."""
+    calls = [(e.get("hook_event_name"), e.get("tool_name")) for e in events]
+    if calls != [("PostToolUse", "Read"), ("PostToolUse", "REPL")] or "Read(" not in str(events[1]["tool_input"].get("code")):
+        raise Incomplete(f"the Code Mode run has no event for: {SCRIPT_CASE}. Its calls: {calls}. {said}")
+    return events[0]
+
+
+def fixed_id(key, value):
+    return (re.match(r"(?:.*_)?", value)[0] if key == "tool_use_id" else "") + IDS[key]
+
+
 def clean(payload, top, events=None):
     """The payload without the paths, ids and times of the run; the ids are those of `events`, by default of the payload."""
-    ids = {(e[key], fixed) for e in events or [payload] for key, fixed in IDS.items() if e.get(key)}
+    ids = {(e[key], fixed_id(key, e[key])) for e in events or [payload] for key in IDS if e.get(key)}
     swaps = [(top, "/probe"), *sorted(ids, key=lambda swap: -len(swap[0]))]
 
     def walk(value, key=""):
@@ -265,6 +284,9 @@ def compare(old, new):
                 lines.append(f"{case}: {path} is new")
             elif was[path] != now[path]:
                 lines.append(f"{case}: {path} is {now[path]}, was {was[path]}")
+        ids = [side[case].get("tool_use_id") for side in (new, old)]
+        if None not in ids and ids[0] != ids[1]:  # their prefix differs
+            lines.append(f"{case}: tool_use_id is {ids[0]}, was {ids[1]}")
     return lines
 
 
@@ -307,7 +329,7 @@ def check(today):
     """The notices, or "" when there is nothing to say. A host is asked for its version only when its recordings are old."""
     lines = []
     for folder, key, command, name, run in (
-            (RECORDINGS, "claude_code", "claude", "Claude Code", f"scripts/record-hook-payloads.py (one Haiku session, at most {MAX_USD} USD)"),
+            (RECORDINGS, "claude_code", "claude", "Claude Code", f"scripts/record-hook-payloads.py (two Haiku sessions, at most {MAX_USD} USD each)"),
             (CODEX_RECORDINGS, "codex", "codex", "Codex", "scripts/record-hook-payloads.py --codex (free)")):
         try:
             made = json.loads((folder / "_recorded.json").read_text())
@@ -332,17 +354,48 @@ def installed_version(command):
     return found[1] if found else ""
 
 
+def child_env(top):
+    env = {k: v for k, v in os.environ.items() if not re.match(r"CLAUDE_CODE|CLAUDECODE|CODEX_|ANTIGRAVITY|CODESCOUT_", k)}
+    return {**env, "PATH": f"{top}/bin:{env['PATH']}", "XDG_STATE_HOME": f"{top}/state", "XDG_CACHE_HOME": f"{top}/cache",
+            "CODESCOUT_RESIDENT_ROOT": f"{top}/resident"}
+
+
+def cost_of(lines):
+    return next((e.get("total_cost_usd") or 0.0 for e in reversed(lines) if e.get("type") == "result"), 0.0)
+
+
+def script_session(top):
+    """A session in Code Mode, in a folder of its own. Returns (the event of the Read that its script made, cost).
+
+    Claude Code leaves Code Mode off when ANTHROPIC_BASE_URL is set (2.1.358), so the run goes past a gateway, without its token.
+    """
+    env = {k: v for k, v in child_env(top).items() if k not in ("ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN")}
+    log, folder = Path(top, "script.jsonl"), Path(top, "script")
+    folder.mkdir()
+    (folder / "lines.txt").write_text("one\ntwo\n")
+    Path(top, "tap.py").write_text(TAP)
+    tap = {"hooks": [{"type": "command", "command": f"{sys.executable} -I {top}/tap.py {log}"}]}
+    settings = {"env": {"CLAUDE_CODE_EXPERIMENTAL_CODE_MODE": "1"}, "hooks": {"PostToolUse": [tap], "PostToolUseFailure": [tap]}}
+    done = subprocess.run(
+        ["claude", "-p", SCRIPT_PROMPT, "--model", "haiku", "--max-budget-usd", MAX_USD, "--setting-sources", "project", "--no-session-persistence",
+         "--settings", json.dumps(settings), "--strict-mcp-config", "--allowedTools", "REPL", "Read", "--output-format", "stream-json", "--verbose"],
+        cwd=folder, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300)
+    lines = [json.loads(line) for line in done.stdout.splitlines() if line.startswith("{")]
+    events = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+    result = next((str(e.get("result")) for e in reversed(lines) if e.get("type") == "result"), "")
+    return pick_script(events, (done.stderr or result or done.stdout)[-400:]), cost_of(lines)
+
+
 def session(top):
     """Run the session. Returns (events, what the mod saw as [(kind, value)], version, cost)."""
-    repo, log, bin_dir, mod = f"{top}/repo", f"{top}/events.jsonl", f"{top}/bin", f"{top}/mod"
+    repo, log, mod = f"{top}/repo", f"{top}/events.jsonl", f"{top}/mod"
     for folder in (repo, f"{top}/seen", f"{mod}/hooks", f"{mod}/.claude-plugin"):
         os.makedirs(folder)
     Path(f"{mod}/.claude-plugin/plugin.json").write_text('{"name": "tap", "version": "0.0.1", "description": "records what a mod gets"}')
     Path(f"{mod}/hooks/hooks.json").write_text('{"modules": ["./register.ts"]}')
     Path(f"{mod}/hooks/register.ts").write_text(TAP_MOD.replace("OUT", f"{top}/seen"))
     Path(f"{top}/tap.py").write_text(TAP)
-    env = {k: v for k, v in os.environ.items() if not re.match(r"CLAUDE_CODE|CLAUDECODE|CODEX_|ANTIGRAVITY|CODESCOUT_", k)}
-    env.update(PATH=f"{bin_dir}:{env['PATH']}", XDG_STATE_HOME=f"{top}/state", XDG_CACHE_HOME=f"{top}/cache", CODESCOUT_RESIDENT_ROOT=f"{top}/resident")
+    env = child_env(top)
     subprocess.run(["git", "init", "-q", "-b", "main", repo], env=env, check=True)
     for name, text in {"lines.txt": "one\ntwo\n\nfour\nfive\n", "empty.txt": "", "doc.md": '# T\n\n{"ok": false, "error": "no such user"}\n',
                        "wide.txt": f"1\n{'y' * 30000}\n3\n4\n", "big.json": json.dumps(list(range(3000)), indent=1),
@@ -357,19 +410,19 @@ def session(top):
         cwd=repo, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=600)
     lines = [json.loads(line) for line in done.stdout.splitlines() if line.startswith("{")]
     version = next((e["claude_code_version"] for e in lines if e.get("claude_code_version")), "")
-    cost = next((e.get("total_cost_usd") or 0.0 for e in reversed(lines) if e.get("type") == "result"), 0.0)
     if not version or not os.path.exists(log):
         raise Incomplete(f"claude did not run: {(done.stderr or done.stdout)[-400:]}")
     seen = [(p.name.split("-")[1], json.loads(p.read_text())) for p in sorted(Path(f"{top}/seen").iterdir())]
-    return [json.loads(line) for line in Path(log).read_text().splitlines()], seen, version, cost
+    return [json.loads(line) for line in Path(log).read_text().splitlines()], seen, version, cost_of(lines)
 
 
 def from_claude_code(top):
     """(the recordings, what _recorded.json says of the host, a line for the person)."""
+    script_read, more = script_session(top)  # first: it costs a cent and finds out that a profile cannot run it
     events, seen, version, cost = session(top)
     picked = pick(events)
     new = {name: clean(e, top, events) for name, e in {**picked, **pick_mod(picked, seen)}.items()}
-    return new, {"claude_code": version}, f"Claude Code {version}, {cost:.3f} USD"
+    return {**new, SCRIPT_CASE: clean(script_read, top)}, {"claude_code": version}, f"Claude Code {version}, {cost + more:.3f} USD"
 
 
 def from_codex(top):
@@ -404,7 +457,7 @@ def record(host, folder, cases, registries=None):
     print(f"recorded {len(new)} payloads of {line}, in {folder}")
     for line in changes:
         print(f"  {line}")
-        lost = re.match(r"([\w-]+): (\w+).* (?:is gone|, was .*)$", line)
+        lost = re.match(r"([\w-]+): (\w+).* (?:is gone|is .*, was .*)$", line)
         if lost and lost[1] in cases and lost[1] in new:
             for file, field, on in hook_fields(registries):
                 if field == lost[2] and cases[lost[1]][0] in on:

@@ -10,6 +10,6 @@
  "tool_input": {
   "command": "*** Begin Patch\n*** Update File: a.txt\n*** Move to: sub/m.txt\n@@\n-one\n+1\n*** Delete File: b.txt\n*** Add File: c.txt\n+*** Delete File: d.txt\n*** End Patch"
  },
- "tool_use_id": "toolu_4444444444444444",
+ "tool_use_id": "4444444444444444",
  "tool_target_is_remote": false
 }

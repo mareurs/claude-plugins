@@ -109,7 +109,7 @@ def test_what_the_mod_did_not_see_is_named():
 
 def test_the_ids_of_a_run_are_replaced_in_what_the_mod_saw():
     got = rec.clean({"call": {"agentId": "abc123", "tool_use_id": "toolu_9"}}, TOP, [{"agent_id": "abc123"}, {"tool_use_id": "toolu_9"}])
-    assert got["call"] == {"agentId": rec.IDS["agent_id"], "tool_use_id": rec.IDS["tool_use_id"]}
+    assert got["call"] == {"agentId": rec.IDS["agent_id"], "tool_use_id": "toolu_" + rec.IDS["tool_use_id"]}
 
 
 def test_an_id_that_is_in_the_name_of_the_folder_does_not_damage_the_path():
@@ -185,7 +185,7 @@ def run_with_fake_claude(tmp_path, body, *args):
     fake.write_text(f"#!{sys.executable}\n{body}")
     fake.chmod(0o755)
     env = {**os.environ, "PATH": f"{fake.parent}:{os.environ['PATH']}", "HOOK_PAYLOADS_DIR": str(tmp_path / "out"),
-           "CLAUDE_CODE_SESSION_ID": "of the caller", "CODESCOUT_SESSION": "of the caller"}
+           "CLAUDE_CODE_SESSION_ID": "of the caller", "CODESCOUT_SESSION": "of the caller", "ANTHROPIC_BASE_URL": "http://gateway"}
     return subprocess.run([sys.executable, str(SCRIPT), *args], env=env, capture_output=True, text=True)
 
 
@@ -196,6 +196,12 @@ for flag in ("--max-budget-usd 0.25", "--model haiku", "--setting-sources projec
     assert flag in args, flag
 assert not [k for k in os.environ if k.startswith(("CLAUDE_CODE", "CODESCOUT_")) and k != "CODESCOUT_RESIDENT_ROOT"]
 settings = json.loads(sys.argv[sys.argv.index("--settings") + 1])
+if settings.get("env") == {"CLAUDE_CODE_EXPERIMENTAL_CODE_MODE": "1"}:
+    assert "ANTHROPIC_BASE_URL" not in os.environ, "Code Mode is off behind a gateway"
+    log = settings["hooks"]["PostToolUse"][0]["hooks"][0]["command"].split()[-1]
+    open(log, "w").write("".join(json.dumps(e) + "\\n" for e in %r).replace("/tmp/top", os.path.dirname(os.getcwd())))
+    print(json.dumps({"type": "result", "subtype": "success", "total_cost_usd": 0.01}))
+    sys.exit()
 log = settings["hooks"]["Stop"][0]["hooks"][0]["command"].split()[-1]
 seen = os.path.join(os.path.dirname(log), "seen")
 assert seen in open(os.path.join(sys.argv[sys.argv.index("--plugin-dir") + 1], "hooks", "register.ts")).read()
@@ -207,11 +213,41 @@ print(json.dumps({"type": "result", "subtype": "success", "total_cost_usd": 0.05
 """
 
 
+def script_run(code="await Read({})"):
+    """The events of a Code Mode run: the call that the script makes ends before the script does."""
+    return [event("PostToolUse", "Read", {"file_path": f"{TOP}/script/lines.txt"}, tool_use_id="toolu_cc_9f"),
+            event("PostToolUse", "REPL", {"code": code}, tool_use_id="toolu_01B")]
+
+
+def test_an_id_keeps_its_prefix():
+    for real, kept in (("toolu_cc_9f", "toolu_cc_"), ("toolu_01A", "toolu_"), ("repl_c0-ea", "repl_"), ("77", "")):
+        assert rec.clean(event("PostToolUse", "Bash", tool_use_id=real), TOP)["tool_use_id"] == kept + rec.IDS["tool_use_id"]
+
+
+OF_THE_MODEL = event("PostToolUse", "Read", {"file_path": "x"}, tool_use_id="toolu_01A")
+
+
+@pytest.mark.parametrize("events", [
+    [], script_run()[:1], script_run()[1:], [OF_THE_MODEL, *script_run()], [OF_THE_MODEL, script_run("1 + 1")[1]],
+    [OF_THE_MODEL, event("PostToolUseFailure", "Read", tool_use_id="toolu_cc_9f"), script_run()[1]],
+], ids=["nothing", "no-script", "no-read", "a-read-of-the-model-too", "a-script-that-reads-nothing", "the-read-of-the-script-failed"])
+def test_a_read_that_may_be_the_model_s_own_is_not_recorded(events):
+    with pytest.raises(rec.Incomplete, match="script-read.*what claude said"):
+        rec.pick_script(events, "what claude said")
+
+
+def test_a_new_form_of_an_id_or_its_loss_is_a_change():
+    was, now = {"x": {"tool_use_id": "repl_4444"}}, {"x": {"tool_use_id": "toolu_cc_4444"}}
+    assert rec.compare(was, now) == ["x: tool_use_id is toolu_cc_4444, was repl_4444"]
+    without = [{k: v for k, v in e.items() if k != "tool_use_id"} for e in script_run()]
+    assert rec.compare(was, {"x": {k: v for k, v in rec.clean(rec.pick_script(without), TOP).items() if k == "tool_use_id"}}) == ["x: tool_use_id is gone"]
+
+
 def test_a_run_that_skips_a_step_writes_nothing(tmp_path):
     out = tmp_path / "out"
     out.mkdir()
     (out / "bash-pass.json").write_text("{}")
-    r = run_with_fake_claude(tmp_path, FAKE_RUN % (seen_by_the_mod(), full_run()[:4]))
+    r = run_with_fake_claude(tmp_path, FAKE_RUN % (script_run(), seen_by_the_mod(), full_run()[:4]))
     assert r.returncode == 2 and "bash-fail" in r.stderr
     assert [p.name for p in out.iterdir()] == ["bash-pass.json"] and (out / "bash-pass.json").read_text() == "{}"
 
@@ -219,17 +255,21 @@ def test_a_run_that_skips_a_step_writes_nothing(tmp_path):
 def test_a_full_run_writes_every_case_and_reports_the_changes(tmp_path):
     out = tmp_path / "out"
     out.mkdir()
-    (out / "stop.json").write_text(json.dumps({"agent_id": "x"}))
+    (out / "stop.json").write_text(json.dumps({"agent_id": "x", "hook_event_name": 1}))
     (out / "a-case-of-the-past.json").write_text("{}")
-    r = run_with_fake_claude(tmp_path, FAKE_RUN % (seen_by_the_mod(), full_run()))
+    r = run_with_fake_claude(tmp_path, FAKE_RUN % (script_run(), seen_by_the_mod(), full_run()))
     assert r.returncode == 1, r.stderr
-    assert {p.stem for p in out.iterdir()} == {*rec.CASES, *(f"mod-{name}" for name in (*rec.MOD_CASES, "host")), "_recorded"}
+    assert {p.stem for p in out.iterdir()} == {*rec.CASES, *(f"mod-{name}" for name in (*rec.MOD_CASES, "host")), "script-read", "_recorded"}
     assert json.loads((out / "_recorded.json").read_text())["claude_code"] == "9.9.9"
     assert json.loads((out / "mod-subagent-bash.json").read_text())["call"]["agentId"] == rec.IDS["agent_id"]
     assert "a-case-of-the-past: the case is gone" in r.stdout
     lines = r.stdout.split("stop: agent_id is gone\n")[1].splitlines()  # and the hooks on Stop that read it
     assert lines[:2] == ["      read by codescout-companion/hooks/wake-vs-agent-stop.mjs", "      read by session-bridge/mcp-server/src/hook.rs"]
     assert "read by" not in lines[2]
+    changed = r.stdout.split("stop: hook_event_name is string, was number\n")[1].splitlines()
+    assert changed[0].startswith("      read by "), "a change of the type names its readers too"
+    assert json.loads((out / "script-read.json").read_text())["tool_use_id"] == "toolu_cc_" + rec.IDS["tool_use_id"]
+    assert "0.060 USD" in r.stdout
 
 
 @pytest.mark.parametrize("body, said", [
@@ -328,5 +368,5 @@ def test_every_registered_command_is_read():
 
 def test_the_recordings_are_whole_and_clean():
     recordings = rec.load()
-    assert set(recordings) == {*rec.CASES, *(f"mod-{name}" for name in (*rec.MOD_CASES, "host"))}
+    assert set(recordings) == {*rec.CASES, *(f"mod-{name}" for name in (*rec.MOD_CASES, "host")), "script-read"}
     assert not rec.re.findall(rf"{rec.MACHINE_PATH}|[\w.+-]+@[\w-]+\.\w+", json.dumps(recordings))

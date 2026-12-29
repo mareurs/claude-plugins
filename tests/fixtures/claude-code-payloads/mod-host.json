@@ -228,7 +228,7 @@
  "agent.spawn": {
   "tool_use_id": "toolu_4444444444444444",
   "prompt": "Run this one Bash command and then stop: echo from-the-subagent",
-  "description": "Run a single echo command",
+  "description": "Run echo from subagent",
   "subagentType": "general-purpose",
   "provider": {
    "plugin": "engine",

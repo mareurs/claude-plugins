@@ -1,7 +1,7 @@
 {
  "call": {
   "command": "echo from-the-subagent",
-  "description": "Echo the requested test string",
+  "description": "Echo test string",
   "tool": "Bash",
   "tool_use_id": "toolu_4444444444444444",
   "agentId": "a3333333333333333"

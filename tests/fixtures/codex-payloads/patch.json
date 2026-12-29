@@ -11,6 +11,6 @@
   "command": "*** Begin Patch\n*** Update File: note.txt\n@@\n-hello\n+bye\n*** End Patch"
  },
  "tool_response": "Exit code: 0\nWall time: 0.1 seconds\nOutput:\nSuccess. Updated the following files:\nM note.txt\n",
- "tool_use_id": "toolu_4444444444444444",
+ "tool_use_id": "4444444444444444",
  "tool_target_is_remote": false
 }

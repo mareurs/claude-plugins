@@ -46,6 +46,13 @@ export async function toHookInput($, e, event) {
 }
 
 /**
+ * A call that a Code Mode script makes is known by its id only: toolu_cc_<hex> in 2.1.358, repl_<uuid> until
+ * 2.1.352 (a model's own: toolu_01…). script-read.json among the recordings holds the prefix of the recorded build.
+ * @param {{ tool_use_id?: string }} e
+ */
+export const isScriptCall = (e) => /^(repl_|toolu_cc_)/.test(String(e.tool_use_id ?? ''));
+
+/**
  * `mcp__<server>__<tool>`: the server is everything between the first and the last `__`, so a server
  * named `codescout__x` is not read as `codescout`.
  * @param {string} tool
