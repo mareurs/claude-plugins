@@ -6,7 +6,8 @@
 
 Every reader takes the same filters: `since` and `until` (times), `project` (folders), `session` (the start of a
 session id, or of the `agent-...` id of a subagent) and `contains`. Name what you look for: `session` opens only the
-files of that session, and `contains` (plain text, as it was written) skips a line before it is parsed.
+files of that session, and `contains` (plain text from one value, or a piece of the JSON) skips a line before it is
+parsed.
 
 It reads Claude Code transcripts (`<profile>/projects/**/*.jsonl`) and writes nothing. Sessions are copied
 between profiles and forks repeat earlier turns, so a record counts once by `uuid`, usage once by message id,
@@ -24,7 +25,6 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 READER_VERSION = 3
-WIDEN = "Read more with --since 30d or --all-projects."  # what a script adds when it found nothing
 
 
 @dataclass
@@ -73,8 +73,8 @@ class Prompt:
 @dataclass
 class Event:
     """One thing that was said or done. `kind`: "human" (a person typed it), "prompt" (the harness sent it), "said"
-    (text of the agent), "call" (`text` is the input as JSON) or "result". `name` is the tool of a call or a result;
-    it is "" for a result whose call was not read. `failure` is the class of a failed result, as in `Call`."""
+    (text of the agent), "call" (`text` is the input, see `flat`) or "result". `name` is the tool of a call or a
+    result; it is "" for a result whose call was not read. `failure` is the class of a failed result, as in `Call`."""
     kind: str
     text: str
     name: str
@@ -103,20 +103,19 @@ def files(since=None, session=None):
     """The transcript files written since `since`: main conversations before subagents, then the oldest first.
 
     A fork subagent repeats the call that started it, so the main conversation must be read first.
-    With `session`, only the files of that session; all files when none has its name, because a fork can hold the
-    turns of a session whose own file is gone. A subagent in the folder of another session is missed (30 of 20,045)."""
-    dated, named = [], []
+    With `session`, only the files of that session, by their names: a session whose own file is gone is not found, also
+    when a fork holds its turns. A subagent in the folder of another session is missed (30 of 20,045)."""
+    names, dated = (session, f"agent-{session}") if session else ("",), []
     for profile in profiles():
         root = profile / "projects"
         for path in root.rglob("*.jsonl"):
+            if not any(part.startswith(names) for part in path.relative_to(root).parts[1:]):
+                continue
             try:
-                item = (_agent(path) is not None, path.stat().st_mtime, str(path), path)
+                dated.append((_agent(path) is not None, path.stat().st_mtime, str(path), path))
             except OSError:  # deleted since the listing
                 continue
-            dated.append(item)
-            if session and any(part.startswith(session) for part in path.relative_to(root).parts[1:]):
-                named.append(item)
-    return [path for _, mtime, _, path in sorted(named or dated) if since is None or mtime >= since.timestamp()]
+    return [path for _, mtime, _, path in sorted(dated) if since is None or mtime >= since.timestamp()]
 
 
 def parse_since(text):
@@ -165,15 +164,24 @@ def _holds(line, texts):
 
 
 def _folders(project):
-    return {raw for root in _roots(project) for raw in _raw(root)}
+    """What the line of a record in `project` holds. A folder whose name holds another one needs no test of its own."""
+    raws = {raw for root in _roots(project) for raw in _raw(root)}
+    return {raw for raw in raws if not any(other != raw and other in raw for other in raws)}
 
 
 def _raw(text):
-    """How a line of JSON can hold `text`: with its letters as they are, or escaped."""
-    return {json.dumps(text, ensure_ascii=plain)[1:-1].encode("utf-8", "replace") for plain in (True, False)}
+    """How a line of JSON can hold `text`: inside a string, with its letters as they are or escaped, or as JSON."""
+    forms = [json.dumps(text, ensure_ascii=plain)[1:-1] for plain in (True, False)] + [text, text.replace('": ', '":')]
+    return {form.encode("utf-8", "replace") for form in forms}
 
 
-def _read(since=None, project=None, session=None, markers=('"uuid"',), until=None, contains=None, bookkeeping=False,
+def flat(value):
+    """The input of a call as text to search and to print: a line `<field>: <value>` for each field, with its quotes and
+    lines as the agent wrote them."""
+    return "\n".join(f"{key}: {item if isinstance(item, str) else json.dumps(item, ensure_ascii=False)}" for key, item in value.items())
+
+
+def _read(since=None, project=None, session=None, markers=(), until=None, contains=None, bookkeeping=False,
           needed=None):
     """Yield (path, record) once per uuid, from the lines that hold one of `markers` and the text `contains`.
 
@@ -182,7 +190,6 @@ def _read(since=None, project=None, session=None, markers=('"uuid"',), until=Non
     seen = set()
     markers = [marker.encode() for marker in markers]
     wanted, folders = _raw(contains) if contains else None, _folders(project)
-    subagent = bool(session) and session.startswith("agent-")
     for path in files(since, session):
         try:
             handle = open(path, "rb")
@@ -194,14 +201,14 @@ def _read(since=None, project=None, session=None, markers=('"uuid"',), until=Non
                 # Cheap tests first: to parse the JSON is most of the work.
                 if not bookkeeping and b'"uuid"' not in line or markers and not any(marker in line for marker in markers):
                     continue
-                if not _holds(line, wanted) or not _holds(line, folders) or needed and not needed(line):
+                if not _holds(line, wanted) or needed and not needed(line) or not _holds(line, folders):
                     continue
                 text = line.decode("utf-8", "replace")
                 try:
                     record = json.loads(text)
                 except ValueError:  # the last line of a session that is being written
                     continue
-                if "\\ud" in text or "\\uD" in text:  # half an emoji is no text that can be printed
+                if "\\ud" in text:  # half an emoji is no text that can be printed
                     record = json.loads(json.dumps(record, ensure_ascii=False).encode("utf-8", "replace"))
                 if not isinstance(record, dict):
                     continue
@@ -211,7 +218,8 @@ def _read(since=None, project=None, session=None, markers=('"uuid"',), until=Non
                     key = (path.stem, hash(line), nth[line])
                 if not key or key in seen:
                     continue
-                if session and not (path.stem if subagent else _session(record) or path.stem).startswith(session):
+                if session and not path.stem.startswith(f"agent-{session.removeprefix('agent-')}") \
+                        and not (_session(record) or path.stem).startswith(session):
                     continue
                 if project and not _inside(record.get("cwd") or "", project):
                     continue
@@ -276,6 +284,7 @@ def messages(since=None, project=None, session=None, until=None, contains=None):
         yield Message(id=mid, model=message.get("model") or "?", usage=message.get("usage") or {}, **_where(path, record))
 
 
+CALL = re.compile(rb'"tool_use",\s*"id":\s*"([^"]+)",\s*"name":\s*"([^"]+)"')
 RESULT_OF = re.compile(rb'"tool_use_id":\s*"([^"]+)"')
 REFUSALS = ("NOT DONE", "NOT SHOWN")  # how `codescout box` starts a refusal
 
@@ -320,11 +329,12 @@ def tool_calls(since=None, project=None, session=None, until=None, contains=None
             tid, when = block.get("id"), _time(record)
             if tid in seen or not _inside(record.get("cwd") or "", project) or until and (not when or when >= until):
                 continue
-            if not _holds(json.dumps([block.get("name"), block.get("input")], ensure_ascii=False).encode("utf-8", "replace"), wanted):
+            call = Call(id=tid, name=block.get("name") or "?", input=block.get("input") or {}, result=None, failure=None,
+                        **_where(path, record))
+            if contains and contains not in f"{call.name}\n{flat(call.input)}\n{json.dumps(call.input, ensure_ascii=False)}":
                 continue
             seen.add(tid)
-            waiting[tid] = Call(id=tid, name=block.get("name") or "?", input=block.get("input") or {},
-                                result=None, failure=None, **_where(path, record))
+            waiting[tid] = call
         for block in _blocks(record, "tool_result"):
             text = _text(block.get("content"))
             if text.startswith("Fork started"):  # the fork's own copy of the call; the answer comes later
@@ -337,49 +347,66 @@ def tool_calls(since=None, project=None, session=None, until=None, contains=None
 
 
 def _prompt(record):
-    """(text, whether a person typed it) of a user message that holds no tool result, else None."""
+    """(text, whether a person typed it) of a user message, or None when it holds only tool results."""
     queued = record.get("attachment")
     if record.get("type") == "attachment" and isinstance(queued, dict) and queued.get("type") == "queued_command":
         text, origin = _text(queued.get("prompt")), queued.get("origin")
-    elif record.get("type") == "user" and not any(_blocks(record, "tool_result")):
+    elif record.get("type") == "user":
         text, origin = _text(_content(record)), record.get("origin")
+        if not text and any(_blocks(record, "tool_result")):
+            return None
     else:
         return None
     return text, isinstance(origin, dict) and origin.get("kind") == "human"
 
 
 def prompts(since=None, project=None, session=None, until=None, contains=None):
-    """User messages that are not tool results: what a person typed, and what the harness sent."""
+    """User messages that are not tool results: what a person typed, and what the harness sent. Claude Code copies a
+    prompt into each subagent that runs, with a new uuid and the same time: it counts once."""
+    seen = set()
     for path, record in _read(since, project, session, ('"user"', '"queued_command"'), until, contains):
         found = _prompt(record)
-        if found:
+        if found and _first(seen, record, path, found[0]):
             yield Prompt(text=found[0], human=found[1], **_where(path, record))
+
+
+def _first(seen, record, path, text):
+    key = (_session(record) or path.stem, record.get("timestamp") or record["uuid"], text)
+    return key not in seen and not seen.add(key)
 
 
 def events(since=None, project=None, session=None, until=None, contains=None):
     """Everything that was said and done: prompts, the agent's text, calls and results, each once, file by file.
     Sort by `time` for a conversation. `contains` keeps the messages that hold the text, each with all its parts."""
-    seen, names = set(), {}
+    seen, names, wanted = set(), {}, _raw(contains) if contains else None
+
+    def needed(line):  # the call of a result can stand outside `contains` and `since`
+        at = line.find(b'"tool_use"')
+        while at >= 0:
+            call = CALL.match(line, at)
+            if call:
+                names[call[1]] = call[2]
+            at = line.find(b'"tool_use"', at + 1)
+        return _holds(line, wanted)
+
     markers = ('"user"', '"assistant"', '"queued_command"')
-    for path, record in _read(since, project, session, markers, until, contains):
+    for path, record in _read(since, project, session, markers, until, needed=needed):
         where = _where(path, record)
         found = _prompt(record)
-        if found:
+        if found and _first(seen, record, path, found[0]):
             yield Event("human" if found[1] else "prompt", found[0], "", None, record["uuid"], **where)
-            continue
         for block in _blocks(record, "text") if record.get("type") == "assistant" else ():
             yield Event("said", block.get("text") or "", "", None, record["uuid"], **where)
         for block in _blocks(record, "tool_use"):
             tid = block.get("id")
             if tid not in seen:
                 seen.add(tid)
-                names[tid] = block.get("name") or "?"
-                yield Event("call", json.dumps(block.get("input") or {}, ensure_ascii=False), names[tid], None, tid, **where)
+                yield Event("call", flat(block.get("input") or {}), block.get("name") or "?", None, tid, **where)
         for block in _blocks(record, "tool_result"):
             tid, text = block.get("tool_use_id"), _text(block.get("content"))
             if (tid, "result") not in seen and not text.startswith("Fork started"):
                 seen.add((tid, "result"))
-                yield Event("result", text, names.get(tid, ""), _failure(block), tid, **where)
+                yield Event("result", text, names.get(str(tid).encode(), b"").decode(), _failure(block), tid, **where)
 
 
 def _since_text(text):
@@ -438,6 +465,29 @@ def scope_line(args):
     return f"scope: Claude Code, {count} profile{'' if count == 1 else 's'}, {where}{when}, times in UTC"
 
 
+def widen(args):
+    """What to add when nothing was found. A named session is read whole already."""
+    if args.session:
+        return "Read more without --since and --until." if args.since or args.until else "Check the id: `cost --all-projects --since 30d` lists the sessions."
+    return "Read more with --since 30d" + " or --all-projects" * (not args.all_projects) + "."
+
+
+def expression(text):
+    """The type of an argparse argument that is a regular expression."""
+    try:
+        return re.compile(text)
+    except re.error as error:
+        raise argparse.ArgumentTypeError(f"not a regular expression: {error}") from None
+
+
+def literal(pattern):
+    """The longest plain text that each match of the expression must hold, for `contains=`, or None when it cannot be
+    told. Quotes, `:` and `,` can stand in the text that is searched and not in the raw line, so they end a text."""
+    if re.search(r"[|()\[\]{}?*\\]", pattern):
+        return None
+    return max((part.strip() for part in re.split(r'[.^$+":,\n]', pattern)), key=len) or None
+
+
 GROUPS = {"day": lambda item: f"{item.time:%Y-%m-%d}" if item.time else "no time", "session": lambda item: item.session[:8],
           "project": lambda item: item.project, "agent": lambda item: "subagent" if item.agent else "main"}
 
@@ -453,10 +503,10 @@ def add_groups(parser, groups, default=None):
 
 
 def print_counts(counts, top):
-    """Rows of `<count> <group> ...`, the largest first; a count by day alone stays in the order of time."""
+    """Rows of `<count> <group> ...`, the largest first; a count by day alone is in the order of time, the newest last."""
     days = all(len(key) == 1 and re.fullmatch(r"\d{4}-\d\d-\d\d", key[0]) for key in counts)
     ranked = sorted(counts.items(), key=lambda item: item[0] if days else (-item[1], item[0]))
-    for key, count in ranked[:top]:
+    for key, count in ranked[-top:] if days else ranked[:top]:
         print(count, *key)
     if len(ranked) > top:
         print(f"({len(ranked) - top} more rows: --top {len(ranked)})")

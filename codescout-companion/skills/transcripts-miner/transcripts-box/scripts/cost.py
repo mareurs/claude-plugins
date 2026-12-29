@@ -29,7 +29,7 @@ def main(argv):
         used[message.session, message.model].update(tokens)
         total.update(tokens)
     if not used:
-        print(f"0 messages. {tx.WIDEN}")
+        print(f"0 messages. {tx.widen(args)}")
         return 0
     print("session model " + " ".join(KINDS))
     ranked = sorted(used.items(), key=lambda item: -item[1]["output"])

@@ -43,10 +43,24 @@ def test_kind_is_an_expression_on_the_whole_path(log, capsys, kind, count):
 
 def test_show_prints_the_newest_as_json_without_the_envelope(log, capsys):
     assert lines(capsys, "--kind", "compact_boundary|enqueue", "--show", "1") == [
-        '2026-12-20 10:00:07 s1 queue-operation/enqueue: {"operation": "enqueue"}', "total: 2 records"]
-    assert '"trigger": "auto"' in lines(capsys, "--kind", "compact", "--show", "1")[0]
+        '2026-12-20 10:00:07 s1 queue-operation/enqueue: {"operation":"enqueue"}', "total: 2 records"]
+    assert '"trigger":"auto"' in lines(capsys, "--kind", "compact", "--show", "1")[0]
 
 
 def test_contains_is_plain_text(log, capsys):
     assert lines(capsys, "--contains", "compactMetadata")[-1] == "total: 1 records"
     assert lines(capsys, "--contains", "compact.*")[0].startswith("0 records")
+
+
+def test_what_show_prints_can_be_given_to_contains(log, capsys):
+    for text in ('"trigger":"auto"', '"trigger": "auto"'):
+        assert lines(capsys, "--contains", text)[-1] == "total: 1 records"
+
+
+def test_contains_and_kind_both_hold(log, capsys):
+    assert lines(capsys, "--contains", "compactMetadata", "--kind", "user")[0].startswith("0 records")
+
+
+def test_show_prints_the_oldest_of_the_newest_first(log, capsys):
+    out = lines(capsys, "--kind", "compact|enqueue|assistant", "--show", "2")
+    assert [line.split()[3] for line in out[:2]] == ["system/compact_boundary:", "queue-operation/enqueue:"]

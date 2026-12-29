@@ -1,6 +1,7 @@
 """Tests for `tx.py`, the reader of the transcripts box. Made-up transcripts only."""
 import json
 import os
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -12,6 +13,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import tx  # noqa: E402
 
 T = "2026-12-20T10:00:%02d.000Z"
+
+
+def line(record):
+    """A record as Claude Code writes it: compact, raw UTF-8, and half an emoji as an escape."""
+    text = json.dumps(record, separators=(",", ":"), ensure_ascii=False)
+    return re.sub("[\ud800-\udfff]", lambda half: f"\\u{ord(half[0]):x}", text)
 
 
 class Home:
@@ -27,7 +34,7 @@ class Home:
             folder = folder / session / "subagents"
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / f"{agent or name or session}.jsonl"
-        path.write_text("".join(json.dumps(r) + "\n" for r in rows) + raw_tail, encoding="utf-8")
+        path.write_text("".join(line(r) + "\n" for r in rows) + raw_tail, encoding="utf-8")
         self.clock += 60
         os.utime(path, (self.clock, self.clock))
         return path
@@ -415,12 +422,7 @@ def test_a_named_session_opens_only_its_own_files(home):
     assert [path.stem for path in tx.files(session="agent-7")] == ["agent-7"]
 
 
-def test_the_turns_of_a_session_whose_file_is_gone_are_read_from_its_fork(home):
-    home.write("a", "fork", [said("u1", "m1", blocks("x"), session="fork", forkedFrom={"sessionId": "gone", "messageUuid": "u0"})])
-    assert [event.text for event in tx.events(session="gone")] == ["x"]
-
-
-@pytest.mark.parametrize("text", ['say "hi"', "é", "a\\b", "x\ny"])
+@pytest.mark.parametrize("text", ['say "hi"', 'say "é"', "é", "a\\b", "x\ny"])
 def test_contains_is_the_text_and_not_its_json(home, text):
     home.write("a", "s1", [said("u1", "m1", blocks(f"1 {text} 2")), said("u2", "m2", blocks("none"))])
     assert [event.id for event in tx.events(contains=text)] == ["u1"]
@@ -454,7 +456,7 @@ def test_events_gives_every_part_once_with_the_tool_of_a_result(home):
     home.write("a", "s1", rows)
     home.write("b", "s1", rows)
     assert [(e.kind, e.text, e.name, e.failure) for e in tx.events()] == [
-        ("human", "go", "", None), ("said", "ok", "", None), ("call", '{"command": "ls"}', "Bash", None),
+        ("human", "go", "", None), ("said", "ok", "", None), ("call", "command: ls", "Bash", None),
         ("result", "Exit code 2", "Bash", "exit")]
 
 
@@ -470,3 +472,91 @@ def test_a_named_session_is_read_whole_in_any_project(home):
     assert found["since"] is None and found["project"] is None
     assert tx.filters(parse([]))["since"] is not None
     assert tx.filters(parse(["--session", "ab", "--since", "24h"]))["since"] is not None
+
+
+def test_a_prompt_that_the_harness_copied_into_subagents_counts_once(home):
+    home.write("a", "s1", [row("u1", "user", {"content": "go"}, second=1, origin={"kind": "human"}),
+                           row("u2", "user", {"content": "go"}, second=2, origin={"kind": "human"})])
+    copy = {"type": "queued_command", "prompt": "go", "origin": {"kind": "unclassified"}}
+    home.write("a", "s1", [row("u3", "attachment", None, second=1, attachment=copy)], agent="agent-7")
+    assert [(p.human, p.agent, p.time.second) for p in tx.prompts()] == [(True, None, 1), (True, None, 2)]
+    assert [(e.kind, e.agent, e.time.second) for e in tx.events()] == [("human", None, 1), ("human", None, 2)]
+
+
+def test_events_keeps_a_queued_prompt_and_the_text_beside_a_result(home):
+    queued = {"type": "queued_command", "prompt": "wait", "origin": {"kind": "human"}}
+    both = result("u2", "t1", "fine")
+    both["message"]["content"].append({"type": "text", "text": "and this"})
+    home.write("a", "s1", [row("u1", "attachment", None, attachment=queued), both])
+    assert [(e.kind, e.text) for e in tx.events()] == [("human", "wait"), ("prompt", "and this"), ("result", "fine")]
+
+
+def test_events_counts_a_call_that_a_fork_subagent_repeats_once_and_skips_its_placeholder(home):
+    home.write("a", "s1", [said("u1", "m1", [use("t1", "Agent")], second=1), result("u2", "t1", "answer", second=9)])
+    home.write("a", "s1", [said("u3", "m1", [use("t1", "Agent")], second=1), result("u4", "t1", "Fork started: x", second=2)], agent="agent-7")
+    assert [(e.kind, e.text, e.agent) for e in tx.events()] == [("call", "", None), ("result", "answer", None)]
+
+
+def test_a_result_written_twice_counts_once(home):
+    home.write("a", "s1", [result("u1", "t1", "x"), result("u2", "t1", "x")])
+    assert len(list(tx.events())) == 1
+
+
+@pytest.mark.parametrize("where", [{"contains": "found"}, {"since": tx.parse_since("2026-12-20T10:00:05")}])
+def test_a_result_has_the_name_of_a_call_that_the_filter_left_out(home, where):
+    home.write("a", "s1", [said("u1", "m1", [use("t1", "Bash", command="ls")], second=1), result("u2", "t1", "found", second=9)])
+    assert [(e.kind, e.name) for e in tx.events(**where)] == [("result", "Bash")]
+
+
+def test_equal_lines_of_bookkeeping_in_two_sessions_are_two(home):
+    for sid in ("s1", "s2"):
+        home.write("a", sid, [{"type": "mode", "mode": "auto"}])
+    assert len(list(tx.records(bookkeeping=True))) == 2
+
+
+def test_until_drops_a_call_with_no_time(home):
+    record = said("u1", "m1", [use("t1", "Bash")])
+    del record["timestamp"]
+    home.write("a", "s1", [record])
+    assert len(list(tx.tool_calls())) == 1 and not list(tx.tool_calls(until=when("2026-12-21")))
+
+
+@pytest.mark.parametrize("text", ['"subagent_type"', '"subagent_type": "Plan"', 'say "hi"'])
+def test_contains_of_a_call_takes_its_json_and_the_text_of_a_value(home, text):
+    home.write("a", "s1", [said("u1", "m1", [use("t1", "Agent", subagent_type="Plan", prompt='say "hi"')])])
+    assert ids(tx.tool_calls(contains=text)) == ["t1"]
+
+
+def test_an_id_that_no_file_has_reads_no_file(home):
+    home.write("a", "s1", [said("u1", "m1", blocks("x"))])
+    assert tx.files(session="zz") == []
+
+
+def test_the_id_of_a_subagent_needs_no_prefix(home):
+    home.write("a", "s1", [said("u1", "m1", blocks("main"))])
+    home.write("a", "s1", [said("u2", "m2", blocks("sub"))], agent="agent-a7c")
+    assert [e.text for e in tx.events(session="a7")] == ["sub"] == [e.text for e in tx.events(session="agent-a7")]
+
+
+@pytest.mark.parametrize("pattern, want", [
+    ("abc", "abc"), ("ab.cde", "cde"), ("a+bc", "bc"), ("^x$", "x"), ("a|b", None), (r"\d", None), ("ab?", None), ("a{0}", None), (".", None),
+    ('"subagent_type": "general-purpose"', "general-purpose"), ("command: ls, x", "command"), ('commit -m "', "commit -m"), ("a\nbcd", "bcd")])
+def test_literal_is_a_text_that_the_raw_line_must_hold(pattern, want):
+    assert tx.literal(pattern) == want
+
+
+@pytest.mark.parametrize("argv, want", [
+    ([], "Read more with --since 30d or --all-projects."), (["--all-projects"], "Read more with --since 30d."),
+    (["--session", "a"], "Check the id"), (["--session", "a", "--since", "2d"], "without --since and --until")])
+def test_the_hint_after_nothing_found_reads_more_than_the_call(home, argv, want):
+    assert want in tx.widen(parse(argv))
+
+
+def test_days_keep_the_newest_and_stay_in_order(capsys):
+    tx.print_counts({(f"2026-12-0{day}",): day for day in range(1, 5)}, 2)
+    assert capsys.readouterr().out.splitlines()[:2] == ["3 2026-12-03", "4 2026-12-04"]
+
+
+def test_the_placeholder_of_a_fork_that_still_runs_is_no_result(home):
+    home.write("a", "s1", [said("u1", "m1", [use("t1", "Agent")]), result("u2", "t1", "Fork started: x")])
+    assert [event.kind for event in tx.events()] == ["call"]

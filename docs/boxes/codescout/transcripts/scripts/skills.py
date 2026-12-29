@@ -29,7 +29,7 @@ def main(argv):
         if found:
             loads[found[1].strip(), "slash"] += 1
     if not loads:
-        print(f"0 skill loads. {tx.WIDEN}")
+        print(f"0 skill loads. {tx.widen(args)}")
         return 0
     ranked = sorted(loads.items(), key=lambda item: (-item[1], item[0]))
     for (name, how), count in ranked[:args.top]:

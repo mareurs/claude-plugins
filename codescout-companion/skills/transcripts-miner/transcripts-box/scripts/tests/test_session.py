@@ -37,13 +37,13 @@ def test_the_texts_in_order_and_the_calls_between_them_on_one_line(home, capsys)
 def test_calls_lists_each_call_and_why_it_failed(home, capsys):
     conversation(home)
     assert lines(capsys, "abc", "--calls")[2:4] == [
-        '2026-12-20 10:00:03 call Bash {"command": "ls"} -> exit: Exit code 1', '2026-12-20 10:00:03 call Read {"path": "x"}']
+        '2026-12-20 10:00:03 call Bash command: ls -> exit: Exit code 1', '2026-12-20 10:00:03 call Read path: x']
 
 
 def test_results_lists_the_answers(home, capsys):
     conversation(home)
     assert lines(capsys, "abc", "--results")[2:6] == [
-        '2026-12-20 10:00:03 call Bash {"command": "ls"}', '2026-12-20 10:00:03 call Read {"path": "x"}',
+        '2026-12-20 10:00:03 call Bash command: ls', '2026-12-20 10:00:03 call Read path: x',
         "2026-12-20 10:00:04 result Bash exit: Exit code 1", "2026-12-20 10:00:05 result Read ok: fine"]
 
 
@@ -115,3 +115,53 @@ def test_nothing_found_says_so(home, capsys):
 def test_the_session_flag_names_the_session_too(home, capsys):
     home.write("a", "s1", [said("u1", "m1", blocks("x"))])
     assert lines(capsys, "--session", "s1") == ["2026-12-20 10:00:00 said x"]
+
+
+def test_the_calls_of_each_agent_are_on_a_line_of_its_own(home, capsys):
+    home.write("a", "s1", [said("u1", "m1", [use("t1", "Bash")], second=1), said("u2", "m2", [use("t2", "Edit")], second=3)])
+    home.write("a", "s1", [said("u3", "m3", [use("t3", "Read")], second=2), said("u4", "m4", blocks("sub"), second=4)], agent="agent-7")
+    assert lines(capsys, "s1", "--agents") == [
+        "2026-12-20 10:00:01 (2 calls: Bash 1, Edit 1)", "2026-12-20 10:00:02 [agent-7] (1 call: Read 1)", "2026-12-20 10:00:04 [agent-7] said sub"]
+
+
+def test_two_subagents_with_one_prefix_are_refused_by_their_own_ids(home, capsys):
+    for sid, agent in (("s1", "agent-7"), ("s1", "agent-70"), ("s2", "agent-71")):
+        home.write("a", sid, [said(f"u{agent}", f"m{agent}", blocks("x"), session=sid)], agent=agent)
+    assert session.main(["agent-7"]) == 2
+    assert "agent-7 agent-70 agent-71" in capsys.readouterr().out
+
+
+def test_a_failure_after_until_still_belongs_to_the_call(home, capsys):
+    conversation(home)
+    assert lines(capsys, "abc", "--until", "2026-12-20T10:00:04")[-1].endswith("Read 1; 1 failed)")
+
+
+def test_a_long_input_and_an_empty_text(home, capsys):
+    home.write("a", "s1", [said("u1", "m1", blocks(" ")), said("u2", "m2", [use("t1", "Bash", command="x" * 300)], second=1)])
+    [only] = lines(capsys, "s1", "--calls")
+    assert only.endswith("x…") and len(only) < 210
+
+
+def test_ten_subagents_are_named(home, capsys):
+    for i in range(11):
+        home.write("a", "s1", [said(f"u{i}", f"m{i}", blocks("x"))], agent=f"agent-{i}")
+    assert lines(capsys, "s1")[-1].count("agent-") == 10 and "11 subagents" in lines(capsys, "s1")[-1]
+
+
+def test_the_worst_of_two_answers_is_the_exit_code(home, capsys):
+    for sid in ("abc1", "abc2", "xyz"):
+        home.write("a", sid, [said(f"u{sid}", f"m{sid}", blocks("x"), session=sid)])
+    assert session.main(["abc", "xyz"]) == 2
+
+
+def test_the_calls_of_two_copies_are_in_the_order_of_time(home, capsys):
+    home.write("a", "s1", [said("u1", "m1", [use("t1", "Bash")], second=1), said("u2", "m2", blocks("end"), second=9)])
+    home.write("b", "s1", [said("u3", "m3", [use("t2", "Bash")], second=5)])
+    assert lines(capsys, "s1") == ["2026-12-20 10:00:01 (2 calls: Bash 2)", "2026-12-20 10:00:09 said end"]
+
+
+def test_a_line_with_no_time_does_not_stop_the_output(home, capsys):
+    record = said("u1", "m1", blocks("x"))
+    del record["timestamp"]
+    home.write("a", "s1", [record, said("u2", "m2", blocks("y"))])
+    assert lines(capsys, "s1") == ["2026-12-20 10:00:00 said y"]

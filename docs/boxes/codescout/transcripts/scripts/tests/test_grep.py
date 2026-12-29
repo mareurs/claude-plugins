@@ -30,7 +30,7 @@ def test_each_kind_newest_first_with_its_session_and_the_totals(talk, capsys):
     assert lines(capsys, "needle")[1:] == [
         "2026-12-20 10:00:06 s2 said: Needle and needle",
         '2026-12-20 10:00:04 s1 result Bash: x "needle" é y',
-        '2026-12-20 10:00:03 s1 call Bash: {"command": "grep needle"}',
+        '2026-12-20 10:00:03 s1 call Bash: command: grep needle',
         "2026-12-20 10:00:02 s1 said: a needle here",
         "2026-12-20 10:00:01 s1 human: find the needle",
         "total: 5 in 2 sessions: 1 human, 2 said, 1 call, 1 result",
@@ -79,6 +79,26 @@ def test_a_bad_argument_names_what_is_allowed(home, capsys, argv):
     assert stop.value.code == 2 and ("is not one of" in (err := capsys.readouterr().err) or "not a regular expression" in err)
 
 
-@pytest.mark.parametrize("pattern, want", [("abc", "abc"), ("ab.cde", "cde"), ("a+bc", "bc"), ("^x$", "x"), ("a|b", None), (r"\d", None), ("ab?", None), ("a{0}", None), (".", None)])
-def test_literal(pattern, want):
-    assert grep.literal(pattern) == want
+@pytest.mark.parametrize("pattern", ['-m "fix: it"', 'command: git commit -m "fix', r'commit [^&]*-m "'])
+def test_the_input_of_a_call_is_searched_as_the_agent_wrote_it(home, capsys, pattern):
+    home.write("a", "s1", [said("u1", "m1", [use("t1", "Bash", command='git commit -m "fix: it"')])])
+    assert lines(capsys, pattern)[-1].startswith("total: 1 in")
+
+
+def test_by_tool_does_not_depend_on_how_the_expression_is_written(talk, capsys):
+    for pattern in ('"needle" é', "(needle.) é"):
+        assert lines(capsys, pattern, "--by", "tool")[1] == "1 Bash"
+
+
+def test_only_the_whole_id_is_this_session(talk, capsys, monkeypatch):
+    talk.write("a", "s11", [said("u9", "m9", blocks("needle"), session="s11")])
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s11")
+    assert lines(capsys, "needle")[-1].startswith("total: 5 in 2 sessions")
+
+
+def test_a_match_with_no_time_and_a_match_at_the_edge(home, capsys):
+    record = said("u1", "m1", blocks("12345pin12345"))
+    del record["timestamp"]
+    home.write("a", "s1", [record])
+    assert grep.main(["pin", "--session", "s1", "--chars", "5"]) == 0
+    assert capsys.readouterr().out.splitlines()[1] == "no time s1 said: 12345pin12345"

@@ -89,7 +89,7 @@ def main(argv):
             rows[call.name, call.failure, message(call)] += 1
             classes[call.failure] += 1
     if not rows:
-        print(f"0 failed calls of {sum(calls.values())}. {tx.WIDEN}")
+        print(f"0 failed calls of {sum(calls.values())}. {tx.widen(args)}")
         return 0
     for (name, failure, text), count in rows.most_common(args.top):
         print(f"{count} {name} {failure} {text}")

@@ -45,3 +45,14 @@ def test_by_day_stays_in_the_order_of_time(home, capsys):
         record["timestamp"] = f"2026-12-{day}T10:00:00Z"
     home.write("a", "s1", rows)
     assert lines(capsys, "--by", "day")[:2] == ["1 2026-12-20", "2 2026-12-21"]
+
+
+@pytest.mark.parametrize("pattern", ['"command": "git commit', '"command": ".*é', '"é"', 'commit -m "é"', "command: git .*é"])
+def test_input_is_matched_as_text_and_as_json(home, capsys, pattern):
+    home.write("a", "s1", [said("u1", "m1", [use("t1", "Bash", command='git commit -m "é"')])])
+    assert lines(capsys, "--input", pattern)[-1].startswith("total: 1 calls")
+
+
+def test_by_type_of_a_skill(home, capsys):
+    home.write("a", "s1", [said("u1", "m1", [use("t1", "Skill", skill="x:y")])])
+    assert lines(capsys, "--by", "type")[0] == "1 x:y"

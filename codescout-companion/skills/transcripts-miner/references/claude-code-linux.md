@@ -8,6 +8,7 @@ Read this only to change `tx.py`. Measured on 2026-12-25 on one workstation with
 - `<profile>/projects/<project folder>/<session id>/subagents/agent-<id>.jsonl`: one subagent. Its `sessionId` is the parent's.
 - A session moved to another profile leaves a copy: 44 of 964 session file names are in two or more profiles (all files on disk).
 - A fork or a resumed session writes earlier turns again into its own file, with the same `uuid`: 18,313 of 234,680 uuids are in two or more files. The copy has the new `sessionId` and `forkedFrom: {sessionId, messageUuid}`, which names the original (all 958 copies found in files of 30 days; a fork of a fork was not seen).
+- A prompt that reaches a session is copied into the file of each subagent that runs: a `queued_command` attachment with a new `uuid`, the same time and text, and the origin `unclassified`. 794 of 8,211 prompts of 6 days (2026-12-29); `tx` counts a prompt once by session, time and text.
 - A fork subagent repeats the `Agent` call that started it, with the same tool and message ids, a new `uuid` and a result that starts with `Fork started`. The answer is in the parent's file, so `tx` reads main conversations first and skips that placeholder.
 - The last line of a live session can be half written.
 
@@ -38,7 +39,8 @@ A few MCP servers write `Error: …` as plain text with no flag (5 calls of one 
 Measured on 2026-12-29: 7 days are 1.8 GB in 755 files, seven profiles, files in the disk cache, load of the machine 22 to 34.
 
 - To list 24,838 files takes 0.4 s. To read 7 days as bytes takes 0.4 s, and to parse the lines with a tool call 5.5 s. So `_read` tests the raw line first (`uuid`, marker, folder, `contains`) and parses what is left.
-- Of this repository: `session` 1 s, `grep` of plain words 3 s, of an expression with alternatives 8 s, `calls` 5 s, `errors` 5 s, `records` 10 s, with a plain `--kind` 2 s.
+- Of this repository: `session` 1 s, `records --kind <plain>` 2 s, `grep` of plain words 4 s, `calls`, `errors` and `cost` 4 to 5 s, `grep` with alternatives and `records` 6 s, `skills` 7 s. At a load above 50 they took up to 15 s.
 - Of all projects: tool calls 10 s, messages 5 s, prompts 6 s.
+- A test of the folder costs a search per worktree and line: 16 worktrees doubled the time of `grep`. `_folders` keeps only the names that hold no other name.
 - To send parsed records between processes costs as much as to parse them (pickle 4.6 s, unpickle 2.7 s), so the reader has one process.
 - `files(session=)` goes by the name of the file or a folder above it. 30 of 20,045 subagents lie in the folder of another session and are missed.

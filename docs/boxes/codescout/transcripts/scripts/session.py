@@ -2,8 +2,8 @@
 
     session.py <start of the session id> [<another id> ...] [--since 2026-12-28T10:00] [--until 2026-12-28T11:00]
 
-Prints the conversation of the whole session, in any project: `human` is a prompt that a person typed, `prompt` one
-that the harness sent or a command of the interface, `said` is text of the agent. The tool calls between two texts are
+Prints the conversation, in any project: its last 100 lines, or more with --last. `human` is a prompt that a person
+typed, `prompt` one that the harness sent or a command of the interface, `said` is text of the agent. The tool calls between two texts are
 one line with their counts; --calls lists them, --results adds what they answered. The id of a subagent
 (`agent-...`) prints its conversation; the last line names the subagents of a session. To find a text, use `grep`.
 """
@@ -24,19 +24,21 @@ def collapsed(calls, failed):
     return f"({len(calls)} call{'' if len(calls) == 1 else 's'}: {names}{f'; {bad} failed' if bad else ''})"
 
 
-def rows(events, args):
-    """(time, agent, text) of each line to print."""
-    failed = {event.id: event for event in events if event.kind == "result" and event.failure}
-    waiting = []
+def rows(events, failed, args):
+    """(time, agent, text) of each line to print, in the order of time."""
+    waiting, found = {}, []
+
+    def flush(agent):
+        calls = waiting.pop(agent, None)
+        if calls:
+            found.append((calls[0].time, agent, collapsed(calls, failed)))
+
     for event in events:
         if event.kind == "result" and not args.results:
             continue
         if event.kind == "call" and not (args.calls or args.results):
-            waiting.append(event)
+            waiting.setdefault(event.agent, []).append(event)
             continue
-        if waiting:
-            yield waiting[0].time, waiting[0].agent, collapsed(waiting, failed)
-            waiting = []
         text = tx.short(event.text, args.chars if event.kind in ("human", "said") else args.chars and min(args.chars, 160))
         if event.kind == "call":
             bad = failed.get(event.id)
@@ -44,34 +46,40 @@ def rows(events, args):
         elif event.kind == "result":
             text = f"{event.name} {event.failure or 'ok'}: {text}"
         if text.strip():
-            yield event.time, event.agent, f"{event.kind} {text}"
-    if waiting:
-        yield waiting[0].time, waiting[0].agent, collapsed(waiting, failed)
+            flush(event.agent)
+            found.append((event.time, event.agent, f"{event.kind} {text}"))
+    for agent in list(waiting):
+        flush(agent)
+    return sorted(found, key=lambda line: line[0])
 
 
 def show(args):
     print(tx.scope_line(args))
-    events = [event for event in tx.events(**tx.filters(args)) if event.time]
-    sessions = sorted({event.session for event in events})
-    if len(sessions) > 1:
-        print(f"NOT DONE — {args.session} is the start of {len(sessions)} sessions, give more of the id: {' '.join(sessions[:10])}")
+    where = tx.filters(args)
+    until = where.pop("until")
+    events = [event for event in tx.events(**where) if event.time]
+    failed = {event.id: event for event in events if event.kind == "result" and event.failure}  # also after --until
+    events = [event for event in events if not until or event.time < until]
+    main = [event for event in events if event.session.startswith(args.session)]
+    names = sorted({event.session for event in main} or {event.agent for event in events})
+    if len(names) > 1:
+        print(f"NOT DONE — {args.session} is the start of {len(names)} ids, give more of one: {' '.join(names[:10])}")
         return 2
     if not events:
-        print("0 events. Check the id: `cost --all-projects --since 30d` lists the sessions." if not (args.since or args.until)
-              else "0 events. Read more without --since and --until.")
+        print(f"0 events. {tx.widen(args)}")
         return 0
-    agents = Counter(event.agent for event in events if event.agent)
-    if not (args.agents or args.session.startswith("agent-")):
-        events = [event for event in events if not event.agent]
-    lines = list(rows(sorted(events, key=lambda event: event.time), args))
+    agents = Counter(event.agent for event in main if event.agent)
+    if main and not args.agents:
+        events = [event for event in main if not event.agent]
+    lines = rows(sorted(events, key=lambda event: event.time), failed, args)
     if args.last and len(lines) > args.last:
         print(f"({len(lines) - args.last} earlier lines: --last {len(lines)}, or a time in --since)")
         lines = lines[-args.last:]
     for time, agent, text in lines:
         print(f"{time:%Y-%m-%d %H:%M:%S} {f'[{agent}] ' if agent and args.agents else ''}{text}")
-    if agents and not (args.agents or args.session.startswith("agent-")):
-        names = " ".join(name for name, _ in agents.most_common(10))
-        print(f"({len(agents)} subagents, read one by its id or all with --agents: {names}{' …' if len(agents) > 10 else ''})")
+    if agents and not args.agents:
+        shown = " ".join(name for name, _ in agents.most_common(10))
+        print(f"({len(agents)} subagents, read one by its id or all with --agents: {shown}{' …' if len(agents) > 10 else ''})")
     return 0
 
 
