@@ -15,4 +15,6 @@ status_since: 2026-12-29
 
 **Not measured:** whether a failed Stop hook loses a session-bridge message.
 
-**What stops it:** the failures need heavy load; if they appear on a calm machine the cause is different.
+**Last try the same day:** 426 runs under strace -f -T while the load average fell from about 70 to 17: none over 4 s, slowest 1.05 s.
+
+**What stops it:** the failures need heavy load; if they appear on a calm machine the cause is different. To find the call, run the script under strace -f -T during the next heavy load and keep the calls of runs over 4 s.
