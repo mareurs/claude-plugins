@@ -1,12 +1,14 @@
 ---
 kind: entry
-status: fixing
+status: fixed-verified
 title: 'session-bridge: the reply address of a cross-session message is a socket path that is dead after the sender restarts'
+closed: 2026-12-29
 created: 2026-12-26
 entry_kind: friction
 log:
 - '2026-12-26 inbox created codescout:dccb64c1-06b5-49a7-8584-974c28ba712f'
 - '2026-12-29 inbox -> fixing codescout:e617abb0-2813-43ef-9fc7-99fef57f2ad2'
+- '2026-12-29 fixing -> fixed-verified codescout:e617abb0-2813-43ef-9fc7-99fef57f2ad2'
 severity: med
 status_since: 2026-12-29
 ---
@@ -24,3 +26,7 @@ status_since: 2026-12-29
 ## Now
 
 2026-12-29: dee9b864 on local `main`, and the binary with it is installed on the Linux workstation (`build.sh`, 2026-12-29); a session that ran before keeps its old server until it reconnects. The hint also names the call `session-bridge send_message(target="<session id>", ...)` for when the socket is gone. Tests: `tests/dm.test.ts`, `mcp-server/tests/hook_live.rs`. Close as fixed-verified when a reply to a restarted sender was seen to arrive.
+
+## Closed
+
+Fixed by dee9b864: the hint also names the call with the session id. **Measured live 2026-12-29:** a Claude Code session ended and was resumed under the same id with a new pid; `send_message(target="<session id>")` reached it in the running turn, and the session printed the text word for word. A session that loaded the mod or the server before the fix shows the old hint until it reloads.
