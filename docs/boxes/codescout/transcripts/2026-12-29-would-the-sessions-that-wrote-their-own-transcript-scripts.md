@@ -32,3 +32,19 @@ status_since: 2026-12-29
 **Scope:** Claude Code, all profiles, all projects, since 2026-12-26. Scripts of `grep` alone were not read.
 
 **Trap:** the first count of this question (34 sessions, 0 loaded) came from a script that did not remove copies and did not read its hits. The skill's session used the private `tx._read` and `tx._agent`: `records()` gives no path and no agent, and no reader function gives the records without a `uuid` (queue events), which 7 of the scripts named.
+
+## After the change (2026-12-29, commits 7a3104c4, ee9fd5e2, 74f58b61)
+
+The same 68 scripts against the new `session.py`, with `--last 0`:
+
+| Call | Half or more of the lines | Seconds, median and largest |
+|---|---|---|
+| the old `session` | 14 | not measured |
+| default | 21 | 0.9 and 2.9 |
+| `--chars 0` | 28 | 0.9 and 3.0 |
+| `--chars 0 --calls` | 38 | 0.9 and 3.0 |
+| `--chars 0 --results --agents` | 47 | 1.0 and 6.1 |
+
+The output of the whole session was compared, without the window of the script, so a covered line can stand in a long output. The default prints the last 100 lines only.
+
+**Two more traps, found in the review:** Claude Code copies a prompt into each subagent that runs (794 of 8,211 prompts of 6 days), and made-up transcripts with spaced JSON hid searches that gave a false 0 on real, compact files.

@@ -1,7 +1,7 @@
 ---
 kind: entry
 status: open
-title: 'transcripts-miner stays: give session the agent''s text and a time window, then promote the skill and measure again'
+title: 'transcripts-miner: release the new scripts, then promote the skill and count again after a week'
 created: 2026-12-25
 entry_kind: residual
 log:
@@ -26,10 +26,11 @@ codescout-companion 1.28.0 holds the skill: released locally on 2026-12-25 (626c
 
 **Measured the same day** (run entry of 2026-12-29 in `codescout/transcripts`): 35 sessions wrote 224 scripts of their own. The one session that loaded the skill had it named in its brief. Counts over two weeks or more gain from the skill, because copies made 5 of 18 numbers 17 to 20% too high. The largest class (96 scripts: what did session X say or do) gains nothing yet, because `session` prints no text of the agent and has no time window.
 
-**Proposed order, waits for the operator:**
-1. `session`: the agent's text, `--from`, `--to`, no cut on request, every copy of the session read. It should run with no box in the repository: most of these sessions work where there is none.
-2. `tx.records()`: the path, the agent and the records without a `uuid`.
-3. Promotion: an instruction that is read before the work starts (memory `where-agents-listen`), and a description that names the question "what did session X say or do". Measure the floor first, then the text.
-4. Count again after a week.
+**Done on 2026-12-29** (74f58b61, on local `main`, in no release): `session.py` prints the agent's text in a window of time; `grep.py`, `calls.py` and `records.py` answer the other classes; the scripts run from the skill with no box. Of 68 comparable scripts `session` covers 21 by default and 47 with every flag, 14 before.
+
+**Left:**
+1. Release codescout-companion, on the operator's word.
+2. Promotion: an instruction that is read before the work starts (memory `where-agents-listen`). Measure the floor first, then the text.
+3. Count again a week after the promotion: how many sessions write a transcript parser, how many load the skill.
 
 macOS was never tried.
