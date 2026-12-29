@@ -138,14 +138,23 @@ pub fn reply_call(id: &str) -> String {
 /// and the sender chose to write it for this one session. It stays untrusted, so every field goes
 /// through `clean` and the text ends with `AUTHORITY`. The reply hint is `SendMessage` to the
 /// author's socket when the author is a live Claude Code session with one (it reaches an idle
-/// session at once), else `reply_call` with the author's session id.
+/// session at once), else `reply_call` with the author's session id. The socket path holds the
+/// pid, so a restart of the author kills it: the hint names the session id for that case.
 pub fn render_direct(n: &Notice, name: Option<&str>, socket: Option<&Path>) -> String {
     let (name, id) = author_name_and_id(n, name);
     let at = utc_clock(n.at_ms);
     let refs: Vec<String> = n.refs.iter().map(|r| clean(r)).collect();
     let reply = if let Some(socket) = socket {
+        let gone = if n.author_session.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "; if that socket is gone, session-bridge send_message(target=\"{}\", message=…)",
+                clean(&n.author_session).replace('"', "'")
+            )
+        };
         format!(
-            " To reply: SendMessage(to=\"uds:{}\").",
+            " To reply: SendMessage(to=\"uds:{}\"){gone}.",
             clean(&socket.to_string_lossy())
         )
     } else if n.author_session.is_empty() {

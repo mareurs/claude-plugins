@@ -38,7 +38,7 @@ export const register: Register = on => {
     }
     const allowed = wakeAllowed(history, await $.clock.now())
     if (!allowed.ok) return next(e)
-    const own = rows.find(r => r.you)?.uds
+    const own = rows.find(r => r.you)
     try {
       const sent: any = await $.tool.call({ tool: 'SendMessage', to: 'uds:' + target.uds, message: dmText(a, own) } as any)
       if (sent.deny !== undefined || sent.isError) return next(e)

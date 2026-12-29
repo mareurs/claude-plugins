@@ -940,7 +940,8 @@ fn the_reply_hint_is_send_message_to_the_socket_of_a_live_claude_author() {
     let socket = e.roots.socks.join("5.sock");
     assert!(
         out.contains(&format!(
-            "To reply: SendMessage(to=\"uds:{}\").",
+            "To reply: SendMessage(to=\"uds:{}\"); if that socket is gone, session-bridge \
+             send_message(target=\"{AUTHOR_SESSION}\", message=…).",
             socket.display()
         )),
         "{out}"

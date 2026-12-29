@@ -241,7 +241,8 @@ works across repositories and profiles, for Claude Code sessions, Codex threads 
 - The plugin must be enabled in the receiver's profile. When no hook has run there, the result
   carries a warning.
 - The message says how to reply: `SendMessage(to="uds:<socket>")` when the sender is a live Claude
-  Code session with a messaging socket, else `post_notice(to=<sender session id>)`.
+  Code session with a messaging socket, else `post_notice(to=<sender session id>)`. A restart of the
+  sender kills that socket, so the first form also names `send_message(target=<sender session id>)`.
 - At a prompt or a tool call (`UserPromptSubmit`, `PostToolUse`) the hook also gives the user the
   title and the body: a top-level `systemMessage`, `Message from <name>: <title>` and under it the
   body (at most 600 characters, ended with `…` when cut). The model reads the whole text above;

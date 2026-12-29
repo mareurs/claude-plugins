@@ -44,7 +44,7 @@ test('an addressed notice to a Claude session with a socket goes by SendMessage,
 
   expect(calls.list).toEqual([{ tool: 'list_sessions', all: true }])
   expect(calls.send).toEqual([
-    { to: 'uds:/run/user/1000/cc-socks/2.sock', message: 'build done\nAll green.\n' + AUTHORITY + '\nReply: SendMessage(to="uds:/run/user/1000/cc-socks/1.sock")' },
+    { to: 'uds:/run/user/1000/cc-socks/2.sock', message: 'build done\nAll green.\n' + AUTHORITY + '\nReply: SendMessage(to="uds:/run/user/1000/cc-socks/1.sock"); if that socket is gone, session-bridge send_message(target="11111111-aaaa", message=…)' },
   ])
   expect(r.deny).toBeUndefined()
   expect(r.result[0].text).toContain('Sent to claude-plugins-b9 (codemode:4aeeff76) by SendMessage')
@@ -186,7 +186,7 @@ test('send_message to a Claude session goes the same way, by `target` or by `to`
     expect(r.result[0].text).toContain('Sent to claude-plugins-b9')
     await calls.clock.advance(60_000)
   }
-  const message = 'All green.\n' + AUTHORITY + '\nReply: SendMessage(to="uds:/run/user/1000/cc-socks/1.sock")'
+  const message = 'All green.\n' + AUTHORITY + '\nReply: SendMessage(to="uds:/run/user/1000/cc-socks/1.sock"); if that socket is gone, session-bridge send_message(target="11111111-aaaa", message=…)'
   expect(calls.send.map(s => s.message)).toEqual([message, message])
 })
 

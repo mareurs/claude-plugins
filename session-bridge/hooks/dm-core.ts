@@ -65,13 +65,14 @@ export function asNotice(a: Record<string, unknown>): Notice & { to?: unknown } 
 }
 
 // The native message: the title, the body, the refs, that it is information, and the way back when the
-// sender has a socket.
-export function dmText(n: Notice, ownUds: string | undefined): string {
+// sender has a socket. The socket path holds the pid, so a restart of the sender kills it; the session id
+// stays, and the bridge finds the new socket by it.
+export function dmText(n: Notice, own: Pick<Row, 'session' | 'uds'> | undefined): string {
   const refs = Array.isArray(n.refs) ? n.refs.map(String).filter(r => r !== '') : []
   const parts = [String(n.title ?? ''), String(n.body ?? '')]
   if (refs.length > 0) parts.push('Refs: ' + refs.join(', '))
   parts.push(AUTHORITY)
-  if (ownUds) parts.push('Reply: SendMessage(to="uds:' + ownUds + '")')
+  if (own?.uds) parts.push('Reply: SendMessage(to="uds:' + own.uds + '"); if that socket is gone, session-bridge send_message(target="' + own.session + '", message=…)')
   return parts.filter(p => p !== '').join('\n')
 }
 
