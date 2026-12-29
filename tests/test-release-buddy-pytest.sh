@@ -44,7 +44,7 @@ run() { OUT=$(PATH="$BIN" run_buddy_pytest "$BUDDY" 2>&1); RC=$?; }
 # ── Test 1: venv pytest is used when present ──
 new_sandbox; add_venv_pytest; add_python python3 yes
 run
-if echo "$OUT" | grep -q "VENV-PYTEST cwd=$BUDDY args=tests -q" && ! echo "$OUT" | grep -q SYS-PYTEST && [ $RC -eq 0 ]; then
+if echo "$OUT" | grep -q "VENV-PYTEST cwd=$BUDDY args=-q$" && ! echo "$OUT" | grep -q SYS-PYTEST && [ $RC -eq 0 ]; then
   pass "venv: .venv pytest runs from the buddy dir"
 else
   fail "venv: .venv pytest runs from the buddy dir" "rc=$RC out=$OUT"
@@ -53,7 +53,7 @@ fi
 # ── Test 2: no venv → system python3 -m pytest runs (the 0.11.8 gap) ──
 new_sandbox; add_python python3 yes
 run
-if echo "$OUT" | grep -q "SYS-PYTEST(python3) cwd=$BUDDY args=-m pytest tests -q" && [ $RC -eq 0 ]; then
+if echo "$OUT" | grep -q "SYS-PYTEST(python3) cwd=$BUDDY args=-m pytest -q$" && [ $RC -eq 0 ]; then
   pass "fallback: no venv → python3 -m pytest runs from the buddy dir"
 else
   fail "fallback: no venv → python3 -m pytest runs from the buddy dir" "rc=$RC out=$OUT"

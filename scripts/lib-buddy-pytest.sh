@@ -10,19 +10,21 @@
 # run. It used to skip without a line whenever the venv was absent, so a release
 # could claim "buddy pytest green" having never run it.
 #
+# No path argument: a skill keeps its own tests beside its scripts, outside buddy/tests.
+#
 # Returns pytest's exit status, so under `set -e` a red suite aborts the release.
 
 run_buddy_pytest() {
   local dir="$1"
   if [ -x "$dir/.venv/bin/pytest" ]; then
-    echo "▶ tests: buddy pytest (.venv)"; ( cd "$dir" && .venv/bin/pytest tests -q )
+    echo "▶ tests: buddy pytest (.venv)"; ( cd "$dir" && .venv/bin/pytest -q )
     return
   fi
   # No venv: fall back to the system python's pytest. Windows names it `python`.
   local py
   py="$(command -v python3 || command -v python || true)"
   if [ -n "$py" ] && "$py" -m pytest --version >/dev/null 2>&1; then
-    echo "▶ tests: buddy pytest ($py -m pytest)"; ( cd "$dir" && "$py" -m pytest tests -q )
+    echo "▶ tests: buddy pytest ($py -m pytest)"; ( cd "$dir" && "$py" -m pytest -q )
     return
   fi
   echo "⚠ tests: buddy pytest SKIPPED — no $dir/.venv and no pytest for python3/python"
