@@ -2,6 +2,7 @@
 //! fork and leaves its row in `asks.jsonl`. Checked on the real `serve` process with a stand-in
 //! target session and a stand-in `claude`.
 
+use serde_json::json;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -43,6 +44,14 @@ fn start_ticks(pid: u32) -> String {
     rest.split_whitespace().nth(22 - 3).unwrap().to_string()
 }
 
+fn cancel(stdin: &mut ChildStdin) {
+    writeln!(
+        stdin,
+        r#"{{"jsonrpc":"2.0","method":"notifications/cancelled","params":{{"requestId":1,"reason":"user"}}}}"#
+    )
+    .unwrap();
+}
+
 /// A number of its own for each temporary directory: the tests run at the same time.
 fn dir_number(dir: &Path) -> u64 {
     use std::os::unix::fs::MetadataExt;
@@ -51,6 +60,33 @@ fn dir_number(dir: &Path) -> u64 {
 
 fn running(pid: &str) -> bool {
     std::fs::read_to_string(format!("/proc/{pid}/status")).is_ok_and(|s| !s.contains("State:\tZ"))
+}
+
+/// The handshake of Claude Code, then an `ask_session` call with id 1.
+fn handshake_and_ask(server: &mut Child, target: &str) -> (ChildStdin, BufReader<ChildStdout>) {
+    let mut stdin = server.stdin.take().unwrap();
+    let mut stdout = BufReader::new(server.stdout.take().unwrap());
+    // The caller mark gives the call an identity on a machine
+    // where no Claude Code process holds this test run.
+    writeln!(stdin, r#"{{"jsonrpc":"2.0","id":0,"method":"initialize","params":{{"protocolVersion":"2025-06-18","capabilities":{{}},"clientInfo":{{"name":"t","version":"0"}}}}}}"#).unwrap();
+    let mut line = String::new();
+    stdout.read_line(&mut line).unwrap();
+    assert!(line.contains("\"id\":0"), "{line}");
+    writeln!(
+        stdin,
+        r#"{{"jsonrpc":"2.0","method":"notifications/initialized"}}"#
+    )
+    .unwrap();
+    let call = serde_json::json!({
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": {
+            "name": "ask_session",
+            "arguments": { "target": target, "question": "q" },
+            "_meta": { "io.github.mareurs/sessionBridgeCaller": "copilot-agent-host" },
+        },
+    });
+    writeln!(stdin, "{call}").unwrap();
+    (stdin, stdout)
 }
 
 /// A live Codex thread for discovery: an `app-server` process that holds the rollout open.
@@ -150,28 +186,7 @@ impl World {
             .env_remove("ANTIGRAVITY_CONVERSATION_ID")
             .spawn()
             .unwrap();
-        let mut stdin = server.stdin.take().unwrap();
-        let mut stdout = BufReader::new(server.stdout.take().unwrap());
-        // The handshake of Claude Code; the caller mark gives the call an identity on a machine
-        // where no Claude Code process holds this test run.
-        writeln!(stdin, r#"{{"jsonrpc":"2.0","id":0,"method":"initialize","params":{{"protocolVersion":"2025-06-18","capabilities":{{}},"clientInfo":{{"name":"t","version":"0"}}}}}}"#).unwrap();
-        let mut line = String::new();
-        stdout.read_line(&mut line).unwrap();
-        assert!(line.contains("\"id\":0"), "{line}");
-        writeln!(
-            stdin,
-            r#"{{"jsonrpc":"2.0","method":"notifications/initialized"}}"#
-        )
-        .unwrap();
-        let call = serde_json::json!({
-            "jsonrpc": "2.0", "id": 1, "method": "tools/call",
-            "params": {
-                "name": "ask_session",
-                "arguments": { "target": session, "question": "q" },
-                "_meta": { "io.github.mareurs/sessionBridgeCaller": "copilot-agent-host" },
-            },
-        });
-        writeln!(stdin, "{call}").unwrap();
+        let (stdin, stdout) = handshake_and_ask(&mut server, &session);
         let world = World {
             dir,
             target,
@@ -224,11 +239,7 @@ impl World {
 #[test]
 fn a_cancelled_call_stops_its_fork_and_is_metered() {
     let mut w = World::asking(Harness::Claude);
-    writeln!(
-        w.stdin.as_mut().unwrap(),
-        r#"{{"jsonrpc":"2.0","method":"notifications/cancelled","params":{{"requestId":1,"reason":"user"}}}}"#
-    )
-    .unwrap();
+    cancel(w.stdin.as_mut().unwrap());
     w.cancelled_row(Duration::from_secs(3));
     w.fork_is_gone();
     assert!(
@@ -278,4 +289,128 @@ fn a_server_stopped_by_a_signal_stops_a_codex_fork() {
         w.server.try_wait().unwrap()
     });
     w.fork_is_gone();
+}
+
+/// A server with one live OpenCode session, on the fake `opencode` CLI, and an ask to it.
+struct OcWorld {
+    dir: tempfile::TempDir,
+    server: Child,
+    stdin: Option<ChildStdin>,
+    _stdout: BufReader<ChildStdout>,
+}
+
+impl Drop for OcWorld {
+    fn drop(&mut self) {
+        let _ = self.server.kill();
+        let _ = self.server.wait();
+    }
+}
+
+impl OcWorld {
+    /// `listing_s`: how long the service takes to list its sessions, before any fork.
+    fn asking(listing_s: u32) -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        std::fs::create_dir_all(root.join("xdg/opencode")).unwrap();
+        std::fs::create_dir_all(root.join("state")).unwrap();
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as i64;
+        let row = json!({
+            "id": "ses_live1", "title": "t", "location": { "directory": root },
+            "time": { "created": 1, "updated": now },
+        });
+        let reader = json!({ "data": { "id": "ses_fork", "agent": "session-bridge-reader" } });
+        let script = json!({
+            "GET /api/session?limit=100":
+                { "out": json!({ "data": [row] }).to_string(), "sleep": listing_s },
+            "GET /api/session/active": { "out": "{\"data\":{}}" },
+            "GET /api/session/ses_live1": { "out": json!({ "data": row }).to_string() },
+            "POST /api/session/ses_live1/fork": { "out": "{\"data\":{\"id\":\"ses_fork\"}}" },
+            "POST /api/session/ses_fork/agent": { "out": "" },
+            "GET /api/session/ses_fork": { "out": reader.to_string() },
+            "POST /api/session/ses_fork/prompt": { "out": "{\"data\":{}}" },
+            "POST /api/experimental/session/ses_fork/wait": { "out": "", "sleep": 30 },
+            "POST /api/session/ses_fork/interrupt": { "out": "" },
+            "DELETE /api/session/ses_fork": { "out": "" },
+        });
+        std::fs::write(root.join("state/script.json"), script.to_string()).unwrap();
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fake-opencode.py");
+        let bin = root.join("opencode");
+        std::os::unix::fs::symlink(fixture, &bin).unwrap();
+        let mut server = Command::new(env!("CARGO_BIN_EXE_session-bridge"))
+            .arg("serve")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .env("SESSION_BRIDGE_OPENCODE_BIN", &bin)
+            .env("XDG_DATA_HOME", root.join("xdg"))
+            .env("XDG_STATE_HOME", root.join("sb-state"))
+            .env("CODEX_HOME", root.join("no-codex"))
+            .env_remove("CODEX_THREAD_ID")
+            .env_remove("CLAUDE_CODE_SESSION_ID")
+            .env_remove("ANTIGRAVITY_AGENT")
+            .env_remove("ANTIGRAVITY_CONVERSATION_ID")
+            .spawn()
+            .unwrap();
+        let data_dir = root.join("xdg/opencode").canonicalize().unwrap();
+        let target = format!("opencode:{}:ses_live1", data_dir.display());
+        let (stdin, stdout) = handshake_and_ask(&mut server, &target);
+        OcWorld {
+            dir,
+            server,
+            stdin: Some(stdin),
+            _stdout: stdout,
+        }
+    }
+
+    /// The API calls so far, one JSON array for each.
+    fn api_calls(&self) -> String {
+        std::fs::read_to_string(self.dir.path().join("state/argv.log")).unwrap_or_default()
+    }
+
+    fn wait_for_call(&self, call: &str) {
+        wait_for(Duration::from_secs(20), call, || {
+            self.api_calls().contains(call).then_some(())
+        });
+    }
+
+    fn wait_for_end(&mut self) {
+        wait_for(Duration::from_secs(15), "the server to end", || {
+            self.server.try_wait().unwrap()
+        });
+    }
+}
+
+/// The service owns an OpenCode fork, so the server must ask it to stop and remove the fork.
+#[test]
+fn a_server_that_ends_removes_an_opencode_fork() {
+    use nix::sys::signal::{kill, Signal};
+    for by_signal in [true, false] {
+        let mut w = OcWorld::asking(0);
+        w.wait_for_call("ses_fork/wait");
+        if by_signal {
+            let pid = nix::unistd::Pid::from_raw(w.server.id() as i32);
+            kill(pid, Signal::SIGTERM).unwrap();
+        } else {
+            drop(w.stdin.take());
+        }
+        w.wait_for_end();
+        let calls = w.api_calls();
+        assert!(calls.contains("ses_fork/interrupt"), "{by_signal}: {calls}");
+        assert!(calls.contains("DELETE"), "{by_signal}: {calls}");
+    }
+}
+
+#[test]
+fn an_ask_cancelled_before_its_fork_starts_none() {
+    let mut w = OcWorld::asking(2);
+    w.wait_for_call("/api/session?limit=100");
+    cancel(w.stdin.as_mut().unwrap());
+    // The end of stdin lets the running call finish first, so the log is complete at the end.
+    drop(w.stdin.take());
+    w.wait_for_end();
+    let calls = w.api_calls();
+    assert!(!calls.contains("/fork"), "{calls}");
 }
