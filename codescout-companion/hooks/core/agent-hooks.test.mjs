@@ -184,12 +184,12 @@ test('explore-inject follows the first repository that the brief names', async (
   const root = mkRoot();
   buildHooksWorld(root, sub([
     { git: 'home' }, { git: 'aaa' }, { git: 'zzz' }, { worktree: 'home-wt', of: 'home' },
-    { file: 'home/.mcp.json', content: MCP }, { mkdir: 'plain' },
+    { file: 'home/.mcp.json', content: MCP }, { mkdir: 'plain' }, { git: 'plain/inner' },
   ], root));
   const io = worldIo(root);
-  const directive = async (prompt) => {
+  const directive = async (prompt, cwd = 'home') => {
     const out = await exploreInjectInput({
-      tool_name: 'Agent', cwd: `${root}/home`, session_id: 's',
+      tool_name: 'Agent', cwd: `${root}/${cwd}`, session_id: 's',
       tool_input: { subagent_type: 'general-purpose', prompt },
     }, io, { HAS_CODESCOUT: 'true', BLOCK_READS: 'true' });
     return out && out.prompt.split('--- original task ---')[0];
@@ -203,6 +203,11 @@ test('explore-inject follows the first repository that the brief names', async (
   // a path in no repository decides nothing
   const plain = await directive(`Write the report to ${root}/plain . Work in ${root}/aaa on the task, not in ${root}/home .`);
   assert.ok(plain && plain.includes(`${root}/aaa`), plain);
+  // the same when the session's folder is in no repository, and for another repository inside it
+  const outside = await directive(`Write the report to ${root}/plain/out.md . Work in ${root}/aaa on the task.`, 'plain');
+  assert.ok(outside && outside.includes(`${root}/aaa`), outside);
+  const nested = await directive(`Compare with ${root}/plain/inner . Work in ${root}/aaa on the task.`, 'plain');
+  assert.ok(nested && nested.includes(`${root}/aaa`), nested);
   // a path that ends a sentence still counts where it stands
   const dot = await directive(`Work in ${root}/zzz. See also ${root}/aaa.`);
   assert.ok(dot.includes(`${root}/zzz`) && !dot.includes(`${root}/aaa`), dot);

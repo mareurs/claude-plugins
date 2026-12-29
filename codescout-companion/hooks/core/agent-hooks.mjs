@@ -93,13 +93,13 @@ async function firstForeignRoot(cwd, prompt, io) {
   const own = await repoId(cwd, io);
   for (const p of extractPaths(prompt)) {
     const exp = p.startsWith('~/') ? home + p.slice(1) : p;
-    if (exp === cwd || exp.startsWith(`${cwd}/`)) return ''; // short-circuit: under cwd
     let dir = (await isDir(exp, io)) ? exp : dirname(exp);
     while (dir && dir !== '/' && !(await isDir(dir, io))) dir = dirname(dir);
     if (!(await isDir(dir, io))) continue;
     const repo = await repoId(exp, io);
     if (!repo) continue; // a path in no repository decides nothing
     if (repo === own) return '';
+    if (exp.startsWith(`${cwd}/`)) continue; // another repo inside the session's folder is no foreign one
     const top = await topLevelOf(await io.realpath(dir), io);
     if (top) return top;
   }
