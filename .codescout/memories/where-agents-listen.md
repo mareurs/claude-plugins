@@ -20,6 +20,7 @@ Put an instruction where the agent reads it before the step it must change. Advi
 
 1. **An instruction, not a fact.** "Run X before you report Y" moved 6 of 6 fresh sessions; "the next session sees Y in X" moved 0 of 6.
 2. **Name the exact command, and tie it to a step the session will really take.** "Before you tell the operator what is still open" never fires in a session that edits (0 of 6).
+   The same holds for the description of a skill: name the step the agent takes just before it goes wrong. Try the description before a line in a start hook.
 3. **Say what the found thing decides.** A pointer makes a session find. Without "what is filed there decides the change" 6 of 6 found the ruling, changed the code against it and reported the conflict; with it 6 of 6 followed it.
 4. **Say what is not its task,** in the same text: "an entry about something else is not your task".
 5. **In SubagentStart put it first, as a numbered step:** the same line moved 0 of 17 subagents at the end of the payload and 11 of 12 as STEP 0. In SessionStart an instruction placed last was acted on too (12 of 12).
@@ -42,6 +43,7 @@ All: headless `claude -p`, sonnet, short sessions, small repositories, 6 runs a 
 | 2026-12-26 | text by session kind against one uniform text, 102 runs | equal on the three scenarios that ran both | `kinds.py` |
 | 2026-12-26 | the shipped earlier-sessions line, 42 runs | follows a filed ruling 6/6 (old line 0/6); an unrelated todo stays alone 6/6 | `kinds.py` arm s; Result K |
 | 2026-12-26 | the same line, wider cases, 36 runs | holds beside 5, 10 or 20 unrelated entries (18/18) and when only the body holds the rule (6/6); a ruling whose reason is dead was named by 6/6 and overruled by 5/6 | `kinds.py` |
+| 2026-12-29 | what makes a session load the skill transcripts-miner, 120 runs | the description that named a script one writes 8/16 on the two tasks that need one session; a line in CODESCOUT RULES 16/16; a description that names the step the agent really takes ("before you look into `~/.claude*/projects`") 16/16 with no byte at the start. Control 0/8 | `tests/acceptance/session-start/transcripts.py` |
 | 2026-12-26 | list of entries or one instruction in the hot view | memory `agent-dispatch-hooks` | `hotview.py` |
 
 Not measured: other models, Codex, long or multi-part first prompts, a change that comes at a later prompt, a ruling that a later entry replaces, a line in `server_instructions` with the present threshold (`docs/trackers/passover-start-text-wider-cases-2026-12-26.md` holds the next cases).

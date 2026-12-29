@@ -1,7 +1,7 @@
 ---
 kind: entry
 status: open
-title: 'transcripts-miner: release the new scripts, then promote the skill and count again after a week'
+title: 'transcripts-miner: release the new scripts and description, then count again from 2027-01-05 on'
 created: 2026-12-25
 entry_kind: residual
 log:
@@ -28,9 +28,10 @@ codescout-companion 1.28.0 holds the skill: released locally on 2026-12-25 (626c
 
 **Done on 2026-12-29** (74f58b61, on local `main`, in no release): `session.py` prints the agent's text in a window of time; `grep.py`, `calls.py` and `records.py` answer the other classes; the scripts run from the skill with no box. Of 68 comparable scripts `session` covers 21 by default and 47 with every flag, 14 before.
 
+**Promoted on 2026-12-29, by the description alone:** 120 headless runs (16.83 USD). With the old description 8 of 16 sessions loaded the skill for a question about one earlier session, with the new one 16 of 16, and 0 of 8 for a question about code. A line in the SessionStart text did no better, so none was added. Harness and limits: `tests/acceptance/session-start/transcripts.py`.
+
 **Left:**
-1. Release codescout-companion, on the operator's word.
-2. Promotion: an instruction that is read before the work starts (memory `where-agents-listen`). Measure the floor first, then the text.
-3. Count again a week after the promotion: how many sessions write a transcript parser, how many load the skill.
+1. Release codescout-companion, on the operator's word. Claude Code on this machine reads the checkout, so new sessions have it already.
+2. Count from 2027-01-05 on, with the method of the run entry: how many sessions write a transcript parser (35 in 4 days before), how many load the skill (1 before). The runs had 31 skills in the list and one request each; a real session has more of both.
 
 macOS was never tried.

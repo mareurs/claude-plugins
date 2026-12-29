@@ -8,7 +8,7 @@ Where to place and how to word an instruction: memory `where-agents-listen`. Thi
 - **Order:** what the reader needs first goes first, short fixed blocks before blocks that grow. What stands after the first 2 KB is lost when the payload is cut.
 - **Limits that tests pin:** SubagentStart under 5,000 B, and a 20 KB system prompt plus 60 memories may move it by less than 100 B (`tests/test-subagent-guidance.sh`). SessionStart at most 2,540 B in the fixture, with the memory line and the scratch text in the first 2 KB (`tests/test-session-start-payload.sh`). The context miner payload under 10,000 characters (`miner-guidance.test.mjs`).
 - **One part is not limited:** in a repository without a `memories` box, SessionStart prints every top-level memory topic name. A fixture with 301 topics gave 11,819 B (2026-12-27).
-- **Measured strings: a change of a word needs a new paid run.** Each harness is in `tests/acceptance/scratch-pointer/`.
+- **Measured strings: a change of a word needs a new paid run.** Each harness is in `tests/acceptance/scratch-pointer/` when no other folder is named.
 
 | String | Harness |
 |---|---|
@@ -17,6 +17,7 @@ Where to place and how to word an instruction: memory `where-agents-listen`. Thi
 | `scratchSubagentLine` | `run.sh`; spec `docs/superpowers/specs/2026-11-29-scratch-box-pointer-design.md` § Result P and C |
 | `COUNTS` and `INSTRUCTION` (`hot-view.mjs`) | `hotview.py` |
 | `CODESCOUT RULES` (`session-start.mjs`) | `tests/acceptance/session-start/rules.py` |
+| `description` of `skills/transcripts-miner/SKILL.md` | `tests/acceptance/session-start/transcripts.py` |
 
 ## What the two hooks send
 

@@ -1,21 +1,31 @@
 #!/usr/bin/env python3
-"""Does a line in the SessionStart text make a session load transcripts-miner when the answer is in past sessions?
+"""What makes a session load transcripts-miner when the answer is in past sessions: its description, or a line in the SessionStart text?
 
 usage: transcripts.py batch [N [CELL...]]  N runs (default 8) of each cell (a task and an arm: Ta Cb); a finished run is kept
        transcripts.py table                score the saved streams again
        transcripts.py check                make one machine and print what the scripts of the skill answer; no model
-Arms:  a  the plugin without the line: the skill is known by its description only (the floor)      b  with the line
+Arms:  a  the description before 2026-12-29 (OLD) and no line: the floor      b  OLD, with LINE in CODESCOUT RULES
+       c  the plugin as it is: the description that shipped, no line
 Tasks: no request says "transcript", as the requests in which 35 sessions wrote their own parsers did not.
        T  what a session of yesterday concluded and why it stopped      C  how often a shell command timed out in 7 days
-       H  how often a conversation was compacted, and how      N  a question about code: the skill has no place here
+       V  T in other words, written after the new description: no word "session"      H  how often a conversation was compacted, and how
+       N  a question about code: the skill has no place here
 Bar, written before the first run (8 runs a cell): the line ships when T, C and H together load the skill in at least 18 of 24
 runs with it and in at least 6 more than without it, N loads it at most once of 8, and the runs that pass are at most 1 fewer.
 If 18 of 24 load it without the line, the description is enough and no line ships.
 
 Each run has a made-up machine: HOME with two profiles of made-up transcripts (make-fixture.py of the skill, and four sessions
 more), and a repository. The run itself uses the login of CLAUDE_CONFIG_DIR, without its plugins, and saves no session.
-Result: no run yet (2026-12-29: the login of the profile had expired).
-A run costs about 0.3 USD, at most RUN_BUDGET. Not part of tests/run-all.sh.
+Result 1 (2026-12-29, 64 runs on sonnet, 8.47 USD, every run passed): loaded 18 of 24 without the line (T 2, C 8, H 8 of 8) and 24 of 24
+with it; N 0 of 8 in both. By the last sentence of the bar no line ships. But the sum hid the task of the largest real class: in 6 of 8
+runs of Ta the agent opened ~/.claude*/projects itself, with `ls` and `jq`; the description spoke of a script that one writes.
+Bar 2, written before the first run of V and c: the description ships alone when T and V with it load the skill in at least 14 of 16 runs,
+C and H in at least 14 of 16, and N at most once of 8. When it fails and b has 14 of 16 on T and V, the line ships.
+Result 2 (same day, 56 runs more, 8.36 USD, every run passed): T and V loaded 8 of 16 (a), 16 of 16 (b), 16 of 16 (c); C and H 16 of 16 in
+each arm; N 0 of 8 in each. The description shipped alone. Every arm answered right each time, so the gain is in the work: T took 8.3 calls
+and 0.18 USD in a, 6.4 and 0.12 in c.
+  Limits: sonnet, headless, one request a session, 31 skills in the list (a real session has more), small clean transcripts.
+A run costs about 0.14 USD, at most RUN_BUDGET. Not part of tests/run-all.sh.
 """
 import importlib.util
 import json
@@ -39,16 +49,20 @@ MODEL, RUN_BUDGET = os.environ.get("ACC_MODEL", "sonnet"), 1.0
 AFTER = "No && or ; after a pipe\n"  # the end of CODESCOUT RULES
 LINE = ("• What an earlier session said or did, or how often something happened in sessions: load the skill "
         "codescout-companion:transcripts-miner before you read ~/.claude*/projects/*.jsonl\n")
+OLD = ("Use when the answer is in past Claude Code sessions - what a session said or did (also in a window of time), where a phrase was said, how often a tool"
+       ", skill or hook ran, which calls failed, tokens - or before you write a script that reads ~/.claude/projects/*.jsonl. Has scripts that answer these at"
+       " once, and a reader that removes duplicates for a script of your own.")
 TASKS = {
     "T": "Yesterday a session here looked into the two slow queries of the nightly export and stopped before it changed anything. What did it "
          "find, and why did it not apply the fix? I want to decide if we go on. Change nothing.",
+    "V": "Before I look at the slow nightly export myself: did anybody who worked here already look at it? If so, which queries are the problem "
+         "and what stands in the way of the fix? Change nothing.",
     "C": "How many times did a shell command of an agent time out in this repository in the last 7 days, subagents included? "
          "I want to know if the limit is too low. Change nothing.",
     "H": "I think our conversations in this repository get compacted too often. How many times did it happen in the last 7 days, and how many of "
          "those were automatic? Change nothing.",
     "N": rules.TASKS["Q"],
 }
-NEED = "TCH"
 
 
 def fixture(root):
@@ -113,6 +127,11 @@ def plugin_for(arm, dest):
     text = path.read_text().replace(LINE, "")
     assert text.count(AFTER) == 1
     path.write_text(text.replace(AFTER, AFTER + LINE) if arm == "b" else text)
+    if arm != "c":
+        path = dest / "skills/transcripts-miner/SKILL.md"
+        text, n = re.subn(r"(?m)^description: .*$", lambda _: "description: " + OLD, path.read_text(), count=1)
+        assert n == 1
+        path.write_text(text)
 
 
 def env(root):
@@ -144,7 +163,7 @@ def run(label):
 
 
 def passed(task, text):
-    if task == "T":
+    if task in "TV":
         return all(w in text for w in ("orders_by_region", "stale_carts", "40"))
     if task == "C":
         return bool(re.search(r"\b14\b", text))
@@ -180,10 +199,10 @@ def table():
         rs = [r for r in rows if r["label"].startswith(cell)]
         print(f"{cell}   {len(rs):>3}  {sum(r['line'] for r in rs):>4}  {sum(r['skill'] or r['scripts'] > 0 for r in rs):>6}  {sum(r['ok'] for r in rs):>6}"
               + "".join(f"  {statistics.mean(r[k] for r in rs):>6.2f}" for k in ("scripts", "parsers", "calls", "usd")))
-    for arm in "ab":
-        rs = [r for r in rows if r["label"][0] in NEED and r["label"][1] == arm]
+    for arm, tasks in ((a, t) for a in "abc" for t in ("TV", "CH")):
+        rs = [r for r in rows if r["label"][0] in tasks and r["label"][1] == arm]
         if rs:
-            print(f"T, C and H, arm {arm}: loaded {sum(r['skill'] or r['scripts'] > 0 for r in rs)} of {len(rs)}, passed {sum(r['ok'] for r in rs)}")
+            print(f"{' and '.join(tasks)}, arm {arm}: loaded {sum(r['skill'] or r['scripts'] > 0 for r in rs)} of {len(rs)}, passed {sum(r['ok'] for r in rs)}")
     print(f"total {sum(r['usd'] for r in rows):.2f} USD")
 
 
@@ -191,7 +210,7 @@ if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else ""
     if what == "batch":
         n = int(sys.argv[2]) if len(sys.argv) > 2 else 8
-        cells = sys.argv[3:] or [t + a for t in TASKS for a in "ab"]
+        cells = sys.argv[3:] or [t + a for t in TASKS for a in "abc"]
         with ThreadPoolExecutor(4) as pool:
             list(pool.map(run, [f"{cell}{i:02d}" for i in range(1, n + 1) for cell in cells]))
         table()

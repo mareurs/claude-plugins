@@ -1,6 +1,6 @@
 ---
 name: transcripts-miner
-description: Use when the answer is in past Claude Code sessions - what a session said or did (also in a window of time), where a phrase was said, how often a tool, skill or hook ran, which calls failed, tokens - or before you write a script that reads ~/.claude/projects/*.jsonl. Has scripts that answer these at once, and a reader that removes duplicates for a script of your own.
+description: Use before you look into ~/.claude*/projects, and when the answer is in an earlier Claude Code session - what it found, said or did and why it stopped (also yesterday's, or in a window of time), where a phrase was said, how often a tool, skill, hook or compaction ran, which calls failed, tokens. Has scripts that answer these at once, and a reader that removes duplicates for a script of your own.
 ---
 
 # /codescout-companion:transcripts-miner
