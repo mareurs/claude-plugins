@@ -61,7 +61,7 @@ A second `apply` with the same mapping writes nothing and reports the files as `
 
 ## Environment facts
 
-- `apply` leaves an untracked `.codescout/` in the project (the write lock). Leave it. Never stage it, never delete it for the user.
+- `apply` leaves its write lock under `.codescout/`, which `.git/info/exclude` hides from git status. Never delete it for the user.
 - Mapping file: top-level keys come before any `[table]`; `[[sections]]` needs `source`. A date in `overrides` is a quoted `YYYY-MM-DD`.
 - The mapping path is inside the git directory. The commit names never include it.
 - The skill never pushes.

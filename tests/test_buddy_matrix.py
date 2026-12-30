@@ -210,15 +210,16 @@ def test_discover_suites_and_fleet_report(tmp_path: Path):
     suites = matrix.discover_suites(fixtures, only={"prompt-hamsa", "debugging-yeti"})
     assert [s[0] for s in suites] == ["debugging-yeti", "prompt-hamsa"]
 
+    cid = suites[1][2]["cases"][0]["id"]
     rdir = tmp_path / "prompt-hamsa-test"
     rdir.mkdir()
     (rdir / "runs.jsonl").write_text(
-        json.dumps({"arm": "without", "payload_sha256": "a", "model_label": "sonnet-5.6", "case_id": "c1", "rep": 1, "response_words": 100, "input_tokens": 500, "cost_usd": 0.01}) + "\n"
-        + json.dumps({"arm": "with", "payload_sha256": "b", "model_label": "sonnet-5.6", "case_id": "c1", "rep": 1, "response_words": 110, "input_tokens": 900, "cost_usd": 0.02}) + "\n"
+        json.dumps({"arm": "without", "payload_sha256": "a", "model_label": "sonnet-5.6", "case_id": cid, "rep": 1, "response_words": 100, "input_tokens": 500, "cost_usd": 0.01}) + "\n"
+        + json.dumps({"arm": "with", "payload_sha256": "b", "model_label": "sonnet-5.6", "case_id": cid, "rep": 1, "response_words": 110, "input_tokens": 900, "cost_usd": 0.02}) + "\n"
     )
     (rdir / "grades.jsonl").write_text(
-        json.dumps({"specialist": "prompt-hamsa", "arm": "without", "payload_sha256": "a", "model_label": "sonnet-5.6", "canonical_model": "claude-sonnet-5-6", "case_id": "c1", "axis": "value", "targets": ["P2"], "rep": 1, "deterministic": [], "criterion_scores": {"r1": 0.0}, "disagreements": [], "score": 0.0, "judge_cost_usd": 0.005}) + "\n"
-        + json.dumps({"specialist": "prompt-hamsa", "arm": "with", "payload_sha256": "b", "model_label": "sonnet-5.6", "canonical_model": "claude-sonnet-5-6", "case_id": "c1", "axis": "value", "targets": ["P2"], "rep": 1, "deterministic": [], "criterion_scores": {"r1": 1.0}, "disagreements": [], "score": 1.0, "judge_cost_usd": 0.005}) + "\n"
+        json.dumps({"specialist": "prompt-hamsa", "arm": "without", "payload_sha256": "a", "model_label": "sonnet-5.6", "canonical_model": "claude-sonnet-5-6", "case_id": cid, "axis": "value", "targets": ["P2"], "rep": 1, "deterministic": [], "criterion_scores": {"r1": 0.0}, "disagreements": [], "score": 0.0, "judge_cost_usd": 0.005}) + "\n"
+        + json.dumps({"specialist": "prompt-hamsa", "arm": "with", "payload_sha256": "b", "model_label": "sonnet-5.6", "canonical_model": "claude-sonnet-5-6", "case_id": cid, "axis": "value", "targets": ["P2"], "rep": 1, "deterministic": [], "criterion_scores": {"r1": 1.0}, "disagreements": [], "score": 1.0, "judge_cost_usd": 0.005}) + "\n"
     )
     fleet = matrix.generate_fleet_report(tmp_path, [s for s in suites if s[0] == "prompt-hamsa"], tag="test")
     assert len(fleet["suites"]) == 1
@@ -435,10 +436,17 @@ def test_generate_report_scores_current_run_arm_sha_on_cached_revert_and_keeps_a
     assert compared["rows"][0]["verdict"] == "EARNS_KEEP"
 
 
-def test_cmd_run_cached_revert_skips_ungraded_reverted_sha_and_persists_arms(tmp_path: Path):
+def test_cmd_run_cached_revert_skips_ungraded_reverted_sha_and_persists_arms(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
     """End-to-end cmd_run regression test: A -> B -> A with 0 live calls and an ungraded B run row."""
     import argparse
     import hashlib
+
+    def no_call(*_: object, **__: object) -> dict:
+        raise AssertionError("a cached run called a model")
+
+    monkeypatch.setattr(matrix, "call_model", no_call)
 
     lens_a = tmp_path / "lens_a.md"
     lens_a.write_text("Your lens: A.\n", encoding="utf-8")
@@ -456,6 +464,9 @@ def test_cmd_run_cached_revert_skips_ungraded_reverted_sha_and_persists_arms(tmp
     run_dir = tmp_path / "run"
     run_dir.mkdir()
     judges_sig = "hydrogen,sonnet-5.6"
+    case = matrix.load_suite(suite_file)["cases"][0]
+    run_sha = {"case_sha256": matrix.case_sha256(case)}
+    grade_sha = {**run_sha, "rubric_sha256": matrix.rubric_sha256(case)}
     runs = [
         {"arm": "without", "payload_sha256": sha_0, "model_label": "sonnet-5.6", "canonical_model": "claude-sonnet-5-6", "case_id": "c1", "rep": 1, "response": "r0", "response_words": 10, "input_tokens": 50, "cost_usd": 0.01},
         {"arm": "with", "payload_sha256": sha_a, "model_label": "sonnet-5.6", "canonical_model": "claude-sonnet-5-6", "case_id": "c1", "rep": 1, "response": "ra", "response_words": 12, "input_tokens": 60, "cost_usd": 0.01},
@@ -468,8 +479,8 @@ def test_cmd_run_cached_revert_skips_ungraded_reverted_sha_and_persists_arms(tmp
         {"specialist": "prompt-hamsa", "arm": "with", "payload_sha256": sha_a, "model_label": "sonnet-5.6", "canonical_model": "claude-sonnet-5-6", "case_id": "c1", "axis": "friction", "targets": [], "rep": 1, "judges_sig": judges_sig, "deterministic": [], "criterion_scores": {"r1": 1.0}, "disagreements": [], "score": 1.0, "judge_cost_usd": 0.005},
         {"specialist": "prompt-hamsa", "arm": "with", "payload_sha256": sha_b, "model_label": "sonnet-5.6", "canonical_model": "claude-sonnet-5-6", "case_id": "c1", "axis": "friction", "targets": [], "rep": 1, "judges_sig": judges_sig, "deterministic": [], "criterion_scores": {"r1": 0.0}, "disagreements": [], "score": 0.0, "judge_cost_usd": 0.005},
     ]
-    (run_dir / "runs.jsonl").write_text("\n".join(json.dumps(r) for r in runs) + "\n", encoding="utf-8")
-    (run_dir / "grades.jsonl").write_text("\n".join(json.dumps(g) for g in grades) + "\n", encoding="utf-8")
+    (run_dir / "runs.jsonl").write_text("\n".join(json.dumps({**r, **run_sha}) for r in runs) + "\n", encoding="utf-8")
+    (run_dir / "grades.jsonl").write_text("\n".join(json.dumps({**g, **grade_sha}) for g in grades) + "\n", encoding="utf-8")
 
     ns = argparse.Namespace(
         suite=str(suite_file),
@@ -491,3 +502,302 @@ def test_cmd_run_cached_revert_skips_ungraded_reverted_sha_and_persists_arms(tmp
     assert summary["arms"] == {"without": sha_0, "with": sha_a}
     assert summary["rows"][0]["verdict"] == "EARNS_KEEP"
     assert json.loads((run_dir / "arms.json").read_text(encoding="utf-8")) == {"without": sha_0, "with": sha_a}
+
+
+# --- Resume and report after an edit of the suite (every model call is a fake with 0.0 cost) ---
+
+
+def _case(message: str = "old prompt", claim: str = "old claim", pattern: str = "answer", cid: str = "c1") -> dict:
+    return {
+        "id": cid,
+        "axis": "value",
+        "user_message": message,
+        "rubric": [{"id": "r1", "claim": claim}],
+        "deterministic": [{"id": "d1", "type": "regex_any", "patterns": [pattern]}],
+    }
+
+
+class _Lab:
+    """Runs `cmd_run` or `cmd_fleet` over one suite in one run folder, with fake models that count their calls.
+
+    The fake judge scores 1 unless the claim or the user message holds the word "new". The fake
+    candidate answers in as many words as the message has, plus one.
+    """
+
+    def __init__(self, mode: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.mode = mode
+        self.root = tmp_path
+        self.run_dir = tmp_path / "runs" / "lab"
+        self.suite_file = tmp_path / "fixtures" / "lab" / "suite.yaml"
+        self.suite_file.parent.mkdir(parents=True)
+        (tmp_path / "lens.md").write_text("Lens text.\n", encoding="utf-8")
+        self.asked: list[str] = []
+        self.graded: list[str] = []
+        monkeypatch.setattr(matrix, "call_model", self._call_model)
+        monkeypatch.setattr(matrix, "grade_with_judge", self._grade_with_judge)
+
+    def _call_model(self, spec: str, preamble: str, message: str, cache_root: Path, **_: object) -> dict:
+        self.asked.append(message)
+        return {
+            "canonical_model": spec, "driver": "claude", "response": f"answer {message}", "input_tokens": 1,
+            "output_tokens": 1, "thinking_tokens": 0, "tool_activity_detected": False, "cost_usd": 0.0,
+            "duration_seconds": 0.0,
+        }
+
+    def _grade_with_judge(self, judge: str, case: dict, response: str, cache_root: Path) -> dict:
+        claim = case["rubric"][0]["claim"]
+        self.graded.append(claim)
+        score = 0 if "new" in f"{claim} {case['user_message']}".split() else 1
+        return {"judge": judge, "cost_usd": 0.0, "scores": {"r1": {"score": score}}}
+
+    def run(self, *cases: dict) -> tuple[int, int, dict]:
+        """One command over `cases`: (new candidate calls, new judge calls, the summary it wrote)."""
+        import argparse
+
+        self.suite_file.write_text(json.dumps({"specialist": "lab", "cases": list(cases)}), encoding="utf-8")
+        self.asked.clear()
+        self.graded.clear()
+        args = argparse.Namespace(
+            suite=str(self.suite_file), run_dir=str(self.run_dir), cases="",
+            fixtures_root=str(self.root / "fixtures"), run_root=str(self.root / "runs"),
+            only="", exclude="", group="", tag="", report_only=False,
+            models="sonnet-5.6", model_spec=[], arms=f"without,with={self.root / 'lens.md'}",
+            judges="sonnet-5.6,hydrogen", reps=1, claude_jobs=1, agy_jobs=1, codex_jobs=1,
+            max_usd=1.0, operator_approved_over_30=False,
+        )
+        assert (matrix.cmd_run if self.mode == "run" else matrix.cmd_fleet)(args) == 0
+        summary = json.loads((self.run_dir / "summary.json").read_text(encoding="utf-8"))
+        return len(self.asked), len(self.graded), summary
+
+    def rewrite(self, name: str, change) -> None:
+        path = self.run_dir / name
+        rows = [change(row) for row in matrix.read_jsonl(path)]
+        path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+
+
+@pytest.fixture(params=["run", "fleet"])
+def lab(request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Lab:
+    return _Lab(request.param, tmp_path, monkeypatch)
+
+
+def _without_hashes(row: dict) -> dict:
+    return {k: v for k, v in row.items() if k not in ("case_sha256", "rubric_sha256")}
+
+
+def test_case_and_rubric_hashes_cover_the_prompt_and_every_grading_criterion():
+    base = _case()
+    assert matrix.case_sha256(base) == matrix.sha256_short("old prompt")
+    assert matrix.case_sha256(_case(claim="new claim", pattern="x")) == matrix.case_sha256(base)
+    assert matrix.rubric_sha256(_case(message="new prompt")) == matrix.rubric_sha256(base)
+    assert matrix.rubric_sha256(_case(claim="new claim")) != matrix.rubric_sha256(base)
+    assert matrix.rubric_sha256(_case(pattern="x")) != matrix.rubric_sha256(base)
+    reordered = {**base, "rubric": [{"claim": "old claim", "id": "r1"}]}
+    assert matrix.rubric_sha256(reordered) == matrix.rubric_sha256(base)
+
+
+def test_an_edited_prompt_is_asked_and_graded_again_and_the_report_holds_only_it(lab: _Lab):
+    asked, graded, summary = lab.run(_case())
+    assert (asked, graded) == (2, 4)
+    assert summary["rows"][0]["arm_means"] == {"without": 1.0, "with": 1.0}
+    assert lab.run(_case())[:2] == (0, 0)  # the control: no edit, no call
+
+    asked, graded, summary = lab.run(_case(message="a longer new prompt"))
+    assert (asked, graded) == (2, 4)
+    row = summary["rows"][0]
+    assert row["arm_means"] == {"without": 0.5, "with": 0.5}  # d1 passes, r1 fails; 0.75 is the mean with the old rows
+    assert row["arm_n"] == {"without": 1, "with": 1}
+    assert row["arm_words"] == {"without": 5.0, "with": 5.0}
+    assert "0.50 (n=1)" in (lab.run_dir / "SUMMARY.md").read_text(encoding="utf-8")
+
+    # back to the first text: its answers and grades count again, with no call
+    asked, graded, summary = lab.run(_case())
+    assert (asked, graded) == (0, 0)
+    assert summary["rows"][0]["arm_means"] == {"without": 1.0, "with": 1.0}
+
+
+@pytest.mark.parametrize("edit", [{"claim": "new claim"}, {"pattern": "no such text"}], ids=["rubric", "deterministic"])
+def test_an_edited_criterion_is_graded_again_on_the_saved_answer(lab: _Lab, edit: dict):
+    lab.run(_case())
+    asked, graded, summary = lab.run(_case(**edit))
+    assert (asked, graded) == (0, 4)
+    assert summary["rows"][0]["arm_means"] == {"without": 0.5, "with": 0.5}
+    assert summary["rows"][0]["arm_n"] == {"without": 1, "with": 1}
+
+
+def test_an_edit_of_one_case_leaves_the_saved_rows_of_the_others(lab: _Lab, capsys: pytest.CaptureFixture):
+    lab.run(_case(), _case(cid="c2"))
+    capsys.readouterr()
+    asked, graded, summary = lab.run(_case(message="new prompt"), _case(cid="c2"))
+    assert (asked, graded) == (2, 4)
+    assert [row["arm_means"]["with"] for row in summary["rows"]] == [0.5, 1.0]
+    if lab.mode == "run":  # the four saved answers are not all of use: c1 was edited
+        assert "2 new calls (2 cached)" in capsys.readouterr().out
+
+
+def test_rows_without_hashes_do_not_satisfy_a_resume_and_the_command_says_so(lab: _Lab, capsys: pytest.CaptureFixture):
+    lab.run(_case())
+    lab.rewrite("runs.jsonl", _without_hashes)
+    lab.rewrite("grades.jsonl", lambda g: {**_without_hashes(g), "score": 0.0})
+    capsys.readouterr()
+
+    asked, graded, summary = lab.run(_case())
+    assert (asked, graded) == (2, 4)
+    assert summary["rows"][0]["arm_means"] == {"without": 1.0, "with": 1.0}
+    assert summary["rows"][0]["arm_n"] == {"without": 1, "with": 1}
+    notices = [line for line in capsys.readouterr().out.splitlines() if "without a prompt or rubric hash" in line]
+    assert len(notices) == 1
+    assert "2 rows of runs.jsonl" in notices[0] and "2 rows of grades.jsonl" in notices[0]
+
+
+def test_a_resume_with_no_row_without_a_hash_prints_no_notice(lab: _Lab, capsys: pytest.CaptureFixture):
+    lab.run(_case())
+    lab.run(_case())
+    assert "without a prompt or rubric hash" not in capsys.readouterr().out
+
+
+def _write_report_rows(run_dir: Path, rows: list[tuple[str, str, str | None, str | None, float]]) -> None:
+    """One run and one grade for each (arm, case id, case hash, rubric hash, score); 10 words for each 0.1 of the score."""
+    runs, grades = [], []
+    for arm, cid, case_sha, rubric_sha, score in rows:
+        base = {"specialist": "lab", "arm": arm, "payload_sha256": f"sha_{arm}", "model_label": "sonnet-5.6",
+                "canonical_model": "claude-sonnet-5-6", "case_id": cid, "axis": "value", "targets": [], "rep": 1}
+        if case_sha:
+            base["case_sha256"] = case_sha
+        runs.append({**base, "response_words": round(score * 100), "input_tokens": 1, "cost_usd": 0.0})
+        grade = {**base, "deterministic": [], "criterion_scores": {"r1": score}, "disagreements": [], "score": score}
+        grades.append({**grade, "rubric_sha256": rubric_sha} if rubric_sha else grade)
+    (run_dir / "runs.jsonl").write_text("".join(json.dumps(r) + "\n" for r in runs), encoding="utf-8")
+    (run_dir / "grades.jsonl").write_text("".join(json.dumps(g) + "\n" for g in grades), encoding="utf-8")
+
+
+def _cells(summary: dict) -> dict[str, dict]:
+    return {row["case_id"]: row["arm_means"] for row in summary["rows"]}
+
+
+def test_report_without_a_suite_takes_the_latest_revision_of_each_case(tmp_path: Path):
+    _write_report_rows(tmp_path, [
+        ("without", "c1", None, None, 0.9), ("with", "c1", None, None, 0.9),
+        ("without", "c1", "p1", "q1", 0.8), ("with", "c1", "p1", "q1", 0.8),
+        ("without", "c1", "p2", "q1", 0.7), ("with", "c1", "p2", "q1", 0.7),
+        ("without", "c1", "p2", "q2", 0.1), ("with", "c1", "p2", "q2", 0.3),
+        ("with", "c1", None, None, 0.9),  # a row without a hash never beats one with a hash, not even as the last one
+        ("without", "c2", None, None, 0.2), ("with", "c2", None, None, 0.6),
+    ])
+    summary = matrix.generate_report(tmp_path)
+    assert _cells(summary) == {"c1": {"without": 0.1, "with": 0.3}, "c2": {"without": 0.2, "with": 0.6}}
+    assert "belong to another prompt or rubric" in (tmp_path / "SUMMARY.md").read_text(encoding="utf-8")
+    # the answers belong to the prompt, so both rubrics of p2 share them, and those of p1 and the old rows are out
+    assert summary["rows"][0]["arm_words"] == {"without": 40.0, "with": 50.0}
+
+
+def test_report_without_a_suite_never_compares_two_prompts_across_arms(tmp_path: Path):
+    _write_report_rows(tmp_path, [
+        ("without", "c1", "p1", "q1", 0.2), ("old", "c1", "p1", "q1", 0.5), ("with", "c1", "p1", "q1", 0.8),
+        ("with", "c1", "p2", "q1", 0.9),
+    ])
+    summary = matrix.generate_report(tmp_path)
+    assert _cells(summary) == {"c1": {"without": None, "old": None, "with": 0.9}}
+    assert summary["rows"][0]["verdict"] == "N/A"
+
+
+def test_report_with_a_suite_takes_its_revision_and_old_rows_only_where_no_row_has_a_hash(
+    tmp_path: Path, capsys: pytest.CaptureFixture
+):
+    c1, c2 = _case(), _case(cid="c2")
+    p, q = matrix.case_sha256(c1), matrix.rubric_sha256(c1)
+    _write_report_rows(tmp_path, [
+        ("without", "c1", None, None, 0.9), ("with", "c1", None, None, 0.9),
+        ("without", "c1", p, q, 0.1), ("with", "c1", p, q, 0.3),
+        ("without", "c1", p, "other", 0.8), ("with", "c1", "other", q, 0.8),
+        ("without", "c2", None, None, 0.2), ("with", "c2", None, None, 0.6),
+    ])
+    summary = matrix.generate_report(tmp_path, {"specialist": "lab", "cases": [c1, c2]})
+    assert _cells(summary) == {"c1": {"without": 0.1, "with": 0.3}, "c2": {"without": 0.2, "with": 0.6}}
+    assert summary["rows"][0]["arm_words"]["with"] == 30.0
+    out = capsys.readouterr().out
+    assert "4 grades of c1 are left out" in out
+    assert "2 grades of c2 have no hash" in out
+    # the reader of the files is told too, not only the one who ran the command
+    assert [note.split(" ", 1)[1].split(":")[0] for note in summary["notes"]] == [
+        "grades of c1 are left out", "grades of c2 have no hash",
+    ]
+    text = (tmp_path / "SUMMARY.md").read_text(encoding="utf-8")
+    assert all(note in text for note in summary["notes"])
+
+
+def test_report_with_a_suite_drops_old_grades_of_a_case_with_a_new_answer_or_outside_the_suite(
+    tmp_path: Path, capsys: pytest.CaptureFixture
+):
+    c1, c2 = _case(), _case(cid="c2")
+    p, q = matrix.case_sha256(c1), matrix.rubric_sha256(c1)
+    _write_report_rows(tmp_path, [
+        ("without", "c1", p, q, 0.1), ("with", "c1", p, q, 0.3), ("with", "c2", None, None, 0.9),
+        ("with", "gone", None, None, 0.9), ("with", "gone", "p1", "q1", 0.9), ("with", "old", None, None, 0.9),
+    ])
+    # c2 was asked again, and the run stopped before its grade
+    with (tmp_path / "runs.jsonl").open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps({"arm": "with", "payload_sha256": "sha_with", "model_label": "sonnet-5.6",
+                             "case_id": "c2", "case_sha256": p, "rep": 1, "response_words": 70}) + "\n")
+        fh.write(json.dumps({"arm": "with", "payload_sha256": "sha_with", "model_label": "sonnet-5.6",
+                             "case_id": "old", "rep": 2, "tool_activity_detected": True}) + "\n")
+    summary = matrix.generate_report(tmp_path, {"specialist": "lab", "cases": [c1, c2]})
+    assert _cells(summary) == {"c1": {"without": 0.1, "with": 0.3}, "c2": {"without": None, "with": None}}
+    assert summary["rows"][1]["arm_words"]["with"] == 70.0
+    assert summary["tool_activity_leaks"] == 0
+    out = capsys.readouterr().out
+    assert "1 grades of c2 are left out" in out and "2 grades of gone are left out" in out
+    assert "1 grades of old are left out: the suite has no such case" in out
+
+
+def test_report_with_a_suite_that_matches_no_grade_is_refused_with_the_way_on(tmp_path: Path):
+    _write_report_rows(tmp_path, [("without", "c1", "p1", "q1", 0.2), ("with", "c1", "p1", "q1", 0.8)])
+    with pytest.raises(RuntimeError, match="matches the prompts and rubrics of the suite.*without --suite"):
+        matrix.generate_report(tmp_path, {"specialist": "lab", "cases": [_case()]})
+
+
+def test_report_without_a_suite_ignores_a_newer_revision_of_an_arm_text_that_is_not_active(tmp_path: Path):
+    _write_report_rows(tmp_path, [
+        ("without", "c1", "p1", "q1", 0.1), ("with", "c1", "p1", "q1", 0.3), ("with", "c1", "p2", "q1", 0.9),
+    ])
+    for name in ("runs.jsonl", "grades.jsonl"):
+        rows = matrix.read_jsonl(tmp_path / name)
+        rows[-1]["payload_sha256"] = "sha_other"
+        (tmp_path / name).write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    summary = matrix.generate_report(tmp_path, arm_shas={"without": "sha_without", "with": "sha_with"})
+    assert _cells(summary) == {"c1": {"without": 0.1, "with": 0.3}}
+
+
+def test_fleet_report_leaves_out_a_suite_with_no_grade_of_its_revision_and_names_it(
+    tmp_path: Path, capsys: pytest.CaptureFixture
+):
+    case = _case()
+    suites = []
+    for slug, revision in (("edited", ("p1", "q1")), ("same", (matrix.case_sha256(case), matrix.rubric_sha256(case)))):
+        (tmp_path / slug).mkdir()
+        _write_report_rows(tmp_path / slug, [("without", "c1", *revision, 0.2), ("with", "c1", *revision, 0.8)])
+        suites.append((slug, tmp_path / slug / "suite.yaml", {"specialist": slug, "cases": [case]}))
+
+    # a run that stopped before its first grade: after an edit of an arm text, and in a new folder
+    for slug in ("new-arm", "empty"):
+        (tmp_path / slug).mkdir()
+        _write_report_rows(tmp_path / slug, [("with", "c1", "p1", "q1", 0.8)] if slug == "new-arm" else [])
+        suites.append((slug, tmp_path / slug / "suite.yaml", {"specialist": slug, "cases": [case]}))
+    (tmp_path / "new-arm" / "arms.json").write_text(json.dumps({"with": "sha_new"}), encoding="utf-8")
+
+    fleet = matrix.generate_fleet_report(tmp_path, suites)
+    assert [suite["slug"] for suite in fleet["suites"]] == ["same"]
+    assert fleet["skipped"] == ["edited", "new-arm", "empty"]
+    assert "**Left out, no grade of the current arms, prompts and rubrics:** `edited`, `new-arm`, `empty`" in (
+        tmp_path / "FLEET_SUMMARY.md"
+    ).read_text(encoding="utf-8")
+    assert "edited/grades.jsonl" in capsys.readouterr().out
+
+    with pytest.raises(RuntimeError, match="edited"):
+        matrix.generate_fleet_report(tmp_path, suites[:1])
+
+
+def test_a_saved_answer_with_a_unicode_line_separator_is_one_row(tmp_path: Path):
+    rows = [{"response": "a\u2028b\u0085c"}, {"response": "d"}]
+    path = tmp_path / "runs.jsonl"
+    path.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8")
+    assert matrix.read_jsonl(path) == rows

@@ -17,6 +17,7 @@ Subcommands:
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 import hashlib
@@ -1000,11 +1001,55 @@ def read_jsonl(path: Path) -> list[dict[str, Any]]:
     if not path.exists():
         return []
     rows = []
-    for line in path.read_text(encoding="utf-8").splitlines():
+    # Not splitlines(): an answer may hold U+2028, which json.dumps(ensure_ascii=False) writes as it is.
+    for line in path.read_text(encoding="utf-8").split("\n"):
         line = line.strip()
         if line:
             rows.append(json.loads(line))
     return rows
+
+
+# --- Row identity: what a saved answer and a saved grade belong to ---
+
+
+def case_sha256(case: dict[str, Any]) -> str:
+    """Hash of the text a candidate is asked. An answer to another text is another answer."""
+    return sha256_short(case["user_message"])
+
+
+def rubric_sha256(case: dict[str, Any]) -> str:
+    """Hash of every criterion a grade rests on: the rubric of the judges and the deterministic checks."""
+    criteria = {"rubric": case.get("rubric", []), "deterministic": case.get("deterministic", [])}
+    return sha256_short(json.dumps(criteria, sort_keys=True, ensure_ascii=False))
+
+
+def run_key(row: dict[str, Any]) -> tuple[Any, ...]:
+    """Resume key of a row of runs.jsonl. A row without a hash gets None there, which no case has."""
+    return (
+        row["arm"],
+        row["payload_sha256"],
+        row["model_label"],
+        row["case_id"],
+        row.get("case_sha256"),
+        int(row["rep"]),
+    )
+
+
+def grade_key(row: dict[str, Any]) -> tuple[Any, ...]:
+    """Resume key of a row of grades.jsonl: its answer, the criteria and the judges."""
+    return (*run_key(row), row.get("rubric_sha256"), row["judges_sig"])
+
+
+def report_unhashed_rows(where: Path, runs: list[dict[str, Any]], grades: list[dict[str, Any]]) -> None:
+    """Say in one line how many saved rows a resume cannot check against the suite."""
+    n_runs = sum(1 for r in runs if not r.get("case_sha256"))
+    n_grades = sum(1 for g in grades if not (g.get("case_sha256") and g.get("rubric_sha256")))
+    if n_runs or n_grades:
+        print(
+            f"Not reused, without a prompt or rubric hash: {n_runs} rows of runs.jsonl and "
+            f"{n_grades} rows of grades.jsonl in {where}",
+            flush=True,
+        )
 
 
 class BudgetTracker:
@@ -1146,14 +1191,8 @@ def cmd_run(args: argparse.Namespace) -> int:
     )
     budget = BudgetTracker(max_usd=args.max_usd, initial_usd=prior_spend)
 
-    done_run_keys = {
-        (r["arm"], r["payload_sha256"], r["model_label"], r["case_id"], int(r["rep"]))
-        for r in existing_runs
-    }
-    run_by_key = {
-        (r["arm"], r["payload_sha256"], r["model_label"], r["case_id"], int(r["rep"])): r
-        for r in existing_runs
-    }
+    report_unhashed_rows(run_dir, existing_runs, existing_grades)
+    run_by_key = {run_key(r): r for r in existing_runs}
 
     cases = [c for c in suite["cases"] if not only_cases or c["id"] in only_cases]
     if not cases:
@@ -1180,12 +1219,13 @@ def cmd_run(args: argparse.Namespace) -> int:
         for arm_label, preamble, p_sha in arms:
             for m in models:
                 for case in cases:
-                    key = (arm_label, p_sha, m, case["id"], rep)
-                    if key not in done_run_keys:
+                    key = (arm_label, p_sha, m, case["id"], case_sha256(case), rep)
+                    if key not in run_by_key:
                         todo_tasks.append((key, arm_label, preamble, p_sha, m, case, rep))
 
+    n_cached = args.reps * len(arms) * len(models) * len(cases) - len(todo_tasks)
     print(
-        f"Candidate matrix: {len(todo_tasks)} new calls ({len(done_run_keys)} cached), "
+        f"Candidate matrix: {len(todo_tasks)} new calls ({n_cached} cached), "
         f"prior_spend=${prior_spend:.4f}, cap=${args.max_usd:.2f}",
         flush=True,
     )
@@ -1202,6 +1242,7 @@ def cmd_run(args: argparse.Namespace) -> int:
             "canonical_model": res["canonical_model"],
             "driver": res["driver"],
             "case_id": case["id"],
+            "case_sha256": case_sha256(case),
             "axis": case.get("axis", "unspecified"),
             "rep": rep,
             "response": res["response"],
@@ -1233,28 +1274,20 @@ def cmd_run(args: argparse.Namespace) -> int:
 
     # Phase 2: Deterministic + Cross-family blinded judge grading
     judges_sig = ",".join(sorted(judges))
-    done_grade_keys = {
-        (
-            g["arm"],
-            g["payload_sha256"],
-            g["model_label"],
-            g["case_id"],
-            int(g["rep"]),
-            g["judges_sig"],
-        )
-        for g in existing_grades
-    }
+    done_grade_keys = {grade_key(g) for g in existing_grades}
 
     case_map = {c["id"]: c for c in suite["cases"]}
     active_arm_pairs = {(arm_label, p_sha) for arm_label, _, p_sha in arms}
     todo_grades = []
     for key, r in run_by_key.items():
-        arm_label, p_sha, m, cid, rep = key
+        arm_label, p_sha, m, cid, c_sha, rep = key
         if cid not in case_map or (only_cases and cid not in only_cases):
+            continue
+        if c_sha != case_sha256(case_map[cid]):
             continue
         if m not in models or (arm_label, p_sha) not in active_arm_pairs or rep > args.reps:
             continue
-        gkey = (arm_label, p_sha, m, cid, rep, judges_sig)
+        gkey = (*key, rubric_sha256(case_map[cid]), judges_sig)
         if gkey not in done_grade_keys:
             todo_grades.append((gkey, r, case_map[cid]))
 
@@ -1285,6 +1318,8 @@ def cmd_run(args: argparse.Namespace) -> int:
             "model_label": r["model_label"],
             "canonical_model": r["canonical_model"],
             "case_id": r["case_id"],
+            "case_sha256": r["case_sha256"],
+            "rubric_sha256": rubric_sha256(case),
             "axis": case.get("axis", "unspecified"),
             "targets": case.get("targets", []),
             "rep": int(r["rep"]),
@@ -1332,6 +1367,44 @@ def _load_persisted_arm_shas(run_dir: Path) -> dict[str, str] | None:
     return out or None
 
 
+class NoCurrentGrades(RuntimeError):
+    """A run folder has no grade of the active arms, or none of the prompts and rubrics of the suite."""
+
+
+def _revision(row: dict[str, Any]) -> tuple[str | None, str | None]:
+    return row.get("case_sha256"), row.get("rubric_sha256")
+
+
+def _wanted_revisions(
+    suite: dict[str, Any] | None,
+    runs: list[dict[str, Any]],
+    grades: list[dict[str, Any]],
+    active_grades: list[dict[str, Any]],
+) -> dict[str, tuple[str | None, str | None]]:
+    """The one `(case_sha256, rubric_sha256)` of each case that a report counts; no other case counts.
+
+    With a suite: its own prompt and criteria. Without one: the last ones graded for the active arms,
+    one revision for all arms, because a delta between two prompts says nothing. Rows without hashes,
+    `(None, None)`, count only for a case that has no row with a hash.
+    """
+    if suite is None:
+        wanted: dict[str, tuple[str | None, str | None]] = {}
+        for g in active_grades:
+            if g.get("case_sha256") or g["case_id"] not in wanted:
+                wanted[g["case_id"]] = _revision(g)
+        return wanted
+    hashed = {row["case_id"] for row in (*runs, *grades) if row.get("case_sha256")}
+    return {
+        c["id"]: (case_sha256(c), rubric_sha256(c)) if c["id"] in hashed else (None, None)
+        for c in suite["cases"]
+    }
+
+
+def _grade_counts(grades: list[dict[str, Any]], what: str) -> list[str]:
+    """One note for each case of `grades`: how many there are, and `what` the report does with them."""
+    return [f"{n} grades of {cid} {what}" for cid, n in Counter(g["case_id"] for g in grades).items()]
+
+
 def generate_report(
     run_dir: Path,
     suite: dict[str, Any] | None = None,
@@ -1341,7 +1414,7 @@ def generate_report(
     runs = read_jsonl(run_dir / "runs.jsonl")
     grades = read_jsonl(run_dir / "grades.jsonl")
     if not grades:
-        raise RuntimeError(f"No grades found in {run_dir / 'grades.jsonl'}")
+        raise NoCurrentGrades(f"No grades found in {run_dir / 'grades.jsonl'}")
 
     requested_arm_shas = arm_shas if arm_shas is not None else _load_persisted_arm_shas(run_dir)
     if requested_arm_shas:
@@ -1350,7 +1423,7 @@ def generate_report(
             arm: sha for arm, sha in requested_arm_shas.items() if (arm, sha) in graded_pairs
         }
         if not latest_sha_for_arm:
-            raise RuntimeError(
+            raise NoCurrentGrades(
                 f"No grades found in {run_dir / 'grades.jsonl'} matching active arms {requested_arm_shas}"
             )
         arm_order = list(latest_sha_for_arm.keys())
@@ -1372,13 +1445,38 @@ def generate_report(
     filtered_runs = [
         r for r in runs if r["arm"] in latest_sha_for_arm and r["payload_sha256"] == latest_sha_for_arm[r["arm"]]
     ]
+    arm_seen_order = list(dict.fromkeys(g["arm"] for g in filtered_grades))
+
+    # One prompt and one set of criteria for each case: rows of another revision never share a mean.
+    wanted = _wanted_revisions(suite, runs, grades, filtered_grades)
+    kept = [g for g in filtered_grades if _revision(g) == wanted.get(g["case_id"])]
+    if not kept:
+        raise NoCurrentGrades(
+            f"No grade in {run_dir / 'grades.jsonl'} matches the prompts and rubrics of the suite: "
+            "run the suite again, or read the saved rows with `report <run-dir>` without --suite"
+        )
+    left_out = [g for g in filtered_grades if _revision(g) != wanted.get(g["case_id"])]
+    notes = _grade_counts(
+        [g for g in left_out if g["case_id"] in wanted],
+        "are left out: they belong to another prompt or rubric",
+    ) + _grade_counts(
+        [g for g in left_out if g["case_id"] not in wanted],
+        "are left out: the suite has no such case",
+    )
+    if suite:
+        notes += _grade_counts(
+            [g for g in kept if not g.get("case_sha256")],
+            "have no hash: counted, not checked against the suite",
+        )
+    filtered_grades = kept
+    filtered_runs = [
+        r
+        for r in filtered_runs
+        if r["case_id"] in wanted and r.get("case_sha256") == wanted[r["case_id"]][0]
+    ]
 
     if not requested_arm_shas:
         # Preserve chronological arm order for primary treatment when arm list was not persisted.
-        arm_seen_order: list[str] = []
-        for g in filtered_grades:
-            if g["arm"] not in arm_seen_order:
-                arm_seen_order.append(g["arm"])
         arms_present = sorted(
             latest_sha_for_arm.keys(),
             key=lambda a: (0 if a == "without" else 1 + arm_seen_order.index(a)),
@@ -1482,6 +1580,7 @@ def generate_report(
         f"- **Cross-family judge agreement:** {judge_agreement * 100:.1f}% ({total_llm_crit - total_disagree}/{total_llm_crit} criterion judgments)",
         f"- **Tool-activity leaks detected:** {tool_leaks}",
         f"- **Total cumulative spend in run dir:** ${total_candidate_usd + total_judge_usd:.4f} (candidates=${total_candidate_usd:.4f}, judges=${total_judge_usd:.4f})",
+        *(f"- **Note:** {note}" for note in notes),
         "",
         "## Per-Case × Per-Model Matrix",
         "",
@@ -1529,6 +1628,7 @@ def generate_report(
             "judges": round(total_judge_usd, 4),
             "total": round(total_candidate_usd + total_judge_usd, 4),
         },
+        "notes": notes,
         "rows": matrix_rows,
     }
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
@@ -1568,6 +1668,7 @@ def generate_fleet_report(
 ) -> dict[str, Any]:
     """Generate per-suite SUMMARY.md and an aggregated FLEET_SUMMARY.md across all suites."""
     fleet_rows: list[dict[str, Any]] = []
+    skipped: list[str] = []
     total_cand_usd = 0.0
     total_judge_usd = 0.0
 
@@ -1576,11 +1677,16 @@ def generate_fleet_report(
         rdir = run_root / f"{slug}{suffix}"
         if not (rdir / "grades.jsonl").exists():
             continue
-        summary = generate_report(
-            rdir,
-            suite,
-            arm_shas=suite_arm_shas.get(slug) if suite_arm_shas else None,
-        )
+        try:
+            summary = generate_report(
+                rdir,
+                suite,
+                arm_shas=suite_arm_shas.get(slug) if suite_arm_shas else None,
+            )
+        except NoCurrentGrades as exc:
+            print(f"Left out of the fleet report: {slug}. {exc}", flush=True)
+            skipped.append(slug)
+            continue
         total_cand_usd += summary["spend_usd"]["candidates"]
         total_judge_usd += summary["spend_usd"]["judges"]
 
@@ -1626,6 +1732,11 @@ def generate_fleet_report(
             }
         )
 
+    if skipped and not fleet_rows:
+        raise NoCurrentGrades(
+            f"No suite under {run_root} has a grade of its current arms, prompts and rubrics: {', '.join(skipped)}"
+        )
+
     lines = [
         "# Buddy Fleet Evaluation Matrix",
         "",
@@ -1633,6 +1744,14 @@ def generate_fleet_report(
         f"- **Suites evaluated:** {len(fleet_rows)}",
         f"- **Total fleet spend:** ${total_cand_usd + total_judge_usd:.4f} "
         f"(candidates=${total_cand_usd:.4f}, judges=${total_judge_usd:.4f})",
+        *(
+            [
+                "- **Left out, no grade of the current arms, prompts and rubrics:** "
+                + ", ".join(f"`{slug}`" for slug in skipped)
+            ]
+            if skipped
+            else []
+        ),
         "",
         "## Fleet Overview (4-Model Mean per Axis: `without` -> legacy `with` -> `modern`)",
         "",
@@ -1673,6 +1792,7 @@ def generate_fleet_report(
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "total_spend_usd": round(total_cand_usd + total_judge_usd, 4),
         "suites": fleet_rows,
+        "skipped": skipped,
     }
     run_root.mkdir(parents=True, exist_ok=True)
     (run_root / "fleet_summary.json").write_text(json.dumps(fleet_out, indent=2) + "\n", encoding="utf-8")
@@ -1738,22 +1858,17 @@ def cmd_fleet(args: argparse.Namespace) -> int:
             float(g.get("judge_cost_usd", 0.0)) for g in ex_grades
         )
 
-        run_by_key = {
-            (r["arm"], r["payload_sha256"], r["model_label"], r["case_id"], int(r["rep"])): r
-            for r in ex_runs
-        }
-        done_grade_keys = {
-            (g["arm"], g["payload_sha256"], g["model_label"], g["case_id"], int(g["rep"]), g["judges_sig"])
-            for g in ex_grades
-        }
+        report_unhashed_rows(rdir, ex_runs, ex_grades)
+        run_by_key = {run_key(r): r for r in ex_runs}
+        done_grade_keys = {grade_key(g) for g in ex_grades}
         case_map = {c["id"]: c for c in suite["cases"]}
 
         for rep in range(1, args.reps + 1):
             for arm_label, preamble, p_sha in arms:
                 for m in models:
                     for case in suite["cases"]:
-                        rkey = (arm_label, p_sha, m, case["id"], rep)
-                        gkey = (arm_label, p_sha, m, case["id"], rep, judges_sig)
+                        rkey = (arm_label, p_sha, m, case["id"], case_sha256(case), rep)
+                        gkey = (*rkey, rubric_sha256(case), judges_sig)
                         if rkey not in run_by_key:
                             cand_tasks.append((slug, rdir, specialist, arm_label, preamble, p_sha, m, case, rep))
                         elif gkey not in done_grade_keys:
@@ -1795,6 +1910,8 @@ def cmd_fleet(args: argparse.Namespace) -> int:
             "model_label": r["model_label"],
             "canonical_model": r["canonical_model"],
             "case_id": r["case_id"],
+            "case_sha256": r["case_sha256"],
+            "rubric_sha256": rubric_sha256(case),
             "axis": case.get("axis", "unspecified"),
             "targets": case.get("targets", []),
             "rep": int(r["rep"]),
@@ -1834,6 +1951,7 @@ def cmd_fleet(args: argparse.Namespace) -> int:
             "canonical_model": res["canonical_model"],
             "driver": res["driver"],
             "case_id": case["id"],
+            "case_sha256": case_sha256(case),
             "axis": case.get("axis", "unspecified"),
             "rep": rep,
             "response": res["response"],
@@ -2292,7 +2410,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     prep = sub.add_parser("report", help="Regenerate SUMMARY.md and summary.json from an existing run-dir.")
     prep.add_argument("run_dir", help="Path to run directory")
-    prep.add_argument("--suite", default="", help="Optional path to suite.yaml for ordering/metadata")
+    prep.add_argument("--suite", default="", help="Count only the rows of this suite.yaml's prompts and rubrics (default: the last graded revision of each case)")
     prep.set_defaults(func=cmd_report)
 
     pf = sub.add_parser("fleet", help="Run/resume and grade multiple suites concurrently in one global pool.")

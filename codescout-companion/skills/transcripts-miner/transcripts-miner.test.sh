@@ -13,7 +13,7 @@ fail() { echo "FAIL: $1 -- $2"; FAIL=$((FAIL+1)); }
 has() { grep -qF -- "$1" "$SKILL" 2>/dev/null && pass "SKILL.md names: $1" || fail "SKILL.md names: $1" "absent"; }
 
 for text in 'codescout transcripts search' 'codescout box new' '--project <main>' '--hidden' \
-            '/.codescout/derived.db*' 'references/claude-code-linux.md' 'buddy:codescout-pika' \
+            '`box new` adds the line `/.codescout/derived.db*` to `.gitignore` when the file lacks it' 'warning: .gitignore also holds changes no commit has' 'references/claude-code-linux.md' 'buddy:codescout-pika' \
             'tool_error' 'refused' 'timeout' 'exit'; do
   has "$text"
 done

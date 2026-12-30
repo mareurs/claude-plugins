@@ -211,12 +211,32 @@ firstwrite f1a box add --kind note --title First
 surveycall "$TMP/f3" f3w box new runtime --title Runtime
 [ "$RC" = "0" ] && [ "$ST" = '?? .codescout/|?? docs/|' ] && pass "F: box new leaves a .gitignore that holds .hidden/ as it is" || fail "F: box new, .hidden/ present" "rc $RC, status '$ST'"
 # F2 has no line, F4 a line without the leading slash, F5 the right line but not committed
+# The first write opts each of them in: it makes the skeleton, leaves the line in .gitignore once, and commits nothing.
 for base in f2 f4 f5; do for w in 'new runtime --title Runtime' 'add --kind note --title First'; do
-  own=''; [ "$base" = f5 ] && own='?? .gitignore|'  # the fixture's own change
+  want='?? .codescout/|?? .gitignore|?? docs/|'; [ "$base" = f4 ] && want="$SKELETON"  # only F4 commits a .gitignore
   surveycall "$TMP/$base" "${base}w" box $w
-  [ "$RC" = "2" ] && [ "$ST" = "$own" ] && printf '%s' "$OUT" | grep 'NOT DONE' | grep -qF '/.codescout/derived.db*' \
-    && pass "F: box ${w%% *} without the committed derived-db line ($base): exit 2, NOT DONE names the line, nothing written" || fail "F: box ${w%% *}, $base" "rc $RC, status '$ST', out: $(printf '%s' "$OUT" | head -c 300)"
+  [ "$RC" = "0" ] && [ "$ST" = "$want" ] && [ -f .codescout/harness.md ] && [ -f docs/boxes/runtime/runtime/readme.md ] \
+    && pass "F: box ${w%% *} without the committed derived-db line ($base): exit 0, the skeleton and the root ledger, uncommitted" || fail "F: box ${w%% *}, $base" "rc $RC, status '$ST', out: $(printf '%s' "$OUT" | head -c 300)"
+  [ "$(grep -cxF '/.codescout/derived.db*' .gitignore)" = "1" ] && grep -qxF '.hidden/' .gitignore \
+    && pass "F: after box ${w%% *} ($base) .gitignore holds the derived-db line once, and .hidden/" || fail "F: .gitignore after box ${w%% *}, $base" "$(tr '\n' '|' < .gitignore)"
+  said=yes; [ "$base" = f5 ] && said=no  # F5 has the line already
+  got=no; printf '%s' "$OUT" | grep -qF 'added the line /.codescout/derived.db* to .gitignore' && got=yes
+  [ "$got" = "$said" ] && pass "F: box ${w%% *} ($base) says that it added the derived-db line: $said" || fail "F: note of box ${w%% *}, $base" "want $said, out: $(printf '%s' "$OUT" | head -c 400)"
+  printf '%s\n' "$OUT" | grep -E '^(commit it|skeleton): +git add ' | grep -qF ' .gitignore' \
+    && pass "F: a printed git add line of box ${w%% *} ($base) names .gitignore" || fail "F: git add line of box ${w%% *}, $base" "out: $(printf '%s' "$OUT" | head -c 600)"
 done; done
+# another change in .gitignore, staged or in a file git does not track: the write warns, in the words that the skills quote
+WARNING='warning: .gitignore also holds changes no commit has'
+for how in staged untracked; do
+  base=f4; [ "$how" = untracked ] && base=f2
+  cp -r "$TMP/$base" "$TMP/dirty-$how" && cd "$TMP/dirty-$how" && printf 'peer\n' >> .gitignore || exit 1
+  [ "$how" = staged ] && git add .gitignore
+  OUT=$(codescout box new runtime --title Runtime 2>&1); RC=$?
+  [ "$RC" = "0" ] && printf '%s' "$OUT" | grep -qF "$WARNING" \
+    && pass "F: box new warns of another change in .gitignore ($how)" || fail "F: box new, .gitignore dirty ($how)" "rc $RC, out: $(printf '%s' "$OUT" | head -c 400)"
+done
+printf '%s' "$(cd "$TMP/f2" && cp -r . "$TMP/clean" && cd "$TMP/clean" && codescout box new runtime --title Runtime 2>&1)" | grep -qF "$WARNING" \
+  && fail "F: box new with a clean .gitignore" "it warns" || pass "F: box new with no other change in .gitignore does not warn"
 # F6: .codescout/ is there and the root ledger is not: check --json refuses with not_done, and box --json does not refuse
 ( mkf "$TMP/f6" derived && mkdir .codescout && printf 'x = 1\n' > .codescout/project.toml && git add .codescout && git commit -qm config ) || fail "fixture repo F6" "could not make the repository"
 surveycall "$TMP/f6" f6c box check --json
