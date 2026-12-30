@@ -190,8 +190,8 @@ class CodescoutMissing(ExportError):
     """The codescout binary is not on PATH."""
 
 
-def codescout_json(args: list[str], project: Path):
-    """Run `codescout <args> --json` in the project. Return the parsed object, or None on failure."""
+def codescout_call(args: list[str], project: Path):
+    """Run `codescout <args> --json` in the project. Return (parsed object or None, reason of a failure)."""
     try:
         proc = subprocess.run(
             ["codescout", *args, "--json"],
@@ -199,14 +199,21 @@ def codescout_json(args: list[str], project: Path):
         )
     except FileNotFoundError as exc:
         raise CodescoutMissing from exc
-    except subprocess.SubprocessError:
-        return None
-    if proc.returncode != 0:
-        return None
+    except subprocess.TimeoutExpired:
+        return None, f"no answer in {TIMEOUT_S} s"
     try:
-        return json.loads(proc.stdout)
+        answer = json.loads(proc.stdout)
     except json.JSONDecodeError:
-        return None
+        answer = None
+    if proc.returncode == 0:
+        return answer, "" if answer is not None else "its answer is not JSON"
+    refusal = (answer.get("not_shown") or answer.get("not_done")) if isinstance(answer, dict) else None
+    return None, refusal or proc.stderr.strip() or f"exit {proc.returncode}"
+
+
+def codescout_json(args: list[str], project: Path):
+    """Run `codescout <args> --json` in the project. Return the parsed object, or None on failure."""
+    return codescout_call(args, project)[0]
 
 
 def read_box(key: str, project: Path):
@@ -237,17 +244,12 @@ def render_entry(entry: dict, scrub) -> list[str]:
 
 def build(project: Path, only: list[str], on: bool):
     """Return (markdown, entry count, box count, summary). Raise ExportError when nothing is readable."""
-    index = codescout_json(["box"], project)
+    index, reason = codescout_call(["box"], project)
+    if index is None and "no boxes in this repository" not in reason:
+        raise ExportError(f"codescout does not list the boxes of {project}: {reason}")
     if not isinstance(index, dict) or not index.get("collections"):
         raise ExportError(f"no boxes found in {project}. Run it inside a repository that has a codescout box.")
     boxes = [c["key"] for c in index["collections"]]
-    # A bare `codescout box` makes the skeleton of a repository that has none (the index and the
-    # `runtime` ledger) and says so in `skeleton`. Show what it made, so the user can commit or remove it.
-    made = index.get("skeleton") or []
-    for line in made:
-        print(line, file=sys.stderr)
-    if made and boxes == ["runtime"]:
-        raise ExportError(f"no boxes found in {project}. The first codescout box call made the skeleton (the lines above); there is nothing to export yet.")
     if only:
         unknown = [k for k in only if k not in boxes]
         if unknown:

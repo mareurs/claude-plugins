@@ -136,8 +136,9 @@ git mv "docs/boxes/codescout/layout/$KEYE.md" "docs/boxes/codescout/layout/2000-
 E3=$(printf "$ROW" deferred | codescout box codescout/layout record 2>&1)
 printf '%s\n' "$E3" | grep -q '^filed ' && pass "after a drop, a row of a later day is filed" || fail "later-day row after a drop" "$E3"
 
-# repo F: a git repository with one commit and NO root ledger (not newrepo: it makes the root ledger). Each of the four
-# survey calls runs alone, in a fresh copy of the repository, and `git status --short` is read after it. F1 holds a
+# repo F: a git repository with one commit and NO root ledger (not newrepo: it makes the root ledger). Each call
+# (the four survey calls, then the first writes) runs alone, in a fresh copy of the repository, and `git status --short` is
+# read after it. F1 holds a
 # committed .gitignore with the derived-db line `/.codescout/derived.db*`; F2 holds a README only; F3 also holds `.hidden/`;
 # F4 holds the derived-db line without the leading slash; F5 holds the right line, uncommitted.
 mkf() {  # mkf DIR derived|plain|hidden|noslash|uncommitted
@@ -158,7 +159,7 @@ surveycall() {
   rm -rf "$TMP/w-$label" && cp -a "$base" "$TMP/w-$label" && cd "$TMP/w-$label" || return 1
   OUT=$(codescout "$@" 2>&1); RC=$?
   ST=$(git status --short | tr '\n' '|')
-  echo "F survey call: codescout $* -> exit $RC, git status --short: '${ST:-}'"
+  echo "F call: codescout $* -> exit $RC, git status --short: '${ST:-}'"
 }
 ( mkf "$TMP/f1" derived && mkf "$TMP/f2" plain && mkf "$TMP/f3" hidden && mkf "$TMP/f4" noslash && mkf "$TMP/f5" uncommitted ) || { fail "fixture repo F" "could not make the repositories"; echo "$PASS passed, $FAIL failed"; exit 1; }
 surveycall "$TMP/f1" f1c box check --json
@@ -171,8 +172,12 @@ surveycall "$TMP/f1" f1j box --json
 surveycall "$TMP/f1" f1n box new
 [ "$RC" = "0" ] && [ -z "$ST" ] && pass "F: box new (the list) leaves git status --short empty" || fail "F: box new writes" "rc $RC, status '$ST'"
 surveycall "$TMP/f1" f1b box
-[ "$RC" = "0" ] && [ "$ST" = ' M .gitignore|?? .codescout/|?? docs/|' ] \
-  && pass "F: box (no argument) makes the same uncommitted skeleton" || fail "F: box writes" "rc $RC, status '$ST'"
+[ "$RC" = "0" ] && [ -z "$ST" ] && [ ! -e .codescout ] && [ ! -e docs ] \
+  && pass "F: box (no argument) writes nothing" || fail "F: box writes" "rc $RC, status '$ST'"
+printf '%s' "$OUT" | grep -F 'codescout box add' | grep -qF 'codescout box new' \
+  && pass "F: box (no argument) names the two commands that make the root ledger" || fail "F: box names the first write" "$(printf '%s' "$OUT" | head -c 400)"
+surveycall "$TMP/f2" f2b box
+[ "$RC" = "0" ] && [ -z "$ST" ] && pass "F: box (no argument) in a plain repository writes nothing" || fail "F: box writes, plain repository" "rc $RC, status '$ST'"
 surveycall "$TMP/f2" f2j box --json
 [ "$RC" = "2" ] && [ "$ST" = "" ] && printf '%s' "$OUT" | jq -e '.shown == false and (.not_shown | contains("no boxes"))' >/dev/null 2>&1 \
   && pass "F: box --json in a plain repository: exit 2, shown false, and nothing written" || fail "F: box --json, plain repository" "rc $RC, status '$ST', out: $(printf '%s' "$OUT" | head -c 200)"
@@ -185,9 +190,53 @@ surveycall "$TMP/f4" f4j box --json
 surveycall "$TMP/f5" f5j box --json
 [ "$RC" = "2" ] && [ "$ST" = "?? .gitignore|" ] && printf '%s' "$OUT" | jq -e '.shown == false and (.not_shown | contains("no boxes"))' >/dev/null 2>&1 \
   && pass "F: box --json with the right line uncommitted (the '?? .gitignore' is the fixture's own): exit 2, shown false, and nothing written" || fail "F: box --json, line uncommitted" "rc $RC, status '$ST', out: $(printf '%s' "$OUT" | head -c 200)"
-cd "$TMP/w-f1b" || exit 1
-printf '%s' "$(codescout box check --json 2>&1)" | jq -e '.shown == true' >/dev/null 2>&1 \
-  && pass "F: after box (no argument) made the skeleton, check --json no longer reports the missing root ledger" || fail "F: check after box" "still not_done"
+# the first write: step 2 of the bootstrap, and the root `add`, each make the whole skeleton and commit nothing
+SKELETON=' M .gitignore|?? .codescout/|?? docs/|'
+# firstwrite LABEL ARGS...: the call makes the skeleton, prints it with its commit line, and check --json then answers
+firstwrite() {
+  local label="$1"; shift
+  surveycall "$TMP/f1" "$label" "$@"
+  [ "$RC" = "0" ] && [ "$ST" = "$SKELETON" ] && [ -f .codescout/harness.md ] && [ -f docs/boxes/runtime/runtime/readme.md ] && grep -qxF '.hidden/' .gitignore \
+    && pass "F: $1 $2 makes the skeleton, uncommitted" || fail "F: $1 $2 makes the skeleton" "rc $RC, status '$ST', out: $(printf '%s' "$OUT" | head -c 400)"
+  printf '%s\n' "$OUT" | grep -q '^skeleton: made .*\.codescout/harness\.md' && printf '%s\n' "$OUT" | grep -q '^skeleton: git commit ' \
+    && pass "F: $1 $2 prints the skeleton: lines with their commit line" || fail "F: $1 $2 skeleton: lines" "$(printf '%s' "$OUT" | head -c 400)"
+  # a check that lists a finding (the entry has no topic) exits 1, so its exit code stays out of the test
+  printf '%s' "$(codescout box check --json 2>/dev/null)" | jq -e '.shown == true' >/dev/null 2>&1 \
+    && pass "F: after $1 $2, check --json no longer reports the missing root ledger" || fail "F: check after $1 $2" "not shown"
+}
+firstwrite f1w box new runtime --title Runtime
+printf '%s\n' "$OUT" | grep '^commit it: ' | grep -qF 'docs/boxes/runtime/runtime/readme.md' \
+  && pass "F: box new prints the paths of the root ledger on its commit it: line" || fail "F: box new commit it: line" "$(printf '%s' "$OUT" | head -c 400)"
+firstwrite f1a box add --kind note --title First
+surveycall "$TMP/f3" f3w box new runtime --title Runtime
+[ "$RC" = "0" ] && [ "$ST" = '?? .codescout/|?? docs/|' ] && pass "F: box new leaves a .gitignore that holds .hidden/ as it is" || fail "F: box new, .hidden/ present" "rc $RC, status '$ST'"
+# F2 has no line, F4 a line without the leading slash, F5 the right line but not committed
+for base in f2 f4 f5; do for w in 'new runtime --title Runtime' 'add --kind note --title First'; do
+  own=''; [ "$base" = f5 ] && own='?? .gitignore|'  # the fixture's own change
+  surveycall "$TMP/$base" "${base}w" box $w
+  [ "$RC" = "2" ] && [ "$ST" = "$own" ] && printf '%s' "$OUT" | grep 'NOT DONE' | grep -qF '/.codescout/derived.db*' \
+    && pass "F: box ${w%% *} without the committed derived-db line ($base): exit 2, NOT DONE names the line, nothing written" || fail "F: box ${w%% *}, $base" "rc $RC, status '$ST', out: $(printf '%s' "$OUT" | head -c 300)"
+done; done
+# F6: .codescout/ is there and the root ledger is not: check --json refuses with not_done, and box --json does not refuse
+( mkf "$TMP/f6" derived && mkdir .codescout && printf 'x = 1\n' > .codescout/project.toml && git add .codescout && git commit -qm config ) || fail "fixture repo F6" "could not make the repository"
+surveycall "$TMP/f6" f6c box check --json
+[ "$RC" = "2" ] && [ -z "$ST" ] && printf '%s' "$OUT" | jq -e '.done == false and (.not_done | contains("no root ledger"))' >/dev/null 2>&1 \
+  && pass "F: box check --json with .codescout/ and no root ledger: exit 2, not_done 'no root ledger', nothing written" || fail "F: check --json, .codescout/ present" "rc $RC, status '$ST', out: $(printf '%s' "$OUT" | head -c 300)"
+surveycall "$TMP/f6" f6j box --json
+[ "$RC" = "0" ] && [ -z "$ST" ] && printf '%s' "$OUT" | jq -e '.shown == true and .boxes == []' >/dev/null 2>&1 \
+  && pass "F: box --json with .codescout/ and no root ledger: shown true, no box, nothing written" || fail "F: box --json, .codescout/ present" "rc $RC, status '$ST', out: $(printf '%s' "$OUT" | head -c 300)"
+# in a linked worktree
+git -C "$TMP/f1" worktree add -q "$TMP/f1-tree" -b tree && cd "$TMP/f1-tree" || exit 1
+OUT=$(codescout box add --kind note --title First 2>&1); RC=$?
+[ "$RC" = "2" ] && [ -z "$(git status --short)" ] && pass "F: a root box add in a linked worktree is refused and writes nothing" || fail "F: add in a linked worktree" "rc $RC, out: $(printf '%s' "$OUT" | head -c 300)"
+codescout box new worklog notes/one --title One >/dev/null 2>&1
+[ -f docs/boxes/notes/one/readme.md ] && [ ! -e .codescout/harness.md ] && [ ! -e docs/boxes/runtime ] && pass "F: box new worklog in a linked worktree makes no skeleton" || fail "F: box new worklog in a linked worktree" "$(git status --short -uall | tr '\n' '|')"
+# a collection is there and the root ledger is not
+OUT=$(codescout box check --json 2>/dev/null); RC=$?
+[ "$RC" = "2" ] && printf '%s' "$OUT" | jq -e '.done == false and (.not_done | contains("no root ledger"))' >/dev/null 2>&1 \
+  && pass "F: box check --json with a collection and no root ledger: exit 2, not_done 'no root ledger'" || fail "F: check --json, a collection only" "rc $RC, out: $(printf '%s' "$OUT" | head -c 300)"
+codescout box new runtime --title Runtime >/dev/null 2>&1
+[ -f docs/boxes/runtime/runtime/readme.md ] && [ ! -e .codescout/harness.md ] && pass "F: box new runtime in a linked worktree makes the root ledger only" || fail "F: box new runtime in a linked worktree" "$(git status --short -uall | tr '\n' '|')"
 
 # repo G: an approved creation and a rejected move from the same source both reach the ledger.
 ( newrepo "$TMP/g" && mk "$LAYOUT_BOX" codescout/layout "Layout proposals" && mk worklog notes/review Review ) \
