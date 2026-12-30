@@ -536,6 +536,7 @@ class _Lab:
         self.judges = "sonnet-5.6,hydrogen"
         self.models = "sonnet-5.6"
         self.only_cases = ""
+        self.reps = 1
         self.harsh: set[str] = set()  # judges that score 0 for every answer
         monkeypatch.setattr(matrix, "call_model", self._call_model)
         monkeypatch.setattr(matrix, "grade_with_judge", self._grade_with_judge)
@@ -566,7 +567,7 @@ class _Lab:
             fixtures_root=str(self.root / "fixtures"), run_root=str(self.root / "runs"),
             only="", exclude="", group="", tag="", report_only=False,
             models=self.models, model_spec=[], arms=f"without,with={self.root / 'lens.md'}",
-            judges=self.judges, reps=1, claude_jobs=1, agy_jobs=1, codex_jobs=1,
+            judges=self.judges, reps=self.reps, claude_jobs=1, agy_jobs=1, codex_jobs=1,
             max_usd=1.0, operator_approved_over_30=False,
         )
         assert (matrix.cmd_run if self.mode == "run" else matrix.cmd_fleet)(args) == 0
@@ -1056,6 +1057,29 @@ def test_report_keeps_the_older_judge_panel_when_the_new_one_graded_one_arm_only
     ]
 
 
+def test_report_keeps_the_older_judge_panel_when_the_new_one_graded_the_first_rep_only(lab: _Lab):
+    lab.reps = 3
+    lab.run(_case())
+    lab.judges, lab.harsh = "neon,hydrogen", {"neon", "hydrogen"}
+    assert lab.run(_case())[2]["rows"][0]["arm_means"] == {"without": 0.5, "with": 0.5}
+    path = lab.run_dir / "grades.jsonl"  # the second run stopped after its first rep of both arms
+    rows = [g for g in matrix.read_jsonl(path) if not ("neon" in g["judges_sig"] and g["rep"] > 1)]
+    path.write_text("".join(json.dumps(g) + "\n" for g in rows), encoding="utf-8")
+    row = matrix.generate_report(lab.run_dir)["rows"][0]
+    assert (row["arm_means"], row["arm_n"]) == ({"without": 1.0, "with": 1.0}, {"without": 3, "with": 3})
+
+
+def test_report_takes_the_judge_panel_with_both_arms_before_the_one_with_more_reps(lab: _Lab):
+    lab.reps = 3
+    lab.run(_case())
+    lab.judges, lab.harsh = "neon,hydrogen", {"neon", "hydrogen"}
+    lab.run(_case())
+    path = lab.run_dir / "grades.jsonl"  # the older panel has 3 grades of one arm, the new one 1 of each
+    rows = [g for g in matrix.read_jsonl(path) if (g["rep"] == 1 if "neon" in g["judges_sig"] else g["arm"] == "with")]
+    path.write_text("".join(json.dumps(g) + "\n" for g in rows), encoding="utf-8")
+    assert matrix.generate_report(lab.run_dir)["rows"][0]["arm_means"] == {"without": 0.5, "with": 0.5}
+
+
 def test_report_takes_the_new_judge_panel_for_the_models_that_the_last_run_graded(lab: _Lab):
     lab.models = "sonnet-5.6,opus-5.6"
     lab.run(_case())
@@ -1111,7 +1135,7 @@ def test_compare_counts_no_case_that_only_one_side_ran_and_names_it(tmp_path: Pa
     assert report["regressions"] == []
     assert report["suites"][0]["status"] == "STABLE"
     assert report["suites"][0]["unmatched_cases"] == ["c2", "c3"]
-    assert "**Not compared, not graded in full on both sides:** `s` (c2, c3)" in matrix.render_comparison_markdown(report)
+    assert "**Not compared, no grade for both arms on both sides:** `s` (c2, c3)" in matrix.render_comparison_markdown(report)
 
 
 def test_compare_sees_a_regression_that_a_new_easy_case_would_hide(tmp_path: Path):

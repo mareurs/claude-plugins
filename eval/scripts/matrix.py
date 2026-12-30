@@ -1429,17 +1429,21 @@ def _wanted_revisions(
 def _wanted_panels(grades: list[dict[str, Any]], active_judges: str | None) -> dict[tuple[str, str], str | None]:
     """The one judge panel of each (case, model) that a report counts, because a verdict compares its arms.
 
-    It is the panel that graded the most arms: a stopped run must not replace a full row with a part.
-    Between equals, that of the last run (`active_judges`), then the last one that graded.
+    It is the panel that graded the most arms, then the most reps of them: a stopped run must not
+    replace a full row with a part. Between equals, that of the last run (`active_judges`), then the
+    last one that graded.
     """
-    arms: dict[tuple[str, str], dict[str | None, set[str]]] = {}
+    answers: dict[tuple[str, str], dict[str | None, set[tuple[str, Any]]]] = {}
     for g in grades:
-        panels = arms.setdefault((g["case_id"], g["model_label"]), {})
+        panels = answers.setdefault((g["case_id"], g["model_label"]), {})
         sig = g.get("judges_sig")
-        panels[sig] = panels.pop(sig, set()) | {g["arm"]}  # the last one that graded goes last
+        panels[sig] = panels.pop(sig, set()) | {(g["arm"], g.get("rep"))}  # the last one that graded goes last
     return {
-        cell: max(reversed(panels), key=lambda sig: (len(panels[sig]), sig == active_judges))
-        for cell, panels in arms.items()
+        cell: max(
+            reversed(panels),
+            key=lambda sig: (len({arm for arm, _ in panels[sig]}), len(panels[sig]), sig == active_judges),
+        )
+        for cell, panels in answers.items()
     }
 
 
@@ -2182,7 +2186,8 @@ _Cell = tuple[str, str]  # (case id, model)
 def _cells_of(detail: dict[str, Any]) -> tuple[dict[_Cell, tuple[str | None, str | None]], set[_Cell]]:
     """The revision of each cell with a grade, and the cells graded in full: the bare arm and the treatment.
 
-    A case that did not run has rows too, with no mean.
+    Full says nothing about the reps: one grade for each of the two arms is enough. A case that did
+    not run has rows too, with no mean.
     """
     arms = list(detail["arms"])
     needed = [a for a in arms if a == "without"] + [a for a in arms if a != "without"][-1:]
@@ -2479,7 +2484,7 @@ def render_comparison_markdown(report: dict[str, Any]) -> str:
         lines.append(f"- **Not compared, prompt or rubric edited:** {', '.join(edited)}")
     unmatched = [f"`{sd['slug']}` ({', '.join(sd['unmatched_cases'])})" for sd in report["suites"] if sd["unmatched_cases"]]
     if unmatched:
-        lines.append(f"- **Not compared, not graded in full on both sides:** {', '.join(unmatched)}")
+        lines.append(f"- **Not compared, no grade for both arms on both sides:** {', '.join(unmatched)}")
     unchecked = [f"`{sd['slug']}`" for sd in report["suites"] if not sd["edits_checked"]]
     if unchecked:
         lines.append(f"- **Not checked for edited prompts or rubrics, no hash or no detail saved:** {', '.join(unchecked)}")
