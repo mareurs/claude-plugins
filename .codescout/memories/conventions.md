@@ -43,7 +43,7 @@ The part holds:
 
 - the order: make the box from the template, run `codescout trackers apply`, then `check`, then commit by exact names (skill `codescout-companion:migrating-trackers`);
 - the mapping draft for that tracker, with the one decision it cannot settle alone;
-- the line `/.codescout/derived.db*` in the `.gitignore` of a repository that lacks it, committed before `box new`.
+- no step for `.gitignore`: `box new` adds its lines. The part stops when `box new` warns that the file holds other changes.
 
 When the box has no kind for the old records, the part holds no mapping and no `apply`: it files each open record that is still true with its owner, then archives the file whole.
 

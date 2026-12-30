@@ -4,12 +4,11 @@ Read this only when `docs/trackers/reconnaissance-patterns.md` exists in the rep
 
 ## Order
 
-0. **Layout plan.** Before step 1, load `codescout-companion:migrating-trackers` and run its Step 0.5 (hygiene sweep and box-layout plan). Stop when this tracker's plan row is `archive` or `no-box`: the migration skill refuses it, naming the row; make no box. When the plan row's target is a box and that box exists already (box-layout made it for a `new:` row), skip step 3 and go on.
-1. **Ignore line.** If `.gitignore` lacks `/.codescout/derived.db*`, add it and commit that file alone, before `box new`.
-2. **Linked worktree.** Do the move in the main checkout, never in a linked worktree under the system temp directory (core refuses one there).
-3. **Box.** If `codescout box recon list` answers `NOT SHOWN`, make it from the template: `codescout box new <skill dir>/recon-box --title "Reconnaissance log"`. Run the two commit lines it prints. `<skill dir>` is the "Base directory for this skill" path. If a recon collection exists already (made from `worklog`, no `lesson` kind, no `lessons` or `check` verb; in some repositories it sits in the `runtime` box), the mapping `[target]` names that box and collection with `existing = true`. Adding `lesson` to it is a separate step for the user to decide: edit its readme and copy `<skill dir>/recon-box/scripts/`.
-4. **Inventory and mapping.** Follow the loop of `migrating-trackers` from Step 2. Draft the mapping below, show the one screen, and wait for the user.
-5. **Apply, check, review, commit.** Steps 5 to 8 of the loop. `check` before the commit, never after.
+0. **Layout plan.** Before step 1, load `codescout-companion:migrating-trackers` and run its Step 0.5 (hygiene sweep and box-layout plan). Stop when this tracker's plan row is `archive` or `no-box`: the migration skill refuses it, naming the row; make no box. When the plan row's target is a box and that box exists already (box-layout made it for a `new:` row), skip step 2 and go on.
+1. **Linked worktree.** Do the move in the main checkout, never in a linked worktree under the system temp directory (core refuses one there).
+2. **Box.** If `codescout box recon list` answers `NOT SHOWN`, make it from the template: `codescout box new <skill dir>/recon-box --title "Reconnaissance log"`. Run the two commit lines it prints. When it prints `warning: .gitignore also holds changes no commit has`, stop and tell the user: the commit takes the whole file. `<skill dir>` is the "Base directory for this skill" path. If a recon collection exists already (made from `worklog`, no `lesson` kind, no `lessons` or `check` verb; in some repositories it sits in the `runtime` box), the mapping `[target]` names that box and collection with `existing = true`. Adding `lesson` to it is a separate step for the user to decide: edit its readme and copy `<skill dir>/recon-box/scripts/`.
+3. **Inventory and mapping.** Follow the loop of `migrating-trackers` from Step 2. Draft the mapping below, show the one screen, and wait for the user.
+4. **Apply, check, review, commit.** Steps 5 to 8 of the loop. `check` before the commit, never after.
 
 ## Mapping draft
 
@@ -42,7 +41,7 @@ Records that the tracker marks as promoted (a rule that moved into a skill or `C
 - `apply` refuses with "has an uncommitted change, and this plan does not write or delete it" while the box's `scripts/` is uncommitted: commit the paths `box new` printed before `apply`.
 
 - A `summary` in a template readme is one line, at most 100 characters, with no `: `.
-- `apply` reads the sources at `HEAD`: commit the `.gitignore` line first, and never stage the mapping (it lives in the git directory).
+- `apply` reads the sources at `HEAD`: commit the paths that `box new` printed first, and never stage the mapping (it lives in the git directory).
 - An entry key is `<date>-<slug of the title>` and is unique across the repository, not per collection. `apply` refuses a record whose key another box holds (`Set overrides.R-N.slug`), after the proposal screen. Add `[overrides."R-N"] slug = "r-n-<title slug>"` to the mapping, or dry-run `apply` in a scratch worktree first to see the refusal before the user approves.
 - `apply` rewrites `[[<old-key>]]` citations in every document that cites them, `CLAUDE.md` included. List them at review with `jq -r '.written[]' <apply.json>` outside the new folder, and flag a file that code reads (`edited_code_read`).
 - The migration itself (`trackers inventory | apply | check`) calls no box verb, so it runs while the box verbs refuse with `box migrate`; only `box recon close|promote|add` stay blocked.

@@ -73,7 +73,9 @@ python3 eval/scripts/matrix.py fleet \
   --reps 3 \
   --max-usd 60 --operator-approved-over-30
 
-# 4. Drift gate against all frozen baselines (flags FRICTION / value drops vs native ABSORBED skills)
+# 4. Drift gate against all frozen baselines (flags FRICTION / value drops vs native ABSORBED skills).
+#    It counts only the cases with a grade for both arms on both sides (any number of reps) and with the
+#    same prompt and rubric, and names the others.
 python3 eval/scripts/matrix.py compare \
   eval/baselines/2026-12-23,eval/baselines/2026-12-24 \
   ~/.cache/buddy-eval/runs-nextgen \

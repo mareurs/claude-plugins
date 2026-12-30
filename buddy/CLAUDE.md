@@ -22,7 +22,7 @@ Break things silently if violated:
 - **Atomic writes**: `save_state` must use `mkstemp + os.replace` — never `open(path, 'w')`
 - **Live mood**: `render()` always calls `derive_mood()` directly; the mood is not stored
 - **Catalog sync**: a new form or mood needs edits in several files (topic `conventions`); a form that is only in `data/bodhisattvas.json` is never rolled
-- **Run pytest** from `buddy/` before completing any change to `scripts/`
+- **Run pytest** from `buddy/` before completing any change to `scripts/`; on a loaded machine: repo-root `CLAUDE.md` § Testing
 
 ## Statusline ↔ codescout-companion marker contract
 

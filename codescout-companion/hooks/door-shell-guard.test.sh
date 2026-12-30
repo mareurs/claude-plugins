@@ -397,6 +397,76 @@ found "heredoc: a name the command does not set" $'codescout call doc - <<EOF\na
 found "JSON: the live text" "$JSON_CMD" '`ls`\"}"'
 found "--body: the live text" 'codescout doc update ID --body "run `ls`" --json' '`ls`" --json'
 
+# --- Text around the door call --------------------------------------------------------------------
+# The rows of two Rust tests, `door_shell_refusal_passes_a_safe_heredoc_after_json_text_of_an_earlier_command`
+# and `door_shell_refusal_keeps_live_text_around_the_door_call`: name, command, expectation, live text.
+AROUND_ROWS=$(node --input-type=module - <<'JS'
+const rows = [
+  ["the reported call",
+   "E=x\nprintf '#!/bin/sh\\necho \"{\\\\\"a\\\\\": null}\"\\n' >/dev/null; PATH=/usr/bin:$PATH true | tail -1\ncodescout box scratch list >/dev/null\ncat <<EOF\nEntry: $E\nEOF", "none", ""],
+  ["the word `codescout` in a path before the text is no door call",
+   "cd /src/codescout && E=x\nprintf '\"{\\\"a\\\": null}\"' >/dev/null; PATH=/usr/bin:$PATH true\ncodescout box b add --text body - <<EOF\nEntry: $E\nEOF", "none", ""],
+  ["the same with a clean JSON argument and a clean --body word of the door call itself",
+   "E=x; printf '\"{}\"'; PATH=/usr/bin:$PATH true\ncodescout call doc \"{}\"; cat <<EOF\nEntry: $E\nEOF", "none", ""],
+  ["",
+   "E=x; echo '--body \"y\"'; PATH=/usr/bin:$PATH true\ncodescout doc update ID --body \"plain\"; cat <<EOF\nEntry: $E\nEOF", "none", ""],
+  ["`IFS=` directly before a `read` in front of the heredoc",
+   "IFS=\"{}\"; read -r a <f; codescout call doc - <<EOF\n[$IFS]\nEOF", "none", ""],
+  ["a `--body \"` of another command",
+   "E=x; echo '--body \"y\"'; PATH=/usr/bin:$PATH true\ncodescout doc update ID --body - <<EOF\nEntry: $E\nEOF", "none", ""],
+  ["an unset name in the heredoc, after JSON text of an earlier command",
+   "printf '\"{}\"'; PATH=/bin:$PATH true\ncodescout box list\ncat <<EOF\nEntry: $UNSET\nEOF", "heredoc", "$UNSET"],
+  ["the same in a JSON argument",
+   "printf '\"{}\"'; PATH=/bin:$PATH true\ncodescout call doc \"{\\\"a\\\":\\\"$UNSET\\\"}\"", "json", "$UNSET\\\"}\""],
+  ["the same in a --body word",
+   "echo '--body \"y\"'; PATH=/bin:$PATH true\ncodescout doc update ID --body \"$UNSET\"", "body", "$UNSET\""],
+  ["a redirection in front of the command word, then a clean heredoc",
+   "<<EOF codescout box b add --text body -\nEntry: $UNSET\nEOF\ncat <<B\nplain\nB", "heredoc", "$UNSET"],
+  ["the same, split by a backslash-newline",
+   "<\\\n<EOF codescout box b add --text body -\n$UNSET\nEOF\ncat <<B\nplain\nB", "heredoc", "$UNSET"],
+  ["the hint reads the word that the gate names, not a later or an earlier live text",
+   "PATH=/bin:$PATH; J=\"{$A}\"; codescout call doc \"$J\"; cat <<EOF\n$B\nEOF", "json", "$A}\"; codescout call doc \"$J\"; cat <<EOF"],
+  ["an earlier or a later text that reads like the word is not that word",
+   "cd $HOME/x; codescout doc update ID --body \"$H\"; echo \"$HOME\"", "body", "$H\"; echo \"$HOME\""],
+  ["",
+   "echo '$K'; K=1; codescout doc update ID --body \"$K\"; echo \"$U\"", "body", "$U\""],
+  ["a word at the end of the command, after a quoted heredoc and a decoy",
+   "printf '\"{}\"'; PATH=/bin:$PATH true\ncat <<'A'\nx\nA\ncodescout call doc \"{$U}\"", "json", "$U}\""],
+  ["the gate names a word that is fine, but a later one is live",
+   "K=1; codescout call doc \"{$K}\" \"{$UNSET}\"", "json", "$UNSET}\""],
+  ["JSON built in a variable, then a clean heredoc",
+   "J=\"{`date`}\"; codescout call doc \"$J\"; cat <<EOF\nplain\nEOF", "json", "`date`}\"; codescout call doc \"$J\"; cat <"],
+  ["JSON piped into the door, then a clean heredoc",
+   "echo \"{$UNSET}\" | codescout call doc -; cat <<EOF\nplain\nEOF", "json", "$UNSET}\" | codescout call doc -; cat <<E"],
+  ["JSON piped into the door, and no other start",
+   "PATH=/bin:$PATH; echo \"{$UNSET}\" | codescout call doc -", "json", "$UNSET}\" | codescout call doc -"],
+  ["the apostrophes hide the JSON argument from the gate's own scan, not from the tail",
+   "cd /src/tree; codescout box list # don't\ncodescout call doc \"{`date`}\" # won't\ncat <<EOF\nplain\nEOF", "heredoc", "`date`}\" # won't"],
+  ["the same with a second door call after it",
+   "codescout box list # don't\ncodescout call doc \"{`date`}\" # won't\ncodescout box list\ncat <<EOF\nplain\nEOF", "heredoc", "`date`}\" # won't"],
+  ["the same for a --body word",
+   "cd /src/tree; codescout box list # don't\ncodescout doc update ID --body \"`date`\" # won't\ncat <<EOF\nplain\nEOF", "heredoc", "`date`\" # won't"],
+  ["set before the JSON that is piped into the door",
+   "K=1; echo \"{$K}\" | codescout call doc -", "none", ""],
+];
+process.stdout.write(JSON.stringify(rows.map(([name, cmd, want, live]) => ({ name, cmd, want, live }))));
+JS
+)
+AN=$(printf '%s' "$AROUND_ROWS" | jq 'length')
+if [[ "$AN" != "23" ]]; then
+    bad "around table has 23 rows" "got $AN"
+fi
+for ((i = 0; i < AN; i++)); do
+    name=$(printf '%s' "$AROUND_ROWS" | jq -r ".[$i].name")
+    cmd=$(printf '%s' "$AROUND_ROWS" | jq -r ".[$i].cmd")
+    want=$(printf '%s' "$AROUND_ROWS" | jq -r ".[$i].want")
+    live=$(printf '%s' "$AROUND_ROWS" | jq -r ".[$i].live")
+    hint="--text body - <<'EOF'"
+    [[ "$want" == "body" ]] && hint="--body - <<'EOF'"
+    check "around $((i + 1)): $name" Bash "$cmd" "$want" "$hint"
+    [[ "$want" == "none" ]] || found "around $((i + 1)), the live text: $name" "$cmd" "$live"
+done
+
 # --- Not a Bash call, or nothing to judge: the hook stays silent -------------------
 check "non-Bash tool is ignored" Read "$HEREDOC_CMD" none
 check "codescout's own run_command is ignored (its gate refuses there)" run_command "$HEREDOC_CMD" none

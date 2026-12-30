@@ -11,7 +11,7 @@
 #
 # Env toggles:
 #   NO_PUSH=1     do everything except `git push` (commits stay local)
-#   SKIP_TESTS=1  skip the pre-flight test suites (NOT recommended)
+#   SKIP_TESTS=1  skip the pre-flight test suites (when: CLAUDE.md § Testing)
 #   MARKETPLACE=… override the marketplace key (default: sdd-misc-plugins)
 #
 # Steps (each gated; aborts on first failure):
