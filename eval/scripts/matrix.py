@@ -1558,12 +1558,16 @@ def generate_report(
             matrix_rows.append(
                 {
                     "case_id": cid,
+                    "case_sha256": wanted.get(cid, (None, None))[0],
+                    "rubric_sha256": wanted.get(cid, (None, None))[1],
                     "axis": meta.get("axis", ""),
                     "targets": meta.get("targets", []),
                     "model": m,
                     "arm_means": arm_means,
                     "arm_n": arm_n,
                     "arm_words": arm_word_means,
+                    "judged": sum(cell_criteria_total.get((cid, m, a), 0) for a in arms_present),
+                    "disagreed": sum(cell_disagree.get((cid, m, a), 0) for a in arms_present),
                     "delta_primary": delta,
                     "verdict": verdict,
                 }
@@ -2096,6 +2100,28 @@ def load_comparison_bundle(path_spec: str) -> dict[str, dict[str, Any]]:
     return bundle
 
 
+def _edited_cases(
+    base_detail: dict[str, Any] | None, cand_detail: dict[str, Any] | None
+) -> tuple[list[str], bool]:
+    """The shared cases whose prompt or criteria differ, and whether every shared case could be checked."""
+    if not base_detail or not cand_detail:
+        return [], False
+    base = {r["case_id"]: _revision(r) for r in base_detail.get("rows", [])}
+    cand = {r["case_id"]: _revision(r) for r in cand_detail.get("rows", [])}
+    shared = [cid for cid in base if cid in cand]
+    known = [cid for cid in shared if all(base[cid]) and all(cand[cid])]
+    return [cid for cid in known if base[cid] != cand[cid]], len(known) == len(shared)
+
+
+def _without_cases(slug: str, detail: dict[str, Any], cases: list[str]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The suite entry and the detail of `slug`, computed again from the rows of the other cases."""
+    rows = [r for r in detail["rows"] if r["case_id"] not in cases]
+    judged = sum(r["judged"] for r in rows)
+    agreement = 1.0 - sum(r["disagreed"] for r in rows) / judged if judged else 1.0
+    kept = {**detail, "rows": rows, "judge_agreement": round(agreement, 4)}
+    return _suite_entry_from_single_summary(slug, kept), kept
+
+
 def compare_bundles(
     baseline: dict[str, dict[str, Any]],
     candidate: dict[str, dict[str, Any]],
@@ -2114,6 +2140,11 @@ def compare_bundles(
         EARNS_KEEP -> REDUNDANT with treatment >= 0.85 and without >= 0.85), signaling a skill/rule
         the newer model has learned natively without hurting output quality.
       - IMPROVED / STABLE: treatment improved or stayed within noise tolerances.
+      - NOT_COMPARED: every shared case was edited.
+
+    A case whose prompt or criteria differ between the bundles measures something else, so it counts
+    in no figure and is named in `edited_cases`. Rows without hashes cannot be checked for an edit:
+    they are compared, and `edits_checked` is false.
     """
     shared_slugs = sorted(set(baseline.keys()) & set(candidate.keys()))
     only_baseline = sorted(set(baseline.keys()) - set(candidate.keys()))
@@ -2128,6 +2159,12 @@ def compare_bundles(
         cf = candidate[slug]["fleet"]
         bd = baseline[slug].get("detail")
         cd = candidate[slug].get("detail")
+        edited, edits_checked = _edited_cases(bd, cd)
+        compared = True
+        if edited and bd and cd:
+            bf, bd = _without_cases(slug, bd, edited)
+            cf, cd = _without_cases(slug, cd, edited)
+            compared = bool({r["case_id"] for r in bd["rows"]} & {r["case_id"] for r in cd["rows"]})
 
         b_treat = bf.get("primary_treatment") or "with"
         c_treat = cf.get("primary_treatment") or "with"
@@ -2249,6 +2286,8 @@ def compare_bundles(
             status = "ABSORBED"
             for a in suite_abs_reasons:
                 absorptions.append(f"{slug}: {a}")
+        elif not compared:
+            status = "NOT_COMPARED"
         else:
             val_d = (axis_deltas.get("value") or {}).get("delta_treat")
             fric_d = (axis_deltas.get("friction") or {}).get("delta_treat")
@@ -2274,6 +2313,8 @@ def compare_bundles(
                 "regressions": suite_reg_reasons,
                 "absorptions": suite_abs_reasons,
                 "cell_transitions": cell_transitions,
+                "edited_cases": edited,
+                "edits_checked": edits_checked,
             }
         )
 
@@ -2302,6 +2343,12 @@ def render_comparison_markdown(report: dict[str, Any]) -> str:
         lines.append(f"- **New candidate-only suites:** {', '.join(f'`{s}`' for s in report['only_candidate'])}")
     if report["only_baseline"]:
         lines.append(f"- **Unrun baseline suites:** {len(report['only_baseline'])}")
+    edited = [f"`{sd['slug']}` ({', '.join(sd['edited_cases'])})" for sd in report["suites"] if sd["edited_cases"]]
+    if edited:
+        lines.append(f"- **Not compared, prompt or rubric edited:** {', '.join(edited)}")
+    unchecked = [f"`{sd['slug']}`" for sd in report["suites"] if not sd["edits_checked"]]
+    if unchecked:
+        lines.append(f"- **Not checked for edited prompts or rubrics, no hash saved:** {', '.join(unchecked)}")
 
     lines.extend(
         [
