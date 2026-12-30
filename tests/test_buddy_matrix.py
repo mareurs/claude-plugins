@@ -1235,7 +1235,7 @@ def test_report_and_compare_name_a_row_with_fewer_reps_than_the_run_asked_for(la
     (full / "summary.json").write_text((lab.run_dir / "summary.json").read_text(encoding="utf-8"), encoding="utf-8")
     _drop_grades(lab, lambda g: g["case_id"] == "c1" and g["arm"] == "with" and g["rep"] > 1)
     summary = matrix.generate_report(lab.run_dir)
-    assert summary["notes"] == ["c1/sonnet-5.6 has fewer than the 3 reps that the last run asked for"]
+    assert summary["notes"] == ["c1/sonnet-5.6 has fewer than the 3 reps that its run asked for"]
 
     for base, cand in ((full, lab.run_dir), (lab.run_dir, full)):
         report = _compare(base, cand)
@@ -1259,6 +1259,32 @@ def test_report_names_no_short_row_when_the_last_run_asked_for_fewer_reps_or_lef
     assert matrix._load_active(lab.run_dir)[0] == "hydrogen,sonnet-5.6"  # the rest of an older record still counts
 
 
+def test_report_names_no_short_row_of_a_model_that_a_later_run_did_not_ask(lab: _Lab):
+    lab.models = "sonnet-5.6,opus-5.6"
+    lab.run(_case())
+    lab.models, lab.reps = "sonnet-5.6", 3
+    assert lab.run(_case())[2]["notes"] == []
+
+
+def test_report_judges_the_reps_of_a_case_by_the_last_run_that_asked_for_it(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    lab = _Lab("run", tmp_path, monkeypatch)
+    cases = [_case(), _case(cid="c2")]
+    lab.run(*cases)
+    lab.only_cases, lab.reps = "c1", 3
+    assert lab.run(*cases)[2]["notes"] == []  # c2 has the 1 rep that its own run asked for
+
+    _drop_grades(lab, lambda g: g["rep"] > 1)  # the run stopped after its first rep of c1
+    lab.only_cases, lab.reps = "c2", 1
+    assert lab.run(*cases)[2]["notes"] == ["c1/sonnet-5.6 has fewer than the 3 reps that its run asked for"]
+
+
+@pytest.mark.parametrize("reps", [None, "x", 3, [], {"c1/sonnet-5.6": "3"}, {"c1/sonnet-5.6": None}])
+def test_a_wrong_reps_value_loses_nothing_else_of_the_record(tmp_path: Path, reps: object):
+    record = {"judges_sig": "a", "cases": {"c1": ["p", "q"]}, "reps": reps}
+    (tmp_path / "active.json").write_text(json.dumps(record), encoding="utf-8")
+    assert matrix._load_active(tmp_path) == ("a", {"c1": ("p", "q")}, {})
+
+
 def test_report_names_no_short_row_for_a_case_that_did_not_run(lab: _Lab):
     cases = [_case(), _case(cid="c2")]
     lab.run(*cases)
@@ -1269,6 +1295,7 @@ def test_report_names_no_short_row_for_a_case_that_did_not_run(lab: _Lab):
 def test_compare_names_no_short_row_that_it_leaves_out(tmp_path: Path):
     base = _cell_fleet(tmp_path / "base", {("c1", "m1"): (0.5, 0.9)})
     cand = _cell_fleet(tmp_path / "cand", {("c1", "m1"): (0.5, 0.9), ("c2", "m1"): (0.5, 0.9)})
-    cand["s"]["detail"]["reps"] = 3
+    for row in cand["s"]["detail"]["rows"]:
+        row["reps"] = 3
     suite = matrix.compare_bundles(base, cand)["suites"][0]
     assert (suite["short_rows"], suite["unmatched_cases"]) == (["c1/m1"], ["c2"])

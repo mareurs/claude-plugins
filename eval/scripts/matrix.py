@@ -1196,7 +1196,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     cases = [c for c in suite["cases"] if not only_cases or c["id"] in only_cases]
     if not cases:
         raise SystemExit("No matching cases selected.")
-    _save_active(run_dir, arm_shas, suite, judges, args.reps)
+    _save_active(run_dir, arm_shas, suite, judges, {f"{c['id']}/{m}": args.reps for c in cases for m in models})
 
     write_lock = threading.Lock()
     claude_sem = threading.Semaphore(args.claude_jobs)
@@ -1353,38 +1353,42 @@ def cmd_run(args: argparse.Namespace) -> int:
 
 
 def _save_active(
-    run_dir: Path, arm_shas: dict[str, str], suite: dict[str, Any], judges: list[str], reps: int
+    run_dir: Path, arm_shas: dict[str, str], suite: dict[str, Any], judges: list[str], reps: dict[str, int]
 ) -> None:
     """Record what a run asks for, so that a later `report` counts its rows and not the last ones graded.
 
-    With every row cached, a run that goes back to older arms, prompts or judges adds no row.
+    With every row cached, a run that goes back to older arms, prompts or judges adds no row. `reps`
+    holds the reps for each `case/model` of this run; the others keep those of their own run.
     """
     active = {
         "judges_sig": ",".join(sorted(judges)),
-        "reps": reps,
+        "reps": _load_active(run_dir)[2] | reps,
         "cases": {c["id"]: [case_sha256(c), rubric_sha256(c)] for c in suite["cases"]},
     }
     for name, data in (("arms.json", arm_shas), ("active.json", active)):
         (run_dir / name).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
-def _load_active(run_dir: Path) -> tuple[str | None, dict[str, tuple[str, str]], int]:
-    """What the last `run` or `fleet` asked for, if recorded: the judge panel, the revision of each case, the reps."""
+def _load_active(run_dir: Path) -> tuple[str | None, dict[str, tuple[str, str]], dict[str, int]]:
+    """What the last `run` or `fleet` asked for, if recorded: judge panel, revision of each case, reps of each row."""
     try:
         raw = json.loads((run_dir / "active.json").read_text(encoding="utf-8"))
         cases = {cid: (case, rubric) for cid, (case, rubric) in raw["cases"].items()}
-        return raw["judges_sig"], cases, int(raw.get("reps", 0))
+        judges_sig = raw["judges_sig"]
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return None, {}, 0
+        return None, {}, {}
+    reps = raw.get("reps")
+    asked = {row: n for row, n in reps.items() if isinstance(n, int)} if isinstance(reps, dict) else {}
+    return judges_sig, cases, asked
 
 
-def _short_rows(rows: list[dict[str, Any]], reps: int) -> list[str]:
-    """The `case/model` of each graded row in which an arm has fewer grades than the `reps` asked for."""
-    return [
-        f"{r['case_id']}/{r['model']}"
+def _short_rows(rows: list[dict[str, Any]]) -> dict[str, int]:
+    """Each graded `case/model` in which an arm has fewer grades than the reps asked for, with those reps."""
+    return {
+        f"{r['case_id']}/{r['model']}": r["reps"]
         for r in rows
-        if any(r["arm_n"].values()) and min(r["arm_n"].values()) < reps
-    ]
+        if r.get("reps") and any(r["arm_n"].values()) and min(r["arm_n"].values()) < r["reps"]
+    }
 
 
 def _load_persisted_arm_shas(run_dir: Path) -> dict[str, str] | None:
@@ -1508,7 +1512,7 @@ def generate_report(
     arm_seen_order = list(dict.fromkeys(g["arm"] for g in filtered_grades))
 
     # One prompt and one set of criteria for each case: rows of another revision never share a mean.
-    active_judges, active_cases, reps = _load_active(run_dir)
+    active_judges, active_cases, asked_reps = _load_active(run_dir)
     wanted = _wanted_revisions(suite, active_cases, runs, grades, filtered_grades)
     kept = [g for g in filtered_grades if _revision(g) == wanted.get(g["case_id"])]
     if not kept:
@@ -1643,6 +1647,7 @@ def generate_report(
                     "model": m,
                     "arm_means": arm_means,
                     "arm_n": arm_n,
+                    "reps": asked_reps.get(f"{cid}/{m}"),
                     "arm_words": arm_word_means,
                     "judged": sum(cell_criteria_total.get((cid, m, a), 0) for a in arms_present),
                     "disagreed": sum(cell_disagree.get((cid, m, a), 0) for a in arms_present),
@@ -1651,9 +1656,7 @@ def generate_report(
                 }
             )
 
-    notes += [
-        f"{row} has fewer than the {reps} reps that the last run asked for" for row in _short_rows(matrix_rows, reps)
-    ]
+    notes += [f"{row} has fewer than the {n} reps that its run asked for" for row, n in _short_rows(matrix_rows).items()]
 
     # Markdown rendering
     specialist = filtered_grades[0]["specialist"]
@@ -1707,7 +1710,6 @@ def generate_report(
         "specialist": specialist,
         "arms": latest_sha_for_arm,
         "models": models_present,
-        "reps": reps,
         "judge_agreement": round(judge_agreement, 4),
         "tool_activity_leaks": tool_leaks,
         "spend_usd": {
@@ -1935,7 +1937,9 @@ def cmd_fleet(args: argparse.Namespace) -> int:
         suffix = f"-{args.tag}" if args.tag else ""
         rdir = run_root / f"{slug}{suffix}"
         rdir.mkdir(parents=True, exist_ok=True)
-        _save_active(rdir, arm_shas, suite, judges, args.reps)
+        _save_active(
+            rdir, arm_shas, suite, judges, {f"{c['id']}/{m}": args.reps for c in suite["cases"] for m in models}
+        )
         file_locks[slug] = threading.Lock()
 
         runs_file = rdir / "runs.jsonl"
@@ -2316,8 +2320,7 @@ def compare_bundles(
             b_kept, c_kept, edited, unmatched, edits_checked = _match_cells(bd, cd)
             compared = bool(b_kept)
             for detail, kept in ((bd, b_kept), (cd, c_kept)):
-                rows = [r for r in detail["rows"] if (r["case_id"], r["model"]) in kept]
-                short.update(_short_rows(rows, detail.get("reps", 0)))
+                short.update(_short_rows([r for r in detail["rows"] if (r["case_id"], r["model"]) in kept]))
             if edited or unmatched:
                 bf, bd = _only_cells(slug, bd, b_kept)
                 cf, cd = _only_cells(slug, cd, c_kept)
