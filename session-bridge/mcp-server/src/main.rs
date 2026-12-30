@@ -121,6 +121,40 @@ struct OperatorArgs {
     /// Who a `send` is signed as. Absent or blank: the operator itself.
     #[serde(default)]
     sender: Option<String>,
+    /// The folders the fork of an `ask` may look things up in.
+    #[serde(default, deserialize_with = "read_roots_field")]
+    read_roots: Option<Vec<std::path::PathBuf>>,
+}
+
+/// A `readRoots` that is present is a list of paths: `null` or any other value is an error, so it
+/// never passes for an absent one.
+fn read_roots_field<'de, D: serde::Deserializer<'de>>(
+    value: D,
+) -> Result<Option<Vec<std::path::PathBuf>>, D::Error> {
+    use serde::{de::Error, Deserialize};
+    Vec::deserialize(value)
+        .map(Some)
+        .map_err(|e| D::Error::custom(format!("readRoots: {e}")))
+}
+
+/// The folders of an `ask`, empty when `readRoots` is absent. An empty list is refused: the guard
+/// takes no folders for no limit.
+fn operator_read_roots(args: &OperatorArgs) -> anyhow::Result<Vec<std::path::PathBuf>> {
+    let Some(roots) = &args.read_roots else {
+        return Ok(Vec::new());
+    };
+    anyhow::ensure!(!roots.is_empty(), "readRoots must name at least one folder");
+    for root in roots {
+        anyhow::ensure!(
+            root.is_absolute()
+                && root.is_dir()
+                && !root
+                    .components()
+                    .any(|c| c == std::path::Component::ParentDir),
+            "readRoots: {root:?} is not the absolute path, with no `..`, of an existing folder"
+        );
+    }
+    Ok(roots.clone())
 }
 
 /// The sender label of an operator `send`. A caller's name is marked `(via operator)`, so it never
@@ -153,13 +187,15 @@ const MAX_OPERATOR_CHARS: usize = 16_000;
 /// Room for the JSON of the longest text, its characters escaped.
 const MAX_OPERATOR_INPUT: u64 = 128 * 1024;
 
-/// The `ask` request for an operator call: the model is the caller's, or the tool's default.
+/// The `ask` request for an operator call: the model is the caller's, or the tool's default. A
+/// fork that may read folders gets more time.
 fn operator_ask_args(args: OperatorArgs) -> session_bridge_mcp::tools::AskArgs {
+    let timeout_s = if args.read_roots.is_some() { 180 } else { 90 };
     session_bridge_mcp::tools::AskArgs {
         target: args.key,
         question: args.text,
         model: args.model,
-        timeout_s: Some(90),
+        timeout_s: Some(timeout_s),
     }
 }
 
@@ -186,6 +222,10 @@ async fn operator_output(action: OperatorAction) -> anyhow::Result<String> {
             && args.text.chars().count() <= MAX_OPERATOR_CHARS,
         "an exact key, a session id and 1 to {MAX_OPERATOR_CHARS} characters of text are required"
     );
+    let read_roots = match action {
+        OperatorAction::Ask => operator_read_roots(&args)?,
+        OperatorAction::Send => Vec::new(),
+    };
 
     let roots = Roots::system();
     let sessions = discover_sessions(&roots);
@@ -203,7 +243,8 @@ async fn operator_output(action: OperatorAction) -> anyhow::Result<String> {
         OperatorAction::Ask => {
             let state = state_dir(&|k| std::env::var(k).ok())?;
             let request = operator_ask_args(args);
-            tools::ask_target(target, "local-operator:0", &request, &roots, &state).await
+            let asker = "local-operator:0";
+            tools::ask_target(target, asker, &request, &read_roots, &roots, &state).await
         }
         OperatorAction::Send => {
             let sender = operator_sender(&args);
@@ -362,19 +403,48 @@ fn run_hook_fail_open() -> ! {
     std::process::exit(0)
 }
 
-/// Run `session-bridge fork-guard`; never returns. Exit 2 blocks the call, with the reason on stderr.
-/// Only a tool a fork may call exits 0: a denial needs nothing printed, and a panic blocks too.
+/// Run `session-bridge fork-guard [--read-root <abs>]...`; never returns. Exit 2 blocks the call,
+/// with the reason on stderr. Only a call a fork may make exits 0, after it prints the change to
+/// the call, if there is one. A panic blocks too.
 fn run_fork_guard() -> ! {
-    let denied = std::panic::catch_unwind(|| {
+    let goes_on = std::panic::catch_unwind(|| {
         use std::io::Write;
         let mut raw = Vec::new();
         // A part of an input does not parse, so a failed read ends as a denial.
         let _ = std::io::stdin().read_to_end(&mut raw);
-        let reason = session_bridge_mcp::ask::fork_guard(&raw)?;
-        let _ = writeln!(std::io::stderr(), "{reason}");
-        Some(())
+        let verdict = match read_root_args(std::env::args_os().skip(2)) {
+            Some(roots) => session_bridge_mcp::ask::fork_guard(&raw, &roots),
+            None => Err("this fork has a broken folder list: answer from what you know".into()),
+        };
+        match verdict {
+            Ok(None) => true,
+            // A change that does not arrive would leave the call as it is: that blocks.
+            Ok(Some(change)) => {
+                let mut out = std::io::stdout();
+                writeln!(out, "{change}").and_then(|()| out.flush()).is_ok()
+            }
+            Err(reason) => {
+                let _ = writeln!(std::io::stderr(), "{reason}");
+                false
+            }
+        }
     });
-    std::process::exit(if matches!(denied, Ok(None)) { 0 } else { 2 })
+    std::process::exit(if matches!(goes_on, Ok(true)) { 0 } else { 2 })
+}
+
+/// The folders of `--read-root <abs>` pairs, or `None` when the arguments are anything else.
+fn read_root_args(
+    mut args: impl Iterator<Item = std::ffi::OsString>,
+) -> Option<Vec<std::path::PathBuf>> {
+    let mut roots = Vec::new();
+    while let Some(flag) = args.next() {
+        let root = std::path::PathBuf::from(args.next()?);
+        if flag != "--read-root" || !root.is_absolute() {
+            return None;
+        }
+        roots.push(root);
+    }
+    Some(roots)
 }
 
 /// Run `session-bridge watch`; never returns. Exit 2 with the notice text on stderr is the
@@ -1013,5 +1083,13 @@ mod operator_tests {
         let ask = operator_ask_args(args);
         assert_eq!(ask.model, None);
         assert_eq!(ask.timeout_s, Some(90));
+    }
+
+    #[test]
+    fn operator_ask_with_roots_waits_180_s() {
+        let with = parsed(r#"{"key":"k","sessionId":"s","text":"q","readRoots":["/tmp"]}"#);
+        assert_eq!(operator_ask_args(with).timeout_s, Some(180));
+        let without = parsed(r#"{"key":"k","sessionId":"s","text":"q"}"#);
+        assert_eq!(operator_ask_args(without).timeout_s, Some(90));
     }
 }
