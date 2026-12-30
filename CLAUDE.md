@@ -79,7 +79,7 @@ Never pipe a payload into a hook by hand without redirected state directories: i
 
 ## Testing
 
-Before a version bump: `./tests/run-all.sh` and `cd buddy && pytest`. `run-all.sh` skips slow suites and prints each one with the change that calls for it; when your change matches, run that suite before you call the work done.
+Before a version bump: `./tests/run-all.sh` and `cd buddy && pytest`; `release.sh` runs both. First check the 1-minute load (`cut -d' ' -f1 /proc/loadavg`): above `nproc`, run only the tests of your change, release with `SKIP_TESTS=1`, and say in the closing that the full suite was skipped. `run-all.sh` skips slow suites and prints each one with the change that calls for it; when your change matches, run that suite before you call the work done.
 
 A bug found in a review or while debugging gets a test together with its fix.
 

@@ -28,7 +28,9 @@ An empty answer can mean that detection found no codescout server, or that a `.c
 
 **The marketplace key is `sdd-misc-plugins`** (the `name` in `.claude-plugin/marketplace.json`): `/plugin install …@claude-plugins` fails with "not found in marketplace". Which copy a session then reads: memory `plugin-load-channels`.
 
-## Version Bump (after tests pass)
+## Version Bump
+
+Tests first: `CLAUDE.md` § Testing.
 
 ```bash
 NO_PUSH=1 ./scripts/release.sh <plugin> [patch|minor|major|X.Y.Z]   # default: patch
