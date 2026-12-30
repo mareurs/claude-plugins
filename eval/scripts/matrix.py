@@ -1001,7 +1001,8 @@ def read_jsonl(path: Path) -> list[dict[str, Any]]:
     if not path.exists():
         return []
     rows = []
-    for line in path.read_text(encoding="utf-8").splitlines():
+    # Not splitlines(): an answer may hold U+2028, which json.dumps(ensure_ascii=False) writes as it is.
+    for line in path.read_text(encoding="utf-8").split("\n"):
         line = line.strip()
         if line:
             rows.append(json.loads(line))
@@ -1366,34 +1367,42 @@ def _load_persisted_arm_shas(run_dir: Path) -> dict[str, str] | None:
     return out or None
 
 
+class NoCurrentGrades(RuntimeError):
+    """A run folder holds grades, and none of them belongs to the prompts and rubrics of the suite."""
+
+
+def _revision(row: dict[str, Any]) -> tuple[str | None, str | None]:
+    return row.get("case_sha256"), row.get("rubric_sha256")
+
+
 def _wanted_revisions(
     suite: dict[str, Any] | None,
     runs: list[dict[str, Any]],
     grades: list[dict[str, Any]],
     active_grades: list[dict[str, Any]],
 ) -> dict[str, tuple[str | None, str | None]]:
-    """The one `(case_sha256, rubric_sha256)` of each case that a report may count.
+    """The one `(case_sha256, rubric_sha256)` of each case that a report counts; no other case counts.
 
     With a suite: its own prompt and criteria. Without one: the last ones graded for the active arms,
-    one revision for all arms, because a delta between two prompts says nothing. A case that is not
-    in the answer has rows without hashes only, and those count.
+    one revision for all arms, because a delta between two prompts says nothing. Rows without hashes,
+    `(None, None)`, count only for a case that has no row with a hash.
     """
     if suite is None:
-        return {
-            g["case_id"]: (g["case_sha256"], g["rubric_sha256"])
-            for g in active_grades
-            if g.get("case_sha256") and g.get("rubric_sha256")
-        }
-    current = {c["id"]: (case_sha256(c), rubric_sha256(c)) for c in suite["cases"]}
+        wanted: dict[str, tuple[str | None, str | None]] = {}
+        for g in active_grades:
+            if g.get("case_sha256") or g["case_id"] not in wanted:
+                wanted[g["case_id"]] = _revision(g)
+        return wanted
     hashed = {row["case_id"] for row in (*runs, *grades) if row.get("case_sha256")}
-    # A hashed case that the suite does not hold gets a pair that no row has.
-    return {cid: current.get(cid, ("", "")) for cid in hashed}
+    return {
+        c["id"]: (case_sha256(c), rubric_sha256(c)) if c["id"] in hashed else (None, None)
+        for c in suite["cases"]
+    }
 
 
-def _print_grade_counts(grades: list[dict[str, Any]], what: str) -> None:
-    """One line for each case of `grades`: how many there are, and `what` the report does with them."""
-    for cid, n in Counter(g["case_id"] for g in grades).items():
-        print(f"Report: {n} grades of {cid} {what}", flush=True)
+def _grade_counts(grades: list[dict[str, Any]], what: str) -> list[str]:
+    """One note for each case of `grades`: how many there are, and `what` the report does with them."""
+    return [f"{n} grades of {cid} {what}" for cid, n in Counter(g["case_id"] for g in grades).items()]
 
 
 def generate_report(
@@ -1440,29 +1449,26 @@ def generate_report(
 
     # One prompt and one set of criteria for each case: rows of another revision never share a mean.
     wanted = _wanted_revisions(suite, runs, grades, filtered_grades)
-    unhashed = (None, None)
-
-    def counts(g: dict[str, Any]) -> bool:
-        return (g.get("case_sha256"), g.get("rubric_sha256")) == wanted.get(g["case_id"], unhashed)
-
-    kept = [g for g in filtered_grades if counts(g)]
+    kept = [g for g in filtered_grades if _revision(g) == wanted.get(g["case_id"])]
     if not kept:
-        raise RuntimeError(
+        raise NoCurrentGrades(
             f"No grade in {run_dir / 'grades.jsonl'} matches the prompts and rubrics of the suite: "
-            "run the suite again, or report the saved rows without --suite"
+            "run the suite again, or read the saved rows with `report <run-dir>` without --suite"
         )
-    _print_grade_counts(
-        [g for g in filtered_grades if not counts(g)],
+    notes = _grade_counts(
+        [g for g in filtered_grades if _revision(g) != wanted.get(g["case_id"])],
         "are left out: they belong to another prompt or rubric",
     )
     if suite:
-        _print_grade_counts(
-            [g for g in kept if g["case_id"] not in wanted],
+        notes += _grade_counts(
+            [g for g in kept if not g.get("case_sha256")],
             "have no hash: counted, not checked against the suite",
         )
     filtered_grades = kept
     filtered_runs = [
-        r for r in filtered_runs if r.get("case_sha256") == wanted.get(r["case_id"], unhashed)[0]
+        r
+        for r in filtered_runs
+        if r["case_id"] in wanted and r.get("case_sha256") == wanted[r["case_id"]][0]
     ]
 
     if not requested_arm_shas:
@@ -1570,6 +1576,7 @@ def generate_report(
         f"- **Cross-family judge agreement:** {judge_agreement * 100:.1f}% ({total_llm_crit - total_disagree}/{total_llm_crit} criterion judgments)",
         f"- **Tool-activity leaks detected:** {tool_leaks}",
         f"- **Total cumulative spend in run dir:** ${total_candidate_usd + total_judge_usd:.4f} (candidates=${total_candidate_usd:.4f}, judges=${total_judge_usd:.4f})",
+        *(f"- **Note:** {note}" for note in notes),
         "",
         "## Per-Case × Per-Model Matrix",
         "",
@@ -1617,6 +1624,7 @@ def generate_report(
             "judges": round(total_judge_usd, 4),
             "total": round(total_candidate_usd + total_judge_usd, 4),
         },
+        "notes": notes,
         "rows": matrix_rows,
     }
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
@@ -1656,6 +1664,7 @@ def generate_fleet_report(
 ) -> dict[str, Any]:
     """Generate per-suite SUMMARY.md and an aggregated FLEET_SUMMARY.md across all suites."""
     fleet_rows: list[dict[str, Any]] = []
+    skipped: list[str] = []
     total_cand_usd = 0.0
     total_judge_usd = 0.0
 
@@ -1664,11 +1673,16 @@ def generate_fleet_report(
         rdir = run_root / f"{slug}{suffix}"
         if not (rdir / "grades.jsonl").exists():
             continue
-        summary = generate_report(
-            rdir,
-            suite,
-            arm_shas=suite_arm_shas.get(slug) if suite_arm_shas else None,
-        )
+        try:
+            summary = generate_report(
+                rdir,
+                suite,
+                arm_shas=suite_arm_shas.get(slug) if suite_arm_shas else None,
+            )
+        except NoCurrentGrades as exc:
+            print(f"Left out of the fleet report: {slug}. {exc}", flush=True)
+            skipped.append(slug)
+            continue
         total_cand_usd += summary["spend_usd"]["candidates"]
         total_judge_usd += summary["spend_usd"]["judges"]
 
@@ -1714,6 +1728,11 @@ def generate_fleet_report(
             }
         )
 
+    if skipped and not fleet_rows:
+        raise NoCurrentGrades(
+            f"No suite under {run_root} has a grade of its current prompts and rubrics: {', '.join(skipped)}"
+        )
+
     lines = [
         "# Buddy Fleet Evaluation Matrix",
         "",
@@ -1721,6 +1740,14 @@ def generate_fleet_report(
         f"- **Suites evaluated:** {len(fleet_rows)}",
         f"- **Total fleet spend:** ${total_cand_usd + total_judge_usd:.4f} "
         f"(candidates=${total_cand_usd:.4f}, judges=${total_judge_usd:.4f})",
+        *(
+            [
+                "- **Left out, no grade of the current prompts and rubrics:** "
+                + ", ".join(f"`{slug}`" for slug in skipped)
+            ]
+            if skipped
+            else []
+        ),
         "",
         "## Fleet Overview (4-Model Mean per Axis: `without` -> legacy `with` -> `modern`)",
         "",
@@ -1761,6 +1788,7 @@ def generate_fleet_report(
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "total_spend_usd": round(total_cand_usd + total_judge_usd, 4),
         "suites": fleet_rows,
+        "skipped": skipped,
     }
     run_root.mkdir(parents=True, exist_ok=True)
     (run_root / "fleet_summary.json").write_text(json.dumps(fleet_out, indent=2) + "\n", encoding="utf-8")
@@ -2378,7 +2406,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     prep = sub.add_parser("report", help="Regenerate SUMMARY.md and summary.json from an existing run-dir.")
     prep.add_argument("run_dir", help="Path to run directory")
-    prep.add_argument("--suite", default="", help="Optional path to suite.yaml for ordering/metadata")
+    prep.add_argument("--suite", default="", help="Count only the rows of this suite.yaml's prompts and rubrics (default: the last graded revision of each case)")
     prep.set_defaults(func=cmd_report)
 
     pf = sub.add_parser("fleet", help="Run/resume and grade multiple suites concurrently in one global pool.")

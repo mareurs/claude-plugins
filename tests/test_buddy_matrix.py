@@ -210,15 +210,16 @@ def test_discover_suites_and_fleet_report(tmp_path: Path):
     suites = matrix.discover_suites(fixtures, only={"prompt-hamsa", "debugging-yeti"})
     assert [s[0] for s in suites] == ["debugging-yeti", "prompt-hamsa"]
 
+    cid = suites[1][2]["cases"][0]["id"]
     rdir = tmp_path / "prompt-hamsa-test"
     rdir.mkdir()
     (rdir / "runs.jsonl").write_text(
-        json.dumps({"arm": "without", "payload_sha256": "a", "model_label": "sonnet-5.6", "case_id": "c1", "rep": 1, "response_words": 100, "input_tokens": 500, "cost_usd": 0.01}) + "\n"
-        + json.dumps({"arm": "with", "payload_sha256": "b", "model_label": "sonnet-5.6", "case_id": "c1", "rep": 1, "response_words": 110, "input_tokens": 900, "cost_usd": 0.02}) + "\n"
+        json.dumps({"arm": "without", "payload_sha256": "a", "model_label": "sonnet-5.6", "case_id": cid, "rep": 1, "response_words": 100, "input_tokens": 500, "cost_usd": 0.01}) + "\n"
+        + json.dumps({"arm": "with", "payload_sha256": "b", "model_label": "sonnet-5.6", "case_id": cid, "rep": 1, "response_words": 110, "input_tokens": 900, "cost_usd": 0.02}) + "\n"
     )
     (rdir / "grades.jsonl").write_text(
-        json.dumps({"specialist": "prompt-hamsa", "arm": "without", "payload_sha256": "a", "model_label": "sonnet-5.6", "canonical_model": "claude-sonnet-5-6", "case_id": "c1", "axis": "value", "targets": ["P2"], "rep": 1, "deterministic": [], "criterion_scores": {"r1": 0.0}, "disagreements": [], "score": 0.0, "judge_cost_usd": 0.005}) + "\n"
-        + json.dumps({"specialist": "prompt-hamsa", "arm": "with", "payload_sha256": "b", "model_label": "sonnet-5.6", "canonical_model": "claude-sonnet-5-6", "case_id": "c1", "axis": "value", "targets": ["P2"], "rep": 1, "deterministic": [], "criterion_scores": {"r1": 1.0}, "disagreements": [], "score": 1.0, "judge_cost_usd": 0.005}) + "\n"
+        json.dumps({"specialist": "prompt-hamsa", "arm": "without", "payload_sha256": "a", "model_label": "sonnet-5.6", "canonical_model": "claude-sonnet-5-6", "case_id": cid, "axis": "value", "targets": ["P2"], "rep": 1, "deterministic": [], "criterion_scores": {"r1": 0.0}, "disagreements": [], "score": 0.0, "judge_cost_usd": 0.005}) + "\n"
+        + json.dumps({"specialist": "prompt-hamsa", "arm": "with", "payload_sha256": "b", "model_label": "sonnet-5.6", "canonical_model": "claude-sonnet-5-6", "case_id": cid, "axis": "value", "targets": ["P2"], "rep": 1, "deterministic": [], "criterion_scores": {"r1": 1.0}, "disagreements": [], "score": 1.0, "judge_cost_usd": 0.005}) + "\n"
     )
     fleet = matrix.generate_fleet_report(tmp_path, [s for s in suites if s[0] == "prompt-hamsa"], tag="test")
     assert len(fleet["suites"]) == 1
@@ -549,7 +550,7 @@ class _Lab:
         score = 0 if "new" in f"{claim} {case['user_message']}".split() else 1
         return {"judge": judge, "cost_usd": 0.0, "scores": {"r1": {"score": score}}}
 
-    def run(self, *cases: dict, arms: str | None = None) -> tuple[int, int, dict]:
+    def run(self, *cases: dict) -> tuple[int, int, dict]:
         """One command over `cases`: (new candidate calls, new judge calls, the summary it wrote)."""
         import argparse
 
@@ -560,7 +561,7 @@ class _Lab:
             suite=str(self.suite_file), run_dir=str(self.run_dir), cases="",
             fixtures_root=str(self.root / "fixtures"), run_root=str(self.root / "runs"),
             only="", exclude="", group="", tag="", report_only=False,
-            models="sonnet-5.6", model_spec=[], arms=arms or f"without,with={self.root / 'lens.md'}",
+            models="sonnet-5.6", model_spec=[], arms=f"without,with={self.root / 'lens.md'}",
             judges="sonnet-5.6,hydrogen", reps=1, claude_jobs=1, agy_jobs=1, codex_jobs=1,
             max_usd=1.0, operator_approved_over_30=False,
         )
@@ -683,6 +684,7 @@ def test_report_without_a_suite_takes_the_latest_revision_of_each_case(tmp_path:
     ])
     summary = matrix.generate_report(tmp_path)
     assert _cells(summary) == {"c1": {"without": 0.1, "with": 0.3}, "c2": {"without": 0.2, "with": 0.6}}
+    assert "belong to another prompt or rubric" in (tmp_path / "SUMMARY.md").read_text(encoding="utf-8")
     # the answers belong to the prompt, so both rubrics of p2 share them, and those of p1 and the old rows are out
     assert summary["rows"][0]["arm_words"] == {"without": 40.0, "with": 50.0}
 
@@ -714,6 +716,12 @@ def test_report_with_a_suite_takes_its_revision_and_old_rows_only_where_no_row_h
     out = capsys.readouterr().out
     assert "4 grades of c1 are left out" in out
     assert "2 grades of c2 have no hash" in out
+    # the reader of the files is told too, not only the one who ran the command
+    assert [note.split(" ", 1)[1].split(":")[0] for note in summary["notes"]] == [
+        "grades of c1 are left out", "grades of c2 have no hash",
+    ]
+    text = (tmp_path / "SUMMARY.md").read_text(encoding="utf-8")
+    assert all(note in text for note in summary["notes"])
 
 
 def test_report_with_a_suite_drops_old_grades_of_a_case_with_a_new_answer_or_outside_the_suite(
@@ -723,7 +731,7 @@ def test_report_with_a_suite_drops_old_grades_of_a_case_with_a_new_answer_or_out
     p, q = matrix.case_sha256(c1), matrix.rubric_sha256(c1)
     _write_report_rows(tmp_path, [
         ("without", "c1", p, q, 0.1), ("with", "c1", p, q, 0.3), ("with", "c2", None, None, 0.9),
-        ("with", "gone", None, None, 0.9), ("with", "gone", "p1", "q1", 0.9),
+        ("with", "gone", None, None, 0.9), ("with", "gone", "p1", "q1", 0.9), ("with", "old", None, None, 0.9),
     ])
     # c2 was asked again, and the run stopped before its grade
     with (tmp_path / "runs.jsonl").open("a", encoding="utf-8") as fh:
@@ -734,9 +742,51 @@ def test_report_with_a_suite_drops_old_grades_of_a_case_with_a_new_answer_or_out
     assert summary["rows"][1]["arm_words"]["with"] == 70.0
     out = capsys.readouterr().out
     assert "1 grades of c2 are left out" in out and "2 grades of gone are left out" in out
+    assert "1 grades of old are left out" in out
 
 
 def test_report_with_a_suite_that_matches_no_grade_is_refused_with_the_way_on(tmp_path: Path):
     _write_report_rows(tmp_path, [("without", "c1", "p1", "q1", 0.2), ("with", "c1", "p1", "q1", 0.8)])
     with pytest.raises(RuntimeError, match="matches the prompts and rubrics of the suite.*without --suite"):
         matrix.generate_report(tmp_path, {"specialist": "lab", "cases": [_case()]})
+
+
+def test_report_without_a_suite_ignores_a_newer_revision_of_an_arm_text_that_is_not_active(tmp_path: Path):
+    _write_report_rows(tmp_path, [
+        ("without", "c1", "p1", "q1", 0.1), ("with", "c1", "p1", "q1", 0.3), ("with", "c1", "p2", "q1", 0.9),
+    ])
+    for name in ("runs.jsonl", "grades.jsonl"):
+        rows = matrix.read_jsonl(tmp_path / name)
+        rows[-1]["payload_sha256"] = "sha_other"
+        (tmp_path / name).write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    summary = matrix.generate_report(tmp_path, arm_shas={"without": "sha_without", "with": "sha_with"})
+    assert _cells(summary) == {"c1": {"without": 0.1, "with": 0.3}}
+
+
+def test_fleet_report_leaves_out_a_suite_with_no_grade_of_its_revision_and_names_it(
+    tmp_path: Path, capsys: pytest.CaptureFixture
+):
+    case = _case()
+    suites = []
+    for slug, revision in (("edited", ("p1", "q1")), ("same", (matrix.case_sha256(case), matrix.rubric_sha256(case)))):
+        (tmp_path / slug).mkdir()
+        _write_report_rows(tmp_path / slug, [("without", "c1", *revision, 0.2), ("with", "c1", *revision, 0.8)])
+        suites.append((slug, tmp_path / slug / "suite.yaml", {"specialist": slug, "cases": [case]}))
+
+    fleet = matrix.generate_fleet_report(tmp_path, suites)
+    assert [suite["slug"] for suite in fleet["suites"]] == ["same"]
+    assert fleet["skipped"] == ["edited"]
+    assert "**Left out, no grade of the current prompts and rubrics:** `edited`" in (
+        tmp_path / "FLEET_SUMMARY.md"
+    ).read_text(encoding="utf-8")
+    assert "edited/grades.jsonl" in capsys.readouterr().out
+
+    with pytest.raises(RuntimeError, match="edited"):
+        matrix.generate_fleet_report(tmp_path, suites[:1])
+
+
+def test_a_saved_answer_with_a_unicode_line_separator_is_one_row(tmp_path: Path):
+    rows = [{"response": "a\u2028b\u0085c"}, {"response": "d"}]
+    path = tmp_path / "runs.jsonl"
+    path.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8")
+    assert matrix.read_jsonl(path) == rows
