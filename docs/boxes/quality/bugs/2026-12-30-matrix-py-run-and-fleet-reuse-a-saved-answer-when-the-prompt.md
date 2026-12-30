@@ -1,13 +1,15 @@
 ---
 kind: entry
-status: open
+status: fixed
 title: 'matrix.py run and fleet reuse a saved answer when the prompt of its case changed: the resume key holds the case id, not its text'
 claimed_by: 9bb52739
+closed: 2026-12-30
 created: 2026-12-30
 entry_kind: bug
 log:
 - '2026-12-30 open created codescout:af7adc01-2183-433d-8d73-217068018853'
 - '2026-12-30 edited:claimed_by codescout:9bb52739-139c-415c-b94d-93334dcc2d2c'
+- '2026-12-30 open -> fixed codescout:9bb52739-139c-415c-b94d-93334dcc2d2c'
 severity: medium
 status_since: 2026-12-30
 ---
@@ -21,3 +23,7 @@ status_since: 2026-12-30
 **Way round it:** a new `--run-dir` after any edit of the suite, as the dated folders in `eval/README.md` give for a run on another day.
 
 **Fix, proposed:** store a hash of `user_message` in each row of `runs.jsonl` and a hash of the rubric in each row of `grades.jsonl`, and put them in the keys. A row without the hash is an old row: treat it as not matching, or say how many were taken unchecked.
+
+## Closed
+
+Fixed in 15c38aaf, c7084c0c, and ba3de988 (merged into main). eval/scripts/matrix.py stores case_sha256 in runs.jsonl and both case_sha256 and rubric_sha256 in grades.jsonl, includes them in cmd_run and cmd_fleet resume keys (re-grading cached candidate answers when only the rubric changes and skipping unhashed rows on resume), and restricts generate_report to one revision per case across arms.
