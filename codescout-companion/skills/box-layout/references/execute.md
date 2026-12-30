@@ -17,9 +17,9 @@ Details of `SKILL.md`: the rules of each target for section 6 (the targets `mv:`
 
 ## Bootstrap of the root ledger
 
-With no root ledger, `codescout box`, `codescout box --json`, `codescout box check --json` and `codescout box new` with no argument write nothing; the two `--json` calls answer `{"shown":false,"not_shown":"no boxes in this repository; …"}` with exit 2.
+With no root ledger, `codescout box`, `codescout box --json`, `codescout box check --json` and `codescout box new` with no argument make no skeleton. `codescout box check --json` exits 2: with `not_shown` "no boxes in this repository; …", or with `not_done` "this repository has no root ledger; …" where `.codescout/` or another collection exists. In that second case `codescout box --json` answers `shown:true`, so it does not tell you that the ledger is missing.
 
-The first `codescout box new <template>` or `codescout box add` makes the skeleton in the same call: `.codescout/harness.md`, the root ledger `docs/boxes/runtime/runtime/`, and the line `.hidden/` in `.gitignore` when it lacks that line. It commits nothing. It prints `NOT DONE` and writes nothing until `.gitignore` holds the committed line `/.codescout/derived.db*`.
+The first `codescout box new <template>` or `codescout box add` makes the skeleton in the same call: `.codescout/harness.md`, the root ledger `docs/boxes/runtime/runtime/`, and the line `.hidden/` in `.gitignore` when it lacks that line. It commits nothing. It prints `NOT DONE` and writes nothing until `.gitignore` holds the committed line `/.codescout/derived.db*`. In a linked worktree, `box new` makes no `.codescout/harness.md`, only `codescout box new runtime` makes the root ledger, and a key-less `codescout box add` is refused.
 
 The three steps of the gate, each its own approval:
 

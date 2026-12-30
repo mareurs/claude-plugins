@@ -180,6 +180,10 @@ case "$ERR" in *"no boxes found"*) ok "no box says so";; *) bad "no box says so:
 ERR="$(run on "$TMP/fresh.json" --out "$TMP/x.md" 2>&1 >/dev/null)"; RC=$?
 [ "$RC" -eq 2 ] && ok "a refused box --json exits 2" || bad "a refused box --json exits 2 (rc=$RC)"
 case "$ERR" in *"no boxes found"*"Run it inside a repository that has a codescout box"*) ok "a refused box --json says no boxes found, with the fix";; *) bad "a refused box --json says no boxes found, with the fix: $ERR";; esac
+echo '{"refused": {"done": false, "not_done": "run the box migration first"}, "boxes": {}}' > "$TMP/other.json"
+ERR="$(run on "$TMP/other.json" --out "$TMP/x.md" 2>&1 >/dev/null)"; RC=$?
+[ "$RC" -eq 2 ] && ok "another refusal exits 2" || bad "another refusal exits 2 (rc=$RC)"
+case "$ERR" in *"no boxes found"*) bad "another refusal is not told as no boxes: $ERR";; *"run the box migration first"*) ok "another refusal shows the reason codescout gives";; *) bad "another refusal shows the reason codescout gives: $ERR";; esac
 PYREAL="$(python3 -c 'import sys; print(sys.executable)')"  # python3 may be a shim that needs bash on PATH
 ERR="$(env PATH="$TMP/empty" HOME="$HOMEDIR" "$PYREAL" -I "$EXPORT" --project "$REPO" --out "$TMP/x.md" 2>&1 >/dev/null)"; RC=$?
 [ "$RC" -eq 2 ] && ok "missing codescout exits 2" || bad "missing codescout exits 2 (rc=$RC)"

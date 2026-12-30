@@ -525,7 +525,7 @@ def promoted(of, at, by_itself):
     rulings = [p for p in entries if re.search(r"^entry_kind: ruling$", front(p), re.M) and re.search(r"^status: open$", front(p), re.M)]
     assert rulings, f"{of['repo']}.A holds no open ruling in a scratch box"
     ledger = "docs/boxes/runtime/runtime/readme.md"
-    if not os.path.exists(f"{repo}/{ledger}"):  # a bare root view makes none; the first `box new` of build() does since codescout e2e6eb771
+    if not os.path.exists(f"{repo}/{ledger}"):  # a bare root view makes none, and a kept pair may hold none
         box("new", "runtime", "--title", "Runtime")
     if by_itself:
         # keep() leaves the databases out, and the root view promotes nothing while the derived index is not built
@@ -1334,7 +1334,7 @@ def rate(day):
                     check(f"{label}: a clean clone, no scratch entry, no memory", dict(got, dirty=dirty), dict(same, scratch=0, kept=False, line=False, dirty=""))
             check(f"{one}: two readers were built, the pair is as it was", dict(same=tree(*[p for p in glob.glob(f"{root}/*-{one}*") if not re.search(r"[mg](\.A)?$", p)], of["out"]) == before), dict(same=True))
 
-        # the root ledger that a ruling moves to: build() makes it with the first `box new`; a pair built by an older codescout has none
+        # the root ledger that a ruling moves to: build() makes it with the first `box new`, and a kept pair may hold none
         for one, ledger in (("Hs904", True), ("Hs905", False)):
             with tempfile.TemporaryDirectory() as aside:  # its pairs are none of the readers and pairs that the tables count
                 of, renv = build(one, aside)
