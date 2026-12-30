@@ -22,7 +22,9 @@ export function clearTmpState() {
   hookProcessOfRoot.clear();
 }
 
-// The Claude host PID and temp folder are read together once per plugin load. The folder is
+// The Claude host PID, the folder the session was launched in and the temp folder are read together once per
+// plugin load. A mod must ask `hookEnv` for CLAUDE_PROJECT_DIR: `$.env` is the environment Claude Code was
+// started with, which lacks the variable or holds that of a parent session. The temp folder is
 // `<CLAUDE_PLUGIN_DATA>/tmp`, the plugin's
 // data folder that `$.process.hookEnv()` names (kept across updates, never the checkout or the
 // versioned install folder); `<plugin root>/.tmp` when it cannot be had. It names the paths of the
@@ -33,14 +35,15 @@ function hookProcessOf($) {
   if (!hookProcessOfRoot.has(root)) {
     hookProcessOfRoot.set(root, (async () => {
       try {
-        const { CLAUDE_PLUGIN_DATA: data, CLAUDE_PID: rawPid } = await $.process.hookEnv();
+        const { CLAUDE_PLUGIN_DATA: data, CLAUDE_PID: rawPid, CLAUDE_PROJECT_DIR: projectDir } = await $.process.hookEnv();
         const pid = typeof rawPid === 'string' && /^[1-9]\d*$/.test(rawPid) ? Number(rawPid) : 0;
         return {
           tmp: typeof data === 'string' && data ? join(data, 'tmp') : `${root}/.tmp`,
           claudePid: Number.isSafeInteger(pid) && pid > 1 ? pid : undefined,
+          projectDir,
         };
       } catch { /* no data folder: fall back */ }
-      return { tmp: `${root}/.tmp`, claudePid: undefined };
+      return { tmp: `${root}/.tmp`, claudePid: undefined, projectDir: undefined };
     })());
   }
   return hookProcessOfRoot.get(root);
@@ -51,6 +54,7 @@ function hookProcessOf($) {
  * @returns {Promise<object>} an Io, see core/io.mjs
  */
 export async function modIo($) {
+  const { tmp, claudePid, projectDir } = await hookProcessOf($);
   // `$.env.get` takes string LITERALS only, so every name a core reads is spelled
   // out here, read once. A later task that reads a new variable adds its literal
   // call to this snapshot; an unlisted name answers undefined.
@@ -59,7 +63,7 @@ export async function modIo($) {
     USERPROFILE: await $.env.get('USERPROFILE'),
     CLAUDE_CONFIG_DIR: await $.env.get('CLAUDE_CONFIG_DIR'),
     CODEX_HOME: await $.env.get('CODEX_HOME'),
-    CLAUDE_PROJECT_DIR: await $.env.get('CLAUDE_PROJECT_DIR'),
+    CLAUDE_PROJECT_DIR: projectDir,
     CS_COMPANION_HOST_ARMED: await $.env.get('CS_COMPANION_HOST_ARMED'),
     TMPDIR: await $.env.get('TMPDIR'),
     TEMP: await $.env.get('TEMP'),
@@ -73,7 +77,6 @@ export async function modIo($) {
   const raw = (await $.session.info()).platform;
   const platform = raw === 'windows' ? 'win32' : raw === 'macos' ? 'darwin' : 'linux';
   // `$.fs.write` creates parent directories and is not confined to the plugin root.
-  const { tmp, claudePid } = await hookProcessOf($);
 
   // Paths under `tmp` (and `tmp` itself) are served by `tmpState`.
   const tmpKey = normalize(tmp);
