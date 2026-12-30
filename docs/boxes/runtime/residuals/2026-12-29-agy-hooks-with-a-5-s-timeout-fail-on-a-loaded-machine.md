@@ -17,4 +17,6 @@ status_since: 2026-12-29
 
 **Last try the same day:** 426 runs under strace -f -T while the load average fell from about 70 to 17: none over 4 s, slowest 1.05 s.
 
-**What stops it:** the failures need heavy load; if they appear on a calm machine the cause is different. To find the call, run the script under strace -f -T during the next heavy load and keep the calls of runs over 4 s.
+**2026-12-30, another machine (24 CPUs, natural load 16 to 76):** 428 runs under strace -f -T: p50 0.56 s, p95 1.28 s, max 5.00 s, 1 run over 4 s (strace itself slows each run). In the 5.00 s run no single system call took more than 0.5 s. The same filter found calls of 0.6 to 0.98 s (waiting on git, lstat) in runs of 2.5 and 3.2 s. So that run lost its time over many calls or between calls, not in one stalled call.
+
+**What stops it:** the failures need heavy load; if they appear on a calm machine the cause is different. To see where such a run loses its time, record the gaps between the trace lines of a run over 4 s (CPU wait and page faults show there, not as calls).
