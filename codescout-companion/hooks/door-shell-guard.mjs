@@ -25,9 +25,11 @@
 // be judged to its END, the only expansion is `$NAME` or `${NAME}` of a name that the command sets
 // before that place. The place is the first `<<` that is not visibly quoted (`<<'`, `<<"`, `<<\x`;
 // the last two `<` of `<<<` count, as `\<<<X` opens a heredoc), `<` + backslash-newline (a split
-// opener), `"{` or `--body "`, wherever it stands. A name is set at command position: `NAME=`,
-// `NAME+=`, `for NAME in`, `read NAME…`. In the scanned text `\` skips the next character; a
-// backtick, `$` before one of `( { [ 0-9 @ * # ? $ ! - \`, and a name followed by
+// opener), `"{` or `--body "`, wherever it stands. When the refusal names a heredoc, a `"{` or
+// `--body "` in front of the first door call is no such place: the checks have already passed it,
+// so JSON text of an earlier command does not refuse a safe heredoc. A name is set at command
+// position: `NAME=`, `NAME+=`, `for NAME in`, `read NAME…`. In the scanned text `\` skips the next
+// character; a backtick, `$` before one of `( { [ 0-9 @ * # ? $ ! - \`, and a name followed by
 // backslash-newline are live. So no heredoc body boundary is read, and a later `$(…)` keeps the
 // refusal although it may be fine.
 //
@@ -39,6 +41,9 @@
 //   - a prefix assignment, `K=v cmd <<EOF`, expands `$K` to the old value;
 //   - a name that is set but empty;
 //   - `\\` and backslash-newline in a body are still changed by the shell.
+//   - when the refusal names a heredoc: a live `"{` or `--body "` word in front of the first door call
+//     that the checks did not see (an apostrophe in a comment can hide one) or do not judge for this
+//     verb (JSON beside a doc verb).
 //
 // The detection is a port, line for line, of the Rust: the two repositories cannot share a
 // file, so the table of the Rust unit test is repeated in door-shell-guard.test.sh.

@@ -387,12 +387,14 @@ function doorRefusal(hazard) {
 }
 
 // ---- The exemption: a refused command whose text the shell only fills with its own names ----------
-// It reads the raw command and needs no heredoc body boundary: everything from the first place that
-// can be judged to the end is scanned. The rule: the header of ../door-shell-guard.mjs.
+// It reads the raw command and needs no heredoc body boundary: the tail, from a place that can be
+// judged to the end, is scanned. The rule: the header of ../door-shell-guard.mjs.
 
-// The first place that can be judged, quoted or not: a `<<` not visibly quoted, an opener split by
-// backslash-newline, a `"{`, a `--body "`. The last two `<` of `<<<` count: in `\<<<X` they open.
-const TAIL_START = /<<(?!<)(?!-?[ \t]*(?:['"]|\\[^\n]))|<\\\n|"\{|--body[=\s]\s*"/;
+// Where a tail can start, quoted or not. An opener: a `<<` not visibly quoted, or one split by
+// backslash-newline. The last two `<` of `<<<` count: in `\<<<X` they open.
+const TAIL_OPENER = /<<(?!<)(?!-?[ \t]*(?:['"]|\\[^\n]))|<\\\n/;
+// A word: a `"{` or a `--body "`.
+const TAIL_WORD = /"\{|--body[=\s]\s*"/;
 // A name set at command position. `read` comes first, so that `IFS= read x` names x.
 const NAME_SET =
   /(?:^|[;&|({\n]|\b(?:do|then|else|export|local)[ \t])[ \t]*(?:(?:while[ \t]+)?(?:IFS=\S*[ \t]+)?read[ \t]+((?:-\w+[ \t]+)*[A-Za-z_][\w \t]*)|for[ \t]+([A-Za-z_]\w*)[ \t]+in\b|([A-Za-z_]\w*)\+?=)/g;
@@ -409,10 +411,33 @@ function namesSet(text) {
   return names;
 }
 
-// The text from the first live expansion on (one line, 40 characters), or null: the command is
-// exempt.
-function liveExpansion(command) {
-  const start = Math.max(command.search(TAIL_START), 0);
+// The first tail start: an opener anywhere, or a word at `wordsFrom` or after it. Null: none.
+function tailStart(command, wordsFrom) {
+  const opener = command.search(TAIL_OPENER);
+  const word = command.slice(wordsFrom).search(TAIL_WORD);
+  const starts = [opener, word === -1 ? -1 : wordsFrom + word].filter((at) => at !== -1);
+  return starts.length ? Math.min(...starts) : null;
+}
+
+// The live text that keeps a refused command from the exemption, or null: the command is exempt.
+function refusedLiveText(command, hazard) {
+  const judged = tailStart(command, 0) ?? 0;
+  const first = liveExpansion(command, judged);
+  if (first === null) return null;
+  if (hazard.kind === 'heredoc') {
+    // The gate stops at its first hazard, so it has passed every word before this opener: one in
+    // front of the first door call does not start the tail.
+    const start = tailStart(command, Math.max(command.search(DOOR_INVOCATION), 0));
+    return start === null ? first : liveExpansion(command, start);
+  }
+  // A JSON or --body word in front of the door call can still reach it (a variable, a pipe), so the
+  // refusal stands. The text is the first live one from that word on.
+  const word = command.indexOf(hazard.excerpt.replace(/\n+$/, ''), judged);
+  return (word === -1 ? null : liveExpansion(command, word)) ?? first;
+}
+
+// The text from the first live expansion at `start` or after it (one line, 40 characters), or null.
+function liveExpansion(command, start) {
   const names = namesSet(command.slice(0, start));
   const tail = command.slice(start);
   const live = (at) => firstChars(tail.slice(at).split('\n')[0], 40);
@@ -454,7 +479,7 @@ export async function doorDenyReason(input, _io) {
   let live = null;
   try {
     hazard = doorShellHazard(cmd);
-    if (hazard) live = liveExpansion(cmd);
+    if (hazard) live = refusedLiveText(cmd, hazard);
   } catch {
     return null;
   }

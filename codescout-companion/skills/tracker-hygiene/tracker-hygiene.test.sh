@@ -181,12 +181,12 @@ grep -qF 'Archive batch' "$TPL" && pass "the sweep template has an Archive batch
 grep -qF '| path | reason | decision | open entries filed |' "$TPL" && pass "the Archive batch table has its columns" \
   || fail "the Archive batch table has its columns" "missing header"
 
-# migration.md: the .gitignore guard comes before the `box new` block (a dirty .gitignore is never committed).
+# migration.md: the `box new` step stops on the binary's warning (other changes in .gitignore are never committed).
 MIG="$SCRIPT_DIR/references/migration.md"
-GUARD=$(grep -nF 'Run `git diff -- .gitignore`: when it holds changes other than the line' "$MIG" | head -1 | cut -d: -f1)
+GUARD=$(grep -nF '`warning: .gitignore also holds changes no commit has`' "$MIG" | head -1 | cut -d: -f1)
 BOXNEW=$(grep -nF 'codescout box new <skill dir>/hygiene-box --title "Tracker hygiene sweeps"' "$MIG" | head -1 | cut -d: -f1)
-if [ -n "$GUARD" ] && [ -n "$BOXNEW" ] && [ "$GUARD" -lt "$BOXNEW" ]; then
-  pass "migration.md: the .gitignore guard ($GUARD) comes before box new ($BOXNEW)"
+if [ -n "$GUARD" ] && [ -n "$BOXNEW" ] && [ "$GUARD" -gt "$BOXNEW" ]; then
+  pass "migration.md: the .gitignore warning ($GUARD) follows box new ($BOXNEW)"
 else
   fail "migration.md guard order" "guard '${GUARD:-none}', box new '${BOXNEW:-none}'"
 fi
@@ -194,8 +194,8 @@ flat() { tr '\n' ' ' < "$1" | tr -s ' '; }
 MIG_FLAT="$(flat "$MIG")"; SKILL_FLAT="$(flat "$SKILL")"
 mig_has() { case "$MIG_FLAT" in *"$1"*) pass "migration.md: $2" ;; *) fail "migration.md: $2" "missing: $1" ;; esac; }
 skill_has() { case "$SKILL_FLAT" in *"$1"*) pass "SKILL.md: $2" ;; *) fail "SKILL.md: $2" "missing: $1" ;; esac; }
-mig_has '`/.codescout/derived.db*`, stop and tell the operator' "other .gitignore changes stop the run"
-mig_has 'commit it by name when it changed' "commits .gitignore only when it changed"
+mig_has 'When it prints `warning: .gitignore also holds changes no commit has`, stop and tell the operator' "other .gitignore changes stop the run"
+case "$MIG_FLAT" in *derived.db*) fail "migration.md: names no ignore line" "it does" ;; *) pass "migration.md: names no ignore line" ;; esac
 skill_has 'read `references/migration.md` first: it makes the box and retires the old log' "Phase 1 sends a missing box and an old log to migration.md"
 
 # A note about the skill belongs to the repository that develops the skill, never to a project's hygiene box.

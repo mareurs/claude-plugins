@@ -1179,7 +1179,6 @@ def cmd_run(args: argparse.Namespace) -> int:
 
     run_dir = Path(args.run_dir).resolve()
     run_dir.mkdir(parents=True, exist_ok=True)
-    (run_dir / "arms.json").write_text(json.dumps(arm_shas, indent=2) + "\n", encoding="utf-8")
     runs_file = run_dir / "runs.jsonl"
     grades_file = run_dir / "grades.jsonl"
     cache_root = Path(os.environ.get("BUDDY_EVAL_CACHE_DIR", str(Path.home() / ".cache" / "buddy-eval")))
@@ -1197,6 +1196,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     cases = [c for c in suite["cases"] if not only_cases or c["id"] in only_cases]
     if not cases:
         raise SystemExit("No matching cases selected.")
+    _save_active(run_dir, arm_shas, suite, judges)
 
     write_lock = threading.Lock()
     claude_sem = threading.Semaphore(args.claude_jobs)
@@ -1352,6 +1352,28 @@ def cmd_run(args: argparse.Namespace) -> int:
     return 0
 
 
+def _save_active(run_dir: Path, arm_shas: dict[str, str], suite: dict[str, Any], judges: list[str]) -> None:
+    """Record what a run asks for, so that a later `report` counts its rows and not the last ones graded.
+
+    With every row cached, a run that goes back to older arms, prompts or judges adds no row.
+    """
+    active = {
+        "judges_sig": ",".join(sorted(judges)),
+        "cases": {c["id"]: [case_sha256(c), rubric_sha256(c)] for c in suite["cases"]},
+    }
+    for name, data in (("arms.json", arm_shas), ("active.json", active)):
+        (run_dir / name).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+def _load_active(run_dir: Path) -> tuple[str | None, dict[str, tuple[str, str]]]:
+    """The judge panel and the revision of each case that the last `run` or `fleet` asked for, if recorded."""
+    try:
+        raw = json.loads((run_dir / "active.json").read_text(encoding="utf-8"))
+        return raw["judges_sig"], {cid: (case, rubric) for cid, (case, rubric) in raw["cases"].items()}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None, {}
+
+
 def _load_persisted_arm_shas(run_dir: Path) -> dict[str, str] | None:
     """Read `{arm_label: payload_sha256}` written by the latest `run` or `fleet` in `run_dir`, if present."""
     arms_file = run_dir / "arms.json"
@@ -1377,26 +1399,51 @@ def _revision(row: dict[str, Any]) -> tuple[str | None, str | None]:
 
 def _wanted_revisions(
     suite: dict[str, Any] | None,
+    active: dict[str, tuple[str, str]],
     runs: list[dict[str, Any]],
     grades: list[dict[str, Any]],
     active_grades: list[dict[str, Any]],
 ) -> dict[str, tuple[str | None, str | None]]:
     """The one `(case_sha256, rubric_sha256)` of each case that a report counts; no other case counts.
 
-    With a suite: its own prompt and criteria. Without one: the last ones graded for the active arms,
-    one revision for all arms, because a delta between two prompts says nothing. Rows without hashes,
-    `(None, None)`, count only for a case that has no row with a hash.
+    With a suite: its own prompt and criteria. Without one: the cases of the last run (`active`) with
+    its prompt and criteria, or with the last ones graded for the active arms when it graded none of
+    its own. It is one revision for all arms: a delta between two prompts says nothing. Rows without hashes, `(None, None)`, count only
+    for a case that has no row with a hash.
     """
     if suite is None:
         wanted: dict[str, tuple[str | None, str | None]] = {}
         for g in active_grades:
             if g.get("case_sha256") or g["case_id"] not in wanted:
                 wanted[g["case_id"]] = _revision(g)
-        return wanted
+        graded = {(g["case_id"], _revision(g)) for g in active_grades}
+        wanted |= {cid: rev for cid, rev in active.items() if (cid, rev) in graded}
+        return {cid: rev for cid, rev in wanted.items() if cid in active} or wanted
     hashed = {row["case_id"] for row in (*runs, *grades) if row.get("case_sha256")}
     return {
         c["id"]: (case_sha256(c), rubric_sha256(c)) if c["id"] in hashed else (None, None)
         for c in suite["cases"]
+    }
+
+
+def _wanted_panels(grades: list[dict[str, Any]], active_judges: str | None) -> dict[tuple[str, str], str | None]:
+    """The one judge panel of each (case, model) that a report counts, because a verdict compares its arms.
+
+    It is the panel that graded the most arms, then the most reps of them: a stopped run must not
+    replace a full row with a part. Between equals, that of the last run (`active_judges`), then the
+    last one that graded.
+    """
+    answers: dict[tuple[str, str], dict[str | None, set[tuple[str, Any]]]] = {}
+    for g in grades:
+        panels = answers.setdefault((g["case_id"], g["model_label"]), {})
+        sig = g.get("judges_sig")
+        panels[sig] = panels.pop(sig, set()) | {(g["arm"], g.get("rep"))}  # the last one that graded goes last
+    return {
+        cell: max(
+            reversed(panels),
+            key=lambda sig: (len({arm for arm, _ in panels[sig]}), len(panels[sig]), sig == active_judges),
+        )
+        for cell, panels in answers.items()
     }
 
 
@@ -1448,7 +1495,8 @@ def generate_report(
     arm_seen_order = list(dict.fromkeys(g["arm"] for g in filtered_grades))
 
     # One prompt and one set of criteria for each case: rows of another revision never share a mean.
-    wanted = _wanted_revisions(suite, runs, grades, filtered_grades)
+    active_judges, active_cases = _load_active(run_dir)
+    wanted = _wanted_revisions(suite, active_cases, runs, grades, filtered_grades)
     kept = [g for g in filtered_grades if _revision(g) == wanted.get(g["case_id"])]
     if not kept:
         raise NoCurrentGrades(
@@ -1468,7 +1516,22 @@ def generate_report(
             [g for g in kept if not g.get("case_sha256")],
             "have no hash: counted, not checked against the suite",
         )
-    filtered_grades = kept
+    else:
+        notes += _grade_counts(
+            [g for g in kept if g.get("case_sha256") and _revision(g) != active_cases.get(g["case_id"], _revision(g))],
+            "are of an older prompt or rubric: the last run graded none of its own",
+        )
+
+    panel = _wanted_panels(kept, active_judges)
+    counted = [g for g in kept if g.get("judges_sig") == panel[g["case_id"], g["model_label"]]]
+    notes += _grade_counts(
+        [g for g in kept if g.get("judges_sig") != panel[g["case_id"], g["model_label"]]],
+        "are left out: another judge panel gave them",
+    ) + _grade_counts(
+        [g for g in counted if active_judges and g.get("judges_sig") != active_judges],
+        "are by other judges than those of the last run",
+    )
+    filtered_grades = counted
     filtered_runs = [
         r
         for r in filtered_runs
@@ -1509,13 +1572,15 @@ def generate_report(
         llm_crit = len([cid for cid in g.get("criterion_scores", {}) if cid not in det_ids])
         cell_criteria_total[k] = cell_criteria_total.get(k, 0) + llm_crit
 
+    graded = {(g["case_id"], g["model_label"], g["arm"], g.get("rep")) for g in filtered_grades}
     run_words: dict[tuple[str, str, str], list[int]] = {}
     run_intok: dict[tuple[str, str, str], list[int]] = {}
     tool_leaks = 0
     for r in filtered_runs:
         k = (r["case_id"], r["model_label"], r["arm"])
-        run_words.setdefault(k, []).append(int(r.get("response_words", 0)))
-        run_intok.setdefault(k, []).append(int(r.get("input_tokens", 0)))
+        if (*k, r.get("rep")) in graded:
+            run_words.setdefault(k, []).append(int(r.get("response_words", 0)))
+            run_intok.setdefault(k, []).append(int(r.get("input_tokens", 0)))
         if r.get("tool_activity_detected"):
             tool_leaks += 1
 
@@ -1852,7 +1917,7 @@ def cmd_fleet(args: argparse.Namespace) -> int:
         suffix = f"-{args.tag}" if args.tag else ""
         rdir = run_root / f"{slug}{suffix}"
         rdir.mkdir(parents=True, exist_ok=True)
-        (rdir / "arms.json").write_text(json.dumps(arm_shas, indent=2) + "\n", encoding="utf-8")
+        _save_active(rdir, arm_shas, suite, judges)
         file_locks[slug] = threading.Lock()
 
         runs_file = rdir / "runs.jsonl"
@@ -2115,29 +2180,73 @@ def load_comparison_bundle(path_spec: str) -> dict[str, dict[str, Any]]:
     return bundle
 
 
-def _scored(rows: list[dict[str, Any]]) -> dict[str, tuple[str | None, str | None]]:
-    """The revision of each case that ran: a case with no grade has a row too, with empty cells."""
-    return {r["case_id"]: _revision(r) for r in rows if any((r.get("arm_n") or {}).values())}
+_Cell = tuple[str, str]  # (case id, model)
 
 
-def _edited_cases(
-    base_detail: dict[str, Any] | None, cand_detail: dict[str, Any] | None
-) -> tuple[list[str], bool]:
-    """The shared cases whose prompt or criteria differ, and whether every shared case could be checked."""
-    if not base_detail or not cand_detail:
-        return [], False
-    base, cand = _scored(base_detail.get("rows", [])), _scored(cand_detail.get("rows", []))
-    shared = [cid for cid in base if cid in cand]
-    known = [cid for cid in shared if all(base[cid]) and all(cand[cid])]
-    return [cid for cid in known if base[cid] != cand[cid]], len(known) == len(shared)
+def _cells_of(detail: dict[str, Any]) -> tuple[dict[_Cell, tuple[str | None, str | None]], set[_Cell]]:
+    """The revision of each cell with a grade, and the cells graded in full: the bare arm and the treatment.
+
+    Full says nothing about the reps: one grade for each of the two arms is enough. A case that did
+    not run has rows too, with no mean.
+    """
+    arms = list(detail["arms"])
+    needed = [a for a in arms if a == "without"] + [a for a in arms if a != "without"][-1:]
+    graded: dict[_Cell, tuple[str | None, str | None]] = {}
+    full: set[_Cell] = set()
+    for r in detail["rows"]:
+        means = r["arm_means"]
+        if any(mean is not None for mean in means.values()):
+            graded[r["case_id"], r["model"]] = _revision(r)
+            if all(means.get(a) is not None for a in needed):
+                full.add((r["case_id"], r["model"]))
+    return graded, full
 
 
-def _without_cases(slug: str, detail: dict[str, Any], cases: list[str]) -> tuple[dict[str, Any], dict[str, Any]]:
-    """The suite entry and the detail of `slug`, computed again from the rows of the other cases."""
-    rows = [r for r in detail["rows"] if r["case_id"] not in cases]
-    judged = sum(r["judged"] for r in rows)
-    agreement = 1.0 - sum(r["disagreed"] for r in rows) / judged if judged else 1.0
-    kept = {**detail, "rows": rows, "judge_agreement": round(agreement, 4)}
+def _match_cells(
+    base_detail: dict[str, Any], cand_detail: dict[str, Any]
+) -> tuple[set[_Cell], set[_Cell], list[str], list[str], bool]:
+    """What two details can compare: `(base cells, candidate cells, edited, unmatched, edits_checked)`.
+
+    A cell counts when it is graded in full, on both sides if both have its model, and its case counts
+    on both sides. A model of one side only is no reason to leave a cell out: a gate for a new model
+    compares it with the old ones. `unmatched` names what else was graded: a case, or `case/model`
+    when the case counts for other models. `edits_checked`: every shared case has its hashes.
+    """
+    (base, base_full), (cand, cand_full) = _cells_of(base_detail), _cells_of(cand_detail)
+    base_rev = {cid: rev for (cid, _), rev in base.items()}
+    cand_rev = {cid: rev for (cid, _), rev in cand.items()}
+    shared = [cid for cid in base_rev if cid in cand_rev]
+    known = [cid for cid in shared if all(base_rev[cid]) and all(cand_rev[cid])]
+    edited = [cid for cid in known if base_rev[cid] != cand_rev[cid]]
+
+    base_models, cand_models = {m for _, m in base}, {m for _, m in cand}
+    base_kept = {c for c in base_full if c[1] not in cand_models or c in cand_full}
+    cand_kept = {c for c in cand_full if c[1] not in base_models or c in base_full}
+    cases = ({cid for cid, _ in base_kept} & {cid for cid, _ in cand_kept}) - set(edited)
+    base_kept = {c for c in base_kept if c[0] in cases}
+    cand_kept = {c for c in cand_kept if c[0] in cases}
+
+    gone = (base_rev.keys() | cand_rev.keys()) - cases - set(edited)
+    holes = {
+        f"{cid}/{model}"
+        for cid in cases
+        for models, kept in ((base_models, base_kept), (cand_models, cand_kept))
+        for model in models
+        if (cid, model) not in kept
+    }
+    return base_kept, cand_kept, edited, sorted(gone | holes), len(known) == len(shared)
+
+
+def _only_cells(slug: str, detail: dict[str, Any], cells: set[_Cell]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The suite entry and the detail of `slug`, computed again from the rows of `cells`.
+
+    Rows without judge counts cannot give the agreement of a part, so the one of the suite stays.
+    """
+    rows = [r for r in detail["rows"] if (r["case_id"], r["model"]) in cells]
+    kept = {**detail, "rows": rows}
+    if all("judged" in r for r in rows):
+        judged = sum(r["judged"] for r in rows)
+        kept["judge_agreement"] = round(1.0 - sum(r["disagreed"] for r in rows) / judged, 4) if judged else 1.0
     return _suite_entry_from_single_summary(slug, kept), kept
 
 
@@ -2159,11 +2268,13 @@ def compare_bundles(
         EARNS_KEEP -> REDUNDANT with treatment >= 0.85 and without >= 0.85), signaling a skill/rule
         the newer model has learned natively without hurting output quality.
       - IMPROVED / STABLE: treatment improved or stayed within noise tolerances.
-      - NOT_COMPARED: every shared case was edited, and no case of one side alone fails.
+      - NOT_COMPARED: no case is graded in full on both sides with the same prompt and criteria.
 
-    A case whose prompt or criteria differ between the bundles measures something else, so it counts
-    in no figure and is named in `edited_cases`. Rows without hashes cannot be checked for an edit:
-    they are compared, and `edits_checked` is false. So is a suite whose detail is not known for sure.
+    A figure counts only what is graded in full on both sides (`_match_cells`); `unmatched_cases` names
+    the rest. A case whose prompt or criteria differ measures something else, so it does not count
+    either, and `edited_cases` names it. Rows without hashes cannot be checked for an edit: they are
+    compared, and `edits_checked` is false. A suite whose detail is not known for sure is compared
+    whole, by its fleet figures.
     """
     shared_slugs = sorted(set(baseline.keys()) & set(candidate.keys()))
     only_baseline = sorted(set(baseline.keys()) - set(candidate.keys()))
@@ -2179,12 +2290,15 @@ def compare_bundles(
         bd = baseline[slug].get("detail")
         cd = candidate[slug].get("detail")
         own = baseline[slug].get("detail_is_own") and candidate[slug].get("detail_is_own")
-        edited, edits_checked = _edited_cases(bd, cd) if own else ([], False)
-        compared = True
-        if edited and bd and cd:
-            bf, bd = _without_cases(slug, bd, edited)
-            cf, cd = _without_cases(slug, cd, edited)
-            compared = bool(_scored(bd["rows"]).keys() & _scored(cd["rows"]).keys())
+        edited: list[str] = []
+        unmatched: list[str] = []
+        edits_checked, compared = False, True
+        if own and bd and cd:
+            b_kept, c_kept, edited, unmatched, edits_checked = _match_cells(bd, cd)
+            compared = bool(b_kept)
+            if edited or unmatched:
+                bf, bd = _only_cells(slug, bd, b_kept)
+                cf, cd = _only_cells(slug, cd, c_kept)
 
         b_treat = bf.get("primary_treatment") or "with"
         c_treat = cf.get("primary_treatment") or "with"
@@ -2334,6 +2448,7 @@ def compare_bundles(
                 "absorptions": suite_abs_reasons,
                 "cell_transitions": cell_transitions,
                 "edited_cases": edited,
+                "unmatched_cases": unmatched,
                 "edits_checked": edits_checked,
             }
         )
@@ -2352,11 +2467,12 @@ def compare_bundles(
 
 def render_comparison_markdown(report: dict[str, Any]) -> str:
     gate_str = "PASS (0 regressions)" if report["passed"] else f"FAIL ({len(report['regressions'])} regression(s))"
+    compared = sum(sd["status"] != "NOT_COMPARED" for sd in report["suites"])
     lines = [
         "# Buddy Matrix Baseline Drift Report",
         "",
         f"- **Gate Verdict:** **{gate_str}**",
-        f"- **Compared suites:** {report['shared_suites_count']}",
+        f"- **Compared suites:** {compared} of {report['shared_suites_count']} in both bundles",
         f"- **Model-absorption signals (native redundancy candidates):** {len(report['absorptions'])}",
     ]
     if report["only_candidate"]:
@@ -2366,6 +2482,9 @@ def render_comparison_markdown(report: dict[str, Any]) -> str:
     edited = [f"`{sd['slug']}` ({', '.join(sd['edited_cases'])})" for sd in report["suites"] if sd["edited_cases"]]
     if edited:
         lines.append(f"- **Not compared, prompt or rubric edited:** {', '.join(edited)}")
+    unmatched = [f"`{sd['slug']}` ({', '.join(sd['unmatched_cases'])})" for sd in report["suites"] if sd["unmatched_cases"]]
+    if unmatched:
+        lines.append(f"- **Not compared, no grade for both arms on both sides:** {', '.join(unmatched)}")
     unchecked = [f"`{sd['slug']}`" for sd in report["suites"] if not sd["edits_checked"]]
     if unchecked:
         lines.append(f"- **Not checked for edited prompts or rubrics, no hash or no detail saved:** {', '.join(unchecked)}")

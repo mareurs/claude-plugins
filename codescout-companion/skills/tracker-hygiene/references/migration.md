@@ -8,15 +8,15 @@ Read this when `codescout box hygiene list` answers `NOT SHOWN` or `NOT DONE`, o
 1. **`NOT DONE … box migrate`:** the box exists in an old form. Run the dry run `codescout box migrate`,
    show it to the operator, and on their word run it with `--apply`. Do not make the collection by
    another route.
-2. **Ignore line.** Run `git diff -- .gitignore`: when it holds changes other than the line
-   `/.codescout/derived.db*`, stop and tell the operator. Otherwise make sure the file holds that line
-   and commit it by name when it changed.
-3. **Box.** Run this and the two commit lines it prints. `<skill dir>` is the "Base directory for this
+2. **Box.** Run this and the two commit lines it prints. `<skill dir>` is the "Base directory for this
    skill" path printed when the skill loaded.
 
    ```bash
    codescout box new <skill dir>/hygiene-box --title "Tracker hygiene sweeps"
    ```
+
+   When it prints `warning: .gitignore also holds changes no commit has`, stop and tell the operator:
+   the commit takes the whole file.
 
 ## Retire `docs/trackers/tracker-hygiene-log.md`
 
