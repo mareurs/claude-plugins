@@ -680,6 +680,7 @@ def test_report_without_a_suite_takes_the_latest_revision_of_each_case(tmp_path:
         ("without", "c1", "p1", "q1", 0.8), ("with", "c1", "p1", "q1", 0.8),
         ("without", "c1", "p2", "q1", 0.7), ("with", "c1", "p2", "q1", 0.7),
         ("without", "c1", "p2", "q2", 0.1), ("with", "c1", "p2", "q2", 0.3),
+        ("with", "c1", None, None, 0.9),  # a row without a hash never beats one with a hash, not even as the last one
         ("without", "c2", None, None, 0.2), ("with", "c2", None, None, 0.6),
     ])
     summary = matrix.generate_report(tmp_path)
@@ -737,12 +738,15 @@ def test_report_with_a_suite_drops_old_grades_of_a_case_with_a_new_answer_or_out
     with (tmp_path / "runs.jsonl").open("a", encoding="utf-8") as fh:
         fh.write(json.dumps({"arm": "with", "payload_sha256": "sha_with", "model_label": "sonnet-5.6",
                              "case_id": "c2", "case_sha256": p, "rep": 1, "response_words": 70}) + "\n")
+        fh.write(json.dumps({"arm": "with", "payload_sha256": "sha_with", "model_label": "sonnet-5.6",
+                             "case_id": "old", "rep": 2, "tool_activity_detected": True}) + "\n")
     summary = matrix.generate_report(tmp_path, {"specialist": "lab", "cases": [c1, c2]})
     assert _cells(summary) == {"c1": {"without": 0.1, "with": 0.3}, "c2": {"without": None, "with": None}}
     assert summary["rows"][1]["arm_words"]["with"] == 70.0
+    assert summary["tool_activity_leaks"] == 0
     out = capsys.readouterr().out
     assert "1 grades of c2 are left out" in out and "2 grades of gone are left out" in out
-    assert "1 grades of old are left out" in out
+    assert "1 grades of old are left out: the suite has no such case" in out
 
 
 def test_report_with_a_suite_that_matches_no_grade_is_refused_with_the_way_on(tmp_path: Path):
@@ -773,10 +777,17 @@ def test_fleet_report_leaves_out_a_suite_with_no_grade_of_its_revision_and_names
         _write_report_rows(tmp_path / slug, [("without", "c1", *revision, 0.2), ("with", "c1", *revision, 0.8)])
         suites.append((slug, tmp_path / slug / "suite.yaml", {"specialist": slug, "cases": [case]}))
 
+    # a run that stopped before its first grade: after an edit of an arm text, and in a new folder
+    for slug in ("new-arm", "empty"):
+        (tmp_path / slug).mkdir()
+        _write_report_rows(tmp_path / slug, [("with", "c1", "p1", "q1", 0.8)] if slug == "new-arm" else [])
+        suites.append((slug, tmp_path / slug / "suite.yaml", {"specialist": slug, "cases": [case]}))
+    (tmp_path / "new-arm" / "arms.json").write_text(json.dumps({"with": "sha_new"}), encoding="utf-8")
+
     fleet = matrix.generate_fleet_report(tmp_path, suites)
     assert [suite["slug"] for suite in fleet["suites"]] == ["same"]
-    assert fleet["skipped"] == ["edited"]
-    assert "**Left out, no grade of the current prompts and rubrics:** `edited`" in (
+    assert fleet["skipped"] == ["edited", "new-arm", "empty"]
+    assert "**Left out, no grade of the current arms, prompts and rubrics:** `edited`, `new-arm`, `empty`" in (
         tmp_path / "FLEET_SUMMARY.md"
     ).read_text(encoding="utf-8")
     assert "edited/grades.jsonl" in capsys.readouterr().out

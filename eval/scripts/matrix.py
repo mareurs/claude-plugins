@@ -1368,7 +1368,7 @@ def _load_persisted_arm_shas(run_dir: Path) -> dict[str, str] | None:
 
 
 class NoCurrentGrades(RuntimeError):
-    """A run folder holds grades, and none of them belongs to the prompts and rubrics of the suite."""
+    """A run folder has no grade of the active arms, or none of the prompts and rubrics of the suite."""
 
 
 def _revision(row: dict[str, Any]) -> tuple[str | None, str | None]:
@@ -1414,7 +1414,7 @@ def generate_report(
     runs = read_jsonl(run_dir / "runs.jsonl")
     grades = read_jsonl(run_dir / "grades.jsonl")
     if not grades:
-        raise RuntimeError(f"No grades found in {run_dir / 'grades.jsonl'}")
+        raise NoCurrentGrades(f"No grades found in {run_dir / 'grades.jsonl'}")
 
     requested_arm_shas = arm_shas if arm_shas is not None else _load_persisted_arm_shas(run_dir)
     if requested_arm_shas:
@@ -1423,7 +1423,7 @@ def generate_report(
             arm: sha for arm, sha in requested_arm_shas.items() if (arm, sha) in graded_pairs
         }
         if not latest_sha_for_arm:
-            raise RuntimeError(
+            raise NoCurrentGrades(
                 f"No grades found in {run_dir / 'grades.jsonl'} matching active arms {requested_arm_shas}"
             )
         arm_order = list(latest_sha_for_arm.keys())
@@ -1455,9 +1455,13 @@ def generate_report(
             f"No grade in {run_dir / 'grades.jsonl'} matches the prompts and rubrics of the suite: "
             "run the suite again, or read the saved rows with `report <run-dir>` without --suite"
         )
+    left_out = [g for g in filtered_grades if _revision(g) != wanted.get(g["case_id"])]
     notes = _grade_counts(
-        [g for g in filtered_grades if _revision(g) != wanted.get(g["case_id"])],
+        [g for g in left_out if g["case_id"] in wanted],
         "are left out: they belong to another prompt or rubric",
+    ) + _grade_counts(
+        [g for g in left_out if g["case_id"] not in wanted],
+        "are left out: the suite has no such case",
     )
     if suite:
         notes += _grade_counts(
@@ -1730,7 +1734,7 @@ def generate_fleet_report(
 
     if skipped and not fleet_rows:
         raise NoCurrentGrades(
-            f"No suite under {run_root} has a grade of its current prompts and rubrics: {', '.join(skipped)}"
+            f"No suite under {run_root} has a grade of its current arms, prompts and rubrics: {', '.join(skipped)}"
         )
 
     lines = [
@@ -1742,7 +1746,7 @@ def generate_fleet_report(
         f"(candidates=${total_cand_usd:.4f}, judges=${total_judge_usd:.4f})",
         *(
             [
-                "- **Left out, no grade of the current prompts and rubrics:** "
+                "- **Left out, no grade of the current arms, prompts and rubrics:** "
                 + ", ".join(f"`{slug}`" for slug in skipped)
             ]
             if skipped
