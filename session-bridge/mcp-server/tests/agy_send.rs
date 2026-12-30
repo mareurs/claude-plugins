@@ -249,7 +249,7 @@ fn futures_block<F: std::future::Future>(f: F)
 where
     F::Output: std::fmt::Debug,
 {
-    let mut f = Box::pin(f);
+    let mut f = std::pin::pin!(f);
     let waker = std::task::Waker::noop();
     let mut cx = std::task::Context::from_waker(waker);
     // The notice is posted before the first await, which is all the wait loop needs.
