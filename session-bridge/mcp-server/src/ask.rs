@@ -79,7 +79,14 @@ pub(crate) fn configure_target_auth(
     Ok(())
 }
 
-/// The argv for `claude` (binary excluded). The question is the only input.
+/// The wrapper text of a fork held to `roots`: it may look up what it does not know well.
+pub fn lookup_prefix(roots: &[PathBuf]) -> String {
+    let folders: Vec<_> = roots.iter().map(|r| r.display().to_string()).collect();
+    format!("A peer session asks you this. You are a fork of the session: a temporary copy that may read and must change nothing. Answer from what you already know; when the answer rests on something you know only by its title or did not check, read it first with Read, Grep and Glob, which work in this copy although the other tools are gone. You may read these folders and no other: {}. Give every call an absolute path, and give Grep no `glob`. Say if you do not know.\n\nQuestion: ", folders.join(", "))
+}
+
+/// The argv for `claude` (binary excluded). The question is the only input. `roots` choose the
+/// wrapper text before it (`lookup_prefix`) and change nothing else here.
 ///
 /// The fork names no `--model`: `claude --resume --fork-session` runs on the session's own model
 /// (measured 2026-12-13: a haiku session forked on haiku while the account default was sonnet).
@@ -93,7 +100,16 @@ pub(crate) fn configure_target_auth(
 /// ask for a permission (edits, shell commands that write). `settings` (`fork_settings`) holds the
 /// `fork-guard` hook, which denies the tools that ask for none, such as SendMessage and
 /// RemoteTrigger; a hook does not change the prefix.
-pub fn fork_argv(session_id: &str, question: &str, settings: &str) -> Vec<String> {
+pub fn fork_argv(
+    session_id: &str,
+    question: &str,
+    settings: &str,
+    roots: &[PathBuf],
+) -> Vec<String> {
+    let prefix = match roots {
+        [] => WRAPPER_PREFIX.to_string(),
+        roots => lookup_prefix(roots),
+    };
     [
         "-p",
         "--resume",
@@ -112,7 +128,7 @@ pub fn fork_argv(session_id: &str, question: &str, settings: &str) -> Vec<String
         "--output-format",
         "json",
         "--",
-        &format!("{WRAPPER_PREFIX}{question}"),
+        &format!("{prefix}{question}"),
     ]
     .iter()
     .map(|s| s.to_string())
@@ -168,15 +184,25 @@ pub fn guard_exe(exe: PathBuf) -> PathBuf {
     }
 }
 
-/// The `--settings` value of a fork: `<exe> fork-guard` before every tool call. By default Claude
+/// `word` as one word of a `/bin/sh` command, whatever it holds.
+fn shell_word(word: &str) -> String {
+    format!("'{}'", word.replace('\'', "'\\''"))
+}
+
+/// The `--settings` value of a fork: `<exe> fork-guard` before every tool call, with a
+/// `--read-root` for each of `roots`. By default Claude
 /// Code goes on with the call when a hook does not start, dies or times out (measured 2026-12-19 on
 /// 2.1.353). `onFailure: block` turns that around; `|| exit 2` does it for a client that does not
 /// know `onFailure`, all but the timeout. A guard that cannot run would block every read, so it is
 /// an error before the spawn.
-pub fn fork_settings(exe: &Path) -> Result<String> {
+pub fn fork_settings(exe: &Path, roots: &[PathBuf]) -> Result<String> {
     let path = exe.to_str().filter(|_| is_executable_file(exe));
     let path = path.ok_or_else(|| BridgeError::NoForkGuard(exe.to_path_buf()))?;
-    let command = format!("'{}' fork-guard || exit 2", path.replace('\'', "'\\''"));
+    let roots: String = roots
+        .iter()
+        .map(|r| format!(" --read-root {}", shell_word(&r.to_string_lossy())))
+        .collect();
+    let command = format!("{} fork-guard{roots} || exit 2", shell_word(path));
     Ok(serde_json::json!({"hooks": {"PreToolUse": [
         {"hooks": [{"type": "command", "command": command, "onFailure": "block"}]}
     ]}})
@@ -598,7 +624,8 @@ impl Drop for AskMeter<'_> {
 ///
 /// Refused before any spawn when `asker` has spent the daily bound or more today; the bound is
 /// `DAILY_BOUND_USD` unless the file `session-bridge-ask-bound-usd` changes or switches it off
-/// (see `daily_bound`). The child is killed on timeout and on drop.
+/// (see `daily_bound`). The child is killed on timeout and on drop. With `roots` the fork is told
+/// to look up what it does not know well, and its guard holds it to those folders.
 pub async fn ask(
     bin: &str,
     target: &Endpoint,
@@ -606,15 +633,17 @@ pub async fn ask(
     question: &str,
     timeout_s: u64,
     state: &Path,
+    roots: &[PathBuf],
 ) -> Result<AskResult> {
     let claude = profile_dir("CLAUDE_CONFIG_DIR", ".claude");
     let codex = profile_dir("CODEX_HOME", ".codex");
     let bound = daily_bound(&|_| bound_file_content(claude.as_deref(), codex.as_deref()));
-    ask_with_bound(bin, target, asker, question, timeout_s, state, bound).await
+    ask_with_bound(bin, target, asker, question, timeout_s, state, roots, bound).await
 }
 
 /// `ask` with the daily bound given: `None` means no bound, and nothing is refused. The ask is
 /// logged either way, so the spend stays visible.
+#[allow(clippy::too_many_arguments)]
 pub async fn ask_with_bound(
     bin: &str,
     target: &Endpoint,
@@ -622,6 +651,7 @@ pub async fn ask_with_bound(
     question: &str,
     timeout_s: u64,
     state: &Path,
+    roots: &[PathBuf],
     bound: Option<f64>,
 ) -> Result<AskResult> {
     // The child runs in the target's repository with the target's credentials: never let a
@@ -636,7 +666,7 @@ pub async fn ask_with_bound(
             return Err(BridgeError::BudgetExceeded { spent, bound });
         }
     }
-    let settings = fork_settings(&guard_exe(std::env::current_exe()?))?;
+    let settings = fork_settings(&guard_exe(std::env::current_exe()?), roots)?;
     // Read before the spawn: the fork restores this cost into its own total.
     let restored = restored_cost(target);
     let started = Instant::now();
@@ -644,7 +674,7 @@ pub async fn ask_with_bound(
     // No process group: Claude Code starts the `rg` of a Grep in a session of its own, so a kill of
     // the group would miss it. A left `rg` only reads, and ends with its search (measured 2026-12-29).
     let mut cmd = Command::new(bin);
-    cmd.args(fork_argv(&target.session_id, question, &settings))
+    cmd.args(fork_argv(&target.session_id, question, &settings, roots))
         .current_dir(&target.launch_cwd)
         .env("CLAUDE_CONFIG_DIR", &target.config_dir)
         .env("SESSION_BRIDGE_CHILD", "1")

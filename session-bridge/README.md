@@ -272,6 +272,21 @@ prefix. A guard that fails blocks the call, and the bridge starts no fork when i
 cannot run. A bridge server that was started before an upgrade keeps its old code until its session
 restarts or reloads the plugin. `scripts/fork-probe.sh` shows what really runs.
 
+**Reading named folders.** `session-bridge operator ask` (a question from a local program, JSON on
+stdin: `{"key","sessionId","text","readRoots"?}`) takes `readRoots`, a non-empty list of absolute
+paths of existing folders, for a Claude Code target only; `ask_session` does not take it. The fork
+is then told to look up what it does not know well, has 180 s instead of 90, and its guard
+(`fork-guard --read-root`) holds it to those folders.
+
+- The guard judges the real path a call names (a relative one, or a search with no `path`, from the
+  fork's working folder). It refuses a path outside the folders or one that does not exist, a path
+  with `..`, `~` or outer space, a name that says it holds secrets, a Grep with a `glob`, and a
+  Glob `pattern` that is absolute or can leave the folder.
+- A Grep also skips the names that look like secrets, and with them a few harmless ones such as
+  `id_rsa.pub` and `.claude-plugin/`; Read still opens those.
+- A secret in a file with a plain name can still be read: Read opens it, whether git ignores it or
+  not, and a Grep over a folder prints it unless git ignores it.
+
 The bridge clears inherited authentication before starting a child. It loads only
 `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN` and
 `ANTHROPIC_BASE_URL` from the target profile's `settings.json` `env` map. An ask also fills

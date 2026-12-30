@@ -96,7 +96,7 @@ fn a_long_input_of_a_read_is_still_read() {
 
 /// Runs the hook command of `fork_settings` as Claude Code does, through `/bin/sh -c`.
 fn hook_exit(exe: &Path, tool: &str) -> Option<i32> {
-    let v: serde_json::Value = serde_json::from_str(&fork_settings(exe).unwrap()).unwrap();
+    let v: serde_json::Value = serde_json::from_str(&fork_settings(exe, &[]).unwrap()).unwrap();
     let hook = &v["hooks"]["PreToolUse"][0]["hooks"][0];
     assert_eq!(hook["onFailure"], "block");
     run_hook(hook["command"].as_str().unwrap(), tool)
@@ -140,7 +140,7 @@ fn a_guard_that_fails_or_goes_away_blocks_even_a_read() {
         );
     }
     let exe = script(dir.path(), "exit 0");
-    let v: serde_json::Value = serde_json::from_str(&fork_settings(&exe).unwrap()).unwrap();
+    let v: serde_json::Value = serde_json::from_str(&fork_settings(&exe, &[]).unwrap()).unwrap();
     std::fs::remove_file(&exe).unwrap();
     let command = v["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
         .as_str()

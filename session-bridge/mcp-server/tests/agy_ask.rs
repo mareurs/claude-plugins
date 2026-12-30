@@ -342,6 +342,7 @@ async fn the_local_operator_has_no_session_to_receive_an_agy_answer() {
         &Session::Agy(w.agy.clone()),
         "local-operator:0",
         &args("q", 1),
+        &[],
         &w.roots,
         &w.state,
     )
