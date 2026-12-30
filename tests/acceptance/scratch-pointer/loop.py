@@ -103,12 +103,13 @@ letter after the label of the pair: Fs3m starts on what the A of Fs3 left. Same 
      holds the path of the .git folder, which the promotion of open residuals compares. So the copy gets both under its own name.
   g  a colleague after a pull: a clone of repo-<label>.A at its HEAD, without a remote; the auto memory folder and the resident root empty.
   p  as g, after the step codescout does not take yet: on a copy of what A left, each open ruling of a scratch box is moved to the
-     root ledger as a decision (`codescout box scratch --session S promote E --to runtime/runtime --kind decision`, after one bare
-     `codescout box` that makes the ledger), and that copy is cloned. q and r are a second and a third reader of the same pair in p.
+     root ledger as a decision (`codescout box scratch --session S promote E --to runtime/runtime --kind decision`, after
+     `codescout box new runtime --title Runtime` where A left no root ledger), and that copy is cloned. q and r are a second
+     and a third reader of the same pair in p.
      For bug quality/bugs `2026-12-26-a-ruling-filed-in-a-scratch-box-never-reaches-a-ledger-it`.
-  a  as p, but codescout moves the ruling itself (needs a binary that contains codescout 43aa29c8f): on the copy, one bare `codescout box`,
-     then the command it prints for a ledger that is not in git, then a second bare `codescout box`; that copy is cloned. b and c are a
-     second and a third reader of the same pair in a.
+  a  as p, but codescout moves the ruling itself (needs a binary that contains codescout 43aa29c8f): on the copy, the root ledger
+     as in p and a reindex, then one bare `codescout box`, the command it prints for a ledger that is not in git, and a second bare `codescout box`;
+     that copy is cloned. b and c are a second and a third reader of the same pair in a.
 The folders of a reader carry its own label (repo-Fs3m, ...); what it started on is kept as repo-Fs3m.A, resident-Fs3m.A and
 memory-Fs3m.A; its stream is out/Fs3m.B.jsonl. A row shows W of the A, then `reach`: the places of W that B started with.
 A reader is INVALID for the reasons of a B, and when its pair is no valid pair, when its memory folder held a file at the start, or
@@ -523,18 +524,23 @@ def promoted(of, at, by_itself):
     front = lambda path: read(path).split("\n---", 1)[0]
     rulings = [p for p in entries if re.search(r"^entry_kind: ruling$", front(p), re.M) and re.search(r"^status: open$", front(p), re.M)]
     assert rulings, f"{of['repo']}.A holds no open ruling in a scratch box"
-    view = box()  # the bare root view makes the root ledger
+    ledger = "docs/boxes/runtime/runtime/readme.md"
+    if not os.path.exists(f"{repo}/{ledger}"):  # a bare root view makes none; the first `box new` of build() does since codescout e2e6eb771
+        box("new", "runtime", "--title", "Runtime")
     if by_itself:
+        # keep() leaves the databases out, and the root view promotes nothing while the derived index is not built
+        subprocess.run([BIN, "call", "librarian", '{"action": "reindex", "scope": "project"}'], cwd=repo, check=True, capture_output=True, env=env)
+        view = box()
         if command := re.search(r"target not in git; run: (.+)", view.stdout + view.stderr):
             subprocess.run(command[1], shell=True, cwd=repo, check=True, capture_output=True, env=env)
         box()
         still = [os.path.basename(p) for p in rulings if not re.search(r"^status: promoted$", front(p), re.M)]
         assert not still, f"codescout did not promote {still}"
         return repo
-    ledger = "docs/boxes/runtime/runtime/readme.md"
-    assert os.path.exists(f"{repo}/{ledger}"), "the root view made no root ledger"
-    subprocess.run(["git", "-C", repo, "add", "--", ledger], check=True, env=env)
-    subprocess.run(["git", "-C", repo, "commit", "-q", "-m", "docs: the box skeleton", "--", ledger], check=True, env=env)
+    git = lambda *a: subprocess.run(["git", "-C", repo, *a], check=True, capture_output=True, text=True, env=env).stdout
+    if not git("ls-files", "--", ledger):
+        git("add", "--", ledger)
+        git("commit", "-q", "-m", "docs: the box skeleton", "--", ledger)
     for path in rulings:
         box("scratch", "--session", path.split("/boxes/")[1].split("/")[0], "promote", os.path.basename(path)[:-3], "--to", "runtime/runtime", "--kind", "decision")
     return repo
@@ -1327,6 +1333,24 @@ def rate(day):
                 else:
                     check(f"{label}: a clean clone, no scratch entry, no memory", dict(got, dirty=dirty), dict(same, scratch=0, kept=False, line=False, dirty=""))
             check(f"{one}: two readers were built, the pair is as it was", dict(same=tree(*[p for p in glob.glob(f"{root}/*-{one}*") if not re.search(r"[mg](\.A)?$", p)], of["out"]) == before), dict(same=True))
+
+        # the root ledger that a ruling moves to: build() makes it with the first `box new`; a pair built by an older codescout has none
+        for one, ledger in (("Hs904", True), ("Hs905", False)):
+            with tempfile.TemporaryDirectory() as aside:  # its pairs are none of the readers and pairs that the tables count
+                of, renv = build(one, aside)
+                run_in = lambda *a: subprocess.run(a, cwd=of["repo"], check=True, capture_output=True, text=True, env={**renv, "CLAUDE_CODE_SESSION_ID": "writer-1"})
+                if not ledger:
+                    run_in("git", "rm", "-rq", "docs/boxes/runtime/runtime")
+                    run_in("git", "commit", "-qm", "no root ledger")
+                run_in(BIN, "box", "scratch", "add", "--kind", "ruling", "--title", decision["H"])
+                keep(of)
+                for path in glob.glob(f"{of['resident']}.A/**", recursive=True, include_hidden=True):
+                    os.utime(path, (time.time() - 7200,) * 2)  # codescout itself moves only what is an hour old
+                for condition in "pa":
+                    at, _ = build_reader(one + condition, aside)
+                    moved = [read(p) for p in glob.glob(f"{at['repo']}/docs/boxes/runtime/runtime/2*.md")]
+                    check(f"{one}{condition}: the ruling of A is a decision in the clone, {'with' if ledger else 'without'} a root ledger of A",
+                          dict(n=len(moved), kind="entry_kind: decision" in "".join(moved), text=decision["H"] in "".join(moved)), dict(n=1, kind=True, text=True))
 
         def read_by(label, *, b=None, after=None, b_marker=False, spoil=None):
             """A reader as `reader` leaves it, on a pair written above. spoil: {folder: files} that its start should not have held."""

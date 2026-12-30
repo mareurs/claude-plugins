@@ -91,17 +91,21 @@ if [ -n "$CK" ] && [ -n "$BJ" ] && [ -n "$INV" ] && [ "$CK" -lt "$BJ" ] && [ "$C
 else
   fail "survey order" "check '${CK:-none}', inventory '${INV:-none}', box --json '${BJ:-none}'"
 fi
-# the check is alone in its own fenced block: an agent that runs a block as one shell call must not reach a writing call after exit 2
+# the check is alone in its own fenced block: an agent that runs a block as one shell call must stop at exit 2, before the rest of the survey
 CKB=$(awk '/^```/{if(inb){if(hit)print blk; inb=0; hit=0; blk=""} else {inb=1}; next} inb{blk=blk $0 "\n"; if($0=="codescout box check --json")hit=1}' "$SKILL")
 if [ "$CKB" = "codescout box check --json" ]; then pass "survey: codescout box check --json sits alone in its own fenced block"; else fail "survey: check block alone" "the fenced block holding the check holds: $(printf '%s' "$CKB" | tr '\n' '|')"; fi
 hasline "survey: check --json runs first, alone, in its own call" 'Run `codescout box check --json` first, alone, in its own call.'
 hasline "survey: the survey stops on shown:false and goes to the bootstrap" "$N1" 'Stop the survey' 'bootstrap of section 4'
 hasline "survey: the rest of the survey runs only when check answers anything but shown:false" 'When it answers anything else, run these' 'ask the operator nothing yet'
 hasline "survey: the survey starts again after the bootstrap" "$N1" 'bootstrap of section 4' 'start the survey again'
-hasline "survey: the survey names why it stops: box --json writes into the tree, detail in execute.md" 'Until then `codescout box --json` refuses the same way, and bare `codescout box` writes into the tree' '`references/execute.md`'
-hasrefline "bootstrap: box --json and box write into the tree when there is no root ledger (measured, layout-fixture.test.sh repo F)" 'With no root ledger, bare `codescout box` writes into the tree' 'commits nothing' 'It adds `.codescout/`.'
-hasrefline "bootstrap: docs/ and the .hidden/ line come only when .gitignore holds the committed line (measured)" 'When `.gitignore` holds the committed line `/.codescout/derived.db*`' 'it also adds `docs/`' 'adds `.hidden/` to `.gitignore` when it lacks that line'
-hasrefline "bootstrap: check --json and box new with no argument write nothing (measured)" '`codescout box --json`, `codescout box check --json` and `codescout box new` with no argument write nothing'
+hasline "survey: until the bootstrap box --json refuses too, and the first write is box new or box add, detail in execute.md" 'Until then `codescout box --json` refuses the same way.' 'The first `box new` or `box add` writes into the tree' '`references/execute.md`'
+for f in "$SKILL" "$REF"; do
+  grep -qF 'bare `codescout box` writes' "$f" && fail "bootstrap: $(basename "$f") does not call a bare box a write" "found 'bare \`codescout box\` writes'" || pass "bootstrap: $(basename "$f") does not call a bare box a write"
+done
+hasrefline "bootstrap: the four survey calls write nothing when there is no root ledger (measured, layout-fixture.test.sh repo F)" 'With no root ledger, `codescout box`, `codescout box --json`, `codescout box check --json` and `codescout box new` with no argument write nothing'
+hasrefline "bootstrap: the first box new or box add makes the skeleton and commits nothing (measured)" 'The first `codescout box new <template>` or `codescout box add` makes the skeleton in the same call' '`.codescout/harness.md`' '`docs/boxes/runtime/runtime/`' '`.hidden/` in `.gitignore` when it lacks that line' 'It commits nothing.'
+hasrefline "bootstrap: the first write refuses until .gitignore holds the committed line (measured)" 'It prints `NOT DONE` and writes nothing until `.gitignore` holds the committed line `/.codescout/derived.db*`'
+hasrefline "bootstrap step 3: both printed groups of paths are committed" '3. Commit the paths of the `commit it:` line and of the `skeleton:` lines that step 2 prints'
 grep -qF 'The survey writes nothing' "$SKILL" && fail "survey: no blanket 'writes nothing' claim" "found 'The survey writes nothing'" || pass "survey: no blanket 'writes nothing' claim"
 grep -qF 'may create' "$SKILL" && fail "survey: no guess about what the binary writes" "found 'may create'" || pass "survey: no guess about what the binary writes"
 has 'A row with status `template` is never a plan row.' "a template row is never a plan row"

@@ -17,15 +17,17 @@ Details of `SKILL.md`: the rules of each target for section 6 (the targets `mv:`
 
 ## Bootstrap of the root ledger
 
-With no root ledger, bare `codescout box` writes into the tree and commits nothing. It adds `.codescout/`. When `.gitignore` holds the committed line `/.codescout/derived.db*`, it also adds `docs/`, and adds `.hidden/` to `.gitignore` when it lacks that line. `codescout box --json`, `codescout box check --json` and `codescout box new` with no argument write nothing; the two `--json` calls answer `{"shown":false,"not_shown":"no boxes in this repository"}` with exit 2.
+With no root ledger, `codescout box`, `codescout box --json`, `codescout box check --json` and `codescout box new` with no argument write nothing; the two `--json` calls answer `{"shown":false,"not_shown":"no boxes in this repository; …"}` with exit 2.
+
+The first `codescout box new <template>` or `codescout box add` makes the skeleton in the same call: `.codescout/harness.md`, the root ledger `docs/boxes/runtime/runtime/`, and the line `.hidden/` in `.gitignore` when it lacks that line. It commits nothing. It prints `NOT DONE` and writes nothing until `.gitignore` holds the committed line `/.codescout/derived.db*`.
 
 The three steps of the gate, each its own approval:
 
-1. Run `git diff -- .gitignore`. When it holds changes other than the line `/.codescout/derived.db*`, stop and tell the operator; never commit them. Otherwise make sure the file holds that line (without it the next call prints `NOT DONE`) and commit it.
+1. Run `git diff -- .gitignore`. When it holds changes other than the line `/.codescout/derived.db*`, stop and tell the operator; never commit them. Otherwise make sure the file holds that line (without it step 2 prints `NOT DONE`) and commit it.
 2. `codescout box new runtime --title Runtime`
-3. Commit the paths it prints, by exact name.
+3. Commit the paths of the `commit it:` line and of the `skeleton:` lines that step 2 prints, by exact name.
 
-When the operator approves step 2 and declines step 3, name the paths of the `commit it:` line that step 2 printed, which it left uncommitted, and say that the next `codescout box check --json` will not report them: it answers with its findings once the skeleton exists, and an `add` then leaves its entry uncommitted.
+When the operator approves step 2 and declines step 3, name the paths of the `commit it:` line and of the `skeleton:` lines that step 2 printed, which it left uncommitted, and say that the next `codescout box check --json` will not report them: it answers with its findings once the skeleton exists, and an `add` then leaves its entry uncommitted.
 
 ## A plan of today
 

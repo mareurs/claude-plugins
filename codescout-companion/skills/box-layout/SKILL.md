@@ -12,7 +12,7 @@ Nothing is made, moved or filed before approval. Specs, plans, ADRs and memories
 ## Inputs
 
 - The layout: `codescout box --json`. `boxes[].summary` is the `summary:` line of a box readme, often null. See [The rule of a box](#the-rule-of-a-box) for the lookup.
-- Source 1, what the binary reports: `codescout box check --json`, with `candidates`, `layout_notes` and `root_problems`, and, with no root ledger, the answer `{"shown":false,"not_shown":"no boxes in this repository"}` with exit 2.
+- Source 1, what the binary reports: `codescout box check --json`, with `candidates`, `layout_notes` and `root_problems`, and, with no root ledger, the answer `{"shown":false,"not_shown":"no boxes in this repository; …"}` with exit 2.
 - Source 2, records with no box: the `*.md` files directly in `docs/trackers/` and `docs/issues/` (not `archive/`), one row each from `layout_inventory.py`.
 - Source 3, layout changes since the last record: collections made, moved or removed under `docs/boxes/`, from `layout_changes.py`.
 - Templates: `codescout box new` lists the binary's and the repository's; the skills ship more as folders (`references/boxes.md`, "Templates").
@@ -27,7 +27,7 @@ Run `codescout box check --json` first, alone, in its own call.
 codescout box check --json
 ```
 
-When `codescout box check --json` answers `shown:false` with `not_shown` "no boxes in this repository" (exit 2), the repository has no root ledger. Stop the survey and go to the bootstrap of section 4. After it, start the survey again. Until then `codescout box --json` refuses the same way, and bare `codescout box` writes into the tree (`references/execute.md`).
+When `codescout box check --json` answers `shown:false` with `not_shown` "no boxes in this repository" (exit 2), the repository has no root ledger. Stop the survey and go to the bootstrap of section 4. After it, start the survey again. Until then `codescout box --json` refuses the same way. The first `box new` or `box add` writes into the tree (`references/execute.md`).
 
 When it answers anything else, run these, read the output, and ask the operator nothing yet. `<repo>` is the top level of the checkout.
 
