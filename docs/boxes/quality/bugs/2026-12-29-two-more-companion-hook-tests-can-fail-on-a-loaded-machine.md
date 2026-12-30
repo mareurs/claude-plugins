@@ -2,10 +2,12 @@
 kind: entry
 status: open
 title: 'Two more companion hook tests can fail on a loaded machine: wake case 9 and the dedupe burst'
+claimed_by: 9bb52739
 created: 2026-12-29
 entry_kind: bug
 log:
 - '2026-12-29 open created codescout:e617abb0-2813-43ef-9fc7-99fef57f2ad2'
+- '2026-12-30 edited:claimed_by codescout:9bb52739-139c-415c-b94d-93334dcc2d2c'
 severity: low
 status_since: 2026-12-29
 ---
