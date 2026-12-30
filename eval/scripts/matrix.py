@@ -1725,6 +1725,7 @@ def generate_fleet_report(
         fleet_rows.append(
             {
                 "slug": slug,
+                "run_dir": rdir.name,
                 "specialist": summary["specialist"],
                 "arms": arms,
                 "primary_treatment": primary,
@@ -2031,7 +2032,10 @@ def _suite_entry_from_single_summary(slug: str, summary: dict[str, Any]) -> dict
 
 
 def _find_suite_detail_json(parent_dir: Path, slug: str) -> dict[str, Any] | None:
-    """Locate sibling `<slug>/summary.json` or `<slug>-*/summary.json` if present."""
+    """Guess the summary.json of a fleet entry that names no `run_dir`: `<slug>/` or the last `<slug>-*/`.
+
+    The guess can be another tag, or another suite whose slug starts with `slug`.
+    """
     direct = parent_dir / slug / "summary.json"
     if direct.is_file():
         return json.loads(direct.read_text(encoding="utf-8"))
@@ -2042,7 +2046,9 @@ def _find_suite_detail_json(parent_dir: Path, slug: str) -> dict[str, Any] | Non
 
 
 def load_comparison_bundle(path_spec: str) -> dict[str, dict[str, Any]]:
-    """Load one or comma-separated baseline/candidate paths into `{slug: {fleet, detail}}`.
+    """Load one or comma-separated baseline/candidate paths into `{slug: {fleet, detail, detail_is_own}}`.
+
+    `detail_is_own` is false when the detail of a fleet entry is missing or a guess.
 
     Accepts:
       - directory containing `fleet_summary.json` (or nested `**/fleet_summary.json`)
@@ -2066,7 +2072,7 @@ def load_comparison_bundle(path_spec: str) -> dict[str, dict[str, Any]]:
             elif (p / "summary.json").is_file():
                 data = json.loads((p / "summary.json").read_text(encoding="utf-8"))
                 slug = str(data.get("specialist") or p.name)
-                bundle[slug] = {"fleet": _suite_entry_from_single_summary(slug, data), "detail": data}
+                bundle[slug] = {"fleet": _suite_entry_from_single_summary(slug, data), "detail": data, "detail_is_own": True}
                 continue
             else:
                 fleet_files = sorted(p.rglob("fleet_summary.json"))
@@ -2074,7 +2080,7 @@ def load_comparison_bundle(path_spec: str) -> dict[str, dict[str, Any]]:
                     for sjson in sorted(p.glob("*/summary.json")):
                         data = json.loads(sjson.read_text(encoding="utf-8"))
                         slug = sjson.parent.name
-                        bundle[slug] = {"fleet": _suite_entry_from_single_summary(slug, data), "detail": data}
+                        bundle[slug] = {"fleet": _suite_entry_from_single_summary(slug, data), "detail": data, "detail_is_own": True}
                     if bundle:
                         continue
                     raise ValueError(f"No fleet_summary.json or summary.json found under {p}")
@@ -2084,7 +2090,7 @@ def load_comparison_bundle(path_spec: str) -> dict[str, dict[str, Any]]:
                 fleet_files = [p]
             elif isinstance(data, dict) and "rows" in data:
                 slug = str(data.get("specialist") or p.parent.name)
-                bundle[slug] = {"fleet": _suite_entry_from_single_summary(slug, data), "detail": data}
+                bundle[slug] = {"fleet": _suite_entry_from_single_summary(slug, data), "detail": data, "detail_is_own": True}
                 continue
             else:
                 raise ValueError(f"Unrecognized summary JSON structure in {p}")
@@ -2093,11 +2099,20 @@ def load_comparison_bundle(path_spec: str) -> dict[str, dict[str, Any]]:
             fdata = json.loads(ff.read_text(encoding="utf-8"))
             for entry in fdata.get("suites", []):
                 slug = str(entry["slug"])
-                detail = _find_suite_detail_json(ff.parent, slug)
-                bundle[slug] = {"fleet": entry, "detail": detail}
+                own = ff.parent / str(entry["run_dir"]) / "summary.json" if entry.get("run_dir") else None
+                if own and own.is_file():
+                    detail = json.loads(own.read_text(encoding="utf-8"))
+                else:
+                    detail = None if own else _find_suite_detail_json(ff.parent, slug)
+                bundle[slug] = {"fleet": entry, "detail": detail, "detail_is_own": bool(own and detail)}
     if not bundle:
         raise ValueError(f"No suites loaded from '{path_spec}'")
     return bundle
+
+
+def _scored(rows: list[dict[str, Any]]) -> dict[str, tuple[str | None, str | None]]:
+    """The revision of each case that ran: a case with no grade has a row too, with empty cells."""
+    return {r["case_id"]: _revision(r) for r in rows if any((r.get("arm_n") or {}).values())}
 
 
 def _edited_cases(
@@ -2106,8 +2121,7 @@ def _edited_cases(
     """The shared cases whose prompt or criteria differ, and whether every shared case could be checked."""
     if not base_detail or not cand_detail:
         return [], False
-    base = {r["case_id"]: _revision(r) for r in base_detail.get("rows", [])}
-    cand = {r["case_id"]: _revision(r) for r in cand_detail.get("rows", [])}
+    base, cand = _scored(base_detail.get("rows", [])), _scored(cand_detail.get("rows", []))
     shared = [cid for cid in base if cid in cand]
     known = [cid for cid in shared if all(base[cid]) and all(cand[cid])]
     return [cid for cid in known if base[cid] != cand[cid]], len(known) == len(shared)
@@ -2140,11 +2154,11 @@ def compare_bundles(
         EARNS_KEEP -> REDUNDANT with treatment >= 0.85 and without >= 0.85), signaling a skill/rule
         the newer model has learned natively without hurting output quality.
       - IMPROVED / STABLE: treatment improved or stayed within noise tolerances.
-      - NOT_COMPARED: every shared case was edited.
+      - NOT_COMPARED: every shared case was edited, and no case of one side alone fails.
 
     A case whose prompt or criteria differ between the bundles measures something else, so it counts
     in no figure and is named in `edited_cases`. Rows without hashes cannot be checked for an edit:
-    they are compared, and `edits_checked` is false.
+    they are compared, and `edits_checked` is false. So is a suite whose detail is not known for sure.
     """
     shared_slugs = sorted(set(baseline.keys()) & set(candidate.keys()))
     only_baseline = sorted(set(baseline.keys()) - set(candidate.keys()))
@@ -2159,12 +2173,13 @@ def compare_bundles(
         cf = candidate[slug]["fleet"]
         bd = baseline[slug].get("detail")
         cd = candidate[slug].get("detail")
-        edited, edits_checked = _edited_cases(bd, cd)
+        own = baseline[slug].get("detail_is_own") and candidate[slug].get("detail_is_own")
+        edited, edits_checked = _edited_cases(bd, cd) if own else ([], False)
         compared = True
         if edited and bd and cd:
             bf, bd = _without_cases(slug, bd, edited)
             cf, cd = _without_cases(slug, cd, edited)
-            compared = bool({r["case_id"] for r in bd["rows"]} & {r["case_id"] for r in cd["rows"]})
+            compared = bool(_scored(bd["rows"]).keys() & _scored(cd["rows"]).keys())
 
         b_treat = bf.get("primary_treatment") or "with"
         c_treat = cf.get("primary_treatment") or "with"
@@ -2348,7 +2363,7 @@ def render_comparison_markdown(report: dict[str, Any]) -> str:
         lines.append(f"- **Not compared, prompt or rubric edited:** {', '.join(edited)}")
     unchecked = [f"`{sd['slug']}`" for sd in report["suites"] if not sd["edits_checked"]]
     if unchecked:
-        lines.append(f"- **Not checked for edited prompts or rubrics, no hash saved:** {', '.join(unchecked)}")
+        lines.append(f"- **Not checked for edited prompts or rubrics, no hash or no detail saved:** {', '.join(unchecked)}")
 
     lines.extend(
         [
