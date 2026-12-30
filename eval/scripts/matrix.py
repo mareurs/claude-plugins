@@ -1196,7 +1196,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     cases = [c for c in suite["cases"] if not only_cases or c["id"] in only_cases]
     if not cases:
         raise SystemExit("No matching cases selected.")
-    _save_active(run_dir, arm_shas, suite, judges)
+    _save_active(run_dir, arm_shas, suite, judges, args.reps)
 
     write_lock = threading.Lock()
     claude_sem = threading.Semaphore(args.claude_jobs)
@@ -1352,26 +1352,39 @@ def cmd_run(args: argparse.Namespace) -> int:
     return 0
 
 
-def _save_active(run_dir: Path, arm_shas: dict[str, str], suite: dict[str, Any], judges: list[str]) -> None:
+def _save_active(
+    run_dir: Path, arm_shas: dict[str, str], suite: dict[str, Any], judges: list[str], reps: int
+) -> None:
     """Record what a run asks for, so that a later `report` counts its rows and not the last ones graded.
 
     With every row cached, a run that goes back to older arms, prompts or judges adds no row.
     """
     active = {
         "judges_sig": ",".join(sorted(judges)),
+        "reps": reps,
         "cases": {c["id"]: [case_sha256(c), rubric_sha256(c)] for c in suite["cases"]},
     }
     for name, data in (("arms.json", arm_shas), ("active.json", active)):
         (run_dir / name).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
-def _load_active(run_dir: Path) -> tuple[str | None, dict[str, tuple[str, str]]]:
-    """The judge panel and the revision of each case that the last `run` or `fleet` asked for, if recorded."""
+def _load_active(run_dir: Path) -> tuple[str | None, dict[str, tuple[str, str]], int]:
+    """What the last `run` or `fleet` asked for, if recorded: the judge panel, the revision of each case, the reps."""
     try:
         raw = json.loads((run_dir / "active.json").read_text(encoding="utf-8"))
-        return raw["judges_sig"], {cid: (case, rubric) for cid, (case, rubric) in raw["cases"].items()}
+        cases = {cid: (case, rubric) for cid, (case, rubric) in raw["cases"].items()}
+        return raw["judges_sig"], cases, int(raw.get("reps", 0))
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return None, {}
+        return None, {}, 0
+
+
+def _short_rows(rows: list[dict[str, Any]], reps: int) -> list[str]:
+    """The `case/model` of each graded row in which an arm has fewer grades than the `reps` asked for."""
+    return [
+        f"{r['case_id']}/{r['model']}"
+        for r in rows
+        if any(r["arm_n"].values()) and min(r["arm_n"].values()) < reps
+    ]
 
 
 def _load_persisted_arm_shas(run_dir: Path) -> dict[str, str] | None:
@@ -1495,7 +1508,7 @@ def generate_report(
     arm_seen_order = list(dict.fromkeys(g["arm"] for g in filtered_grades))
 
     # One prompt and one set of criteria for each case: rows of another revision never share a mean.
-    active_judges, active_cases = _load_active(run_dir)
+    active_judges, active_cases, reps = _load_active(run_dir)
     wanted = _wanted_revisions(suite, active_cases, runs, grades, filtered_grades)
     kept = [g for g in filtered_grades if _revision(g) == wanted.get(g["case_id"])]
     if not kept:
@@ -1638,6 +1651,10 @@ def generate_report(
                 }
             )
 
+    notes += [
+        f"{row} has fewer than the {reps} reps that the last run asked for" for row in _short_rows(matrix_rows, reps)
+    ]
+
     # Markdown rendering
     specialist = filtered_grades[0]["specialist"]
     lines = [
@@ -1690,6 +1707,7 @@ def generate_report(
         "specialist": specialist,
         "arms": latest_sha_for_arm,
         "models": models_present,
+        "reps": reps,
         "judge_agreement": round(judge_agreement, 4),
         "tool_activity_leaks": tool_leaks,
         "spend_usd": {
@@ -1917,7 +1935,7 @@ def cmd_fleet(args: argparse.Namespace) -> int:
         suffix = f"-{args.tag}" if args.tag else ""
         rdir = run_root / f"{slug}{suffix}"
         rdir.mkdir(parents=True, exist_ok=True)
-        _save_active(rdir, arm_shas, suite, judges)
+        _save_active(rdir, arm_shas, suite, judges, args.reps)
         file_locks[slug] = threading.Lock()
 
         runs_file = rdir / "runs.jsonl"
@@ -2271,10 +2289,10 @@ def compare_bundles(
       - NOT_COMPARED: no case is graded in full on both sides with the same prompt and criteria.
 
     A figure counts only what is graded in full on both sides (`_match_cells`); `unmatched_cases` names
-    the rest. A case whose prompt or criteria differ measures something else, so it does not count
-    either, and `edited_cases` names it. Rows without hashes cannot be checked for an edit: they are
-    compared, and `edits_checked` is false. A suite whose detail is not known for sure is compared
-    whole, by its fleet figures.
+    the rest, and `short_rows` what counts with fewer reps than its run asked for. A case whose prompt
+    or criteria differ measures something else, so it does not count either, and `edited_cases` names
+    it. Rows without hashes cannot be checked for an edit: they are compared, and `edits_checked` is
+    false. A suite whose detail is not known for sure is compared whole, by its fleet figures.
     """
     shared_slugs = sorted(set(baseline.keys()) & set(candidate.keys()))
     only_baseline = sorted(set(baseline.keys()) - set(candidate.keys()))
@@ -2292,10 +2310,14 @@ def compare_bundles(
         own = baseline[slug].get("detail_is_own") and candidate[slug].get("detail_is_own")
         edited: list[str] = []
         unmatched: list[str] = []
+        short: set[str] = set()
         edits_checked, compared = False, True
         if own and bd and cd:
             b_kept, c_kept, edited, unmatched, edits_checked = _match_cells(bd, cd)
             compared = bool(b_kept)
+            for detail, kept in ((bd, b_kept), (cd, c_kept)):
+                rows = [r for r in detail["rows"] if (r["case_id"], r["model"]) in kept]
+                short.update(_short_rows(rows, detail.get("reps", 0)))
             if edited or unmatched:
                 bf, bd = _only_cells(slug, bd, b_kept)
                 cf, cd = _only_cells(slug, cd, c_kept)
@@ -2449,6 +2471,7 @@ def compare_bundles(
                 "cell_transitions": cell_transitions,
                 "edited_cases": edited,
                 "unmatched_cases": unmatched,
+                "short_rows": sorted(short),
                 "edits_checked": edits_checked,
             }
         )
@@ -2485,6 +2508,9 @@ def render_comparison_markdown(report: dict[str, Any]) -> str:
     unmatched = [f"`{sd['slug']}` ({', '.join(sd['unmatched_cases'])})" for sd in report["suites"] if sd["unmatched_cases"]]
     if unmatched:
         lines.append(f"- **Not compared, no grade for both arms on both sides:** {', '.join(unmatched)}")
+    short = [f"`{sd['slug']}` ({', '.join(sd['short_rows'])})" for sd in report["suites"] if sd["short_rows"]]
+    if short:
+        lines.append(f"- **Compared with fewer reps than asked for:** {', '.join(short)}")
     unchecked = [f"`{sd['slug']}`" for sd in report["suites"] if not sd["edits_checked"]]
     if unchecked:
         lines.append(f"- **Not checked for edited prompts or rubrics, no hash or no detail saved:** {', '.join(unchecked)}")
