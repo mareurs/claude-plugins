@@ -225,6 +225,18 @@ for base in f2 f4 f5; do for w in 'new runtime --title Runtime' 'add --kind note
   printf '%s\n' "$OUT" | grep -E '^(commit it|skeleton): +git add ' | grep -qF ' .gitignore' \
     && pass "F: a printed git add line of box ${w%% *} ($base) names .gitignore" || fail "F: git add line of box ${w%% *}, $base" "out: $(printf '%s' "$OUT" | head -c 600)"
 done; done
+# another change in .gitignore, staged or in a file git does not track: the write warns, in the words that the skills quote
+WARNING='warning: .gitignore also holds changes no commit has'
+for how in staged untracked; do
+  base=f4; [ "$how" = untracked ] && base=f2
+  cp -r "$TMP/$base" "$TMP/dirty-$how" && cd "$TMP/dirty-$how" && printf 'peer\n' >> .gitignore || exit 1
+  [ "$how" = staged ] && git add .gitignore
+  OUT=$(codescout box new runtime --title Runtime 2>&1); RC=$?
+  [ "$RC" = "0" ] && printf '%s' "$OUT" | grep -qF "$WARNING" \
+    && pass "F: box new warns of another change in .gitignore ($how)" || fail "F: box new, .gitignore dirty ($how)" "rc $RC, out: $(printf '%s' "$OUT" | head -c 400)"
+done
+printf '%s' "$(cd "$TMP/f2" && cp -r . "$TMP/clean" && cd "$TMP/clean" && codescout box new runtime --title Runtime 2>&1)" | grep -qF "$WARNING" \
+  && fail "F: box new with a clean .gitignore" "it warns" || pass "F: box new with no other change in .gitignore does not warn"
 # F6: .codescout/ is there and the root ledger is not: check --json refuses with not_done, and box --json does not refuse
 ( mkf "$TMP/f6" derived && mkdir .codescout && printf 'x = 1\n' > .codescout/project.toml && git add .codescout && git commit -qm config ) || fail "fixture repo F6" "could not make the repository"
 surveycall "$TMP/f6" f6c box check --json

@@ -193,15 +193,15 @@ hasline "gate: the bootstrap is asked when check refuses for the missing root le
 grep -F -- "$N1" "$SKILL" | grep -qF 'on the first line of the screen' && fail "gate: no plan screen exists before the bootstrap" "the text still says 'on the first line of the screen'" || pass "gate: no plan screen exists before the bootstrap"
 [ "$(grep -cF -- "$N1" "$SKILL")" = "2" ] && pass "survey and gate use the same test for a missing root ledger (2 lines hold it)" || fail "same test for a missing root ledger" "$(grep -cF -- "$N1" "$SKILL") lines hold: $N1"
 grep -qF 'no `runtime` collection' "$SKILL" && fail "gate: the bootstrap test is not 'no runtime collection'" "the old test is still in SKILL.md" || pass "gate: the bootstrap test is not 'no runtime collection'"
-hasrefline "bootstrap diff guard: step 1 stops on any other change, because step 3 commits the whole file" '1. Run `git diff -- .gitignore`' 'changes other than the line `/.codescout/derived.db*`' 'stop and tell the operator' 'never commit them' 'step 3 commits the whole file'
-IGN=$(grep -nF 'Run `git diff -- .gitignore`' "$REF" | head -1 | cut -d: -f1)
+hasrefline "bootstrap diff guard: step 1 stops on any other change, because step 3 commits the whole file" '1. Run `git diff HEAD -- .gitignore`' 'changes other than the line `/.codescout/derived.db*`' 'stop and tell the operator' 'never commit them' 'step 3 commits the whole file'
+IGN=$(grep -nF 'Run `git diff HEAD -- .gitignore`' "$REF" | head -1 | cut -d: -f1)
 NEW=$(grep -nF 'codescout box new runtime --title Runtime' "$REF" | head -1 | cut -d: -f1)
 if [ -n "$IGN" ] && [ -n "$NEW" ] && [ "$IGN" -lt "$NEW" ]; then
   pass "the ignore step ($IGN) comes before box new runtime ($NEW)"
 else
   fail "bootstrap order" "ignore step '${IGN:-none}', box new line '${NEW:-none}'"
 fi
-hasrefline "bootstrap step 1 says that step 2 adds the ignore line" '1. Run `git diff -- .gitignore`' 'step 2 adds the line `/.codescout/derived.db*` when the file lacks it'
+hasrefline "bootstrap step 1 says that step 2 adds the ignore line" '1. Run `git diff HEAD -- .gitignore`' 'step 2 adds the line `/.codescout/derived.db*` when the file lacks it'
 
 # filing: the plan add carries topics; lifecycle
 has "--text body - '{\"fields\":{\"topics\":[\"box-layout\"]}}' < plan.md" "plan add carries the box-layout topic under fields"
@@ -232,7 +232,8 @@ has 'Execute the rows of the filed plan, row by row. Show each result and stop a
 has 'A command that prints a git line commits nothing: run that line, by exact name.' "execute: run the printed git line"
 hasref '- `new:<template> <box>/<collection>`: `codescout box new <template> <box>/<collection> --title "<title>"`.' "execute: new: row runs codescout box new with a title"
 hasrefline "execute: skill-folder template is a folder path" 'For a skill-folder template' 'its folder path'
-hasrefline "execute: .gitignore goes into the commit only without other changes" '`codescout box new <template> <box>/<collection> --title "<title>"`' 'When the printed paths hold `.gitignore`, run `git diff -- .gitignore` before the commit' 'a change that `box new` did not make, stop and tell the operator'
+hasrefline "execute: .gitignore goes into the commit only without other changes" '`codescout box new <template> <box>/<collection> --title "<title>"`' 'When it prints `warning: .gitignore also holds changes no commit has`, stop and tell the operator' 'takes the whole file'
+hasrefline "bootstrap step 3 stops on the warning of step 2" '3. Commit the paths' 'When step 2 printed `warning: .gitignore also holds changes no commit has`, stop and tell the operator instead'
 hasrefline "execute: Grown from line is added before the commit of the printed paths, readme among them" 'add the `**Grown from:**` line to the new readme before the commit' 'Then commit the paths `box new` printed, the readme among them.'
 hasrefline "execute: box candidate promotes each open entry, --kind when several kinds" 'Then move each open entry of the topic' 'codescout box <from> promote <entry> --to <box>/<collection>' '--kind <kind>'
 hasrefline "execute: no-box row uses the doc move action in prose, id is a key, commit stage_together" '- `no-box`:' "the \`doc\` tool's \`move\` action" 'never a path' 'commit the paths of `stage_together`'
