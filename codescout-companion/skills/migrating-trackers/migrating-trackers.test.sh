@@ -300,7 +300,7 @@ for f in codescout-companion/skills/reconnaissance/references/migration.md \
   { echo "$S2" | grep -qF 'codescout box new <skill dir>/' \
     && echo "$S2" | grep -qF 'When it prints `warning: .gitignore also holds changes no commit has`, stop and tell the user'; } \
     && pass "$f step 2 makes the box and stops on the .gitignore warning" || fail "$f step 2" "got: $S2"
-  grep -qF 'derived.db' "$P" && fail "$f names no ignore line" "it does" || pass "$f names no ignore line"
+  grep -qE 'derived\.db|commit the `\.gitignore`' "$P" && fail "$f names no ignore line" "it does" || pass "$f names no ignore line"
 done
 H="$ROOT/codescout-companion/skills/tracker-hygiene/references/migration.md"
 for needle in 'NOT DONE … box migrate' 'archived whole, never converted' 'cites the archive path' 'the repository that can fix it' 'no note waits for a filing' 'step 5c'; do
