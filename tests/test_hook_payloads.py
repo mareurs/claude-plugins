@@ -148,6 +148,31 @@ def test_the_user_and_the_host_are_refused(monkeypatch, text):
         rec.clean(event("Stop", last_assistant_message=text), TOP)
 
 
+@pytest.mark.parametrize("text", ["it is tok-0a1b", "a line\ntok-0a1b", "xtok-0a1bZ", "tok-0a1b of zoltan"])
+def test_a_login_token_is_refused_and_not_printed(monkeypatch, text):
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "tok-0a1b")
+    monkeypatch.setattr(rec.getpass, "getuser", lambda: "zoltan")
+    with pytest.raises(rec.Leak, match="the login token") as refused:
+        rec.clean(event("Stop", last_assistant_message=text), TOP)
+    assert "0a1b" not in str(refused.value)
+
+
+@pytest.mark.parametrize("first_run_passes", [False, True], ids=["script-session", "session"])
+def test_an_error_does_not_print_the_login_token(tmp_path, monkeypatch, first_run_passes):
+    if first_run_passes:
+        monkeypatch.setattr(rec, "script_session", lambda top: ({}, 0.0))
+    fake = tmp_path / "claude"
+    # the last 400 characters start inside the token
+    fake.write_text(f"#!{sys.executable}\nimport os, sys\nsys.stderr.write(os.environ['CLAUDE_CODE_OAUTH_TOKEN'] + 'e' * 396)\n")
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "tok-0a1b")
+    (top := tmp_path / "top").mkdir()
+    with pytest.raises(rec.Incomplete, match="eeee") as refused:
+        rec.from_claude_code(str(top))
+    assert "0a1b" not in str(refused.value)
+
+
 def test_the_comparison_names_what_is_gone_changed_and_new():
     old = {"a": {"x": {"stdout": "s", "n": 1}, "tool_input": {"command": "c"}}, "b": {"k": 1}}
     new = {"a": {"x": [{"text": "s"}], "tool_input": {}}, "c": {}}
@@ -186,7 +211,8 @@ def run_with_fake_claude(tmp_path, body, *args):
     fake.chmod(0o755)
     env = {**os.environ, "PATH": f"{fake.parent}:{os.environ['PATH']}", "HOOK_PAYLOADS_DIR": str(tmp_path / "out"),
            "CLAUDE_CODE_SESSION_ID": "of the caller", "CODESCOUT_SESSION": "of the caller", "ANTHROPIC_BASE_URL": "http://gateway",
-           **dict.fromkeys(("CLAUDE_PROJECT_DIR", "CLAUDE_PID", "CLAUDE_PLUGIN_DATA"), "of the caller"), "CLAUDE_CONFIG_DIR": "the login"}
+           **dict.fromkeys(("CLAUDE_PROJECT_DIR", "CLAUDE_PID", "CLAUDE_PLUGIN_DATA"), "of the caller"),
+           "CLAUDE_CONFIG_DIR": "the login", "CLAUDE_CODE_OAUTH_TOKEN": "the login"}
     return subprocess.run([sys.executable, str(SCRIPT), *args], env=env, capture_output=True, text=True)
 
 
@@ -195,9 +221,9 @@ import json, os, sys
 args = " ".join(sys.argv)
 for flag in ("--max-budget-usd 0.25", "--model haiku", "--setting-sources project", "--strict-mcp-config"):
     assert flag in args, flag
-assert not [k for k in os.environ if k.startswith(("CLAUDE_CODE", "CODESCOUT_")) and k != "CODESCOUT_RESIDENT_ROOT"]
+assert not [k for k in os.environ if k.startswith(("CLAUDE_CODE", "CODESCOUT_")) and k not in ("CODESCOUT_RESIDENT_ROOT", "CLAUDE_CODE_OAUTH_TOKEN")]
 assert "of the caller" not in os.environ.values(), "mod-host.json would show a variable that Claude Code did not set"
-assert os.environ["CLAUDE_CONFIG_DIR"] == "the login"
+assert os.environ["CLAUDE_CONFIG_DIR"] == os.environ.get("CLAUDE_CODE_OAUTH_TOKEN") == "the login"
 settings = json.loads(sys.argv[sys.argv.index("--settings") + 1])
 if settings.get("env") == {"CLAUDE_CODE_EXPERIMENTAL_CODE_MODE": "1"}:
     assert "ANTHROPIC_BASE_URL" not in os.environ, "Code Mode is off behind a gateway"

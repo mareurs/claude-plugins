@@ -44,6 +44,7 @@ TABLES = ("matches", "accepts")  # of Codex: compared by value, not by shape
 MAX_USD = "0.25"
 STALE_DAYS = 14  # a new version comes out most days: a notice at each one would not be read
 SHELL = "mcp__codescout__run_command"
+TOKEN = "CLAUDE_CODE_OAUTH_TOKEN"
 # case: (event, tool, a text its input holds (the event, when it has no input), made by a subagent)
 CASES = {
     "session-start": ("SessionStart", None, "", False),
@@ -239,6 +240,8 @@ def clean(payload, top, events=None):
 
     got = walk(payload)
     text = json.dumps(got)
+    if (token := os.environ.get(TOKEN)) and token in text:  # first: the refusals below print the text before what they found
+        raise Leak(f"{payload.get('hook_event_name')} {payload.get('tool_name', '')}: the login token")
     words = [("the user name", getpass.getuser()), ("the host name", socket.gethostname())]
     for what, pattern in (*((what, rf"(?<![a-z0-9]){re.escape(word)}(?![a-z0-9])") for what, word in words if word),
                           ("the home directory", re.escape(str(Path.home()))), ("a path of a machine", MACHINE_PATH),
@@ -355,11 +358,18 @@ def installed_version(command):
 
 
 def child_env(top):
-    """Without what the calling session set: `process.hookEnv` must show the variables that the recorded Claude Code sets itself."""
+    """Without what the calling session set: `process.hookEnv` must show the variables that the recorded Claude Code sets itself.
+    The login stays: some profiles have it in TOKEN only."""
     env = {k: v for k, v in os.environ.items()
-           if not re.match(r"CLAUDE_CODE|CLAUDECODE|CLAUDE_P(?:ID|LUGIN_|ROJECT_DIR)|CODEX_|ANTIGRAVITY|CODESCOUT_", k)}
+           if k == TOKEN or not re.match(r"CLAUDE_CODE|CLAUDECODE|CLAUDE_P(?:ID|LUGIN_|ROJECT_DIR)|CODEX_|ANTIGRAVITY|CODESCOUT_", k)}
     return {**env, "PATH": f"{top}/bin:{env['PATH']}", "XDG_STATE_HOME": f"{top}/state", "XDG_CACHE_HOME": f"{top}/cache",
             "CODESCOUT_RESIDENT_ROOT": f"{top}/resident"}
+
+
+def tail(said):
+    """The end of what claude said, for an error message, without the login token."""
+    token = os.environ.get(TOKEN)
+    return (said.replace(token, "<token>") if token else said)[-400:]
 
 
 def cost_of(lines):
@@ -385,7 +395,7 @@ def script_session(top):
     lines = [json.loads(line) for line in done.stdout.splitlines() if line.startswith("{")]
     events = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
     result = next((str(e.get("result")) for e in reversed(lines) if e.get("type") == "result"), "")
-    return pick_script(events, (done.stderr or result or done.stdout)[-400:]), cost_of(lines)
+    return pick_script(events, tail(done.stderr or result or done.stdout)), cost_of(lines)
 
 
 def session(top):
@@ -413,7 +423,7 @@ def session(top):
     lines = [json.loads(line) for line in done.stdout.splitlines() if line.startswith("{")]
     version = next((e["claude_code_version"] for e in lines if e.get("claude_code_version")), "")
     if not version or not os.path.exists(log):
-        raise Incomplete(f"claude did not run: {(done.stderr or done.stdout)[-400:]}")
+        raise Incomplete(f"claude did not run: {tail(done.stderr or done.stdout)}")
     seen = [(p.name.split("-")[1], json.loads(p.read_text())) for p in sorted(Path(f"{top}/seen").iterdir())]
     return [json.loads(line) for line in Path(log).read_text().splitlines()], seen, version, cost_of(lines)
 
