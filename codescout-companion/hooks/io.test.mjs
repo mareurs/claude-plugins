@@ -201,6 +201,19 @@ test('modIo: tmp is <CLAUDE_PLUGIN_DATA>/tmp from $.process.hookEnv, asked once 
   assert.equal(asked, 1, 'memoized per plugin root');
 });
 
+// `$.env` is the environment Claude Code was started with: measured live, it has no CLAUDE_PROJECT_DIR, or
+// that of the session which started this one.
+test('modIo: CLAUDE_PROJECT_DIR comes from $.process.hookEnv, never from $.env', async () => {
+  const root = mkRoot();
+  const d = fakeDollar(root, { CLAUDE_PROJECT_DIR: '/parent' });
+  d.process.hookEnv = async () => ({ CLAUDE_PLUGIN_DATA: root, CLAUDE_PROJECT_DIR: '/launched' });
+  assert.equal((await modIo(d)).env('CLAUDE_PROJECT_DIR'), '/launched');
+  const bare = mkRoot();
+  const b = fakeDollar(bare, { CLAUDE_PROJECT_DIR: '/parent' });
+  b.process.hookEnv = async () => { throw new Error('cannot make the data folder'); };
+  assert.equal((await modIo(b)).env('CLAUDE_PROJECT_DIR'), undefined);
+});
+
 test('modIo: a hookEnv that rejects, or names no data folder, falls back to <plugin root>/.tmp', async () => {
   const a = mkRoot();
   const da = fakeDollar(a);
@@ -414,6 +427,7 @@ test('modIo: every variable a core reads through io.env is in the snapshot', asy
     for (const m of readFileSync(new URL(f, coreDir), 'utf8').matchAll(/\benv\('([A-Za-z_][A-Za-z0-9_]*)'\)/g)) names.add(m[1]);
   }
   assert.ok(names.size >= 8, `found the names a core reads (${[...names].join(', ')})`);
+  names.delete('CLAUDE_PROJECT_DIR'); // from $.process.hookEnv, tested above
   for (const n of names) assert.ok(snapshotSrc.includes(`$.env.get('${n}')`), `io-mod.mjs snapshots ${n}`);
 });
 
