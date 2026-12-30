@@ -362,19 +362,38 @@ fn run_hook_fail_open() -> ! {
     std::process::exit(0)
 }
 
-/// Run `session-bridge fork-guard`; never returns. Exit 2 blocks the call, with the reason on stderr.
-/// Only a tool a fork may call exits 0: a denial needs nothing printed, and a panic blocks too.
+/// Run `session-bridge fork-guard [--read-root <abs>]...`; never returns. Exit 2 blocks the call,
+/// with the reason on stderr. Only a call a fork may make exits 0: a denial needs nothing printed,
+/// and a panic blocks too.
 fn run_fork_guard() -> ! {
     let denied = std::panic::catch_unwind(|| {
         use std::io::Write;
         let mut raw = Vec::new();
         // A part of an input does not parse, so a failed read ends as a denial.
         let _ = std::io::stdin().read_to_end(&mut raw);
-        let reason = session_bridge_mcp::ask::fork_guard(&raw)?;
+        let reason = match read_root_args(std::env::args_os().skip(2)) {
+            Some(roots) => session_bridge_mcp::ask::fork_guard(&raw, &roots)?,
+            None => "this fork has a broken folder list: answer from what you know".into(),
+        };
         let _ = writeln!(std::io::stderr(), "{reason}");
         Some(())
     });
     std::process::exit(if matches!(denied, Ok(None)) { 0 } else { 2 })
+}
+
+/// The folders of `--read-root <abs>` pairs, or `None` when the arguments are anything else.
+fn read_root_args(
+    mut args: impl Iterator<Item = std::ffi::OsString>,
+) -> Option<Vec<std::path::PathBuf>> {
+    let mut roots = Vec::new();
+    while let Some(flag) = args.next() {
+        let root = std::path::PathBuf::from(args.next()?);
+        if flag != "--read-root" || !root.is_absolute() {
+            return None;
+        }
+        roots.push(root);
+    }
+    Some(roots)
 }
 
 /// Run `session-bridge watch`; never returns. Exit 2 with the notice text on stderr is the

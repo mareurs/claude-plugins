@@ -123,18 +123,23 @@ pub fn fork_argv(session_id: &str, question: &str, settings: &str) -> Vec<String
 /// that it holds for a read, and `git status` or `git diff` run programs of the repository's config.
 const FORK_TOOLS: [&str; 3] = ["Read", "Grep", "Glob"];
 
-/// Why the `fork-guard` hook denies one `PreToolUse` input, or `None` for a tool a fork may call.
-/// An input it cannot read is denied.
-pub fn fork_guard(input: &[u8]) -> Option<String> {
+/// Why the `fork-guard` hook denies one `PreToolUse` input, or `None` for a call a fork may make:
+/// Read, Grep or Glob, and with `roots` only inside those folders (`read_roots`). An input it
+/// cannot read is denied.
+pub fn fork_guard(input: &[u8], roots: &[PathBuf]) -> Option<String> {
     let input: Option<serde_json::Value> = serde_json::from_slice(input).ok();
     let tool = input.as_ref().and_then(|v| v["tool_name"].as_str());
-    if tool.is_some_and(|t| FORK_TOOLS.contains(&t)) {
-        return None;
+    match (input.as_ref(), tool.filter(|t| FORK_TOOLS.contains(t))) {
+        (Some(_), Some(_)) if roots.is_empty() => None,
+        (Some(v), Some(tool)) => {
+            let cwd = v["cwd"].as_str().map(Path::new);
+            crate::read_roots::why_refused(tool, &v["tool_input"], cwd, roots)
+        }
+        _ => Some(format!(
+            "{} is not allowed in a fork: answer from what you know, or read with Read, Grep and Glob",
+            tool.unwrap_or("a tool call with no readable name")
+        )),
     }
-    Some(format!(
-        "{} is not allowed in a fork: answer from what you know, or read with Read, Grep and Glob",
-        tool.unwrap_or("a tool call with no readable name")
-    ))
 }
 
 /// The path of the running bridge, without the ` (deleted)` that Linux adds when a reinstall

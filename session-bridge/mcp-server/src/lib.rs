@@ -14,6 +14,7 @@ pub mod events;
 pub mod filter;
 pub mod hook;
 pub mod paths;
+pub mod read_roots;
 pub mod server;
 pub mod socket_send;
 pub mod state;
