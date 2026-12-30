@@ -499,10 +499,13 @@ expect "dedupe-same-main-agent-again-gets-the-pointer"       "$(is_pointer "$o6"
 
 # A burst of five parallel subagents of ONE session, no codescout answer in between: all five are denied and
 # the breaker has counted ONE strike. Counting one per caller would reach 4 strikes and stand the guard down
-# (an allow) while codescout is reachable.
-clean
-burst=""
-for a in b1 b2 b3 b4 b5; do burst="$burst $(verdict "$(call_as sB "$a")")"; done
+# (an allow) while codescout is reachable. The five calls must fit in the 3 s window, like the six above.
+for _ in 1 2 3 4 5 6 7 8; do
+    clean; started=$SECONDS
+    burst=""
+    for a in b1 b2 b3 b4 b5; do burst="$burst $(verdict "$(call_as sB "$a")")"; done
+    [ $((SECONDS - started)) -lt 3 ] && break
+done
 expect "dedupe-a-burst-of-subagents-is-one-strike-all-denied" "$([[ "$burst" == " deny deny deny deny deny" ]] && echo true || echo false)" "verdicts:$burst"
 strike_file=$(printf '%s' "sB" | sha256sum | cut -c1-12)
 n=$(cat "$TMPDIR/cs-redirect-$strike_file" 2>/dev/null | cut -f1)

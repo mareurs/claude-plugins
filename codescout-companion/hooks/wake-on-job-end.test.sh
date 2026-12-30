@@ -124,15 +124,15 @@ expect "no CLAUDE_PROJECT_DIR does not arm" 0 ""
 # 8. record vanishes after 0.5 s
 R="$TMP/r8.json"; mkrec "$R" running "$$" null
 ( sleep 0.5; rm -f "$R" ) &
-run_hook c8 "$(mkinput spawn "$R")" "$PD"
+run_hook c8 "$(mkinput spawn "$R")" "$PD" CODESCOUT_WAKE_DEADLINE_SECS="$PATIENT"
 wait
 expect "record vanishes" 2 "vanished"
 
 # 9. two watchers race on one record: exactly one wakes (exit 2)
 R="$TMP/r9.json"; mkrec "$R" running "$$" null
 INP="$(mkinput spawn "$R")"
-printf '%s' "$INP" | env "$PD" node "$HOOK" >"$TMP/c9a.out" 2>"$TMP/c9a.err" & PA=$!
-printf '%s' "$INP" | env "$PD" node "$HOOK" >"$TMP/c9b.out" 2>"$TMP/c9b.err" & PB=$!
+printf '%s' "$INP" | env "$PD" CODESCOUT_WAKE_DEADLINE_SECS="$PATIENT" node "$HOOK" >"$TMP/c9a.out" 2>"$TMP/c9a.err" & PA=$!
+printf '%s' "$INP" | env "$PD" CODESCOUT_WAKE_DEADLINE_SECS="$PATIENT" node "$HOOK" >"$TMP/c9b.out" 2>"$TMP/c9b.err" & PB=$!
 sleep 0.6; mkrec "$R" exited "$$" null
 wait "$PA"; CA=$?; wait "$PB"; CB=$?
 if { [ "$CA" = 2 ] && [ "$CB" = 0 ]; } || { [ "$CA" = 0 ] && [ "$CB" = 2 ]; }; then
