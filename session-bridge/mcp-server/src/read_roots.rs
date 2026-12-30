@@ -1,13 +1,14 @@
 //! The path rule of `fork-guard --read-root`: a fork reads inside the named folders only, and
 //! nothing whose name says that it holds secrets (README, Fork limits). Every doubt refuses.
 //!
-//! The rule judges the path a call names, not what a search finds: a Grep over a folder prints
-//! the lines of every file below it that git does not ignore, hidden and secret names included.
+//! A call is judged by the path it names. A Grep finds files itself, so an allowed one also gets
+//! `grep_exclusions`, which makes ripgrep skip the same names. A Glob lists names, no contents.
 
 use serde_json::Value;
 use std::path::{Component, Path, PathBuf};
 
-// The names below are lower case: a name is compared without regard to case.
+// The names below are lower case: a name is compared without regard to the case of its ASCII
+// letters. `is_secret_name` and `grep_exclusions` are both built from them.
 const SECRET_NAMES: [&str; 13] = [
     ".env",
     "credentials.json",
@@ -23,10 +24,13 @@ const SECRET_NAMES: [&str; 13] = [
     ".mcp.json",
     "terraform.tfvars",
 ];
-const SECRET_EXTENSIONS: [&str; 13] = [
-    ".pem", ".key", ".p12", ".pfx", ".jks", ".tfvars", ".tfstate", ".enc", ".ppk", ".p8", ".gpg",
-    ".kdbx", ".asc",
+const SECRET_PREFIXES: [&str; 2] = [".env.", "secrets."];
+const SECRET_SUFFIXES: [&str; 14] = [
+    ".env", ".pem", ".key", ".p12", ".pfx", ".jks", ".tfvars", ".tfstate", ".enc", ".ppk", ".p8",
+    ".gpg", ".kdbx", ".asc",
 ];
+/// A private key has one of these names, alone or before a mark such as `_old`; `.pub` is public.
+const SSH_KEYS: [&str; 4] = ["id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"];
 /// Folders whose contents are secret wherever they are.
 const SECRET_DIRS: [&str; 8] = [
     ".ssh",
@@ -61,6 +65,49 @@ pub fn why_refused(
     judge(tool, input, cwd, roots).err()
 }
 
+/// The `glob` of a Grep held to folders: ripgrep skips every name that `names_secret` refuses.
+/// Some globs skip more than the rule refuses, none less. A `/` stands only at the end of a glob,
+/// so each is matched against a name alone, never against the folders above the searched one.
+/// The tool splits the text at spaces and commas, so no glob holds one, or a brace.
+pub fn grep_exclusions() -> String {
+    let names = SECRET_NAMES.iter().chain(&SECRET_DIRS);
+    let mut globs: Vec<String> = names.map(|n| any_case(n)).collect();
+    globs.extend(SECRET_PREFIXES.map(|p| format!("{}*", any_case(p))));
+    globs.extend(SECRET_SUFFIXES.map(|s| format!("*{}", any_case(s))));
+    for key in SSH_KEYS.map(any_case) {
+        globs.push(format!("{key}[!a-zA-Z0-9]*"));
+        globs.push(key);
+    }
+    // `.claude-plugin` goes too: a glob cannot except one name.
+    globs.extend(
+        [
+            ".claude",
+            ".claude-*",
+            "*secret*.json",
+            "service-account*.json",
+        ]
+        .map(any_case),
+    );
+    // A `credentials` name with no extension ends in the word or goes on without a dot.
+    let credentials = any_case("*credentials");
+    globs.extend(DATA_EXTENSIONS.map(|e| format!("{credentials}*{}", any_case(e))));
+    globs.push(format!("{credentials}[!.]*"));
+    globs.push(credentials);
+    globs.extend(PLAIN_SECRET_DIRS.map(|d| format!("{}/", any_case(d))));
+    let negated: Vec<String> = globs.iter().map(|g| format!("!{g}")).collect();
+    negated.join(" ")
+}
+
+/// A glob for `text` in any case of its ASCII letters.
+fn any_case(text: &str) -> String {
+    text.chars()
+        .map(|c| match c.is_ascii_alphabetic() {
+            true => format!("[{}{}]", c.to_ascii_lowercase(), c.to_ascii_uppercase()),
+            false => c.to_string(),
+        })
+        .collect()
+}
+
 fn judge(tool: &str, input: &Value, cwd: Option<&Path>, roots: &[PathBuf]) -> Result<(), String> {
     let roots: Vec<PathBuf> = roots
         .iter()
@@ -89,7 +136,7 @@ fn judge(tool: &str, input: &Value, cwd: Option<&Path>, roots: &[PathBuf]) -> Re
     };
     let ask = || format!("give an absolute path in `{key}`, {inside}");
     let given = match input.get(key) {
-        Some(Value::String(path)) => path,
+        Some(Value::String(path)) if tool != "Read" || !path.is_empty() => path,
         // A search with no `path` runs in `cwd`.
         None if tool != "Read" => "",
         _ => return Err(ask()),
@@ -115,9 +162,12 @@ fn judge(tool: &str, input: &Value, cwd: Option<&Path>, roots: &[PathBuf]) -> Re
     if path.starts_with("/proc") || path.starts_with("/dev") {
         return Err(ask());
     }
-    let real = path
-        .canonicalize()
-        .map_err(|_| "that path does not exist: give an absolute path that does")?;
+    let real = path.canonicalize().map_err(|e| match e.kind() {
+        std::io::ErrorKind::NotFound => {
+            format!("that path does not exist: give an absolute path that does, {inside}")
+        }
+        _ => format!("that path cannot be opened: give another absolute path, {inside}"),
+    })?;
     let Some(root) = roots.iter().find(|r| real.starts_with(r)) else {
         return Err(format!(
             "that path is outside the folders this fork may read: give an absolute path {inside}"
@@ -137,16 +187,54 @@ fn judge(tool: &str, input: &Value, cwd: Option<&Path>, roots: &[PathBuf]) -> Re
     Ok(())
 }
 
-/// Whether a Glob `pattern` can name a place outside the folder it searches.
+/// Whether a Glob `pattern` can name a place outside the folder it searches: once its braces are
+/// expanded it starts at `/` or has a part that can be `..`, or a brace alternative starts at `/`.
 fn leaves_folder(pattern: &str) -> bool {
-    Path::new(pattern).is_absolute() || pattern.split(['/', '{', '}', ',']).any(|p| p == "..")
+    let mut open = vec![pattern.to_owned()];
+    let mut seen = 0;
+    while let Some(p) = open.pop() {
+        seen += 1;
+        if seen > 256 {
+            return true;
+        }
+        // The last `{` opens a group that holds no other one.
+        let group = p
+            .rsplit_once('{')
+            .and_then(|(head, rest)| Some((head, rest.split_once('}')?)));
+        if let Some((head, (alternatives, tail))) = group {
+            if alternatives.split(',').any(|a| a.starts_with('/')) {
+                return true;
+            }
+            open.extend(alternatives.split(',').map(|a| format!("{head}{a}{tail}")));
+        } else if p.starts_with('/') || p.split('/').any(can_be_dot_dot) {
+            return true;
+        }
+    }
+    false
+}
+
+/// Whether one part of a pattern can be `..`: a `[...]` can stand for a dot, `\` for nothing.
+fn can_be_dot_dot(part: &str) -> bool {
+    let mut read = String::new();
+    let mut chars = part.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '[' => {
+                chars.find(|&c| c == ']');
+                read.push('.');
+            }
+            '\\' => {}
+            c => read.push(c),
+        }
+    }
+    read == ".."
 }
 
 /// Whether some part of `below` names a secret. `folder`: the last part is a folder.
 fn names_secret(below: &Path, folder: bool) -> bool {
     let mut parts = below.components().peekable();
     while let Some(part) = parts.next() {
-        let Some(name) = part.as_os_str().to_str().map(str::to_lowercase) else {
+        let Some(name) = part.as_os_str().to_str().map(str::to_ascii_lowercase) else {
             return true;
         };
         let is_folder = folder || parts.peek().is_some();
@@ -162,7 +250,7 @@ fn is_secret_name(name: &str) -> bool {
         .rfind('.')
         .filter(|&i| i > 0)
         .map_or("", |i| &name[i..]);
-    let ssh_key = ["id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"]
+    let ssh_key = SSH_KEYS
         .iter()
         .filter_map(|key| name.strip_prefix(key))
         .any(|rest| !rest.starts_with(|c: char| c.is_ascii_alphanumeric()));
@@ -171,10 +259,8 @@ fn is_secret_name(name: &str) -> bool {
         // The profile folders of Claude Code; `.claude-plugin` holds a manifest, not a login.
         || name == ".claude"
         || (name.starts_with(".claude-") && name != ".claude-plugin")
-        || SECRET_EXTENSIONS.iter().any(|e| name.ends_with(e))
-        || name.starts_with(".env.")
-        || name.ends_with(".env")
-        || name.starts_with("secrets.")
+        || SECRET_PREFIXES.iter().any(|p| name.starts_with(p))
+        || SECRET_SUFFIXES.iter().any(|s| name.ends_with(s))
         || (ssh_key && !name.ends_with(".pub"))
         || (name.ends_with(".json")
             && (name.contains("secret") || name.starts_with("service-account")))

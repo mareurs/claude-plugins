@@ -230,7 +230,6 @@ fn a_read_inside_a_root_goes_on() {
     let t = tree();
     for (tool, input) in [
         ("Read", json!({"file_path": t.at("repo/src/a.rs")})),
-        ("Grep", json!({"pattern": "x", "path": t.at("repo/src")})),
         ("Glob", json!({"pattern": "**/*.rs", "path": t.at("repo")})),
         // Names that only look like secret ones.
         ("Read", json!({"file_path": t.at("repo/src/private")})),
@@ -243,14 +242,17 @@ fn a_read_inside_a_root_goes_on() {
     ] {
         assert_goes_on(&t.ask(tool, input.clone()), &input.to_string());
     }
+    let search = json!({"pattern": "x", "path": t.at("repo/src")});
+    glob_of(&t.ask("Grep", search.clone()), &search);
     let inside = t.repo.join("src");
     for (tool, input) in [
         ("Read", json!({"file_path": "a.rs"})),
-        ("Grep", json!({"pattern": "x"})),
         ("Glob", json!({"pattern": "*.rs"})),
     ] {
         assert_goes_on(&t.ask_from(&inside, tool, input.clone()), tool);
     }
+    let search = json!({"pattern": "x"});
+    glob_of(&t.ask_from(&inside, "Grep", search.clone()), &search);
 }
 
 #[test]
@@ -299,6 +301,7 @@ fn a_secret_name_is_denied() {
 #[test]
 fn a_missing_or_relative_path_is_denied() {
     let t = tree();
+    let root = t.repo.display().to_string();
     let why = reason(&t.ask("Grep", json!({"pattern": "x"})), "no path");
     assert!(why.contains("absolute path"), "{why}");
     let why = reason(&t.ask("Read", json!({"file_path": "src/a.rs"})), "relative");
@@ -306,6 +309,21 @@ fn a_missing_or_relative_path_is_denied() {
     let out = t.ask("Read", json!({"file_path": t.at("repo/none.rs")}));
     let why = reason(&out, "none.rs");
     assert!(why.contains("does not exist"), "{why}");
+    assert!(why.contains(&root), "{why}");
+}
+
+#[test]
+fn a_path_that_cannot_be_opened_is_not_called_missing() {
+    let t = tree();
+    let locked = t.repo.join("src");
+    let mode = |m| std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(m)).unwrap();
+    mode(0o000);
+    let out = t.ask("Read", json!({"file_path": t.at("repo/src/a.rs")}));
+    mode(0o755);
+    let why = reason(&out, "locked");
+    assert!(why.contains("cannot be opened"), "{why}");
+    assert!(!why.contains("does not exist"), "{why}");
+    assert!(why.contains(&t.repo.display().to_string()), "{why}");
 }
 
 /// The tool folds `..` before it follows a symlink, expands `~`, trims a path, and `/proc` is
@@ -314,16 +332,28 @@ fn a_missing_or_relative_path_is_denied() {
 fn a_path_the_tool_may_read_another_way_is_denied() {
     let t = tree();
     let inside = t.repo.join("src");
-    for path in [
-        t.at("repo/src/../src/a.rs"),
+    // Files inside the root under the paths as written, so only the rule can refuse them.
+    std::fs::create_dir(inside.join("~")).unwrap();
+    std::fs::write(inside.join("~/a.rs"), "x").unwrap();
+    std::fs::write(inside.join("a.rs "), "x").unwrap();
+    let rewritten = "no `~`, `..` or outer space";
+    let elsewhere = "in `file_path`";
+    for (path, rule) in [
+        (t.at("repo/src/../src/a.rs"), rewritten),
         // `repo/src/a.rs` through the symlink, but `src/a.rs` beside `repo` with `..` folded.
-        t.at("into/../src/a.rs"),
-        "~/a.rs".to_owned(),
-        format!("{} ", t.at("repo/src/a.rs")),
-        format!("/proc/self/root{}", t.at("repo/src/a.rs")),
+        (t.at("into/../src/a.rs"), rewritten),
+        ("~/a.rs".to_owned(), rewritten),
+        (format!("{} ", t.at("repo/src/a.rs")), rewritten),
+        (
+            format!("/proc/self/root{}", t.at("repo/src/a.rs")),
+            elsewhere,
+        ),
+        // Outside the root too: the reason tells the two rules apart.
+        ("/dev/null".to_owned(), elsewhere),
     ] {
         let out = t.ask_from(&inside, "Read", json!({"file_path": path}));
-        reason(&out, &path);
+        let why = reason(&out, &path);
+        assert!(why.contains(rule), "{path}: {why}");
     }
 }
 
@@ -333,6 +363,7 @@ fn an_input_the_guard_cannot_judge_is_denied() {
     let inside = t.repo.clone();
     for (tool, input) in [
         ("Read", json!({})),
+        ("Read", json!({"file_path": ""})),
         ("Read", json!({"path": t.at("repo/src/a.rs")})),
         ("Read", json!({"file_path": 7})),
         ("Grep", json!({"pattern": "x", "path": null})),
@@ -354,14 +385,39 @@ fn an_input_the_guard_cannot_judge_is_denied() {
 #[test]
 fn a_glob_that_leaves_is_denied() {
     let t = tree();
-    for input in [
-        json!({"pattern": "/etc/*"}),
-        json!({"pattern": t.at("repo/src/*")}),
-        json!({"pattern": "../repo-old/*", "path": t.at("repo")}),
-        json!({"pattern": "src/{a,..}/*", "path": t.at("repo")}),
+    let many_groups = "{a,b}".repeat(12);
+    for pattern in [
+        "/etc/*",
+        &t.at("repo/src/*"),
+        "../repo-old/*",
+        "src/{a,..}/*",
+        "{.,x}./repo-old/*",
+        ".{.,x}/repo-old/*",
+        ".{,x}./repo-old/*",
+        "{{.,y},x}{.,z}/*",
+        "[.][.]/repo-old/*",
+        "src/.[.]/*",
+        "\\.\\./repo-old/*",
+        "{/etc,x}/*",
+        "src{/a,b}",
+        // Too many ways to read it.
+        &many_groups,
     ] {
-        let why = reason(&t.ask("Glob", input.clone()), &input.to_string());
-        assert!(why.contains("`path`"), "{input}: {why}");
+        let input = json!({"pattern": pattern, "path": t.at("repo")});
+        let why = reason(&t.ask("Glob", input), pattern);
+        assert!(why.contains("`path`"), "{pattern}: {why}");
+    }
+    for pattern in [
+        "**/*.{rs,ts}",
+        "**/*.ts{,x}",
+        "{src,docs}/**",
+        "**/*{.test,.spec}.ts",
+        ".*",
+        "[a-z]*.rs",
+        "a..b/*",
+    ] {
+        let input = json!({"pattern": pattern, "path": t.at("repo")});
+        assert_goes_on(&t.ask("Glob", input), pattern);
     }
     let input = json!({"pattern": "x", "path": t.at("repo"), "glob": ".env"});
     let why = reason(&t.ask("Grep", input), "Grep with a glob");
@@ -396,5 +452,127 @@ fn a_broken_root_blocks() {
         vec![OsStr::new("--other"), root],
     ] {
         reason(&guard_args(&args, &read), &format!("{args:?}"));
+    }
+}
+
+/// The `glob` of the change that lets a Grep go on with the rest of `input` as it was.
+fn glob_of(out: &Output, input: &Value) -> String {
+    assert_eq!(out.status.code(), Some(0), "{input}: {out:?}");
+    assert!(out.stderr.is_empty(), "{input}: {out:?}");
+    let change: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let hook = &change["hookSpecificOutput"];
+    assert_eq!(hook["hookEventName"], "PreToolUse", "{change}");
+    assert_eq!(hook["permissionDecision"], "allow", "{change}");
+    let glob = hook["updatedInput"]["glob"].as_str().unwrap().to_owned();
+    let mut expected = input.clone();
+    expected["glob"] = glob.clone().into();
+    assert_eq!(hook["updatedInput"], expected);
+    glob
+}
+
+#[test]
+fn a_grep_inside_a_root_is_told_to_skip_the_secrets() {
+    let t = tree();
+    let search = json!({
+        "pattern": "x", "path": t.at("repo"), "output_mode": "content",
+        "-i": true, "head_limit": 5, "type": "rust",
+    });
+    let glob = glob_of(&t.ask("Grep", search.clone()), &search);
+    // The tool splits the text at spaces and commas, and a `/` inside a glob would match it
+    // against the folders above the searched one too.
+    assert!(!glob.contains([',', '{', '}']), "{glob}");
+    for one in glob.split(' ') {
+        let name = one.strip_prefix('!').expect(one);
+        let name = name.strip_suffix('/').unwrap_or(name);
+        assert!(!name.contains('/'), "{one}");
+    }
+}
+
+#[test]
+fn a_change_that_cannot_be_written_blocks() {
+    let t = tree();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_session-bridge"))
+        .args(["fork-guard", "--read-root"])
+        .arg(&t.repo)
+        .stdin(Stdio::piped())
+        .stdout(std::fs::File::create("/dev/full").unwrap())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let search = json!({"pattern": "x", "path": t.at("repo")});
+    let stdin = call(&t.top, "Grep", search);
+    child.stdin.take().unwrap().write_all(&stdin).unwrap();
+    assert_eq!(child.wait().unwrap().code(), Some(2));
+}
+
+/// Whether ripgrep given `glob` leaves out the file at `path`: a glob matches one name of the
+/// path, and one that ends in `/` matches a folder only.
+fn skipper(glob: &str) -> impl Fn(&str) -> bool {
+    let globs: Vec<_> = glob
+        .split(' ')
+        .map(|one| {
+            let name = one.strip_prefix('!').unwrap();
+            let folders_only = name.ends_with('/');
+            let glob = globset::Glob::new(name.trim_end_matches('/')).unwrap();
+            (glob.compile_matcher(), folders_only)
+        })
+        .collect();
+    move |path| {
+        let names: Vec<_> = path.split('/').collect();
+        globs.iter().any(|(glob, folders_only)| {
+            let take = names.len() - usize::from(*folders_only);
+            names.iter().take(take).any(|name| glob.is_match(name))
+        })
+    }
+}
+
+/// Every list and name rule: what Read may not open below a root, a Grep skips too.
+#[test]
+fn a_grep_skips_every_name_that_read_refuses() {
+    // Neither Read nor Grep gets these.
+    const DENIED: &str = "
+        d/.env d/.ENV d/credentials.json d/.credentials.json d/oauth-token d/telegram.env
+        d/.netrc d/.git-credentials d/.envrc d/.npmrc d/.pypirc d/.pgpass d/.mcp.json
+        d/terraform.tfvars
+        f/.ssh/x f/.aws/x f/.gnupg/x f/.git/x f/.docker/x f/.kube/x f/.codescout/x
+        f/.terraform/x
+        d/.env.local d/secrets.yaml d/prod.env d/a.pem d/UP.PEM d/a.key d/a.p12 d/a.pfx d/a.jks
+        d/a.tfvars d/a.tfstate d/a.enc d/a.ppk d/a.p8 d/a.gpg d/a.kdbx d/a.asc
+        d/id_rsa d/ID_RSA d/id_dsa d/id_ecdsa d/id_ed25519 d/id_rsa_old d/id_ed25519.bak
+        f/.claude/x f/.claude-work/x f/.claude-pluginx/x d/my-secret.json d/Service-Account-1.json
+        d/credentials d/aws-credentials d/credentials-prod d/credentials_old
+        d/my-credentials.yaml d/credentials.toml d/credentials.yml d/credentials.ini
+        d/credentials.xml d/credentials.txt
+        f/secrets/x f/secret/x f/private/x f/certs/x f/Keys/x f/credentials/x f/a.pem/x
+        f/my-credentials/x";
+    // Names that only look like secret ones: Read and Grep get them.
+    const PLAIN: &str = "
+        p/a.rs p/env.rs p/private p/keys p/certs p/secret p/secrets p/keys.rs p/id_allocator.rs
+        p/id_rsable p/credentials.ts p/secret.txt p/my-secret.yaml p/secrets_manager.rs
+        p/service-account.md p/.hidden p/.github/x p/src.keys/x";
+    // Read gets these. A glob cannot except them, so a Grep does not.
+    const READ_ONLY: &str = "
+        o/id_rsa.pub o/credentials_store.rs o/.claude-plugin/plugin.json";
+    let t = tree();
+    let search = json!({"pattern": "x", "path": t.at("repo")});
+    let skips = skipper(&glob_of(&t.ask("Grep", search.clone()), &search));
+    for (names, reads, skipped) in [
+        (DENIED, false, true),
+        (PLAIN, true, false),
+        (READ_ONLY, true, true),
+    ] {
+        for name in names.split_whitespace() {
+            let path = t.repo.join(name);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(&path, "x").unwrap();
+            let out = t.ask("Read", json!({"file_path": path}));
+            if reads {
+                assert_goes_on(&out, name);
+            } else {
+                let why = reason(&out, name);
+                assert!(why.contains("secret"), "{name}: {why}");
+            }
+            assert_eq!(skips(name), skipped, "Grep skips {name}");
+        }
     }
 }

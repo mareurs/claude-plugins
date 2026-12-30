@@ -123,23 +123,40 @@ pub fn fork_argv(session_id: &str, question: &str, settings: &str) -> Vec<String
 /// that it holds for a read, and `git status` or `git diff` run programs of the repository's config.
 const FORK_TOOLS: [&str; 3] = ["Read", "Grep", "Glob"];
 
-/// Why the `fork-guard` hook denies one `PreToolUse` input, or `None` for a call a fork may make:
-/// Read, Grep or Glob, and with `roots` only inside those folders (`read_roots`). An input it
-/// cannot read is denied.
-pub fn fork_guard(input: &[u8], roots: &[PathBuf]) -> Option<String> {
-    let input: Option<serde_json::Value> = serde_json::from_slice(input).ok();
-    let tool = input.as_ref().and_then(|v| v["tool_name"].as_str());
-    match (input.as_ref(), tool.filter(|t| FORK_TOOLS.contains(t))) {
-        (Some(_), Some(_)) if roots.is_empty() => None,
-        (Some(v), Some(tool)) => {
-            let cwd = v["cwd"].as_str().map(Path::new);
-            crate::read_roots::why_refused(tool, &v["tool_input"], cwd, roots)
-        }
-        _ => Some(format!(
+/// What the `fork-guard` hook does with one `PreToolUse` input. `Err`: why the call is denied.
+/// `Ok(Some(line))`: it goes on as the printed `line` changes it. `Ok(None)`: it goes on as it is.
+/// A fork may call Read, Grep and Glob; with `roots` only inside those folders (`read_roots`),
+/// and then a Grep is told to skip the secret names. An input it cannot read is denied.
+pub fn fork_guard(input: &[u8], roots: &[PathBuf]) -> std::result::Result<Option<String>, String> {
+    let call: Option<serde_json::Value> = serde_json::from_slice(input).ok();
+    let tool = call.as_ref().and_then(|v| v["tool_name"].as_str());
+    let (Some(call), Some(tool)) = (call.as_ref(), tool.filter(|t| FORK_TOOLS.contains(t))) else {
+        return Err(format!(
             "{} is not allowed in a fork: answer from what you know, or read with Read, Grep and Glob",
             tool.unwrap_or("a tool call with no readable name")
-        )),
+        ));
+    };
+    if roots.is_empty() {
+        return Ok(None);
     }
+    let cwd = call["cwd"].as_str().map(Path::new);
+    let input = &call["tool_input"];
+    if let Some(why) = crate::read_roots::why_refused(tool, input, cwd, roots) {
+        return Err(why);
+    }
+    Ok((tool == "Grep").then(|| without_secrets(input)))
+}
+
+/// The hook output that runs a Grep with `input` and the `glob` that skips the secret names.
+fn without_secrets(input: &serde_json::Value) -> String {
+    let mut input = input.clone();
+    input["glob"] = crate::read_roots::grep_exclusions().into();
+    serde_json::json!({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "allow",
+        "updatedInput": input,
+    }})
+    .to_string()
 }
 
 /// The path of the running bridge, without the ` (deleted)` that Linux adds when a reinstall

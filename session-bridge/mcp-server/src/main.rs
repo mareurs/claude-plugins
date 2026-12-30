@@ -363,22 +363,32 @@ fn run_hook_fail_open() -> ! {
 }
 
 /// Run `session-bridge fork-guard [--read-root <abs>]...`; never returns. Exit 2 blocks the call,
-/// with the reason on stderr. Only a call a fork may make exits 0: a denial needs nothing printed,
-/// and a panic blocks too.
+/// with the reason on stderr. Only a call a fork may make exits 0, after it prints the change to
+/// the call, if there is one. A panic blocks too.
 fn run_fork_guard() -> ! {
-    let denied = std::panic::catch_unwind(|| {
+    let goes_on = std::panic::catch_unwind(|| {
         use std::io::Write;
         let mut raw = Vec::new();
         // A part of an input does not parse, so a failed read ends as a denial.
         let _ = std::io::stdin().read_to_end(&mut raw);
-        let reason = match read_root_args(std::env::args_os().skip(2)) {
-            Some(roots) => session_bridge_mcp::ask::fork_guard(&raw, &roots)?,
-            None => "this fork has a broken folder list: answer from what you know".into(),
+        let verdict = match read_root_args(std::env::args_os().skip(2)) {
+            Some(roots) => session_bridge_mcp::ask::fork_guard(&raw, &roots),
+            None => Err("this fork has a broken folder list: answer from what you know".into()),
         };
-        let _ = writeln!(std::io::stderr(), "{reason}");
-        Some(())
+        match verdict {
+            Ok(None) => true,
+            // A change that does not arrive would leave the call as it is: that blocks.
+            Ok(Some(change)) => {
+                let mut out = std::io::stdout();
+                writeln!(out, "{change}").and_then(|()| out.flush()).is_ok()
+            }
+            Err(reason) => {
+                let _ = writeln!(std::io::stderr(), "{reason}");
+                false
+            }
+        }
     });
-    std::process::exit(if matches!(denied, Ok(None)) { 0 } else { 2 })
+    std::process::exit(if matches!(goes_on, Ok(true)) { 0 } else { 2 })
 }
 
 /// The folders of `--read-root <abs>` pairs, or `None` when the arguments are anything else.
