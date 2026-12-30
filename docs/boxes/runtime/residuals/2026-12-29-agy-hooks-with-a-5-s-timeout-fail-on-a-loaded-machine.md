@@ -19,4 +19,6 @@ status_since: 2026-12-29
 
 **2026-12-30, another machine (24 CPUs, natural load 16 to 76):** 428 runs under strace -f -T: p50 0.56 s, p95 1.28 s, max 5.00 s, 1 run over 4 s (strace itself slows each run). In the 5.00 s run no single system call took more than 0.5 s. The same filter found calls of 0.6 to 0.98 s (waiting on git, lstat) in runs of 2.5 and 3.2 s. So that run lost its time over many calls or between calls, not in one stalled call.
 
-**What stops it:** the failures need heavy load; if they appear on a calm machine the cause is different. To see where such a run loses its time, record the gaps between the trace lines of a run over 4 s (CPU wait and page faults show there, not as calls).
+**Same day, without strace, 959 runs (load 18 to 47):** p50 0.11 s, p95 0.21 s, max 4.53 s, 1 run over 4 s. That run used 0.03 s CPU in python and 0.03 s in git, waited 0.00 s on a run queue and had 0 major faults. System-wide in its window: IO pressure 1.77 s, CPU pressure 0.03 s, memory 0.00 s (the next 4 slowest runs, about 1.7 s: IO 0.01 to 0.16 s, CPU about 0.55 s). So the long stall is a blocked wait, most likely on disk IO, not CPU and not memory. Which process (python or git) and which call: not found.
+
+**What stops it:** the failures need heavy IO load; if they appear on a calm machine the cause is different. To name the call, sample /proc/<pid>/wchan of the script and of git while a run is older than 3 s.
