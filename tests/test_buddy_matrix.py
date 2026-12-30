@@ -801,3 +801,193 @@ def test_a_saved_answer_with_a_unicode_line_separator_is_one_row(tmp_path: Path)
     path = tmp_path / "runs.jsonl"
     path.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8")
     assert matrix.read_jsonl(path) == rows
+
+
+# --- compare: an edited case is no regression ---
+
+
+def _fleet_of(
+    root: Path, scores: list[tuple[dict, float, float]], disagree: str = "", unhashed: tuple[str, ...] = (),
+    not_run: tuple[dict, ...] = (),
+) -> dict:
+    """A bundle of one suite `s` made by the real fleet report: (case, score without, score with) for each case."""
+    _write_suite(root / "s", scores, disagree, unhashed)
+    cases = [*(case for case, _, _ in scores), *not_run]
+    matrix.generate_fleet_report(root, [("s", root, {"specialist": "s", "cases": cases})])
+    return matrix.load_comparison_bundle(str(root))
+
+
+def _write_suite(
+    folder: Path, scores: list[tuple[dict, float, float]], disagree: str = "", unhashed: tuple[str, ...] = ()
+) -> None:
+    rows = []
+    for case, without, treated in scores:
+        sha = (None, None) if case["id"] in unhashed else (matrix.case_sha256(case), matrix.rubric_sha256(case))
+        rows += [("without", case["id"], *sha, without), ("with", case["id"], *sha, treated)]
+    folder.mkdir(parents=True)
+    _write_report_rows(folder, rows)
+    grades = matrix.read_jsonl(folder / "grades.jsonl")
+    for grade in grades:
+        if grade["case_id"] == disagree:
+            grade["disagreements"] = ["r1"]
+    (folder / "grades.jsonl").write_text("".join(json.dumps(g) + "\n" for g in grades), encoding="utf-8")
+
+
+@pytest.mark.parametrize("edit", [{"message": "new prompt"}, {"claim": "new claim"}, {"pattern": "x"}])
+def test_compare_does_not_call_an_edited_case_a_regression_and_names_it(tmp_path: Path, edit: dict):
+    same = _case(cid="c2")
+    base = _fleet_of(tmp_path / "base", [(_case(), 0.2, 1.0), (same, 0.2, 0.9)])
+    # the edited case falls on every count: value, FRICTION, words (100 -> 10) and judge agreement
+    cand = _fleet_of(tmp_path / "cand", [(_case(**edit), 0.8, 0.1), (same, 0.2, 0.9)], disagree="c1")
+    report = matrix.compare_bundles(base, cand)
+    assert report["regressions"] == [] and report["passed"] is True
+    suite = report["suites"][0]
+    assert suite["status"] == "STABLE"
+    assert suite["edited_cases"] == ["c1"]
+    assert suite["axis_deltas"]["value"]["base_treat"] == suite["axis_deltas"]["value"]["cand_treat"] == 0.9
+    assert suite["cand_judge_agreement"] == 1.0
+    assert "**Not compared, prompt or rubric edited:** `s` (c1)" in matrix.render_comparison_markdown(report)
+
+
+def test_compare_still_fails_on_a_regression_beside_an_edited_case(tmp_path: Path):
+    same = _case(cid="c2")
+    base = _fleet_of(tmp_path / "base", [(_case(), 0.2, 0.2), (same, 0.5, 0.9)])
+    # the gain of the edited case would hide the loss of c2 in the mean
+    cand = _fleet_of(tmp_path / "cand", [(_case(message="new prompt"), 0.2, 1.0), (same, 0.5, 0.6)])
+    report = matrix.compare_bundles(base, cand)
+    assert report["passed"] is False
+    assert report["regressions"] == ["s: value treatment dropped -0.30 (0.90 -> 0.60)"]
+
+
+def test_compare_calls_a_suite_with_only_edited_cases_not_compared(tmp_path: Path):
+    base = _fleet_of(tmp_path / "base", [(_case(), 0.2, 1.0)])
+    cand = _fleet_of(tmp_path / "cand", [(_case(message="new prompt"), 0.8, 0.1)])
+    report = matrix.compare_bundles(base, cand)
+    assert report["passed"] is True
+    assert report["suites"][0]["status"] == "NOT_COMPARED"
+
+
+def test_compare_with_a_baseline_without_hashes_compares_and_says_that_it_cannot_see_an_edit(tmp_path: Path):
+    base = _fleet_of(tmp_path / "base", [(_case(), 0.2, 1.0)], unhashed=("c1",))
+    cand = _fleet_of(tmp_path / "cand", [(_case(), 0.2, 0.5)])
+    report = matrix.compare_bundles(base, cand)
+    assert report["passed"] is False
+    assert report["suites"][0]["edited_cases"] == []
+    note = "**Not checked for edited prompts or rubrics, no hash or no detail saved:** `s`"
+    assert note in matrix.render_comparison_markdown(report)
+
+    checked = matrix.compare_bundles(cand, cand)
+    assert "Not checked" not in matrix.render_comparison_markdown(checked)
+    assert "Not compared" not in matrix.render_comparison_markdown(checked)
+
+
+def test_compare_checks_the_hashed_cases_of_a_suite_that_also_holds_unhashed_ones(tmp_path: Path):
+    old = _case(cid="c2")
+    base = _fleet_of(tmp_path / "base", [(_case(), 0.2, 1.0), (old, 0.5, 0.9)], unhashed=("c2",))
+    cand = _fleet_of(tmp_path / "cand", [(_case(message="new prompt"), 0.8, 0.1), (old, 0.5, 0.6)])
+    report = matrix.compare_bundles(base, cand)
+    assert report["regressions"] == ["s: value treatment dropped -0.30 (0.90 -> 0.60)"]
+    assert report["suites"][0]["edited_cases"] == ["c1"]
+    assert report["suites"][0]["edits_checked"] is False
+
+
+def test_compare_judges_by_the_cases_that_ran(tmp_path: Path):
+    other = _case(cid="c2")
+    base = _fleet_of(tmp_path / "base", [(_case(), 0.2, 1.0), (other, 0.2, 1.0)])
+    edited = _fleet_of(tmp_path / "edited", [(_case(message="new prompt"), 0.8, 0.1)], not_run=(other,))
+    suite = matrix.compare_bundles(base, edited)["suites"][0]
+    assert suite["status"] == "NOT_COMPARED"
+    assert suite["edits_checked"] is True  # c2 has no hash because it did not run
+
+    same = _fleet_of(tmp_path / "same", [(_case(), 0.2, 1.0)], not_run=(other,))
+    suite = matrix.compare_bundles(base, same)["suites"][0]
+    assert (suite["status"], suite["edited_cases"], suite["edits_checked"]) == ("STABLE", [], True)
+
+
+def _tagged_fleet(root: Path, tag: str, suites: dict[str, list[tuple[dict, float, float]]]) -> None:
+    for slug, scores in suites.items():
+        _write_suite(root / f"{slug}-{tag}", scores)
+    matrix.generate_fleet_report(
+        root,
+        [(slug, root, {"specialist": slug, "cases": [c for c, _, _ in scores]}) for slug, scores in suites.items()],
+        tag=tag,
+    )
+
+
+def _compare(base: Path, cand: Path) -> dict:
+    return matrix.compare_bundles(matrix.load_comparison_bundle(str(base)), matrix.load_comparison_bundle(str(cand)))
+
+
+def test_compare_reads_the_folder_of_the_suite_and_not_one_with_the_same_prefix(tmp_path: Path):
+    a, b = _case(cid="a1"), _case(cid="b1")
+    _tagged_fleet(tmp_path / "base", "20261229", {"x": [(a, 0.2, 0.9)], "x-more": [(b, 0.2, 0.9)]})
+    _tagged_fleet(tmp_path / "cand", "20261230", {
+        "x": [(a, 0.2, 0.2)], "x-more": [(_case(message="new prompt", cid="b1"), 0.2, 0.1)],
+    })
+    report = _compare(tmp_path / "base", tmp_path / "cand")
+    assert [(s["slug"], s["status"], s["edited_cases"]) for s in report["suites"]] == [
+        ("x", "REGRESSION", []), ("x-more", "NOT_COMPARED", ["b1"]),
+    ]
+    assert report["passed"] is False
+
+
+def test_compare_reads_the_tag_that_the_fleet_summary_reports(tmp_path: Path):
+    c1, c2 = _case(), _case(cid="c2")
+    _tagged_fleet(tmp_path / "base", "20261228", {"x": [(c1, 0.2, 0.9), (c2, 0.2, 0.9)]})
+    _write_suite(tmp_path / "cand" / "x-20261230", [(_case(message="new prompt"), 0.2, 0.9), (c2, 0.2, 0.9)])
+    matrix.generate_report(tmp_path / "cand" / "x-20261230")
+    _tagged_fleet(tmp_path / "cand", "20261229", {"x": [(c1, 0.2, 0.9), (c2, 0.2, 0.1)]})
+    assert _compare(tmp_path / "base", tmp_path / "cand")["passed"] is False
+
+    # a fleet summary that names no folder: the figures find the folder, not the last tag
+    path = tmp_path / "cand" / "fleet_summary.json"
+    fleet = json.loads(path.read_text(encoding="utf-8"))
+    del fleet["suites"][0]["run_dir"]
+    path.write_text(json.dumps(fleet), encoding="utf-8")
+    report = _compare(tmp_path / "base", tmp_path / "cand")
+    assert report["passed"] is False
+    assert report["suites"][0]["edited_cases"] == [] and report["suites"][0]["edits_checked"] is True
+
+
+def test_compare_finds_the_detail_of_a_tagged_folder_that_was_renamed_to_its_slug(tmp_path: Path):
+    c1, c2, c3 = _case(), _case(cid="c2"), _case(cid="c3")
+    _tagged_fleet(tmp_path / "base", "20261228", {"x": [(c1, 0.2, 0.9), (c2, 0.9, 0.5), (c3, 0.9, 0.9)]})
+    (tmp_path / "base" / "x-20261228").rename(tmp_path / "base" / "x")
+    # c1 is edited, and the FRICTION moves from c2 to c3: the count and the means stay the same
+    _tagged_fleet(tmp_path / "cand", "20261229", {
+        "x": [(_case(message="new prompt"), 0.2, 0.1), (c2, 0.9, 0.9), (c3, 0.9, 0.5)],
+    })
+    report = _compare(tmp_path / "base", tmp_path / "cand")
+    assert report["regressions"] == ["x: cell c3/sonnet-5.6: REDUNDANT -> FRICTION"]
+    assert report["suites"][0]["edited_cases"] == ["c1"]
+
+
+def test_compare_takes_no_figure_from_a_folder_reported_again_after_the_fleet(tmp_path: Path):
+    c2 = _case(cid="c2")
+    _tagged_fleet(tmp_path / "base", "20261228", {"x": [(_case(), 0.2, 0.9), (c2, 0.2, 0.9)]})
+    _tagged_fleet(tmp_path / "cand", "20261229", {"x": [(_case(message="new prompt"), 0.2, 0.9), (c2, 0.2, 0.1)]})
+    folder = tmp_path / "cand" / "x-20261229"
+    for name in ("runs.jsonl", "grades.jsonl"):
+        rows = matrix.read_jsonl(folder / name)
+        rows += [{**row, "arm": "old", "payload_sha256": "sha_old", "score": 0.9, "response_words": 90}
+                 for row in rows if row["arm"] == "with"]
+        (folder / name).write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    matrix.generate_report(folder, arm_shas={"without": "sha_without", "old": "sha_old"})
+
+    report = _compare(tmp_path / "base", tmp_path / "cand")
+    assert report["passed"] is False
+    assert any("value treatment dropped" in reason for reason in report["regressions"])
+    assert report["suites"][0]["edits_checked"] is False
+
+
+def test_compare_still_reads_the_cell_verdicts_of_a_detail_that_it_cannot_confirm(tmp_path: Path):
+    c1, c2 = _case(), _case(cid="c2")
+    _tagged_fleet(tmp_path / "base", "20261228", {"x": [(c1, 0.9, 0.5), (c2, 0.9, 0.9)]})
+    _tagged_fleet(tmp_path / "cand", "20261229", {"x": [(c1, 0.9, 0.9), (c2, 0.9, 0.5)]})
+    path = tmp_path / "base" / "fleet_summary.json"
+    fleet = json.loads(path.read_text(encoding="utf-8"))
+    fleet["suites"][0]["word_means"]["without"] += 1
+    path.write_text(json.dumps(fleet), encoding="utf-8")
+    report = _compare(tmp_path / "base", tmp_path / "cand")
+    assert report["regressions"] == ["x: cell c2/sonnet-5.6: REDUNDANT -> FRICTION"]
+    assert report["suites"][0]["edits_checked"] is False
