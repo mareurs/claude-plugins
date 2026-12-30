@@ -198,6 +198,7 @@ const DEFAULT_STATE = { epoch: 0, seen_path_rules: [], global_surfaced_epoch: -1
  * a joined key always holds a '-'. No git root, no rules.
  * In a linked worktree the binary reads the main checkout, or the worktree when the main checkout has no
  * constitution (codescout src/cli/constitution_check.rs `rules`), so either of the two counts here.
+ * One gap: a worktree whose admin folder is gone (git itself fails there) counts only its own box.
  * Needs codescout >= f5f960865 (2026-11-26, box-based constitutions): older binaries read catalog
  * trackers tagged `constitution`, and this pre-check skips those projects.
  */

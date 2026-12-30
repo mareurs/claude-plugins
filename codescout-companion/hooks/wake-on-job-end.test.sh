@@ -86,6 +86,11 @@ expect() { # NAME WANT_CODE SUBSTR(or "" = must be empty stderr)
 
 PD="CLAUDE_PROJECT_DIR=$TMP"
 
+# armed RECORD PID: wait until the watcher PID holds the marker of RECORD, or is gone; a loaded machine starts it late.
+armed() { for _ in $(seq 1 600); do [ "$(cat "$1.watch" 2>/dev/null)" = "$2" ] && return; kill -0 "$2" 2>/dev/null || return; sleep 0.1; done; }
+# after_arming RECORD: end 0.5 s after some watcher armed on RECORD.
+after_arming() { for _ in $(seq 1 300); do [ -s "$1.watch" ] && break; sleep 0.1; done; sleep 0.5; }
+
 # 1. spawn arms, record exited 0
 R="$TMP/r1.json"; mkrec "$R" exited "$$" null
 run_hook c1 "$(mkinput spawn "$R")" "$PD"
@@ -121,9 +126,9 @@ R="$TMP/r7.json"; mkrec "$R" exited "$$" null
 run_hook c7 "$(mkinput spawn "$R")" "-u" "CLAUDE_PROJECT_DIR"
 expect "no CLAUDE_PROJECT_DIR does not arm" 0 ""
 
-# 8. record vanishes after 0.5 s
+# 8. record vanishes after the watcher has armed
 R="$TMP/r8.json"; mkrec "$R" running "$$" null
-( sleep 0.5; rm -f "$R" ) &
+( after_arming "$R"; rm -f "$R" ) &
 run_hook c8 "$(mkinput spawn "$R")" "$PD" CODESCOUT_WAKE_DEADLINE_SECS="$PATIENT"
 wait
 expect "record vanishes" 2 "vanished"
@@ -152,10 +157,10 @@ expect "heartbeat" 2 "still running"
 
 # 11. server dead, job alive
 R="$TMP/r11.json"
-sleep 1 & JOB=$!
+after_arming "$R" & JOB=$!
 mkrec "$R" running "$DEAD" "$JOB"
 START=$SECONDS
-run_hook c11 "$(mkinput spawn "$R")" "$PD"
+run_hook c11 "$(mkinput spawn "$R")" "$PD" CODESCOUT_WAKE_DEADLINE_SECS="$PATIENT"
 ELAPSED=$((SECONDS-START))
 # The hook must have WAITED for the job: it returns only after the job pid died.
 if kill -0 "$JOB" 2>/dev/null; then fail "server dead, job alive: waits for the job" "job still alive when hook returned"; else pass "server dead, job alive: waits for the job (job dead on return)"; fi
@@ -219,7 +224,7 @@ expect "spawn without session_id still wakes" 2 "ended:"
 # 14. read of a running job after a heartbeat re-arms
 R="$TMP/r14.json"; mkrec "$R" running "$$" null; mkmap "$R"; rm -f "$R.watch" "$R.delivered"
 printf '%s' "$(mkinput readbg "$R")" | env "$PD" CODESCOUT_WAKE_DEADLINE_SECS="$PATIENT" node "$HOOK" >"$TMP/c14.out" 2>"$TMP/c14.err" & PW=$!
-sleep 0.6
+armed "$R" "$PW"; sleep 0.3
 if kill -0 "$PW" 2>/dev/null; then pass "re-arm: hook stays alive on a running job"; else fail "re-arm: hook stays alive" "hook already exited"; fi
 [ "$(cat "$R.watch" 2>/dev/null)" = "$PW" ] && pass "watch marker holds the watcher's pid" || fail "watch marker" "want $PW, got '$(cat "$R.watch" 2>/dev/null)'"
 mkrec "$R" exited "$$" null
@@ -272,14 +277,14 @@ expect "read with no map does not arm" 0 ""
 R="$TMP/r18.json"; mkrec "$R" exited "$$" null; mkmap "$R"
 mkrec "$R" running "$$" null; printf '%s' "$DEAD" >"$R.watch"; rm -f "$R.delivered"
 printf '%s' "$(mkinput readbg "$R")" | env "$PD" CODESCOUT_WAKE_DEADLINE_SECS="$PATIENT" node "$HOOK" >"$TMP/c18.out" 2>"$TMP/c18.err" & PW=$!
-sleep 0.5; mkrec "$R" exited "$$" null
+armed "$R" "$PW"; mkrec "$R" exited "$$" null
 wait "$PW"; CODE=$?; ERR=$(cat "$TMP/c18.err")
 expect "stale watch marker (dead pid) re-arms" 2 "ended: exited 0"
 
 # 19. a watcher that does not own the marker leaves it alone on exit
 R="$TMP/r19.json"; mkrec "$R" running "$$" null; rm -f "$R.watch" "$R.delivered"
 printf '%s' "$(mkinput spawn "$R")" | env "$PD" CODESCOUT_WAKE_DEADLINE_SECS="$PATIENT" node "$HOOK" >"$TMP/c19.out" 2>"$TMP/c19.err" & PW=$!
-sleep 0.5
+armed "$R" "$PW"
 [ "$(cat "$R.watch" 2>/dev/null)" = "$PW" ] && pass "spawn: watch marker holds the watcher's pid" || fail "spawn watch marker" "want $PW, got '$(cat "$R.watch" 2>/dev/null)'"
 printf '%s' "$$" >"$R.watch"   # another (live) watcher takes the marker
 mkrec "$R" exited "$$" null
