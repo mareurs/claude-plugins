@@ -60,6 +60,17 @@ MODEL_ALIASES: dict[str, tuple[str, str]] = {
 
 SUPPORTED_DRIVERS = ("claude", "agy", "codex")
 
+# USD per 1M tokens: uncached input, cached input, output with its thinking. `claude -p` reports its own
+# cost; agy and codex report tokens only. Read 2026-12-31 on https://aistudio.google.com/docs/pricing and
+# https://developers.openai.com/api/docs/pricing (requests up to 272K input tokens).
+LIST_PRICES: dict[str, tuple[float, float, float]] = {
+    "gemini-4-hydrogen": (1.50, 0.075, 7.50),
+    "gemini-4-neon": (3.00, 0.15, 15.00),
+    "gemini-4-carbon": (4.00, 0.20, 20.00),
+    "gpt-6.2-sol": (2.00, 0.10, 10.00),
+    "gpt-5.4": (2.50, 0.25, 15.00),
+}
+
 DEFAULT_MODELS = ["sonnet-5.6", "opus-5.6", "hydrogen", "neon"]
 DEFAULT_JUDGES = ["sonnet-5.6", "hydrogen"]
 
@@ -170,6 +181,23 @@ def resolve_model(spec: str) -> tuple[str, str, str]:
         "or pass '<driver>:<model_id>' / '<alias>=<driver>:<model_id>' "
         "(drivers: claude, agy, codex)."
     )
+
+
+def list_price(model_id: str) -> tuple[float, float, float] | None:
+    """The rates of a model of agy or codex, without its effort suffix (`-high`, `@medium`)."""
+    return LIST_PRICES.get(re.sub(r"-(low|medium|high|xhigh|max)$", "", model_id.split("@")[0]))
+
+
+def list_price_usd(model_id: str, uncached: int, cached: int, output: int) -> float:
+    """What a call costs at list price. An unknown model takes the dearest rates, so that `--max-usd` still holds."""
+    rates = list_price(model_id) or tuple(map(max, zip(*LIST_PRICES.values())))
+    return (uncached * rates[0] + cached * rates[1] + output * rates[2]) / 1e6
+
+
+def report_unpriced_models(specs: list[str]) -> None:
+    unpriced = [s for s in dict.fromkeys(specs) if resolve_model(s)[1] != "claude" and not list_price(resolve_model(s)[2])]
+    if unpriced:
+        print(f"No list price, counted at the dearest known rates (add to LIST_PRICES): {', '.join(unpriced)}", flush=True)
 
 
 def strip_frontmatter(md_text: str) -> str:
@@ -571,7 +599,7 @@ def call_agy_cli(
         "requested_model": model_id,
         "canonical_model": model_id,
         "response": response_text,
-        "cost_usd": 0.0,
+        "cost_usd": list_price_usd(model_id, in_tok, cache_read, int(usage.get("output_tokens", 0))),
         "input_tokens": in_tok,
         "output_tokens": int(usage.get("output_tokens", 0)),
         "thinking_tokens": int(usage.get("thinking_tokens", 0)),
@@ -598,6 +626,7 @@ def ensure_codex_clean_home(cache_root: Path) -> Path:
 def parse_codex_jsonl_events(stdout: str, last_msg_fallback: str = "") -> dict[str, Any]:
     """Parse `codex exec --json` JSONL stream into response text, token usage, and tool-leak flag."""
     in_tok = 0
+    cached_tok = 0
     out_tok = 0
     think_tok = 0
     tool_used = False
@@ -618,6 +647,7 @@ def parse_codex_jsonl_events(stdout: str, last_msg_fallback: str = "") -> dict[s
         if ev_type == "turn.completed":
             usage = ev.get("usage") or {}
             in_tok += int(usage.get("input_tokens", 0))
+            cached_tok += int(usage.get("cached_input_tokens", 0))
             out_tok += int(usage.get("output_tokens", 0))
             think_tok += int(usage.get("reasoning_output_tokens", 0))
         elif ev_type in ("item.completed", "item.started"):
@@ -640,6 +670,7 @@ def parse_codex_jsonl_events(stdout: str, last_msg_fallback: str = "") -> dict[s
     return {
         "response": final_text,
         "input_tokens": in_tok,
+        "cached_input_tokens": cached_tok,
         "output_tokens": out_tok,
         "thinking_tokens": think_tok,
         "tool_activity_detected": tool_used,
@@ -720,7 +751,12 @@ def call_codex_cli(
         "requested_model": model_id,
         "canonical_model": base_model,
         "response": parsed["response"],
-        "cost_usd": 0.0,
+        "cost_usd": list_price_usd(
+            model_id,
+            parsed["input_tokens"] - parsed["cached_input_tokens"],
+            parsed["cached_input_tokens"],
+            parsed["output_tokens"],
+        ),
         "input_tokens": parsed["input_tokens"],
         "output_tokens": parsed["output_tokens"],
         "thinking_tokens": parsed["thinking_tokens"],
@@ -974,6 +1010,53 @@ def aggregate_case_score(
 # --- Classification logic ---
 
 
+# A friction case shows harm only where the bare model does well: below this, the case tests the rule itself.
+SHARP_FRICTION_BARE = 0.85
+# The fall of a case's mean over the models that counts. With 4 models and 3 reps the same text falls that
+# far against itself in 0.24% of cases (98 case-arms of saved grades, resampled, 2026-12-31).
+PAIR_DELTA = 0.10
+
+
+def compare_arm_pairs(rows: list[dict[str, Any]], arms: list[str]) -> list[dict[str, Any]]:
+    """Each case, its mean over the models: every other treatment (an `old` text) against the last arm.
+
+    `claude_md` has its own partner, the arm that adds the text to it. A model counts with a score in both arms.
+    """
+    treatments = [a for a in arms if a != "without"]
+    pairs = [(a, treatments[-1]) for a in treatments[:-1] if not a.endswith("claude_md")]
+    if {"claude_md", "with_claude_md"} <= set(arms):
+        pairs.append(("claude_md", "with_claude_md"))
+    out = []
+    for base, treat in pairs:
+        for cid in dict.fromkeys(r["case_id"] for r in rows):
+            both = [
+                (r["arm_means"][base], r["arm_means"][treat])
+                for r in rows
+                if r["case_id"] == cid and None not in (r["arm_means"][base], r["arm_means"][treat])
+            ]
+            if not both:
+                continue
+            b, t = (sum(x) / len(both) for x in zip(*both))
+            delta = round(t - b, 3)
+            verdict = "REGRESSED" if delta <= -PAIR_DELTA else "IMPROVED" if delta >= PAIR_DELTA else "SAME"
+            out.append({"case_id": cid, "base": base, "treat": treat, "base_mean": round(b, 3),
+                        "treat_mean": round(t, 3), "delta": delta, "verdict": verdict})
+    return out
+
+
+def blunt_friction_notes(rows: list[dict[str, Any]]) -> list[str]:
+    """One note for each friction case that the bare model fails, so that no text could make it worse."""
+    bare: dict[str, list[float]] = {}
+    for r in rows:
+        if r["axis"] == "friction" and r["arm_means"].get("without") is not None:
+            bare.setdefault(r["case_id"], []).append(r["arm_means"]["without"])
+    return [
+        f"friction case {cid} cannot show harm: the bare model scores {mean:.2f} on it, below {SHARP_FRICTION_BARE}"
+        for cid, vals in bare.items()
+        if (mean := sum(vals) / len(vals)) < SHARP_FRICTION_BARE
+    ]
+
+
 def classify_delta(without_score: float, with_score: float) -> str:
     """Classify a (case, model) pair from its `without` and `with` mean scores."""
     delta = with_score - without_score
@@ -1156,6 +1239,17 @@ def cmd_verify_judge(args: argparse.Namespace) -> int:
     return 1 if failures else 0
 
 
+def friction_cells(summary: dict[str, Any]) -> list[tuple[str, str]]:
+    return [(r["case_id"], r["model"]) for r in summary["rows"] if r["verdict"] == "FRICTION"]
+
+
+def folder_spend(run_dir: Path) -> float:
+    """What every saved row of a run folder cost."""
+    return sum(float(r.get("cost_usd", 0.0)) for r in read_jsonl(run_dir / "runs.jsonl")) + sum(
+        float(g.get("judge_cost_usd", 0.0)) for g in read_jsonl(run_dir / "grades.jsonl")
+    )
+
+
 def cmd_run(args: argparse.Namespace) -> int:
     if args.max_usd >= 30.0 and not args.operator_approved_over_30:
         raise SystemExit(
@@ -1196,7 +1290,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     cases = [c for c in suite["cases"] if not only_cases or c["id"] in only_cases]
     if not cases:
         raise SystemExit("No matching cases selected.")
-    _save_active(run_dir, arm_shas, suite, judges, {f"{c['id']}/{m}": args.reps for c in cases for m in models})
+    report_unpriced_models(models + judges)
 
     write_lock = threading.Lock()
     claude_sem = threading.Semaphore(args.claude_jobs)
@@ -1213,142 +1307,157 @@ def cmd_run(args: argparse.Namespace) -> int:
             budget.add(res["cost_usd"])
             return res
 
-    # Phase 1: Candidate generation
-    todo_tasks = []
-    for rep in range(1, args.reps + 1):
-        for arm_label, preamble, p_sha in arms:
-            for m in models:
-                for case in cases:
-                    key = (arm_label, p_sha, m, case["id"], case_sha256(case), rep)
-                    if key not in run_by_key:
-                        todo_tasks.append((key, arm_label, preamble, p_sha, m, case, rep))
-
-    n_cached = args.reps * len(arms) * len(models) * len(cases) - len(todo_tasks)
-    print(
-        f"Candidate matrix: {len(todo_tasks)} new calls ({n_cached} cached), "
-        f"prior_spend=${prior_spend:.4f}, cap=${args.max_usd:.2f}",
-        flush=True,
-    )
-
-    def run_candidate(task: tuple[Any, ...]) -> dict[str, Any]:
-        key, arm_label, preamble, p_sha, m, case, rep = task
-        res = gated_call(m, preamble, case["user_message"])
-        row = {
-            "ts": datetime.now(timezone.utc).isoformat(),
-            "specialist": specialist,
-            "arm": arm_label,
-            "payload_sha256": p_sha,
-            "model_label": m,
-            "canonical_model": res["canonical_model"],
-            "driver": res["driver"],
-            "case_id": case["id"],
-            "case_sha256": case_sha256(case),
-            "axis": case.get("axis", "unspecified"),
-            "rep": rep,
-            "response": res["response"],
-            "response_words": word_count(res["response"]),
-            "input_tokens": res["input_tokens"],
-            "output_tokens": res["output_tokens"],
-            "thinking_tokens": res["thinking_tokens"],
-            "tool_activity_detected": res["tool_activity_detected"],
-            "cost_usd": res["cost_usd"],
-            "duration_seconds": res["duration_seconds"],
-        }
-        with write_lock:
-            with runs_file.open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
-            run_by_key[key] = row
-            print(
-                f"  [run] arm={arm_label} model={m} case={case['id']} rep={rep} "
-                f"words={row['response_words']} t={row['duration_seconds']:.1f}s "
-                f"spent=${budget.spent_usd:.3f}",
-                flush=True,
-            )
-        return row
-
-    if todo_tasks:
-        with ThreadPoolExecutor(max_workers=args.claude_jobs + args.agy_jobs + getattr(args, "codex_jobs", 4)) as pool:
-            futs = [pool.submit(run_candidate, t) for t in todo_tasks]
-            for fut in as_completed(futs):
-                fut.result()
-
-    # Phase 2: Deterministic + Cross-family blinded judge grading
     judges_sig = ",".join(sorted(judges))
     done_grade_keys = {grade_key(g) for g in existing_grades}
 
-    case_map = {c["id"]: c for c in suite["cases"]}
-    active_arm_pairs = {(arm_label, p_sha) for arm_label, _, p_sha in arms}
-    todo_grades = []
-    for key, r in run_by_key.items():
-        arm_label, p_sha, m, cid, c_sha, rep = key
-        if cid not in case_map or (only_cases and cid not in only_cases):
-            continue
-        if c_sha != case_sha256(case_map[cid]):
-            continue
-        if m not in models or (arm_label, p_sha) not in active_arm_pairs or rep > args.reps:
-            continue
-        gkey = (*key, rubric_sha256(case_map[cid]), judges_sig)
-        if gkey not in done_grade_keys:
-            todo_grades.append((gkey, r, case_map[cid]))
+    def fill(asked: dict[tuple[str, str], int]) -> dict[str, Any]:
+        """Buy the answers and grades that `asked`, the reps of each (case, model), still lacks, and report."""
+        _save_active(run_dir, arm_shas, suite, judges, {f"{cid}/{m}": n for (cid, m), n in asked.items()})
 
-    print(f"Grading matrix: {len(todo_grades)} new responses to grade (judges={judges})", flush=True)
+        # Phase 1: Candidate generation
+        todo_tasks = []
+        for rep in range(1, max(asked.values()) + 1):
+            for arm_label, preamble, p_sha in arms:
+                for m in models:
+                    for case in cases:
+                        if rep > asked.get((case["id"], m), 0):
+                            continue
+                        key = (arm_label, p_sha, m, case["id"], case_sha256(case), rep)
+                        if key not in run_by_key:
+                            todo_tasks.append((key, arm_label, preamble, p_sha, m, case, rep))
 
-    def run_grade(gtask: tuple[Any, ...]) -> dict[str, Any]:
-        gkey, r, case = gtask
-        det = run_deterministic_checks(case, r["response"])
-        j_results = []
-        j_cost = 0.0
-        for j in judges:
-            budget.check_can_continue()
-            _, j_driver, _ = resolve_model(j)
-            sem = _pick_sem(j_driver, claude_sem, agy_sem, codex_sem)
-            with sem:
+        n_cached = sum(asked.values()) * len(arms) - len(todo_tasks)
+        print(
+            f"Candidate matrix: {len(todo_tasks)} new calls ({n_cached} cached), "
+            f"spent=${budget.spent_usd:.4f}, cap=${args.max_usd:.2f}",
+            flush=True,
+        )
+
+        def run_candidate(task: tuple[Any, ...]) -> dict[str, Any]:
+            key, arm_label, preamble, p_sha, m, case, rep = task
+            res = gated_call(m, preamble, case["user_message"])
+            row = {
+                "ts": datetime.now(timezone.utc).isoformat(),
+                "specialist": specialist,
+                "arm": arm_label,
+                "payload_sha256": p_sha,
+                "model_label": m,
+                "canonical_model": res["canonical_model"],
+                "driver": res["driver"],
+                "case_id": case["id"],
+                "case_sha256": case_sha256(case),
+                "axis": case.get("axis", "unspecified"),
+                "rep": rep,
+                "response": res["response"],
+                "response_words": word_count(res["response"]),
+                "input_tokens": res["input_tokens"],
+                "output_tokens": res["output_tokens"],
+                "thinking_tokens": res["thinking_tokens"],
+                "tool_activity_detected": res["tool_activity_detected"],
+                "cost_usd": res["cost_usd"],
+                "duration_seconds": res["duration_seconds"],
+            }
+            with write_lock:
+                with runs_file.open("a", encoding="utf-8") as fh:
+                    fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+                run_by_key[key] = row
+                print(
+                    f"  [run] arm={arm_label} model={m} case={case['id']} rep={rep} "
+                    f"words={row['response_words']} t={row['duration_seconds']:.1f}s "
+                    f"spent=${budget.spent_usd:.3f}",
+                    flush=True,
+                )
+            return row
+
+        if todo_tasks:
+            with ThreadPoolExecutor(max_workers=args.claude_jobs + args.agy_jobs + getattr(args, "codex_jobs", 4)) as pool:
+                futs = [pool.submit(run_candidate, t) for t in todo_tasks]
+                for fut in as_completed(futs):
+                    fut.result()
+
+        # Phase 2: Deterministic + Cross-family blinded judge grading
+
+        case_map = {c["id"]: c for c in suite["cases"]}
+        active_arm_pairs = {(arm_label, p_sha) for arm_label, _, p_sha in arms}
+        todo_grades = []
+        for key, r in run_by_key.items():
+            arm_label, p_sha, m, cid, c_sha, rep = key
+            if cid not in case_map or rep > asked.get((cid, m), 0):
+                continue
+            if c_sha != case_sha256(case_map[cid]):
+                continue
+            if (arm_label, p_sha) not in active_arm_pairs:
+                continue
+            gkey = (*key, rubric_sha256(case_map[cid]), judges_sig)
+            if gkey not in done_grade_keys:
+                todo_grades.append((gkey, r, case_map[cid]))
+
+        print(f"Grading matrix: {len(todo_grades)} new responses to grade (judges={judges})", flush=True)
+
+        def run_grade(gtask: tuple[Any, ...]) -> dict[str, Any]:
+            gkey, r, case = gtask
+            det = run_deterministic_checks(case, r["response"])
+            j_results = []
+            j_cost = 0.0
+            for j in judges:
                 budget.check_can_continue()
-                jr = grade_with_judge(j, case, r["response"], cache_root)
-                budget.add(jr["cost_usd"])
-                j_cost += jr["cost_usd"]
-                j_results.append(jr)
+                _, j_driver, _ = resolve_model(j)
+                sem = _pick_sem(j_driver, claude_sem, agy_sem, codex_sem)
+                with sem:
+                    budget.check_can_continue()
+                    jr = grade_with_judge(j, case, r["response"], cache_root)
+                    budget.add(jr["cost_usd"])
+                    j_cost += jr["cost_usd"]
+                    j_results.append(jr)
 
-        agg = aggregate_case_score(det, j_results, [x["id"] for x in case.get("rubric", [])])
-        grow = {
-            "ts": datetime.now(timezone.utc).isoformat(),
-            "specialist": specialist,
-            "arm": r["arm"],
-            "payload_sha256": r["payload_sha256"],
-            "model_label": r["model_label"],
-            "canonical_model": r["canonical_model"],
-            "case_id": r["case_id"],
-            "case_sha256": r["case_sha256"],
-            "rubric_sha256": rubric_sha256(case),
-            "axis": case.get("axis", "unspecified"),
-            "targets": case.get("targets", []),
-            "rep": int(r["rep"]),
-            "judges_sig": judges_sig,
-            "deterministic": det,
-            "judges": j_results,
-            "criterion_scores": agg["criterion_scores"],
-            "disagreements": agg["disagreements"],
-            "score": agg["score"],
-            "judge_cost_usd": j_cost,
-        }
-        with write_lock:
-            with grades_file.open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps(grow, ensure_ascii=False) + "\n")
-            print(
-                f"  [grade] arm={r['arm']} model={r['model_label']} case={r['case_id']} "
-                f"rep={r['rep']} score={grow['score']:.2f} disagree={grow['disagreements']} "
-                f"spent=${budget.spent_usd:.3f}",
-                flush=True,
-            )
-        return grow
+            agg = aggregate_case_score(det, j_results, [x["id"] for x in case.get("rubric", [])])
+            grow = {
+                "ts": datetime.now(timezone.utc).isoformat(),
+                "specialist": specialist,
+                "arm": r["arm"],
+                "payload_sha256": r["payload_sha256"],
+                "model_label": r["model_label"],
+                "canonical_model": r["canonical_model"],
+                "case_id": r["case_id"],
+                "case_sha256": r["case_sha256"],
+                "rubric_sha256": rubric_sha256(case),
+                "axis": case.get("axis", "unspecified"),
+                "targets": case.get("targets", []),
+                "rep": int(r["rep"]),
+                "judges_sig": judges_sig,
+                "deterministic": det,
+                "judges": j_results,
+                "criterion_scores": agg["criterion_scores"],
+                "disagreements": agg["disagreements"],
+                "score": agg["score"],
+                "judge_cost_usd": j_cost,
+            }
+            with write_lock:
+                with grades_file.open("a", encoding="utf-8") as fh:
+                    fh.write(json.dumps(grow, ensure_ascii=False) + "\n")
+                done_grade_keys.add(gkey)
+                print(
+                    f"  [grade] arm={r['arm']} model={r['model_label']} case={r['case_id']} "
+                    f"rep={r['rep']} score={grow['score']:.2f} disagree={grow['disagreements']} "
+                    f"spent=${budget.spent_usd:.3f}",
+                    flush=True,
+                )
+            return grow
 
-    if todo_grades:
-        with ThreadPoolExecutor(max_workers=args.claude_jobs + args.agy_jobs + getattr(args, "codex_jobs", 4)) as pool:
-            futs = [pool.submit(run_grade, g) for g in todo_grades]
-            for fut in as_completed(futs):
-                fut.result()
+        if todo_grades:
+            with ThreadPoolExecutor(max_workers=args.claude_jobs + args.agy_jobs + getattr(args, "codex_jobs", 4)) as pool:
+                futs = [pool.submit(run_grade, g) for g in todo_grades]
+                for fut in as_completed(futs):
+                    fut.result()
 
-    generate_report(run_dir, suite, arm_shas=arm_shas)
+        return generate_report(run_dir, suite, arm_shas=arm_shas)
+
+    asked = {(c["id"], m): args.reps for c in cases for m in models}
+    summary = fill(asked)
+    again = {cell: args.confirm_reps for cell in friction_cells(summary) if args.confirm_reps > asked.get(cell, args.confirm_reps)}
+    if again:
+        print(f"FRICTION in {len(again)} row(s) after {args.reps} reps: asked again, up to {args.confirm_reps} reps", flush=True)
+        fill(again)
     return 0
 
 
@@ -1657,6 +1766,8 @@ def generate_report(
             )
 
     notes += [f"{row} has fewer than the {n} reps that its run asked for" for row, n in _short_rows(matrix_rows).items()]
+    notes += blunt_friction_notes(matrix_rows)
+    arm_pairs = compare_arm_pairs(matrix_rows, arms_present)
 
     # Markdown rendering
     specialist = filtered_grades[0]["specialist"]
@@ -1692,6 +1803,15 @@ def generate_report(
             + f" | {d_str} | **{row['verdict']}** |"
         )
 
+    if arm_pairs:
+        lines.extend(["", "## Arm against Arm (mean of the models)", "", "| Case | From | To | From mean | To mean | Δ | Verdict |",
+                      "|---|---|---|---:|---:|---:|---|"])
+        lines.extend(
+            f"| `{p['case_id']}` | `{p['base']}` | `{p['treat']}` | {p['base_mean']:.2f} | {p['treat_mean']:.2f} "
+            f"| {p['delta']:+.2f} | **{p['verdict']}** |"
+            for p in arm_pairs
+        )
+
     # Aggregate per-model across axes
     lines.extend(["", "## Per-Model Mean by Axis", ""])
     axes = sorted({r["axis"] for r in matrix_rows if r["axis"]})
@@ -1718,6 +1838,7 @@ def generate_report(
             "total": round(total_candidate_usd + total_judge_usd, 4),
         },
         "notes": notes,
+        "arm_pairs": arm_pairs,
         "rows": matrix_rows,
     }
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
@@ -1915,6 +2036,8 @@ def cmd_fleet(args: argparse.Namespace) -> int:
     judges = [resolve_model(j.strip())[0] for j in args.judges.split(",") if j.strip()]
     arm_specs = [a.strip() for a in args.arms.split(",") if a.strip()]
 
+    report_unpriced_models(models + judges)
+
     run_root = Path(args.run_root).resolve()
     run_root.mkdir(parents=True, exist_ok=True)
     cache_root = Path(os.environ.get("BUDDY_EVAL_CACHE_DIR", str(Path.home() / ".cache" / "buddy-eval")))
@@ -2073,7 +2196,18 @@ def cmd_fleet(args: argparse.Namespace) -> int:
         for fut in as_completed(futs):
             fut.result()
 
-    generate_fleet_report(run_root, suites, tag=args.tag, suite_arm_shas=suite_arm_shas)
+    fleet = generate_fleet_report(run_root, suites, tag=args.tag, suite_arm_shas=suite_arm_shas)
+    doubtful = {f["slug"]: run_root / f["run_dir"] for f in fleet["suites"] if f["verdict_counts"].get("FRICTION")}
+    if doubtful and args.confirm_reps > args.reps:
+        # `run` on the same folder has every other row, and asks the FRICTION rows again.
+        for slug, path, _ in suites:
+            if slug in doubtful:
+                rdir = doubtful[slug]
+                left = args.max_usd - sum(folder_spend(run_root / f["run_dir"]) for f in fleet["suites"])
+                cmd_run(argparse.Namespace(
+                    **{**vars(args), "suite": str(path), "run_dir": str(rdir), "cases": "", "max_usd": folder_spend(rdir) + left}
+                ))
+        generate_fleet_report(run_root, suites, tag=args.tag, suite_arm_shas=suite_arm_shas)
     return 0
 
 
@@ -2615,6 +2749,7 @@ def build_parser() -> argparse.ArgumentParser:
     pr.add_argument("--arms", default="without,with", help="Comma-separated arms: without,with,modern,summon,label=path")
     pr.add_argument("--judges", default=",".join(DEFAULT_JUDGES))
     pr.add_argument("--reps", type=int, default=1)
+    pr.add_argument("--confirm-reps", type=int, default=6, help="Reps of a row that reads FRICTION, before it counts (0: off)")
     pr.add_argument("--cases", default="", help="Optional comma-separated case IDs")
     pr.add_argument("--claude-jobs", type=int, default=4)
     pr.add_argument("--agy-jobs", type=int, default=3)
@@ -2640,6 +2775,7 @@ def build_parser() -> argparse.ArgumentParser:
     pf.add_argument("--arms", default="without,with", help="Arms: without,with,modern,summon,label=path")
     pf.add_argument("--judges", default=",".join(DEFAULT_JUDGES))
     pf.add_argument("--reps", type=int, default=3)
+    pf.add_argument("--confirm-reps", type=int, default=6, help="Reps of a row that reads FRICTION, before it counts (0: off)")
     pf.add_argument("--claude-jobs", type=int, default=12)
     pf.add_argument("--agy-jobs", type=int, default=8)
     pf.add_argument("--codex-jobs", type=int, default=8)

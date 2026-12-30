@@ -496,6 +496,7 @@ def test_cmd_run_cached_revert_skips_ungraded_reverted_sha_and_persists_arms(
         codex_jobs=1,
         max_usd=1.0,
         operator_approved_over_30=False,
+        confirm_reps=0,
     )
     assert matrix.cmd_run(ns) == 0
     summary = json.loads((run_dir / "summary.json").read_text(encoding="utf-8"))
@@ -538,6 +539,7 @@ class _Lab:
         self.only_cases = ""
         self.reps = 1
         self.harsh: set[str] = set()  # judges that score 0 for every answer
+        self.confirm_reps = 0
         monkeypatch.setattr(matrix, "call_model", self._call_model)
         monkeypatch.setattr(matrix, "grade_with_judge", self._grade_with_judge)
 
@@ -568,7 +570,7 @@ class _Lab:
             only="", exclude="", group="", tag="", report_only=False,
             models=self.models, model_spec=[], arms=f"without,with={self.root / 'lens.md'}",
             judges=self.judges, reps=self.reps, claude_jobs=1, agy_jobs=1, codex_jobs=1,
-            max_usd=1.0, operator_approved_over_30=False,
+            max_usd=1.0, operator_approved_over_30=False, confirm_reps=self.confirm_reps,
         )
         assert (matrix.cmd_run if self.mode == "run" else matrix.cmd_fleet)(args) == 0
         summary = json.loads((self.run_dir / "summary.json").read_text(encoding="utf-8"))
@@ -1299,3 +1301,112 @@ def test_compare_names_no_short_row_that_it_leaves_out(tmp_path: Path):
         row["reps"] = 3
     suite = matrix.compare_bundles(base, cand)["suites"][0]
     assert (suite["short_rows"], suite["unmatched_cases"]) == (["c1/m1"], ["c2"])
+
+
+# --- Money, old text against new text, blunt friction cases, confirmed friction ---
+
+
+def test_a_call_through_agy_or_codex_costs_its_list_price():
+    # 1M uncached input, 1M cached input and 1M output of each
+    m = 1_000_000
+    assert matrix.list_price_usd("gemini-4-neon-xhigh", m, m, m) == pytest.approx(3.0 + 0.15 + 15.0)
+    assert matrix.list_price_usd("gemini-4-hydrogen-high", m, m, m) == pytest.approx(1.5 + 0.075 + 7.5)
+    assert matrix.list_price_usd("gpt-6.2-sol@high", m, m, m) == pytest.approx(2.0 + 0.10 + 10.0)
+    # a model without a known price takes the dearest rates, so that the cap still holds
+    assert matrix.list_price_usd("gemini-9-new-high", m, m, m) == pytest.approx(4.0 + 0.25 + 20.0)
+
+
+def test_the_agy_and_codex_drivers_report_what_a_call_costs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    from types import SimpleNamespace
+
+    agy = {"status": "SUCCESS", "response": "ok", "usage": {"input_tokens": 1000, "cache_read_tokens": 2000, "output_tokens": 300}}
+    codex = [
+        {"type": "item.completed", "item": {"type": "agent_message", "text": "ok"}},
+        # codex counts the cached tokens inside input_tokens
+        {"type": "turn.completed", "usage": {"input_tokens": 3000, "cached_input_tokens": 2000, "output_tokens": 300}},
+    ]
+
+    def fake_run(cmd, **_):
+        out = "\n".join(map(json.dumps, codex)) if cmd[0] == "codex" else json.dumps(agy)
+        return SimpleNamespace(returncode=0, stdout=out, stderr="")
+
+    monkeypatch.setattr(matrix.subprocess, "run", fake_run)
+    got = matrix.call_agy_cli("gemini-4-neon-high", "", "hi", tmp_path)
+    assert got["cost_usd"] == pytest.approx((1000 * 3.0 + 2000 * 0.15 + 300 * 15.0) / 1e6)
+    got = matrix.call_codex_cli("gpt-6.2-sol@high", "", "hi", tmp_path)
+    assert got["cost_usd"] == pytest.approx((1000 * 2.0 + 2000 * 0.10 + 300 * 10.0) / 1e6)
+
+
+def _pair_rows(arms: dict[str, list[float]], cid: str = "c1") -> list[tuple]:
+    """One row for each arm and model: the scores of an arm, model by model."""
+    models = ["sonnet-5.6", "opus-5.6", "hydrogen", "neon"]
+    return [(arm, cid, "p", "q", x, m) for arm, scores in arms.items() for m, x in zip(models, scores)]
+
+
+def test_report_says_when_the_new_text_is_worse_than_the_old_one(tmp_path: Path):
+    _write_report_rows(tmp_path, [
+        # c1: no cell falls by 0.20 against `without`, and the case still loses 0.15 against `old`
+        *_pair_rows({"without": [0.2] * 4, "old": [1.0] * 4, "with": [0.8, 0.8, 0.9, 0.9]}),
+        *_pair_rows({"without": [0.2] * 4, "old": [0.9] * 4, "with": [0.9, 0.8, 0.9, 0.9]}, "c2"),
+        *_pair_rows({"without": [0.2] * 4, "old": [0.5] * 4, "with": [0.9] * 4}, "c3"),
+    ])
+    summary = matrix.generate_report(tmp_path)
+    assert {r["verdict"] for r in summary["rows"]} == {"EARNS_KEEP"}
+    assert [(p["case_id"], p["base"], p["treat"], p["delta"], p["verdict"]) for p in summary["arm_pairs"]] == [
+        ("c1", "old", "with", -0.15, "REGRESSED"),
+        ("c2", "old", "with", -0.025, "SAME"),
+        ("c3", "old", "with", 0.4, "IMPROVED"),
+    ]
+    text = (tmp_path / "SUMMARY.md").read_text(encoding="utf-8")
+    assert "| `c1` | `old` | `with` | 1.00 | 0.85 | -0.15 | **REGRESSED** |" in text
+
+
+def test_report_pairs_the_claude_md_arm_with_the_arm_that_adds_the_text_to_it(tmp_path: Path):
+    _write_report_rows(tmp_path, _pair_rows(
+        {"without": [0.1] * 4, "claude_md": [0.5] * 4, "with_claude_md": [0.9] * 4, "with": [0.8] * 4}
+    ))
+    pairs = matrix.generate_report(tmp_path)["arm_pairs"]
+    assert [(p["base"], p["treat"], p["delta"]) for p in pairs] == [("claude_md", "with_claude_md", 0.4)]
+
+
+def test_report_names_a_friction_case_that_the_bare_model_fails(tmp_path: Path):
+    blunt, sharp = {**_case(cid="blunt"), "axis": "friction"}, {**_case(cid="sharp"), "axis": "friction"}
+    rows = [
+        (arm, c["id"], matrix.case_sha256(c), matrix.rubric_sha256(c), score, m)
+        for c, bare in ((blunt, 0.5), (sharp, 0.9)) for m in ("sonnet-5.6", "neon")
+        for arm, score in (("without", bare), ("with", 1.0))
+    ]
+    _write_report_rows(tmp_path, rows)
+    notes = matrix.generate_report(tmp_path, {"specialist": "lab", "cases": [blunt, sharp]})["notes"]
+    assert [n for n in notes if "friction case" in n] == [
+        "friction case blunt cannot show harm: the bare model scores 0.50 on it, below 0.85"
+    ]
+
+
+@pytest.mark.parametrize("bad_answers,verdict", [(6, "FRICTION"), (1, "REDUNDANT")])
+def test_a_friction_verdict_is_asked_again_before_it_counts(lab: _Lab, monkeypatch, bad_answers: int, verdict: str):
+    """Three reps of the same text give a false FRICTION in 1 of 100 cells, so those cells get more reps."""
+    lab.reps, lab.confirm_reps, lab.models = 3, 6, "sonnet-5.6,opus-5.6"
+    asked: list[tuple[str, bool]] = []
+
+    def call(spec: str, preamble: str, message: str, cache_root: Path, **_: object) -> dict:
+        treated = "Lens text." in preamble
+        asked.append((spec, treated))
+        bad = treated and spec == "opus-5.6" and asked.count((spec, True)) <= bad_answers
+        return {**_Lab._call_model(lab, spec, preamble, message, cache_root), "response": "bad" if bad else "good"}
+
+    monkeypatch.setattr(matrix, "call_model", call)
+    monkeypatch.setattr(matrix, "grade_with_judge", lambda judge, case, response, cache_root: {
+        "judge": judge, "cost_usd": 0.0, "scores": {"r1": {"score": int(response == "good")}}})
+    case = {k: v for k, v in _case().items() if k != "deterministic"}
+
+    *_, summary = lab.run(case)
+    rows = {r["model"]: r for r in summary["rows"]}
+    assert (rows["opus-5.6"]["verdict"], rows["opus-5.6"]["arm_n"]) == (verdict, {"without": 6, "with": 6})
+    assert rows["sonnet-5.6"]["arm_n"] == {"without": 3, "with": 3}, "a cell without friction is not asked again"
+    assert not summary["notes"]
+    if lab.mode == "fleet":
+        fleet = json.loads((lab.run_dir.parent / "fleet_summary.json").read_text(encoding="utf-8"))
+        assert fleet["suites"][0]["verdict_counts"].get(verdict, 0) >= 1
+
+    assert lab.run(case)[0] == 0, "the same command again asks nothing"

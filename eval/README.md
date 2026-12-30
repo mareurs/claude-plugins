@@ -25,6 +25,14 @@ These suites run with no tools and one turn, so they show what a model answers w
 | `redundancy` | Does a bare frontier model already ceiling the task without the skill? | `REDUNDANT` (`without >= 0.85`, `\|Δ\| < 0.25`) |
 | `friction` | Does an old or dogmatic rule in the skill hurt a new model? | `FRICTION` (`with - without <= -0.20`) |
 
+**A `FRICTION` row is asked again.** `run` and `fleet` buy up to `--confirm-reps` (6) reps of each row that reads `FRICTION`, and only the verdict over all of them counts. Of the five `FRICTION` rows saved up to 2026-12-31, four changed their verdict in more than 20% of resamples.
+
+**A friction case must be easy for the bare model** (mean of the models >= 0.85). Below that, the case tests whether the text teaches the rule. The report names such a case in a note.
+
+**Old text against new text.** With more than one treatment arm, the report's table "Arm against Arm" compares each of them with the last arm, case by case, on the mean of the models: `REGRESSED` at a fall of 0.10 or more. The verdicts above compare only the last arm with `without`, so they do not show such a fall. `claude_md` is compared with `with_claude_md`.
+
+**Money.** `--max-usd` counts every driver: `claude -p` reports its cost, and the tokens of `agy` and `codex` are priced from `LIST_PRICES`. Rows saved before 2026-12-31 hold 0 for those two.
+
 ### Isolation & Grading Guarantees
 
 1. **Unconfounded `without` arm:**
