@@ -10,7 +10,7 @@
 //   - pre-edit-dirty-check:  native and codescout edits (advice, once per file and session)
 //
 // FAIL-OPEN CONTRACT: a check that throws is skipped, so one failure never hides the others.
-import { join, isAbsolute, relative } from './io.mjs';
+import { join, dirname, isAbsolute, relative } from './io.mjs';
 import { sddCleanupGuard } from './pre-tool.mjs';
 import {
   gitLayout,
@@ -196,6 +196,8 @@ const DEFAULT_STATE = { epoch: 0, seen_path_rules: [], global_surfaced_epoch: -1
  * strace: the binary lists docs/boxes/<box>/<collection> and opens nothing else for a rule source.
  * The readme-key fallback of `resolve` (`<box>-<collection>` equal to "constitution") cannot match:
  * a joined key always holds a '-'. No git root, no rules.
+ * In a linked worktree the binary reads the main checkout, or the worktree when the main checkout has no
+ * constitution (codescout src/cli/constitution_check.rs `rules`), so either of the two counts here.
  * Needs codescout >= f5f960865 (2026-11-26, box-based constitutions): older binaries read catalog
  * trackers tagged `constitution`, and this pre-check skips those projects.
  */
@@ -205,7 +207,13 @@ async function hasConstitution(cwd, io) {
   // (file or directory, whatever it says: lookup_git_root only tests existence). Not gitLayout.
   const hit = await io.ancestor('.git', await io.realpath(cwd));
   if (!hit) return false;
-  const boxes = join(hit.dir, 'docs', 'boxes');
+  if (await holdsConstitution(hit.dir, io)) return true;
+  const layout = await gitLayout(hit.dir, io);
+  return !!layout?.isLinkedWorktree && holdsConstitution(dirname(layout.commonDir), io);
+}
+
+async function holdsConstitution(root, io) {
+  const boxes = join(root, 'docs', 'boxes');
   for (const box of await io.list(boxes)) {
     const files = await io.list(join(boxes, box, 'constitution'));
     if (files.some((f) => f.toLowerCase() === 'readme.md')) return true;

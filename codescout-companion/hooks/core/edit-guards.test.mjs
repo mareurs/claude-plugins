@@ -1,7 +1,7 @@
 // node --test codescout-companion/hooks/core/edit-guards.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, realpathSync, chmodSync, rmSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, writeFileSync, realpathSync, chmodSync, rmSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
@@ -243,6 +243,37 @@ test('a .git file without a gitdir line still marks the root for the constitutio
   build(root, [{ file: 'p/.git', content: 'junk\n' }, { constitution: 'p' }, { file: 'p/src/x.rs', content: 'x' }]);
   const input = { tool_name: 'Edit', cwd: join(root, 'p/src'), session_id: `s-junk-${process.pid}-${Date.now()}`, tool_input: { file_path: 'x.rs' } };
   assert.equal(await withRule(() => constitutionDenyReason(input, ioWithStub())), RULE_TEXT);
+  rmSync(root, { recursive: true, force: true });
+});
+
+// codescout reads the rules of the main checkout in a linked worktree: the pre-check must not stop before it.
+test('a linked worktree without a constitution gets the path rules of its main checkout, once', async () => {
+  const root = tmp();
+  build(root, [{ git: 'main' }, { worktree: 'main/.worktrees/feature', of: 'main' }, { constitution: 'main' }]);
+  const wt = join(root, 'main/.worktrees/feature');
+  mkdirSync(join(wt, 'src'));
+  const asked = [];
+  const base = ioWithStub();
+  const io = { ...base, run: (argv, opts) => { asked.push(argv.slice(1)); return base.run(argv, opts); } };
+  const input = { tool_name: 'Edit', cwd: join(wt, 'src'), session_id: 's-wt', tool_input: { file_path: join(wt, 'src/x.rs') } };
+  assert.equal(await withRule(() => constitutionDenyReason(input, io)), RULE_TEXT);
+  // The path starts at the root of the worktree, so the globs of the rule match it.
+  assert.deepEqual(asked, [['constitution-check', '--path', 'src/x.rs', '--project', join(wt, 'src')]]);
+  assert.equal(await withRule(() => constitutionDenyReason(input, io)), null);
+  assert.ok(existsSync(join(wt, '.codescout/constitution-seen/s-wt.json')));
+  assert.ok(!existsSync(join(root, 'main/.codescout')));
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('a linked worktree starts no process when neither it nor its main checkout has a constitution', async () => {
+  const root = tmp();
+  build(root, [{ git: 'main' }, { worktree: 'main/.worktrees/feature', of: 'main' }]);
+  const wt = join(root, 'main/.worktrees/feature');
+  const input = { tool_name: 'Edit', cwd: wt, session_id: 's-wt', tool_input: { file_path: 'x.rs' } };
+  let ran = false;
+  const io = { ...ioWithStub(), run: async () => { ran = true; return null; } };
+  assert.equal(await constitutionDenyReason(input, io), null);
+  assert.equal(ran, false);
   rmSync(root, { recursive: true, force: true });
 });
 

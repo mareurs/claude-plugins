@@ -92,6 +92,21 @@ assert "tracker t2's distinct C-1 (same session) -> deny (not deduped against t1
 export CS_STUB_RESPONSE='[{"id":"C-1","tracker_id":"t2","title":"T2","rule":"R2"}]'
 assert "same tracker_id/id pair, new session -> deny again (session isolation preserved)" "$(mkinput s5 src/solver/x.kt)" "deny"
 
+# --- a linked worktree of a commit from before the constitution: the rules of the main checkout apply
+MAIN="$PROJECT/main"; WT="$MAIN/.worktrees/old"
+wtinput() { jq -n --arg cwd "$WT" --arg p "$WT/$1" '{tool_name:"Edit", cwd:$cwd, session_id:"w1", tool_input:{file_path:$p}}'; }
+git init -q "$MAIN"
+git -C "$MAIN" -c user.name=t -c user.email=t@t -c commit.gpgSign=false commit -q --allow-empty -m init
+git -C "$MAIN" worktree add -q "$WT" -b old
+rm -f "$CS_ARGS_FILE"
+assert "worktree, no constitution anywhere -> allow" "$(wtinput src/x.kt)" "allow"
+if [ ! -e "$CS_ARGS_FILE" ]; then PASS=$((PASS+1)); else FAIL=$((FAIL+1)); echo "FAIL: worktree, no constitution anywhere — the binary was started"; fi
+mkdir -p "$MAIN/docs/boxes/constitution/constitution"
+echo x > "$MAIN/docs/boxes/constitution/constitution/readme.md"
+assert "worktree, rule in the main checkout -> deny" "$(wtinput src/x.kt)" "deny"
+if [ "$(cat "$CS_ARGS_FILE" 2>/dev/null)" = "src/x.kt" ]; then PASS=$((PASS+1)); else FAIL=$((FAIL+1)); echo "FAIL: worktree — asked for '$(cat "$CS_ARGS_FILE" 2>/dev/null)', expected 'src/x.kt'"; fi
+assert "worktree, the same call again -> allow" "$(wtinput src/x.kt)" "allow"
+
 # --- binary resolution off PATH (docs/boxes/quality/bugs/2026-11-24-constitution-hooks-cannot-find-the-codescout-binary-off-path.md)
 # A minimal PATH that excludes the stub dir and any real codescout. Asserted
 # below so these cases cannot pass vacuously.
