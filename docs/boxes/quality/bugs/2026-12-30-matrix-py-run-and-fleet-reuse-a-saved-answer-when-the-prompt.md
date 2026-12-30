@@ -2,10 +2,12 @@
 kind: entry
 status: open
 title: 'matrix.py run and fleet reuse a saved answer when the prompt of its case changed: the resume key holds the case id, not its text'
+claimed_by: 9bb52739
 created: 2026-12-30
 entry_kind: bug
 log:
 - '2026-12-30 open created codescout:af7adc01-2183-433d-8d73-217068018853'
+- '2026-12-30 edited:claimed_by codescout:9bb52739-139c-415c-b94d-93334dcc2d2c'
 severity: medium
 status_since: 2026-12-30
 ---
