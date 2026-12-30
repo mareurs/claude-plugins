@@ -540,6 +540,7 @@ class _Lab:
         self.reps = 1
         self.harsh: set[str] = set()  # judges that score 0 for every answer
         self.confirm_reps = 0
+        self.max_usd = 1.0
         monkeypatch.setattr(matrix, "call_model", self._call_model)
         monkeypatch.setattr(matrix, "grade_with_judge", self._grade_with_judge)
 
@@ -570,7 +571,7 @@ class _Lab:
             only="", exclude="", group="", tag="", report_only=False,
             models=self.models, model_spec=[], arms=f"without,with={self.root / 'lens.md'}",
             judges=self.judges, reps=self.reps, claude_jobs=1, agy_jobs=1, codex_jobs=1,
-            max_usd=1.0, operator_approved_over_30=False, confirm_reps=self.confirm_reps,
+            max_usd=self.max_usd, operator_approved_over_30=False, confirm_reps=self.confirm_reps,
         )
         assert (matrix.cmd_run if self.mode == "run" else matrix.cmd_fleet)(args) == 0
         summary = json.loads((self.run_dir / "summary.json").read_text(encoding="utf-8"))
@@ -1407,6 +1408,96 @@ def test_a_friction_verdict_is_asked_again_before_it_counts(lab: _Lab, monkeypat
     assert not summary["notes"]
     if lab.mode == "fleet":
         fleet = json.loads((lab.run_dir.parent / "fleet_summary.json").read_text(encoding="utf-8"))
-        assert fleet["suites"][0]["verdict_counts"].get(verdict, 0) >= 1
+        counts = {"REDUNDANT": 1, "FRICTION": 1} if verdict == "FRICTION" else {"REDUNDANT": 2}
+        assert fleet["suites"][0]["verdict_counts"] == counts
 
     assert lab.run(case)[0] == 0, "the same command again asks nothing"
+
+
+def _arm_scores(lab: _Lab, monkeypatch: pytest.MonkeyPatch, score, usd: float = 0.0, judge_usd: float = 0.0) -> list[tuple[str, bool]]:
+    """Fakes whose answer scores `score(model, treated, nth answer of that model and arm)`; returns the calls."""
+    asked: list[tuple[str, bool]] = []
+
+    def call(spec: str, preamble: str, message: str, cache_root: Path, **_: object) -> dict:
+        key = (spec, "Lens text." in preamble)
+        asked.append(key)
+        return {**_Lab._call_model(lab, spec, preamble, message, cache_root), "cost_usd": usd,
+                "response": "good" if score(*key, asked.count(key)) else "bad"}
+
+    monkeypatch.setattr(matrix, "call_model", call)
+    monkeypatch.setattr(matrix, "grade_with_judge", lambda judge, case, response, cache_root: {
+        "judge": judge, "cost_usd": judge_usd, "scores": {"r1": {"score": int(response == "good")}}})
+    return asked
+
+
+def _plain_case() -> dict:
+    return {k: v for k, v in _case().items() if k != "deterministic"}
+
+
+def test_a_confirm_step_that_stopped_goes_on_and_grades_every_rep(lab: _Lab, monkeypatch: pytest.MonkeyPatch):
+    # `with` is bad on reps 1, 5 and 6, `without` on rep 4: FRICTION after 3 reps and after 6, and not with
+    # the first four grades of `with`
+    lab.reps, lab.confirm_reps = 3, 6
+    _arm_scores(lab, monkeypatch, lambda model, treated, nth: nth not in ((1, 5, 6) if treated else (4,)))
+    *_, whole = lab.run(_plain_case())
+    assert (whole["rows"][0]["arm_n"], whole["rows"][0]["verdict"]) == ({"without": 6, "with": 6}, "FRICTION")
+
+    path = lab.run_dir / "grades.jsonl"
+    rows = [r for r in matrix.read_jsonl(path) if r["arm"] == "without" or r["rep"] <= 4]
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    new_calls, _, again = lab.run(_plain_case())
+    assert new_calls == 0
+    assert (again["rows"][0]["arm_n"], again["rows"][0]["verdict"]) == ({"without": 6, "with": 6}, "FRICTION")
+
+
+def test_the_confirm_step_leaves_other_models_of_the_folder_alone(lab: _Lab, monkeypatch: pytest.MonkeyPatch):
+    lab.reps, lab.models = 3, "opus-5.6"
+    asked = _arm_scores(lab, monkeypatch, lambda model, treated, nth: not treated)
+    lab.run(_plain_case())  # FRICTION for opus-5.6, and no confirm step
+    asked.clear()
+    lab.models, lab.confirm_reps = "sonnet-5.6", 6
+    lab.run(_plain_case())
+    assert {model for model, _ in asked} == {"sonnet-5.6"}
+    assert len(asked) == 12
+    assert matrix._load_active(lab.run_dir)[2] == {"c1/opus-5.6": 3, "c1/sonnet-5.6": 6}
+
+
+@pytest.mark.parametrize("usd,judge_usd", [(0.1, 0.0), (0.0, 0.05)])
+def test_the_cost_cap_stops_a_run_on_answers_and_on_grades(lab: _Lab, monkeypatch, usd: float, judge_usd: float):
+    lab.reps, lab.max_usd = 6, 0.35
+    asked = _arm_scores(lab, monkeypatch, lambda *_: True, usd, judge_usd)
+    with pytest.raises(RuntimeError, match="Cost cap reached"):
+        lab.run(_plain_case())
+    assert matrix.folder_spend(lab.run_dir) <= 0.35 + 3 * max(usd, 2 * judge_usd) + 1e-9
+    assert len(asked) < 12 or judge_usd
+
+
+def test_the_confirm_step_of_a_fleet_shares_one_cap(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    lab = _Lab("fleet", tmp_path, monkeypatch)
+    lab.reps, lab.confirm_reps = 1, 6
+    asked = _arm_scores(lab, monkeypatch, lambda model, treated, nth: not treated, 0.0, 0.02)
+    other = tmp_path / "fixtures" / "zz" / "suite.yaml"
+    other.parent.mkdir()
+    other.write_text(json.dumps({"specialist": "zz", "cases": [_plain_case()]}), encoding="utf-8")
+    # one rep of both suites: 8 grades, 0.16 USD; the confirm step of one suite alone costs 0.40
+    lab.max_usd = 0.30
+    with pytest.raises(RuntimeError, match="Cost cap reached"):
+        lab.run(_plain_case())
+    spent = sum(matrix.folder_spend(tmp_path / "runs" / slug) for slug in ("lab", "zz"))
+    assert 0.16 < spent <= 0.30 + 0.06, "a few calls that were under way may pass the cap"
+    assert len(asked) > 4
+
+
+def test_a_fall_of_exactly_the_limit_counts(tmp_path: Path):
+    assert matrix.classify_delta(1.0, 0.8) == matrix.classify_delta(0.95, 0.75) == "FRICTION"
+    _write_report_rows(tmp_path, [
+        *_pair_rows({"without": [0.2] * 4, "old": [1.0] * 4, "with": [0.9] * 4}),
+        # a model without an answer of the old text does not count
+        *[r for r in _pair_rows({"without": [0.2] * 4, "old": [0.5] * 4, "with": [0.5, 0.5, 0.5, 0.0]}, "c2") if r[0] != "old" or r[5] != "neon"],
+    ])
+    assert [(p["delta"], p["verdict"]) for p in matrix.generate_report(tmp_path)["arm_pairs"]] == [(-0.1, "REGRESSED"), (0.0, "SAME")]
+
+
+def test_a_friction_case_is_judged_by_the_mean_of_the_models():
+    rows = [{"axis": "friction", "case_id": "c", "arm_means": {"without": x}} for x in (1.0, 0.5)]
+    assert matrix.blunt_friction_notes(rows) and not matrix.blunt_friction_notes(rows[:1])

@@ -1059,7 +1059,7 @@ def blunt_friction_notes(rows: list[dict[str, Any]]) -> list[str]:
 
 def classify_delta(without_score: float, with_score: float) -> str:
     """Classify a (case, model) pair from its `without` and `with` mean scores."""
-    delta = with_score - without_score
+    delta = round(with_score - without_score, 3)
     if delta <= -0.20:
         return "FRICTION"
     if delta >= 0.25:
@@ -1241,6 +1241,24 @@ def cmd_verify_judge(args: argparse.Namespace) -> int:
 
 def friction_cells(summary: dict[str, Any]) -> list[tuple[str, str]]:
     return [(r["case_id"], r["model"]) for r in summary["rows"] if r["verdict"] == "FRICTION"]
+
+
+def confirming_cells(
+    runs: list[dict[str, Any]], arm_shas: dict[str, str], cases: list[dict[str, Any]], reps: int
+) -> set[tuple[str, str]]:
+    """The (case, model) cells with a saved answer past `reps`: an earlier confirm step asked them again.
+
+    A stopped step may leave some grades that no longer read FRICTION, so a resume finishes these cells first.
+    """
+    now = {c["id"]: case_sha256(c) for c in cases}
+    return {
+        (r["case_id"], r["model_label"])
+        for r in runs
+        if int(r["rep"]) > reps
+        and arm_shas.get(r["arm"]) == r["payload_sha256"]
+        and r.get("case_sha256") is not None
+        and now.get(r["case_id"]) == r["case_sha256"]
+    }
 
 
 def folder_spend(run_dir: Path) -> float:
@@ -1453,6 +1471,9 @@ def cmd_run(args: argparse.Namespace) -> int:
         return generate_report(run_dir, suite, arm_shas=arm_shas)
 
     asked = {(c["id"], m): args.reps for c in cases for m in models}
+    if args.confirm_reps > args.reps:
+        started = confirming_cells(list(run_by_key.values()), arm_shas, cases, args.reps)
+        asked |= {cell: args.confirm_reps for cell in started & asked.keys()}
     summary = fill(asked)
     again = {cell: args.confirm_reps for cell in friction_cells(summary) if args.confirm_reps > asked.get(cell, args.confirm_reps)}
     if again:
@@ -2197,13 +2218,19 @@ def cmd_fleet(args: argparse.Namespace) -> int:
             fut.result()
 
     fleet = generate_fleet_report(run_root, suites, tag=args.tag, suite_arm_shas=suite_arm_shas)
-    doubtful = {f["slug"]: run_root / f["run_dir"] for f in fleet["suites"] if f["verdict_counts"].get("FRICTION")}
+    folders = {f["slug"]: run_root / f["run_dir"] for f in fleet["suites"]}
+    doubtful = {f["slug"]: folders[f["slug"]] for f in fleet["suites"] if f["verdict_counts"].get("FRICTION")}
+    for slug, _, suite in suites:
+        if slug in folders and confirming_cells(
+            read_jsonl(folders[slug] / "runs.jsonl"), suite_arm_shas[slug], suite["cases"], args.reps
+        ):
+            doubtful[slug] = folders[slug]
     if doubtful and args.confirm_reps > args.reps:
         # `run` on the same folder has every other row, and asks the FRICTION rows again.
         for slug, path, _ in suites:
             if slug in doubtful:
                 rdir = doubtful[slug]
-                left = args.max_usd - sum(folder_spend(run_root / f["run_dir"]) for f in fleet["suites"])
+                left = args.max_usd - sum(map(folder_spend, folders.values()))
                 cmd_run(argparse.Namespace(
                     **{**vars(args), "suite": str(path), "run_dir": str(rdir), "cases": "", "max_usd": folder_spend(rdir) + left}
                 ))
