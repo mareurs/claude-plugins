@@ -34,6 +34,8 @@ data = json.load(open(os.environ["STUB_DATA"]))
 a = sys.argv[1:]
 if a and a[-1] == "--json":
     a = a[:-1]
+if a == ["box"] and "raw" in data:
+    import time; time.sleep(data.get("sleep", 0)); print(data["raw"]); print("a log line", file=sys.stderr); sys.exit(0)
 if a == ["box"] and "refused" in data:
     print(json.dumps(data["refused"])); sys.exit(2)
 if a == ["box"]:
@@ -184,6 +186,15 @@ echo '{"refused": {"done": false, "not_done": "run the box migration first"}, "b
 ERR="$(run on "$TMP/other.json" --out "$TMP/x.md" 2>&1 >/dev/null)"; RC=$?
 [ "$RC" -eq 2 ] && ok "another refusal exits 2" || bad "another refusal exits 2 (rc=$RC)"
 case "$ERR" in *"no boxes found"*) bad "another refusal is not told as no boxes: $ERR";; *"run the box migration first"*) ok "another refusal shows the reason codescout gives";; *) bad "another refusal shows the reason codescout gives: $ERR";; esac
+echo '{"raw": "{broken"}' > "$TMP/broken.json"
+ERR="$(run on "$TMP/broken.json" --out "$TMP/x.md" 2>&1 >/dev/null)"; RC=$?
+[ "$RC" -eq 2 ] && ok "an answer that is not JSON exits 2" || bad "an answer that is not JSON exits 2 (rc=$RC)"
+case "$ERR" in *"its answer is not JSON"*) ok "an answer that is not JSON is told as such";; *) bad "an answer that is not JSON is told as such: $ERR";; esac
+echo '{"raw": "{}", "sleep": 5}' > "$TMP/slow.json"
+ERR="$(STUB_DATA="$TMP/slow.json" PATH="$BIN:$PATH" HOME="$HOMEDIR" python3 -I -c 'import runpy, sys
+g = runpy.run_path(sys.argv[1]); main = g["main"]; main.__globals__["TIMEOUT_S"] = 1; sys.exit(main(sys.argv[2:]))' "$EXPORT" --project "$REPO" --out "$TMP/x.md" 2>&1 >/dev/null)"; RC=$?
+[ "$RC" -eq 2 ] && ok "a timeout exits 2" || bad "a timeout exits 2 (rc=$RC)"
+case "$ERR" in *"no answer in 1 s"*) ok "a timeout is told as such";; *) bad "a timeout is told as such: $ERR";; esac
 PYREAL="$(python3 -c 'import sys; print(sys.executable)')"  # python3 may be a shim that needs bash on PATH
 ERR="$(env PATH="$TMP/empty" HOME="$HOMEDIR" "$PYREAL" -I "$EXPORT" --project "$REPO" --out "$TMP/x.md" 2>&1 >/dev/null)"; RC=$?
 [ "$RC" -eq 2 ] && ok "missing codescout exits 2" || bad "missing codescout exits 2 (rc=$RC)"

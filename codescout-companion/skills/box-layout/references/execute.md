@@ -21,6 +21,8 @@ With no root ledger, `codescout box`, `codescout box --json`, `codescout box che
 
 The first `codescout box new <template>` or `codescout box add` makes the skeleton in the same call: `.codescout/harness.md`, the root ledger `docs/boxes/runtime/runtime/`, and the line `.hidden/` in `.gitignore` when it lacks that line. It commits nothing. It prints `NOT DONE` and writes nothing until `.gitignore` holds the committed line `/.codescout/derived.db*`. In a linked worktree, `box new` makes no `.codescout/harness.md`, only `codescout box new runtime` makes the root ledger, and a key-less `codescout box add` is refused.
 
+In a linked worktree, run `codescout box check --json` in the main checkout before step 1. When the main checkout has the root ledger, do not make a second one: bring the commit that holds it into the branch, and skip the three steps.
+
 The three steps of the gate, each its own approval:
 
 1. Run `git diff -- .gitignore`. When it holds changes other than the line `/.codescout/derived.db*`, stop and tell the operator; never commit them. Otherwise make sure the file holds that line (without it step 2 prints `NOT DONE`) and commit it.

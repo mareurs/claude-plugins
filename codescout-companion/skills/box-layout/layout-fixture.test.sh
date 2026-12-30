@@ -231,6 +231,10 @@ OUT=$(codescout box add --kind note --title First 2>&1); RC=$?
 [ "$RC" = "2" ] && [ -z "$(git status --short)" ] && pass "F: a root box add in a linked worktree is refused and writes nothing" || fail "F: add in a linked worktree" "rc $RC, out: $(printf '%s' "$OUT" | head -c 300)"
 codescout box new worklog notes/one --title One >/dev/null 2>&1
 [ -f docs/boxes/notes/one/readme.md ] && [ ! -e .codescout/harness.md ] && [ ! -e docs/boxes/runtime ] && pass "F: box new worklog in a linked worktree makes no skeleton" || fail "F: box new worklog in a linked worktree" "$(git status --short -uall | tr '\n' '|')"
+# a collection is there and the root ledger is not
+OUT=$(codescout box check --json 2>/dev/null); RC=$?
+[ "$RC" = "2" ] && printf '%s' "$OUT" | jq -e '.done == false and (.not_done | contains("no root ledger"))' >/dev/null 2>&1 \
+  && pass "F: box check --json with a collection and no root ledger: exit 2, not_done 'no root ledger'" || fail "F: check --json, a collection only" "rc $RC, out: $(printf '%s' "$OUT" | head -c 300)"
 codescout box new runtime --title Runtime >/dev/null 2>&1
 [ -f docs/boxes/runtime/runtime/readme.md ] && [ ! -e .codescout/harness.md ] && pass "F: box new runtime in a linked worktree makes the root ledger only" || fail "F: box new runtime in a linked worktree" "$(git status --short -uall | tr '\n' '|')"
 

@@ -205,10 +205,10 @@ def codescout_call(args: list[str], project: Path):
         answer = json.loads(proc.stdout)
     except json.JSONDecodeError:
         answer = None
-    if proc.returncode == 0 and answer is not None:
-        return answer, ""
+    if proc.returncode == 0:
+        return answer, "" if answer is not None else "its answer is not JSON"
     refusal = (answer.get("not_shown") or answer.get("not_done")) if isinstance(answer, dict) else None
-    return None, refusal or proc.stderr.strip() or f"exit {proc.returncode} with no reason"
+    return None, refusal or proc.stderr.strip() or f"exit {proc.returncode}"
 
 
 def codescout_json(args: list[str], project: Path):
