@@ -438,11 +438,14 @@ else
   git -C "$R1" commit -q -m "test: migrate demo-log" --pathspec-from-file="$NAMES" >/dev/null 2>&1 && pass "git commit --pathspec-from-file" || fail "git commit --pathspec-from-file" "refused"
   committed=$(git -C "$R1" show --name-only --no-renames --format= HEAD | LC_ALL=C sort)
   [ "$committed" = "$(LC_ALL=C sort "$NAMES")" ] && pass "the commit holds exactly the paths apply reported" || fail "commit content" "$committed"
-  rest=$(git -C "$R1" status --porcelain --untracked-files=all | grep -v '^?? \.codescout/' || true)
-  [ -z "$rest" ] && pass "nothing else is dirty" || fail "dirty after commit" "$rest"
-  git -C "$R1" status --porcelain --untracked-files=all | grep -q '^?? \.codescout/' \
-    && ! git -C "$R1" ls-files --error-unmatch .codescout/write.lock >/dev/null 2>&1 \
-    && pass ".codescout/ stays untracked" || fail ".codescout/ untracked" "missing or tracked"
+  # an error of git status must not read as a clean tree
+  rest=$(git -C "$R1" status --porcelain --untracked-files=all 2>&1) && [ -z "$rest" ] \
+    && pass "the tree is clean after the commit, untracked files included" || fail "dirty after commit" "$rest"
+  { [ -e "$R1/.codescout/write.lock" ] && ! git -C "$R1" ls-files --error-unmatch .codescout/write.lock >/dev/null 2>&1; } \
+    && pass "apply left .codescout/write.lock, and git does not track it" || fail ".codescout/write.lock" "missing or tracked"
+  ignored_by=$(git -C "$R1" check-ignore -v .codescout/write.lock 2>&1)
+  [[ "$ignored_by" == *info/exclude:* ]] \
+    && pass ".git/info/exclude keeps .codescout/write.lock out of git status" || fail "write.lock exclude" "ignored by: '$ignored_by'"
   CC=$("$BIN" trackers check "$M1" --project "$R1" --json 2>/dev/null); ccrc=$?
   [ "$ccrc" -eq 2 ] && [ "$(echo "$CC" | jq '.ran' 2>/dev/null)" = "false" ] \
     && pass "check after the commit exits 2 with ran false" || fail "check after commit" "exit $ccrc: $CC"
