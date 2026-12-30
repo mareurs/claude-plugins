@@ -293,8 +293,14 @@ for f in codescout-companion/skills/reconnaissance/references/migration.md \
   { [ -n "$L0" ] && [ -n "$L1" ] && [ "$L0" -lt "$L1" ]; } \
     && pass "$f step 0 comes before step 1" || fail "$f step order" "step 0 at line '$L0', step 1 at line '$L1'"
   { echo "$S0" | grep -qF 'run its Step 0.5' && echo "$S0" | grep -qF '`archive`' && echo "$S0" | grep -qF '`no-box`' \
-    && echo "$S0" | grep -qF 'skip step 3'; } \
+    && echo "$S0" | grep -qF 'skip step 2'; } \
     && pass "$f step 0 runs Step 0.5 and stops on archive or no-box" || fail "$f step 0" "got: $S0"
+  # step 2 makes the box, which adds its own lines to .gitignore: no step does that by hand
+  S2=$(grep -m1 -E '^2\. ' "$P")
+  { echo "$S2" | grep -qF 'codescout box new <skill dir>/' \
+    && echo "$S2" | grep -qF 'When it prints `warning: .gitignore also holds changes no commit has`, stop and tell the user'; } \
+    && pass "$f step 2 makes the box and stops on the .gitignore warning" || fail "$f step 2" "got: $S2"
+  grep -qF 'derived.db' "$P" && fail "$f names no ignore line" "it does" || pass "$f names no ignore line"
 done
 H="$ROOT/codescout-companion/skills/tracker-hygiene/references/migration.md"
 for needle in 'NOT DONE … box migrate' 'archived whole, never converted' 'cites the archive path' 'the repository that can fix it' 'no note waits for a filing' 'step 5c'; do
