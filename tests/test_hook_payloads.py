@@ -185,7 +185,8 @@ def run_with_fake_claude(tmp_path, body, *args):
     fake.write_text(f"#!{sys.executable}\n{body}")
     fake.chmod(0o755)
     env = {**os.environ, "PATH": f"{fake.parent}:{os.environ['PATH']}", "HOOK_PAYLOADS_DIR": str(tmp_path / "out"),
-           "CLAUDE_CODE_SESSION_ID": "of the caller", "CODESCOUT_SESSION": "of the caller", "ANTHROPIC_BASE_URL": "http://gateway"}
+           "CLAUDE_CODE_SESSION_ID": "of the caller", "CODESCOUT_SESSION": "of the caller", "ANTHROPIC_BASE_URL": "http://gateway",
+           **dict.fromkeys(("CLAUDE_PROJECT_DIR", "CLAUDE_PID", "CLAUDE_PLUGIN_DATA"), "of the caller"), "CLAUDE_CONFIG_DIR": "the login"}
     return subprocess.run([sys.executable, str(SCRIPT), *args], env=env, capture_output=True, text=True)
 
 
@@ -195,6 +196,8 @@ args = " ".join(sys.argv)
 for flag in ("--max-budget-usd 0.25", "--model haiku", "--setting-sources project", "--strict-mcp-config"):
     assert flag in args, flag
 assert not [k for k in os.environ if k.startswith(("CLAUDE_CODE", "CODESCOUT_")) and k != "CODESCOUT_RESIDENT_ROOT"]
+assert "of the caller" not in os.environ.values(), "mod-host.json would show a variable that Claude Code did not set"
+assert os.environ["CLAUDE_CONFIG_DIR"] == "the login"
 settings = json.loads(sys.argv[sys.argv.index("--settings") + 1])
 if settings.get("env") == {"CLAUDE_CODE_EXPERIMENTAL_CODE_MODE": "1"}:
     assert "ANTHROPIC_BASE_URL" not in os.environ, "Code Mode is off behind a gateway"
