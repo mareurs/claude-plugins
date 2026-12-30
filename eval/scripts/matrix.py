@@ -2031,24 +2031,33 @@ def _suite_entry_from_single_summary(slug: str, summary: dict[str, Any]) -> dict
     }
 
 
-def _find_suite_detail_json(parent_dir: Path, slug: str) -> dict[str, Any] | None:
-    """Guess the summary.json of a fleet entry that names no `run_dir`: `<slug>/` or the last `<slug>-*/`.
+def _find_suite_detail(parent_dir: Path, entry: dict[str, Any]) -> tuple[dict[str, Any] | None, bool]:
+    """The summary.json of a fleet entry, and whether it is the one that the entry was made from.
 
-    The guess can be another tag, or another suite whose slug starts with `slug`.
+    The folder is the `run_dir` of the entry, or `<slug>/` after a rename. Its file can be newer than
+    the entry, so it is the right one only when it gives the same figures. Without such a file the
+    answer is a guess, at worst the last `<slug>-*/`: another tag, or a suite with a longer slug.
     """
-    direct = parent_dir / slug / "summary.json"
-    if direct.is_file():
-        return json.loads(direct.read_text(encoding="utf-8"))
-    matches = sorted(parent_dir.glob(f"{slug}-*/summary.json"))
-    if matches:
-        return json.loads(matches[-1].read_text(encoding="utf-8"))
-    return None
+    slug = str(entry["slug"])
+    folders = [parent_dir / str(entry["run_dir"])] if entry.get("run_dir") else []
+    folders += [parent_dir / slug, *sorted(parent_dir.glob(f"{slug}-*"), reverse=True)]
+    details = [
+        json.loads((folder / "summary.json").read_text(encoding="utf-8"))
+        for folder in folders
+        if (folder / "summary.json").is_file()
+    ]
+    figures = ("specialist", "arms", "judge_agreement", "verdict_counts", "axis_means", "word_means")
+    for detail in details:
+        made = _suite_entry_from_single_summary(slug, detail)
+        if all(made[key] == entry.get(key) for key in figures):
+            return detail, True
+    return (details[0] if details else None), False
 
 
 def load_comparison_bundle(path_spec: str) -> dict[str, dict[str, Any]]:
     """Load one or comma-separated baseline/candidate paths into `{slug: {fleet, detail, detail_is_own}}`.
 
-    `detail_is_own` is false when the detail of a fleet entry is missing or a guess.
+    `detail_is_own` is false when the detail of a fleet entry is missing or a guess (`_find_suite_detail`).
 
     Accepts:
       - directory containing `fleet_summary.json` (or nested `**/fleet_summary.json`)
@@ -2099,12 +2108,8 @@ def load_comparison_bundle(path_spec: str) -> dict[str, dict[str, Any]]:
             fdata = json.loads(ff.read_text(encoding="utf-8"))
             for entry in fdata.get("suites", []):
                 slug = str(entry["slug"])
-                own = ff.parent / str(entry["run_dir"]) / "summary.json" if entry.get("run_dir") else None
-                if own and own.is_file():
-                    detail = json.loads(own.read_text(encoding="utf-8"))
-                else:
-                    detail = None if own else _find_suite_detail_json(ff.parent, slug)
-                bundle[slug] = {"fleet": entry, "detail": detail, "detail_is_own": bool(own and detail)}
+                detail, is_own = _find_suite_detail(ff.parent, entry)
+                bundle[slug] = {"fleet": entry, "detail": detail, "detail_is_own": is_own}
     if not bundle:
         raise ValueError(f"No suites loaded from '{path_spec}'")
     return bundle

@@ -939,11 +939,55 @@ def test_compare_reads_the_tag_that_the_fleet_summary_reports(tmp_path: Path):
     _tagged_fleet(tmp_path / "cand", "20261229", {"x": [(c1, 0.2, 0.9), (c2, 0.2, 0.1)]})
     assert _compare(tmp_path / "base", tmp_path / "cand")["passed"] is False
 
-    # a fleet summary that names no folder: the detail is a guess, so no figure rests on it
+    # a fleet summary that names no folder: the figures find the folder, not the last tag
     path = tmp_path / "cand" / "fleet_summary.json"
     fleet = json.loads(path.read_text(encoding="utf-8"))
     del fleet["suites"][0]["run_dir"]
     path.write_text(json.dumps(fleet), encoding="utf-8")
     report = _compare(tmp_path / "base", tmp_path / "cand")
     assert report["passed"] is False
-    assert report["suites"][0]["edited_cases"] == [] and report["suites"][0]["edits_checked"] is False
+    assert report["suites"][0]["edited_cases"] == [] and report["suites"][0]["edits_checked"] is True
+
+
+def test_compare_finds_the_detail_of_a_tagged_folder_that_was_renamed_to_its_slug(tmp_path: Path):
+    c1, c2, c3 = _case(), _case(cid="c2"), _case(cid="c3")
+    _tagged_fleet(tmp_path / "base", "20261228", {"x": [(c1, 0.2, 0.9), (c2, 0.9, 0.5), (c3, 0.9, 0.9)]})
+    (tmp_path / "base" / "x-20261228").rename(tmp_path / "base" / "x")
+    # c1 is edited, and the FRICTION moves from c2 to c3: the count and the means stay the same
+    _tagged_fleet(tmp_path / "cand", "20261229", {
+        "x": [(_case(message="new prompt"), 0.2, 0.1), (c2, 0.9, 0.9), (c3, 0.9, 0.5)],
+    })
+    report = _compare(tmp_path / "base", tmp_path / "cand")
+    assert report["regressions"] == ["x: cell c3/sonnet-5.6: REDUNDANT -> FRICTION"]
+    assert report["suites"][0]["edited_cases"] == ["c1"]
+
+
+def test_compare_takes_no_figure_from_a_folder_reported_again_after_the_fleet(tmp_path: Path):
+    c2 = _case(cid="c2")
+    _tagged_fleet(tmp_path / "base", "20261228", {"x": [(_case(), 0.2, 0.9), (c2, 0.2, 0.9)]})
+    _tagged_fleet(tmp_path / "cand", "20261229", {"x": [(_case(message="new prompt"), 0.2, 0.9), (c2, 0.2, 0.1)]})
+    folder = tmp_path / "cand" / "x-20261229"
+    for name in ("runs.jsonl", "grades.jsonl"):
+        rows = matrix.read_jsonl(folder / name)
+        rows += [{**row, "arm": "old", "payload_sha256": "sha_old", "score": 0.9, "response_words": 90}
+                 for row in rows if row["arm"] == "with"]
+        (folder / name).write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    matrix.generate_report(folder, arm_shas={"without": "sha_without", "old": "sha_old"})
+
+    report = _compare(tmp_path / "base", tmp_path / "cand")
+    assert report["passed"] is False
+    assert any("value treatment dropped" in reason for reason in report["regressions"])
+    assert report["suites"][0]["edits_checked"] is False
+
+
+def test_compare_still_reads_the_cell_verdicts_of_a_detail_that_it_cannot_confirm(tmp_path: Path):
+    c1, c2 = _case(), _case(cid="c2")
+    _tagged_fleet(tmp_path / "base", "20261228", {"x": [(c1, 0.9, 0.5), (c2, 0.9, 0.9)]})
+    _tagged_fleet(tmp_path / "cand", "20261229", {"x": [(c1, 0.9, 0.9), (c2, 0.9, 0.5)]})
+    path = tmp_path / "base" / "fleet_summary.json"
+    fleet = json.loads(path.read_text(encoding="utf-8"))
+    fleet["suites"][0]["word_means"]["without"] += 1
+    path.write_text(json.dumps(fleet), encoding="utf-8")
+    report = _compare(tmp_path / "base", tmp_path / "cand")
+    assert report["regressions"] == ["x: cell c2/sonnet-5.6: REDUNDANT -> FRICTION"]
+    assert report["suites"][0]["edits_checked"] is False
