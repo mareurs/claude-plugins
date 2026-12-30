@@ -533,6 +533,8 @@ class _Lab:
         (tmp_path / "lens.md").write_text("Lens text.\n", encoding="utf-8")
         self.asked: list[str] = []
         self.graded: list[str] = []
+        self.judges = "sonnet-5.6,hydrogen"
+        self.harsh: set[str] = set()  # judges that score 0 for every answer
         monkeypatch.setattr(matrix, "call_model", self._call_model)
         monkeypatch.setattr(matrix, "grade_with_judge", self._grade_with_judge)
 
@@ -547,7 +549,7 @@ class _Lab:
     def _grade_with_judge(self, judge: str, case: dict, response: str, cache_root: Path) -> dict:
         claim = case["rubric"][0]["claim"]
         self.graded.append(claim)
-        score = 0 if "new" in f"{claim} {case['user_message']}".split() else 1
+        score = 0 if judge in self.harsh or "new" in f"{claim} {case['user_message']}".split() else 1
         return {"judge": judge, "cost_usd": 0.0, "scores": {"r1": {"score": score}}}
 
     def run(self, *cases: dict) -> tuple[int, int, dict]:
@@ -562,7 +564,7 @@ class _Lab:
             fixtures_root=str(self.root / "fixtures"), run_root=str(self.root / "runs"),
             only="", exclude="", group="", tag="", report_only=False,
             models="sonnet-5.6", model_spec=[], arms=f"without,with={self.root / 'lens.md'}",
-            judges="sonnet-5.6,hydrogen", reps=1, claude_jobs=1, agy_jobs=1, codex_jobs=1,
+            judges=self.judges, reps=1, claude_jobs=1, agy_jobs=1, codex_jobs=1,
             max_usd=1.0, operator_approved_over_30=False,
         )
         assert (matrix.cmd_run if self.mode == "run" else matrix.cmd_fleet)(args) == 0
@@ -991,3 +993,93 @@ def test_compare_still_reads_the_cell_verdicts_of_a_detail_that_it_cannot_confir
     report = _compare(tmp_path / "base", tmp_path / "cand")
     assert report["regressions"] == ["x: cell c2/sonnet-5.6: REDUNDANT -> FRICTION"]
     assert report["suites"][0]["edits_checked"] is False
+
+
+def test_report_without_a_suite_shows_the_prompt_of_the_last_run_after_a_revert(lab: _Lab):
+    lab.run(_case())
+    lab.run(_case(message="new prompt"))
+    asked, graded, _ = lab.run(_case())
+    assert (asked, graded) == (0, 0)  # every row is cached, so the last graded row is of "new prompt"
+    row = matrix.generate_report(lab.run_dir)["rows"][0]
+    assert row["case_sha256"] == matrix.case_sha256(_case())
+    assert row["arm_means"] == {"without": 1.0, "with": 1.0}
+
+
+def test_report_without_a_suite_reads_older_rows_when_the_last_run_graded_nothing_and_says_so(lab: _Lab):
+    lab.run(_case())
+    active = json.loads((lab.run_dir / "active.json").read_text(encoding="utf-8"))
+    active["cases"]["c1"] = ["sha_x", "sha_y"]
+    (lab.run_dir / "active.json").write_text(json.dumps(active), encoding="utf-8")
+    summary = matrix.generate_report(lab.run_dir)
+    assert summary["rows"][0]["case_sha256"] == matrix.case_sha256(_case())
+    assert summary["notes"] == ["2 grades of c1 are of an older prompt or rubric: the last run graded none of its own"]
+
+
+def test_report_counts_the_grades_of_one_judge_panel_and_names_the_others(lab: _Lab):
+    lab.run(_case())
+    lab.judges, lab.harsh = "neon,hydrogen", {"neon", "hydrogen"}
+    asked, graded, summary = lab.run(_case())
+    assert (asked, graded) == (0, 4)
+    row = summary["rows"][0]
+    assert row["arm_n"] == {"without": 1, "with": 1}
+    assert row["arm_means"] == {"without": 0.5, "with": 0.5}
+    assert summary["notes"] == ["2 grades of c1 are left out: another judge panel gave them"]
+
+    # back to the first panel: every grade is cached, and the report shows that panel again
+    lab.judges, lab.harsh = "sonnet-5.6,hydrogen", set()
+    assert lab.run(_case())[2]["rows"][0]["arm_means"] == {"without": 1.0, "with": 1.0}
+    assert matrix.generate_report(lab.run_dir)["rows"][0]["arm_means"] == {"without": 1.0, "with": 1.0}
+
+
+def test_report_keeps_a_case_that_only_an_older_judge_panel_graded(lab: _Lab):
+    lab.run(_case(), _case(cid="c2"))
+    lab.rewrite("grades.jsonl", lambda g: {**g, "judges_sig": "older"} if g["case_id"] == "c2" else g)
+    rows = matrix.generate_report(lab.run_dir)["rows"]
+    assert [row["arm_n"] for row in rows] == [{"without": 1, "with": 1}] * 2
+
+
+def test_report_without_a_record_of_the_judges_takes_the_last_panel_of_each_case(lab: _Lab):
+    lab.run(_case())
+    lab.judges, lab.harsh = "neon,hydrogen", {"neon", "hydrogen"}
+    lab.run(_case())
+    (lab.run_dir / "active.json").unlink()
+    assert matrix.generate_report(lab.run_dir)["rows"][0]["arm_means"] == {"without": 0.5, "with": 0.5}
+
+
+def test_compare_counts_no_case_that_only_one_side_ran_and_names_it(tmp_path: Path):
+    c1, c2, c3 = _case(), _case(cid="c2"), _case(cid="c3")
+    base = _fleet_of(tmp_path / "base", [(c1, 0.2, 0.9), (c2, 0.2, 1.0)])
+    cand = _fleet_of(tmp_path / "cand", [(c1, 0.2, 0.9), (c3, 0.9, 0.1)], not_run=(c2,))
+    report = matrix.compare_bundles(base, cand)
+    assert report["regressions"] == []
+    assert report["suites"][0]["status"] == "STABLE"
+    assert report["suites"][0]["one_sided_cases"] == ["c2", "c3"]
+    assert "**Not compared, ran on one side only:** `s` (c2, c3)" in matrix.render_comparison_markdown(report)
+
+
+def test_compare_sees_a_regression_that_a_new_easy_case_would_hide(tmp_path: Path):
+    base = _fleet_of(tmp_path / "base", [(_case(), 0.2, 0.9)])
+    cand = _fleet_of(tmp_path / "cand", [(_case(), 0.2, 0.75), (_case(cid="c2"), 0.2, 1.0)])
+    report = matrix.compare_bundles(base, cand)
+    assert report["regressions"] == ["s: value treatment dropped -0.15 (0.90 -> 0.75)"]
+
+
+def test_compare_of_two_suites_with_no_common_case_is_not_compared(tmp_path: Path):
+    base = _fleet_of(tmp_path / "base", [(_case(), 0.2, 0.9)])
+    cand = _fleet_of(tmp_path / "cand", [(_case(cid="c2"), 0.9, 0.1)], disagree="c2")
+    report = matrix.compare_bundles(base, cand)
+    assert (report["passed"], report["suites"][0]["status"]) == (True, "NOT_COMPARED")
+    assert "**Compared suites:** 0 of 1 in both bundles" in matrix.render_comparison_markdown(report)
+
+
+def test_compare_leaves_a_one_sided_case_out_of_a_baseline_without_judge_counts(tmp_path: Path):
+    """The frozen baselines: rows with no hash, no `judged` and no `disagreed`."""
+    base = _fleet_of(tmp_path / "base", [(_case(), 0.2, 0.7), (_case(cid="c2"), 0.2, 1.0)], unhashed=("c1", "c2"))
+    for row in base["s"]["detail"]["rows"]:
+        del row["judged"], row["disagreed"]
+    base["s"]["detail"]["judge_agreement"] = 0.91
+    cand = _fleet_of(tmp_path / "cand", [(_case(), 0.2, 0.7)])
+    suite = matrix.compare_bundles(base, cand)["suites"][0]
+    assert (suite["status"], suite["one_sided_cases"]) == ("STABLE", ["c2"])
+    assert suite["base_judge_agreement"] == 0.91
+    assert suite["edits_checked"] is False
