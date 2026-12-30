@@ -63,6 +63,7 @@ const READ = [
   ['session.info', ['platform'], 'string'],
   ['process.hookEnv', ['CLAUDE_PLUGIN_DATA'], 'string'],
   ['process.hookEnv', ['CLAUDE_PID'], 'string'],
+  ['process.hookEnv', ['CLAUDE_PROJECT_DIR'], 'string'],
   ['process.run', ['exitCode'], 'number'],
   ['process.run', ['stdout'], 'string'],
   ['process.run', ['stderr'], 'string'],

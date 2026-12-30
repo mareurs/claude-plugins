@@ -106,7 +106,7 @@ export const register: Register = on => {
     const env = await $.process.hookEnv()
     await put($, 'host', {
       'session.info': { platform: (await $.session.info()).platform },
-      'process.hookEnv': Object.fromEntries(['CLAUDE_PLUGIN_DATA', 'CLAUDE_PID'].filter(k => typeof env[k] === 'string').map(k => [k, 'set'])),
+      'process.hookEnv': Object.fromEntries(['CLAUDE_PLUGIN_DATA', 'CLAUDE_PID', 'CLAUDE_PROJECT_DIR'].filter(k => typeof env[k] === 'string').map(k => [k, 'set'])),
       'process.run': await $.process.run(['sh', '-c', 'echo out; echo err >&2; exit 3']),
       'fs.list': await $.fs.list(await $.session.cwd()),
     })
@@ -355,7 +355,9 @@ def installed_version(command):
 
 
 def child_env(top):
-    env = {k: v for k, v in os.environ.items() if not re.match(r"CLAUDE_CODE|CLAUDECODE|CODEX_|ANTIGRAVITY|CODESCOUT_", k)}
+    """Without what the calling session set: `process.hookEnv` must show the variables that the recorded Claude Code sets itself."""
+    env = {k: v for k, v in os.environ.items()
+           if not re.match(r"CLAUDE_CODE|CLAUDECODE|CLAUDE_P(?:ID|LUGIN_|ROJECT_DIR)|CODEX_|ANTIGRAVITY|CODESCOUT_", k)}
     return {**env, "PATH": f"{top}/bin:{env['PATH']}", "XDG_STATE_HOME": f"{top}/state", "XDG_CACHE_HOME": f"{top}/cache",
             "CODESCOUT_RESIDENT_ROOT": f"{top}/resident"}
 

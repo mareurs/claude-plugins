@@ -245,7 +245,8 @@ export const RECORDED: Record<string, any> = {
     },
     "process.hookEnv": {
       "CLAUDE_PLUGIN_DATA": "set",
-      "CLAUDE_PID": "set"
+      "CLAUDE_PID": "set",
+      "CLAUDE_PROJECT_DIR": "set"
     },
     "process.run": {
       "exitCode": 3,
@@ -469,7 +470,7 @@ export const RECORDED: Record<string, any> = {
     "agent.spawn": {
       "tool_use_id": "toolu_4444444444444444",
       "prompt": "Run this one Bash command and then stop: echo from-the-subagent",
-      "description": "Run echo from subagent",
+      "description": "Run single echo command",
       "subagentType": "general-purpose",
       "provider": {
         "plugin": "engine",
