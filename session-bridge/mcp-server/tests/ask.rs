@@ -128,6 +128,38 @@ fn fork_argv_with_roots_changes_only_the_text() {
     );
 }
 
+#[test]
+fn fork_argv_with_roots_leaves_no_mention_to_expand() {
+    let roots = [PathBuf::from("/a/repo")];
+    let sent = |question: &str| {
+        let text = fork_argv("S", question, "{}", &roots).pop().unwrap();
+        text.strip_prefix(&lookup_prefix(&roots))
+            .expect(&text)
+            .to_string()
+    };
+    for (question, want) in [
+        ("@/x is what", "@ /x is what"),
+        ("see @/x", "see @ /x"),
+        ("see\n@/x", "see\n@ /x"),
+        ("see (@/x)", "see (@ /x)"),
+        (r#"see @"/a b""#, r#"see @ "/a b""#),
+        ("write to a@b.c or v2@host", "write to a@b.c or v2@host"),
+        ("@/x and @/y", "@ /x and @ /y"),
+    ] {
+        assert_eq!(sent(question), want, "{question:?}");
+    }
+    // The folder names are part of the same text.
+    let text = fork_argv("S", "Q", "{}", &[PathBuf::from("/a/my @/x")])
+        .pop()
+        .unwrap();
+    assert!(text.contains("no other: /a/my @ /x. "), "{text}");
+    // Without folders the text is as it is.
+    assert_eq!(
+        fork_argv("S", "see @/x", "{}", &[]).pop().unwrap(),
+        format!("{WRAPPER_PREFIX}see @/x")
+    );
+}
+
 /// The exit code and stderr of the hook `command` of a fork, run through `/bin/sh -c` as Claude
 /// Code does it, for a Read of `path`.
 fn guard_read(command: &str, cwd: &Path, path: &Path) -> (Option<i32>, String) {

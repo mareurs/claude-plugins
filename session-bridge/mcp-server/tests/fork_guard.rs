@@ -544,12 +544,15 @@ fn a_grep_skips_every_name_that_read_refuses() {
         d/my-credentials.yaml d/credentials.toml d/credentials.yml d/credentials.ini
         d/credentials.xml d/credentials.txt
         f/secrets/x f/secret/x f/private/x f/certs/x f/Keys/x f/credentials/x f/a.pem/x
-        f/my-credentials/x";
+        f/my-credentials/x
+        d/.env~ d/.ENV-prod d/.env_old d/.envrc.local d/.envrc~ d/prod.env.bak d/Prod.ENV.bak
+        d/credentials.csv d/aws-credentials-prod.CSV";
     // Names that only look like secret ones: Read and Grep get them.
     const PLAIN: &str = "
         p/a.rs p/env.rs p/private p/keys p/certs p/secret p/secrets p/keys.rs p/id_allocator.rs
         p/id_rsable p/credentials.ts p/secret.txt p/my-secret.yaml p/secrets_manager.rs
-        p/service-account.md p/.hidden p/.github/x p/src.keys/x";
+        p/service-account.md p/.hidden p/.github/x p/src.keys/x
+        p/.envoy p/environment.ts p/.envrcs p/a.envoy.yaml p/users.csv";
     // Read gets these. A glob cannot except them, so a Grep does not.
     const READ_ONLY: &str = "
         o/id_rsa.pub o/credentials_store.rs o/.claude-plugin/plugin.json";

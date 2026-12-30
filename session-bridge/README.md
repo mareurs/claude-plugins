@@ -280,12 +280,16 @@ is then told to look up what it does not know well, has 180 s instead of 90, and
 
 - The guard judges the real path a call names (a relative one, or a search with no `path`, from the
   fork's working folder). It refuses a path outside the folders or one that does not exist, a path
-  with `..`, `~` or outer space, a name that says it holds secrets, a Grep with a `glob`, and a
-  Glob `pattern` that is absolute or can leave the folder.
+  that starts with `~`, has `..` or has outer space, a name that says it holds secrets, a Grep
+  with a `glob`, and a Glob `pattern` that is absolute or can leave the folder.
 - A Grep also skips the names that look like secrets, and with them a few harmless ones such as
   `id_rsa.pub` and `.claude-plugin/`; Read still opens those.
 - A secret in a file with a plain name can still be read: Read opens it, whether git ignores it or
-  not, and a Grep over a folder prints it unless git ignores it.
+  not, and a Grep over a folder prints it unless git ignores it. A Grep whose `path` is itself an
+  ignored folder or file prints it too.
+- Claude Code attaches the file of an `@` mention in the prompt with no tool call, so the guard
+  never sees it. With `readRoots` an `@` mention in the question is not expanded: the bridge puts
+  a space after each `@` that does not follow a letter or a digit.
 
 The bridge clears inherited authentication before starting a child. It loads only
 `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN` and

@@ -24,13 +24,15 @@ const SECRET_NAMES: [&str; 13] = [
     ".mcp.json",
     "terraform.tfvars",
 ];
-const SECRET_PREFIXES: [&str; 2] = [".env.", "secrets."];
+const SECRET_PREFIXES: [&str; 1] = ["secrets."];
 const SECRET_SUFFIXES: [&str; 14] = [
     ".env", ".pem", ".key", ".p12", ".pfx", ".jks", ".tfvars", ".tfstate", ".enc", ".ppk", ".p8",
     ".gpg", ".kdbx", ".asc",
 ];
 /// A private key has one of these names, alone or before a mark such as `_old`; `.pub` is public.
 const SSH_KEYS: [&str; 4] = ["id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"];
+/// Environment files, alone or before a mark such as `~` or `.local`.
+const ENV_FILES: [&str; 2] = [".env", ".envrc"];
 /// Folders whose contents are secret wherever they are.
 const SECRET_DIRS: [&str; 8] = [
     ".ssh",
@@ -52,7 +54,9 @@ const PLAIN_SECRET_DIRS: [&str; 6] = [
     "credentials",
 ];
 /// A `credentials` name is a secret with one of these or with no extension, not as source code.
-const DATA_EXTENSIONS: [&str; 7] = [".json", ".toml", ".yaml", ".yml", ".ini", ".xml", ".txt"];
+const DATA_EXTENSIONS: [&str; 8] = [
+    ".json", ".toml", ".yaml", ".yml", ".ini", ".xml", ".txt", ".csv",
+];
 
 /// Why a fork held to `roots` may not make this call of Read, Grep or Glob, or `None` when it
 /// may. `cwd` is where the tool resolves a relative path, and where a search with no `path` runs.
@@ -65,7 +69,8 @@ pub fn why_refused(
     judge(tool, input, cwd, roots).err()
 }
 
-/// The `glob` of a Grep held to folders: ripgrep skips every name that `names_secret` refuses.
+/// The `glob` of a Grep held to folders: ripgrep skips every name that `names_secret` refuses,
+/// except a name that is not UTF-8.
 /// Some globs skip more than the rule refuses, none less. A `/` stands only at the end of a glob,
 /// so each is matched against a name alone, never against the folders above the searched one.
 /// The tool splits the text at spaces and commas, so no glob holds one, or a brace.
@@ -78,12 +83,15 @@ pub fn grep_exclusions() -> String {
         globs.push(format!("{key}[!a-zA-Z0-9]*"));
         globs.push(key);
     }
+    // The bare names are in `SECRET_NAMES`.
+    globs.extend(ENV_FILES.map(|n| format!("{}[!a-zA-Z0-9]*", any_case(n))));
     // `.claude-plugin` goes too: a glob cannot except one name.
     globs.extend(
         [
             ".claude",
             ".claude-*",
             "*secret*.json",
+            "*.env.*",
             "service-account*.json",
         ]
         .map(any_case),
@@ -250,10 +258,13 @@ fn is_secret_name(name: &str) -> bool {
         .rfind('.')
         .filter(|&i| i > 0)
         .map_or("", |i| &name[i..]);
-    let ssh_key = SSH_KEYS
-        .iter()
-        .filter_map(|key| name.strip_prefix(key))
-        .any(|rest| !rest.starts_with(|c: char| c.is_ascii_alphanumeric()));
+    // Alone, or before anything but a letter or a digit.
+    let marked = |names: &[&str]| {
+        names
+            .iter()
+            .filter_map(|n| name.strip_prefix(n))
+            .any(|rest| !rest.starts_with(|c: char| c.is_ascii_alphanumeric()))
+    };
     SECRET_NAMES.contains(&name)
         || SECRET_DIRS.contains(&name)
         // The profile folders of Claude Code; `.claude-plugin` holds a manifest, not a login.
@@ -261,7 +272,9 @@ fn is_secret_name(name: &str) -> bool {
         || (name.starts_with(".claude-") && name != ".claude-plugin")
         || SECRET_PREFIXES.iter().any(|p| name.starts_with(p))
         || SECRET_SUFFIXES.iter().any(|s| name.ends_with(s))
-        || (ssh_key && !name.ends_with(".pub"))
+        || (marked(&SSH_KEYS) && !name.ends_with(".pub"))
+        || marked(&ENV_FILES)
+        || name.contains(".env.")
         || (name.ends_with(".json")
             && (name.contains("secret") || name.starts_with("service-account")))
         || (name.contains("credentials")

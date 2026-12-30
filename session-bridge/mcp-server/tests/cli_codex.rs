@@ -126,7 +126,9 @@ fn operator_refuses_a_bad_root() {
     let file = dir.path().join("file");
     std::fs::write(&file, "x").unwrap();
     let missing = dir.path().join("gone");
+    std::fs::create_dir(dir.path().join("sub")).unwrap();
     for bad in [
+        serde_json::json!([dir.path().join("sub/..")]),
         serde_json::json!([]),
         serde_json::json!(["src"]),
         serde_json::json!([""]),

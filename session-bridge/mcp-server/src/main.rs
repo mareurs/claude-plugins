@@ -146,8 +146,12 @@ fn operator_read_roots(args: &OperatorArgs) -> anyhow::Result<Vec<std::path::Pat
     anyhow::ensure!(!roots.is_empty(), "readRoots must name at least one folder");
     for root in roots {
         anyhow::ensure!(
-            root.is_absolute() && root.is_dir(),
-            "readRoots: {root:?} is not the absolute path of an existing folder"
+            root.is_absolute()
+                && root.is_dir()
+                && !root
+                    .components()
+                    .any(|c| c == std::path::Component::ParentDir),
+            "readRoots: {root:?} is not the absolute path, with no `..`, of an existing folder"
         );
     }
     Ok(roots.clone())

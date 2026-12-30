@@ -85,8 +85,25 @@ pub fn lookup_prefix(roots: &[PathBuf]) -> String {
     format!("A peer session asks you this. You are a fork of the session: a temporary copy that may read and must change nothing. Answer from what you already know; when the answer rests on something you know only by its title or did not check, read it first with Read, Grep and Glob, which work in this copy although the other tools are gone. You may read these folders and no other: {}. Give every call an absolute path, and give Grep no `glob`. Say if you do not know.\n\nQuestion: ", folders.join(", "))
 }
 
+/// Claude Code attaches the file of an `@/path` in the `-p` text before the first request, with no
+/// tool call for the guard to see. A space after the `@` stops that; an `@` that follows a letter
+/// or a digit is no mention.
+fn without_mentions(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut before = None;
+    for c in text.chars() {
+        out.push(c);
+        if c == '@' && !before.is_some_and(char::is_alphanumeric) {
+            out.push(' ');
+        }
+        before = Some(c);
+    }
+    out
+}
+
 /// The argv for `claude` (binary excluded). The question is the only input. `roots` choose the
-/// wrapper text before it (`lookup_prefix`) and change nothing else here.
+/// wrapper text before it (`lookup_prefix`) and break the `@` mentions of the two
+/// (`without_mentions`).
 ///
 /// The fork names no `--model`: `claude --resume --fork-session` runs on the session's own model
 /// (measured 2026-12-13: a haiku session forked on haiku while the account default was sonnet).
@@ -106,9 +123,9 @@ pub fn fork_argv(
     settings: &str,
     roots: &[PathBuf],
 ) -> Vec<String> {
-    let prefix = match roots {
-        [] => WRAPPER_PREFIX.to_string(),
-        roots => lookup_prefix(roots),
+    let text = match roots {
+        [] => format!("{WRAPPER_PREFIX}{question}"),
+        roots => without_mentions(&format!("{}{question}", lookup_prefix(roots))),
     };
     [
         "-p",
@@ -128,7 +145,7 @@ pub fn fork_argv(
         "--output-format",
         "json",
         "--",
-        &format!("{prefix}{question}"),
+        &text,
     ]
     .iter()
     .map(|s| s.to_string())
