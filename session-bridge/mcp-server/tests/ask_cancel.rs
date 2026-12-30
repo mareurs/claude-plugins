@@ -319,6 +319,121 @@ fn a_server_whose_service_ends_does_not_wait_for_stdin() {
     w.cancelled_row(Duration::from_secs(1));
 }
 
+/// `session-bridge <args>` with an open stdin, on a state directory of its own.
+fn command(dir: &Path, args: &[&str]) -> Command {
+    let mut c = Command::new(env!("CARGO_BIN_EXE_session-bridge"));
+    c.args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .env("XDG_STATE_HOME", dir.join("state"));
+    c
+}
+
+const LIST: [&str; 4] = ["call", "list_sessions", "--opencode-caller", "none"];
+
+/// Wait until the process catches SIGTERM: before that the signal ends it by default.
+fn wait_until_caught(child: &Child) {
+    let status = format!("/proc/{}/status", child.id());
+    wait_for(Duration::from_secs(10), "the signal handlers", || {
+        let text = std::fs::read_to_string(&status).ok()?;
+        let mask = text.lines().find_map(|l| l.strip_prefix("SigCgt:"))?;
+        let mask = u64::from_str_radix(mask.trim(), 16).unwrap();
+        (mask & (1 << (15 - 1)) != 0).then_some(())
+    });
+}
+
+fn signalled(child: &Child, sig: nix::sys::signal::Signal) {
+    nix::sys::signal::kill(nix::unistd::Pid::from_raw(child.id() as i32), sig).unwrap();
+}
+
+/// The exit code, or a kill and a panic when the process does not end in time.
+fn exit_code(child: &mut Child) -> Option<i32> {
+    let end = Instant::now() + Duration::from_secs(3);
+    while Instant::now() < end {
+        if let Some(status) = child.try_wait().unwrap() {
+            return status.code();
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    child.kill().unwrap();
+    child.wait().unwrap();
+    panic!("the process lives on after the signal");
+}
+
+/// The report of the signal cannot be written: that must not start a wait for stdin.
+#[test]
+fn a_signal_ends_a_command_that_reads_stdin_and_has_no_reader_on_stderr() {
+    for args in [&["operator", "ask"][..], &LIST] {
+        let dir = tempfile::tempdir().unwrap();
+        let mut c = command(dir.path(), args)
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let _stdin = c.stdin.take();
+        drop(c.stderr.take());
+        wait_until_caught(&c);
+        signalled(&c, nix::sys::signal::Signal::SIGTERM);
+        assert_eq!(exit_code(&mut c), Some(2), "{args:?}");
+    }
+}
+
+#[test]
+fn a_signal_ends_a_command_that_nobody_reads() {
+    use std::os::fd::OwnedFd;
+    let dir = tempfile::tempdir().unwrap();
+    // A stdout that is full before the command starts, and a reader that never reads.
+    let (mut full, _reader) = std::os::unix::net::UnixStream::pair().unwrap();
+    full.set_nonblocking(true).unwrap();
+    while full.write(&[b'x'; 4096]).is_ok() {}
+    while full.write(b"x").is_ok() {}
+    full.set_nonblocking(false).unwrap();
+    let mut c = command(dir.path(), &LIST)
+        .stdout(Stdio::from(OwnedFd::from(full)))
+        .spawn()
+        .unwrap();
+    drop(c.stdin.take());
+    // `write` is 1 on x86_64 and 64 on aarch64; the next field is the file descriptor.
+    let tasks = format!("/proc/{}/task", c.id());
+    wait_for(
+        Duration::from_secs(20),
+        "the blocked write to stdout",
+        || {
+            std::fs::read_dir(&tasks)
+                .ok()?
+                .flatten()
+                .filter_map(|t| std::fs::read_to_string(t.path().join("syscall")).ok())
+                .any(|s| s.starts_with("1 0x1 ") || s.starts_with("64 0x1 "))
+                .then_some(())
+        },
+    );
+    signalled(&c, nix::sys::signal::Signal::SIGTERM);
+    assert_eq!(exit_code(&mut c), Some(2));
+}
+
+/// `nohup` starts a process with SIGHUP ignored.
+#[test]
+fn a_command_started_with_sighup_ignored_outlives_it() {
+    use nix::sys::signal::Signal;
+    let dir = tempfile::tempdir().unwrap();
+    let mut c = Command::new("/bin/sh")
+        .args(["-c", "trap '' HUP; exec \"$0\" operator ask"])
+        .arg(env!("CARGO_BIN_EXE_session-bridge"))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .env("XDG_STATE_HOME", dir.path().join("state"))
+        .spawn()
+        .unwrap();
+    let _stdin = c.stdin.take();
+    wait_until_caught(&c);
+    signalled(&c, Signal::SIGHUP);
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(c.try_wait().unwrap().is_none(), "SIGHUP ended it");
+    signalled(&c, Signal::SIGTERM);
+    assert_eq!(exit_code(&mut c), Some(2));
+}
+
 /// A Codex fork has a process group of its own, so nothing else ends it.
 #[test]
 fn a_server_stopped_by_a_signal_stops_a_codex_fork_and_logs_it() {

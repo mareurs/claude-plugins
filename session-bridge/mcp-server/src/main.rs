@@ -169,7 +169,7 @@ async fn operator_output(action: OperatorAction) -> anyhow::Result<String> {
     use tokio::io::AsyncReadExt as _;
 
     let mut raw = String::new();
-    // Not the blocking read: it would hold back `until_signal`.
+    // Not the blocking read: it would hold back `print_until_signal`.
     tokio::io::AsyncReadExt::take(tokio::io::stdin(), MAX_OPERATOR_INPUT + 1)
         .read_to_string(&mut raw)
         .await?;
@@ -510,18 +510,31 @@ fn trigger_output(raw: &str, event: &str) -> Option<String> {
 /// exits. The OpenCode plugin's SIGTERM-to-SIGKILL grace is longer than this.
 const SIGNAL_CLEANUP: std::time::Duration = std::time::Duration::from_secs(3);
 
-/// The signals that ask this process to end; SIGHUP is a closed terminal. They are caught from
-/// this call on. The future gives the name of the first one.
+/// Whether this process ignores SIGHUP, as `nohup` starts it.
+fn sighup_ignored() -> bool {
+    let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
+    status
+        .lines()
+        .find_map(|l| l.strip_prefix("SigIgn:"))
+        .and_then(|mask| u64::from_str_radix(mask.trim(), 16).ok())
+        .is_some_and(|mask| mask & 1 != 0)
+}
+
+/// The signals that ask this process to end; SIGHUP is a closed terminal, and stays ignored when
+/// it was ignored at the start. They are caught from this call on. The future gives the name of
+/// the first one.
 fn stop_signal() -> std::io::Result<impl std::future::Future<Output = &'static str>> {
     use tokio::signal::unix::{signal, SignalKind};
     let mut term = signal(SignalKind::terminate())?;
     let mut int = signal(SignalKind::interrupt())?;
-    let mut hup = signal(SignalKind::hangup())?;
+    let mut hup = (!sighup_ignored())
+        .then(|| signal(SignalKind::hangup()))
+        .transpose()?;
     Ok(async move {
         tokio::select! {
             _ = term.recv() => "SIGTERM",
             _ = int.recv() => "SIGINT",
-            _ = hup.recv() => "SIGHUP",
+            Some(_) = async { hup.as_mut()?.recv().await } => "SIGHUP",
         }
     })
 }
@@ -530,28 +543,34 @@ fn stop_signal() -> std::io::Result<impl std::future::Future<Output = &'static s
 /// timeout). On a signal the future is dropped, which stops the fork of an ask and writes its
 /// row. For an OpenCode ask it arms the fork cleanup (interrupt, then remove), and that cleanup
 /// is awaited, at most `SIGNAL_CLEANUP`, before the error return makes the process exit non-zero.
-async fn until_signal(
+/// The result is printed here, raced too: the signals stay caught, and a write to a pipe that
+/// nobody reads never ends.
+async fn print_until_signal(
     work: impl std::future::Future<Output = anyhow::Result<String>>,
-) -> anyhow::Result<String> {
-    let stop = stop_signal()?;
+) -> anyhow::Result<()> {
+    use tokio::io::AsyncWriteExt as _;
+    let mut stop = std::pin::pin!(stop_signal()?);
     let mut work = Box::pin(work);
     let outcome = tokio::select! {
         r = &mut work => r,
-        name = stop => Err(anyhow::anyhow!("stopped by {name}")),
+        name = &mut stop => Err(anyhow::anyhow!("stopped by {name}")),
     };
     drop(work);
     // Normal timeout/error exit must drain late creation too, before runtime shutdown.
     let cleaned = session_bridge_mcp::opencode_ask::await_fork_cleanups(SIGNAL_CLEANUP).await;
-    if cleaned {
+    anyhow::ensure!(
+        cleaned,
+        "{}; the OpenCode fork cleanup did not finish; a pending creation may remain",
         outcome
-    } else {
-        Err(anyhow::anyhow!(
-            "{}; the OpenCode fork cleanup did not finish; a pending creation may remain",
-            outcome
-                .err()
-                .map(|e| format!("{e:#}"))
-                .unwrap_or_else(|| "tool completed".into())
-        ))
+            .err()
+            .map(|e| format!("{e:#}"))
+            .unwrap_or_else(|| "tool completed".into())
+    );
+    let text = format!("{}\n", outcome?);
+    let mut stdout = tokio::io::stdout();
+    tokio::select! {
+        r = async { stdout.write_all(text.as_bytes()).await?; stdout.flush().await } => Ok(r?),
+        name = &mut stop => Err(anyhow::anyhow!("stopped by {name} before the result was read")),
     }
 }
 
@@ -576,7 +595,7 @@ async fn call_output(tool: &str, opencode_caller: &str) -> anyhow::Result<String
         "unknown tool {tool:?}"
     );
     let mut raw = String::new();
-    // Not the blocking read: it would hold back `until_signal`.
+    // Not the blocking read: it would hold back `print_until_signal`.
     tokio::io::AsyncReadExt::take(tokio::io::stdin(), 1024 * 1024 + 1)
         .read_to_string(&mut raw)
         .await
@@ -699,7 +718,7 @@ async fn run() -> anyhow::Result<()> {
             session_bridge_mcp::opencode_ask::await_fork_cleanups(SIGNAL_CLEANUP).await;
             // A return would wait for the thread that still reads stdin, with the signals caught.
             if let Err(e) = ended {
-                eprintln!("session-bridge serve: {e}");
+                diag::note(&format!("serve: {e}"));
                 std::process::exit(1);
             }
             std::process::exit(0);
@@ -767,20 +786,18 @@ async fn run() -> anyhow::Result<()> {
         Command::Call {
             tool,
             opencode_caller,
-        } => match until_signal(call_output(&tool, &opencode_caller)).await {
-            Ok(out) => println!("{out}"),
-            Err(e) => {
-                eprintln!("session-bridge call: {e:#}");
+        } => {
+            if let Err(e) = print_until_signal(call_output(&tool, &opencode_caller)).await {
+                diag::note(&format!("call: {e:#}"));
                 std::process::exit(2);
             }
-        },
-        Command::Operator { action } => match until_signal(operator_output(action)).await {
-            Ok(out) => println!("{out}"),
-            Err(e) => {
-                eprintln!("session-bridge operator: {e:#}");
+        }
+        Command::Operator { action } => {
+            if let Err(e) = print_until_signal(operator_output(action)).await {
+                diag::note(&format!("operator: {e:#}"));
                 std::process::exit(2);
             }
-        },
+        }
         Command::Filter { profile, pid } => filter_cmd(&profile, pid).await,
         Command::CodexFilter { profile } => codex_filter_cmd(&profile).await,
         Command::OpencodeFilter { profile } => {
