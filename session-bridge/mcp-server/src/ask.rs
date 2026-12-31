@@ -82,7 +82,7 @@ pub(crate) fn configure_target_auth(
 /// The wrapper text of a fork held to `roots`: it may look up what it does not know well.
 pub fn lookup_prefix(roots: &[PathBuf]) -> String {
     let folders: Vec<_> = roots.iter().map(|r| r.display().to_string()).collect();
-    format!("A peer session asks you this. You are a fork of the session: a temporary copy that may read and must change nothing. Answer from what you already know; when the answer rests on something you know only by its title or did not check, read it first with Read, Grep and Glob, which work in this copy although the other tools are gone. You may read these folders and no other: {}. Give every call an absolute path, and give Grep no `glob`. Say if you do not know.\n\nQuestion: ", folders.join(", "))
+    format!("A peer session asks you this. You are a fork of the session: a temporary copy that may read and must change nothing. Answer from what you already know; when the answer rests on something you know only by its title or did not check, read it first with Read, Grep and Glob, which work in this copy although the other tools are gone. You may read these folders and no other: {}. Give every call an absolute path, and give Grep no `glob`; a Grep skips files whose names look like secrets. Say if you do not know.\n\nQuestion: ", folders.join(", "))
 }
 
 /// Claude Code attaches the file of an `@/path` in the `-p` text before the first request, with no

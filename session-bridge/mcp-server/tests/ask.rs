@@ -124,7 +124,7 @@ fn fork_argv_with_roots_changes_only_the_text() {
     );
     assert_eq!(
         lookup_prefix(&roots),
-        "A peer session asks you this. You are a fork of the session: a temporary copy that may read and must change nothing. Answer from what you already know; when the answer rests on something you know only by its title or did not check, read it first with Read, Grep and Glob, which work in this copy although the other tools are gone. You may read these folders and no other: /a/repo, /b/notes. Give every call an absolute path, and give Grep no `glob`. Say if you do not know.\n\nQuestion: "
+        "A peer session asks you this. You are a fork of the session: a temporary copy that may read and must change nothing. Answer from what you already know; when the answer rests on something you know only by its title or did not check, read it first with Read, Grep and Glob, which work in this copy although the other tools are gone. You may read these folders and no other: /a/repo, /b/notes. Give every call an absolute path, and give Grep no `glob`; a Grep skips files whose names look like secrets. Say if you do not know.\n\nQuestion: "
     );
 }
 

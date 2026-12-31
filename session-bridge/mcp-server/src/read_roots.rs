@@ -25,14 +25,16 @@ const SECRET_NAMES: [&str; 13] = [
     "terraform.tfvars",
 ];
 const SECRET_PREFIXES: [&str; 1] = ["secrets."];
-const SECRET_SUFFIXES: [&str; 14] = [
-    ".env", ".pem", ".key", ".p12", ".pfx", ".jks", ".tfvars", ".tfstate", ".enc", ".ppk", ".p8",
-    ".gpg", ".kdbx", ".asc",
+const SECRET_SUFFIXES: [&str; 15] = [
+    ".env", ".envrc", ".pem", ".key", ".p12", ".pfx", ".jks", ".tfvars", ".tfstate", ".enc",
+    ".ppk", ".p8", ".gpg", ".kdbx", ".asc",
 ];
 /// A private key has one of these names, alone or before a mark such as `_old`; `.pub` is public.
 const SSH_KEYS: [&str; 4] = ["id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"];
 /// Environment files, alone or before a mark such as `~` or `.local`.
 const ENV_FILES: [&str; 2] = [".env", ".envrc"];
+/// The end of a copy: it is as secret as the name before it.
+const COPY_SUFFIXES: [&str; 5] = ["~", ".bak", ".old", ".orig", ".swp"];
 /// Folders whose contents are secret wherever they are.
 const SECRET_DIRS: [&str; 8] = [
     ".ssh",
@@ -54,8 +56,20 @@ const PLAIN_SECRET_DIRS: [&str; 6] = [
     "credentials",
 ];
 /// A `credentials` name is a secret with one of these or with no extension, not as source code.
-const DATA_EXTENSIONS: [&str; 8] = [
-    ".json", ".toml", ".yaml", ".yml", ".ini", ".xml", ".txt", ".csv",
+const DATA_EXTENSIONS: [&str; 13] = [
+    ".json",
+    ".toml",
+    ".yaml",
+    ".yml",
+    ".ini",
+    ".xml",
+    ".txt",
+    ".csv",
+    ".tsv",
+    ".conf",
+    ".cfg",
+    ".cnf",
+    ".properties",
 ];
 
 /// Why a fork held to `roots` may not make this call of Read, Grep or Glob, or `None` when it
@@ -79,19 +93,21 @@ pub fn grep_exclusions() -> String {
     let mut globs: Vec<String> = names.map(|n| any_case(n)).collect();
     globs.extend(SECRET_PREFIXES.map(|p| format!("{}*", any_case(p))));
     globs.extend(SECRET_SUFFIXES.map(|s| format!("*{}", any_case(s))));
+    // Every copy goes, also one of a plain file.
+    globs.extend(COPY_SUFFIXES.map(|s| format!("*{}", any_case(s))));
     for key in SSH_KEYS.map(any_case) {
         globs.push(format!("{key}[!a-zA-Z0-9]*"));
         globs.push(key);
     }
     // The bare names are in `SECRET_NAMES`.
     globs.extend(ENV_FILES.map(|n| format!("{}[!a-zA-Z0-9]*", any_case(n))));
+    globs.push(format!("*{}[!a-zA-Z0-9]*", any_case(".env")));
     // `.claude-plugin` goes too: a glob cannot except one name.
     globs.extend(
         [
             ".claude",
             ".claude-*",
             "*secret*.json",
-            "*.env.*",
             "service-account*.json",
         ]
         .map(any_case),
@@ -136,7 +152,7 @@ fn judge(tool: &str, input: &Value, cwd: Option<&Path>, roots: &[PathBuf]) -> Re
         "Grep" => "path",
         "Glob" => {
             if input["pattern"].as_str().is_none_or(leaves_folder) {
-                return Err("give a Glob `pattern` with no `..` that does not start at `/`, and the folder in `path`".into());
+                return Err("give a Glob `pattern` with no part that can match `..` (two dots or two `[...]`) that does not start at `/`, and the folder in `path`".into());
             }
             "path"
         }
@@ -176,15 +192,17 @@ fn judge(tool: &str, input: &Value, cwd: Option<&Path>, roots: &[PathBuf]) -> Re
         }
         _ => format!("that path cannot be opened: give another absolute path, {inside}"),
     })?;
-    let Some(root) = roots.iter().find(|r| real.starts_with(r)) else {
+    // The nearest one, so the order of nested folders does not matter.
+    let holds = roots.iter().filter(|r| real.starts_with(r));
+    let Some(root) = holds.max_by_key(|r| r.components().count()) else {
         return Err(format!(
             "that path is outside the folders this fork may read: give an absolute path {inside}"
         ));
     };
-    // The part of the path as given that lies below the root, however the root was reached.
+    // The part of the path as given that lies below a root, however the root was reached.
     let below_given = path
         .ancestors()
-        .find(|a| a.canonicalize().is_ok_and(|real| real == *root))
+        .find(|a| a.canonicalize().is_ok_and(|real| roots.contains(&real)))
         .and_then(|a| path.strip_prefix(a).ok())
         .unwrap_or(&path);
     let below_real = real.strip_prefix(root).unwrap_or(&real);
@@ -265,7 +283,9 @@ fn is_secret_name(name: &str) -> bool {
             .filter_map(|n| name.strip_prefix(n))
             .any(|rest| !rest.starts_with(|c: char| c.is_ascii_alphanumeric()))
     };
-    SECRET_NAMES.contains(&name)
+    let copy = |end: &&str| name.strip_suffix(*end).is_some_and(is_secret_name);
+    COPY_SUFFIXES.iter().any(copy)
+        || SECRET_NAMES.contains(&name)
         || SECRET_DIRS.contains(&name)
         // The profile folders of Claude Code; `.claude-plugin` holds a manifest, not a login.
         || name == ".claude"
@@ -274,7 +294,11 @@ fn is_secret_name(name: &str) -> bool {
         || SECRET_SUFFIXES.iter().any(|s| name.ends_with(s))
         || (marked(&SSH_KEYS) && !name.ends_with(".pub"))
         || marked(&ENV_FILES)
-        || name.contains(".env.")
+        // `prod.env~`, `prod.env.bak`; `a.envoy.yaml` is no environment file.
+        || name.match_indices(".env").any(|(i, env)| {
+            let rest = &name[i + env.len()..];
+            rest.starts_with(|c: char| !c.is_ascii_alphanumeric())
+        })
         || (name.ends_with(".json")
             && (name.contains("secret") || name.starts_with("service-account")))
         || (name.contains("credentials")

@@ -284,7 +284,8 @@ field `Read`, `Grep` and `Glob` have no limit of folders. With a folder in the l
   that starts with `~`, has `..` or has outer space, a name that says it holds secrets, a Grep
   with a `glob`, and a Glob `pattern` that is absolute or can leave the folder.
 - A Grep also skips the names that look like secrets, and with them a few harmless ones such as
-  `id_rsa.pub` and `.claude-plugin/`; Read still opens those.
+  `id_rsa.pub`, `.claude-plugin/` and every backup copy (`~`, `.bak`, `.old`, `.orig`, `.swp`);
+  Read still opens those, but not the copy of a secret name.
 - A secret in a file with a plain name can still be read: Read opens it, whether git ignores it or
   not, and a Grep over a folder prints it unless git ignores it. A Grep whose `path` is itself an
   ignored folder or file prints it too.

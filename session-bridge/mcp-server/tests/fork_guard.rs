@@ -299,6 +299,34 @@ fn any_of_the_roots_will_do() {
 }
 
 #[test]
+fn the_nearest_of_nested_roots_decides_in_any_order() {
+    let t = tree();
+    let (repo, keys) = (t.repo.as_path(), t.repo.join("keys"));
+    let read = json!({"file_path": t.at("repo/keys/x.txt")});
+    for roots in [[repo, &keys], [&keys, repo]] {
+        let out = guard_in(&roots, &call(&t.top, "Read", read.clone()));
+        assert_goes_on(&out, &format!("{roots:?}"));
+    }
+}
+
+/// A folder above the roots may have any name: only the part below a root is judged.
+#[test]
+fn a_link_between_nested_roots_is_judged_below_a_root() {
+    let dir = tempfile::tempdir().unwrap();
+    let repo = dir.path().canonicalize().unwrap().join("private/repo");
+    let docs = repo.join("docs");
+    std::fs::create_dir_all(&docs).unwrap();
+    std::fs::write(docs.join("a.md"), "x").unwrap();
+    symlink("docs/a.md", repo.join("link.md")).unwrap();
+    symlink("docs/a.md", repo.join("b.pem")).unwrap();
+    let read = |name| call(&repo, "Read", json!({"file_path": repo.join(name)}));
+    let out = guard_in(&[&repo, &docs], &read("link.md"));
+    assert_goes_on(&out, "link.md");
+    let why = reason(&guard_in(&[&repo, &docs], &read("b.pem")), "b.pem");
+    assert!(why.contains("secret"), "{why}");
+}
+
+#[test]
 fn a_path_outside_every_root_is_denied() {
     let t = tree();
     let root = t.repo.display().to_string();
@@ -578,7 +606,10 @@ fn a_grep_skips_every_name_that_read_refuses() {
         f/secrets/x f/secret/x f/private/x f/certs/x f/Keys/x f/credentials/x f/a.pem/x
         f/my-credentials/x
         d/.env~ d/.ENV-prod d/.env_old d/.envrc.local d/.envrc~ d/prod.env.bak d/Prod.ENV.bak
-        d/credentials.csv d/aws-credentials-prod.CSV";
+        d/credentials.csv d/aws-credentials-prod.CSV
+        d/prod.env~ d/Prod.ENV-old d/credentials.tsv d/credentials.conf d/credentials.cfg
+        d/credentials.properties d/prod.envrc d/credentials.json.bak d/credentials.json~ d/a.pem.bak
+        d/A.KEY.OLD d/.npmrc~ d/.credentials.json.swp d/a.pem.orig~";
     // Names that only look like secret ones: Read and Grep get them.
     const PLAIN: &str = "
         p/a.rs p/env.rs p/private p/keys p/certs p/secret p/secrets p/keys.rs p/id_allocator.rs
