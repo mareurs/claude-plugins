@@ -75,7 +75,7 @@ fn now_rfc() -> String {
 
 #[test]
 fn fork_argv_is_pinned() {
-    let got = fork_argv("S", "Q", "{}", &[]);
+    let got = fork_argv("S", "Q", "{}", None);
     let wrapped = format!("{WRAPPER_PREFIX}Q");
     let want: Vec<String> = [
         "-p",
@@ -114,8 +114,8 @@ fn fork_argv_is_pinned() {
 #[test]
 fn fork_argv_with_roots_changes_only_the_text() {
     let roots = [PathBuf::from("/a/repo"), PathBuf::from("/b/notes")];
-    let plain = fork_argv("S", "Q", "{}", &[]);
-    let reading = fork_argv("S", "Q", "{}", &roots);
+    let plain = fork_argv("S", "Q", "{}", None);
+    let reading = fork_argv("S", "Q", "{}", Some(&roots));
     assert_eq!(reading.len(), plain.len());
     assert_eq!(reading[..reading.len() - 1], plain[..plain.len() - 1]);
     assert_eq!(
@@ -132,7 +132,7 @@ fn fork_argv_with_roots_changes_only_the_text() {
 fn fork_argv_with_roots_leaves_no_mention_to_expand() {
     let roots = [PathBuf::from("/a/repo")];
     let sent = |question: &str| {
-        let text = fork_argv("S", question, "{}", &roots).pop().unwrap();
+        let text = fork_argv("S", question, "{}", Some(&roots)).pop().unwrap();
         text.strip_prefix(&lookup_prefix(&roots))
             .expect(&text)
             .to_string()
@@ -149,13 +149,13 @@ fn fork_argv_with_roots_leaves_no_mention_to_expand() {
         assert_eq!(sent(question), want, "{question:?}");
     }
     // The folder names are part of the same text.
-    let text = fork_argv("S", "Q", "{}", &[PathBuf::from("/a/my @/x")])
+    let text = fork_argv("S", "Q", "{}", Some(&[PathBuf::from("/a/my @/x")]))
         .pop()
         .unwrap();
     assert!(text.contains("no other: /a/my @ /x. "), "{text}");
     // Without folders the text is as it is.
     assert_eq!(
-        fork_argv("S", "see @/x", "{}", &[]).pop().unwrap(),
+        fork_argv("S", "see @/x", "{}", None).pop().unwrap(),
         format!("{WRAPPER_PREFIX}see @/x")
     );
 }
@@ -203,7 +203,8 @@ fn fork_settings_give_the_guard_its_roots() {
     }
     std::fs::write(top.join("out.txt"), "x").unwrap();
     let exe = Path::new(env!("CARGO_BIN_EXE_session-bridge"));
-    let v: serde_json::Value = serde_json::from_str(&fork_settings(exe, &roots).unwrap()).unwrap();
+    let v: serde_json::Value =
+        serde_json::from_str(&fork_settings(exe, Some(&roots)).unwrap()).unwrap();
     let hook = &v["hooks"]["PreToolUse"][0]["hooks"][0];
     assert_eq!(hook["onFailure"], "block");
     let command = hook["command"].as_str().unwrap();
@@ -233,7 +234,7 @@ async fn a_target_that_is_not_claude_refuses_roots() {
         &target,
         "main:1",
         &args,
-        &[dir.path().to_path_buf()],
+        Some(&[dir.path().to_path_buf()]),
         &Roots {
             proc_root: dir.path().join("proc"),
             socks: dir.path().join("socks"),
@@ -253,7 +254,7 @@ fn fork_argv_keeps_the_parents_tool_list_so_the_fork_reads_its_cache() {
     // A tool taken out of the list changes the cached prefix: the fork then writes the whole
     // context again (0.621 USD against 0.036 USD, measured 2026-12-13). A permission rule and
     // the `fork-guard` hook limit the fork instead (README, Fork limits).
-    let argv = fork_argv("S", "Q", "{}", &[]);
+    let argv = fork_argv("S", "Q", "{}", None);
     for flag in ["--tools", "--disallowedTools", "--disallowed-tools"] {
         assert!(
             !argv.iter().any(|a| a == flag),
@@ -273,7 +274,7 @@ fn fork_argv_keeps_the_parents_tool_list_so_the_fork_reads_its_cache() {
 #[test]
 fn fork_argv_keeps_a_flag_looking_question_as_one_element_after_the_separator() {
     let q = "--resume other-id";
-    let argv = fork_argv("S", q, "{}", &[]);
+    let argv = fork_argv("S", q, "{}", None);
     let sep = argv.iter().position(|a| a == "--").unwrap();
     assert_eq!(argv.len(), sep + 2, "exactly one element after --");
     assert_eq!(argv[sep + 1], format!("{WRAPPER_PREFIX}{q}"));
@@ -284,7 +285,7 @@ fn fork_argv_keeps_a_flag_looking_question_as_one_element_after_the_separator() 
 
 #[test]
 fn the_fork_names_no_model_so_it_runs_on_the_sessions_own_and_reads_its_cache() {
-    let argv = fork_argv("S", "Q", "{}", &[]);
+    let argv = fork_argv("S", "Q", "{}", None);
     assert!(!argv.iter().any(|a| a == "--model"), "{argv:?}");
 }
 
@@ -293,7 +294,7 @@ fn fork_settings_run_this_binary_as_the_guard_of_every_tool() {
     let dir = tempfile::tempdir().unwrap();
     let exe = dir.path().join("it's a bridge");
     std::fs::copy("/bin/true", &exe).unwrap();
-    let v: serde_json::Value = serde_json::from_str(&fork_settings(&exe, &[]).unwrap()).unwrap();
+    let v: serde_json::Value = serde_json::from_str(&fork_settings(&exe, None).unwrap()).unwrap();
     let entry = &v["hooks"]["PreToolUse"][0];
     assert!(entry.get("matcher").is_none(), "no matcher: every tool");
     let command = entry["hooks"][0]["command"].as_str().unwrap();
@@ -308,15 +309,15 @@ fn a_guard_that_cannot_run_gives_no_settings() {
     let plain = dir.path().join("not-executable");
     std::fs::write(&plain, "").unwrap();
     assert!(matches!(
-        fork_settings(&plain, &[]),
+        fork_settings(&plain, None),
         Err(BridgeError::NoForkGuard(_))
     ));
     assert!(matches!(
-        fork_settings(&dir.path().join("gone"), &[]),
+        fork_settings(&dir.path().join("gone"), None),
         Err(BridgeError::NoForkGuard(_))
     ));
     assert!(matches!(
-        fork_settings(dir.path(), &[]),
+        fork_settings(dir.path(), None),
         Err(BridgeError::NoForkGuard(_))
     ));
 }
@@ -436,7 +437,7 @@ async fn ask_runs_in_target_cwd_and_profile_with_env_scrubbed() {
     for k in LEAKS {
         std::env::set_var(k, "leak");
     }
-    let r = ask(&fake_bin(), &f.target, "main:1", "why?", 20, &f.state, &[]).await;
+    let r = ask(&fake_bin(), &f.target, "main:1", "why?", 20, &f.state, None).await;
     for (k, v) in LEAKS.iter().zip(saved) {
         match v {
             Some(v) => std::env::set_var(k, v),
@@ -460,7 +461,7 @@ async fn ask_runs_in_target_cwd_and_profile_with_env_scrubbed() {
     assert!(out.contains("claudecode=unset"), "{out}");
     assert!(out.contains("hooks_off=unset unset"), "{out}");
     assert!(out.contains("bridge_child=1"), "{out}");
-    let guard = fork_settings(&std::env::current_exe().unwrap(), &[]).unwrap();
+    let guard = fork_settings(&std::env::current_exe().unwrap(), None).unwrap();
     assert!(out.contains(&format!("--settings {guard}")), "{out}");
     assert!(out.contains("--fork-session"), "{out}");
     assert!(out.contains("--no-session-persistence"), "{out}");
@@ -473,7 +474,7 @@ async fn ask_appends_to_the_log_and_reports_billed_profile() {
     let sess = f.cfg.join("projects/p1");
     std::fs::create_dir_all(&sess).unwrap();
     std::fs::write(sess.join("sess-1.jsonl"), "{}").unwrap();
-    let r = ask(&fake_bin(), &f.target, "main:1", "q", 20, &f.state, &[])
+    let r = ask(&fake_bin(), &f.target, "main:1", "q", 20, &f.state, None)
         .await
         .unwrap();
     assert_eq!(r.billed_profile, f.target.profile);
@@ -510,7 +511,7 @@ async fn ask_default_bound(
         "q",
         timeout_s,
         &f.state,
-        &[],
+        None,
         Some(DAILY_BOUND_USD),
     )
     .await
@@ -602,7 +603,7 @@ async fn the_restored_cost_is_not_charged_to_the_ask() {
         "q",
         20,
         &f.state,
-        &[],
+        None,
         Some(2.0),
     )
     .await
@@ -621,7 +622,7 @@ async fn the_restored_cost_is_not_charged_to_the_ask() {
         "q",
         20,
         &f.state,
-        &[],
+        None,
         Some(2.0),
     )
     .await
@@ -645,7 +646,7 @@ async fn the_cost_state_of_another_session_is_not_a_baseline() {
         "q",
         20,
         &f.state,
-        &[],
+        None,
         None,
     )
     .await
@@ -666,7 +667,7 @@ async fn a_total_below_the_restored_cost_is_counted_whole_not_free() {
         "q",
         20,
         &f.state,
-        &[],
+        None,
         None,
     )
     .await
@@ -782,7 +783,7 @@ async fn no_bound_means_no_refusal_and_the_ask_is_still_logged() {
         "q",
         20,
         &f.state,
-        &[],
+        None,
         None,
     )
     .await
@@ -794,7 +795,7 @@ async fn no_bound_means_no_refusal_and_the_ask_is_still_logged() {
 async fn ask_times_out_and_kills_the_child() {
     let f = fx();
     std::fs::write(f.cfg.join("fake-sleep"), "").unwrap();
-    let err = ask(&fake_bin(), &f.target, "main:1", "q", 1, &f.state, &[])
+    let err = ask(&fake_bin(), &f.target, "main:1", "q", 1, &f.state, None)
         .await
         .unwrap_err();
     assert!(matches!(err, BridgeError::Timeout(1)), "{err:?}");
@@ -816,7 +817,7 @@ async fn ask_reports_a_missing_binary() {
         "q",
         5,
         &f.state,
-        &[],
+        None,
     )
     .await
     .unwrap_err();
@@ -830,7 +831,7 @@ async fn ask_says_that_the_folder_of_the_target_is_gone_and_charges_nothing() {
     let mut f = fx();
     let gone = f.cwd.with_file_name("gone");
     f.target.launch_cwd = PathBuf::from(format!("{} (deleted)", gone.display()));
-    let err = ask(&fake_bin(), &f.target, "main:1", "q", 5, &f.state, &[])
+    let err = ask(&fake_bin(), &f.target, "main:1", "q", 5, &f.state, None)
         .await
         .unwrap_err();
     assert_eq!(
@@ -878,7 +879,7 @@ async fn timeout_is_metered_in_the_log() {
     assert_eq!(FAILED_ASK_CHARGE_USD, 0.10);
     let f = fx();
     std::fs::write(f.cfg.join("fake-sleep"), "").unwrap();
-    let err = ask(&fake_bin(), &f.target, "main:1", "q", 1, &f.state, &[])
+    let err = ask(&fake_bin(), &f.target, "main:1", "q", 1, &f.state, None)
         .await
         .unwrap_err();
     assert!(matches!(err, BridgeError::Timeout(1)), "{err:?}");
@@ -891,7 +892,7 @@ async fn a_dropped_ask_is_metered_in_the_log() {
     let f = fx();
     std::fs::write(f.cfg.join("fake-sleep"), "").unwrap();
     let bin = fake_bin();
-    let asking = ask(&bin, &f.target, "main:1", "q", 20, &f.state, &[]);
+    let asking = ask(&bin, &f.target, "main:1", "q", 20, &f.state, None);
     let cut = tokio::time::timeout(std::time::Duration::from_millis(500), asking).await;
     assert!(cut.is_err(), "the fork still ran: {cut:?}");
     assert_metered_failure(&f, "cancelled");
@@ -901,7 +902,7 @@ async fn a_dropped_ask_is_metered_in_the_log() {
 async fn unparseable_output_is_metered() {
     let f = fx();
     std::fs::write(f.cfg.join("fake-garbage"), "").unwrap();
-    let err = ask(&fake_bin(), &f.target, "main:1", "q", 20, &f.state, &[])
+    let err = ask(&fake_bin(), &f.target, "main:1", "q", 20, &f.state, None)
         .await
         .unwrap_err();
     assert!(matches!(err, BridgeError::BadForkOutput(_)), "{err:?}");
@@ -913,7 +914,7 @@ async fn missing_total_cost_usd_is_an_error_not_zero() {
     assert!(parse_fork_output(r#"{"result":"x","usage":{}}"#).is_err());
     let f = fx();
     std::fs::write(f.cfg.join("fake-nocost"), "").unwrap();
-    let err = ask(&fake_bin(), &f.target, "main:1", "q", 20, &f.state, &[])
+    let err = ask(&fake_bin(), &f.target, "main:1", "q", 20, &f.state, None)
         .await
         .unwrap_err();
     assert!(matches!(err, BridgeError::BadForkOutput(_)), "{err:?}");
@@ -950,7 +951,7 @@ fn timeout_is_clamped() {
 async fn ask_refuses_a_relative_binary() {
     let f = fx();
     for bad in ["bin/claude", "./claude", "../claude", "claude"] {
-        let err = ask(bad, &f.target, "main:1", "q", 5, &f.state, &[])
+        let err = ask(bad, &f.target, "main:1", "q", 5, &f.state, None)
             .await
             .unwrap_err();
         assert!(
@@ -998,19 +999,19 @@ async fn failed_ask_log_write_does_not_mask_the_original_error() {
     std::fs::write(&blocker, "").unwrap();
     let state = blocker.join("state"); // create_dir_all fails: the parent is a regular file
     std::fs::write(f.cfg.join("fake-sleep"), "").unwrap();
-    let err = ask(&fake_bin(), &f.target, "main:1", "q", 1, &state, &[])
+    let err = ask(&fake_bin(), &f.target, "main:1", "q", 1, &state, None)
         .await
         .unwrap_err();
     assert!(matches!(err, BridgeError::Timeout(1)), "{err:?}");
     std::fs::remove_file(f.cfg.join("fake-sleep")).unwrap();
     std::fs::write(f.cfg.join("fake-garbage"), "").unwrap();
-    let err = ask(&fake_bin(), &f.target, "main:1", "q", 20, &state, &[])
+    let err = ask(&fake_bin(), &f.target, "main:1", "q", 20, &state, None)
         .await
         .unwrap_err();
     assert!(matches!(err, BridgeError::BadForkOutput(_)), "{err:?}");
     // The success path keeps its rule: a failed append fails the ask.
     std::fs::remove_file(f.cfg.join("fake-garbage")).unwrap();
-    let err = ask(&fake_bin(), &f.target, "main:1", "q", 20, &state, &[])
+    let err = ask(&fake_bin(), &f.target, "main:1", "q", 20, &state, None)
         .await
         .unwrap_err();
     assert!(matches!(err, BridgeError::Io(_)), "{err:?}");

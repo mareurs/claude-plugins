@@ -129,7 +129,6 @@ fn operator_refuses_a_bad_root() {
     std::fs::create_dir(dir.path().join("sub")).unwrap();
     for bad in [
         serde_json::json!([dir.path().join("sub/..")]),
-        serde_json::json!([]),
         serde_json::json!(["src"]),
         serde_json::json!([""]),
         serde_json::json!([missing]),
@@ -143,9 +142,12 @@ fn operator_refuses_a_bad_root() {
         assert!(err.contains("readRoots"), "{bad}: {err}");
         assert!(!err.contains("no live session"), "{bad}: {err}");
     }
-    // Control: a folder that exists passes the check, and the session is then looked up.
-    let err = roots_error(serde_json::json!([dir.path()]));
-    assert!(err.contains("no live session matches"), "{err}");
+    // Control: a folder that exists passes the check, and so does the empty list (no reads); the
+    // session is then looked up.
+    for good in [serde_json::json!([dir.path()]), serde_json::json!([])] {
+        let err = roots_error(good);
+        assert!(err.contains("no live session matches"), "{err}");
+    }
 }
 
 /// A process that the discovery takes for a Claude Code session: it is named `claude`, and its
@@ -192,12 +194,12 @@ fn operator_ask_hands_its_roots_to_the_fork() {
     )
     .unwrap();
 
-    let ask = |read_roots: Option<&std::path::Path>| {
+    let ask = |read_roots: Option<&[&std::path::Path]>| {
         let mut input = serde_json::json!({
-            "key": format!("fake:{pid}"), "sessionId": id, "text": "hello",
+            "key": format!("fake:{pid}"), "sessionId": id, "text": "hello @/x",
         });
-        if let Some(root) = read_roots {
-            input["readRoots"] = serde_json::json!([root]);
+        if let Some(roots) = read_roots {
+            input["readRoots"] = serde_json::json!(roots);
         }
         let mut child = Command::new(env!("CARGO_BIN_EXE_session-bridge"))
             .args(["operator", "ask"])
@@ -228,16 +230,24 @@ fn operator_ask_hands_its_roots_to_the_fork() {
         std::fs::read_to_string(cfg.join("fake-out.txt")).unwrap()
     };
 
-    let call = ask(Some(&repo));
+    let call = ask(Some(&[&repo]));
     let flag = format!("fork-guard --read-root '{}' || exit 2", repo.display());
     assert!(call.contains(&flag), "{call}");
-    let prompt = format!("-- {}hello", lookup_prefix(std::slice::from_ref(&repo)));
+    let prompt = format!(
+        "-- {}hello @ /x",
+        lookup_prefix(std::slice::from_ref(&repo))
+    );
+    assert!(call.contains(&prompt), "{call}");
+
+    let call = ask(Some(&[]));
+    assert!(call.contains("fork-guard --no-reads || exit 2"), "{call}");
+    let prompt = format!("-- {WRAPPER_PREFIX}hello @ /x");
     assert!(call.contains(&prompt), "{call}");
 
     let call = ask(None);
-    assert!(!call.contains("--read-root"), "{call}");
+    assert!(call.contains("fork-guard || exit 2"), "{call}");
     assert!(
-        call.contains(&format!("-- {WRAPPER_PREFIX}hello")),
+        call.contains(&format!("-- {WRAPPER_PREFIX}hello @/x")),
         "{call}"
     );
 }

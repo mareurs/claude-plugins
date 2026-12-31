@@ -392,7 +392,7 @@ async fn ask_target_and_send_refuse_an_agy_target() {
         &target,
         "kat:1",
         &serde_json::from_value(serde_json::json!({"target": A, "question": "q"})).unwrap(),
-        &[],
+        None,
         &roots,
         &state,
     )

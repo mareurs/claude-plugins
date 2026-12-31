@@ -273,9 +273,10 @@ cannot run. A bridge server that was started before an upgrade keeps its old cod
 restarts or reloads the plugin. `scripts/fork-probe.sh` shows what really runs.
 
 **Reading named folders.** `session-bridge operator ask` (a question from a local program, JSON on
-stdin: `{"key","sessionId","text","readRoots"?}`) takes `readRoots`, a non-empty list of absolute
-paths of existing folders, for a Claude Code target only; `ask_session` does not take it. The fork
-is then told to look up what it does not know well, has 180 s instead of 90, and its guard
+stdin: `{"key","sessionId","text","readRoots"?}`) takes `readRoots`, a list of absolute
+paths of existing folders, for a Claude Code target only; `ask_session` does not take it. An empty
+list means that the fork reads nothing (`fork-guard --no-reads` refuses every call); without the
+field `Read`, `Grep` and `Glob` have no limit of folders. With a folder in the list the fork is told to look up what it does not know well, has 180 s instead of 90, and its guard
 (`fork-guard --read-root`) holds it to those folders.
 
 - The guard judges the real path a call names (a relative one, or a search with no `path`, from the
@@ -288,7 +289,7 @@ is then told to look up what it does not know well, has 180 s instead of 90, and
   not, and a Grep over a folder prints it unless git ignores it. A Grep whose `path` is itself an
   ignored folder or file prints it too.
 - Claude Code attaches the file of an `@` mention in the prompt with no tool call, so the guard
-  never sees it. With `readRoots` an `@` mention in the question is not expanded: the bridge puts
+  never sees it. With `readRoots`, empty or not, an `@` mention in the question is not expanded: the bridge puts
   a space after each `@` that does not follow a letter or a digit.
 
 The bridge clears inherited authentication before starting a child. It loads only
