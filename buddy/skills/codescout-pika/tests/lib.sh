@@ -12,11 +12,11 @@ section() {
     printf '%s' "$body"
 }
 
-# run_on <db> <SQL>: run the SQL on the db with :since_id=0 and :home_project='home'. The parameters go
+# run_on <db> <SQL>: run the SQL, read-only, on the db with :since_id=0 and :home_project='home'. The parameters go
 # through -cmd: sqlite3 3.55.0 ends `.parameter set` with status 1, and as an argument that stops it
 # before the query, with no output.
 run_on() {
-    printf '%s;\n' "$2" | sqlite3 -batch -cmd ".parameter set :since_id 0" -cmd ".parameter set :home_project 'home'" "$1"
+    printf '%s;\n' "$2" | sqlite3 -batch -readonly -cmd ".timeout 5000" -cmd ".parameter set :since_id 0" -cmd ".parameter set :home_project 'home'" "$1"
 }
 
 # count_of <heading prefix> [<filter on the result columns>]: the rows the section returns on $DB. No
