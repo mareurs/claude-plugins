@@ -556,6 +556,7 @@ const rows = [
   ["a } in double quotes does not end ${…}", `echo \${N:-"}'"}\n${door("EOF")}`, "heredoc"],
   ["a } in single quotes does not end ${…}", `echo \${N:-'}"'}\n${door("EOF")}`, "heredoc"],
   ["$'don\\'t' in ${…}", `echo \${N:-$'don\\'t'}\n${door("EOF")}`, "heredoc"],
+  ["<(…) in ${…}", `cat \${N:-<(echo a # it's\n)}\n${door("EOF")}`, "heredoc"],
   ["a quote in the pattern of \"${…}\"", `echo "\${N%'"'*}"\n${door("EOF")}`, "heredoc"],
   ["the same after a subscript with a $", `z=(a); i=0; echo "\${z[$i]%'"'}"\n${door("EOF")}`, "heredoc"],
   ["the same after a nested subscript", `z=(a); b=(0); echo "\${z[b[0]]%'"'}"\n${door("EOF")}`, "heredoc"],
@@ -577,8 +578,8 @@ process.stdout.write(JSON.stringify(rows.map(([name, cmd, want]) => ({ name, cmd
 JS
 )
 LN=$(printf '%s' "$LEX_ROWS" | jq 'length')
-if [[ "$LN" != "83" ]]; then
-    bad "opener table has 83 rows" "got $LN"
+if [[ "$LN" != "84" ]]; then
+    bad "opener table has 84 rows" "got $LN"
 fi
 for ((i = 0; i < LN; i++)); do
     name=$(printf '%s' "$LEX_ROWS" | jq -r ".[$i].name")

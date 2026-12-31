@@ -367,6 +367,7 @@ function readShell(s) {
       else if (s[i] === '$' && s[i + 1] === "'" && quotes) i = singleQuotes(i + 2, true);
       else if (s[i] === '"') i = doubleQuotes(i);
       else if (s[i] === '$' || s[i] === '`') i = expansion(i, inDouble);
+      else if (!inDouble && /[<>]/.test(s[i]) && s[i + 1] === '(') i = commands(i + 2, true);
       else i += 1;
     }
     return i + 1;
