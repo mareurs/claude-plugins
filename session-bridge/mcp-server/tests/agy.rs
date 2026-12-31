@@ -523,7 +523,7 @@ async fn agy_hook_normalizes_camel_case_and_delivers_addressed_and_broadcast_not
         &[caller.clone(), target.clone()],
         serde_json::from_value(serde_json::json!({
             "title": "Heads up",
-            "body": "API changed",
+            "body": "API changed:\n\n- one\n\t- nested\n\n```\nfn x()\n```",
             "to": A
         }))
         .unwrap(),
@@ -565,10 +565,13 @@ async fn agy_hook_normalizes_camel_case_and_delivers_addressed_and_broadcast_not
     let v: serde_json::Value = serde_json::from_str(&out).unwrap();
     let sys = &v["injectSteps"][0]["systemMessage"];
     assert!(sys["systemMessage"].as_str().unwrap().contains("Heads up"));
-    assert!(sys["systemMessage"]
-        .as_str()
-        .unwrap()
-        .contains("API changed"));
+    // The model reads the lines as the sender wrote them.
+    assert!(
+        sys["systemMessage"].as_str().unwrap().contains(
+            "\n<cross-session-message>\nAPI changed:\n\n- one\n\t- nested\n\n```\nfn x()\n```\n</cross-session-message>\n"
+        ),
+        "{out}"
+    );
     assert_eq!(
         sys.as_object().unwrap().keys().collect::<Vec<_>>(),
         ["systemMessage"],

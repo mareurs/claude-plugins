@@ -8,36 +8,21 @@
 //! its text says, and the text names `post_notice(to=...)` as the way back.
 
 use crate::agy_send::MESSAGE_TITLE;
-use crate::deliver::{clean, reply_call, AUTHORITY};
+use crate::deliver::{clean, clean_body, reply_call, wrap_message, AUTHORITY};
 use std::io::Write;
 use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::time::Duration;
 
-/// The tag Claude Code puts around a message from another session.
-const TAG: &str = "cross-session-message";
-
 /// How long a connect or a write may take before the notice goes to the queue instead.
 const IO_TIMEOUT: Duration = Duration::from_secs(2);
-
-/// `s` with no control character left, except that a line break stays, and with every
-/// `<cross-session-message` or `</cross-session-message` made harmless. A notice text can then
-/// neither close the wrapper early nor open a second one that claims another sender.
-fn tame(s: &str) -> String {
-    let kept: String = s
-        .chars()
-        .map(|c| if c == '\n' || !c.is_control() { c } else { ' ' })
-        .collect();
-    kept.replace(&format!("</{TAG}"), &format!("[/{TAG}"))
-        .replace(&format!("<{TAG}"), &format!("[{TAG}"))
-}
 
 /// The notice as the text of a message: title, body, refs, that it is information, and the way back.
 /// `reply_to` is the session id that the receiver answers (`reply_call`). The fixed title of a
 /// `send_message` says nothing, and a receiver shows the first line as the preview: it is left out.
 pub fn notice_text(reply_to: &str, title: &str, body: &str, refs: &[String]) -> String {
     let title = if title == MESSAGE_TITLE { "" } else { title };
-    let mut parts = vec![tame(title), tame(body)];
+    let mut parts = vec![clean(title), clean_body(body)];
     let refs: Vec<String> = refs.iter().map(|r| clean(r)).collect();
     if !refs.is_empty() {
         parts.push(format!("Refs: {}", refs.join(", ")));
@@ -47,14 +32,9 @@ pub fn notice_text(reply_to: &str, title: &str, body: &str, refs: &[String]) -> 
     parts.join("\n")
 }
 
-/// The text of the user message: `notice_text` in the wrapper with the sender's name. `sender`
-/// names the sending session (it is one line, without a double quote).
+/// The text of the user message: `notice_text` in the wrapper with the name of the sending session.
 pub fn content(sender: &str, reply_to: &str, title: &str, body: &str, refs: &[String]) -> String {
-    let sender = clean(sender).replace('"', "'");
-    format!(
-        "<{TAG} from-name=\"{sender}\">\n{}\n</{TAG}>",
-        notice_text(reply_to, title, body, refs)
-    )
+    wrap_message(Some(sender), &notice_text(reply_to, title, body, refs))
 }
 
 /// The wire line for `content`, with its newline. `msg_id` is a unique id.
