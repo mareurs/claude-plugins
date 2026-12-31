@@ -14,6 +14,8 @@ set -uo pipefail
 unset CS_TEST_ALL
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=lib/runtime-shims.sh
+. "$REPO/tests/lib/runtime-shims.sh"
 PASS=0
 FAIL=0
 ok()   { echo "  PASS: $1"; PASS=$((PASS + 1)); }
@@ -21,6 +23,9 @@ fail() { echo "  FAIL: $1"; FAIL=$((FAIL + 1)); }
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/run-all-tier-XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
+# The wake probe runs only above the runtime floor, so the versions must not be those of the host.
+make_runtime_shims "$TMP/shims" 22.0.0 3.12.0
+export PATH="$TMP/shims:$PATH"
 
 make_tree() {
   local root="$1"
