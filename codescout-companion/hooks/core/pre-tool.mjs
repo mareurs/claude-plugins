@@ -195,10 +195,10 @@ export async function worktreeDenyReason(input, io) {
 // unquoted heredoc (`<<EOF`), a double-quoted JSON argument or a double-quoted `--body` the
 // shell runs the backticks and expands the `$` before codescout reads a byte, with no report.
 //
-// Checked, only when the command (heredoc bodies stripped) runs `codescout call`,
+// Checked, only when the command, without its comments and heredoc bodies, runs `codescout call`,
 // `codescout box`, `codescout doc create` or `codescout doc update` at an unquoted position,
 // with or without a path prefix:
-//   - an unquoted `<<` / `<<-` whose delimiter is bare;
+//   - an unquoted `<<` / `<<-` whose delimiter word, any word, holds no quote and no backslash;
 //   - for call and box only: a double-quoted word that starts with `{` and holds an unescaped
 //     backtick or `$`;
 //   - for doc create|update only: a double-quoted word that directly follows `--body`
@@ -208,44 +208,251 @@ export async function worktreeDenyReason(input, io) {
 // `codescout doc get|find|…`, and anything inside single quotes. `<<'EOF'`, `<<"EOF"` and
 // `<<\EOF` are safe; `<<<` takes no body; `--body -` and `--body '…'` are safe.
 //
-// The detection is a port, line for line, of the Rust: the two repositories cannot share a
-// The one heredoc opener pattern: group 1 and 2 are a quoted delimiter, group 3 a bare one.
-const HEREDOC_OPEN = /<<-?\s*(?:'([A-Za-z_][A-Za-z0-9_]*)'|"([A-Za-z_][A-Za-z0-9_]*)"|([A-Za-z_][A-Za-z0-9_]*))/;
-// The same pattern, anchored at `lastIndex`, for the quote-aware scan.
-const HEREDOC_OPEN_AT = new RegExp(HEREDOC_OPEN.source, 'y');
+// The detection has the rules of the Rust: the two repositories cannot share a file,
+// so the table of the Rust unit test is repeated in ../door-shell-guard.test.sh.
+
+// The heredoc that the `<<` or `<<-` at `at` opens. The delimiter word runs, as in bash, to an unquoted
+// blank, newline or one of `; & | < > ( )`. A quote or a backslash anywhere in it makes the body
+// literal. Null: no word follows, or it starts on the next line (`<<` + backslash-newline).
+function heredocOpener(s, at) {
+  let i = at + 2;
+  const stripTabs = s[i] === '-';
+  if (stripTabs) i += 1;
+  while (s[i] === ' ' || s[i] === '\t') i += 1;
+  if (s.startsWith('\\\n', i)) return null;
+  const from = i;
+  let delimiter = '';
+  let bare = true;
+  while (i < s.length && !/[ \t\n;&|<>()]/.test(s[i])) {
+    if (s.startsWith('\\\n', i)) {
+      i += 2;
+      continue;
+    }
+    if (s[i] === '$' && /['"]/.test(s.charAt(i + 1))) i += 1;
+    const c = s[i];
+    if (c === "'" || c === '"') {
+      const close = s.indexOf(c, i + 1);
+      const end = close === -1 ? s.length : close;
+      delimiter += s.slice(i + 1, end);
+      bare = false;
+      i = end + 1;
+    } else if (c === '\\') {
+      delimiter += s.charAt(i + 1);
+      bare = false;
+      i += 2;
+    } else {
+      delimiter += c;
+      i += 1;
+    }
+  }
+  return i === from ? null : { at, end: i, delimiter, bare, stripTabs };
+}
+
+// The index after the heredoc body that starts at `i`, terminator line included. The terminator is
+// the exact delimiter (`<<-` strips leading tabs). In a bare body a backslash-newline joins two lines
+// first. In `$(…)` the `)` may stand on the terminator's line: then the body ends in front of that text.
+function heredocEnd(s, i, { delimiter, bare, stripTabs }, inSubstitution) {
+  while (i < s.length) {
+    let line = '';
+    let end;
+    for (let from = i; ; from = end + 1) {
+      const newline = s.indexOf('\n', from);
+      end = newline === -1 ? s.length : newline;
+      let text = end;
+      while (text > from && s[text - 1] === '\\') text -= 1;
+      const joins = bare && newline !== -1 && (end - text) % 2 === 1;
+      line += s.slice(from, joins ? end - 1 : end);
+      if (!joins) break;
+    }
+    if (stripTabs) line = line.replace(/^\t+/, '');
+    if (line === delimiter) return Math.min(end + 1, s.length);
+    if (inSubstitution && line.startsWith(delimiter) && line.includes(')', delimiter.length)) {
+      return end - (line.length - delimiter.length);
+    }
+    i = end + 1;
+  }
+  return s.length;
+}
+
+// The index after the arithmetic whose `((` or `[` is at `i`, or null. `((` is arithmetic only when
+// the `)` of its inner parenthesis is followed at once by the second one.
+function arithmeticEnd(s, i) {
+  const open = s[i];
+  if (open !== '[' && !s.startsWith('((', i)) return null;
+  const close = open === '[' ? ']' : ')';
+  let depth = 0;
+  for (let at = open === '[' ? i : i + 1; at < s.length; at += 1) {
+    if (s[at] === open) depth += 1;
+    else if (s[at] === close) {
+      depth -= 1;
+      if (depth > 0) continue;
+      if (open === '[') return at + 1;
+      return s[at + 1] === ')' ? at + 2 : null;
+    }
+  }
+  return null;
+}
+
+// The name in a `${…}` and an operator that takes a pattern.
+const PATTERN_OPERATOR = /[\w@*![\]]*[#%/^,]/y;
+
+// Reads `s` by the quote rules of bash. Returns
+//   text   — `s`, same length, each character of a comment or a heredoc body a space (newlines stay);
+//   quoted — per index, whether the character is inside quotes;
+//   events — in order, what the shell expands: `{ at, delimiter, bare }` for a heredoc opener,
+//            `{ at, open }` for a backtick or a `$` in the double quotes that open at `open`.
+// `$(…)`, `<(…)`, `${…}` and backticks start fresh quote rules, also inside double quotes, so an opener in
+// `"$(cat <<'EOF'` counts. Arithmetic is skipped: the `<<` of `$((1<<2))` opens nothing.
+function readShell(s) {
+  const quoted = new Uint8Array(s.length);
+  const events = [];
+  const blanks = [];
+  // A backtick region ends at its closing backtick, even inside an open quote.
+  let limit = s.length;
+  // The heredocs whose body has not started.
+  let pending = [];
+
+  function singleQuotes(i, ansi) {
+    const from = i;
+    while (i < limit && s[i] !== "'") i += ansi && s[i] === '\\' ? 2 : 1;
+    quoted.fill(1, from, i);
+    return i + 1;
+  }
+
+  function doubleQuotes(open) {
+    let i = open + 1;
+    while (i < limit && s[i] !== '"') {
+      quoted[i] = 1;
+      if (s[i] === '\\') {
+        quoted[i + 1] = 1;
+        i += 2;
+      } else if (s[i] === '$' || s[i] === '`') {
+        events.push({ at: i, open });
+        i = expansion(i, true);
+      } else {
+        i += 1;
+      }
+    }
+    return i + 1;
+  }
+
+  // `i` is at a `$` or a backtick.
+  function expansion(i, inDouble) {
+    if (s[i] === '`') {
+      const outer = limit;
+      let close = i + 1;
+      while (close < outer && s[close] !== '`') close += s[close] === '\\' ? 2 : 1;
+      limit = Math.min(close, outer);
+      commands(i + 1, false);
+      limit = outer;
+      return close + 1;
+    }
+    const arithmetic = arithmeticEnd(s, i + 1);
+    if (arithmetic !== null) return arithmetic;
+    if (s[i + 1] === '(') return commands(i + 2, true);
+    if (s[i + 1] === '{') return parameter(i + 2, inDouble);
+    return i + 1;
+  }
+
+  // `${…}`: here a `#` starts no comment and a `<<` opens nothing. In double quotes a `'` quotes only in a
+  // pattern (`"${x%'"'}"`): in the word of `"${x:-it's}"` it is text, as zsh and `bash --posix` read it.
+  function parameter(i, inDouble) {
+    PATTERN_OPERATOR.lastIndex = i;
+    const quotes = !inDouble || PATTERN_OPERATOR.test(s);
+    while (i < limit && s[i] !== '}') {
+      if (s[i] === '\\') i += 2;
+      else if (s[i] === "'" && quotes) i = singleQuotes(i + 1, false);
+      else if (s[i] === '$' && s[i + 1] === "'" && quotes) i = singleQuotes(i + 2, true);
+      else if (s[i] === '"') i = doubleQuotes(i);
+      else if (s[i] === '$' || s[i] === '`') i = expansion(i, inDouble);
+      else i += 1;
+    }
+    return i + 1;
+  }
+
+  // Commands up to the end or, in `$(…)` and `<(…)`, up to its `)`. A heredoc whose body has not started there is
+  // read at the next newline outside it, before those that wait outside.
+  function commands(i, inSubstitution) {
+    const waitOutside = pending;
+    pending = [];
+    let depth = 0;
+    let wordStart = true;
+    while (i < limit) {
+      const c = s[i];
+      const first = wordStart;
+      wordStart = /[ \t\n;&|()<>]/.test(c);
+      if (c === '\\') {
+        wordStart = first && s[i + 1] === '\n';
+        i += 2;
+      } else if (c === "'") {
+        i = singleQuotes(i + 1, false);
+      } else if (c === '"') {
+        i = doubleQuotes(i);
+      } else if (c === '$' && s[i + 1] === "'") {
+        i = singleQuotes(i + 2, true);
+      } else if (c === '$' || c === '`') {
+        i = expansion(i, false);
+      } else if (c === '#' && first) {
+        const newline = s.indexOf('\n', i);
+        const end = newline === -1 ? limit : Math.min(newline, limit);
+        blanks.push([i, end]);
+        i = end;
+      } else if (s.startsWith('<<', i)) {
+        // Null for `<<<` too: its third `<` starts no word.
+        const opener = heredocOpener(s, i);
+        if (opener) {
+          pending.push(opener);
+          events.push(opener);
+        }
+        wordStart = !opener;
+        i = opener ? opener.end : i + 2;
+      } else if ((c === '<' || c === '>') && s[i + 1] === '(') {
+        i = commands(i + 2, true);
+      } else if (c === '\n') {
+        i += 1;
+        for (const opener of pending) {
+          const end = heredocEnd(s.slice(0, limit), i, opener, inSubstitution);
+          blanks.push([i, end]);
+          i = end;
+        }
+        pending = [];
+      } else if (c === '(') {
+        const arithmetic = arithmeticEnd(s, i);
+        if (arithmetic === null) depth += 1;
+        i = arithmetic ?? i + 1;
+      } else if (c === ')') {
+        i += 1;
+        if (depth > 0) depth -= 1;
+        else if (inSubstitution) break;
+      } else {
+        i += 1;
+      }
+    }
+    pending.push(...waitOutside);
+    return i;
+  }
+
+  commands(0, false);
+  let text = '';
+  let at = 0;
+  for (const [from, to] of blanks) {
+    text += s.slice(at, from) + s.slice(from, to).replace(/[^\n]/g, ' ');
+    at = to;
+  }
+  return { text: text + s.slice(at), quoted, events };
+}
 
 // Group 1 is the `codescout` word: an invocation counts only where that word sits unquoted.
 // Group 2 is set for `doc create|update`, unset for call and box. The `d` flag gives the
 // word's index.
 const DOOR_INVOCATION = /(?:^|[\s;&|(])((?:\S*\/)?codescout)\s+(?:call|box|(doc\s+(?:create|update)))\b/dg;
 
-// Whether index `pos` of `s` sits inside a quoted span, by the quote rules of the scan below:
-// single quotes take every character literally, double quotes open and close outside single
-// quotes, and a backslash outside single quotes escapes the next character.
-function isQuotedAt(s, pos) {
-  let inSingle = false;
-  let inDouble = false;
-  let i = 0;
-  while (i < pos && i < s.length) {
-    const c = String.fromCodePoint(s.codePointAt(i));
-    i += c.length;
-    if (c === '\\' && !inSingle) {
-      if (i < s.length) i += String.fromCodePoint(s.codePointAt(i)).length;
-    } else if (c === "'" && !inDouble) {
-      inSingle = !inSingle;
-    } else if (c === '"' && !inSingle) {
-      inDouble = !inDouble;
-    }
-  }
-  return inSingle || inDouble;
-}
-
-// The door invocations in `s` that have the `codescout` word unquoted:
+// The door invocations in a command that `readShell` read, the `codescout` word unquoted:
 // `{ callOrBox, docVerb }` (`call` / `box`, and `doc create|update`).
-function doorInvocationsIn(s) {
+function doorInvocationsIn({ text, quoted }) {
   const found = { callOrBox: false, docVerb: false };
-  for (const m of s.matchAll(DOOR_INVOCATION)) {
-    if (isQuotedAt(s, m.indices[1][0])) continue;
+  for (const m of text.matchAll(DOOR_INVOCATION)) {
+    if (quoted[m.indices[1][0]]) continue;
     if (m[2] !== undefined) found.docVerb = true;
     else found.callOrBox = true;
   }
@@ -269,85 +476,28 @@ function quoteFollowsBodyFlag(s, quote) {
   return head === '' || /\s/u.test(Array.from(head).pop());
 }
 
-// Drop each heredoc's body and terminator line; keep the opener line. `<<<` (here-string)
-// takes no body and opens nothing.
-function stripHeredocBodies(command) {
-  if (!command.includes('<<')) return command;
-  let out = '';
-  let awaiting = null;
-  for (const line of command.split('\n')) {
-    if (awaiting !== null) {
-      // A terminator is the delimiter alone on its line; `<<-` allows leading tabs.
-      if (line.trim() === awaiting) awaiting = null;
-      continue;
-    }
-    out += `${line}\n`;
-    if (!line.includes('<<<')) {
-      const c = HEREDOC_OPEN.exec(line);
-      if (c) awaiting = c[1] ?? c[2] ?? c[3] ?? null;
-    }
-  }
-  return out;
-}
-
 const firstChars = (s, n) => Array.from(s).slice(0, n).join('');
 
 // `{ kind: 'heredoc', delimiter, invoked }`, `{ kind: 'json', excerpt, invoked }`,
 // `{ kind: 'body', excerpt, invoked }`, or null. `invoked` is what the command runs, so the
 // refusal can name the example that fits.
 function doorShellHazard(command) {
-  const s = stripHeredocBodies(command);
-  const invoked = doorInvocationsIn(s);
+  const shell = readShell(command);
+  const invoked = doorInvocationsIn(shell);
   if (!invoked.callOrBox && !invoked.docVerb) return null;
-
-  let inSingle = false;
-  let inDouble = false;
-  // Start index while inside a double-quoted word that starts with `{` (call / box only).
-  let jsonWord = null;
-  // Start index while inside a double-quoted word that follows `--body` (doc verbs only).
-  let bodyWord = null;
-  let i = 0;
-  while (i < s.length) {
-    const cp = s.codePointAt(i);
-    const c = String.fromCodePoint(cp);
-    const step = c.length;
-    if (c === '\\' && !inSingle) {
-      // Inside single quotes a backslash is literal; everywhere else it escapes the next character.
-      i += step;
-      if (i < s.length) i += String.fromCodePoint(s.codePointAt(i)).length;
+  for (const { open, bare, delimiter } of shell.events) {
+    if (open === undefined) {
+      if (bare) return { kind: 'heredoc', delimiter, invoked };
       continue;
     }
-    if (c === "'" && !inDouble) {
-      inSingle = !inSingle;
-    } else if (c === '"' && !inSingle) {
-      inDouble = !inDouble;
-      jsonWord = inDouble && invoked.callOrBox && s[i + step] === '{' ? i + step : null;
-      bodyWord = inDouble && invoked.docVerb && quoteFollowsBodyFlag(s, i) ? i + step : null;
-    } else if (c === '<' && !inSingle && !inDouble && s.startsWith('<<', i)) {
-      if (s.startsWith('<<<', i)) {
-        i += 3;
-        continue;
-      }
-      HEREDOC_OPEN_AT.lastIndex = i;
-      const cap = HEREDOC_OPEN_AT.exec(s);
-      if (cap) {
-        if (cap[3] !== undefined) return { kind: 'heredoc', delimiter: cap[3], invoked };
-        // A quoted delimiter: skip the opener whole so its quotes do not toggle the quote state.
-        i += cap[0].length;
-        continue;
-      }
-      i += 2;
-      continue;
-    } else if ((c === '`' || c === '$') && inDouble) {
-      // The body word is the more specific diagnosis: it wins over the JSON wording.
-      if (bodyWord !== null) {
-        return { kind: 'body', excerpt: firstChars(s.slice(bodyWord).split('"')[0], 40), invoked };
-      }
-      if (jsonWord !== null) {
-        return { kind: 'json', excerpt: firstChars(s.slice(jsonWord), 40), invoked };
-      }
+    // The body word is the more specific diagnosis: it wins over the JSON wording.
+    const word = command.slice(open + 1);
+    if (invoked.docVerb && quoteFollowsBodyFlag(shell.text, open)) {
+      return { kind: 'body', excerpt: firstChars(word.split('"')[0], 40), invoked };
     }
-    i += step;
+    if (invoked.callOrBox && word.startsWith('{')) {
+      return { kind: 'json', excerpt: firstChars(word, 40), invoked };
+    }
   }
   return null;
 }
@@ -657,7 +807,7 @@ function* sddRemovalPaths(command, cwd) {
   const separators = /^(?:&&|\|\||[;&|\n()])$/;
   let base = cwd;
   let words = [];
-  for (const [token] of (stripHeredocBodies(command) + '\n').matchAll(tokens)) {
+  for (const [token] of (readShell(command).text + '\n').matchAll(tokens)) {
     if (token.startsWith('#')) continue;
     if (!separators.test(token)) {
       words.push(token);
