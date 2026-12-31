@@ -538,6 +538,9 @@ const rows = [
   ["parentheses inside $(…)", `x="$( (echo a); echo "it's" )"\n${door("EOF")}`, "heredoc"],
   ["a case pattern does not end $(…)",
    `x="$(case "$HOME x" in (a) ;; b|*) echo "it's";; esac)"\n${door("EOF")}`, "heredoc"],
+  ["a case on $(…)", `x="$(case $(uname $(echo -s)) in *) echo "it's";; esac)"\n${door("EOF")}`, "heredoc"],
+  ["a case on \"$(…)\" with quotes in it", `x="$(case "$(echo "a b")" in *) echo "it's";; esac)"\n${door("EOF")}`, "heredoc"],
+  ["a case on backticks, ${…} and an escaped blank", `x="$(case \`echo a\`\${N:-a b}\\ c in *) echo "it's";; esac)"\n${door("EOF")}`, "heredoc"],
   ["esac ends the case", `x="$(case a in a) echo b;; esac)" y="it's"\n${door("EOF")}`, "heredoc"],
   ["case as an argument is no statement", `x="$(echo case a in)" y="it's"\n${door("EOF")}`, "heredoc"],
   ["a comment ends with its backticks", `x=\`true # it\`; ${door("EOF")}`, "heredoc"],
@@ -582,6 +585,8 @@ const rows = [
   ["$[z[1]<<2] before a bare heredoc", `echo $[z[1]<<2]\n${door("EOF")}`, "heredoc"],
   ["a[1<<2]= before a bare heredoc", `z[1<<2]=x\n${door("EOF")}`, "heredoc"],
   ["a[b[0]<<A]+= before a bare heredoc", `z[z[0]<<A]+=x\n${door("EOF")}`, "heredoc"],
+  ["a=([1<<2]=x) before a bare heredoc", `z=([1<<2]=x)\n${door("EOF")}`, "heredoc"],
+  ["a door call in a subscript", "declare -A m; m[$(codescout call doc \"{`id`}\")x]=1", "json"],
   ["a [1] that is no subscript", `echo a[1] <<'A'\nit's\nA\n${door("EOF")}`, "heredoc"],
   ["$((1<<2)) before a bare heredoc", `echo $((1<<2))\n${door("EOF")}`, "heredoc"],
   ["(( that is two subshells", `((${door("EOF")}\n); true)`, "heredoc"],
@@ -590,8 +595,8 @@ process.stdout.write(JSON.stringify(rows.map(([name, cmd, want]) => ({ name, cmd
 JS
 )
 LN=$(printf '%s' "$LEX_ROWS" | jq 'length')
-if [[ "$LN" != "95" ]]; then
-    bad "opener table has 95 rows" "got $LN"
+if [[ "$LN" != "100" ]]; then
+    bad "opener table has 100 rows" "got $LN"
 fi
 for ((i = 0; i < LN; i++)); do
     name=$(printf '%s' "$LEX_ROWS" | jq -r ".[$i].name")

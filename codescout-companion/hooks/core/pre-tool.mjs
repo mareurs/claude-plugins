@@ -293,10 +293,12 @@ function arithmeticEnd(s, i) {
   return null;
 }
 
-// The index after the subscript of an assignment (`a[1<<2]=x`) whose `[` is at `i`, or null.
+// The index after the subscript of an assignment (`a[1<<2]=x`, `a=([1<<2]=x)`) whose `[` is at `i`, or
+// null. Null too when a command runs in it: that text must be read.
 function subscriptEnd(s, i) {
   const end = arithmeticEnd(s, i);
-  return end !== null && /^\+?=/.test(s.slice(end, end + 2)) && !s.slice(i, end).includes('\n') ? end : null;
+  if (end === null || !/^\+?=/.test(s.slice(end, end + 2))) return null;
+  return /\n|`|\$\(/.test(s.slice(i, end)) ? null : end;
 }
 
 // The match of a sticky pattern at `i`, or null.
@@ -310,8 +312,13 @@ const PATTERN_OPERATOR = /[\w@*!]*(?:\[(?:[^[\]]|\[[^\]]*\])*\])?[#%/^,]/y;
 
 // The head of a `case` statement: until its `esac`, a `)` ends a pattern, not the `$(…)` around it.
 // It counts only where a command can start: `$(echo case a in)` holds none.
-const CASE_HEAD =
-  /(?<=(?:^|[;&|()`{!]|(?<!\\)\n|\b(?:then|do|else|elif|if|while|until))[ \t]*)case[ \t\n]+(?:"[^"]*"|'[^']*'|[^\s"'])+[ \t\n]+in\b/y;
+// Its subject is one word, which may hold `$(…)` (one nested pair of parentheses), `${…}` and quotes.
+const SUBSTITUTION = /\$\((?:[^()]|\([^()]*\))*\)|\$\{[^}]*\}|`[^`]*`/.source;
+const CASE_SUBJECT = `(?:${SUBSTITUTION}|"(?:${SUBSTITUTION}|(?!\\$[({])[^"\`])*"|'[^']*'|\\\\[^]|(?!\\$[({])[^\\s"'\`\\\\])+`;
+const CASE_HEAD = new RegExp(
+  `(?<=(?:^|[;&|()\`{!]|(?<!\\\\)\\n|\\b(?:then|do|else|elif|if|while|until))[ \\t]*)case[ \\t\\n]+${CASE_SUBJECT}[ \\t\\n]+in\\b`,
+  'y',
+);
 
 // Reads `s` by the quote rules of bash. Returns
 //   text   — `s`, same length, each character of a comment or a heredoc body a space (newlines stay);
@@ -428,7 +435,7 @@ function readShell(s) {
         }
         wordStart = !opener;
         i = opener ? opener.end : end;
-      } else if (c === '[' && !first && (subscript = subscriptEnd(s, i)) !== null) {
+      } else if (c === '[' && (subscript = subscriptEnd(s, i)) !== null) {
         i = subscript;
       } else if ((c === '<' || c === '>') && s[i + 1] === '(') {
         wordStart = false;
