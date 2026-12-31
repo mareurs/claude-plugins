@@ -440,12 +440,12 @@ const rows = [
    "echo \"{$UNSET}\" | codescout call doc -; cat <<EOF\nplain\nEOF", "json", "$UNSET}\" | codescout call doc -; cat <<E"],
   ["JSON piped into the door, and no other start",
    "PATH=/bin:$PATH; echo \"{$UNSET}\" | codescout call doc -", "json", "$UNSET}\" | codescout call doc -"],
-  ["the apostrophes hide the JSON argument from the gate's own scan, not from the tail",
-   "cd /src/tree; codescout box list # don't\ncodescout call doc \"{`date`}\" # won't\ncat <<EOF\nplain\nEOF", "heredoc", "`date`}\" # won't"],
+  ["apostrophes in comments do not hide the JSON argument between them",
+   "cd /src/tree; codescout box list # don't\ncodescout call doc \"{`date`}\" # won't\ncat <<EOF\nplain\nEOF", "json", "`date`}\" # won't"],
   ["the same with a second door call after it",
-   "codescout box list # don't\ncodescout call doc \"{`date`}\" # won't\ncodescout box list\ncat <<EOF\nplain\nEOF", "heredoc", "`date`}\" # won't"],
+   "codescout box list # don't\ncodescout call doc \"{`date`}\" # won't\ncodescout box list\ncat <<EOF\nplain\nEOF", "json", "`date`}\" # won't"],
   ["the same for a --body word",
-   "cd /src/tree; codescout box list # don't\ncodescout doc update ID --body \"`date`\" # won't\ncat <<EOF\nplain\nEOF", "heredoc", "`date`\" # won't"],
+   "cd /src/tree; codescout box list # don't\ncodescout doc update ID --body \"`date`\" # won't\ncat <<EOF\nplain\nEOF", "body", "`date`\" # won't"],
   ["set before the JSON that is piped into the door",
    "K=1; echo \"{$K}\" | codescout call doc -", "none", ""],
 ];
@@ -465,6 +465,129 @@ for ((i = 0; i < AN; i++)); do
     [[ "$want" == "body" ]] && hint="--body - <<'EOF'"
     check "around $((i + 1)): $name" Bash "$cmd" "$want" "$hint"
     [[ "$want" == "none" ]] || found "around $((i + 1)), the live text: $name" "$cmd" "$live"
+done
+
+# --- What the shell reads as an opener ------------------------------------------------------------
+# Quotes, comments, `$(…)`, arithmetic and the delimiter word. Each row was run in bash 5.3, the two that
+# say so in `bash --posix`: a refused row runs live text and a door call. Name, command, expectation.
+LEX_ROWS=$(node --input-type=module - <<'JS'
+const door = (word, body = "`id`", end = word) => `codescout box b add --text body - <<${word}\n${body}\n${end}`;
+const rows = [
+  // An opener that is only text.
+  ["a quoted <<X on the line before", `echo 'use <<X'\n${door("EOF")}`, "heredoc"],
+  ["a double-quoted <<X on the line before", `echo "use <<X"\n${door("EOF")}`, "heredoc"],
+  ["an escaped <<X on the line before", `echo \\<\\<X\n${door("EOF")}`, "heredoc"],
+  ["a quoted << word that spans lines", `echo 'a\ncat <<X\nb'\n${door("EOF")}`, "heredoc"],
+  ["a comment that names <<EOF above", `# <<EOF\n${door("EOF")}`, "heredoc"],
+  ["a comment that names <<X after a command", `true;# <<X\n${door("EOF")}`, "heredoc"],
+  ["a quoted <<X before a quoted heredoc", `echo 'use <<X'\n${door("'EOF'", "`id`", "EOF")}`, "none"],
+  ["a door call named only in a comment", "# codescout box list\ncat <<EOF\n`id`\nEOF", "none"],
+  // Quotes that open nothing.
+  ["an apostrophe in a comment", `true # the box's entries\n${door("EOF")}`, "heredoc"],
+  ["an apostrophe in a comment, JSON word", "true # the box's entries\ncodescout call doc \"{$x}\"", "json"],
+  ["an apostrophe in a comment, --body word", "true # the box's entries\ncodescout doc update ID --body \"$x\"", "body"],
+  ["an apostrophe in a comment, quoted heredoc", `true # the box's entries\n${door("'EOF'", "`id`", "EOF")}`, "none"],
+  ["a # inside a word starts no comment", `echo a#b; ${door("EOF")}`, "heredoc"],
+  ["a comment after a continued line", `true \\\n# it's\n${door("EOF")}`, "heredoc"],
+  ["a continued word with a # starts no comment", `echo a\\\n#b; ${door("EOF")}`, "heredoc"],
+  ["$'don\\'t' before", `echo $'don\\'t'\n${door("EOF")}`, "heredoc"],
+  ["$'don\\'t' before a quoted heredoc", `echo $'don\\'t'\n${door("'EOF'", "`id`", "EOF")}`, "none"],
+  ["$' inside double quotes is no ANSI-C quote", `echo "a $'b"\n${door("EOF")}`, "heredoc"],
+  ["an apostrophe in the body of a quoted heredoc", `cat <<\\A\nit's\nA\n${door("EOF")}`, "heredoc"],
+  // The delimiter word.
+  ["<<1", door("1"), "heredoc"],
+  ["<<EOF-2", door("EOF-2"), "heredoc"],
+  ["<<- strips the tabs before the terminator", `cat <<-'1'\n\tit's\n\t1\n${door("EOF")}`, "heredoc"],
+  ["<<'1'", door("'1'", "`id`", "1"), "none"],
+  ["<<\"1\"", door("\"1\"", "`id`", "1"), "none"],
+  ["<<\\1", door("\\1", "`id`", "1"), "none"],
+  ["<<E'O'F", door("E'O'F", "`id`", "EOF"), "none"],
+  ["<<'A B'", door("'A B'", "`id`", "A B"), "none"],
+  ["<<$'A' ends at A", `cat <<$'A'\nit's\nA\n${door("EOF")}`, "heredoc"],
+  ["a - in a quoted delimiter word", `cat <<'A'-2\nit's\nA-2\n${door("EOF")}`, "heredoc"],
+  ["a delimiter ends at a |", `cat <<'A'|cat\nit's\nA\n${door("EOF")}`, "heredoc"],
+  ["<<'EOF-2' ends at EOF-2, not at EOF", `${door("'EOF-2'", "EOF\ncat <<X\n`id`\nX", "EOF-2")}`, "none"],
+  ["<<E'O'F, then a bare one", `cat <<E'O'F\nx\nEOF\n${door("EOF")}`, "heredoc"],
+  ["an indented terminator does not end a quoted body", door("'EOF'", "  EOF\ncat <<X\n`id`\nX", "EOF"), "none"],
+  ["backslash-newline joins the lines of a bare body", `cat <<A\nx\\\nA\nit's\nA\n${door("EOF")}`, "heredoc"],
+  ["two backslashes join nothing", `cat <<A\nx\\\\\nA\n${door("EOF")}`, "heredoc"],
+  ["a quoted body joins nothing", `cat <<'A'\nit's\\\nA\n${door("EOF")}`, "heredoc"],
+  ["A) ends no body outside $(…)", `cat <<'A'\nA)\nit's\nA\n${door("EOF")}`, "heredoc"],
+  // More than one opener on a line.
+  ["<<'A' and <<B on one line", "cat <<'A' && codescout box b add --text body - <<B\na\nA\n`id`\nB", "heredoc"],
+  ["<<'A' <<'B' on one line", "cat <<'A' && codescout box b add --text body - <<'B'\na\nA\n`id`\nB", "none"],
+  ["a door call after two bodies", `cat <<'A' <<'B'\nit's\nA\nit's\nB\n${door("EOF")}`, "heredoc"],
+  ["a here-string beside an opener", "cat <<<word; codescout box b add --text body - <<EOF\n`id`\nEOF", "heredoc"],
+  ["a here-string beside a quoted opener", "codescout box b add --text body - <<'EOF' <<<word\n`id` it's\nEOF\ntrue", "none"],
+  // Substitution starts fresh quote rules, also inside double quotes.
+  ["a commit message heredoc in \"$(…)\", then a door call",
+   `git commit -m "$(cat <<'EOF'\nsay "hi, it's\nEOF\n)"\n${door("EOF")}`, "heredoc"],
+  ["the same with a quoted door heredoc",
+   `git commit -m "$(cat <<'EOF'\nsay "hi, it's\ncodescout box list\nEOF\n)"\n${door("'EOF'", "`id`", "EOF")}`, "none"],
+  ["a commit message that names a door call",
+   "git commit -m \"$(cat <<'EOF'\nsay \"hi\"\ncodescout box list <<X\n\"it's\"\nEOF\n)\"; cat <<EOF\n`id`\nEOF", "none"],
+  ["EOF) ends a body inside $(…)", `x=$(cat <<'EOF'\nit's\nEOF)\n${door("EOF")}`, "heredoc"],
+  ["\"$(echo \"it's\")\" before", `echo "$(echo "it's")"\n${door("EOF")}`, "heredoc"],
+  ["a door call inside \"$(…)\"", `x="$(${door("EOF")}\n)"`, "heredoc"],
+  ["a door call inside \"$(…)\", quoted heredoc", `x="$(${door("'EOF'", "`id`", "EOF")}\n)"`, "none"],
+  ["an apostrophe in backticks", `echo "a \`echo don\\'t\` b" "\`echo "it's"\`"\n${door("EOF")}`, "heredoc"],
+  ["EOF) ends a body inside <(…)", `cat <(cat <<'A'\nit's\nA)\n${door("EOF")}`, "heredoc"],
+  ["parentheses inside $(…)", `x="$( (echo a); echo "it's" )"\n${door("EOF")}`, "heredoc"],
+  ["a comment ends with its backticks", `x=\`true # it\`; ${door("EOF")}`, "heredoc"],
+  ["a door call that is only quoted", "echo 'run codescout box list'; cat <<EOF\n`id`\nEOF", "none"],
+  // The command word in quotes.
+  ["a quoted path is a door call", `"$HOME/bin/${door("EOF").replace(" ", '" ')}`, "heredoc"],
+  ["a quoted path before a --body word", "'/opt/codescout' doc update ID --body \"`id`\"", "body"],
+  ["the quoted name is a door call", `"codescout" ${door("EOF").slice(10)}`, "heredoc"],
+  ["a path and its verb in one quoted text are no door call",
+   "echo \"/opt/codescout box list\"; cat <<EOF\n`id`\nEOF", "none"],
+  ["a quoted text that ends in the name is no door call",
+   "echo \"run codescout\" box; cat <<EOF\n`id`\nEOF", "none"],
+  ["a newline inside $(…) does not start the body",
+   `cat <<'A'; echo $(echo 'x\nA\nb')\nits\nA\n${door("EOF")}`, "heredoc"],
+  ["the same outside quotes", `cat <<'A'; echo $(echo x\necho 'y\nA\nb')\nits\nA\n${door("EOF")}`, "heredoc"],
+  ["$(…) closes on the opener line", `echo $(cat <<'A')\nit's\nA\n${door("EOF")}`, "heredoc"],
+  ["a body that $(…) leaves open comes first", `cat <<'A'; echo $(cat <<'B')\nx\nB\nit's\nA\n${door("EOF")}`, "heredoc"],
+  ["a # after <(…) is inside the word", `cat <(echo a)#'x\n${door("'EOF'", "`id`", "EOF")}\ncat <<X\n\`id\`\nX\n'`, "none"],
+  ["two heredoc queues: <(…) and the line", `cat <<'A' - <(cat <<'B'\nit's\nB\n)\nit's\nA\n${door("EOF")}`, "heredoc"],
+  // `${…}`.
+  ["$${ opens nothing", `echo "$\${"\n${door("EOF")}`, "heredoc"],
+  ["a # in ${…} starts no comment", `echo \${N/ #/_}; ${door("EOF")}`, "heredoc"],
+  ["a } in double quotes does not end ${…}", `echo \${N:-"}'"}\n${door("EOF")}`, "heredoc"],
+  ["a } in single quotes does not end ${…}", `echo \${N:-'}"'}\n${door("EOF")}`, "heredoc"],
+  ["$'don\\'t' in ${…}", `echo \${N:-$'don\\'t'}\n${door("EOF")}`, "heredoc"],
+  ["<(…) in ${…}", `cat \${N:-<(echo a # it's\n)}\n${door("EOF")}`, "heredoc"],
+  ["a quote in the pattern of \"${…}\"", `echo "\${N%'"'*}"\n${door("EOF")}`, "heredoc"],
+  ["the same after a subscript with a $", `z=(a); i=0; echo "\${z[$i]%'"'}"\n${door("EOF")}`, "heredoc"],
+  ["the same after a nested subscript", `z=(a); b=(0); echo "\${z[b[0]]%'"'}"\n${door("EOF")}`, "heredoc"],
+  ["bash --posix: an apostrophe in the word of \"${…}\"", `echo "\${N:-the box's owner}"\n${door("EOF")}`, "heredoc"],
+  ["bash --posix: the same before a --body word",
+   "echo \"${1:-don't}\"\ncodescout doc update ID --body \"`id`\"", "body"],
+  // A --body word on the next line.
+  ["--body, backslash-newline, live text", "codescout doc update ID --body \\\n  \"run `id`\"", "body"],
+  ["the same with a name set before it", "K=1; codescout doc update ID --body \\\n  \"$K\"", "none"],
+  ["--body=, backslash-newline, live text", "codescout doc update ID --body=\\\n\"run `id`\"", "body"],
+  ["--bodyx is another flag", "codescout doc update ID --bodyx \\\n  \"run `id`\"", "none"],
+  // A shift is no opener.
+  ["((z=1<<2)) before a bare heredoc", `((z=1<<2))\n${door("EOF")}`, "heredoc"],
+  ["$[z[1]<<2] before a bare heredoc", `echo $[z[1]<<2]\n${door("EOF")}`, "heredoc"],
+  ["$((1<<2)) before a bare heredoc", `echo $((1<<2))\n${door("EOF")}`, "heredoc"],
+  ["(( that is two subshells", `((${door("EOF")}\n); true)`, "heredoc"],
+];
+process.stdout.write(JSON.stringify(rows.map(([name, cmd, want]) => ({ name, cmd, want }))));
+JS
+)
+LN=$(printf '%s' "$LEX_ROWS" | jq 'length')
+if [[ "$LN" != "84" ]]; then
+    bad "opener table has 84 rows" "got $LN"
+fi
+for ((i = 0; i < LN; i++)); do
+    name=$(printf '%s' "$LEX_ROWS" | jq -r ".[$i].name")
+    cmd=$(printf '%s' "$LEX_ROWS" | jq -r ".[$i].cmd")
+    want=$(printf '%s' "$LEX_ROWS" | jq -r ".[$i].want")
+    hint="--text body - <<'EOF'"
+    [[ "$want" == "body" ]] && hint="--body - <<'EOF'"
+    check "opener $((i + 1)): $name" Bash "$cmd" "$want" "$hint"
 done
 
 # --- Not a Bash call, or nothing to judge: the hook stays silent -------------------

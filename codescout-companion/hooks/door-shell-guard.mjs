@@ -8,15 +8,19 @@
 // unquoted heredoc (`<<EOF`), a double-quoted JSON argument or a double-quoted `--body` the
 // shell runs the backticks and expands the `$` before codescout reads a byte, with no report.
 //
-// Checked, only when the command (heredoc bodies stripped) runs `codescout call`,
+// The command is read by the quote rules of bash (`readShell` in core/pre-tool.mjs): quotes, `$'…'`,
+// `#` comments, `$(…)`, `${…}`, backticks, arithmetic, and heredoc bodies, several to a line. So a
+// heredoc or a door call inside `"$(…)"` counts like one outside.
+//
+// Checked, only when the command, without its comments and heredoc bodies, runs `codescout call`,
 // `codescout box`, `codescout doc create` or `codescout doc update` at an unquoted position,
-// with or without a path prefix:
-//   - an unquoted `<<` / `<<-` whose delimiter is bare;
+// with or without a path prefix, the command word itself also in quotes:
+//   - an unquoted `<<` / `<<-` whose delimiter word, any word, holds no quote and no backslash;
 //   - for call and box only: a double-quoted word that starts with `{` and holds an unescaped
 //     backtick or `$`;
 //   - for doc create|update only: a double-quoted word that directly follows `--body`
-//     (`--body "…"` or `--body="…"`, the flag a whole word) and holds an unescaped backtick
-//     or `$`.
+//     (`--body "…"` or `--body="…"`, the flag a whole word, also over a backslash-newline) and
+//     holds an unescaped backtick or `$`.
 // Not checked: any other argument (`--project "$PWD"`, `--title "$X"` may expand on purpose),
 // `codescout doc get|find|…`, and anything inside single quotes. `<<'EOF'`, `<<"EOF"` and
 // `<<\EOF` are safe; `<<<` takes no body; `--body -` and `--body '…'` are safe.
@@ -42,10 +46,14 @@
 //   - a name that is set but empty;
 //   - `\\` and backslash-newline in a body are still changed by the shell.
 //   - when the refusal names a heredoc: a live `"{` or `--body "` word in front of the first door call
-//     that the checks did not see (an apostrophe in a comment can hide one) or do not judge for this
-//     verb (JSON beside a doc verb).
+//     that the checks do not judge for this verb (JSON beside a doc verb).
 //
-// The detection is a port, line for line, of the Rust: the two repositories cannot share a
+// Not seen by the checks: a quoted command word whose path holds a space, an opener split by backslash-newline (`<<\` + newline + `EOF`), a
+// `case … in a)` inside `$(…)`, whose `)` ends the substitution too early, a shift in a subscript
+// (`a[1<<2]=x`, read as an opener), a `'"'` in the word of `"${x:-…}"`, which only bash outside its
+// posix mode reads as quoted, and JSON glued from single-quoted and double-quoted parts.
+//
+// The detection has the rules of the Rust: the two repositories cannot share a
 // file, so the table of the Rust unit test is repeated in door-shell-guard.test.sh.
 //
 // The decision is `doorDenyReason` in core/pre-tool.mjs (shared with pre-tool-guard.mjs and a Claude Code
