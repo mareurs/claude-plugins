@@ -211,15 +211,15 @@ export async function worktreeDenyReason(input, io) {
 // The detection has the rules of the Rust: the two repositories cannot share a file,
 // so the table of the Rust unit test is repeated in ../door-shell-guard.test.sh.
 
-// The heredoc that the `<<` or `<<-` at `at` opens. The delimiter word runs, as in bash, to an unquoted
+// The `<<` or `<<-` operator. A backslash-newline in it is no character at all.
+const HEREDOC_OPERATOR = /<(?:\\\n)*<(?:\\\n)*(-?)/y;
+
+// The heredoc that the operator from `at` to `end` opens. The delimiter word runs, as in bash, to an unquoted
 // blank, newline or one of `; & | < > ( )`. A quote or a backslash anywhere in it makes the body
-// literal. Null: no word follows, or it starts on the next line (`<<` + backslash-newline).
-function heredocOpener(s, at) {
-  let i = at + 2;
-  const stripTabs = s[i] === '-';
-  if (stripTabs) i += 1;
-  while (s[i] === ' ' || s[i] === '\t') i += 1;
-  if (s.startsWith('\\\n', i)) return null;
+// literal. Null: no word follows, as after the `<<` of `<<<`.
+function heredocOpener(s, at, end, stripTabs) {
+  let i = end;
+  while (s[i] === ' ' || s[i] === '\t' || s.startsWith('\\\n', i)) i += s[i] === '\\' ? 2 : 1;
   const from = i;
   let delimiter = '';
   let bare = true;
@@ -232,10 +232,10 @@ function heredocOpener(s, at) {
     const c = s[i];
     if (c === "'" || c === '"') {
       const close = s.indexOf(c, i + 1);
-      const end = close === -1 ? s.length : close;
-      delimiter += s.slice(i + 1, end);
+      const last = close === -1 ? s.length : close;
+      delimiter += s.slice(i + 1, last);
       bare = false;
-      i = end + 1;
+      i = last + 1;
     } else if (c === '\\') {
       delimiter += s.charAt(i + 1);
       bare = false;
@@ -293,11 +293,25 @@ function arithmeticEnd(s, i) {
   return null;
 }
 
+// The index after the subscript of an assignment (`a[1<<2]=x`) whose `[` is at `i`, or null.
+function subscriptEnd(s, i) {
+  const end = arithmeticEnd(s, i);
+  return end !== null && /^\+?=/.test(s.slice(end, end + 2)) && !s.slice(i, end).includes('\n') ? end : null;
+}
+
+// The match of a sticky pattern at `i`, or null.
+function matchAt(pattern, s, i) {
+  pattern.lastIndex = i;
+  return pattern.exec(s);
+}
+
 // The name in a `${…}`, its subscript, and an operator that takes a pattern.
 const PATTERN_OPERATOR = /[\w@*!]*(?:\[(?:[^[\]]|\[[^\]]*\])*\])?[#%/^,]/y;
 
 // The head of a `case` statement: until its `esac`, a `)` ends a pattern, not the `$(…)` around it.
-const CASE_HEAD = /case[ \t\n]+(?:"[^"]*"|'[^']*'|[^\s"'])+[ \t\n]+in\b/y;
+// It counts only where a command can start: `$(echo case a in)` holds none.
+const CASE_HEAD =
+  /(?<=(?:^|[;&|()`{!]|(?<!\\)\n|\b(?:then|do|else|elif|if|while|until))[ \t]*)case[ \t\n]+(?:"[^"]*"|'[^']*'|[^\s"'])+[ \t\n]+in\b/y;
 
 // Reads `s` by the quote rules of bash. Returns
 //   text   — `s`, same length, each character of a comment or a heredoc body a space (newlines stay);
@@ -362,8 +376,7 @@ function readShell(s) {
   // `${…}`: here a `#` starts no comment and a `<<` opens nothing. In double quotes a `'` quotes only in a
   // pattern (`"${x%'"'}"`): in the word of `"${x:-it's}"` it is text, as zsh and `bash --posix` read it.
   function parameter(i, inDouble) {
-    PATTERN_OPERATOR.lastIndex = i;
-    const quotes = !inDouble || PATTERN_OPERATOR.test(s);
+    const quotes = !inDouble || matchAt(PATTERN_OPERATOR, s, i) !== null;
     while (i < limit && s[i] !== '}') {
       if (s[i] === '\\') i += 2;
       else if (s[i] === "'" && quotes) i = singleQuotes(i + 1, false);
@@ -386,6 +399,8 @@ function readShell(s) {
     let wordStart = true;
     while (i < limit) {
       const c = s[i];
+      let operator;
+      let subscript;
       const first = wordStart;
       wordStart = /[ \t\n;&|()<>]/.test(c);
       if (c === '\\') {
@@ -404,15 +419,17 @@ function readShell(s) {
         const end = newline === -1 ? limit : Math.min(newline, limit);
         blanks.push([i, end]);
         i = end;
-      } else if (s.startsWith('<<', i)) {
-        // Null for `<<<` too: its third `<` starts no word.
-        const opener = heredocOpener(s, i);
+      } else if (c === '<' && (operator = matchAt(HEREDOC_OPERATOR, s, i))) {
+        const end = i + operator[0].length;
+        const opener = heredocOpener(s, i, end, operator[1] === '-');
         if (opener) {
           pending.push(opener);
           events.push(opener);
         }
         wordStart = !opener;
-        i = opener ? opener.end : i + 2;
+        i = opener ? opener.end : end;
+      } else if (c === '[' && !first && (subscript = subscriptEnd(s, i)) !== null) {
+        i = subscript;
       } else if ((c === '<' || c === '>') && s[i + 1] === '(') {
         wordStart = false;
         i = commands(i + 2, true);
@@ -436,8 +453,7 @@ function readShell(s) {
         cases = Math.max(cases - 1, 0);
         i += 4;
       } else if (first && c === 'c') {
-        CASE_HEAD.lastIndex = i;
-        if (CASE_HEAD.test(s)) cases += 1;
+        if (matchAt(CASE_HEAD, s, i)) cases += 1;
         i += 1;
       } else {
         i += 1;
@@ -461,7 +477,7 @@ function readShell(s) {
 // An invocation counts only where the text before and after that word is unquoted.
 // Group 2 is set for `doc create|update`, unset for call and box. The `d` flag gives the
 // word's index.
-const DOOR_INVOCATION = /(?:^|[\s;&|(])(["']?(?:\S*\/)?codescout["']?)\s+(?:call|box|(doc\s+(?:create|update)))\b/dg;
+const DOOR_INVOCATION = /(?:^|[\s;&|(])(["']?(?:\S*\/)?codescout["']?)\s+(?:call|box|(doc\s+(?:create|update)))\b(?![-/.])/dg;
 
 // The door invocations in a command that `readShell` read, outside quoted text:
 // `{ callOrBox, docVerb }` (`call` / `box`, and `doc create|update`).

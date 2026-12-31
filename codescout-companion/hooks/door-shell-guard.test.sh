@@ -88,8 +88,8 @@ const rows = [
    "codescout call doc - <<EOF\n$[1+1]\nEOF", "heredoc"],
   ["a delimiter that is a digit",
    "cat <<1 | codescout call doc -\n`date`\n1\ncat <<EOF\nx\nEOF", "heredoc"],
-  ["<< and backslash-newline: the old gate sees no heredoc, as before this change",
-   "codescout call doc - <<\\\nEOF\n`date`\nEOF", "none"],
+  ["<< and the delimiter after a backslash-newline",
+   "codescout call doc - <<\\\nEOF\n`date`\nEOF", "heredoc"],
   ["a name set only in a comment",
    "# K=1\ncodescout call doc - <<EOF\n$K\nEOF", "heredoc"],
   ["a name set only as an argument",
@@ -157,7 +157,7 @@ const rows = [
   ["a name set after quoted heredocs",
    "cat <<\x27A\x27\nx\nA\ncat <<\"B\"\ny\nB\ncat <<\\C\nz\nC\nK=1; codescout call doc - <<EOF\n$K\nEOF", "none"],
   ["an opener split by backslash-newline, before a JSON word with a known name",
-   "K=1\ncodescout call doc - <\\\n<EOF\n`date`\nEOF\ncodescout call doc \"{$K}\"", "json"],
+   "K=1\ncodescout call doc - <\\\n<EOF\n`date`\nEOF\ncodescout call doc \"{$K}\"", "heredoc"],
   ["IFS= read at the start sets a name",
    "IFS= read -r line <f; codescout call doc \"{$line}\"", "none"],
   ["while IFS= read sets a name",
@@ -513,6 +513,9 @@ const rows = [
   ["two backslashes join nothing", `cat <<A\nx\\\\\nA\n${door("EOF")}`, "heredoc"],
   ["a quoted body joins nothing", `cat <<'A'\nit's\\\nA\n${door("EOF")}`, "heredoc"],
   ["A) ends no body outside $(…)", `cat <<'A'\nA)\nit's\nA\n${door("EOF")}`, "heredoc"],
+  ["<<, backslash-newline, a quoted delimiter", door("\\\n'EOF'", "`id`", "EOF"), "none"],
+  ["<<, backslash-newline, then - and a tab", `cat <<\\\n-'A'\nit's\n\tA\n${door("EOF")}`, "heredoc"],
+  ["<<, backslash-newline, then < is a here-string", `cat <<\\\n<A; ${door("EOF")}`, "heredoc"],
   // More than one opener on a line.
   ["<<'A' and <<B on one line", "cat <<'A' && codescout box b add --text body - <<B\na\nA\n`id`\nB", "heredoc"],
   ["<<'A' <<'B' on one line", "cat <<'A' && codescout box b add --text body - <<'B'\na\nA\n`id`\nB", "none"],
@@ -536,6 +539,7 @@ const rows = [
   ["a case pattern does not end $(…)",
    `x="$(case "$HOME x" in (a) ;; b|*) echo "it's";; esac)"\n${door("EOF")}`, "heredoc"],
   ["esac ends the case", `x="$(case a in a) echo b;; esac)" y="it's"\n${door("EOF")}`, "heredoc"],
+  ["case as an argument is no statement", `x="$(echo case a in)" y="it's"\n${door("EOF")}`, "heredoc"],
   ["a comment ends with its backticks", `x=\`true # it\`; ${door("EOF")}`, "heredoc"],
   ["a door call that is only quoted", "echo 'run codescout box list'; cat <<EOF\n`id`\nEOF", "none"],
   // The command word in quotes.
@@ -546,6 +550,8 @@ const rows = [
    "echo \"/opt/codescout box list\"; cat <<EOF\n`id`\nEOF", "none"],
   ["a quoted text that ends in the name is no door call",
    "echo \"run codescout\" box; cat <<EOF\n`id`\nEOF", "none"],
+  ["a quoted search word and a folder named box", "grep 'codescout' box/x <<EOF\n`id`\nEOF", "none"],
+  ["a search word and a file named box.md", "grep codescout box.md; cat <<EOF\n`id`\nEOF", "none"],
   ["a newline inside $(…) does not start the body",
    `cat <<'A'; echo $(echo 'x\nA\nb')\nits\nA\n${door("EOF")}`, "heredoc"],
   ["the same outside quotes", `cat <<'A'; echo $(echo x\necho 'y\nA\nb')\nits\nA\n${door("EOF")}`, "heredoc"],
@@ -574,6 +580,9 @@ const rows = [
   // A shift is no opener.
   ["((z=1<<2)) before a bare heredoc", `((z=1<<2))\n${door("EOF")}`, "heredoc"],
   ["$[z[1]<<2] before a bare heredoc", `echo $[z[1]<<2]\n${door("EOF")}`, "heredoc"],
+  ["a[1<<2]= before a bare heredoc", `z[1<<2]=x\n${door("EOF")}`, "heredoc"],
+  ["a[b[0]<<A]+= before a bare heredoc", `z[z[0]<<A]+=x\n${door("EOF")}`, "heredoc"],
+  ["a [1] that is no subscript", `echo a[1] <<'A'\nit's\nA\n${door("EOF")}`, "heredoc"],
   ["$((1<<2)) before a bare heredoc", `echo $((1<<2))\n${door("EOF")}`, "heredoc"],
   ["(( that is two subshells", `((${door("EOF")}\n); true)`, "heredoc"],
 ];
@@ -581,8 +590,8 @@ process.stdout.write(JSON.stringify(rows.map(([name, cmd, want]) => ({ name, cmd
 JS
 )
 LN=$(printf '%s' "$LEX_ROWS" | jq 'length')
-if [[ "$LN" != "86" ]]; then
-    bad "opener table has 86 rows" "got $LN"
+if [[ "$LN" != "95" ]]; then
+    bad "opener table has 95 rows" "got $LN"
 fi
 for ((i = 0; i < LN; i++)); do
     name=$(printf '%s' "$LEX_ROWS" | jq -r ".[$i].name")

@@ -49,9 +49,7 @@
 //     that the checks do not judge for this verb (JSON beside a doc verb).
 //
 // Not seen by the checks:
-//   - an opener split by backslash-newline (`<<\` + newline + `EOF`);
 //   - a quoted command word whose path holds a space;
-//   - a shift in a subscript (`a[1<<2]=x`), which is read as an opener;
 //   - a `'"'` in the word of `"${x:-…}"`, which only bash outside its posix mode reads as quoted;
 //   - JSON glued from single-quoted and double-quoted parts, the usual way to insert a value.
 //
