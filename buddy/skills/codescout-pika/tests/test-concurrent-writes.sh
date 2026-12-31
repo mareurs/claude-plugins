@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+command -v sqlite3 >/dev/null || { echo "SKIP: sqlite3 not found"; exit 0; }
 
 SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMPDB=$(mktemp /tmp/pika-concurrent-test.XXXXXX.db)
@@ -28,7 +29,7 @@ SQL
 writer() {
     local start=$1
     for i in $(seq $start $((start+99))); do
-        sqlite3 -cmd "PRAGMA busy_timeout=5000;" "$TMPDB" \
+        sqlite3 -cmd ".timeout 5000" "$TMPDB" \
             "INSERT INTO pika_observations (tool_call_id, kind, subkind, verdict, severity) VALUES ($i, 'iron_law', 'iron_law_1', 'slip', 'low');"
     done
 }

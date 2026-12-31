@@ -10,6 +10,8 @@ import { SOURCE_EXT_PATTERN } from './source-ext.mjs';
 import { norm, exemptReason, isSandboxEscalation } from './guard-rules.mjs';
 
 const SOURCE_RE = new RegExp(SOURCE_EXT_PATTERN, 'i');
+// From the version of a cargo registry folder on: `wasi-0.11.0+wasi-snapshot-preview1` is crate `wasi`.
+const CRATE_VERSION_RE = /-\d+\.\d+\.\d+.*$/;
 
 // ---------------------------------------------------------------------------------------------
 // Bash guard 1: worktree-ambiguous git mutations
@@ -950,7 +952,7 @@ use run_command(command="git -C /abs/path <subcommand>") from here — no cd nee
     let cargoHint = '';
     if (/\.cargo\/registry/.test(pathVal)) {
       const crateDir = (pathVal.match(/.*\.cargo\/registry\/src\/[^/]+\/[^/]+/) || [''])[0];
-      let crateName = crateDir ? crateDir.split('/').pop().replace(/-[0-9][0-9.]*$/, '') : '';
+      let crateName = crateDir ? crateDir.split('/').pop().replace(CRATE_VERSION_RE, '') : '';
       if (!crateName) crateName = pathVal.split('/').pop();
       cargoHint = `
 NOTE: This path is inside ~/.cargo/registry — for crate '${crateName}'.
@@ -1009,7 +1011,7 @@ read_file works on absolute cross-repo paths too. Native Read of markdown is blo
       let cargoHint = '';
       if (/\.cargo\/registry/.test(filePath)) {
         const crateDir = (filePath.match(/.*\.cargo\/registry\/src\/[^/]+\/[^/]+/) || [''])[0];
-        const crateName = crateDir ? crateDir.split('/').pop().replace(/-[0-9][0-9.]*$/, '') : '';
+        const crateName = crateDir ? crateDir.split('/').pop().replace(CRATE_VERSION_RE, '') : '';
         if (crateName && crateDir) {
           cargoHint = `
 NOTE: This file is from crate '${crateName}' in ~/.cargo/registry.

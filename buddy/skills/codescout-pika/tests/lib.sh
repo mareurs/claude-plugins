@@ -12,18 +12,19 @@ section() {
     printf '%s' "$body"
 }
 
-# run_on <db> <SQL>: run the SQL on the db with :since_id=0 and :home_project='home'.
+# run_on <db> <SQL>: run the SQL, read-only, on the db with :since_id=0 and :home_project='home'. The parameters go
+# through -cmd: sqlite3 3.55.0 ends `.parameter set` with status 1, and as an argument that stops it
+# before the query, with no output.
 run_on() {
-    local file
-    file=$(mktemp /tmp/pika-query.XXXXXX.sql)
-    printf '%s;\n' "$2" > "$file"
-    sqlite3 -batch "$1" ".parameter set :since_id 0" ".parameter set :home_project 'home'" ".read $file"
-    rm -f "$file"
+    printf '%s;\n' "$2" | sqlite3 -batch -readonly -cmd ".timeout 5000" -cmd ".parameter set :since_id 0" -cmd ".parameter set :home_project 'home'" "$1"
 }
 
-# count_of <heading prefix> [<filter on the result columns>]: the rows the section returns on $DB.
+# count_of <heading prefix> [<filter on the result columns>]: the rows the section returns on $DB. No
+# number is a failure: a query that did not run must not pass.
 count_of() {
-    local sql
+    local sql count
     sql=$(section "$1" ) || return 1
-    run_on "$DB" "SELECT COUNT(*) FROM ($sql)${2:+ WHERE $2}"
+    count=$(run_on "$DB" "SELECT COUNT(*) FROM ($sql)${2:+ WHERE $2}") || return 1
+    [[ "$count" =~ ^[0-9]+$ ]] || { echo "FAIL: '$1' gave no count, got '$count'" >&2; return 1; }
+    echo "$count"
 }

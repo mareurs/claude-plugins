@@ -58,6 +58,19 @@ for (const c of cases) {
 const PROJ = [{ git: 'proj' }, { file: 'proj/.mcp.json', content: '{"mcpServers":{"codescout":{"command":"/usr/local/bin/codescout"}}}' }];
 const rd = (cwd, extra = {}) => ({ cwd, tool_name: 'Read', tool_input: { file_path: `${cwd}/a.rs` }, ...extra });
 
+test('a crate folder with a pre-release or build version: the crate name has no version', async () => {
+  for (const [dir, name] of [
+    ['wasi-0.11.0+wasi-snapshot-preview1', 'wasi'], ['ort-sys-2.0.0-rc.11', 'ort-sys'], ['serde-1.0.195', 'serde'],
+  ]) {
+    const file = `/h/.cargo/registry/src/index.crates.io-abc123/${dir}/src/lib.rs`;
+    for (const [tool_name, tool_input] of [['Read', { file_path: file }], ['Grep', { pattern: 'x', path: file }]]) {
+      const root = mkRoot();
+      const got = await preToolGuard({ cwd: `${root}/p`, tool_name, tool_input }, worldIo(root), { HAS_CODESCOUT: 'true', BLOCK_READS: 'true' });
+      assert.match(got.deny, new RegExp(`crate '${name}'`), `${tool_name} ${dir}`);
+    }
+  }
+});
+
 test('no input: nothing', async () => {
   assert.deepEqual(await preToolGuard(null, nodeIo(), { HAS_CODESCOUT: 'true', BLOCK_READS: 'true' }), {});
 });

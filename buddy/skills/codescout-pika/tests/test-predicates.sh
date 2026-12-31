@@ -2,6 +2,7 @@
 # Runs the predicate matrix of sql/queries.sql, as written there, against hand-made fixtures.
 # Each section is cut out of queries.sql itself, so a query cannot drift from what the test checks.
 set -euo pipefail
+command -v sqlite3 >/dev/null || { echo "SKIP: sqlite3 not found"; exit 0; }
 
 SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$SKILL_DIR/tests/lib.sh"
