@@ -54,8 +54,20 @@ const PLAIN_SECRET_DIRS: [&str; 6] = [
     "credentials",
 ];
 /// A `credentials` name is a secret with one of these or with no extension, not as source code.
-const DATA_EXTENSIONS: [&str; 8] = [
-    ".json", ".toml", ".yaml", ".yml", ".ini", ".xml", ".txt", ".csv",
+const DATA_EXTENSIONS: [&str; 13] = [
+    ".json",
+    ".toml",
+    ".yaml",
+    ".yml",
+    ".ini",
+    ".xml",
+    ".txt",
+    ".csv",
+    ".tsv",
+    ".conf",
+    ".cfg",
+    ".cnf",
+    ".properties",
 ];
 
 /// Why a fork held to `roots` may not make this call of Read, Grep or Glob, or `None` when it
@@ -85,13 +97,13 @@ pub fn grep_exclusions() -> String {
     }
     // The bare names are in `SECRET_NAMES`.
     globs.extend(ENV_FILES.map(|n| format!("{}[!a-zA-Z0-9]*", any_case(n))));
+    globs.push(format!("*{}[!a-zA-Z0-9]*", any_case(".env")));
     // `.claude-plugin` goes too: a glob cannot except one name.
     globs.extend(
         [
             ".claude",
             ".claude-*",
             "*secret*.json",
-            "*.env.*",
             "service-account*.json",
         ]
         .map(any_case),
@@ -176,7 +188,9 @@ fn judge(tool: &str, input: &Value, cwd: Option<&Path>, roots: &[PathBuf]) -> Re
         }
         _ => format!("that path cannot be opened: give another absolute path, {inside}"),
     })?;
-    let Some(root) = roots.iter().find(|r| real.starts_with(r)) else {
+    // The nearest one, so the order of nested folders does not matter.
+    let holds = roots.iter().filter(|r| real.starts_with(r));
+    let Some(root) = holds.max_by_key(|r| r.components().count()) else {
         return Err(format!(
             "that path is outside the folders this fork may read: give an absolute path {inside}"
         ));
@@ -274,7 +288,11 @@ fn is_secret_name(name: &str) -> bool {
         || SECRET_SUFFIXES.iter().any(|s| name.ends_with(s))
         || (marked(&SSH_KEYS) && !name.ends_with(".pub"))
         || marked(&ENV_FILES)
-        || name.contains(".env.")
+        // `prod.env~`, `prod.env.bak`; `a.envoy.yaml` is no environment file.
+        || name.match_indices(".env").any(|(i, env)| {
+            let rest = &name[i + env.len()..];
+            rest.starts_with(|c: char| !c.is_ascii_alphanumeric())
+        })
         || (name.ends_with(".json")
             && (name.contains("secret") || name.starts_with("service-account")))
         || (name.contains("credentials")

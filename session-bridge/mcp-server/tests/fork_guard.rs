@@ -299,6 +299,17 @@ fn any_of_the_roots_will_do() {
 }
 
 #[test]
+fn the_nearest_of_nested_roots_decides_in_any_order() {
+    let t = tree();
+    let (repo, keys) = (t.repo.as_path(), t.repo.join("keys"));
+    let read = json!({"file_path": t.at("repo/keys/x.txt")});
+    for roots in [[repo, &keys], [&keys, repo]] {
+        let out = guard_in(&roots, &call(&t.top, "Read", read.clone()));
+        assert_goes_on(&out, &format!("{roots:?}"));
+    }
+}
+
+#[test]
 fn a_path_outside_every_root_is_denied() {
     let t = tree();
     let root = t.repo.display().to_string();
@@ -578,7 +589,9 @@ fn a_grep_skips_every_name_that_read_refuses() {
         f/secrets/x f/secret/x f/private/x f/certs/x f/Keys/x f/credentials/x f/a.pem/x
         f/my-credentials/x
         d/.env~ d/.ENV-prod d/.env_old d/.envrc.local d/.envrc~ d/prod.env.bak d/Prod.ENV.bak
-        d/credentials.csv d/aws-credentials-prod.CSV";
+        d/credentials.csv d/aws-credentials-prod.CSV
+        d/prod.env~ d/Prod.ENV-old d/credentials.tsv d/credentials.conf d/credentials.cfg
+        d/credentials.properties";
     // Names that only look like secret ones: Read and Grep get them.
     const PLAIN: &str = "
         p/a.rs p/env.rs p/private p/keys p/certs p/secret p/secrets p/keys.rs p/id_allocator.rs
