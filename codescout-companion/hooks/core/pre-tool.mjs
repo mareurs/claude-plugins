@@ -347,6 +347,8 @@ function readShell(s) {
       limit = outer;
       return close + 1;
     }
+    // `$$` is the process id: the `{` of `$${` opens nothing.
+    if (s[i + 1] === '$') return i + 2;
     const arithmetic = arithmeticEnd(s, i + 1);
     if (arithmetic !== null) return arithmetic;
     if (s[i + 1] === '(') return commands(i + 2, true);
@@ -407,6 +409,7 @@ function readShell(s) {
         wordStart = !opener;
         i = opener ? opener.end : i + 2;
       } else if ((c === '<' || c === '>') && s[i + 1] === '(') {
+        wordStart = false;
         i = commands(i + 2, true);
       } else if (c === '\n') {
         i += 1;

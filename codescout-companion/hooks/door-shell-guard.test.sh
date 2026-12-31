@@ -540,7 +540,10 @@ const rows = [
   ["the same outside quotes", `cat <<'A'; echo $(echo x\necho 'y\nA\nb')\nits\nA\n${door("EOF")}`, "heredoc"],
   ["$(…) closes on the opener line", `echo $(cat <<'A')\nit's\nA\n${door("EOF")}`, "heredoc"],
   ["a body that $(…) leaves open comes first", `cat <<'A'; echo $(cat <<'B')\nx\nB\nit's\nA\n${door("EOF")}`, "heredoc"],
+  ["a # after <(…) is inside the word", `cat <(echo a)#'x\n${door("'EOF'", "`id`", "EOF")}\ncat <<X\n\`id\`\nX\n'`, "none"],
+  ["two heredoc queues: <(…) and the line", `cat <<'A' - <(cat <<'B'\nit's\nB\n)\nit's\nA\n${door("EOF")}`, "heredoc"],
   // `${…}`.
+  ["$${ opens nothing", `echo "$\${"\n${door("EOF")}`, "heredoc"],
   ["a # in ${…} starts no comment", `echo \${N/ #/_}; ${door("EOF")}`, "heredoc"],
   ["a } in double quotes does not end ${…}", `echo \${N:-"}'"}\n${door("EOF")}`, "heredoc"],
   ["a } in single quotes does not end ${…}", `echo \${N:-'}"'}\n${door("EOF")}`, "heredoc"],
@@ -564,8 +567,8 @@ process.stdout.write(JSON.stringify(rows.map(([name, cmd, want]) => ({ name, cmd
 JS
 )
 LN=$(printf '%s' "$LEX_ROWS" | jq 'length')
-if [[ "$LN" != "73" ]]; then
-    bad "opener table has 73 rows" "got $LN"
+if [[ "$LN" != "76" ]]; then
+    bad "opener table has 76 rows" "got $LN"
 fi
 for ((i = 0; i < LN; i++)); do
     name=$(printf '%s' "$LEX_ROWS" | jq -r ".[$i].name")
