@@ -459,21 +459,27 @@ function doorInvocationsIn({ text, quoted }) {
   return found;
 }
 
-// Whether `s.slice(0, quote)` ends in `--body ` or `--body=` (the flag a whole word), so the
-// double quote at `quote` opens the body word.
+// Whether the double quote at `quote` opens the body word: `--body "` or `--body="`, the flag a whole
+// word. A backslash-newline in front of the quote is no character at all, as in the shell.
 function quoteFollowsBodyFlag(s, quote) {
-  const before = s.slice(0, quote);
-  let flag;
-  if (before.endsWith('=')) {
-    flag = before.slice(0, -1);
-  } else {
-    const trimmed = before.trimEnd();
-    if (trimmed.length === before.length) return false;
-    flag = trimmed;
+  let end = quote;
+  let blank = false;
+  for (;;) {
+    if (end >= 2 && s.startsWith('\\\n', end - 2)) {
+      end -= 2;
+    } else if (/\s/.test(s.charAt(end - 1))) {
+      end -= 1;
+      blank = true;
+    } else {
+      break;
+    }
   }
-  if (!flag.endsWith('--body')) return false;
-  const head = flag.slice(0, -'--body'.length);
-  return head === '' || /\s/u.test(Array.from(head).pop());
+  if (!blank) {
+    if (s[end - 1] !== '=') return false;
+    end -= 1;
+  }
+  const flag = end - '--body'.length;
+  return flag >= 0 && s.startsWith('--body', flag) && (flag === 0 || /\s/.test(s[flag - 1]));
 }
 
 const firstChars = (s, n) => Array.from(s).slice(0, n).join('');
@@ -545,8 +551,8 @@ function doorRefusal(hazard) {
 // Where a tail can start, quoted or not. An opener: a `<<` not visibly quoted, or one split by
 // backslash-newline. The last two `<` of `<<<` count: in `\<<<X` they open.
 const TAIL_OPENER = /<<(?!<)(?!-?[ \t]*(?:['"]|\\[^\n]))|<\\\n/;
-// A word: a `"{` or a `--body "`.
-const TAIL_WORD = /"\{|--body[=\s]\s*"/;
+// A word: a `"{` or a `--body "`, the quote also after a backslash-newline.
+const TAIL_WORD = /"\{|--body(?:[=\s]|\\\n)(?:\s|\\\n)*"/;
 // A name set at command position. `read` comes first, so that `IFS= read x` names x.
 const NAME_SET =
   /(?:^|[;&|({\n]|\b(?:do|then|else|export|local)[ \t])[ \t]*(?:(?:while[ \t]+)?(?:IFS=\S*[ \t]+)?read[ \t]+((?:-\w+[ \t]+)*[A-Za-z_][\w \t]*)|for[ \t]+([A-Za-z_]\w*)[ \t]+in\b|([A-Za-z_]\w*)\+?=)/g;

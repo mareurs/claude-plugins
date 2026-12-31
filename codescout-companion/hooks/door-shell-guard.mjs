@@ -19,8 +19,8 @@
 //   - for call and box only: a double-quoted word that starts with `{` and holds an unescaped
 //     backtick or `$`;
 //   - for doc create|update only: a double-quoted word that directly follows `--body`
-//     (`--body "…"` or `--body="…"`, the flag a whole word) and holds an unescaped backtick
-//     or `$`.
+//     (`--body "…"` or `--body="…"`, the flag a whole word, also over a backslash-newline) and
+//     holds an unescaped backtick or `$`.
 // Not checked: any other argument (`--project "$PWD"`, `--title "$X"` may expand on purpose),
 // `codescout doc get|find|…`, and anything inside single quotes. `<<'EOF'`, `<<"EOF"` and
 // `<<\EOF` are safe; `<<<` takes no body; `--body -` and `--body '…'` are safe.

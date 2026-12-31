@@ -549,6 +549,11 @@ const rows = [
   ["bash --posix: an apostrophe in the word of \"${…}\"", `echo "\${N:-the box's owner}"\n${door("EOF")}`, "heredoc"],
   ["bash --posix: the same before a --body word",
    "echo \"${1:-don't}\"\ncodescout doc update ID --body \"`id`\"", "body"],
+  // A --body word on the next line.
+  ["--body, backslash-newline, live text", "codescout doc update ID --body \\\n  \"run `id`\"", "body"],
+  ["the same with a name set before it", "K=1; codescout doc update ID --body \\\n  \"$K\"", "none"],
+  ["--body=, backslash-newline, live text", "codescout doc update ID --body=\\\n\"run `id`\"", "body"],
+  ["--bodyx is another flag", "codescout doc update ID --bodyx \\\n  \"run `id`\"", "none"],
   // A shift is no opener.
   ["((z=1<<2)) before a bare heredoc", `((z=1<<2))\n${door("EOF")}`, "heredoc"],
   ["$[z[1]<<2] before a bare heredoc", `echo $[z[1]<<2]\n${door("EOF")}`, "heredoc"],
@@ -559,8 +564,8 @@ process.stdout.write(JSON.stringify(rows.map(([name, cmd, want]) => ({ name, cmd
 JS
 )
 LN=$(printf '%s' "$LEX_ROWS" | jq 'length')
-if [[ "$LN" != "69" ]]; then
-    bad "opener table has 69 rows" "got $LN"
+if [[ "$LN" != "73" ]]; then
+    bad "opener table has 73 rows" "got $LN"
 fi
 for ((i = 0; i < LN; i++)); do
     name=$(printf '%s' "$LEX_ROWS" | jq -r ".[$i].name")
