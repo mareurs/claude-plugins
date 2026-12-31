@@ -721,8 +721,8 @@ function refusedLiveText(command, hazard) {
     // The gate stops at its first hazard, so it has passed every word before this opener: one in
     // front of the first door call does not start the tail.
     // From the blank or operator in front of the first door call, quoted or not.
-    const first = doorInvocations(command).next().value;
-    const start = tailStart(command, Math.max((first?.start ?? 0) - 1, 0));
+    const door = doorInvocations(command).next().value;
+    const start = tailStart(command, Math.max((door?.start ?? 0) - 1, 0));
     return start === null ? first : liveExpansion(command, start);
   }
   // A JSON or --body word in front of the door call can still reach it (a variable, a pipe), so the
