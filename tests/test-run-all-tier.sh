@@ -24,13 +24,16 @@ trap 'rm -rf "$TMP"' EXIT
 
 make_tree() {
   local root="$1"
-  mkdir -p "$root/tests" "$root/scripts" "$root/effort-steering/core" "$root/harnesses/opencode/tests" "$root/buddy/skills/one/tests"
+  mkdir -p "$root/tests" "$root/scripts" "$root/effort-steering/core" "$root/harnesses/opencode/tests" "$root/buddy/skills/one/tests" \
+    "$root/harnesses/pi/tests" "$root/codescout-companion/background-wake" "$root/codescout-companion/node_modules/ws" "$root/tools"
   cp "$REPO/tests/run-all.sh" "$root/tests/run-all.sh"
   printf '#!/bin/bash\nexit 0\n' > "$root/scripts/check-hooks-installed.sh"
   printf '#!/bin/bash\necho RAN_DEFAULT\n' > "$root/tests/test-default.sh"
   printf '#!/bin/bash\necho RAN_SKILL_LEGALITY\n' > "$root/tests/test-skill-call-legality.sh"
   printf '#!/bin/bash\necho RAN_OPENCODE\n' > "$root/harnesses/opencode/tests/test-opencode-adapter.sh"
   printf '#!/bin/bash\necho RAN_BUDDY_SKILL\n' > "$root/buddy/skills/one/tests/test-one.sh"
+  echo "console.log('RAN_PI');" > "$root/harnesses/pi/tests/test-one.mjs"
+  echo "console.log('RAN_WAKE_PROBE');" > "$root/tools/probe-one.test.mjs"
   # The release runner does not run effort-steering: its suites are not discovered, in a plain or an ALL run.
   echo "console.log('RAN_EFFORT');" > "$root/effort-steering/core/one.test.mjs"
 }
@@ -43,6 +46,9 @@ OUT="$(bash "$T1/tests/run-all.sh" 2>&1)"; RC=$?
 [ "$RC" -eq 0 ] && ok "plain run exits 0" || fail "plain run exits 0 (rc=$RC)"
 [[ "$OUT" == *RAN_DEFAULT* ]] && ok "the default suite runs" || fail "the default suite did not run"
 [[ "$OUT" == *RAN_BUDDY_SKILL* ]] && ok "a suite of a buddy skill runs" || fail "a suite of a buddy skill did not run"
+for m in RAN_PI RAN_WAKE_PROBE; do
+  [[ "$OUT" == *"$m"* ]] && ok "the suite $m runs" || fail "the suite $m did not run"
+done
 for m in RAN_SKILL_LEGALITY RAN_OPENCODE; do
   [[ "$OUT" != *"$m"* ]] && ok "tier suite $m is left out" || fail "tier suite $m ran in a plain run"
 done
