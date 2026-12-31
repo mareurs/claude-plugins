@@ -384,7 +384,7 @@ async function movedRoot(input, path, io) {
 export async function activateProjectContext(input, io) {
   if (!input) return null;
   const toolName = input.tool_name || '';
-  if (!/__(workspace|activate_project)$/.test(toolName)) return null;
+  if (!/^(?:mcp__.*__|codescout[-/_])(workspace|activate_project)$/.test(toolName)) return null;
 
   // Activated path (strip trailing slash so it matches the marker location).
   const raw = input.tool_input && input.tool_input.path;

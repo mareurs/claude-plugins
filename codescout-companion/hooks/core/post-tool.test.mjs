@@ -318,6 +318,16 @@ test('postTool: activate_project on any server does nothing, workspace still act
   assert.equal(existsSync(active), true);
 });
 
+test('postTool: a host that reports codescout-workspace activates too', async () => {
+  for (const tool of ['codescout-workspace', 'codescout/workspace', 'codescout_workspace']) {
+    const root = mkRoot();
+    buildHooksWorld(root, sub([{ mkdir: 'wt' }, { file: 'wt/.cs-worktree-pending', content: '' }], root));
+    const got = await postTool({ ...call(tool), session_id: 'sess-a', tool_input: { path: `${root}/wt` } }, worldIo(root), noFacts);
+    assert.match(got.context || '', /^✓ codescout switched/, tool);
+    assert.equal(existsSync(join(root, 'cfg', 'codescout-active', 'sess-a')), true, `${tool}: active marker`);
+  }
+});
+
 // An empty `.git` directory is no repository: ensureDir's main root is the real one.
 test('worktree-activate: an empty .git between cwd and the repo root does not become the main root', async () => {
   const root = mkRoot();
