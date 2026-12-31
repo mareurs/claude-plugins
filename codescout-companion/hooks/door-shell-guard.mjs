@@ -48,7 +48,7 @@
 //   - when the refusal names a heredoc: a live `"{` or `--body "` word in front of the first door call
 //     that the checks do not judge for this verb (JSON beside a doc verb).
 //
-// Not seen by the checks: an opener split by backslash-newline (`<<\` + newline + `EOF`), a
+// Not seen by the checks: a quoted command word whose path holds a space, an opener split by backslash-newline (`<<\` + newline + `EOF`), a
 // `case … in a)` inside `$(…)`, whose `)` ends the substitution too early, a shift in a subscript
 // (`a[1<<2]=x`, read as an opener), a `'"'` in the word of `"${x:-…}"`, which only bash outside its
 // posix mode reads as quoted, and JSON glued from single-quoted and double-quoted parts.

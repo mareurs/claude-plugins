@@ -294,7 +294,7 @@ function arithmeticEnd(s, i) {
 }
 
 // The name in a `${…}`, its subscript, and an operator that takes a pattern.
-const PATTERN_OPERATOR = /[\w@*!]*(?:\[[^\]]*\])?[#%/^,]/y;
+const PATTERN_OPERATOR = /[\w@*!]*(?:\[(?:[^[\]]|\[[^\]]*\])*\])?[#%/^,]/y;
 
 // Reads `s` by the quote rules of bash. Returns
 //   text   — `s`, same length, each character of a comment or a heredoc body a space (newlines stay);
