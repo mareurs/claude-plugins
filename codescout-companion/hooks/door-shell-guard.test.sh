@@ -535,6 +535,14 @@ const rows = [
   ["parentheses inside $(…)", `x="$( (echo a); echo "it's" )"\n${door("EOF")}`, "heredoc"],
   ["a comment ends with its backticks", `x=\`true # it\`; ${door("EOF")}`, "heredoc"],
   ["a door call that is only quoted", "echo 'run codescout box list'; cat <<EOF\n`id`\nEOF", "none"],
+  // The command word in quotes.
+  ["a quoted path is a door call", `"$HOME/bin/${door("EOF").replace(" ", '" ')}`, "heredoc"],
+  ["a quoted path before a --body word", "'/opt/codescout' doc update ID --body \"`id`\"", "body"],
+  ["the quoted name is a door call", `"codescout" ${door("EOF").slice(10)}`, "heredoc"],
+  ["a path and its verb in one quoted text are no door call",
+   "echo \"/opt/codescout box list\"; cat <<EOF\n`id`\nEOF", "none"],
+  ["a quoted text that ends in the name is no door call",
+   "echo \"run codescout\" box; cat <<EOF\n`id`\nEOF", "none"],
   ["a newline inside $(…) does not start the body",
    `cat <<'A'; echo $(echo 'x\nA\nb')\nits\nA\n${door("EOF")}`, "heredoc"],
   ["the same outside quotes", `cat <<'A'; echo $(echo x\necho 'y\nA\nb')\nits\nA\n${door("EOF")}`, "heredoc"],
@@ -568,8 +576,8 @@ process.stdout.write(JSON.stringify(rows.map(([name, cmd, want]) => ({ name, cmd
 JS
 )
 LN=$(printf '%s' "$LEX_ROWS" | jq 'length')
-if [[ "$LN" != "77" ]]; then
-    bad "opener table has 77 rows" "got $LN"
+if [[ "$LN" != "82" ]]; then
+    bad "opener table has 82 rows" "got $LN"
 fi
 for ((i = 0; i < LN; i++)); do
     name=$(printf '%s' "$LEX_ROWS" | jq -r ".[$i].name")

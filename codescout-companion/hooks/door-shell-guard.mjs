@@ -14,7 +14,7 @@
 //
 // Checked, only when the command, without its comments and heredoc bodies, runs `codescout call`,
 // `codescout box`, `codescout doc create` or `codescout doc update` at an unquoted position,
-// with or without a path prefix:
+// with or without a path prefix, the command word itself also in quotes:
 //   - an unquoted `<<` / `<<-` whose delimiter word, any word, holds no quote and no backslash;
 //   - for call and box only: a double-quoted word that starts with `{` and holds an unescaped
 //     backtick or `$`;

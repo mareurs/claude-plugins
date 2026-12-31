@@ -445,17 +445,19 @@ function readShell(s) {
   return { text: text + s.slice(at), quoted, events };
 }
 
-// Group 1 is the `codescout` word: an invocation counts only where that word sits unquoted.
+// Group 1 is the `codescout` word, which may stand in quotes as a whole (`"$HOME/bin/codescout" box`).
+// An invocation counts only where the text before and after that word is unquoted.
 // Group 2 is set for `doc create|update`, unset for call and box. The `d` flag gives the
 // word's index.
-const DOOR_INVOCATION = /(?:^|[\s;&|(])((?:\S*\/)?codescout)\s+(?:call|box|(doc\s+(?:create|update)))\b/dg;
+const DOOR_INVOCATION = /(?:^|[\s;&|(])(["']?(?:\S*\/)?codescout["']?)\s+(?:call|box|(doc\s+(?:create|update)))\b/dg;
 
-// The door invocations in a command that `readShell` read, the `codescout` word unquoted:
+// The door invocations in a command that `readShell` read, outside quoted text:
 // `{ callOrBox, docVerb }` (`call` / `box`, and `doc create|update`).
 function doorInvocationsIn({ text, quoted }) {
   const found = { callOrBox: false, docVerb: false };
   for (const m of text.matchAll(DOOR_INVOCATION)) {
-    if (quoted[m.indices[1][0]]) continue;
+    const [start, end] = m.indices[1];
+    if (quoted[start] || quoted[end]) continue;
     if (m[2] !== undefined) found.docVerb = true;
     else found.callOrBox = true;
   }
