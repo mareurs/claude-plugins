@@ -22,14 +22,14 @@ const IO_TIMEOUT: Duration = Duration::from_secs(2);
 /// `send_message` says nothing, and a receiver shows the first line as the preview: it is left out.
 pub fn notice_text(reply_to: &str, title: &str, body: &str, refs: &[String]) -> String {
     let title = if title == MESSAGE_TITLE { "" } else { title };
-    let mut parts = vec![clean(title), clean_body(body)];
+    let mut parts = vec![clean(title), body.to_string()];
     let refs: Vec<String> = refs.iter().map(|r| clean(r)).collect();
     if !refs.is_empty() {
         parts.push(format!("Refs: {}", refs.join(", ")));
     }
     parts.push(format!("{AUTHORITY} To reply: {}.", reply_call(reply_to)));
     let parts: Vec<String> = parts.into_iter().filter(|p| !p.is_empty()).collect();
-    parts.join("\n")
+    clean_body(&parts.join("\n"))
 }
 
 /// The text of the user message: `notice_text` in the wrapper with the name of the sending session.

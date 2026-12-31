@@ -205,6 +205,34 @@ fn no_field_can_close_or_open_the_wrapper() {
     }
 }
 
+/// A ref has no length limit, and the hook has 5 s: a slow text would never be delivered, and it
+/// would hold back every later one.
+#[test]
+fn a_very_long_ref_costs_no_time() {
+    let f = fx();
+    for fill in ["-", "<", "<-"] {
+        f.store
+            .post(NewNotice {
+                at_ms: 1_700_000_000_000,
+                repo: "/work/r".into(),
+                author_profile: ".claude-kat".into(),
+                author_pid: 5,
+                author_session: "AUTHORSESSION".into(),
+                origin: Origin::Manual,
+                patch_id: None,
+                title: "t".into(),
+                body: "b".into(),
+                refs: vec![fill.repeat(40_000)],
+                to_session: Some("s1".into()),
+            })
+            .unwrap();
+        let start = std::time::Instant::now();
+        assert!(f.take(&["s1"]).is_some());
+        let took = start.elapsed();
+        assert!(took.as_secs() < 3, "{fill}: {took:?}");
+    }
+}
+
 /// Codex cuts a hook answer over 10,000 bytes in its middle: what does not fit must wait.
 #[test]
 fn messages_over_one_answer_wait_and_the_text_says_so() {
@@ -227,6 +255,22 @@ fn messages_over_one_answer_wait_and_the_text_says_so() {
     for i in 1..=5 {
         assert_eq!(all.matches(&format!("n{i};")).count(), 1, "n{i} once");
     }
+}
+
+/// Every length near the edge, where two of three messages just fit or just do not.
+#[test]
+fn an_answer_never_passes_the_limit_near_its_edge() {
+    let mut most = 0;
+    for len in 4_150..4_350 {
+        let f = fx();
+        for _ in 0..3 {
+            f.post_to(Some("s1"), "t", &"x".repeat(len));
+        }
+        let got = f.take(&["s1"]).expect("delivered");
+        assert!(got.len() <= 9_000, "{len}: {} bytes", got.len());
+        most = most.max(got.len());
+    }
+    assert!(most > 8_990, "the edge was reached: {most}");
 }
 
 #[test]

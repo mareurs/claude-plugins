@@ -44,18 +44,19 @@ pub fn clean(s: &str) -> String {
 const TAG: &str = "cross-session-message";
 
 /// `s` with every opening or closing `TAG` made harmless: its `<` becomes `[`. The reader is a model
-/// and not a parser, so the case does not count, nor what stands between the `<` and the name.
+/// and not a parser, so the case does not count, nor do the slashes, spaces and other signs between
+/// the `<` and the name. The scan after a `<` ends at the next `<`, so the cost is linear.
 fn untag(s: &str) -> String {
+    let opens_tag = |after: &str| {
+        after
+            .trim_start_matches(|c: char| c != '<' && !c.is_alphanumeric())
+            .get(..TAG.len())
+            .is_some_and(|name| name.eq_ignore_ascii_case(TAG))
+    };
     s.char_indices()
-        .map(|(i, c)| {
-            let name = s[i + c.len_utf8()..]
-                .trim_start_matches(|c: char| c != '<' && !c.is_alphanumeric())
-                .get(..TAG.len());
-            if c == '<' && name.is_some_and(|n| n.eq_ignore_ascii_case(TAG)) {
-                '['
-            } else {
-                c
-            }
+        .map(|(i, c)| match c {
+            '<' if opens_tag(&s[i + 1..]) => '[',
+            c => c,
         })
         .collect()
 }
@@ -260,7 +261,7 @@ pub fn render_direct_all(roots: &Roots, items: &[Notice], socket_reply: bool) ->
 
 /// What the user sees for an addressed notice: `Message from <name>: <title>`, and under it the
 /// body. The model reads the whole text of `render_direct`; the screen gets the same title and
-/// body, cleaned like the model text, the body cut to `BODY_CHARS` and ended with `…` when cut.
+/// body, each as one line, the body cut to `BODY_CHARS` and ended with `…` when cut.
 /// A notice with no body is the first line alone.
 pub fn user_text_direct(n: &Notice, name: Option<&str>) -> String {
     let (name, _) = author_name_and_id(n, name);
