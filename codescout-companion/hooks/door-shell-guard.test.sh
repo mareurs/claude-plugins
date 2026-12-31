@@ -540,6 +540,7 @@ const rows = [
    `x="$(case "$HOME x" in (a) ;; b|*) echo "it's";; esac)"\n${door("EOF")}`, "heredoc"],
   ["a case on $(…)", `x="$(case $(uname $(echo -s)) in *) echo "it's";; esac)"\n${door("EOF")}`, "heredoc"],
   ["a case on \"$(…)\" with quotes in it", `x="$(case "$(echo "a b")" in *) echo "it's";; esac)"\n${door("EOF")}`, "heredoc"],
+  ["a case on $(…) with a quoted parenthesis", `x="$(case "$(echo 'a(')" in *) echo "it's";; esac)"\n${door("EOF")}`, "heredoc"],
   ["a case on backticks, ${…} and an escaped blank", `x="$(case \`echo a\`\${N:-a b}\\ c in *) echo "it's";; esac)"\n${door("EOF")}`, "heredoc"],
   ["esac ends the case", `x="$(case a in a) echo b;; esac)" y="it's"\n${door("EOF")}`, "heredoc"],
   ["case as an argument is no statement", `x="$(echo case a in)" y="it's"\n${door("EOF")}`, "heredoc"],
@@ -595,8 +596,8 @@ process.stdout.write(JSON.stringify(rows.map(([name, cmd, want]) => ({ name, cmd
 JS
 )
 LN=$(printf '%s' "$LEX_ROWS" | jq 'length')
-if [[ "$LN" != "100" ]]; then
-    bad "opener table has 100 rows" "got $LN"
+if [[ "$LN" != "101" ]]; then
+    bad "opener table has 101 rows" "got $LN"
 fi
 for ((i = 0; i < LN; i++)); do
     name=$(printf '%s' "$LEX_ROWS" | jq -r ".[$i].name")

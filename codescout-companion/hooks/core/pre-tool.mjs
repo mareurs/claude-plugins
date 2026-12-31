@@ -312,13 +312,11 @@ const PATTERN_OPERATOR = /[\w@*!]*(?:\[(?:[^[\]]|\[[^\]]*\])*\])?[#%/^,]/y;
 
 // The head of a `case` statement: until its `esac`, a `)` ends a pattern, not the `$(…)` around it.
 // It counts only where a command can start: `$(echo case a in)` holds none.
-// Its subject is one word, which may hold `$(…)` (one nested pair of parentheses), `${…}` and quotes.
-const SUBSTITUTION = /\$\((?:[^()]|\([^()]*\))*\)|\$\{[^}]*\}|`[^`]*`/.source;
+const CASE_WORD = /(?<=(?:^|[;&|()`{!]|(?<!\\)\n|\b(?:then|do|else|elif|if|while|until))[ \t]*)case[ \t\n]+/.source;
+// The subject is one word, which may hold `$(…)` (one nested pair of parentheses), `${…}` and quotes.
+const SUBSTITUTION = /\$\((?:"[^"]*"|'[^']*'|\\[^]|[^()"'\\]|\([^()]*\))*\)|\$\{[^}]*\}|`[^`]*`/.source;
 const CASE_SUBJECT = `(?:${SUBSTITUTION}|"(?:${SUBSTITUTION}|(?!\\$[({])[^"\`])*"|'[^']*'|\\\\[^]|(?!\\$[({])[^\\s"'\`\\\\])+`;
-const CASE_HEAD = new RegExp(
-  `(?<=(?:^|[;&|()\`{!]|(?<!\\\\)\\n|\\b(?:then|do|else|elif|if|while|until))[ \\t]*)case[ \\t\\n]+${CASE_SUBJECT}[ \\t\\n]+in\\b`,
-  'y',
-);
+const CASE_HEAD = new RegExp(`${CASE_WORD}${CASE_SUBJECT}[ \\t\\n]+in\\b`, 'y');
 
 // Reads `s` by the quote rules of bash. Returns
 //   text   — `s`, same length, each character of a comment or a heredoc body a space (newlines stay);
