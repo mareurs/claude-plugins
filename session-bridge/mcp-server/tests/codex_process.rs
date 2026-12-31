@@ -1,10 +1,11 @@
+mod fake_exe;
+use fake_exe::fake_exe;
 use session_bridge_mcp::{
     codex::CodexEndpoint,
     codex_process::{ask_codex, parse_answer, run_bounded},
 };
 use std::{
     fs,
-    os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     time::Duration,
 };
@@ -72,8 +73,7 @@ async fn refuses_unloaded_fork_before_spawning_the_cli() {
 
 fn exe(root: &Path, body: &str) -> PathBuf {
     let path = root.join("fake-codex");
-    fs::write(&path, format!("#!/usr/bin/env python3\n{body}\n")).unwrap();
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    fake_exe(&path, &format!("#!/usr/bin/env python3\n{body}\n"));
     path
 }
 fn output(answer: &str) -> String {

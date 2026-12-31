@@ -1,4 +1,6 @@
 //! `session-bridge fork-guard`: the `PreToolUse` hook that limits a fork (README, Fork limits).
+mod fake_exe;
+use fake_exe::fake_exe;
 use serde_json::{json, Value};
 use session_bridge_mcp::ask::fork_settings;
 use std::ffi::OsStr;
@@ -149,8 +151,7 @@ fn run_hook(command: &str, tool: &str) -> Option<i32> {
 
 fn script(dir: &Path, body: &str) -> PathBuf {
     let p = dir.join("a guard");
-    std::fs::write(&p, format!("#!/bin/sh\n{body}\n")).unwrap();
-    std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    fake_exe(&p, &format!("#!/bin/sh\n{body}\n"));
     p
 }
 
@@ -172,6 +173,8 @@ fn a_guard_that_fails_or_goes_away_blocks_even_a_read() {
         );
     }
     let exe = script(dir.path(), "exit 0");
+    // The script behind the path with a space does run.
+    assert_eq!(hook_exit(&exe, "Read"), Some(0));
     let v: serde_json::Value = serde_json::from_str(&fork_settings(&exe, None).unwrap()).unwrap();
     std::fs::remove_file(&exe).unwrap();
     let command = v["hooks"]["PreToolUse"][0]["hooks"][0]["command"]

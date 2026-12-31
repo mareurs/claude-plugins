@@ -1,4 +1,6 @@
 //! Exercise actual ask/filter subprocess environments without changing this test process's env.
+mod fake_exe;
+use fake_exe::fake_exe;
 use session_bridge_mcp::{ask::ask_with_bound, endpoints::Endpoint};
 use std::{path::Path, process::Command, time::Duration};
 
@@ -108,7 +110,9 @@ fn profile_auth_child() {
         _ => {}
     }
     let probe = tmp.path().join("probe.sh");
-    std::fs::write(&probe, r#"#!/bin/sh
+    fake_exe(
+        &probe,
+        r#"#!/bin/sh
 python3 - <<'PY'
 import json, os
 from pathlib import Path
@@ -116,9 +120,8 @@ keys = ['ANTHROPIC_API_KEY','ANTHROPIC_AUTH_TOKEN','CLAUDE_CODE_OAUTH_TOKEN','CL
 Path(os.environ['CLAUDE_CONFIG_DIR'], 'observed.json').write_text(json.dumps({k:os.environ.get(k) for k in keys}))
 print(json.dumps({'result':'{"verdicts":[]}', 'total_cost_usd':0.01, 'is_error':False}))
 PY
-"#).unwrap();
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::set_permissions(&probe, std::fs::Permissions::from_mode(0o755)).unwrap();
+"#,
+    );
     let rt = tokio::runtime::Runtime::new().unwrap();
     let mut launched = None;
     let pid = match case.as_str() {

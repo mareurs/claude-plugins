@@ -1,3 +1,5 @@
+mod fake_exe;
+use fake_exe::fake_exe;
 use session_bridge_mcp::{
     codex::{discover_codex, thread_is_free},
     endpoints::{Endpoint, Roots},
@@ -8,7 +10,7 @@ use session_bridge_mcp::{
 };
 use std::{
     fs,
-    os::unix::fs::{symlink, PermissionsExt},
+    os::unix::fs::symlink,
     path::{Path, PathBuf},
 };
 const A: &str = "11111111-1111-7111-8111-111111111111";
@@ -54,8 +56,7 @@ impl Fx {
     }
     fn bin(&self, body: &str) -> PathBuf {
         let path = self.dir.path().join("fake-codex");
-        fs::write(&path,format!("#!/usr/bin/env python3\nimport os,sys,json\nargs=sys.argv[1:]\nopen({:?},'a').write(json.dumps({{'args':args,'home':os.environ.get('CODEX_HOME')}})+'\\n')\n{body}\n",self.dir.path().join("calls").to_str().unwrap())).unwrap();
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        fake_exe(&path,&format!("#!/usr/bin/env python3\nimport os,sys,json\nargs=sys.argv[1:]\nopen({:?},'a').write(json.dumps({{'args':args,'home':os.environ.get('CODEX_HOME')}})+'\\n')\n{body}\n",self.dir.path().join("calls").to_str().unwrap()));
         path
     }
 }
