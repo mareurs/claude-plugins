@@ -25,14 +25,16 @@ const SECRET_NAMES: [&str; 13] = [
     "terraform.tfvars",
 ];
 const SECRET_PREFIXES: [&str; 1] = ["secrets."];
-const SECRET_SUFFIXES: [&str; 14] = [
-    ".env", ".pem", ".key", ".p12", ".pfx", ".jks", ".tfvars", ".tfstate", ".enc", ".ppk", ".p8",
-    ".gpg", ".kdbx", ".asc",
+const SECRET_SUFFIXES: [&str; 15] = [
+    ".env", ".envrc", ".pem", ".key", ".p12", ".pfx", ".jks", ".tfvars", ".tfstate", ".enc",
+    ".ppk", ".p8", ".gpg", ".kdbx", ".asc",
 ];
 /// A private key has one of these names, alone or before a mark such as `_old`; `.pub` is public.
 const SSH_KEYS: [&str; 4] = ["id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"];
 /// Environment files, alone or before a mark such as `~` or `.local`.
 const ENV_FILES: [&str; 2] = [".env", ".envrc"];
+/// The end of a copy: it is as secret as the name before it.
+const COPY_SUFFIXES: [&str; 5] = ["~", ".bak", ".old", ".orig", ".swp"];
 /// Folders whose contents are secret wherever they are.
 const SECRET_DIRS: [&str; 8] = [
     ".ssh",
@@ -91,6 +93,8 @@ pub fn grep_exclusions() -> String {
     let mut globs: Vec<String> = names.map(|n| any_case(n)).collect();
     globs.extend(SECRET_PREFIXES.map(|p| format!("{}*", any_case(p))));
     globs.extend(SECRET_SUFFIXES.map(|s| format!("*{}", any_case(s))));
+    // Every copy goes, also one of a plain file.
+    globs.extend(COPY_SUFFIXES.map(|s| format!("*{}", any_case(s))));
     for key in SSH_KEYS.map(any_case) {
         globs.push(format!("{key}[!a-zA-Z0-9]*"));
         globs.push(key);
@@ -195,10 +199,10 @@ fn judge(tool: &str, input: &Value, cwd: Option<&Path>, roots: &[PathBuf]) -> Re
             "that path is outside the folders this fork may read: give an absolute path {inside}"
         ));
     };
-    // The part of the path as given that lies below the root, however the root was reached.
+    // The part of the path as given that lies below a root, however the root was reached.
     let below_given = path
         .ancestors()
-        .find(|a| a.canonicalize().is_ok_and(|real| real == *root))
+        .find(|a| a.canonicalize().is_ok_and(|real| roots.contains(&real)))
         .and_then(|a| path.strip_prefix(a).ok())
         .unwrap_or(&path);
     let below_real = real.strip_prefix(root).unwrap_or(&real);
@@ -279,7 +283,9 @@ fn is_secret_name(name: &str) -> bool {
             .filter_map(|n| name.strip_prefix(n))
             .any(|rest| !rest.starts_with(|c: char| c.is_ascii_alphanumeric()))
     };
-    SECRET_NAMES.contains(&name)
+    let copy = |end: &&str| name.strip_suffix(*end).is_some_and(is_secret_name);
+    COPY_SUFFIXES.iter().any(copy)
+        || SECRET_NAMES.contains(&name)
         || SECRET_DIRS.contains(&name)
         // The profile folders of Claude Code; `.claude-plugin` holds a manifest, not a login.
         || name == ".claude"
