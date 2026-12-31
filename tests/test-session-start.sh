@@ -58,6 +58,19 @@ else
   fail "memories: hint shown" "$(echo "$OUT" | jq -r '.hookSpecificOutput.additionalContext' 2>/dev/null | head -3)"
 fi
 
+# --- Test 3b: the only memory has a blank name (" .md") → no MEMORIES line with nothing after it ---
+make_git_repo "$T/t3b"
+write_ce_mcp_json "$T/t3b"
+make_ce_dir "$T/t3b"
+mkdir -p "$T/t3b/.codescout/memories"
+echo "# space" > "$T/t3b/.codescout/memories/ .md"
+OUT=$(printf '{"cwd":"%s"}' "$T/t3b" | node "$HOOK" 2>/dev/null)
+if assert_context_contains "$OUT" "CODESCOUT RULES:" && ! assert_context_contains "$OUT" "codescout MEMORIES:"; then
+  pass "blank memory name: no MEMORIES line"
+else
+  fail "blank memory name: no MEMORIES line" "$(echo "$OUT" | jq -r '.hookSpecificOutput.additionalContext' 2>/dev/null | grep MEMORIES)"
+fi
+
 # --- Test 4: system-prompt pointer REMOVED (main agent gets it from codescout's
 # ## Custom Instructions; subagents via subagent-guidance.sh — claude-code#29655).
 # See docs/superpowers/specs/2026-06-12-system-prompt-source-consolidation-design.md. ---

@@ -213,7 +213,7 @@ if (memoryCollections.length > 0) {
 → Read relevant memories before exploring code (\`codescout box memories list\`, then \`show <entry> --full\`)
 
 `;
-} else if (d.HAS_CS_MEMORIES === 'true') {
+} else if (d.HAS_CS_MEMORIES === 'true' && (d.CS_MEMORY_NAMES || '').trim()) {
   const names = (d.CS_MEMORY_NAMES || '').trim().split(/\s+/).filter(Boolean);
   const nested = {};
   for (const n of names) {
