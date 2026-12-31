@@ -293,8 +293,8 @@ function arithmeticEnd(s, i) {
   return null;
 }
 
-// The name in a `${…}` and an operator that takes a pattern.
-const PATTERN_OPERATOR = /[\w@*![\]]*[#%/^,]/y;
+// The name in a `${…}`, its subscript, and an operator that takes a pattern.
+const PATTERN_OPERATOR = /[\w@*!]*(?:\[[^\]]*\])?[#%/^,]/y;
 
 // Reads `s` by the quote rules of bash. Returns
 //   text   — `s`, same length, each character of a comment or a heredoc body a space (newlines stay);
@@ -494,11 +494,15 @@ function doorShellHazard(command) {
   const shell = readShell(command);
   const invoked = doorInvocationsIn(shell);
   if (!invoked.callOrBox && !invoked.docVerb) return null;
+  let judged;
   for (const { open, bare, delimiter } of shell.events) {
     if (open === undefined) {
       if (bare) return { kind: 'heredoc', delimiter, invoked };
       continue;
     }
+    // One look at each word: a later `$` in it has the same answer.
+    if (open === judged) continue;
+    judged = open;
     // The body word is the more specific diagnosis: it wins over the JSON wording.
     const word = command.slice(open + 1);
     if (invoked.docVerb && quoteFollowsBodyFlag(shell.text, open)) {

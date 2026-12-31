@@ -50,7 +50,8 @@
 //
 // Not seen by the checks: an opener split by backslash-newline (`<<\` + newline + `EOF`), a
 // `case … in a)` inside `$(…)`, whose `)` ends the substitution too early, a shift in a subscript
-// (`a[1<<2]=x`, read as an opener), and JSON glued from single-quoted and double-quoted parts.
+// (`a[1<<2]=x`, read as an opener), a `'"'` in the word of `"${x:-…}"`, which only bash outside its
+// posix mode reads as quoted, and JSON glued from single-quoted and double-quoted parts.
 //
 // The detection has the rules of the Rust: the two repositories cannot share a
 // file, so the table of the Rust unit test is repeated in door-shell-guard.test.sh.
