@@ -50,7 +50,8 @@
 //
 // Not seen by the checks:
 //   - a quoted command word whose path holds a space;
-//   - in a `case` inside `$(…)`, the word `esac` as an argument, or a subject like `$'it\'s'`;
+//   - in `$(…)`, the pattern `b|esac)`, or a `case` after `function f {`, `coproc N {` or `]] then`, with a
+//     `<(…)` as its word, or with a backslash-newline at a keyword;
 //   - a `'"'` in the word of `"${x:-…}"`, which only bash outside its posix mode reads as quoted;
 //   - JSON glued from single-quoted and double-quoted parts, the usual way to insert a value.
 //
