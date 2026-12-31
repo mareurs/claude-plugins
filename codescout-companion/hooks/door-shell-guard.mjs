@@ -48,10 +48,12 @@
 //   - when the refusal names a heredoc: a live `"{` or `--body "` word in front of the first door call
 //     that the checks do not judge for this verb (JSON beside a doc verb).
 //
-// Not seen by the checks: a quoted command word whose path holds a space, an opener split by backslash-newline (`<<\` + newline + `EOF`), a
-// `case … in a)` inside `$(…)`, whose `)` ends the substitution too early, a shift in a subscript
-// (`a[1<<2]=x`, read as an opener), a `'"'` in the word of `"${x:-…}"`, which only bash outside its
-// posix mode reads as quoted, and JSON glued from single-quoted and double-quoted parts.
+// Not seen by the checks:
+//   - an opener split by backslash-newline (`<<\` + newline + `EOF`);
+//   - a quoted command word whose path holds a space;
+//   - a shift in a subscript (`a[1<<2]=x`), which is read as an opener;
+//   - a `'"'` in the word of `"${x:-…}"`, which only bash outside its posix mode reads as quoted;
+//   - JSON glued from single-quoted and double-quoted parts, the usual way to insert a value.
 //
 // The detection has the rules of the Rust: the two repositories cannot share a
 // file, so the table of the Rust unit test is repeated in door-shell-guard.test.sh.
