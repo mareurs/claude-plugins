@@ -2,6 +2,7 @@
 # The predicate matrix runs against a copy of a real codescout usage.db without error. The counts
 # are observational: they are printed, never asserted. The real database is not written.
 set -euo pipefail
+command -v sqlite3 >/dev/null || { echo "SKIP: sqlite3 not found"; exit 0; }
 
 SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$SKILL_DIR/tests/lib.sh"
@@ -23,6 +24,7 @@ VERSION=$(sqlite3 "$DB" "SELECT MAX(version) FROM pika_schema_version;")
 
 echo "Meadow check against a copy of $USAGE_DB:"
 for heading in "Iron Law 1" "Iron Law 2" "Iron Law 3" "Iron Law 4" "Tool bug candidates" "Failed command re-run"; do
-    printf '  %-24s %s candidates\n' "$heading" "$(count_of "$heading")"
+    count=$(count_of "$heading") || exit 1
+    printf '  %-24s %s candidates\n' "$heading" "$count"
 done
 echo "PASS: every predicate of queries.sql runs against a real usage.db (counts are observational, not asserted)"

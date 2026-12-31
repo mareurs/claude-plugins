@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+command -v sqlite3 >/dev/null || { echo "SKIP: sqlite3 not found"; exit 0; }
 
 SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMPDB=$(mktemp /tmp/pika-cascade-test.XXXXXX.db)

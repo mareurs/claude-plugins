@@ -43,8 +43,9 @@ fi
 # Harness test runners: harnesses/<harness>/tests/test-*.sh. The OpenCode runner runs that
 # harness's test-*.mjs itself (and a sandboxed install), so only the .sh is listed here.
 # buddy/tests/test_hooks_*.sh: pytest collects only the Python tests beside them.
+# buddy/skills/<skill>/tests/test-*.sh: the suites of a buddy skill.
 shopt -s nullglob
-SUITES=("$SCRIPT_DIR"/test-*.sh "$SCRIPT_DIR"/../harnesses/*/tests/test-*.sh "$SCRIPT_DIR"/../buddy/tests/test_hooks_*.sh "$HOOK_TESTS_DIR"/*.test.sh "$SKILL_TESTS_DIR"/*/*.test.sh "$HOOK_TESTS_DIR"/*.test.mjs "$HOOK_TESTS_DIR"/core/*.test.mjs "$SDD_HOOK_TESTS_DIR"/*.test.mjs "$PI_EXTENSION_TESTS_DIR"/*.test.mjs ${WAKE_SUITES[@]+"${WAKE_SUITES[@]}"})
+SUITES=("$SCRIPT_DIR"/test-*.sh "$SCRIPT_DIR"/../harnesses/*/tests/test-*.sh "$SCRIPT_DIR"/../buddy/tests/test_hooks_*.sh "$SCRIPT_DIR"/../buddy/skills/*/tests/test-*.sh "$HOOK_TESTS_DIR"/*.test.sh "$SKILL_TESTS_DIR"/*/*.test.sh "$HOOK_TESTS_DIR"/*.test.mjs "$HOOK_TESTS_DIR"/core/*.test.mjs "$SDD_HOOK_TESTS_DIR"/*.test.mjs "$PI_EXTENSION_TESTS_DIR"/*.test.mjs ${WAKE_SUITES[@]+"${WAKE_SUITES[@]}"})
 shopt -u nullglob
 
 # OPTIONAL TIER. Suites that are slow or need something the host may lack. A plain run leaves them
