@@ -296,6 +296,9 @@ function arithmeticEnd(s, i) {
 // The name in a `${…}`, its subscript, and an operator that takes a pattern.
 const PATTERN_OPERATOR = /[\w@*!]*(?:\[(?:[^[\]]|\[[^\]]*\])*\])?[#%/^,]/y;
 
+// The head of a `case` statement: until its `esac`, a `)` ends a pattern, not the `$(…)` around it.
+const CASE_HEAD = /case[ \t\n]+(?:"[^"]*"|'[^']*'|[^\s"'])+[ \t\n]+in\b/y;
+
 // Reads `s` by the quote rules of bash. Returns
 //   text   — `s`, same length, each character of a comment or a heredoc body a space (newlines stay);
 //   quoted — per index, whether the character is inside quotes;
@@ -379,6 +382,7 @@ function readShell(s) {
     const waitOutside = pending;
     pending = [];
     let depth = 0;
+    let cases = 0;
     let wordStart = true;
     while (i < limit) {
       const c = s[i];
@@ -427,7 +431,14 @@ function readShell(s) {
       } else if (c === ')') {
         i += 1;
         if (depth > 0) depth -= 1;
-        else if (inSubstitution) break;
+        else if (inSubstitution && cases === 0) break;
+      } else if (first && s.startsWith('esac', i)) {
+        cases = Math.max(cases - 1, 0);
+        i += 4;
+      } else if (first && c === 'c') {
+        CASE_HEAD.lastIndex = i;
+        if (CASE_HEAD.test(s)) cases += 1;
+        i += 1;
       } else {
         i += 1;
       }

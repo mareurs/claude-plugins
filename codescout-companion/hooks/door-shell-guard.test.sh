@@ -533,6 +533,9 @@ const rows = [
   ["an apostrophe in backticks", `echo "a \`echo don\\'t\` b" "\`echo "it's"\`"\n${door("EOF")}`, "heredoc"],
   ["EOF) ends a body inside <(…)", `cat <(cat <<'A'\nit's\nA)\n${door("EOF")}`, "heredoc"],
   ["parentheses inside $(…)", `x="$( (echo a); echo "it's" )"\n${door("EOF")}`, "heredoc"],
+  ["a case pattern does not end $(…)",
+   `x="$(case "$HOME x" in (a) ;; b|*) echo "it's";; esac)"\n${door("EOF")}`, "heredoc"],
+  ["esac ends the case", `x="$(case a in a) echo b;; esac)" y="it's"\n${door("EOF")}`, "heredoc"],
   ["a comment ends with its backticks", `x=\`true # it\`; ${door("EOF")}`, "heredoc"],
   ["a door call that is only quoted", "echo 'run codescout box list'; cat <<EOF\n`id`\nEOF", "none"],
   // The command word in quotes.
@@ -578,8 +581,8 @@ process.stdout.write(JSON.stringify(rows.map(([name, cmd, want]) => ({ name, cmd
 JS
 )
 LN=$(printf '%s' "$LEX_ROWS" | jq 'length')
-if [[ "$LN" != "84" ]]; then
-    bad "opener table has 84 rows" "got $LN"
+if [[ "$LN" != "86" ]]; then
+    bad "opener table has 86 rows" "got $LN"
 fi
 for ((i = 0; i < LN; i++)); do
     name=$(printf '%s' "$LEX_ROWS" | jq -r ".[$i].name")
