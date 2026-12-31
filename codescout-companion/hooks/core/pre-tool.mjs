@@ -293,12 +293,20 @@ function arithmeticEnd(s, i) {
   return null;
 }
 
-// The index after the subscript of an assignment (`a[1<<2]=x`, `a=([1<<2]=x)`) whose `[` is at `i`, or
-// null. Null too when a command runs in it: that text must be read.
-function subscriptEnd(s, i) {
-  const end = arithmeticEnd(s, i);
-  if (end === null || !/^\+?=/.test(s.slice(end, end + 2))) return null;
-  return /\n|`|\$\(/.test(s.slice(i, end)) ? null : end;
+// Whether the `[` at `at` opens the subscript of an assignment, `a[1<<2]=x`, in a text that ends at
+// `limit`: its `<<` is a shift. Quotes are not read for the `]`, so an odd count of one says it ends later.
+// A subscript longer than 200 characters is not looked for, so that the scan stays linear.
+function opensSubscript(s, at, limit) {
+  let depth = 0;
+  for (let close = at; close < limit && close - at <= 200; close += 1) {
+    if (s[close] === '[') depth += 1;
+    else if (s[close] === ']' && (depth -= 1) === 0) {
+      const inner = s.slice(at, close);
+      const odd = (quote) => (inner.split(quote).length - 1) % 2 === 1;
+      return /^\+?=/.test(s.slice(close + 1, Math.min(close + 3, limit))) && !(odd('"') || odd("'") || inner.includes('\n'));
+    }
+  }
+  return false;
 }
 
 // The match of a sticky pattern at `i`, or null.
@@ -310,13 +318,11 @@ function matchAt(pattern, s, i) {
 // The name in a `${…}`, its subscript, and an operator that takes a pattern.
 const PATTERN_OPERATOR = /[\w@*!]*(?:\[(?:[^[\]]|\[[^\]]*\])*\])?[#%/^,]/y;
 
-// The head of a `case` statement: until its `esac`, a `)` ends a pattern, not the `$(…)` around it.
-// It counts only where a command can start: `$(echo case a in)` holds none.
-const CASE_WORD = /(?<=(?:^|[;&|()`{!]|(?<!\\)\n|\b(?:then|do|else|elif|if|while|until))[ \t]*)case[ \t\n]+/.source;
-// The subject is one word, which may hold `$(…)` (one nested pair of parentheses), `${…}` and quotes.
-const SUBSTITUTION = /\$\((?:"[^"]*"|'[^']*'|\\[^]|[^()"'\\]|\([^()]*\))*\)|\$\{[^}]*\}|`[^`]*`/.source;
-const CASE_SUBJECT = `(?:${SUBSTITUTION}|"(?:${SUBSTITUTION}|(?!\\$[({])[^"\`])*"|'[^']*'|\\\\[^]|(?!\\$[({])[^\\s"'\`\\\\])+`;
-const CASE_HEAD = new RegExp(`${CASE_WORD}${CASE_SUBJECT}[ \\t\\n]+in\\b`, 'y');
+// The keywords after which a command, or the keyword that ends one, can stand.
+const BEFORE_A_COMMAND = new Set(['if', 'then', 'elif', 'else', 'while', 'until', 'do', '!', '{', 'time', 'coproc', 'fi', '}', 'done', 'esac']);
+// A word, quotes not read, and the blank space in front of the next one.
+const SHELL_WORD = /[^ \t\n;&|()<>]*/y;
+const BLANKS = /[ \t\n\f\r]*/y;
 
 // Reads `s` by the quote rules of bash. Returns
 //   text   — `s`, same length, each character of a comment or a heredoc body a space (newlines stay);
@@ -325,6 +331,11 @@ const CASE_HEAD = new RegExp(`${CASE_WORD}${CASE_SUBJECT}[ \\t\\n]+in\\b`, 'y');
 //            `{ at, open }` for a backtick or a `$` in the double quotes that open at `open`.
 // `$(…)`, `<(…)`, `${…}` and backticks start fresh quote rules, also inside double quotes, so an opener in
 // `"$(cat <<'EOF'` counts. Arithmetic is skipped: the `<<` of `$((1<<2))` opens nothing.
+// The state is that of `scan_shell` in codescout (src/util/path_security.rs): change both together.
+// Not read: a delimiter word that holds a `$(…)`, or an escape in quotes; the pattern `b|esac)`; a
+// subscript with an escaped bracket or quote, or a nested quote; a shift in a subscript that holds a
+// newline or is longer than 200 characters; a `case` after `function f {`, `coproc N {` or `]]`, with a
+// `<(…)` as its word, or with a backslash-newline at a keyword.
 function readShell(s) {
   const quoted = new Uint8Array(s.length);
   const events = [];
@@ -378,12 +389,14 @@ function readShell(s) {
     return i + 1;
   }
 
-  // `${…}`: here a `#` starts no comment and a `<<` opens nothing. In double quotes a `'` quotes only in a
-  // pattern (`"${x%'"'}"`): in the word of `"${x:-it's}"` it is text, as zsh and `bash --posix` read it.
-  function parameter(i, inDouble) {
+  // `${…}`, or with `closer` `]` the subscript of an assignment: here a `#` starts no comment and a `<<`
+  // opens nothing. In double quotes a `'` quotes only in a pattern (`"${x%'"'}"`): in the word of
+  // `"${x:-it's}"` it is text, as zsh and `bash --posix` read it.
+  function parameter(i, inDouble, closer = '}') {
     const quotes = !inDouble || matchAt(PATTERN_OPERATOR, s, i) !== null;
-    while (i < limit && s[i] !== '}') {
+    while (i < limit && s[i] !== closer) {
       if (s[i] === '\\') i += 2;
+      else if (s[i] === '[' && closer === ']') i = parameter(i + 1, false, ']');
       else if (s[i] === "'" && quotes) i = singleQuotes(i + 1, false);
       else if (s[i] === '$' && s[i + 1] === "'" && quotes) i = singleQuotes(i + 2, true);
       else if (s[i] === '"') i = doubleQuotes(i);
@@ -400,15 +413,48 @@ function readShell(s) {
     const waitOutside = pending;
     pending = [];
     let depth = 0;
-    let cases = 0;
+    // The open `case` statements, each with the `depth` it stands at: until its `esac`, a `)` there ends
+    // a pattern.
+    const cases = [];
+    // The `depth` in an open `a=(…)`: its words are elements, not commands.
+    let array = null;
+    // The next character starts a word, so a `#` there starts a comment.
     let wordStart = true;
+    // The next word stands where a command can start, so it can be a keyword.
+    let commandStart = true;
+    // The words to come up to the `in` of a `case` head: 2 after `case`, 1 after its subject.
+    let caseHead = 0;
+    // The last `>` that is plain text: `>&` and `>|` are redirections, `\>|` is not.
+    let redirect = -2;
     while (i < limit) {
       const c = s[i];
       let operator;
-      let subscript;
       const first = wordStart;
       wordStart = /[ \t\n;&|()<>]/.test(c);
+      if (/[\n;&|()]/.test(c)) {
+        commandStart = array === null && !((c === '&' || c === '|') && redirect === i - 1);
+      } else if (c === '<' || c === '>') {
+        // No keyword follows a redirection.
+        commandStart = false;
+      } else if (first && !/[ \t#]/.test(c) && !s.startsWith('\\\n', i)) {
+        const word = matchAt(SHELL_WORD, s, i)[0].slice(0, limit - i);
+        const keyword = commandStart;
+        commandStart = false;
+        if (caseHead === 1 && word === 'in') {
+          cases.push(depth);
+          commandStart = true;
+        } else if (caseHead === 0 && keyword && word === 'case') {
+          // `case)` and `case|` are patterns.
+          const after = i + word.length + matchAt(BLANKS, s, i + word.length)[0].length;
+          if (after >= limit || !')|'.includes(s[after])) caseHead = 3;
+        } else if (caseHead === 0 && keyword) {
+          if (word === 'esac') cases.pop();
+          commandStart = BEFORE_A_COMMAND.has(word);
+        }
+        caseHead = Math.max(caseHead - 1, 0);
+      }
       if (c === '\\') {
+        // A backslash-newline is no character at all.
         wordStart = first && s[i + 1] === '\n';
         i += 2;
       } else if (c === "'") {
@@ -433,8 +479,8 @@ function readShell(s) {
         }
         wordStart = !opener;
         i = opener ? opener.end : end;
-      } else if (c === '[' && (subscript = subscriptEnd(s, i)) !== null) {
-        i = subscript;
+      } else if (c === '[' && (!first || array !== null) && opensSubscript(s, i, limit)) {
+        i = parameter(i + 1, false, ']');
       } else if ((c === '<' || c === '>') && s[i + 1] === '(') {
         wordStart = false;
         i = commands(i + 2, true);
@@ -448,19 +494,26 @@ function readShell(s) {
         pending = [];
       } else if (c === '(') {
         const arithmetic = arithmeticEnd(s, i);
-        if (arithmetic === null) depth += 1;
+        if (arithmetic === null) {
+          depth += 1;
+          if (s[i - 1] === '=') {
+            array = depth;
+            commandStart = false;
+          }
+        }
         i = arithmetic ?? i + 1;
       } else if (c === ')') {
         i += 1;
-        if (depth > 0) depth -= 1;
-        else if (inSubstitution && cases === 0) break;
-      } else if (first && s.startsWith('esac', i)) {
-        cases = Math.max(cases - 1, 0);
-        i += 4;
-      } else if (first && c === 'c') {
-        if (matchAt(CASE_HEAD, s, i)) cases += 1;
-        i += 1;
+        if (cases.at(-1) === depth) {
+          // The end of a pattern.
+        } else if (depth > 0) {
+          if (array === depth) array = null;
+          depth -= 1;
+        } else if (inSubstitution) {
+          break;
+        }
       } else {
+        if (c === '>') redirect = i;
         i += 1;
       }
     }
