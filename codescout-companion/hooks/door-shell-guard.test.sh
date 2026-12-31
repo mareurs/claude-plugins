@@ -591,6 +591,7 @@ const rows = [
   ["a [1] that is no subscript", `echo a[1] <<'A'\nit's\nA\n${door("EOF")}`, "heredoc"],
   ["$((1<<2)) before a bare heredoc", `echo $((1<<2))\n${door("EOF")}`, "heredoc"],
   ["(( that is two subshells", `((${door("EOF")}\n); true)`, "heredoc"],
+  ["a delimiter word ends at the closing backtick", `x=\`cat <<'A'\`\nA\n${door("EOF")}`, "heredoc"],
   // `case` and subscripts: the rows of the Rust test `heredoc_bodies_are_the_ones_the_shell_reads`,
   // each in front of a door call.
   ["rust: x=\"$(case \"$1 x\" in (a) ;; b|*) echo \"it's\";; esac)\" <<A\n\u00e9\nA", `${"x=\"$(case \"$1 x\" in (a) ;; b|*) echo \"it's\";; esac)\" <<A\n\u00e9\nA"}\n${door("EOF")}`, "heredoc"],
@@ -664,8 +665,8 @@ process.stdout.write(JSON.stringify(rows.map(([name, cmd, want]) => ({ name, cmd
 JS
 )
 LN=$(printf '%s' "$LEX_ROWS" | jq 'length')
-if [[ "$LN" != "167" ]]; then
-    bad "opener table has 167 rows" "got $LN"
+if [[ "$LN" != "168" ]]; then
+    bad "opener table has 168 rows" "got $LN"
 fi
 for ((i = 0; i < LN; i++)); do
     name=$(printf '%s' "$LEX_ROWS" | jq -r ".[$i].name")

@@ -274,23 +274,29 @@ function heredocEnd(s, i, { delimiter, bare, stripTabs }, inSubstitution) {
   return s.length;
 }
 
-// The index after the arithmetic whose `((` or `[` is at `i`, or null. `((` is arithmetic only when
-// the `)` of its inner parenthesis is followed at once by the second one.
-function arithmeticEnd(s, i) {
-  const open = s[i];
-  if (open !== '[' && !s.startsWith('((', i)) return null;
-  const close = open === '[' ? ']' : ')';
-  let depth = 0;
-  for (let at = open === '[' ? i : i + 1; at < s.length; at += 1) {
-    if (s[at] === open) depth += 1;
-    else if (s[at] === close) {
-      depth -= 1;
-      if (depth > 0) continue;
-      if (open === '[') return at + 1;
-      return s[at + 1] === ')' ? at + 2 : null;
-    }
+// For each `(` and each `[` of `s`, the index of the `)` or `]` that balances it, quotes not read. One
+// pass, so that a text with many open ones does not make the scan quadratic.
+function balancingClosers(s) {
+  const closers = new Int32Array(s.length).fill(-1);
+  const parens = [];
+  const brackets = [];
+  for (let i = 0; i < s.length; i += 1) {
+    const c = s[i];
+    if (c === '(') parens.push(i);
+    else if (c === '[') brackets.push(i);
+    else if (c === ')' && parens.length) closers[parens.pop()] = i;
+    else if (c === ']' && brackets.length) closers[brackets.pop()] = i;
   }
-  return null;
+  return closers;
+}
+
+// The index after the arithmetic whose `((` or `[` is at `i`, in a text that ends at `limit`, or null.
+// `((` is arithmetic only when the `)` of its inner parenthesis is followed at once by the second one.
+function arithmeticEnd(closers, s, i, limit) {
+  if (s[i] === '[') return closers[i] >= 0 && closers[i] < limit ? closers[i] + 1 : null;
+  if (!s.startsWith('((', i)) return null;
+  const outer = closers[i + 1] + 1;
+  return outer > 0 && outer < limit && s[outer] === ')' ? outer + 1 : null;
 }
 
 // Whether the `[` at `at` opens the subscript of an assignment, `a[1<<2]=x`, in a text that ends at
@@ -320,8 +326,8 @@ const PATTERN_OPERATOR = /[\w@*!]*(?:\[(?:[^[\]]|\[[^\]]*\])*\])?[#%/^,]/y;
 
 // The keywords after which a command, or the keyword that ends one, can stand.
 const BEFORE_A_COMMAND = new Set(['if', 'then', 'elif', 'else', 'while', 'until', 'do', '!', '{', 'time', 'coproc', 'fi', '}', 'done', 'esac']);
-// A word, quotes not read, and the blank space in front of the next one.
-const SHELL_WORD = /[^ \t\n;&|()<>]*/y;
+// What ends a word, quotes not read, and the blank space in front of the next one.
+const WORD_END = /[ \t\n;&|()<>]/;
 const BLANKS = /[ \t\n\f\r]*/y;
 
 // Reads `s` by the quote rules of bash. Returns
@@ -338,6 +344,7 @@ const BLANKS = /[ \t\n\f\r]*/y;
 // `<(…)` as its word, or with a backslash-newline at a keyword.
 function readShell(s) {
   const quoted = new Uint8Array(s.length);
+  const closers = balancingClosers(s);
   const events = [];
   const blanks = [];
   // A backtick region ends at its closing backtick, even inside an open quote.
@@ -382,7 +389,7 @@ function readShell(s) {
     }
     // `$$` is the process id: the `{` of `$${` opens nothing.
     if (s[i + 1] === '$') return i + 2;
-    const arithmetic = arithmeticEnd(s, i + 1);
+    const arithmetic = arithmeticEnd(closers, s, i + 1, limit);
     if (arithmetic !== null) return arithmetic;
     if (s[i + 1] === '(') return commands(i + 2, true);
     if (s[i + 1] === '{') return parameter(i + 2, inDouble);
@@ -437,7 +444,9 @@ function readShell(s) {
         // No keyword follows a redirection.
         commandStart = false;
       } else if (first && !/[ \t#]/.test(c) && !s.startsWith('\\\n', i)) {
-        const word = matchAt(SHELL_WORD, s, i)[0].slice(0, limit - i);
+        let to = i;
+        while (to < limit && !WORD_END.test(s[to])) to += 1;
+        const word = s.slice(i, to);
         const keyword = commandStart;
         commandStart = false;
         if (caseHead === 1 && word === 'in') {
@@ -472,7 +481,7 @@ function readShell(s) {
         i = end;
       } else if (c === '<' && (operator = matchAt(HEREDOC_OPERATOR, s, i))) {
         const end = i + operator[0].length;
-        const opener = heredocOpener(s, i, end, operator[1] === '-');
+        const opener = heredocOpener(s.slice(0, limit), i, end, operator[1] === '-');
         if (opener) {
           pending.push(opener);
           events.push(opener);
@@ -493,7 +502,7 @@ function readShell(s) {
         }
         pending = [];
       } else if (c === '(') {
-        const arithmetic = arithmeticEnd(s, i);
+        const arithmetic = arithmeticEnd(closers, s, i, limit);
         if (arithmetic === null) {
           depth += 1;
           if (s[i - 1] === '=') {
