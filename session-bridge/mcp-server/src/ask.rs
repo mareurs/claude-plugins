@@ -101,9 +101,9 @@ fn without_mentions(text: &str) -> String {
     out
 }
 
-/// The argv for `claude` (binary excluded). The question is the only input. `roots` choose the
-/// wrapper text before it (`lookup_prefix`) and break the `@` mentions of the two
-/// (`without_mentions`).
+/// The argv for `claude` (binary excluded). The question is the only input. `roots` (`fork_guard`)
+/// choose the wrapper text before it: `lookup_prefix` when they name a folder. A list, an empty
+/// one too, breaks the `@` mentions of the two (`without_mentions`).
 ///
 /// The fork names no `--model`: `claude --resume --fork-session` runs on the session's own model
 /// (measured 2026-12-13: a haiku session forked on haiku while the account default was sonnet).
@@ -121,11 +121,12 @@ pub fn fork_argv(
     session_id: &str,
     question: &str,
     settings: &str,
-    roots: &[PathBuf],
+    roots: Option<&[PathBuf]>,
 ) -> Vec<String> {
     let text = match roots {
-        [] => format!("{WRAPPER_PREFIX}{question}"),
-        roots => without_mentions(&format!("{}{question}", lookup_prefix(roots))),
+        None => format!("{WRAPPER_PREFIX}{question}"),
+        Some([]) => without_mentions(&format!("{WRAPPER_PREFIX}{question}")),
+        Some(roots) => without_mentions(&format!("{}{question}", lookup_prefix(roots))),
     };
     [
         "-p",
@@ -159,8 +160,15 @@ const FORK_TOOLS: [&str; 3] = ["Read", "Grep", "Glob"];
 /// What the `fork-guard` hook does with one `PreToolUse` input. `Err`: why the call is denied.
 /// `Ok(Some(line))`: it goes on as the printed `line` changes it. `Ok(None)`: it goes on as it is.
 /// A fork may call Read, Grep and Glob; with `roots` only inside those folders (`read_roots`),
-/// and then a Grep is told to skip the secret names. An input it cannot read is denied.
-pub fn fork_guard(input: &[u8], roots: &[PathBuf]) -> std::result::Result<Option<String>, String> {
+/// and then a Grep is told to skip the secret names. With an empty list it may call nothing. An
+/// input it cannot read is denied.
+pub fn fork_guard(
+    input: &[u8],
+    roots: Option<&[PathBuf]>,
+) -> std::result::Result<Option<String>, String> {
+    if roots.is_some_and(<[_]>::is_empty) {
+        return Err("this fork reads no file: answer from what you already know, and say what you do not know".into());
+    }
     let call: Option<serde_json::Value> = serde_json::from_slice(input).ok();
     let tool = call.as_ref().and_then(|v| v["tool_name"].as_str());
     let (Some(call), Some(tool)) = (call.as_ref(), tool.filter(|t| FORK_TOOLS.contains(t))) else {
@@ -169,9 +177,9 @@ pub fn fork_guard(input: &[u8], roots: &[PathBuf]) -> std::result::Result<Option
             tool.unwrap_or("a tool call with no readable name")
         ));
     };
-    if roots.is_empty() {
+    let Some(roots) = roots else {
         return Ok(None);
-    }
+    };
     let cwd = call["cwd"].as_str().map(Path::new);
     let input = &call["tool_input"];
     if let Some(why) = crate::read_roots::why_refused(tool, input, cwd, roots) {
@@ -207,19 +215,23 @@ fn shell_word(word: &str) -> String {
 }
 
 /// The `--settings` value of a fork: `<exe> fork-guard` before every tool call, with a
-/// `--read-root` for each of `roots`. By default Claude
+/// `--read-root` for each of `roots`, or `--no-reads` for an empty list. By default Claude
 /// Code goes on with the call when a hook does not start, dies or times out (measured 2026-12-19 on
 /// 2.1.353). `onFailure: block` turns that around; `|| exit 2` does it for a client that does not
 /// know `onFailure`, all but the timeout. A guard that cannot run would block every read, so it is
 /// an error before the spawn.
-pub fn fork_settings(exe: &Path, roots: &[PathBuf]) -> Result<String> {
+pub fn fork_settings(exe: &Path, roots: Option<&[PathBuf]>) -> Result<String> {
     let path = exe.to_str().filter(|_| is_executable_file(exe));
     let path = path.ok_or_else(|| BridgeError::NoForkGuard(exe.to_path_buf()))?;
-    let roots: String = roots
-        .iter()
-        .map(|r| format!(" --read-root {}", shell_word(&r.to_string_lossy())))
-        .collect();
-    let command = format!("{} fork-guard{roots} || exit 2", shell_word(path));
+    let limit: String = match roots {
+        None => String::new(),
+        Some([]) => " --no-reads".into(),
+        Some(roots) => roots
+            .iter()
+            .map(|r| format!(" --read-root {}", shell_word(&r.to_string_lossy())))
+            .collect(),
+    };
+    let command = format!("{} fork-guard{limit} || exit 2", shell_word(path));
     Ok(serde_json::json!({"hooks": {"PreToolUse": [
         {"hooks": [{"type": "command", "command": command, "onFailure": "block"}]}
     ]}})
@@ -650,7 +662,7 @@ pub async fn ask(
     question: &str,
     timeout_s: u64,
     state: &Path,
-    roots: &[PathBuf],
+    roots: Option<&[PathBuf]>,
 ) -> Result<AskResult> {
     let claude = profile_dir("CLAUDE_CONFIG_DIR", ".claude");
     let codex = profile_dir("CODEX_HOME", ".codex");
@@ -668,7 +680,7 @@ pub async fn ask_with_bound(
     question: &str,
     timeout_s: u64,
     state: &Path,
-    roots: &[PathBuf],
+    roots: Option<&[PathBuf]>,
     bound: Option<f64>,
 ) -> Result<AskResult> {
     // The child runs in the target's repository with the target's credentials: never let a

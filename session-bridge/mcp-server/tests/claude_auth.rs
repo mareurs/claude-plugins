@@ -204,7 +204,7 @@ PY
         "auth probe",
         5,
         &state,
-        &[],
+        None,
         None,
     ));
     if let Some(mut child) = launched {

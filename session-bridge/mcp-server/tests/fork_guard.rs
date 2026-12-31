@@ -51,6 +51,38 @@ fn the_three_reads_go_on() {
 }
 
 #[test]
+fn a_fork_with_no_folders_reads_nothing() {
+    let t = tree();
+    let inside = json!({"file_path": t.at("repo/src/a.rs"), "path": t.at("repo"), "pattern": "x"});
+    for tool in ["Read", "Grep", "Glob", "Bash"] {
+        let stdin = call(&t.top, tool, inside.clone());
+        let out = guard_args(&[OsStr::new("--no-reads")], &stdin);
+        assert_eq!(out.status.code(), Some(2), "{tool}");
+        let why = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert!(why.contains("reads no file"), "{tool}: {why}");
+        assert!(out.stdout.is_empty(), "{tool}");
+    }
+    // Control: the same Read goes on in a fork with no limit.
+    assert_eq!(guard(&call(&t.top, "Read", inside)).status.code(), Some(0));
+}
+
+#[test]
+fn no_reads_beside_a_folder_is_a_broken_list() {
+    let t = tree();
+    let read = json!({"file_path": t.at("repo/src/a.rs")});
+    let stdin = call(&t.top, "Read", read);
+    let (none, one, repo) = (
+        OsStr::new("--no-reads"),
+        OsStr::new("--read-root"),
+        t.repo.as_os_str(),
+    );
+    for args in [&[none, one, repo][..], &[one, repo, none], &[none, none]] {
+        let out = guard_args(args, &stdin);
+        assert_eq!(out.status.code(), Some(2), "{args:?}");
+    }
+}
+
+#[test]
 fn every_other_tool_is_denied() {
     for tool in [
         "Bash",
@@ -96,7 +128,7 @@ fn a_long_input_of_a_read_is_still_read() {
 
 /// Runs the hook command of `fork_settings` as Claude Code does, through `/bin/sh -c`.
 fn hook_exit(exe: &Path, tool: &str) -> Option<i32> {
-    let v: serde_json::Value = serde_json::from_str(&fork_settings(exe, &[]).unwrap()).unwrap();
+    let v: serde_json::Value = serde_json::from_str(&fork_settings(exe, None).unwrap()).unwrap();
     let hook = &v["hooks"]["PreToolUse"][0]["hooks"][0];
     assert_eq!(hook["onFailure"], "block");
     run_hook(hook["command"].as_str().unwrap(), tool)
@@ -140,7 +172,7 @@ fn a_guard_that_fails_or_goes_away_blocks_even_a_read() {
         );
     }
     let exe = script(dir.path(), "exit 0");
-    let v: serde_json::Value = serde_json::from_str(&fork_settings(&exe, &[]).unwrap()).unwrap();
+    let v: serde_json::Value = serde_json::from_str(&fork_settings(&exe, None).unwrap()).unwrap();
     std::fs::remove_file(&exe).unwrap();
     let command = v["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
         .as_str()

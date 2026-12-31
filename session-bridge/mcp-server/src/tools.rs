@@ -128,22 +128,22 @@ pub async fn ask_session(
     }
     let (profile, pid) = caller.storage_id();
     let asker = format!("{}:{}", short_profile(&profile), pid);
-    ask_target(&target, &asker, &args, &[], roots, state).await
+    ask_target(&target, &asker, &args, None, roots, state).await
 }
 
-/// `read_roots` are the folders a Claude Code fork may look things up in, and then its only ones
-/// (`ask::fork_guard`). Empty: the fork answers from what it knows.
+/// `read_roots` are the folders a Claude Code fork may look things up in, and then its only ones;
+/// an empty list lets it read nothing (`ask::fork_guard`). `None`: no limit on what it reads.
 pub async fn ask_target(
     target: &Session,
     asker: &str,
     args: &AskArgs,
-    read_roots: &[PathBuf],
+    read_roots: Option<&[PathBuf]>,
     roots: &Roots,
     state: &Path,
 ) -> Result<String> {
     let timeout = clamp_timeout(args.timeout_s);
     // Only the Claude fork has the guard that holds it to folders.
-    if !read_roots.is_empty() && !matches!(target, Session::Claude(_)) {
+    if read_roots.is_some() && !matches!(target, Session::Claude(_)) {
         return Err(anyhow!("readRoots works for Claude Code sessions only"));
     }
     match target {

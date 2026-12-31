@@ -121,7 +121,7 @@ struct OperatorArgs {
     /// Who a `send` is signed as. Absent or blank: the operator itself.
     #[serde(default)]
     sender: Option<String>,
-    /// The folders the fork of an `ask` may look things up in.
+    /// The folders the fork of an `ask` may look things up in; an empty list: it reads nothing.
     #[serde(default, deserialize_with = "read_roots_field")]
     read_roots: Option<Vec<std::path::PathBuf>>,
 }
@@ -137,13 +137,8 @@ fn read_roots_field<'de, D: serde::Deserializer<'de>>(
         .map_err(|e| D::Error::custom(format!("readRoots: {e}")))
 }
 
-/// The folders of an `ask`, empty when `readRoots` is absent. An empty list is refused: the guard
-/// takes no folders for no limit.
-fn operator_read_roots(args: &OperatorArgs) -> anyhow::Result<Vec<std::path::PathBuf>> {
-    let Some(roots) = &args.read_roots else {
-        return Ok(Vec::new());
-    };
-    anyhow::ensure!(!roots.is_empty(), "readRoots must name at least one folder");
+/// Checks the folders of an `ask`.
+fn check_read_roots(roots: &[std::path::PathBuf]) -> anyhow::Result<()> {
     for root in roots {
         anyhow::ensure!(
             root.is_absolute()
@@ -154,7 +149,7 @@ fn operator_read_roots(args: &OperatorArgs) -> anyhow::Result<Vec<std::path::Pat
             "readRoots: {root:?} is not the absolute path, with no `..`, of an existing folder"
         );
     }
-    Ok(roots.clone())
+    Ok(())
 }
 
 /// The sender label of an operator `send`. A caller's name is marked `(via operator)`, so it never
@@ -190,7 +185,8 @@ const MAX_OPERATOR_INPUT: u64 = 128 * 1024;
 /// The `ask` request for an operator call: the model is the caller's, or the tool's default. A
 /// fork that may read folders gets more time.
 fn operator_ask_args(args: OperatorArgs) -> session_bridge_mcp::tools::AskArgs {
-    let timeout_s = if args.read_roots.is_some() { 180 } else { 90 };
+    let reads = args.read_roots.as_ref().is_some_and(|r| !r.is_empty());
+    let timeout_s = if reads { 180 } else { 90 };
     session_bridge_mcp::tools::AskArgs {
         target: args.key,
         question: args.text,
@@ -222,10 +218,9 @@ async fn operator_output(action: OperatorAction) -> anyhow::Result<String> {
             && args.text.chars().count() <= MAX_OPERATOR_CHARS,
         "an exact key, a session id and 1 to {MAX_OPERATOR_CHARS} characters of text are required"
     );
-    let read_roots = match action {
-        OperatorAction::Ask => operator_read_roots(&args)?,
-        OperatorAction::Send => Vec::new(),
-    };
+    if let (OperatorAction::Ask, Some(roots)) = (action, &args.read_roots) {
+        check_read_roots(roots)?;
+    }
 
     let roots = Roots::system();
     let sessions = discover_sessions(&roots);
@@ -242,9 +237,18 @@ async fn operator_output(action: OperatorAction) -> anyhow::Result<String> {
     match action {
         OperatorAction::Ask => {
             let state = state_dir(&|k| std::env::var(k).ok())?;
+            let read_roots = args.read_roots.clone();
             let request = operator_ask_args(args);
             let asker = "local-operator:0";
-            tools::ask_target(target, asker, &request, &read_roots, &roots, &state).await
+            tools::ask_target(
+                target,
+                asker,
+                &request,
+                read_roots.as_deref(),
+                &roots,
+                &state,
+            )
+            .await
         }
         OperatorAction::Send => {
             let sender = operator_sender(&args);
@@ -403,7 +407,7 @@ fn run_hook_fail_open() -> ! {
     std::process::exit(0)
 }
 
-/// Run `session-bridge fork-guard [--read-root <abs>]...`; never returns. Exit 2 blocks the call,
+/// Run `session-bridge fork-guard [--no-reads | --read-root <abs>...]`; never returns. Exit 2 blocks the call,
 /// with the reason on stderr. Only a call a fork may make exits 0, after it prints the change to
 /// the call, if there is one. A panic blocks too.
 fn run_fork_guard() -> ! {
@@ -413,7 +417,7 @@ fn run_fork_guard() -> ! {
         // A part of an input does not parse, so a failed read ends as a denial.
         let _ = std::io::stdin().read_to_end(&mut raw);
         let verdict = match read_root_args(std::env::args_os().skip(2)) {
-            Some(roots) => session_bridge_mcp::ask::fork_guard(&raw, &roots),
+            Some(roots) => session_bridge_mcp::ask::fork_guard(&raw, roots.as_deref()),
             None => Err("this fork has a broken folder list: answer from what you know".into()),
         };
         match verdict {
@@ -432,10 +436,18 @@ fn run_fork_guard() -> ! {
     std::process::exit(if matches!(goes_on, Ok(true)) { 0 } else { 2 })
 }
 
-/// The folders of `--read-root <abs>` pairs, or `None` when the arguments are anything else.
+/// The limit in the arguments, or `None` when they are anything else: no argument is no limit,
+/// `--no-reads` alone the empty list, and `--read-root <abs>` pairs the folders.
 fn read_root_args(
-    mut args: impl Iterator<Item = std::ffi::OsString>,
-) -> Option<Vec<std::path::PathBuf>> {
+    args: impl Iterator<Item = std::ffi::OsString>,
+) -> Option<Option<Vec<std::path::PathBuf>>> {
+    let mut args = args.peekable();
+    if args.peek().is_none() {
+        return Some(None);
+    }
+    if args.next_if(|flag| flag == "--no-reads").is_some() {
+        return args.next().is_none().then(|| Some(Vec::new()));
+    }
     let mut roots = Vec::new();
     while let Some(flag) = args.next() {
         let root = std::path::PathBuf::from(args.next()?);
@@ -444,7 +456,7 @@ fn read_root_args(
         }
         roots.push(root);
     }
-    Some(roots)
+    Some(Some(roots))
 }
 
 /// Run `session-bridge watch`; never returns. Exit 2 with the notice text on stderr is the
@@ -1089,6 +1101,8 @@ mod operator_tests {
     fn operator_ask_with_roots_waits_180_s() {
         let with = parsed(r#"{"key":"k","sessionId":"s","text":"q","readRoots":["/tmp"]}"#);
         assert_eq!(operator_ask_args(with).timeout_s, Some(180));
+        let none = parsed(r#"{"key":"k","sessionId":"s","text":"q","readRoots":[]}"#);
+        assert_eq!(operator_ask_args(none).timeout_s, Some(90));
         let without = parsed(r#"{"key":"k","sessionId":"s","text":"q"}"#);
         assert_eq!(operator_ask_args(without).timeout_s, Some(90));
     }
