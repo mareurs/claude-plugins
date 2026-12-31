@@ -540,20 +540,51 @@ function readShell(s) {
   return { text: text + s.slice(at), quoted, events };
 }
 
-// Group 1 is the `codescout` word, which may stand in quotes as a whole (`"$HOME/bin/codescout" box`).
-// An invocation counts only where the text before and after that word is unquoted.
-// Group 2 is set for `doc create|update`, unset for call and box. The `d` flag gives the
-// word's index.
-const DOOR_INVOCATION = /(?:^|[\s;&|(])(["']?(?:\S*\/)?codescout["']?)\s+(?:call|box|(doc\s+(?:create|update)))\b(?![-/.])/dg;
+// A `codescout` word with its door verb, anchored on the word so that a long unbroken text stays linear.
+// Group 1 is set for `doc create|update`, unset for call and box.
+const DOOR_VERB = /codescout["']?\s+(?:call|box|(doc\s+(?:create|update)))\b(?![-/.])/g;
+// What may stand in front of the command word.
+const BEFORE_DOOR = /[\s;&|(]/;
+
+// Where the command word that holds the `codescout` at `at` starts, or null when it is no command. The word
+// may stand in quotes as a whole (`"$HOME/bin/codescout" box`). A path starts at the first place from `from`
+// on where a command word can: no blank stands in it.
+function doorWordStart(s, at, from) {
+  if (s[at - 1] !== '/') {
+    const start = s[at - 1] === '"' || s[at - 1] === "'" ? at - 1 : at;
+    return start >= from && (start === 0 || BEFORE_DOOR.test(s[start - 1])) ? start : null;
+  }
+  let run = at;
+  while (run > from && !/\s/.test(s[run - 1])) run -= 1;
+  for (let start = run; start < at; start += 1) {
+    if (start === 0 || BEFORE_DOOR.test(s[start - 1])) return start;
+  }
+  return null;
+}
+
+// Each door invocation of `s`, in order: where the command word starts and ends, and whether it is
+// `doc create|update`.
+function* doorInvocations(s) {
+  // Where the last one ended: the next starts after it.
+  let from = 0;
+  for (const m of s.matchAll(DOOR_VERB)) {
+    const start = doorWordStart(s, m.index, from);
+    if (start === null) continue;
+    from = m.index + m[0].length;
+    let end = m.index + 'codescout'.length;
+    if (s[end] === '"' || s[end] === "'") end += 1;
+    yield { start, end, docVerb: m[1] !== undefined };
+  }
+}
 
 // The door invocations in a command that `readShell` read, outside quoted text:
-// `{ callOrBox, docVerb }` (`call` / `box`, and `doc create|update`).
+// `{ callOrBox, docVerb }` (`call` / `box`, and `doc create|update`). An invocation counts only where the
+// text before and after the command word is unquoted.
 function doorInvocationsIn({ text, quoted }) {
   const found = { callOrBox: false, docVerb: false };
-  for (const m of text.matchAll(DOOR_INVOCATION)) {
-    const [start, end] = m.indices[1];
+  for (const { start, end, docVerb } of doorInvocations(text)) {
     if (quoted[start] || quoted[end]) continue;
-    if (m[2] !== undefined) found.docVerb = true;
+    if (docVerb) found.docVerb = true;
     else found.callOrBox = true;
   }
   return found;
@@ -689,7 +720,9 @@ function refusedLiveText(command, hazard) {
   if (hazard.kind === 'heredoc') {
     // The gate stops at its first hazard, so it has passed every word before this opener: one in
     // front of the first door call does not start the tail.
-    const start = tailStart(command, Math.max(command.search(DOOR_INVOCATION), 0));
+    // From the blank or operator in front of the first door call, quoted or not.
+    const first = doorInvocations(command).next().value;
+    const start = tailStart(command, Math.max((first?.start ?? 0) - 1, 0));
     return start === null ? first : liveExpansion(command, start);
   }
   // A JSON or --body word in front of the door call can still reach it (a variable, a pipe), so the

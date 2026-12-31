@@ -376,9 +376,10 @@ test('native_tools on still denies Grep, Glob and Bash', async () => {
 });
 
 // The lexer reads every Bash command, so long text must stay linear: a word scan that runs past the closing
-// backtick takes 28 s on the first of these, and an arithmetic scan without the table of closers is as slow.
+// backtick takes 28 s on the first of these, an arithmetic scan without the table of closers is as slow, and so is a
+// search for a door call that starts again after every `(`.
 test('the door guard reads long text in linear time', async () => {
-  for (const text of ['`a`a'.repeat(128 * 1024), '$['.repeat(128 * 1024)]) {
+  for (const text of ['`a`a'.repeat(128 * 1024), '$['.repeat(128 * 1024), '('.repeat(128 * 1024)]) {
     const start = performance.now();
     await doorDenyReason({ tool_name: 'Bash', tool_input: { command: text } }, null);
     assert.ok(performance.now() - start < 5000, `${text.slice(0, 4)}…: ${Math.round(performance.now() - start)} ms`);
