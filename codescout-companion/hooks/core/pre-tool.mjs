@@ -274,31 +274,45 @@ function heredocEnd(s, i, { delimiter, bare, stripTabs }, inSubstitution) {
   return s.length;
 }
 
-// The index after the arithmetic whose `((` or `[` is at `i`, or null. `((` is arithmetic only when
-// the `)` of its inner parenthesis is followed at once by the second one.
-function arithmeticEnd(s, i) {
-  const open = s[i];
-  if (open !== '[' && !s.startsWith('((', i)) return null;
-  const close = open === '[' ? ']' : ')';
-  let depth = 0;
-  for (let at = open === '[' ? i : i + 1; at < s.length; at += 1) {
-    if (s[at] === open) depth += 1;
-    else if (s[at] === close) {
-      depth -= 1;
-      if (depth > 0) continue;
-      if (open === '[') return at + 1;
-      return s[at + 1] === ')' ? at + 2 : null;
-    }
+// For each `(` and each `[` of `s`, the index of the `)` or `]` that balances it, quotes not read. One
+// pass, so that a text with many open ones does not make the scan quadratic.
+function balancingClosers(s) {
+  const closers = new Int32Array(s.length).fill(-1);
+  const parens = [];
+  const brackets = [];
+  for (let i = 0; i < s.length; i += 1) {
+    const c = s[i];
+    if (c === '(') parens.push(i);
+    else if (c === '[') brackets.push(i);
+    else if (c === ')' && parens.length) closers[parens.pop()] = i;
+    else if (c === ']' && brackets.length) closers[brackets.pop()] = i;
   }
-  return null;
+  return closers;
 }
 
-// The index after the subscript of an assignment (`a[1<<2]=x`, `a=([1<<2]=x)`) whose `[` is at `i`, or
-// null. Null too when a command runs in it: that text must be read.
-function subscriptEnd(s, i) {
-  const end = arithmeticEnd(s, i);
-  if (end === null || !/^\+?=/.test(s.slice(end, end + 2))) return null;
-  return /\n|`|\$\(/.test(s.slice(i, end)) ? null : end;
+// The index after the arithmetic whose `((` or `[` is at `i`, in a text that ends at `limit`, or null.
+// `((` is arithmetic only when the `)` of its inner parenthesis is followed at once by the second one.
+function arithmeticEnd(closers, s, i, limit) {
+  if (s[i] === '[') return closers[i] >= 0 && closers[i] < limit ? closers[i] + 1 : null;
+  if (!s.startsWith('((', i)) return null;
+  const outer = closers[i + 1] + 1;
+  return outer > 0 && outer < limit && s[outer] === ')' ? outer + 1 : null;
+}
+
+// Whether the `[` at `at` opens the subscript of an assignment, `a[1<<2]=x`, in a text that ends at
+// `limit`: its `<<` is a shift. Quotes are not read for the `]`, so an odd count of one says it ends later.
+// A subscript longer than 200 characters is not looked for, so that the scan stays linear.
+function opensSubscript(s, at, limit) {
+  let depth = 0;
+  for (let close = at; close < limit && close - at <= 200; close += 1) {
+    if (s[close] === '[') depth += 1;
+    else if (s[close] === ']' && (depth -= 1) === 0) {
+      const inner = s.slice(at, close);
+      const odd = (quote) => (inner.split(quote).length - 1) % 2 === 1;
+      return /^\+?=/.test(s.slice(close + 1, Math.min(close + 3, limit))) && !(odd('"') || odd("'") || inner.includes('\n'));
+    }
+  }
+  return false;
 }
 
 // The match of a sticky pattern at `i`, or null.
@@ -310,13 +324,11 @@ function matchAt(pattern, s, i) {
 // The name in a `${…}`, its subscript, and an operator that takes a pattern.
 const PATTERN_OPERATOR = /[\w@*!]*(?:\[(?:[^[\]]|\[[^\]]*\])*\])?[#%/^,]/y;
 
-// The head of a `case` statement: until its `esac`, a `)` ends a pattern, not the `$(…)` around it.
-// It counts only where a command can start: `$(echo case a in)` holds none.
-const CASE_WORD = /(?<=(?:^|[;&|()`{!]|(?<!\\)\n|\b(?:then|do|else|elif|if|while|until))[ \t]*)case[ \t\n]+/.source;
-// The subject is one word, which may hold `$(…)` (one nested pair of parentheses), `${…}` and quotes.
-const SUBSTITUTION = /\$\((?:"[^"]*"|'[^']*'|\\[^]|[^()"'\\]|\([^()]*\))*\)|\$\{[^}]*\}|`[^`]*`/.source;
-const CASE_SUBJECT = `(?:${SUBSTITUTION}|"(?:${SUBSTITUTION}|(?!\\$[({])[^"\`])*"|'[^']*'|\\\\[^]|(?!\\$[({])[^\\s"'\`\\\\])+`;
-const CASE_HEAD = new RegExp(`${CASE_WORD}${CASE_SUBJECT}[ \\t\\n]+in\\b`, 'y');
+// The keywords after which a command, or the keyword that ends one, can stand.
+const BEFORE_A_COMMAND = new Set(['if', 'then', 'elif', 'else', 'while', 'until', 'do', '!', '{', 'time', 'coproc', 'fi', '}', 'done', 'esac']);
+// What ends a word, quotes not read, and the blank space in front of the next one.
+const WORD_END = /[ \t\n;&|()<>]/;
+const BLANKS = /[ \t\n\f\r]*/y;
 
 // Reads `s` by the quote rules of bash. Returns
 //   text   — `s`, same length, each character of a comment or a heredoc body a space (newlines stay);
@@ -325,8 +337,14 @@ const CASE_HEAD = new RegExp(`${CASE_WORD}${CASE_SUBJECT}[ \\t\\n]+in\\b`, 'y');
 //            `{ at, open }` for a backtick or a `$` in the double quotes that open at `open`.
 // `$(…)`, `<(…)`, `${…}` and backticks start fresh quote rules, also inside double quotes, so an opener in
 // `"$(cat <<'EOF'` counts. Arithmetic is skipped: the `<<` of `$((1<<2))` opens nothing.
+// The state is that of `scan_shell` in codescout (src/util/path_security.rs): change both together.
+// Not read: a delimiter word that holds a `$(…)`, or an escape in quotes; the pattern `b|esac)`; a
+// subscript with an escaped bracket or quote, or a nested quote; a shift in a subscript that holds a
+// newline or is longer than 200 characters; a `case` after `function f {`, `coproc N {` or `]]`, with a
+// `<(…)` as its word, or with a backslash-newline at a keyword.
 function readShell(s) {
   const quoted = new Uint8Array(s.length);
+  const closers = balancingClosers(s);
   const events = [];
   const blanks = [];
   // A backtick region ends at its closing backtick, even inside an open quote.
@@ -371,19 +389,21 @@ function readShell(s) {
     }
     // `$$` is the process id: the `{` of `$${` opens nothing.
     if (s[i + 1] === '$') return i + 2;
-    const arithmetic = arithmeticEnd(s, i + 1);
+    const arithmetic = arithmeticEnd(closers, s, i + 1, limit);
     if (arithmetic !== null) return arithmetic;
     if (s[i + 1] === '(') return commands(i + 2, true);
     if (s[i + 1] === '{') return parameter(i + 2, inDouble);
     return i + 1;
   }
 
-  // `${…}`: here a `#` starts no comment and a `<<` opens nothing. In double quotes a `'` quotes only in a
-  // pattern (`"${x%'"'}"`): in the word of `"${x:-it's}"` it is text, as zsh and `bash --posix` read it.
-  function parameter(i, inDouble) {
+  // `${…}`, or with `closer` `]` the subscript of an assignment: here a `#` starts no comment and a `<<`
+  // opens nothing. In double quotes a `'` quotes only in a pattern (`"${x%'"'}"`): in the word of
+  // `"${x:-it's}"` it is text, as zsh and `bash --posix` read it.
+  function parameter(i, inDouble, closer = '}') {
     const quotes = !inDouble || matchAt(PATTERN_OPERATOR, s, i) !== null;
-    while (i < limit && s[i] !== '}') {
+    while (i < limit && s[i] !== closer) {
       if (s[i] === '\\') i += 2;
+      else if (s[i] === '[' && closer === ']') i = parameter(i + 1, false, ']');
       else if (s[i] === "'" && quotes) i = singleQuotes(i + 1, false);
       else if (s[i] === '$' && s[i + 1] === "'" && quotes) i = singleQuotes(i + 2, true);
       else if (s[i] === '"') i = doubleQuotes(i);
@@ -400,15 +420,50 @@ function readShell(s) {
     const waitOutside = pending;
     pending = [];
     let depth = 0;
-    let cases = 0;
+    // The open `case` statements, each with the `depth` it stands at: until its `esac`, a `)` there ends
+    // a pattern.
+    const cases = [];
+    // The `depth` in an open `a=(…)`: its words are elements, not commands.
+    let array = null;
+    // The next character starts a word, so a `#` there starts a comment.
     let wordStart = true;
+    // The next word stands where a command can start, so it can be a keyword.
+    let commandStart = true;
+    // The words to come up to the `in` of a `case` head: 2 after `case`, 1 after its subject.
+    let caseHead = 0;
+    // The last `>` that is plain text: `>&` and `>|` are redirections, `\>|` is not.
+    let redirect = -2;
     while (i < limit) {
       const c = s[i];
       let operator;
-      let subscript;
       const first = wordStart;
       wordStart = /[ \t\n;&|()<>]/.test(c);
+      if (/[\n;&|()]/.test(c)) {
+        commandStart = array === null && !((c === '&' || c === '|') && redirect === i - 1);
+      } else if (c === '<' || c === '>') {
+        // No keyword follows a redirection.
+        commandStart = false;
+      } else if (first && !/[ \t#]/.test(c) && !s.startsWith('\\\n', i)) {
+        let to = i;
+        while (to < limit && !WORD_END.test(s[to])) to += 1;
+        const word = s.slice(i, to);
+        const keyword = commandStart;
+        commandStart = false;
+        if (caseHead === 1 && word === 'in') {
+          cases.push(depth);
+          commandStart = true;
+        } else if (caseHead === 0 && keyword && word === 'case') {
+          // `case)` and `case|` are patterns.
+          const after = i + word.length + matchAt(BLANKS, s, i + word.length)[0].length;
+          if (after >= limit || !')|'.includes(s[after])) caseHead = 3;
+        } else if (caseHead === 0 && keyword) {
+          if (word === 'esac') cases.pop();
+          commandStart = BEFORE_A_COMMAND.has(word);
+        }
+        caseHead = Math.max(caseHead - 1, 0);
+      }
       if (c === '\\') {
+        // A backslash-newline is no character at all.
         wordStart = first && s[i + 1] === '\n';
         i += 2;
       } else if (c === "'") {
@@ -426,15 +481,15 @@ function readShell(s) {
         i = end;
       } else if (c === '<' && (operator = matchAt(HEREDOC_OPERATOR, s, i))) {
         const end = i + operator[0].length;
-        const opener = heredocOpener(s, i, end, operator[1] === '-');
+        const opener = heredocOpener(s.slice(0, limit), i, end, operator[1] === '-');
         if (opener) {
           pending.push(opener);
           events.push(opener);
         }
         wordStart = !opener;
         i = opener ? opener.end : end;
-      } else if (c === '[' && (subscript = subscriptEnd(s, i)) !== null) {
-        i = subscript;
+      } else if (c === '[' && (!first || array !== null) && opensSubscript(s, i, limit)) {
+        i = parameter(i + 1, false, ']');
       } else if ((c === '<' || c === '>') && s[i + 1] === '(') {
         wordStart = false;
         i = commands(i + 2, true);
@@ -447,20 +502,27 @@ function readShell(s) {
         }
         pending = [];
       } else if (c === '(') {
-        const arithmetic = arithmeticEnd(s, i);
-        if (arithmetic === null) depth += 1;
+        const arithmetic = arithmeticEnd(closers, s, i, limit);
+        if (arithmetic === null) {
+          depth += 1;
+          if (s[i - 1] === '=') {
+            array = depth;
+            commandStart = false;
+          }
+        }
         i = arithmetic ?? i + 1;
       } else if (c === ')') {
         i += 1;
-        if (depth > 0) depth -= 1;
-        else if (inSubstitution && cases === 0) break;
-      } else if (first && s.startsWith('esac', i)) {
-        cases = Math.max(cases - 1, 0);
-        i += 4;
-      } else if (first && c === 'c') {
-        if (matchAt(CASE_HEAD, s, i)) cases += 1;
-        i += 1;
+        if (cases.at(-1) === depth) {
+          // The end of a pattern.
+        } else if (depth > 0) {
+          if (array === depth) array = null;
+          depth -= 1;
+        } else if (inSubstitution) {
+          break;
+        }
       } else {
+        if (c === '>') redirect = i;
         i += 1;
       }
     }
@@ -478,20 +540,51 @@ function readShell(s) {
   return { text: text + s.slice(at), quoted, events };
 }
 
-// Group 1 is the `codescout` word, which may stand in quotes as a whole (`"$HOME/bin/codescout" box`).
-// An invocation counts only where the text before and after that word is unquoted.
-// Group 2 is set for `doc create|update`, unset for call and box. The `d` flag gives the
-// word's index.
-const DOOR_INVOCATION = /(?:^|[\s;&|(])(["']?(?:\S*\/)?codescout["']?)\s+(?:call|box|(doc\s+(?:create|update)))\b(?![-/.])/dg;
+// A `codescout` word with its door verb, anchored on the word so that a long unbroken text stays linear.
+// Group 1 is set for `doc create|update`, unset for call and box.
+const DOOR_VERB = /codescout["']?\s+(?:call|box|(doc\s+(?:create|update)))\b(?![-/.])/g;
+// What may stand in front of the command word.
+const BEFORE_DOOR = /[\s;&|(]/;
+
+// Where the command word that holds the `codescout` at `at` starts, or null when it is no command. The word
+// may stand in quotes as a whole (`"$HOME/bin/codescout" box`). A path starts at the first place from `from`
+// on where a command word can: no blank stands in it.
+function doorWordStart(s, at, from) {
+  if (s[at - 1] !== '/') {
+    const start = s[at - 1] === '"' || s[at - 1] === "'" ? at - 1 : at;
+    return start >= from && (start === 0 || BEFORE_DOOR.test(s[start - 1])) ? start : null;
+  }
+  let run = at;
+  while (run > from && !/\s/.test(s[run - 1])) run -= 1;
+  for (let start = run; start < at; start += 1) {
+    if (start === 0 || BEFORE_DOOR.test(s[start - 1])) return start;
+  }
+  return null;
+}
+
+// Each door invocation of `s`, in order: where the command word starts and ends, and whether it is
+// `doc create|update`.
+function* doorInvocations(s) {
+  // Where the last one ended: the next starts after it.
+  let from = 0;
+  for (const m of s.matchAll(DOOR_VERB)) {
+    const start = doorWordStart(s, m.index, from);
+    if (start === null) continue;
+    from = m.index + m[0].length;
+    let end = m.index + 'codescout'.length;
+    if (s[end] === '"' || s[end] === "'") end += 1;
+    yield { start, end, docVerb: m[1] !== undefined };
+  }
+}
 
 // The door invocations in a command that `readShell` read, outside quoted text:
-// `{ callOrBox, docVerb }` (`call` / `box`, and `doc create|update`).
+// `{ callOrBox, docVerb }` (`call` / `box`, and `doc create|update`). An invocation counts only where the
+// text before and after the command word is unquoted.
 function doorInvocationsIn({ text, quoted }) {
   const found = { callOrBox: false, docVerb: false };
-  for (const m of text.matchAll(DOOR_INVOCATION)) {
-    const [start, end] = m.indices[1];
+  for (const { start, end, docVerb } of doorInvocations(text)) {
     if (quoted[start] || quoted[end]) continue;
-    if (m[2] !== undefined) found.docVerb = true;
+    if (docVerb) found.docVerb = true;
     else found.callOrBox = true;
   }
   return found;
@@ -627,7 +720,9 @@ function refusedLiveText(command, hazard) {
   if (hazard.kind === 'heredoc') {
     // The gate stops at its first hazard, so it has passed every word before this opener: one in
     // front of the first door call does not start the tail.
-    const start = tailStart(command, Math.max(command.search(DOOR_INVOCATION), 0));
+    // From the blank or operator in front of the first door call, quoted or not.
+    const door = doorInvocations(command).next().value;
+    const start = tailStart(command, Math.max((door?.start ?? 0) - 1, 0));
     return start === null ? first : liveExpansion(command, start);
   }
   // A JSON or --body word in front of the door call can still reach it (a variable, a pipe), so the
