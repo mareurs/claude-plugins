@@ -152,7 +152,7 @@ fn judge(tool: &str, input: &Value, cwd: Option<&Path>, roots: &[PathBuf]) -> Re
         "Grep" => "path",
         "Glob" => {
             if input["pattern"].as_str().is_none_or(leaves_folder) {
-                return Err("give a Glob `pattern` with no `..` that does not start at `/`, and the folder in `path`".into());
+                return Err("give a Glob `pattern` with no part that can match `..` (two dots or two `[...]`) that does not start at `/`, and the folder in `path`".into());
             }
             "path"
         }
