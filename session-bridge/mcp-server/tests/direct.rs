@@ -1,6 +1,7 @@
 //! `direct::take`: the addressed notices of one session, delivered once and never filtered.
 
 use session_bridge_mcp::cursor::get_direct;
+use session_bridge_mcp::deliver::wrap_message;
 use session_bridge_mcp::direct::take;
 use session_bridge_mcp::endpoints::Roots;
 use session_bridge_mcp::store::{NewNotice, Origin, Store};
@@ -205,29 +206,14 @@ fn no_field_can_close_or_open_the_wrapper() {
     }
 }
 
-/// A ref has no length limit, and the hook has 5 s: a slow text would never be delivered, and it
-/// would hold back every later one.
+/// The hook has 5 s: a text that is slow to clean would never be delivered, and it would hold back
+/// every later one.
 #[test]
-fn a_very_long_ref_costs_no_time() {
-    let f = fx();
+fn a_very_long_text_costs_no_time() {
     for fill in ["-", "<", "<-"] {
-        f.store
-            .post(NewNotice {
-                at_ms: 1_700_000_000_000,
-                repo: "/work/r".into(),
-                author_profile: ".claude-kat".into(),
-                author_pid: 5,
-                author_session: "AUTHORSESSION".into(),
-                origin: Origin::Manual,
-                patch_id: None,
-                title: "t".into(),
-                body: "b".into(),
-                refs: vec![fill.repeat(40_000)],
-                to_session: Some("s1".into()),
-            })
-            .unwrap();
+        let text = fill.repeat(40_000);
         let start = std::time::Instant::now();
-        assert!(f.take(&["s1"]).is_some());
+        wrap_message(None, &text);
         let took = start.elapsed();
         assert!(took.as_secs() < 3, "{fill}: {took:?}");
     }

@@ -187,7 +187,7 @@ const TOOLS = {
     properties: {
       title: { type: 'string', description: 'Short title (at most 120 characters).' },
       body: { type: 'string', description: 'Notice body (at most 4000 characters).' },
-      refs: { type: 'array', items: { type: 'string' }, description: 'Optional references (commits, paths; at most 20).' },
+      refs: { type: 'array', items: { type: 'string' }, description: 'Optional references (commits, paths; at most 20, 2000 characters in all).' },
       to: { type: 'string', description: 'Optional target: a session id, id prefix, name or key from list_sessions. Without it the notice goes to the repository.' },
     },
     required: ['title', 'body'],

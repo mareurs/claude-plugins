@@ -137,6 +137,9 @@ test('core: rows, target, text and bounds', () => {
   expect(outOfBounds({ title: 'x'.repeat(144), body: '' })).toBe(false)
   expect(outOfBounds({ title: 'x'.repeat(145), body: '' })).toBe(true)
   expect(outOfBounds({ body: ' ' })).toBe(true) // the bridge refuses an empty message
+  expect(outOfBounds({ body: 'b', refs: Array(20).fill('x'.repeat(100)) })).toBe(false)
+  expect(outOfBounds({ body: 'b', refs: Array(21).fill('x') })).toBe(true)
+  expect(outOfBounds({ body: 'b', refs: ['x'.repeat(2001)] })).toBe(true)
 })
 
 test('a second message to the same target inside a minute is left to the bridge, which queues it', async ($, on) => {

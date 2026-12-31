@@ -67,7 +67,7 @@
         },
         "refs": {
           "default": [],
-          "description": "References such as files, branches or commits (at most 20).",
+          "description": "References such as files, branches or commits (at most 20, 2000 characters in all).",
           "items": {
             "type": "string"
           },

@@ -41,7 +41,7 @@ the backup for 5 minutes. Do not rely on the backup. The full rules are in
 ## How to word a notice
 
 `post_notice(title, body, refs)`. The title has at most 120 characters, the body at most 4000, and
-`refs` at most 20 entries.
+`refs` at most 20 entries, 2000 characters in all.
 
 - **Title:** one sentence that states the change. Not "update" or "FYI".
 - **Body:** what changed, then what the reader must do, if anything. A nudge shows the

@@ -167,6 +167,21 @@ fn post_refuses_over_limits() {
         "refs name no separate advised limit: {e}"
     );
 
+    // One long ref is as bad as many: what counts is their length together.
+    for refs in [
+        vec!["é".repeat(2001)],
+        vec!["x".repeat(1000), "x".repeat(1001)],
+    ] {
+        let mut n = notice(R, ".claude-kat", 2, 1000);
+        n.refs = refs;
+        let e = s.post(n).unwrap_err().to_string();
+        assert!(e.contains("refs has 2001 characters in all"), "{e}");
+        assert!(
+            e.contains("at most 2000") && e.contains("Cut at least 1."),
+            "{e}"
+        );
+    }
+
     assert_eq!(s.head().unwrap(), 0);
     assert!(s.after(R, 0, STEF).unwrap().notices.is_empty());
 }
@@ -178,7 +193,7 @@ fn post_accepts_a_fifth_over_the_advised_limits_and_stores_it_whole() {
     let mut n = notice(R, ".claude-kat", 2, 1000);
     n.title = "é".repeat(144);
     n.body = "é".repeat(4800);
-    n.refs = (0..20).map(|i| i.to_string()).collect();
+    n.refs = vec!["é".repeat(100); 20];
     s.post(n).unwrap();
     let got = s.after(R, 0, STEF).unwrap();
     assert_eq!(got.notices.len(), 1);

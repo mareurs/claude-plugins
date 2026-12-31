@@ -10,6 +10,9 @@ use std::time::Duration;
 pub const MAX_TITLE: usize = 120;
 pub const MAX_BODY: usize = 4000;
 pub const MAX_REFS: usize = 20;
+/// The most characters that the refs of one notice have in all, so that a notice with a full
+/// ASCII body still fits in one hook answer (`deliver::ANSWER_BYTES`).
+pub const MAX_REFS_CHARS: usize = 2000;
 /// A notice may exceed an advised length by this many percent before it is refused. The
 /// tolerance is a net, not a promise: a title of 130 characters is not worth a retry, so the
 /// result says what was accepted and the schema still teaches the advised limit.
@@ -107,7 +110,7 @@ fn row_to_notice(r: &Row) -> rusqlite::Result<Notice> {
 }
 
 /// Refuse `actual` above `hard`, and say how much to cut. `advised` is named only when it
-/// differs from `hard`, so a count with no tolerance (refs) does not mention a second limit.
+/// differs from `hard`, so a limit with no tolerance (refs) does not mention a second limit.
 fn check(
     field: &'static str,
     unit: &str,
@@ -134,7 +137,7 @@ fn check(
 
 /// Refuse a notice over its bounds, with the count to cut. The store runs it at every post, and a
 /// delivery by socket runs it first, so a notice is refused the same way whichever way it travels.
-pub fn check_bounds(title: &str, body: &str, refs: usize) -> Result<()> {
+pub fn check_bounds(title: &str, body: &str, refs: &[String]) -> Result<()> {
     check(
         "title",
         "characters",
@@ -149,7 +152,14 @@ pub fn check_bounds(title: &str, body: &str, refs: usize) -> Result<()> {
         HARD_BODY,
         body.chars().count(),
     )?;
-    check("refs", "items", MAX_REFS, MAX_REFS, refs)
+    check("refs", "items", MAX_REFS, MAX_REFS, refs.len())?;
+    check(
+        "refs",
+        "characters in all",
+        MAX_REFS_CHARS,
+        MAX_REFS_CHARS,
+        refs.iter().map(|r| r.chars().count()).sum(),
+    )
 }
 
 /// Refuse a `send_message` text that cannot travel as a notice, for `receiver` ("an agy session").
@@ -341,7 +351,7 @@ impl Store {
     }
 
     fn validated_refs(n: &NewNotice) -> Result<String> {
-        check_bounds(&n.title, &n.body, n.refs.len())?;
+        check_bounds(&n.title, &n.body, &n.refs)?;
         Ok(serde_json::to_string(&n.refs)?)
     }
 

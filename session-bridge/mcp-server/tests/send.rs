@@ -290,6 +290,23 @@ async fn a_second_notice_within_a_minute_starts_no_turn() {
     assert_eq!(start(&f, &bin, "Two").await, None);
     assert_eq!(calls(&f).len(), 1);
 }
+/// The store refuses it then, and says how much to cut.
+#[tokio::test]
+async fn a_notice_over_a_bound_starts_no_turn() {
+    let f = Fx::new();
+    let bin = starting_bin(&f);
+    let target = Session::Codex(discover_codex(&f.roots).remove(0));
+    let state = f.dir.path().join("state");
+    let mut long_ref = notice("One");
+    long_ref.refs = vec!["y".repeat(2001)];
+    let mut long_body = notice("Two");
+    long_body.body = "y".repeat(4801);
+    for args in [long_ref, long_body] {
+        let got = start_codex_turn(&bin, &caller(&f), &target, &args, &f.roots, &state).await;
+        assert_eq!(got, None);
+    }
+    assert!(calls(&f).is_empty());
+}
 #[tokio::test]
 async fn a_thread_in_a_turn_or_an_unreadable_one_gets_no_queued_message() {
     let f = Fx::new();

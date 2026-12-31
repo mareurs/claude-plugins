@@ -335,15 +335,14 @@ fn a_notice_over_the_bound_is_refused_and_nothing_is_sent() {
     let sock = f.p("t.sock");
     let rx = listen(&sock);
     let target = f.claude(7, Some(sock));
-    let err = f
-        .post(
-            &f.agy(),
-            &target,
-            serde_json::json!({"body": "y".repeat(6000)}),
-        )
-        .unwrap_err();
-    assert!(err.to_string().contains("body"), "{err}");
-    assert!(rx.recv_timeout(Duration::from_millis(300)).is_err());
+    for (field, extra) in [
+        ("body", serde_json::json!({"body": "y".repeat(6000)})),
+        ("refs", serde_json::json!({"refs": ["y".repeat(2001)]})),
+    ] {
+        let err = f.post(&f.agy(), &target, extra).unwrap_err();
+        assert!(err.to_string().contains(field), "{err}");
+        assert!(rx.recv_timeout(Duration::from_millis(300)).is_err());
+    }
 }
 
 /// send_message names it `target`: dropped without a word, a message to one session would go to

@@ -5,8 +5,10 @@ export type Row = { key: string; you: boolean; harness: string; session: string;
 
 export const MAX_TITLE = 120
 export const MAX_BODY = 4000
-// The bridge accepts a fifth more and refuses beyond that with the count to cut: the same bounds here, so
-// a message the bridge would refuse is left to the bridge to refuse.
+export const MAX_REFS = 20
+export const MAX_REFS_CHARS = 2000
+// Of a title and a body the bridge accepts a fifth more, and it refuses beyond that with the count to
+// cut: the same bounds here, so a message the bridge would refuse is left to the bridge to refuse.
 export const slack = (n: number): number => Math.floor(n * 1.2)
 
 // The bridge ends every message from a peer with this line (mcp-server/src/deliver.rs AUTHORITY).
@@ -78,6 +80,8 @@ export function dmText(n: Notice, own: Pick<Row, 'session' | 'uds'> | undefined)
 
 // A text the bridge refuses, which this mod hands on to it unsent: empty, or past a bound.
 export function outOfBounds(n: Notice): boolean {
+  const refs = Array.isArray(n.refs) ? n.refs.map(String) : []
+  if (refs.length > MAX_REFS || refs.join('').length > MAX_REFS_CHARS) return true
   return (String(n.title ?? '') + String(n.body ?? '')).trim() === '' || String(n.title ?? '').length > slack(MAX_TITLE) || String(n.body ?? '').length > slack(MAX_BODY)
 }
 
