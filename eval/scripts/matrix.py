@@ -783,7 +783,7 @@ def call_model(
     preamble: str,
     user_message: str,
     cache_root: Path,
-    timeout_secs: int = 180,
+    timeout_secs: int = 480,
     retries: int = 2,
 ) -> dict[str, Any]:
     label, driver, model_id = resolve_model(model_spec)
