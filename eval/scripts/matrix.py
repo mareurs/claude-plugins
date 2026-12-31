@@ -1239,25 +1239,30 @@ def cmd_verify_judge(args: argparse.Namespace) -> int:
     return 1 if failures else 0
 
 
-def friction_cells(summary: dict[str, Any]) -> list[tuple[str, str]]:
-    return [(r["case_id"], r["model"]) for r in summary["rows"] if r["verdict"] == "FRICTION"]
-
-
-def confirming_cells(
-    runs: list[dict[str, Any]], arm_shas: dict[str, str], cases: list[dict[str, Any]], reps: int
+def friction_cells(
+    run_dir: Path, suite: dict[str, Any], arm_shas: dict[str, str], judges: list[str], reps: int
 ) -> set[tuple[str, str]]:
-    """The (case, model) cells with a saved answer past `reps`: an earlier confirm step asked them again.
+    """The (case, model) cells whose first `reps` reps read FRICTION: they need the confirm step.
 
-    A stopped step may leave some grades that no longer read FRICTION, so a resume finishes these cells first.
+    Later reps do not count, so a confirm step that stopped half-way is asked for again and finished.
     """
-    now = {c["id"]: case_sha256(c) for c in cases}
+    now = {c["id"]: (case_sha256(c), rubric_sha256(c)) for c in suite["cases"]}
+    primary = [a for a in arm_shas if a != "without"][-1:]
+    scores: dict[tuple[str, str], dict[str, list[float]]] = {}
+    for g in read_jsonl(run_dir / "grades.jsonl"):
+        if (
+            int(g["rep"]) <= reps
+            and arm_shas.get(g["arm"]) == g["payload_sha256"]
+            and now.get(g["case_id"]) == _revision(g)
+            and g.get("judges_sig") == ",".join(sorted(judges))
+        ):
+            scores.setdefault((g["case_id"], g["model_label"]), {}).setdefault(g["arm"], []).append(float(g["score"]))
     return {
-        (r["case_id"], r["model_label"])
-        for r in runs
-        if int(r["rep"]) > reps
-        and arm_shas.get(r["arm"]) == r["payload_sha256"]
-        and r.get("case_sha256") is not None
-        and now.get(r["case_id"]) == r["case_sha256"]
+        cell
+        for cell, by_arm in scores.items()
+        for treat in primary
+        if "without" in by_arm and treat in by_arm
+        and classify_delta(*(sum(by_arm[a]) / len(by_arm[a]) for a in ("without", treat))) == "FRICTION"
     }
 
 
@@ -1471,11 +1476,9 @@ def cmd_run(args: argparse.Namespace) -> int:
         return generate_report(run_dir, suite, arm_shas=arm_shas)
 
     asked = {(c["id"], m): args.reps for c in cases for m in models}
-    if args.confirm_reps > args.reps:
-        started = confirming_cells(list(run_by_key.values()), arm_shas, cases, args.reps)
-        asked |= {cell: args.confirm_reps for cell in started & asked.keys()}
-    summary = fill(asked)
-    again = {cell: args.confirm_reps for cell in friction_cells(summary) if args.confirm_reps > asked.get(cell, args.confirm_reps)}
+    fill(asked)
+    cells = friction_cells(run_dir, suite, arm_shas, judges, args.reps)
+    again = {cell: args.confirm_reps for cell in cells & asked.keys() if args.confirm_reps > args.reps}
     if again:
         print(f"FRICTION in {len(again)} row(s) after {args.reps} reps: asked again, up to {args.confirm_reps} reps", flush=True)
         fill(again)
@@ -2219,12 +2222,11 @@ def cmd_fleet(args: argparse.Namespace) -> int:
 
     fleet = generate_fleet_report(run_root, suites, tag=args.tag, suite_arm_shas=suite_arm_shas)
     folders = {f["slug"]: run_root / f["run_dir"] for f in fleet["suites"]}
-    doubtful = {f["slug"]: folders[f["slug"]] for f in fleet["suites"] if f["verdict_counts"].get("FRICTION")}
-    for slug, _, suite in suites:
-        if slug in folders and confirming_cells(
-            read_jsonl(folders[slug] / "runs.jsonl"), suite_arm_shas[slug], suite["cases"], args.reps
-        ):
-            doubtful[slug] = folders[slug]
+    doubtful = {
+        slug: folders[slug]
+        for slug, _, suite in suites
+        if slug in folders and friction_cells(folders[slug], suite, suite_arm_shas[slug], judges, args.reps)
+    }
     if doubtful and args.confirm_reps > args.reps:
         # `run` on the same folder has every other row, and asks the FRICTION rows again.
         for slug, path, _ in suites:

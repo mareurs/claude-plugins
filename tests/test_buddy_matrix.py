@@ -1437,17 +1437,54 @@ def _plain_case() -> dict:
 def test_a_confirm_step_that_stopped_goes_on_and_grades_every_rep(lab: _Lab, monkeypatch: pytest.MonkeyPatch):
     # `with` is bad on reps 1, 5 and 6, `without` on rep 4: FRICTION after 3 reps and after 6, and not with
     # the first four grades of `with`
-    lab.reps, lab.confirm_reps = 3, 6
-    _arm_scores(lab, monkeypatch, lambda model, treated, nth: nth not in ((1, 5, 6) if treated else (4,)))
-    *_, whole = lab.run(_plain_case())
-    assert (whole["rows"][0]["arm_n"], whole["rows"][0]["verdict"]) == ({"without": 6, "with": 6}, "FRICTION")
+    def good(row: dict) -> bool:
+        return row["rep"] not in ((1, 5, 6) if row["arm"] == "with" else (4,))
 
+    lab.reps, lab.confirm_reps = 3, 6
+    _arm_scores(lab, monkeypatch, lambda model, treated, nth: not treated)
+    lab.run(_plain_case())
+    lab.rewrite("runs.jsonl", lambda r: {**r, "response": "good" if good(r) else "bad"})
+    lab.rewrite("grades.jsonl", lambda g: {**g, "score": float(good(g))})
     path = lab.run_dir / "grades.jsonl"
     rows = [r for r in matrix.read_jsonl(path) if r["arm"] == "without" or r["rep"] <= 4]
     path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
     new_calls, _, again = lab.run(_plain_case())
     assert new_calls == 0
     assert (again["rows"][0]["arm_n"], again["rows"][0]["verdict"]) == ({"without": 6, "with": 6}, "FRICTION")
+
+
+def test_a_folder_with_more_reps_than_asked_is_no_stopped_confirm_step(lab: _Lab, monkeypatch: pytest.MonkeyPatch):
+    lab.reps, lab.confirm_reps = 3, 6
+    asked = _arm_scores(lab, monkeypatch, lambda *_: True)
+    lab.run(_plain_case())
+    lab.reps = 1
+    lab.run(_plain_case())
+    assert len(asked) == 6, "three answers for each arm, and no more"
+
+
+@pytest.mark.parametrize("change", ["prompt", "rubric", "text", "judges"])
+def test_friction_of_an_older_prompt_rubric_text_or_panel_asks_nothing_again(lab: _Lab, monkeypatch, change: str):
+    lab.reps, lab.confirm_reps = 3, 6
+    ok = {"now": False}
+    _arm_scores(lab, monkeypatch, lambda model, treated, nth: ok["now"] or not treated)
+    lab.run(_plain_case())
+    ok["now"] = True
+    case = _plain_case()
+    if change == "prompt":
+        case["user_message"] += " Again."
+    elif change == "rubric":
+        case["rubric"] = [{**case["rubric"][0], "claim": "Another claim."}]
+    elif change == "judges":
+        lab.judges = "sonnet-5.6"
+    else:
+        (lab.root / "lens.md").write_text("Lens text. More.\n", encoding="utf-8")
+    lab.rewrite("runs.jsonl", lambda r: {**r, "response": "good"})
+    before = len(matrix.read_jsonl(lab.run_dir / "grades.jsonl"))
+    *_, summary = lab.run(case)
+    bought = matrix.read_jsonl(lab.run_dir / "grades.jsonl")[before:]
+    assert {g["rep"] for g in bought if g["arm"] == "with"} == {1, 2, 3}
+    if change != "judges":  # a report keeps the panel that graded more reps
+        assert (summary["rows"][0]["verdict"], summary["rows"][0]["arm_n"]["with"]) == ("REDUNDANT", 3)
 
 
 def test_the_confirm_step_leaves_other_models_of_the_folder_alone(lab: _Lab, monkeypatch: pytest.MonkeyPatch):
