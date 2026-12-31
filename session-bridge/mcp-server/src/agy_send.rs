@@ -103,10 +103,26 @@ pub fn arm_text(session_id: &str) -> String {
     )
 }
 
-/// The request to start the wait, or `None` when one runs, when the process is headless, or after
-/// `GUARD_MAX_PER_HOUR` requests in an hour (each one costs the agent a step).
+/// How many messages the conversation got in the hour before `now`, when they are more than
+/// `GUARD_MAX_PER_HOUR`: two agents that answer each other would wake each other without end, so
+/// then no wait is started. A store that cannot be read counts as no messages.
+fn too_many_messages(state: &Path, session_id: &str, now: i64) -> Option<usize> {
+    let since = now - HOUR_MS;
+    let last_hour = Store::open_read_only(&state.join("notices.db"))
+        .and_then(|s| s.direct_after(session_id, 0, usize::MAX >> 1))
+        .map(|v| v.iter().filter(|n| n.at_ms >= since).count())
+        .unwrap_or_default();
+    (last_hour > GUARD_MAX_PER_HOUR).then_some(last_hour)
+}
+
+/// The request to start the wait, or `None` when one runs, when the process is headless, when
+/// `wait` would say not to run it again (`too_many_messages`), or after `GUARD_MAX_PER_HOUR`
+/// requests in an hour (each one costs the agent a step).
 pub fn ask_to_arm(target: &AgyEndpoint, roots: &Roots, state: &Path, now: i64) -> Option<String> {
-    if headless(roots, target.pid) || waiting(roots, &target.session_id) {
+    if headless(roots, target.pid)
+        || waiting(roots, &target.session_id)
+        || too_many_messages(state, &target.session_id, now).is_some()
+    {
         return None;
     }
     let mut ask = false;
@@ -153,21 +169,16 @@ pub fn wait(roots: &Roots, state: &Path, session_id: &str, sleep: &dyn Fn(u64)) 
         }
         notices = pending(&db, state, session_id).unwrap_or_default();
     }
-    let since = now_ms() - HOUR_MS;
-    let last_hour = Store::open_read_only(&db)
-        .and_then(|s| s.direct_after(session_id, 0, usize::MAX >> 1))
-        .map(|v| v.iter().filter(|n| n.at_ms >= since).count())
-        .unwrap_or_default();
-    // Two agents that answer each other would wake each other without end.
-    Ok(if last_hour > GUARD_MAX_PER_HOUR {
-        format!(
+    Ok(match too_many_messages(state, session_id, now_ms()) {
+        Some(last_hour) => format!(
             "A message from another session is in your context. This conversation got {last_hour} \
              messages in the last hour: do not run this command again now."
-        )
-    } else {
-        "A message from another session is in your context. Run this same command again in the \
-         background, so that the next one wakes you too."
-            .into()
+        ),
+        None => {
+            "A message from another session is in your context. Run this same command again in the \
+                 background, so that the next one wakes you too."
+                .into()
+        }
     })
 }
 

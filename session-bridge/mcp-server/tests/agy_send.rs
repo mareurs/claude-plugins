@@ -6,7 +6,9 @@ use session_bridge_mcp::{
     agy_hook,
     agy_send::{send_agy, wait, waiting},
     endpoints::{Endpoint, Roots},
+    hook::now_ms,
     sessions::Session,
+    state::{endpoint_path, load_or_default},
     store::Store,
 };
 use std::{
@@ -313,11 +315,44 @@ async fn an_empty_or_too_long_message_is_refused_and_posts_nothing() {
 async fn many_messages_in_an_hour_stop_the_request_to_wait_again() {
     let w = world();
     w.summary("CASCADE_RUN_STATUS_IDLE");
-    for i in 0..11 {
+    let asked = || {
+        let path = endpoint_path(&w.state, &w.agy.storage_profile(), 0);
+        load_or_default(&path).wake_ms.len()
+    };
+    for i in 0..10 {
         w.send(&format!("m{i}"), 1).await.unwrap();
     }
     let text = wait(&w.roots, &w.state, AGY, &never).unwrap();
+    assert!(text.contains("Run this same command again"), "{text}");
+    assert!(w.stop(now_ms(), done()).is_some(), "ten are allowed");
+    assert_eq!(asked(), 1);
+
+    w.send("m10", 1).await.unwrap();
+    let text = wait(&w.roots, &w.state, AGY, &never).unwrap();
     assert!(text.contains("do not run this command again"), "{text}");
+    // The Stop hook must not spend a turn on the command that `wait` just forbade.
+    let now = now_ms();
+    assert_eq!(w.stop(now, done()), None);
+    assert_eq!(asked(), 1, "a request that was not made is not counted");
+    assert!(
+        w.stop(now + 3_600_100, done()).is_some(),
+        "the hour is over"
+    );
+}
+
+#[tokio::test]
+async fn messages_for_another_conversation_or_a_missing_store_do_not_silence_the_stop_hook() {
+    let w = world();
+    let mut other = w.agy.clone();
+    other.session_id = OTHER.into();
+    for i in 0..11 {
+        send_agy(&w.sender, &other, &format!("m{i}"), 1, &w.roots, &w.state)
+            .await
+            .unwrap();
+    }
+    assert!(w.stop(now_ms(), done()).is_some());
+    fs::remove_file(w.state.join("notices.db")).unwrap();
+    assert!(w.stop(now_ms(), done()).is_some());
 }
 
 #[test]

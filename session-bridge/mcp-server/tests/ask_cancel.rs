@@ -2,6 +2,8 @@
 //! fork and leaves its row in `asks.jsonl`, or in `codex-asks.jsonl` for a Codex fork. Checked on
 //! the real `serve` process with a stand-in target session and a stand-in `claude` or `codex`.
 
+mod fake_exe;
+use fake_exe::fake_exe;
 use serde_json::json;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::process::CommandExt;
@@ -125,7 +127,6 @@ impl World {
                 .spawn()
                 .unwrap()
         } else {
-            use std::os::unix::fs::PermissionsExt;
             std::fs::create_dir_all(&codex_home).unwrap();
             let rollout = codex_home.join(format!("rollout-2026-11-16T10-00-00-{thread}.jsonl"));
             let meta = serde_json::json!({
@@ -134,15 +135,13 @@ impl World {
             std::fs::write(&rollout, format!("{meta}\n")).unwrap();
             let pid_file = cfg.join("fake-pid");
             // The recorded process is a child: `codex` can be a wrapper around the real program.
-            std::fs::write(
+            fake_exe(
                 &codex_bin,
-                format!(
+                &format!(
                     "#!/bin/sh\nsleep 30 &\necho $! > '{}'\nwait\n",
                     pid_file.display()
                 ),
-            )
-            .unwrap();
-            std::fs::set_permissions(&codex_bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+            );
             let host = Command::new("python3")
                 .args(["-c", CODEX_HOST, "app-server"])
                 .arg(&rollout)

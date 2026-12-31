@@ -40,6 +40,51 @@ pub fn clean(s: &str) -> String {
         .collect()
 }
 
+/// The tag around the body of a message from another session, as Claude Code writes it.
+const TAG: &str = "cross-session-message";
+
+/// `s` with every opening or closing `TAG` made harmless: its `<` becomes `[`. The reader is a model
+/// and not a parser, so the case does not count, nor do the slashes, spaces and other signs between
+/// the `<` and the name. The scan after a `<` ends at the next `<`, so the cost is linear.
+fn untag(s: &str) -> String {
+    let opens_tag = |after: &str| {
+        after
+            .trim_start_matches(|c: char| c != '<' && !c.is_alphanumeric())
+            .get(..TAG.len())
+            .is_some_and(|name| name.eq_ignore_ascii_case(TAG))
+    };
+    s.char_indices()
+        .map(|(i, c)| match c {
+            '<' if opens_tag(&s[i + 1..]) => '[',
+            c => c,
+        })
+        .collect()
+}
+
+/// The text of a message with more than one line: like `clean`, but the line breaks (`\r\n` and
+/// `\r` become `\n`) and the tabs stay. It cannot close or open the wrapper of `wrap_message`.
+pub fn clean_body(s: &str) -> String {
+    let lines = s.replace("\r\n", "\n").replace('\r', "\n");
+    let kept: String = lines
+        .split_inclusive(['\n', '\t'])
+        .map(|part| match part.strip_suffix(['\n', '\t']) {
+            Some(text) => clean(text) + &part[text.len()..],
+            None => clean(part),
+        })
+        .collect();
+    untag(&kept)
+}
+
+/// `text` between the lines `<cross-session-message>` and `</cross-session-message>`, the first one
+/// with `from`, the name of the sender, when it is given. Both are cleaned here, so nothing from
+/// another session can end the wrapper early.
+pub fn wrap_message(from: Option<&str>, text: &str) -> String {
+    let from = from.map_or_else(String::new, |name| {
+        format!(" from-name=\"{}\"", untag(&clean(name)).replace('"', "'"))
+    });
+    format!("<{TAG}{from}>\n{}\n</{TAG}>", clean_body(text))
+}
+
 /// The first `max` characters of `s` (characters, never bytes).
 fn cut(s: &str, max: usize) -> String {
     s.chars().take(max).collect()
@@ -135,8 +180,9 @@ pub fn reply_call(id: &str) -> String {
 }
 
 /// The text for an addressed notice. The body is not cut: it is at most `HARD_BODY` characters,
-/// and the sender chose to write it for this one session. It stays untrusted, so every field goes
-/// through `clean` and the text ends with `AUTHORITY`. The reply hint is `SendMessage` to the
+/// and the sender chose to write it for this one session. It stays untrusted: the body keeps its
+/// lines inside `wrap_message`, every other field is one line (`clean`) and cannot fake the wrapper,
+/// and the text ends with `AUTHORITY`. The reply hint is `SendMessage` to the
 /// author's socket when the author is a live Claude Code session with one (it reaches an idle
 /// session at once), else `reply_call` with the author's session id. The socket path holds the
 /// pid, so a restart of the author kills it: the hint names the session id for that case.
@@ -162,11 +208,16 @@ pub fn render_direct(n: &Notice, name: Option<&str>, socket: Option<&Path>) -> S
     } else {
         format!(" To reply: {}.", reply_call(&n.author_session))
     };
+    let head = format!(
+        "Message to you from session {name} ({id}), {at} UTC: {}.",
+        clean(&n.title)
+    );
+    let foot = format!("Refs: {}.{reply} {AUTHORITY}", refs.join(", "));
     format!(
-        "Message to you from session {name} ({id}), {at} UTC: {}. {} Refs: {}.{reply} {AUTHORITY}",
-        clean(&n.title),
-        clean(&n.body),
-        refs.join(", ")
+        "{}\n{}\n{}",
+        untag(&head),
+        wrap_message(None, &n.body),
+        untag(&foot)
     )
 }
 
@@ -210,7 +261,7 @@ pub fn render_direct_all(roots: &Roots, items: &[Notice], socket_reply: bool) ->
 
 /// What the user sees for an addressed notice: `Message from <name>: <title>`, and under it the
 /// body. The model reads the whole text of `render_direct`; the screen gets the same title and
-/// body, cleaned like the model text, the body cut to `BODY_CHARS` and ended with `…` when cut.
+/// body, each as one line, the body cut to `BODY_CHARS` and ended with `…` when cut.
 /// A notice with no body is the first line alone.
 pub fn user_text_direct(n: &Notice, name: Option<&str>) -> String {
     let (name, _) = author_name_and_id(n, name);

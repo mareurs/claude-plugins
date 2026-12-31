@@ -1,3 +1,5 @@
+mod fake_exe;
+use fake_exe::fake_exe;
 use session_bridge_mcp::{
     codex::{discover_codex, thread_is_free},
     endpoints::{Endpoint, Roots},
@@ -8,7 +10,7 @@ use session_bridge_mcp::{
 };
 use std::{
     fs,
-    os::unix::fs::{symlink, PermissionsExt},
+    os::unix::fs::symlink,
     path::{Path, PathBuf},
 };
 const A: &str = "11111111-1111-7111-8111-111111111111";
@@ -54,8 +56,7 @@ impl Fx {
     }
     fn bin(&self, body: &str) -> PathBuf {
         let path = self.dir.path().join("fake-codex");
-        fs::write(&path,format!("#!/usr/bin/env python3\nimport os,sys,json\nargs=sys.argv[1:]\nopen({:?},'a').write(json.dumps({{'args':args,'home':os.environ.get('CODEX_HOME')}})+'\\n')\n{body}\n",self.dir.path().join("calls").to_str().unwrap())).unwrap();
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        fake_exe(&path,&format!("#!/usr/bin/env python3\nimport os,sys,json\nargs=sys.argv[1:]\nopen({:?},'a').write(json.dumps({{'args':args,'home':os.environ.get('CODEX_HOME')}})+'\\n')\n{body}\n",self.dir.path().join("calls").to_str().unwrap()));
         path
     }
 }
@@ -289,6 +290,23 @@ async fn a_second_notice_within_a_minute_starts_no_turn() {
     assert!(start(&f, &bin, "One").await.is_some());
     assert_eq!(start(&f, &bin, "Two").await, None);
     assert_eq!(calls(&f).len(), 1);
+}
+/// The store refuses it then, and says how much to cut.
+#[tokio::test]
+async fn a_notice_over_a_bound_starts_no_turn() {
+    let f = Fx::new();
+    let bin = starting_bin(&f);
+    let target = Session::Codex(discover_codex(&f.roots).remove(0));
+    let state = f.dir.path().join("state");
+    let mut long_ref = notice("One");
+    long_ref.refs = vec!["y".repeat(2001)];
+    let mut long_body = notice("Two");
+    long_body.body = "y".repeat(4801);
+    for args in [long_ref, long_body] {
+        let got = start_codex_turn(&bin, &caller(&f), &target, &args, &f.roots, &state).await;
+        assert_eq!(got, None);
+    }
+    assert!(calls(&f).is_empty());
 }
 #[tokio::test]
 async fn a_thread_in_a_turn_or_an_unreadable_one_gets_no_queued_message() {

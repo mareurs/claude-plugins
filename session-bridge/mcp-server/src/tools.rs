@@ -66,7 +66,7 @@ pub struct PostNoticeArgs {
     /// Notice body (at most 4000 characters). A broadcast shows the first 600: put the action there.
     #[schemars(length(max = 4000))]
     pub body: String,
-    /// References such as files, branches or commits (at most 20).
+    /// References such as files, branches or commits (at most 20, 2000 characters in all).
     #[serde(default)]
     pub refs: Vec<String>,
     /// Optional target: a session key, session id, id prefix of 4 or more characters, or name; without it the notice goes to the repository.
@@ -368,7 +368,7 @@ fn send_by_socket(
         return None;
     }
     let socket = e.socket.as_ref()?;
-    check_bounds(&args.title, &args.body, args.refs.len()).ok()?;
+    check_bounds(&args.title, &args.body, &args.refs).ok()?;
     let (profile, pid) = target.storage_id();
     let path = endpoint_path(state, &profile, pid);
     let now = now_ms();
@@ -438,7 +438,7 @@ pub async fn start_codex_turn(
     let Session::Codex(e) = target else {
         return None;
     };
-    check_bounds(&args.title, &args.body, args.refs.len()).ok()?;
+    check_bounds(&args.title, &args.body, &args.refs).ok()?;
     let (profile, pid) = target.storage_id();
     let path = endpoint_path(state, &profile, pid);
     let now = now_ms();

@@ -1,10 +1,12 @@
+mod fake_exe;
+use fake_exe::fake_exe;
 use session_bridge_mcp::{
     codex::CodexEndpoint,
     filter::run_codex_filter,
     state::{endpoint_path, load_or_default, update},
     store::{NewNotice, Origin, Store},
 };
-use std::{fs, os::unix::fs::PermissionsExt, time::Duration};
+use std::{fs, time::Duration};
 #[tokio::test]
 async fn codex_filter_uses_receivers_account_and_quotes_actual_codex_speech() {
     let d = tempfile::tempdir().unwrap();
@@ -47,8 +49,7 @@ async fn codex_filter_uses_receivers_account_and_quotes_actual_codex_speech() {
     .unwrap();
     let answer=serde_json::json!({"verdicts":[{"notice":format!("N{seq}"),"relevant":true,"evidence":"tool.txt","why":"same file"}]}).to_string();
     let bin = root.join("fake");
-    fs::write(&bin,format!("#!/usr/bin/env python3\nimport sys,os,json\nassert os.environ['CODEX_HOME']=={home:?}\nassert 'CLAUDE_CONFIG_DIR' not in os.environ\nassert 'tool.txt' in sys.argv[-1]\nprint(json.dumps({{'type':'thread.started','thread_id':'22222222-2222-7222-8222-222222222222'}}))\nprint(json.dumps({{'type':'item.completed','item':{{'type':'agent_message','text':{answer:?}}}}}))\nprint(json.dumps({{'type':'turn.completed','usage':{{'input_tokens':4}}}}))\n",home=root.to_str().unwrap())).unwrap();
-    fs::set_permissions(&bin, fs::Permissions::from_mode(0o755)).unwrap();
+    fake_exe(&bin,&format!("#!/usr/bin/env python3\nimport sys,os,json\nassert os.environ['CODEX_HOME']=={home:?}\nassert 'CLAUDE_CONFIG_DIR' not in os.environ\nassert 'tool.txt' in sys.argv[-1]\nprint(json.dumps({{'type':'thread.started','thread_id':'22222222-2222-7222-8222-222222222222'}}))\nprint(json.dumps({{'type':'item.completed','item':{{'type':'agent_message','text':{answer:?}}}}}))\nprint(json.dumps({{'type':'turn.completed','usage':{{'input_tokens':4}}}}))\n",home=root.to_str().unwrap()));
     run_codex_filter(&bin, root, &store, &e, Duration::from_secs(3))
         .await
         .unwrap();
@@ -60,7 +61,7 @@ async fn codex_filter_uses_receivers_account_and_quotes_actual_codex_speech() {
     assert_eq!(state.verdicts[0].unfiltered_reason, None);
     // The same executable fails: pending notices are still made deliverable with an explicit reason.
     update(&path, |s| s.pending.push(seq)).unwrap();
-    fs::write(&bin, "#!/usr/bin/env python3\nraise SystemExit(2)\n").unwrap();
+    fake_exe(&bin, "#!/usr/bin/env python3\nraise SystemExit(2)\n");
     run_codex_filter(&bin, root, &store, &e, Duration::from_secs(3))
         .await
         .unwrap();
